@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Tashkeel Nano 1.1M (commercial) es un modelo de diacritización árabe (tashkeel o harakat) desarrollado por el usuario ahmadsy. Se trata de un modelo de etiquetado de tokens (token classification) de nivel carácter que asigna una de 15 clases a cada letra árabe: fatha, damma, kasra, sukun, shadda, tanwin o ausencia de marca. Con 1.083.328 parámetros y un peso de 4,1 MiB en fp32, está diseñado para ejecutarse en CPU, en navegador mediante ONNX o en dispositivos móviles.
+Tashkeel Nano 1.1M (commercial) es un modelo de diacritización árabe (tashkeel/harakat) desarrollado por el usuario ahmadsy y publicado en Hugging Face. Su tarea es asignar a cada letra árabe su marca correspondiente (fatha, damma, kasra, sukun, shadda o tanwin) mediante token classification con 15 clases por letra, trabajando a nivel de carácter.
 
-La relevancia del modelo radica en su licencia Apache-2.0 y en que se ha entrenado exclusivamente con datos que permiten uso comercial (corpus Tashkeela y Wikipedia árabe diacritizada con el modelo CATT). Existe un hermano de investigación (`ahmadsy/tashkeel-nano-1p1m`) con la misma arquitectura y mayor precisión, pero entrenado con datos de uso exclusivamente investigador, por lo que no es apto para producción comercial. Este modelo comercial cubre ese hueco.
+Lo diferencial del modelo es el equilibrio entre tamaño mínimo y licencia permisiva: 1.083.328 parámetros (aproximadamente 4 MB en safetensors fp32 y 4,6 MB en ONNX), entrenado exclusivamente sobre datos con permiso de uso comercial (Tashkeela y Wikipedia árabe etiquetada con el modelo CATT), bajo licencia Apache-2.0. Colma el hueco del modelo hermano `tashkeel-nano-1p1m`, más preciso pero restringido a investigación por sus datos de entrenamiento.
 
-El modelo procesa cualquier texto árabe, con o sin diacríticos parciales, y devuelve texto en formato Unicode NFC. El texto no árabe se devuelve sin modificar. La ventana de inferencia recomendada es de 64 caracteres con un paso (stride) de 32.
+Su relevancia práctica reside en que puede ejecutarse en CPU, en navegador mediante ONNX o en dispositivos móviles, lo que permite integrar diacritización árabe en producción sin GPU y sin restricciones legales para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de etiquetado de tokens a nivel carácter (token classification), 15 clases por letra árabe |
-| Parámetros totales | 1.083.328 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana recomendada de 64 caracteres con stride 32 (no se especifica un límite máximo de contexto) |
-| Tipos de cuantización | fp32 (safetensors), ONNX fp32; no se documentan otros formatos cuantizados |
-| Idiomas soportados | Árabe (ar); el texto no árabe se devuelve sin cambios |
-| Licencia | Apache-2.0 (pesos y código); uso comercial permitido |
-| Formato de pesos | safetensors (fp32, 4,1 MiB) y ONNX (4,6 MiB) |
+| Arquitectura | Red neuronal a nivel de caracter con clasificacion por token (15 clases por letra); detalles internos de capas no disponibles |
+| Parametros totales | 1.083.328 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de 64 caracteres con stride 32 (segmentacion deslizante externa al modelo) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32; ONNX en fp32) |
+| Idiomas soportados | Arabe (ar); el texto no arafbe se devuelve sin cambios |
+| Licencia | Apache-2.0 (uso comercial permitido) |
+| Formato de pesos | safetensors (4,1 MiB), ONNX (4,6 MiB); codigo PyTorch incluido en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red de etiquetado de tokens a nivel de carácter que clasifica cada letra árabe en una de 15 clases de diacríticos. Con 1,08 millones de parámetros, es un modelo extremadamente compacto orientado a inferencia en el borde (edge). La tokenización, el conjunto de etiquetas y el códec de paso directo (passthrough) son de biblioteca estándar y se incluyen en el repositorio. El modelo se distribuye tanto en safetensors (fp32) como en ONNX, con entradas `input_ids` (int64, `[batch, seq]`) y salidas `logits` (fp32, `[batch, seq, 15]`).
+El modelo opera como token classifier a nivel de carácter sobre texto árabe: recibe texto con o sin diacritización parcial y emite, para cada letra árabe, una de 15 clases de marca. El pipeline de inferencia (tokenizador, conjunto de etiquetas y codec de passthrough para caracteres no árabes) es solo biblioteca estándar y se distribuye en el propio repositorio. El grafo ONNX acepta `input_ids` int64 y devuelve `logits` fp32 de forma `[batch, seq, 15]`; la ventana de 64 caracteres con stride 32 y el renderizado de marcas se realizan fuera del grafo.
 
-El entrenamiento se realizó exclusivamente con datos que permiten uso comercial: el corpus Tashkeela y la Wikipedia árabe diacritizada mediante el modelo CATT (que actúa como profesor). No se documenta el número exacto de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es la combinación de un tamaño mínimo (4 MiB) con una licencia permisiva y un rendimiento que, en el conjunto WikiNews 2014, supera al propio modelo profesor CATT.
+El entrenamiento combinó la Tashkeela y la Wikipedia árabe etiquetada automáticamente con el modelo CATT, ambas con condiciones de licencia compatibles con uso comercial. El modelo actual es una recompilación comercial (denominada F2 en la model card) que persigue licenciar pesos y datos de forma coherente, sacrificando algo de precisión frente a su hermano de investigación en dominios cuyo texto de entrenamiento original no admite uso comercial. La decodificación empleada en las metricas declaradas es "centered decode" sobre ventanas de 64/32, con salida normalizada en Unicode NFC.
 
 ## Capacidades
 
-- Diacritización automática de texto árabe: asigna fatha, damma, kasra, sukun, shadda y tanwin a cada letra.
-- Procesamiento de texto sin diacríticos o parcialmente diacritizado.
-- Paso directo (passthrough) de texto no árabe sin modificaciones.
-- Salida en formato Unicode NFC.
-- Inferencia en CPU, CUDA o ONNX Runtime (Python, web y móvil).
-- Procesamiento por lotes de múltiples textos (`diacritize_batch`), con ventanas de la misma longitud agrupadas en el dispositivo.
-- Interfaz de línea de comandos (`diacritize.py`) para texto o archivo de entrada.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo especializado de etiquetado de tokens.
+- Diacritización automática de texto árabe completo, letra a letra, con 15 clases de marca (fatha, damma, kasra, sukun, shadda, tanwin, etc.).
+- Acepta texto sin diacritizar o parcialmente diacritizado y conserva los caracteres no árabes sin modificar.
+- Procesamiento por ventanas deslizantes de 64 caracteres con solapamiento de 32, lo que permite tratar documentos largos.
+- Inferencia en lote (`diacritize_batch`) con batching de ventanas de la misma longitud en dispositivo.
+- Ejecución en CPU, CUDA y ONNX Runtime (Python, web y móvil).
+- Interfaz de línea de comandos (`diacritize.py`) sobre texto o fichero.
+- Salida normalizada en Unicode NFC.
+- No se declaran capacidades de generación de texto libre, razonamiento, código ni multimodalidad.
 
 ## Casos de uso
 
-- Preprocesamiento de corpus árabes para TTS (text-to-speech): la diacritización correcta es necesaria para una pronunciación adecuada en sistemas de síntesis de voz; el modelo añade las marcas vocálicas letra a letra.
-- Mejora de motores de búsqueda en árabe: la diacritización puede normalizar consultas y documentos para mejorar la coincidencia semántica en recuperación de información.
-- Enseñanza de árabe como lengua extranjera: generación automática de textos vocalizados para materiales didácticos y ejercicios de lectura.
-- Publicación editorial y maquetación: diacritización de textos coránicos, poesía o literatura infantil donde la vocalización es obligatoria, con la ventaja de la licencia Apache-2.0 para uso comercial.
-- Aplicaciones móviles y web sin conexión: al ocupar 4 MiB y ejecutarse en ONNX Runtime, puede integrarse en apps de navegador o móvil que funcionen sin servidor ni conexión a internet.
-- Normalización de datos para pipelines de NLP: preparar texto árabe diacritizado como entrada para modelos de análisis morfológico o de traducción automática que se beneficien de las marcas vocálicas.
-- Herramientas de accesibilidad: generación de texto vocalizado para lectores de pantalla en árabe, donde la ausencia de diacríticos dificulta la pronunciación automática.
+- Produccion de corpus de texto arabe vocalizado: el modelo convierte articulos o transcripciones sin marcas en texto diacritizado de forma automatica, procesando documentos extensos por ventanas de 64 caracteres con solape de 32.
+- Aplicaciones educativas para ensenar arabe: al ejecutarse en navegador via ONNX y sin subir el texto del usuario, permite vocalizar ejercicios o lecturas en una web escolar sin dependencia de servidor.
+- Procesamiento en dispositivos de bajo recurso: con 4 MB de peso y ejecucion en CPU, es viable vocalizar texto en moviles, dispositivos de borde o entornos sin GPU, integrandose en apps de lectura.
+- Preseleccion para motores TTS y sistemas de lectura: marcar correctamente las harakat mejora la pronunciacion en sintetizadores de voz arabes y en lectores de pantalla.
+- Alineacion y control de calidad de corpus arabes: el modelo puede aplicarse para detectar textos con diacritizacion defectuosa comparando las marcas predichas frente a las presentes, apoyando tareas de limpieza de datos.
+- Integracion comercial sin riesgo de licencia: al ser Apache-2.0 con datos compatibles, puede incrustarse en productos propietarios, SaaS o aplicaciones de terceros donde un modelo de investigacion seria inviable.
+- Enriquecimiento de datos para otros modelos: entrada de texto sin vocalizar en sistemas de busqueda, POS tagging o analisis morfologico que se benefician de mayor informacion de marca.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo. Métrica: DER a nivel de palabra (%), porcentaje de palabras árabes con al menos una marca incorrecta. Menor es mejor. Evaluado sobre la mitad par (desarrollo) de cada conjunto, hasta 2.000 líneas por conjunto.
+Datos declarados por el autor en la model card. Metrica: DER a nivel de palabra (%), es decir, porcentaje de palabras arabes con al menos una marca incorrecta; menor es mejor. Evaluacion sobre la mitad par (desarrollo) de cada conjunto de prueba, hasta 2.000 lineas por conjunto, con la decodificacion centralizada propia de cada modelo.
 
-| Modelo | Licencia | Parámetros | fadel_test | SadeedDiac-25 | WikiNews 2014 | Media | abdou_test |
+| Modelo | Licencia | Parametros | fadel_test | SadeedDiac-25 | WikiNews 2014 | Media | abdou_test |
 |---|---|---|---|---|---|---|---|
-| tashkeel-nano-1p1m-commercial (este) | Apache-2.0 | 1,08 M | 5,85 | 13,73 | 18,35 | 12,64 | 14,05 |
-| Compilación comercial anterior (F2) | - | 1,08 M | 6,26 | 14,03 | 18,99 | 13,09 | 14,43 |
-| tashkeel-nano-1p1m (solo investigación) | solo investigación | 1,08 M | 5,18 | 11,42 | 17,58 | 11,40 | 10,66 |
-| CATT EO (profesor) | Apache-2.0 | mayor | 5,06 | 10,30 | 20,28 | 11,88 | - |
+| **tashkeel-nano-1p1m-commercial (este)** | **Apache-2.0** | **1,08 M** | **5,85** | **13,73** | **18,35** | **12,64** | **14,05** |
+| compilacion comercial anterior (F2) | no disponible | 1,08 M | 6,26 | 14,03 | 18,99 | 13,09 | 14,43 |
+| tashkeel-nano-1p1m (solo investigacion) | solo investigacion | 1,08 M | 5,18 | 11,42 | 17,58 | 11,40 | 10,66 |
+| CATT EO (profesor) | Apache-2.0 | aprox. 18,9 M | 5,06 | 10,30 | 20,28 | 11,88 | no disponible |
 
-Sin terminaciones de caso, el DER a nivel de palabra es de 3,44 en fadel_test, 8,87 en SadeedDiac-25, 9,44 en WikiNews 2014 y 10,78 en abdou_test. El autor advierte que estas cifras corresponden a la mitad de desarrollo, que fue observada durante el entrenamiento (aunque no se usó para seleccionar el checkpoint), por lo que son ligeramente optimistas. La métrica es a nivel de palabra y no es comparable con el "DER (CE)" a nivel de diacrítico del leaderboard de SadeedDiac-25.
+Notas adicionales del autor: sin deteccion de terminaciones de caso el DER de palabra baja a 3,44 en fadel_test, 8,87 en SadeedDiac-25, 9,44 en WikiNews 2014 y 10,78 en abdou_test. Las cifras son sobre la mitad de desarrollo y no son verificadas por un tercero; el autor advierte que la metrica a nivel de palabra no es comparable con el DER (CE) del leaderboard de SadeedDiac-25.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32; el modelo pesa 4,1 MiB en safetensors y 4,6 MiB en ONNX.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Puede ejecutarse en cualquier GPU (CUDA) sin requisitos mínimos relevantes.
-- Cabe en cualquier GPU de consumo, e incluso en dispositivos sin GPU dedicada (CPU, móvil, navegador).
-- Opciones de despliegue: PyTorch (CPU/CUDA), ONNX Runtime (Python, web, móvil), CLI incluida (`diacritize.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se han publicado datos concretos de latencia o throughput en la información disponible. El procesamiento por lotes agrupa ventanas de la misma longitud en el dispositivo.
+- Memoria: aproximadamente 4,1 MiB en pesos fp32 (safetensors) o 4,6 MiB en ONNX; la huella en ejecucion es de pocos tensores adicionales de la ventana (64 posiciones en plano).
+- GPU: no requiere GPU especifica; funciona en CPU, CUDA o cualquier GPU disponible. En GPU recomendadas, cualquier modelo moderno (RTX 4090, L40, A100, H100) ejecuta el modelo sin carga apreciable.
+- Consumidor: cabe con holgura en cualquier GPU de consumidor, y el autor lo disena explicitamente para CPU y dispositivos de borde, incluyendo navegador y movil.
+- Opciones de despliegue: PyTorch (`torch` + `safetensors` + `huggingface_hub`), ONNX Runtime (Python, Web, movil), script CLI incluido, portatio en JavaScript en el Space de demostracion. No se documentan integraciones nativas en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras medidas. El coste dominante es la inferencia por ventana de 64 caracteres; con batching de ventanas de igual longitud aprovecha la paralelizacion del dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | DER medio (mitad desarrollo) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tashkeel-nano-1p1m-commercial | 1,08 M | Ventana 64/32 | 12,64 | Apache-2.0 | Hugging Face |
-| tashkeel-nano-1p1m (solo investigación) | 1,08 M | Ventana 256/128 | 11,40 | Solo investigación | Hugging Face |
-| CATT EO (profesor) | Mayor (no especificado) | No disponible | 11,88 | Apache-2.0 | No disponible en la información |
+| Modelo | Licencia | Parametros | DER medio | Uso comercial |
+|---|---|---|---|---|
+| tashkeel-nano-1p1m-commercial | Apache-2.0 | 1,08 M | 12,64 | Si |
+| tashkeel-nano-1p1m (investigacion) | solo investigacion | 1,08 M | 11,40 | No |
+| CATT EO (profesor) | Apache-2.0 | aprox. 18,9 M | 11,88 (sin abdou) | Si |
 
-El modelo comercial queda 1,24 puntos por detrás de su gemelo de investigación en la media, principalmente en SadeedDiac-25 y abdou_test, dominios donde el modelo de investigación dispuso de texto de entrenamiento en dominio que no puede usarse comercialmente. Frente al profesor CATT, el modelo comercial es mejor en WikiNews 2014 (18,35 frente a 20,28) con una fracción del tamaño.
+Frente al modelo hermano de investigacion, este pierde 1,24 puntos de media, concentrados en SadeedDiac-25 y abdou_test, dominios donde el modelo de investigacion uso texto no comercial. Frente al profesor CATT EO (unos 18,9 M de parametros) es mas debil en fadel_test y SadeedDiac-25 pero le supera en WikiNews 2014 (18,35 frente a 20,28) con diecisiete veces menos parametros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse con Wikipedia y Tashkeela, puede reflejar la distribución de esos corpus.
-- Riesgo de alucinación: como modelo de etiquetado de tokens, puede asignar diacríticos incorrectos en palabras ambiguas o poco frecuentes; el DER a nivel de palabra no es cero en ningún conjunto evaluado.
-- Limitaciones de contexto o idioma: solo soporta árabe; el texto no árabe se devuelve sin cambios. La ventana recomendada es de 64 caracteres con stride 32, lo que puede afectar a palabras en los límites de ventana.
-- Restricciones de licencia: los pesos y el código son Apache-2.0, pero los datos de entrenamiento (Tashkeela y Wikipedia diacritizada con CATT) tienen sus propias condiciones; el autor remite a la sección "Training data and licences" de la model card para conocer las obligaciones que imponen al usuario.
-- Caveat para producción: las métricas publicadas son de la mitad de desarrollo y ligeramente optimistas; la mitad sellada no se abrió para este modelo (el predecesor F2 obtuvo 13,17 en la mitad sellada). No se han publicado datos de latencia o throughput.
-- El modelo no soporta tool calling, agentes ni razonamiento multi-paso; es exclusivamente un diacritizador.
+- Las cifras son sobre la mitad de desarrollo observada durante el entrenamiento (no usada para elegir checkpoint), por lo que son ligeramente optimistas; la mitad sellada no se abrio para este modelo.
+- El DER a nivel de palabra no es comparable con el DER (CE) del leaderboard oficial de SadeedDiac-25; no deben cruzarse cifras de ambas metricas.
+- Menor precision que su hermano de investigacion en dominios cuya fuente admite solo uso investigador.
+- La model card no ofrece datos de sesgos sociales; al estar entrenado solo en arabe, no cubre otras lenguas y devuelve sin cambios los caracteres no arafbes.
+- El modelo asigna marcas por ventanas de 64 caracteres con solape de 32; textos largos requieren logica de segmentacion y fusion por parte del usuario.
+- Riesgo de errores en palabras raras, nombres propios, dialectos y textos muy cortos: la metrica de DER en WikiNews 2014 (18,35) es alta, en parte por la dificultad de ese conjunto.
+- La licencia Apache-2.0 cubre pesos y codigo, pero los datos fuente (Tashkeela, Wikipedia etiquetada con CATT) pueden imponer obligaciones o condiciones de atribucion adicionales al desplegar.
+- No se han verificado de forma independiente los resultados declarados; el autor los marca como no verificados en el model-index.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m-commercial
-- Modelo hermano de solo investigación: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m
-- Demo en el navegador (Space): https://huggingface.co/spaces/ahmadsy/tashkeel-compare
+- Hermano de investigacion: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m
+- Demo en navegador (Space): https://huggingface.co/spaces/ahmadsy/tashkeel-compare
+- Repositorio de pesos y codigo: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m-commercial/tree/main

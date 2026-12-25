@@ -2,111 +2,104 @@
 
 ## Resumen
 
-`pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf` es una cuantización experimental en formato GGUF del modelo `google/gemma-4-E2B-it`, publicada por el usuario pearsonkyle como artefacto de apoyo para una aplicación de aprendizaje de mandarín ("Free Live Translator"). No se ha aplicado ajuste fino adicional: se parte del modelo base de Google y de la cuantización intermedia de unsloth, y se generan pesos IQ4_XS calibrados con un mezcla bilingüe inglés-chino (corpus LLMTK y OPUS-100) mediante la herramienta Quant-Tuner.
+Gemma 4 E2B Translator IQ4_XS (preview v2) es una cuantizacion GGUF del modelo google/gemma-4-E2B-it, publicada por el usuario pearsonkyle el 17 de diciembre de 2026 y actualizada el 24 de diciembre del mismo ano. El paquete incluye un decodificador de texto y un proyector multimodal (imagen y audio) cuantizados con la tecnica IQ4_XS de llama.cpp, calibrados con una matriz de importancia bilingue (128 x 1024 tokens). El objetivo es habilitar un asistente conversacional ("Mo") orientado al aprendizaje de chino mandarin y cantonés, con soporte de tool calling y MCP.
 
-El interés de esta ficha no está en una mejora de capacidades respecto al modelo original, sino en su empaquetado: un decodificador de aproximadamente 2,6 GB más un proyector multimodal (`mmproj`) de 357 MB que habilita entrada de imagen y audio en llama.cpp, con soporte declarado de tool calling y MCP para la aplicación anfitriona. El modelo base es multimodal y multilingüe (inglés y chino), con licencia Apache 2.0, lo que facilita su redistribución y uso comercial.
+La cuantizacion reduce el peso total descargable a 3.000 MB aproximadamente (2.642 MB decodificador + 357 MB proyector), lo que permite ejecutar un modelo multimodal de 4.647.450.147 parametros en navegador o en GPUs de consumo. Es relevante ahora porque demuestra un caso real de adaptacion supervisada y de preferencias sobre un modelo base instruct, combinada con cuantizacion agresiva y despliegue offline en web.
 
-Es relevante ahora porque demuestra un flujo de cuantización de bajo nivel (imatrix, mezcla de precisión para tensores de audio) orientado a inferencia local en navegador o portátil, con validación empírica limitada pero documentada de forma transparente por el autor.
+El modelo se distribuye bajo licencia Apache 2.0, admite ingles y chino (mandarin y cantonés), y esta etiquetado como base para aplicaciones de traduccion y tool use. El propio autor lo califica como preview: la calibracion completa de 32K sobre aproximadamente 20,4 millones de tokens revisados queda pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador de texto + proyector de visión/audio); detalles internos del base no disponibles |
-| Parametros totales | 4.647.450.147 (según metadatos del Hub; el nombre "E2B" sugiere ~2B efectivos, discrepancia no aclarada en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de lanzamiento usa `-c 8192` |
-| Tipos de cuantizacion | IQ4_XS (decodificador y visión del proyector) + Q5_K en tensores de audio elegibles (proyector mixto "IQ4_XS-A5") |
-| Idiomas soportados | inglés (`en`) y chino (`zh`), según metadatos y casos de evaluación (incluye cantonés en las pruebas sintéticas) |
+| Arquitectura | Transformer (decodificador Gemma 4 E2B IT) con proyector multimodal para imagen y audio |
+| Parametros totales | 4.647.450.147 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (configurado con `-c 32768`; la app soporta selecciones de 4K, 8K y 32K) |
+| Tipos de cuantizacion | IQ4_XS en el decodificador, con tensores tardios de atencion en Q6_K; proyector en IQ4_XS (vision) y Q5_K (audio); formato unico publicado |
+| Idiomas soportados | Ingles (en) y chino (zh), incluyendo mandarin y cantonés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con archivo separado `mmproj` para multimodal |
-
-Tamaños de archivo declarados:
-
-| Archivo | Tamaño |
-|---|---:|
-| `Gemma-4-E2B-it-IQ4_XS.gguf` | 2624,1 MB |
-| `mmproj-Gemma-4-E2B-it-IQ4_XS-A5.gguf` | 356,8 MB |
-| Repo completo | 10,9 GB |
+| Formato de pesos | GGUF (llama.cpp), con carpeta de proyecto y metadatos de quantizacion |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base (`google/gemma-4-E2B-it`): no se indica número de capas, dimensión oculta, tipo de atención ni si emplea mecanismos como atención lineal o decodificación especulativa. Lo que sí se documenta es el proceso de cuantización: se parte de `unsloth/gemma-4-E2B-it-GGUF`, sin ajuste fino posterior, y se aplica cuantización IQ4_XS con matriz de importancia (imatrix) calibrada sobre una mezcla bilingüe de los corpus `pearsonkyle/llmtk-sft-corpus-v2` y `OPUS-100`.
+El modelo parte de google/gemma-4-E2B-it y ha sido adaptado mediante aprendizaje supervisado y ajuste por preferencias para el asistente "Mo". El checkpoint fusionado conserva 16 actualizaciones de preferencias en la fase final y utiliza la matriz de importancia del piloto bilingüe original (128 x 1024 tokens) para la calibracion IQ4_XS. El decodificador mantiene ciertos tensores de atencion en Q6_K para preservar calidad en las capas mas profundas, mientras que el proyector (sin cambios respecto al original) usa IQ4_XS para vision y Q5_K para audio. La calibracion completa con ventana de 32K, sobre aproximadamente 20,4 millones de tokens revisados, esta pendiente.
 
-La innovación técnica principal es el proyector multimodal mixto: en lugar de cuantizar todos los tensores del `mmproj` a IQ4_XS (986 MB en F16 frente a 357 MB en el proyector mixto), se usan Q5_K para los tensores de audio elegibles. El autor reporta que el proyector todo-IQ4_XS solo reprodujo 4/18 transcripciones exactas frente a 6/18 del proyector mixto, que además replicó todos los errores del F16. No se documenta RLHF, DPO ni datos de entrenamiento del modelo base.
+El despliegue recomendado es mediante `llama-server` con `--mmproj` para cargar el proyector y `--jinja` para aplicar plantillas de conversacion. La aplicacion asociada implementa un harness de conversacion que retiene hasta 24K tokens de historial, limitado por el contexto seleccionado y el espacio reservado para respuesta, ademas de mecanismos de compactacion y de control de dispatch de herramientas. Otros clientes de inferencia deben implementar su propia gestion de historial y permisos de escritura.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino (incluye cantonés en los casos de evaluación sintéticos).
-- Entrada multimodal: imágenes y audio, mediante el archivo `mmproj` cargado con `--mmproj` en llama.cpp.
-- Tool calling y function calling, con contrato MCP documentado en `eval/contract.json` (23/24 casos superados en pruebas sintéticas).
-- Selección de herramientas y conversación abierta multi-turno para la aplicación anfitriona.
-- Modo "thinking" desactivable (las pruebas se ejecutaron con thinking off y límite de 160 tokens de respuesta).
-- Compatibilidad con endpoints OpenAI (`endpoints_compatible` en los tags del Hub).
-- No se documentan capacidades de razonamiento matemático avanzado, generación de código ni agentes autónomos multi-paso más allá del uso de herramientas.
+- Generacion de texto conversacional multi-turno en ingles, mandarin y cantonés.
+- Traduccion en ambas direcciones con especial atencion a frases cotidianas.
+- Tool calling y function calling mediante MCP, incluida la solicitud de confirmacion antes de guardar material de estudio.
+- Razonamiento de varios pasos dentro de flujos de aplicacion (dicionario, guardado de lecciones y tareas de estudio).
+- Entrada multimodal de imagen (via proyector IQ4_XS) y de audio (via proyector Q5_K), aunque la reproduccion de voz se delega a un sistema separado.
+- Manejo de contexto largo con recuperacion de hechos solicitados en tamanos de historial de 16K, 20K y 24K.
+- Capacidad declarada de ejecucion offline en navegador Chromium con el mismo decodificador y proyector, con red deshabilitada durante la inferencia.
 
 ## Casos de uso
 
-- Práctica de mandarín conversacional local: la aplicación "Free Live Translator" usa el modelo para mantener turnos cortos en mandarín con ayuda léxica y traducción al inglés, aprovechando la cuantización de ~3 GB para ejecutarse en el navegador o en un portátil sin GPU dedicada.
-- Traducción y transcripción de material didáctico: combinando el decodificador con el `mmproj` se pueden procesar capturas de lecciones o grabaciones de audio para extraer palabras clave en mandarín, como valida el autor en sus pruebas de imagen (6/6) y audio (5/6).
-- Asistente con tool calling vía MCP: el contrato MCP de la app anfitriona permite que el modelo seleccione acciones (reproducir audio, mostrar traducción, abrir lección) en un flujo de conversación, con 23/24 aciertos en pruebas sintéticas.
-- Despliegue offline en entornos sin conectividad: al ser GGUF con IQ4_XS, se puede servir con `llama-server` en local (`http://127.0.0.1:8080/v1`) y consumir desde cualquier cliente compatible con la API de OpenAI.
-- Prototipado de aplicaciones bilingües inglés-chino: el modelo sirve como base para experimentos de chat y traducción en un rango de memoria muy reducido, útil para validar ideas antes de escalar a modelos mayores.
-- Evaluación de técnicas de cuantización mixta: el repositorio incluye scripts y resultados (`eval/media-F16.json`, `eval/lines-F16.json`, etc.) que permiten reproducir la comparación entre proyector F16, IQ4_XS puro y mixto, útil para investigadores que estudian el impacto de la cuantización en tareas multimodales.
-- Chat multimodal ligero en el navegador: la aplicación ofrece la opción "In this browser" con descarga del modelo IQ4_XS, adecuada para demos educativas donde no se quiere depender de servidores externos.
+- Practica conversacional de mandarin y cantonés: el modelo gestiona dialogos multi-turno con seleccion de contexto de 4K a 32K y cambio de idioma, adecuado para sesiones de estudio guiadas en aplicaciones web o de escritorio.
+- Traduccion cotidiana asistida: traducciones cortas en ambas direcciones, utiles en interfaces de estudio que requieren baja latencia y ejecucion local, aunque el autor advierte de que necesitan verificacion por un hablante o docente.
+- Asistente con herramientas MCP en aplicacion de estudio: el modelo invoca utilidades del diccionario, crea lecciones interactivas y pide confirmacion antes de guardar material, aprovechando sus 16K a 24K tokens de historial practico.
+- Aplicacion offline en navegador: con el decodificador y el proyector descargados (3.000 MB en total), la app funciona en Chromium sin red para texto, traduccion corta y reconocimiento de imagen, lo que resulta util en entornos con conectividad limitada.
+- Generacion de ejercicios interactivos y cuestionarios de vocabulario: el modelo produce paginas de leccion y juegos sencillos cuyos botones funcionan offline, segun las evaluaciones del autor.
+- Reconocimiento de imagenes de apoyo didactico: el proyector de vision permite describir o interpretar imagenes dentro de lecciones ilustradas y clips con subtitulos interactivos.
+- Prototipado de agentes con permisos controlados: el harness de la aplicacion incorpora guardas de dispatch y control de escritura que sirven de referencia para construir flujos de agente con llamadas a herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica evaluaciones internas limitadas:
+Evaluacion del autor sobre revision fijada de la aplicacion (b1bb8f7), con datos sinteticos de estudio y comparacion frente al modelo base (Stock) y Preview v2 (esta cuantizacion):
 
-| Prueba | Original F16 | IQ4_XS-A5 (mixto) | IQ4_XS puro |
-|---|---:|---:|---:|
-| Acciones MCP correctas (24 casos sintéticos) | no disponible | 23/24 | no disponible |
-| Palabras clave en imágenes (6 casos) | 6/6 | 6/6 | no disponible |
-| Palabras clave en grabaciones de mandarín (6 casos) | 5/6 | 5/6 | no disponible |
-| Líneas completas coincidentes (18 grabaciones) | 6/18 | 6/18 | 4/18 |
+| Comprobacion | Stock | Preview v2 |
+|---|---:|---:|
+| Traduccion corta reservada, aceptadas | 67/120 | 73/120 |
+| Turnos de conversacion con cambio de idioma | 18/24 | 20/24 |
+| Flujos de guardado web, diccionario y estudio | 12/12 | 12/12 |
+| Casos adicionales de finalizacion de herramientas | 7/8 | 7/8 |
+| Hechos de contexto y conteo de escrituras | 11/11 | 11/11 |
+| Respuestas de contexto estrictamente fundamentadas | 7/11 | 8/11 |
+| Sondas en bruto de 32K sin cache | 3/6 | 4/6 |
+| Texto, traduccion, imagen y audio offline en navegador | 3/4 | 3/4 |
 
-El propio autor advierte que la muestra es demasiado pequeña para establecer una ventaja general de calidad y que las pruebas sintéticas no ejecutaron acciones reales ni usaron datos de estudiantes.
+Resultados adicionales de Loop Bench: mandarin 8→9, cantonés 6→7 e ingles 7→6. No se observaron bucles infinitos clasificados; un caso de escritura rechazada en cantonés reintento la escritura y un caso de rastreador duplicado en ingles regresiono. En las pruebas offline, ambos modelos generaron "我教授学" en lugar de "我教数学" en la muestra de audio, y Preview v2 perdio la distincion entre un cajon ancho y un armario en la prueba de cambio de traduccion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el decodificador IQ4_XS ocupa 2,62 GB y el proyector 357 MB; en la práctica se necesita aproximadamente 3-4 GB de memoria total (pesos más KV cache y buffers de trabajo), y el autor señala que la memoria de trabajo del navegador puede superar los 4 GB.
-- GPU recomendadas: no se especifican modelos concretos; por tamaño, cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 8 GB o superiores, y en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4-6 GB de VRAM libre, y también en CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` y `--jinja`, `-c 8192`, `-np 1`), clientes compatibles con la API de OpenAI apuntando a `http://127.0.0.1:8080/v1`, y ejecución en navegador mediante la app del autor. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; las pruebas se hicieron con temperatura 0, thinking off y límite de 160 tokens por respuesta, pero no se reportan tiempos.
+- VRAM estimada para inferencia: alrededor de 2,6 GB para el decodificador IQ4_XS y unos 0,36 GB para el proyector; el consumo real depende del contexto seleccionado, que en 32K anade memoria para la cache KV.
+- GPU recomendadas: cualquier GPU de consumo con 6 GB o mas de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente para el paquete y contexto moderado; para contexto de 32K y multiples sesiones se recomiendan GPUs de 12 GB o superiores.
+- Cabe en GPU de consumo: si, siempre que el backend soporte cuantizacion IQ4_XS via llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` y `--jinja`) es el camino documentado; la aplicacion web ligada al proyecto usa ejecucion offline en Chromium. Ollama, vLLM, TGI y otros requieren soporte GGUF con IQ4_XS y proyector multimodal, no confirmado en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor no publica cifras de tokens por segundo ni tiempos de respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf` | 4.647.450.147 (metadatos) | no disponible (ejemplo con 8192) | GGUF IQ4_XS + mmproj mixto | Apache 2.0 | Cuantización experimental con imatrix bilingüe y proyector multimodal |
-| `google/gemma-4-E2B-it` | no disponible | no disponible | safetensors (base) | Apache 2.0 | Modelo original de Google; sin cuantizar |
-| `unsloth/gemma-4-E2B-it-GGUF` | no disponible | no disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Cuantizaciones estándar de unsloth; fuente de este trabajo |
+| Gemma 4 E2B Translator IQ4_XS (preview v2) | 4.647.450.147 | 32K tokens | Evaluaciones internas del autor: 73/120 en traduccion corta, 20/24 en cambio de idioma | Apache 2.0 | GGUF en Hugging Face |
+| google/gemma-4-E2B-it (base) | mismo peso original | mismo contexto | Referencia "Stock" del autor: 67/120 en traduccion corta, 18/24 en cambio de idioma | Apache 2.0 | Modelo base original |
+| Otras cuantizaciones GGUF del mismo modelo base | mismo peso original | mismo contexto | No disponibles | Segun el publicador | GGUF en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada, salvo las pruebas internas del proyector recogidas en la sección de benchmarks.
+No se dispone de comparativas frente a modelos de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización IQ4_XS introduce errores observados: el autor documenta sustituciones de caracteres (幾 en lugar de 几) y confusiones léxicas (我教数学 frente a 我教授学) incluso en el proyector mixto que replica el F16.
-- Las pruebas de calidad son sintéticas y de muestra pequeña (6 imágenes, 6 grabaciones, 18 líneas); no permiten concluir superioridad general.
-- El modelo solo declara soporte de inglés y chino; el rendimiento en otros idiomas no está evaluado.
-- La longitud de contexto efectiva no está documentada; el ejemplo usa 8192 tokens, pero no se confirma el máximo del modelo base.
-- Riesgo de alucinación no cuantificado; el autor recomienda verificar el material de aprendizaje contra un diccionario.
-- El uso de la memoria del navegador puede superar 4 GB, lo que puede provocar fallos en dispositivos con poca RAM.
-- La reproducción de voz y el reconocimiento de micrófono en la app usan modelos separados; este GGUF no cubre esas funciones.
-- Aunque la licencia es Apache 2.0, el modelo base es de Google y conviene revisar los términos del modelo original antes de un despliegue comercial.
-- Discrepancia entre el nombre "E2B" y los 4,65 mil millones de parámetros reportados en los metadatos del Hub; no se aclara en la model card.
+- Es una version preview: la calibracion completa de 32K sobre aproximadamente 20,4 millones de tokens esta pendiente, y el autor advierte de que algunas traducciones requieren verificacion por un hablante o docente.
+- Riesgo de alucinacion en contexto largo: tres respuestas de recuperacion sin alcance incluyen pinyin no respaldado por el contexto; solo la respuesta con recibo acotado devuelve los hechos sin lecturas inventadas.
+- Limitaciones de idioma y traduccion: se pierde la distincion entre un cajon ancho y un armario en la prueba de cambio de traduccion; el ejercicio de taxi en cantonés falla en ambos modelos; en la muestra de audio se genera "我教授学" en lugar de "我教数学".
+- Los juegos generados no cumplieron la especificacion completa: uno omitio el numeral "二" y el modelo original no genero el juego.
+- En Loop Bench se detecto una regresion en un caso de rastreador duplicado en ingles (7→6) y un reintento de escritura en cantonés; las guardas de permisos y dispatch de la aplicacion son necesarias.
+- El cambio de idioma y las capacidades conversacionales estan optimizados para la aplicacion del autor; otros clientes deben implementar su propia gestion de historial y control de escrituras.
+- La reproduccion de voz y el reconocimiento de voz para traduccion en vivo no dependen del modelo: el audio se trata como entrada del proyector y la reproduccion corresponde a un sistema separado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proyecto pueden tener sus propias condiciones que conviene revisar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Cuantización intermedia de unsloth: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
-- Aplicación Free Live Translator: https://pearsonkyle.github.io/learn-chinese-for-free/me/ai
-- Chat con Mo: https://pearsonkyle.github.io/learn-chinese-for-free/talk/free
+- Aplicacion web: https://pearsonkyle.github.io/learn-chinese-for-free/
 - Hugging Face Space: https://huggingface.co/spaces/pearsonkyle/Learn-Chinese-For-Free
-- Código fuente de la app: https://github.com/pearsonkyle/learn-chinese-for-free
-- Herramienta Quant-Tuner: https://github.com/pearsonkyle/Quant-Tuner
-- Corpus de calibración LLMTK: https://huggingface.co/datasets/pearsonkyle/llmtk-sft-corpus-v2
-- Corpus OPUS-100: https://huggingface.co/data (referencia incompleta en la model card)
+- Repositorio GitHub de la aplicacion: https://github.com/pearsonkyle/learn-chinese-for-free
+- Quant-Tuner: https://github.com/pearsonkyle/Quant-Tuner
+- Agent Loop Bench: https://github.com/pearsonkyle/agent-loop-bench
+- Revision anterior del modelo (stock pilot): https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf/tree/0d669e0ad9493a3d92ac761c4ba7fa8ea14fe7b5

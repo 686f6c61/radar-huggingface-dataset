@@ -2,92 +2,101 @@
 
 ## Resumen
 
-Cell Biology Specialist (Demo) es un modelo de generacion de texto en ingles especializado en biologia celular, publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se trata de un ajuste fino (fine-tune) del modelo base HuggingFaceTB/SmolLM3-3B, con el adaptador del especialista fusionado en los pesos y distribuido en formato GGUF cuantizado Q4_K_M de aproximadamente 1,9 GB.
+drbrentallenjensen-cell-biology es un modelo especializado en biologia celular publicado por ambitionmagician (atribuido en la model card a Brent Allen Jensen, investigador independiente de Radical Blueprinting Research). Se trata de un modelo derivado de HuggingFaceTB/SmolLM3-3B al que se ha fusionado un adaptador especializado en biologia celular y que se distribuye unicamente en formato GGUF cuantizado (Q4_K_M, unos 1,9 GB de repositorio), pensado para ejecutarse en hardware de consumo y de forma totalmente offline.
 
-El modelo resuelve un problema concreto: ofrecer respuestas divulgativas y tecnicas sobre el funcionamiento, la division y la senalizacion celular en entornos sin conexion, sin dependencia de la nube ni de cuentas de usuario. Su relevancia practica radica en el despliegue local en hardware modesto mediante Ollama o cualquier runner compatible con llama.cpp, lo que lo hace util para estudio, repaso de examenes y consulta de campo.
+El modelo responde a preguntas en ingles sobre el funcionamiento de las celulas, division celular, rutas de senalizacion, orgánulos y relacion entre fallos celulares y enfermedad. Su relevancia practica es la de un asistente de estudio ligero y portable: al estar cuantizado a ~3.075 millones de parametros en Q4_K_M y ser compatible con Ollama y llama.cpp, puede desplegarse sin conexion en portatiles o equipos sin GPU dedicada. El autor lo presenta explicitamente como una demo gratuita de un kit de mayor tamano.
 
-El autor lo presenta explicitamente como una demo gratuita de un kit comercial mayor (Pro) que incluiria un especialista de mayor tamano, una biblioteca de referencia consultable y ejemplos resueltos. No se dispone de informacion sobre la arquitectura interna de SmolLM3-3B en la documentacion proporcionada, por lo que los detalles de arquitectura se indican como no disponibles.
+La ficha se elabora a partir de los metadatos del Hub y de la model card, que ofrecen informacion muy limitada: hay un unico dato cuantitativo de calidad (una mejora de F1 en un examen interno de biologia celular) y no se publican especificaciones tecnicas de contexto, cuantizaciones alternativas ni benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de HuggingFaceTB/SmolLM3-3B) |
-| Parametros totales | no disponible (modelo base de 3B; tamano del archivo GGUF Q4_K_M: ~1,9 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B, con adaptador especializado fusionado y cuantizacion GGUF); detalles completos no disponibles |
+| Parametros totales | 3.075.098.624 (~3,08 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M publicado; no se listan otras cuantizaciones |
+| Idiomas soportados | Ingles (etiqueta `en`); no se declaran otros idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (libreria `gguf`) |
+| Modelo base | HuggingFaceTB/SmolLM3-3B |
+| Tamano del repositorio | 1,9 GB |
+| Pipeline | text-generation (conversacional) |
+| Descargas / likes | 161 / 0 |
+| Fecha de creacion / actualizacion | 2026-12-19 / 2026-12-25 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica unicamente que el modelo parte de HuggingFaceTB.SmolLM3-3B y que sobre el se aplico un adaptador de especialista en biologia celular que posteriormente se fusiono en los pesos y se cuantizo a GGUF Q4_K_M. No se especifican detalles de la arquitectura del modelo base (tipo de transformer, mecanismos de atencion, atencion lineal u otras innovaciones), ni el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer causal de tipo decoder-only de aproximadamente 3,08 mil millones de parametros, al que el autor ha fusionado un adaptador especializado en biologia celular. La model card no describe el procedimiento de entrenamiento del adaptador (si fue fine-tuning supervisado, DPO u otro metodo), ni el numero de tokens empleados, ni la composicion del dataset, ni si hubo alineamiento adicional con RLHF. Tras la fusion del adaptador, el modelo se cuantizo a GGUF Q4_K_M para su distribucion.
 
-El unico dato cuantitativo de entrenamiento o evaluacion proporcionado por el autor es una "sealed exam receipt" que reporta una mejora de +0,7304 en F1 medio de conjunto de tokens (mean token-set F1) sobre el modelo base en un examen de biologia celular retenido, compuesto por ejercicios con plantilla dentro de la distribucion. El propio autor advierte que esta puntuacion de simulacro no garantiza el rendimiento en condiciones reales de campo. No se describe ningun metodo de entrenamiento adicional.
+La unica innovacion declarada por el autor es la especializacion y la portabilidad: un modelo pequeno con una "receipt" de evaluacion interna propia («Sealed exam receipt») que reporta una mejora de +0,7304 en mean token-set F1 sobre el modelo base en un examen de biologia celular de retencion propio, con ejercicios plantillados en distribucion. El propio autor advierte que esa puntuacion de ejercicio no constituye una garantia de rendimiento en campo.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a biologia celular: explicacion de organulos, vias de senalizacion, division celular y relacion entre fallos celulares y enfermedad.
-- Explicacion simplificada de conceptos, comparacion entre opciones y desarrollo de ejemplos guiados.
-- Generacion de preguntas de repaso y simulacion de examenes (quizzes).
-- Ayuda para redactar preguntas dirigidas a un experto humano.
-- Ejecucion completamente offline, sin nube ni cuenta de usuario.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso, vision ni audio.
-- Capacidad multilingue limitada al ingles segun la etiqueta de idioma.
+- Generacion de texto en ingles centrada en biologia celular: funcionamiento de celulas, division celular, rutas de senalizacion y orgánulos.
+- Explicaciones divulgativas simples y comparaciones entre conceptos u opciones.
+- Resolucion guiada de ejemplos tipo problema (worked examples).
+- Funcion de interrogatorio o cuestionario («quiz») para preparacion de examenes.
+- Redaccion de preguntas dirigidas a un experto real.
+- Relacion entre fallos celulares y enfermedad.
+- Modo conversacional (tag `conversational`) y compatibilidad con endpoints.
+- No se documenta soporte de tool calling, uso de agentes, razonamiento multi-paso, vision ni audio.
+- Monolingue en ingles segun metadatos.
 
 ## Casos de uso
 
-- Estudio para examenes: el modelo responde preguntas directas sobre organulos y vias celulares con explicaciones enfocadas, lo que permite repasar fuera de linea en portatil o telefono con runner GGUF.
-- Generacion de quizzes de autoevaluacion: el modelo puede formular preguntas de repaso y corregir respuestas dentro del dominio de biologia celular, aprovechando que el ajuste se realizo sobre ejercicios con plantilla.
-- Consulta de campo sin conectividad: al ejecutarse con Ollama o llama.cpp en local, sirve para consultar conceptos celulares en avion, zonas rurales o entornos con red restringida.
-- Apoyo a la docencia: un docente puede usarlo para preparar explicaciones simplificadas o comparaciones entre dos procesos celulares antes de validarlas con fuentes primarias.
-- Borrador de preguntas para especialistas: el modelo ayuda a redactar preguntas concretas y bien formuladas que el usuario llevara a un biologo o clinico licenciado.
-- Relacion entre fallos celulares y enfermedad: como apoyo inicial para explorar conexiones conceptuales entre disfunciones celulares y patologias, siempre con verificacion posterior en literatura primaria.
-- Integracion en pipelines de estudio personal: mediante la API local de Ollama o llama.cpp, puede incrustarse en scripts de repaso por lotes o en interfaces de chat propias sin coste de inferencia en la nube.
+- Estudio para examenes de biologia celular: el modelo puede explicar conceptos paso a paso y generar preguntas de repaso, aprovechando su especializacion declarada y la mejora interna reportada sobre el modelo base.
+- Repaso interactivo con cuestionarios: preguntar por orgánulos, fases del ciclo celular o rutas de senalizacion y pedir que formule preguntas de autoevaluacion; adecuado por su tamano reducido y ejecucion offline.
+- Uso en campo o sin conexion: al distribuirse en GGUF y ejecutarse con Ollama o llama.cpp, sirve como referencia portatil en avion, zonas rurales o entornos sin acceso a internet.
+- Apoyo a la docencia: redactar explicaciones introductorias o comparaciones de conceptos para material de aula, revisando siempre las afirmaciones criticas.
+- Generacion de borradores de preguntas para expertos: ayudar a un estudiante o profesional a preparar una consulta estructurada sobre un mecanismo celular.
+- Exploracion inicial de conexiones entre patologia celular y enfermedad: como primer borrador de hipotesis e ideas que despues deben contrastarse con fuentes primarias y literatura cientifica.
+- Asistente de study partner en dispositivos modestos: integrarse en un flujo local de escritorio o portatil con Ollama sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion es el proporcionado por el autor:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion proporcionado por el autor es una metrica interna:
 
-| Metrica | Valor | Contexto |
+| Evaluacion | Metrica | Resultado |
 |---|---|---|
-| Mean token-set F1 (delta frente al base) | +0,7304 | Examen retenido de biologia celular, ejercicios con plantilla dentro de la distribucion |
+| Examen propio de biologia celular (ejercicios plantillados en distribucion) | Mean token-set F1 (delta sobre SmolLM3-3B) | +0,7304 |
 
-El autor califica esta cifra como "recibo de examen sellado" y advierte que una puntuacion de simulacro no constituye una garantia de rendimiento en campo.
+El autor aclara que esta puntuacion procede de ejercicios internos en distribucion y no garantiza rendimiento en uso real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,9 GB para el archivo GGUF Q4_K_M, mas el overhead del runner (del orden de 2 a 3 GB en total segun el contexto configurado).
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer reciente con 4 GB o mas de VRAM es suficiente.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060 o superiores; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cell-biology`) y cualquier runner compatible con llama.cpp.
+- El archivo publicado es GGUF Q4_K_M de unos 1,9 GB, lo que permite ejecutarlo en CPU o GPU de consumo con pocos recursos.
+- VRAM estimada: no disponible de forma oficial; por el tamano del archivo, cabe en GPUs de consumo actuales (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en equipos con 4-8 GB de memoria disponible, con carga adicional para contexto.
+- GPU de servidor no necesarias; A100, H100 u otras GPU de datacenter son sobreespecificadas para este tamano.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cell-biology`), llama.cpp y cualquier runner compatible con GGUF; se indica compatibilidad con endpoints.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel estructural, el modelo se posiciona como un fine-tune especializado de 3B en GGUF Q4_K_M, con licencia Apache-2.0, frente al modelo base HuggingFaceTB.SmolLM3-3B (generalista, mismo linaje y licencia) y frente a otros especialistas de dominio en GGUF de tamano similar, para los que no se aportan cifras comparables.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento en biologia celular |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-cell-biology | no disponible (~3B base, GGUF ~1,9 GB) | no disponible | Apache-2.0 | GGUF | +0,7304 F1 sobre el base en examen propio |
-| HuggingFaceTB/SmolLM3-3B | 3B | no disponible | Apache-2.0 | safetensors y otros | linea base de referencia |
-| Otros especialistas GGUF de dominio | no disponible | no disponible | no disponible | GGUF | no disponible |
+| drbrentallenjensen-cell-biology | ~3,08 mil millones | No disponible | Biologia celular | Apache-2.0 | GGUF en HF y Ollama |
+| HuggingFaceTB/SmolLM3-3B (base) | ~3,08 mil millones | No disponible en esta ficha | Generalista | Apache-2.0 | HF |
+| Otros modelos especializados en dominio de ~3B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+Frente al modelo base SmolLM3-3B, la version especializada anade el adaptador de biologia celular, la cuantizacion Q4_K_M y una mejora interna reportada de +0,7304 F1 en el examen propio, pero con la limitacion de ser monolingue en ingles frente al uso mas general del base. No se han identificado en la informacion disponible otros modelos especializados comparables en biologia celular para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que es un modelo pequeno de demostracion que "puede ser fluido y estar equivocado"; el riesgo de alucinacion en contenido cientifico es relevante.
-- No sustituye el juicio de un profesional licenciado, la normativa vigente ni los procedimientos de un centro; es una ayuda de estudio y referencia.
-- La puntuacion de +0,7304 F1 procede de ejercicios con plantilla dentro de la distribucion y no garantiza el rendimiento en preguntas abiertas o fuera de dominio.
-- Idioma limitado al ingles; no hay soporte documentado de castellano.
-- Longitud de contexto no disponible, lo que impide planificar conversaciones largas con garantias.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no existe validacion independiente de la comunidad.
-- Licencia Apache-2.0: permite uso comercial, pero el autor comercializa un kit Pro separado, por lo que conviene revisar los terminos del proyecto si se pretende un uso productivo.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad, por lo que no es adecuado para flujos automatizados complejos.
+- Es un modelo de demostracion pequeno: el autor advierte explicitamente que puede ser fluido y a la vez incorrecto («fluent and wrong»), con riesgo de alucinacion.
+- La unica metrica de calidad es un examen interno de ejercicios plantillados en distribucion; no es garantia de rendimiento en campo ni en preguntas fuera de distribucion.
+- No es sustituto del juicio de un profesional cualificado, de normativa vigente ni de procedimientos de laboratorio o sitio.
+- Solo soporta ingles segun los metadatos; su uso en castellano no esta respaldado.
+- No documenta longitudes de contexto, tool calling, capacidades de agente ni multimodalidad.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al base en punto flotante.
+- Aunque la licencia es Apache-2.0 y permite uso comercial con atribucion, el modelo base y el adaptador heredan las condiciones de esa licencia; conviene revisar dichas obligaciones antes de integrarlo en produccion.
+- Solo 161 descargas y 0 likes en el momento de la ficha: adopcion y validacion por la comunidad muy escasas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-cell-biology
 - Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-cell-biology
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Otros enlaces (papers, blogs, repos adicionales): no disponibles

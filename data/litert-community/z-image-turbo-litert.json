@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/Z-Image-Turbo-LiteRT",
   "created_at": "2026-07-09T05:50:43.000Z",
-  "updated_at": "2026-11-08T18:35:11.000Z",
+  "updated_at": "2026-12-24T16:52:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 11,
-  "downloads_30d": 4349,
+  "downloads_30d": 4291,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

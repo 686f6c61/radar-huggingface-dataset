@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-GGUF",
   "created_at": "2026-12-21T06:54:51.000Z",
-  "updated_at": "2026-12-21T07:26:13.000Z",
+  "updated_at": "2026-12-24T09:54:48.000Z",
   "license": "kanana-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1463,
+  "downloads_30d": 1536,
   "trending_score": 0,
   "parameters": 30670815104,
   "parameters_human": "30.67B",

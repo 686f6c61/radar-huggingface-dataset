@@ -1,88 +1,92 @@
 # ambitionmagician/drbrentallenjensen-geothermal-energy-technician
 
 ## Resumen
-`ambitionmagician/drbrentallenjensen-geothermal-energy-technician` es un modelo especializado de generacion de texto en ingles, afinado a partir de `HuggingFaceTB/SmolLM3-3B` (3B parametros, familia SmolLM3 de Hugging Face), orientado a preguntas y explicaciones sobre energia geotermica: calor terrestre, pozos y reservorios, bombas de calor, generacion electrica, uso directo, conceptos de perforacion, matematicas de porcentajes y tasas, mantenimiento y seguridad. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) como demostracion gratuita de una linea de kits "Pro" de pago.
 
-El modelo se distribuye como GGUF cuantizado en Q4_K_M (aproximadamente 1,9 GB), lo que permite ejecutarlo en hardware de consumo y de forma totalmente offline mediante Ollama o cualquier runner compatible con llama.cpp. Su interes practico reside en que ilustra el patron de "especialista pequeno + adaptador fusionado + cuantizacion agresiva" para nichos tecnicos, con un caso de uso claro (estudio, repaso y formulacion de preguntas para profesionales) y sin dependencia de nube ni de cuentas.
+El modelo `ambitionmagician/drbrentallenjensen-geothermal-energy-technician` es un especialista de generación de texto en inglés basado en SmolLM3-3B, afinado por Dr. Brent Allen Jensen (Radical Blueprinting Research) para responder preguntas sobre energía geotérmica: calor terrestre, pozos y reservorios, bombas de calor, generación eléctrica, uso directo, conceptos de perforación, matemáticas de porcentajes y tasas, mantenimiento y seguridad. Se distribuye como cuantización GGUF Q4_K_M de aproximadamente 1,9 GB y está pensado para ejecutarse en hardware de consumo, sin nube ni cuentas.
 
-La propia model card es transparente sobre sus limites: es un modelo de demostracion, puede ser fluido y a la vez incorrecto, y su mejora medida en un examen sintetico refleja aprendizaje de plantillas y ejercicios, no dominio real de la materia. No hay datos publicados de arquitectura interna, datos de entrenamiento, longitud de contexto ni benchmarks estandar.
+Tiene 3.075.098.624 parámetros en pesos completos, una ventana de contexto derivada de SmolLM3-3B (no indicada explícitamente en la información disponible) y licencia Apache-2.0. Su relevancia actual es de nicho: demuestra el patrón de especialización mediante adaptador fusionado sobre un modelo pequeño y cuantizado, con despliegue sencillo vía Ollama o llama.cpp.
+
+Es importante contextualizar su rendimiento: el autor declara una mejora de F1 de 0,3310 a 0,9484 en un examen interno de 160 preguntas, pero advierte que el conjunto de evaluación comparte 58 prompts literales con el entrenamiento y que las respuestas siguen plantillas, por lo que la métrica refleja aprendizaje de plantillas y ejercicios sintéticos, no dominio real de la materia.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B; detalles internos no disponibles) |
-| Parametros totales | 3B (heredados del modelo base SmolLM3-3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM3-3B); detalles internos no disponibles |
+| Parámetros totales | 3.075.098.624 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | GGUF Q4_K_M |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF; modelo base en safetensors (no incluido en el repo) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer decoder-only de 3.000 millones de parametros de la familia SmolLM3 de Hugging Face. Sobre esa base se aplico un adaptador especializado en energia geotermica que, segun la model card, se fusiono en los pesos del modelo base y posteriormente se cuantizo a GGUF Q4_K_M. No se especifican en la informacion disponible el tipo de adaptador (LoRA, QLoRA u otro), la libreria de entrenamiento, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La unica evidencia cuantitativa de entrenamiento es el "sealed exam receipt" declarado por el autor: sobre un examen retenido de 160 preguntas de Geothermal Energy Technician, la F1 media por conjunto de tokens pasa de 0,3310 en la base a 0,9484 en el modelo afinado, con un delta de +0,6174 (umbral declarado de delta >= +0,05). El propio autor advierte que los ejercicios sinteticos son plantillados y que 58 de las 160 preguntas selladas reaparecen literalmente en el conjunto de entrenamiento ("concept cycle"), ademas de repetirse plantillas de respuesta; por tanto, el delta demuestra aprendizaje de plantillas y ejercicios, no dominio real de la materia. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modo thinking, etc.).
+El modelo parte de HuggingFaceTB/SmolLM3-3B y añade un adaptador especializado del autor que se fusiona en el modelo base antes de cuantizar a GGUF Q4_K_M. No se proporcionan detalles sobre composición del dataset, número de tokens de entrenamiento, técnicas de alineamiento (RLHF, DPO) ni innovaciones durante el ajuste.
+
+La única información de entrenamiento disponible es la declarada en la model card: se usaron ejercicios sintéticos con plantillas ("templated synthetic drills") y un ciclo de conceptos. El autor reporta que 58 de las 160 preguntas selladas del examen reaparecen literalmente en el entrenamiento, y que las plantillas de respuesta también se repiten, lo cual limita la interpretación de la métrica reportada.
 
 ## Capacidades
-- Generacion de texto en ingles con foco tematico en energia geotermica: calor terrestre, pozos y reservorios, bombas de calor, generacion electrica y uso directo.
-- Explicaciones conceptuales de nivel divulgativo y de estudio: explicar una idea de forma sencilla, comparar dos opciones tecnicas.
-- Resolucion de problemas aritmeticos basicos de energia, porcentajes y tasas, segun la model card.
-- Soporte de estudio: recorrer ejemplos resueltos, hacer cuestionarios de repaso y ayudar a redactar preguntas para consultar a un profesional cualificado.
-- Contenido de mantenimiento y seguridad en el dominio geotermico, con caracter orientativo.
-- Ejecucion offline en hardware de consumo mediante GGUF y Ollama.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso explicito, vision, audio ni modo thinking.
-- Capacidad multilingue no disponible: solo ingles declarado.
+
+- Generación de texto en inglés orientada a temas de energía geotérmica: explicaciones de conceptos, comparaciones entre opciones de uso directo y generación eléctrica.
+- Resolución de problemas aritméticos básicos de energía, porcentajes y tasas.
+- Soporte como material de estudio: cuestionarios previos a exámenes, repaso de conceptos y redacción de preguntas para consultar a un profesional cualificado.
+- Conversación multi-turno (etiqueta `conversational`, pipeline `text-generation`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con runners compatibles con llama.cpp u Ollama.
+- Capacidad de ejecución offline en hardware modesto.
+- No hay evidencia de tool calling, function calling, capacidades multimodales, agentes ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
-- Repaso de examenes y cursos tecnicos: el modelo puede generar preguntas tipo test y explicaciones de conceptos geotermicos para estudiantes de formacion profesional o grados tecnicos, aprovechando su ajuste especifico en el dominio y su ejecucion local sin coste por consulta.
-- Formacion de tecnicos de campo en modo offline: al caber en un portatil o en un equipo modesto con la cuantizacion Q4_K_M de 1,9 GB, puede usarse en obra, en avion o en zonas sin cobertura para consultar definiciones y procedimientos generales.
-- Preparacion de preguntas para un especialista: el modelo ayuda a redactar cuestionarios estructurados que el usuario llevara a un ingeniero o instalador cualificado, lo que reduce el riesgo de depender de sus respuestas como si fueran diseno de ingenieria.
-- Apoyo a la docencia y materiales divulgativos: generacion de borradores de explicaciones, comparativas entre uso directo y generacion electrica, y ejemplos numericos de energia y tasas que el docente revisa antes de publicar.
-- Comparacion de alternativas de climatizacion geotermica: el modelo puede esbozar pros y contras entre bombas de calor geotermicas y otras opciones, siempre como punto de partida para una evaluacion profesional.
-- Entrenamiento de tecnicos en seguridad y mantenimiento: simulacion de preguntas y escenarios de repaso sobre mantenimiento y seguridad, con la advertencia explicita de que no sustituye los protocolos de seguridad, permisos ni la supervision cualificada.
-- Prototipado de asistentes de nicho: sirve como referencia tecnica para desarrolladores que quieran replicar el patron (base SmolLM3-3B + adaptador fusionado + GGUF Q4_K_M) en otros dominios verticales.
+
+- Apoyo de estudio para cursos técnicos de geotermia: el modelo sirve para repasar conceptos de pozos, reservorios y bombas de calor, generar cuestionarios y explicar el temario; su tamaño de 3B y cuantización Q4 lo hacen asequible en portátiles para sesiones de repaso.
+- Cálculos rápidos de energía y tasas: útil para practicar problemas de porcentajes y conversiones en contexto formativo, siempre como ayuda de estudio y no como válvula de decisión técnica.
+- Consulta offline en campo o en entornos sin conectividad: al ejecutarse con Ollama o llama.cpp sin nube, se puede usar en zonas remotas o durante desplazamientos.
+- Comparación de opciones de aplicación geotérmica (uso directo frente a generación eléctrica) a nivel introductorio, para orientar lectura y generar preguntas.
+- Borrador de preguntas para un profesional: el modelo puede ayudar a estructurar dudas antes de una consulta con un ingeniero o técnico cualificado.
+- Material de formación introductoria en charlas o talleres: puede generar explicaciones simples de conceptos como bomba de calor geotérmica o reservorio para públicos no expertos.
+- Prototipo de asistente especializado: desarrolladores pueden usarlo como punto de partida para demostrar el patrón de adaptador fusionado + GGUF cuantizado en un dominio vertical.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion es el examen interno del autor:
 
-| Evaluacion | Base (SmolLM3-3B) | Modelo afinado | Delta |
+| Benchmark | Modelo base | Modelo ajustado | Delta |
 |---|---|---|---|
-| Examen retenido Geothermal Energy Technician (160 preguntas), F1 medio por conjunto de tokens | 0,3310 | 0,9484 | +0,6174 |
+| Examen interno de Geothermal Energy Technician (160 preguntas, F1 por conjuntos de tokens) | 0,3310 | 0,9484 | +0,6174 |
 
-Advertencia del autor: 58 de las 160 preguntas selladas reaparecen literalmente en el conjunto de entrenamiento y las plantillas de respuesta se repiten, por lo que la cifra mide aprendizaje de plantillas y ejercicios, no dominio real de la materia.
+Advertencia del autor: el resultado se obtuvo sobre ejercicios sintéticos basados en plantillas, con 58 de 160 prompts presentes literalmente en el entrenamiento y con plantillas de respuesta recurrentes. La mejora refleja aprendizaje de plantillas y ejercicios, no dominio real demostrado de la materia. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 1,9 GB de pesos en Q4_K_M; con overhead de contexto y runtime, del orden de 2,5 a 3,5 GB segun la longitud de contexto y el backend (estimacion, no dato publicado).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; tarjetas como RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo sobradamente, aunque el modelo esta pensado para equipos modestos.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas de VRAM; tambien en CPU con llama.cpp, con velocidades de generacion reducidas pero funcionales para un modelo de 3B.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-geothermal-energy-technician`), llama.cpp y cualquier runner compatible con GGUF. No se documenta despliegue con vLLM ni TGI, ya que solo se publica GGUF.
-- Latencia y throughput estimados: no disponibles. No hay mediciones publicadas de tokens por segundo ni de latencia.
+
+- VRAM estimada: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB, por lo que la inferencia completa con contexto moderado cabe en torno a 2,5-4 GB de memoria en función de la ventana de contexto y el runtime.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; por ejemplo RTX 3050, RTX 4060 o superiores. GPUs de clase A100, H100 o RTX 4090 no son necesarias.
+- Cabe en GPU de consumo y también en CPU mediante llama.cpp, con rendimiento aceptable por el tamaño reducido.
+- Opciones de despliegue: Ollama (comando directo `ollama run ambitionmagician/drbrentallenjensen-geothermal-energy-technician`), llama.cpp y cualquier runner compatible con GGUF; también disponible vía endpoints compatibles en el Hub.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-geothermal-energy-technician | 3B | No disponible | Especialista en energia geotermica (en) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B (modelo base) | 3B | No disponible en la informacion proporcionada | Modelo generalista multilingue | Apache-2.0 | Pesos en Hugging Face |
-| Otros especialistas GGUF de 3B en Hugging Face | 1B-3B | Variable, no disponible | Nichos diversos | Variable | GGUF en Hugging Face |
+| ambitionmagician/drbrentallenjensen-geothermal-energy-technician | 3,07B | No disponible | Apache-2.0 | Geotermia (ajuste sintético) | HF + Ollama |
+| HuggingFaceTB/SmolLM3-3B | 3B | No disponible en esta ficha | Apache-2.0 | Generalista | HF |
+| Modelos generalistas de 3B (varios proveedores) | ~3B | Variable | Variable | Generalista | Amplia |
 
-El modelo se diferencia del base SmolLM3-3B por el ajuste de dominio y por la cuantizacion Q4_K_M lista para uso offline; frente a otros especialistas GGUF de tamano similar, su rasgo distintivo es la documentacion explicita de un examen interno y de sus caveats, aunque no hay benchmarks estandar que permitan comparar rendimiento de forma objetiva.
+La comparativa indica que el valor diferencial frente al modelo base no está en capacidades nuevas sino en un ajuste de dominio muy acotado con advertencias metodológicas explícitas sobre el conjunto de evaluación. No se dispone de benchmarks comparativos externos frente a otros especialistas de geotermia.
 
 ## Limitaciones y advertencias
-- Riesgo de alucinacion: el propio autor advierte que es un modelo pequeno que "puede ser fluido y a la vez incorrecto"; cualquier dato critico debe verificarse contra fuentes primarias.
-- No es una herramienta de diseno de ingenieria ni de instruccion de perforacion: es una ayuda de estudio; deben seguirse siempre la seguridad del emplazamiento, los permisos y la supervision cualificada.
-- Evaluacion inflada por fuga de datos: 58 de 160 preguntas del examen sellado aparecen literalmente en entrenamiento y las plantillas de respuesta se repiten, por lo que la F1 de 0,9484 no debe interpretarse como dominio real de la materia.
-- Idioma: solo ingles; no hay soporte multilingue declarado, por lo que su uso en castellano no esta garantizado.
-- Contexto: no se publica la longitud de contexto; no debe asumirse una ventana larga para conversaciones multi-turno extensas.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero el modelo base y el adaptador pueden estar sujetos a las condiciones de Hugging Face y del autor; no se documentan restricciones adicionales.
-- Modelo de demostracion: el autor lo presenta como demo gratuita de una linea de kits "Pro" de pago; no hay garantia de mantenimiento, actualizaciones ni soporte.
-- Sin soporte documentado de tool calling, agentes, vision ni audio, lo que limita su integracion en pipelines automatizados complejos.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion independiente.
+
+- Sesgos: no se documentan sesgos específicos, pero al ser un ajuste sintético en un dominio técnico, puede reflejar atajos de plantilla y no una comprensión profunda.
+- Alucinaciones: el propio autor advierte que "puede ser fluido y equivocado"; no debe usarse para decisiones de diseño ingenieril, cálculos críticos ni instrucciones de perforación.
+- La métrica del examen interno está sesgada por contaminación (58 de 160 prompts literales en entrenamiento) y por plantillas reutilizadas en las respuestas.
+- Idioma: solo inglés; no se ofrece cobertura multilingüe.
+- Uso profesional: el autor lo describe explícitamente como "study aid only" y recomienda seguir normas de seguridad, permisos y supervisión cualificada.
+- Licencia Apache-2.0 permite uso comercial en los términos de la licencia, pero la utilidad comercial está acotada por la fiabilidad real no demostrada.
+- No hay datos sobre contexto máximo efectivo ni sobre estabilidad en conversaciones largas.
+- El repo es un demo gratuito; el autor comercializa kits "Pro" separados en Gumroad, lo que no afecta a la licencia del modelo publicado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-geothermal-energy-technician
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-geothermal-energy-technician
-- Kits "Pro" del autor (Gumroad): https://drbrentallenjensen.gumroad.com
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-geothermal-energy-technician
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-geothermal-energy-technician
+- Modelo base: HuggingFaceTB/SmolLM3-3B
+- Kits Pro del autor: https://drbrentallenjensen.gumroad.com

@@ -1,90 +1,107 @@
 # Tinigon/mc3d-depth-models
 
 ## Resumen
+MC3D Player depth models es una coleccion de modelos de estimacion de profundidad monocular en un solo fichero, publicada por el desarrollador Tinigon (usuario `Tinigon` en Hugging Face), disenada para alimentar la aplicacion MC3D Player, que convierte video 2D en 3D. El repositorio no contiene pesos originales entrenados desde cero, sino conversiones optimizadas y de tamano fijo de modelos derivados de Depth Anything V2 (version Small) y de los modelos "Ultimate DAV2" afinados por Jokeru1983 sobre datos de videojuegos (Gaming INet).
 
-Tinigon/mc3d-depth-models es un paquete de modelos de estimación de profundidad monocular en formato ONNX y TFLite, publicados por el desarrollador Tinigon como dependencia de su aplicación MC3D Player, que convierte vídeo 2D en 3D. El repositorio no contiene un modelo único, sino cinco conversiones de pesos derivados de Depth Anything V2 (variantes Small y ViT-B), incluyendo ajustes finos realizados por Jokeru1983 orientados a contenido de videojuegos.
+El valor practico del repositorio esta en el empaquetado multiplataforma: cada modelo se distribuye en ONNX (Windows), TFLite (Android) y Core ML empaquetado en zip (macOS 12, variantes arm64 en fp16 y x64 en fp32), con atencion desarrollada explicitamente y LayerScale plegado en los pesos. Las conversiones se validaron contra los modelos originales con normalizacion min-max, diferencia maxima inferior a 0,02 y correlacion superior a 0,995 (Core ML fp16: diferencia inferior a 0,04, correlacion superior a 0,9999).
 
-La relevancia del paquete es práctica: ofrece artefactos de inferencia con tamaño de entrada fijo, pesos y cómputo en fp16, y salida de profundidad inversa relativa, listos para ejecutarse en Windows (ONNX) y Android (TFLite) sin necesidad de cargar PyTorch. Las conversiones se validaron frente a los modelos originales con una diferencia máxima inferior a 0,02 tras normalización min-max y una correlación superior a 0,995.
-
-Conviene señalar que no se trata de un modelo de lenguaje: la tarea es visión por computador (depth-estimation), no generación de texto, y las licencias son heterogéneas por archivo, con las variantes Ultimate DAV2 restringidas a uso no comercial.
+Es relevante ahora porque cubre un hueco habitual en pipelines de video 2D-a-3D en cliente: inferencia de profundidad ligera (entre 49 MB y 393 MB por fichero) ejecutable en movil, escritorio y Apple Silicon sin depender de un servidor, aunque con una fragmentacion de licencias importante (Apache-2.0 para los modelos base y CC-BY-NC-4.0, no comercial, para los Ultimate DAV2).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (Depth Anything V2, variantes ViT-S y ViT-B) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de tamaño fijo) |
-| Tipos de cuantizacion | fp16 (pesos y cómputo); entrada float32 en ONNX |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | per-model: Apache-2.0 (dav2s) y CC-BY-NC-4.0 (ultimate_dav2_*) |
-| Formato de pesos | ONNX (Windows), TFLite (Android) |
+| Arquitectura | Backbone ViT de Depth Anything V2 (codificador ViT-S o ViT-B segun variante; no se especifica el decodificador en la model card) |
+| Parametros totales | no disponible (la model card no publica recuento de parametros; se infiere ViT-S para `dav2s`/`ultimate_dav2_s`/`ultimate_dav2_ul` y ViT-B para `ultimate_dav2_b`) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (entrada de imagen de tamano fijo; la model card no indica H y W exactos) |
+| Tipos de cuantizacion | Sin cuantizacion entera: conversion fp16 (ONNX Windows, TFLite, Core ML arm64) y fp32 (Core ML para Intel x64) |
+| Idiomas soportados | no disponible (tarea de vision; no depende de idioma) |
+| Licencia | Mixta, "per-model": Apache-2.0 para `dav2s`; CC-BY-NC-4.0 para `ultimate_dav2_b`, `ultimate_dav2_s` y `ultimate_dav2_ul` |
+| Formato de pesos | ONNX (Windows), TFLite (Android), Core ML empaquetado en zip (macOS arm64 y macOS x64); `models.json` con tamano y sha256; repositorio de 1,5 GB |
+
+Entradas y salidas por plataforma:
+
+| Plataforma | Entrada | Salida | Precision |
+|---|---|---|---|
+| Windows (ONNX) | `x` `[1,3,H,W]`, RGB normalizado con estadisticas ImageNet, float32 | `depth` `[1,H,W]` | fp16 |
+| Android (TFLite) | `[1,H,W,3]` | `[1,H,W]` | fp16 |
+| macOS arm64 (Core ML) | imagen fija (H, W no especificados) | mapa de profundidad | fp16 |
+| macOS x64 (Core ML) | imagen fija (H, W no especificados) | mapa de profundidad | fp32 |
+
+Artefactos por modelo y plataforma:
+
+| Modelo | Plataforma | Origen | Licencia | Tamano |
+|---|---|---|---|---|
+| `dav2s` | windows | Depth Anything V2 Small | Apache-2.0 | 101 MB |
+| `ultimate_dav2_b` | windows | Ultimate DAV2 ViT-B Gaming INet Quality (Jokeru1983) | CC-BY-NC-4.0 | 393 MB |
+| `ultimate_dav2_s` | windows | Ultimate DAV2 ViT-S Gaming INet Quality (Jokeru1983) | CC-BY-NC-4.0 | 101 MB |
+| `ultimate_dav2_ul` | windows | Ultimate DAV2 ViT-S Gaming INet Ultra-Light (Jokeru1983) | CC-BY-NC-4.0 | 87 MB |
+| `dav2s` | android | Depth Anything V2 Small | Apache-2.0 | 49 MB |
+| `dav2s` | macos-arm64 | Depth Anything V2 Small | Apache-2.0 | 90 MB |
+| `ultimate_dav2_s` | macos-arm64 | Ultimate DAV2 ViT-S Gaming INet Quality | CC-BY-NC-4.0 | 90 MB |
+| `ultimate_dav2_ul` | macos-arm64 | Ultimate DAV2 ViT-S Gaming INet Ultra-Light | CC-BY-NC-4.0 | 77 MB |
+| `dav2s` | macos-x64 | Depth Anything V2 Small | Apache-2.0 | 181 MB |
+| `ultimate_dav2_s` | macos-x64 | Ultimate DAV2 ViT-S Gaming INet Quality | CC-BY-NC-4.0 | 181 MB |
+| `ultimate_dav2_ul` | macos-x64 | Ultimate DAV2 ViT-S Gaming INet Ultra-Light | CC-BY-NC-4.0 | 155 MB |
 
 ## Arquitectura y entrenamiento
+Los modelos son conversiones de Depth Anything V2, una familia de estimadores de profundidad monoculares basados en Vision Transformer. Segun la model card, los ficheros proceden de los pesos originales de PyTorch de Depth Anything V2 Small y de los modelos Ultimate DAV2 (ViT-S Gaming INet Quality, ViT-S Gaming INet Ultra-Light y ViT-B Gaming INet Quality) afinados por Jokeru1983 a partir de Depth Anything V2. No se entrenaron pesos nuevos en este repositorio.
 
-Los modelos subyacentes pertenecen a la familia Depth Anything V2, basada en un Vision Transformer con codificador ViT-S o ViT-B y una cabeza de estimación de profundidad densa. El repositorio incluye las variantes `dav2s` (Depth Anything V2 Small original), `ultimate_dav2_s` y `ultimate_dav2_ul` (ViT-S Gaming INet Quality y Ultra-Light) y `ultimate_dav2_b` (ViT-B Gaming INet Quality), estas últimas ajustadas por Jokeru1983 a partir de Depth Anything V2.
-
-Las conversiones aplicadas por MC3D Player consisten en: tamaño de entrada fijo, pesos y cómputo en fp16, atención escrita explícitamente y LayerScale plegado en los pesos. La entrada ONNX es `x` con forma `[1,3,H,W]` en RGB normalizado con estadísticas de ImageNet, y la salida `depth` con forma `[1,H,W]` en profundidad inversa relativa. En Android, la entrada TFLite es `[1,H,W,3]` y la salida `[1,H,W]`. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO (no aplica al tratarse de un modelo de visión).
+Las modificaciones aplicadas durante la conversion son tres: fijar el tamano de entrada, pasar pesos y computo a fp16 (fp32 en Core ML para Intel) y reescribir el mecanismo de atencion de forma explicita plegando LayerScale dentro de los pesos, manteniendo resultados equivalentes. La salida es profundidad inversa relativa normalizada, no distancia metrica. La validacion reportada compara contra los modelos originales tras normalizacion min-max: diferencia maxima por debajo de 0,02 y correlacion superior a 0,995 en ONNX/TFLite, y diferencia por debajo de 0,04 con correlacion superior a 0,9999 en Core ML fp16. No se detallan los datos de entrenamiento de los modelos base ni si hubo RLHF/DPO (no aplica a una tarea de vision).
 
 ## Capacidades
-
-- Estimación de profundidad monocular densa a partir de una imagen RGB.
-- Salida de profundidad inversa relativa, normalizable para su uso en pipelines de reconstrucción 3D.
-- Inferencia con tamaño de entrada fijo, adecuada para despliegue en tiempo real en escritorio y móvil.
-- Ejecución en Windows mediante ONNX Runtime y en Android mediante TFLite.
-- Variantes ligeras (Ultra-Light de 87 MB, Small de 49-101 MB) para dispositivos con recursos limitados.
-- Variantes ajustadas a contenido de videojuegos (Gaming INet) para escenas sintéticas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Estimacion de profundidad monocular a partir de un fotograma RGB: genera un mapa `[1,H,W]` de profundidad inversa relativa, util para parallax y desplazamiento en 3D.
+- Conversion de video 2D a 3D fotograma a fotograma dentro de MC3D Player, que descarga bajo demanda el modelo adecuado a partir de `models.json`.
+- Inferencia en cliente en tres plataformas: Windows via ONNX Runtime, Android via TFLite y macOS via Core ML (Apple Silicon e Intel).
+- Ejecucion con pesos en fp16 en todas las variantes salvo Core ML x64, lo que reduce el ancho de banda de memoria y el tamano en disco.
+- Variante especializada en contenido de videojuegos (`ultimate_dav2_*`, afinada con Gaming INet) frente a la variante generica (`dav2s`).
+- Verificacion de integridad de los ficheros descargados mediante sha256 declarado en `models.json`.
+- No dispone de generacion de texto, tool calling, capacidades de agente, vision multimodal conversacional ni soporte multilingue: es un modelo puramente de vision y profundidad.
 
 ## Casos de uso
-
-- Conversión de vídeo 2D a 3D en MC3D Player: el modelo genera el mapa de profundidad por fotograma que la aplicación usa para estimar disparidad y renderizar la vista estereoscópica; su tamaño de entrada fijo y fp16 permiten procesar secuencias de vídeo con latencia controlada.
-- Efectos de paralaje en vídeo para redes sociales: integrar la variante `dav2s` en un pipeline de postproceso que aplique desplazamiento de píxeles según la profundidad para simular movimiento de cámara.
-- Reconstrucción 3D aproximada de escenas: usar la profundidad inversa relativa como entrada a herramientas de malla o nube de puntos para prototipado rápido de escenas de interior.
-- Aplicaciones móviles de realidad aumentada: desplegar la variante TFLite de 49 MB en Android para insertar objetos virtuales con oclusión básica basada en profundidad.
-- Procesado de capturas de videojuegos: emplear las variantes `ultimate_dav2_*` ajustadas a contenido gaming para generar mapas de profundidad en escenas sintéticas donde los modelos genéricos rinden peor.
-- Segmentación asistida por profundidad: combinar el mapa de profundidad con máscaras de segmentación para separar primer plano y fondo en tareas de edición de imagen o vídeo.
-- Control de calidad en pipelines de visión: usar la salida de profundidad como señal auxiliar para detectar oclusiones o estimar distancias relativas en sistemas de captura.
+- Video 2D a 3D en escritorio Windows: integrar `dav2s` en ONNX Runtime (101 MB, fp16) para generar mapas de profundidad por fotograma y aplicar parallax o desplazamiento en un reproductor 3D; encaja porque el modelo es ligero y la salida es directamente un mapa de profundidad listo para sintesis.
+- Aplicacion movil Android de efecto 3D para video corto: usar la conversion TFLite `dav2s` (49 MB) dentro de un pipeline on-device, evitando subir fotogramas a un servidor y manteniendo la inferencia en GPU/NNAPI del dispositivo.
+- Renderizado 3D de grabaciones de videojuegos: emplear `ultimate_dav2_b` (ViT-B Gaming INet Quality, 393 MB) en Windows, o `ultimate_dav2_s` (101 MB) donde haya menos VRAM, porque el afinado sobre contenido de gaming mejora la coherencia de profundidad en escenas de videojuego frente al modelo generico.
+- Distribucion en macOS por App Store o macOS 12+: empaquetar la variante Core ML zip (90 MB en arm64 con `dav2s`) para aprovechar la aceleracion nativa y mantener un tamano descargable razonable; la variante `macos-x64` en fp32 (181 MB) cubre Macs Intel.
+- Prototipado rapido de pipelines de profundidad en Python: cargar el ONNX de `dav2s` con onnxruntime y entry de entrada `[1,3,H,W]` en RGB normalizado ImageNet, lo que permite validar soluciones 3D escribiendo menos codigo que con el stack original de PyTorch.
+- Navegacion por video sin servidor en entornos con conectividad limitada: los modelos se descargan una vez (49-393 MB) y se ejecutan localmente, lo que reduce coste de GPU en la nube y latencia de red en aplicaciones de reproduccion o demostracion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada por el autor es la validación de las conversiones frente a los modelos originales: diferencia máxima inferior a 0,02 tras normalización min-max y correlación superior a 0,995.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la fidelidad de las conversiones frente a los modelos originales (diferencia maxima inferior a 0,02 y correlacion superior a 0,995 en ONNX/TFLite; inferior a 0,04 y superior a 0,9999 en Core ML fp16), no metricas de profundidad como AbsRel o delta1.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; por el tamaño de los archivos (49-393 MB en fp16), la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponible; cualquier GPU con soporte ONNX Runtime o TFLite es suficiente por el reducido tamaño de los modelos.
-- Cabe en GPU de consumo: sí, todas las variantes (el archivo más grande es de 393 MB).
-- Opciones de despliegue: ONNX Runtime en Windows, TFLite en Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de visión).
-- Latencia y throughput estimados: no disponible.
+- VRAM y memoria: al operar en fp16 y con entrada fija, el uso de memoria es proporcional al peso del fichero. Cifras de referencia por variante: `ultimate_dav2_ul` 77-155 MB, `ultimate_dav2_s` y `dav2s` 49-181 MB segun plataforma, `ultimate_dav2_b` 393 MB. El rango de memoria de trabajo para activaciones y atencion no esta publicado.
+- Cabe en consumer GPU y en hardware de gama baja: todas las variantes son lo bastante pequenas para ejecutarse en GPU integradas, telefonos Android y Apple Silicon; `ultimate_dav2_b` (393 MB) sigue siendo viable en una RTX 4090 o una GPU de portatil con 4 GB o mas, aunque no hay requisitos oficiales publicados.
+- GPU recomendadas: no disponible. La model card no prescribe GPU; las plataformas objetivo son Windows con ONNX Runtime, Android con TFLite y macOS con Core ML (ANE/GPU Apple).
+- Opciones de despliegue: ONNX Runtime (Windows), TFLite (Android), Core ML (macOS arm64 y x64). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un estimador de profundidad.
+- Latencia y throughput: no disponibles. La model card no publica tiempos por fotograma.
 
 ## Comparativa con modelos similares
+No se publican datos de rendimiento para comparar, por lo que la comparativa se limita a disponibilidad, tamano, contexto y licencia:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tinigon/mc3d-depth-models (dav2s) | no disponible | no aplica | validación: correlación > 0,995 vs original | Apache-2.0 | ONNX/TFLite |
-| Depth Anything V2 Small (original) | no disponible | no aplica | referencia de la conversión | Apache-2.0 | PyTorch |
-| Ultimate DAV2 ViT-S Gaming (Jokeru1983) | no disponible | no aplica | ajuste fino para gaming | CC-BY-NC-4.0 | PyTorch / conversiones |
-| MiDaS / DPT | no disponible | no aplica | no disponible | MIT (según variante) | PyTorch |
-
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
+| Modelo | Formato | Tamano por variante | Licencia | Notas |
+|---|---|---|---|---|
+| `Tinigon/mc3d-depth-models` (este repo) | ONNX, TFLite, Core ML | 49 MB - 393 MB | Apache-2.0 / CC-BY-NC-4.0 (por modelo) | Conversiones de tamano fijo, entrada fija, salida en profundidad inversa relativa; verificacion sha256 |
+| Depth Anything V2 Small (original, DepthAnything/Depth-Anything-V2) | PyTorch | no disponible en la informacion | Apache-2.0 | Modelo base de `dav2s`; requiere stack PyTorch y entrada de tamano variable |
+| Ultimate DAV2 ViT-S Gaming INet (Jokeru1983/Ultimate_DAV2_ViT-S_Gaming) | no disponible | no disponible | CC-BY-NC-4.0 | Base de `ultimate_dav2_s` y `ultimate_dav2_ul`; afinado para contenido de gaming |
+| Otras librerias de estimacion de profundidad (p. ej. MiDaS/DPT) | no disponible | no disponible | no disponible | No se incluyen en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Las variantes `ultimate_dav2_b`, `ultimate_dav2_s` y `ultimate_dav2_ul` están bajo CC-BY-NC-4.0: uso no comercial únicamente.
-- La licencia es por archivo (`per-model`); es necesario verificar la licencia de cada artefacto antes de redistribuirlo o integrarlo en un producto.
-- La salida es profundidad inversa relativa, no métrica: no permite obtener distancias absolutas en metros sin calibración adicional.
-- El tamaño de entrada es fijo; imágenes de otras resoluciones deben redimensionarse, lo que puede afectar a la precisión en escenas con detalle fino.
-- Los modelos están ajustados en parte a contenido de videojuegos; su comportamiento en escenas reales puede diferir del de los modelos originales.
-- No se han publicado benchmarks propios ni evaluación de sesgos; al ser modelos de visión, el riesgo de alucinación se traduce en mapas de profundidad incorrectos en escenas ambiguas, reflectantes o con oclusiones severas.
-- El repositorio no incluye documentación sobre requisitos de hardware ni latencias medidas.
+- Licencias no homogeneas: `ultimate_dav2_b`, `ultimate_dav2_s` y `ultimate_dav2_ul` son CC-BY-NC-4.0, es decir, solo uso no comercial. Solo `dav2s` es Apache-2.0. Usar el paquete completo en un producto comercial exige revisar fichero por fichero.
+- Atribucion obligatoria cuando aplique CC-BY-NC-4.0, con referencia a Jokeru1983 como autor del afinado y a Depth Anything V2 como base.
+- Entrada de tamano fijo: las conversiones fuerzan una resolucion de entrada concreta (H y W no publicados en la model card), por lo que hay que consultar `models.json` y el codigo de MC3D Player antes de integrar, y reescalar los fotogramas en consecuencia.
+- Salida de profundidad relativa inversa, no metrica: no sirve para reconstruccion 3D con escala absoluta sin calibracion adicional.
+- Riesgo de errores propios del estimador monocular: en superficies reflectantes, texturas repetidas, objetos finos, escenas con poca textura y contenido fuera de la distribucion de entrenamiento la profundidad puede ser incorrecta. No hay metricas de benchmarks publicadas que cuantifiquen este riesgo.
+- El afinado de los modelos Ultimate DAV2 se realizo con datos de videojuegos, por lo que puede ser suboptimo en escenas naturales o de fotografia; a la inversa, `dav2s` es el modelo generico de la familia.
+- Validacion de la conversion limitada a tolerancia numerica (diferencia maxima inferior a 0,02 y correlacion superior a 0,995); no sustituye a una evaluacion comparativa contra el original con metricas de profundidad.
+- Sin datos sobre sesgos de dominio, idioma o la poblacion representada por el 数据集 ("dataset") de los modelos base; no disponible.
+- Popularidad y respaldo muy bajos: 24 descargas y 0 likes en el momento de la consulta, repositorio actualizado el 2026-12-25 para un proyecto personal (MC3D Player), lo que implica un riesgo razonable de mantenimiento irregular.
+- No se han publicado instrucciones generales de despliegue mas alla de las plataformas de MC3D Player; el uso fuera del reproductor requiere validar las interfaces de entrada y salida por cuenta propia.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/Tinigon/mc3d-depth-models
-- Repositorio MC3D Player: https://github.com/tinigon89/MC3D-Player
-- Depth Anything V2: https://github.com/DepthAnything/Depth-Anything-V2
-- Ultimate DAV2 ViT-S Gaming (Jokeru1983): https://huggingface.co/Jokeru1983/Ultimate_DAV2_ViT-S_Gaming
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Codigo de MC3D Player: https://github.com/tinigon89/MC3D-Player
+- Depth Anything V2 (modelo base): https://github.com/DepthAnything/Depth-Anything-V2
+- Modelo Ultimate DAV2 ViT-S Gaming (Jokeru1983): https://huggingface.co/Jokeru1983/Ultimate_DAV2_ViT-S_Gaming
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Licencia CC-BY-NC-4.0: https://creativecommons.org/licenses/by-nc/4.0/

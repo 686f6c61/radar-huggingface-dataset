@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/embeddinggemma-2-GGUF",
   "created_at": "2026-12-13T12:55:24.000Z",
-  "updated_at": "2026-12-23T17:07:05.000Z",
+  "updated_at": "2026-12-24T19:08:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1982,
+  "downloads_30d": 2197,
   "trending_score": 0,
   "parameters": 271002648,
   "parameters_human": "271.0M",

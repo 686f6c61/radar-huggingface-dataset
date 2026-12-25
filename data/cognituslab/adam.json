@@ -1,0 +1,163 @@
+{
+  "schema": 2,
+  "id": "CognitusLab/Adam",
+  "slug": "cognituslab-adam",
+  "author": "CognitusLab",
+  "url": "https://huggingface.co/CognitusLab/Adam",
+  "created_at": "2026-12-24T02:10:09.000Z",
+  "updated_at": "2026-12-25T05:39:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "axim-os",
+  "languages": [
+    "en",
+    "fr",
+    "es",
+    "de",
+    "zh",
+    "ja",
+    "ko",
+    "ar",
+    "hi",
+    "pt"
+  ],
+  "tags": [
+    "axim-os",
+    "synaxim",
+    "adam",
+    "axim-turbo",
+    "multimodal",
+    "vision",
+    "int4",
+    "attention-equals-memory",
+    "rcr-superposition",
+    "moe",
+    "obi-runge-rk4",
+    "cognitive-gates",
+    "cognitus-lab",
+    "image-text-to-text",
+    "custom_code",
+    "en",
+    "fr",
+    "es",
+    "de",
+    "zh",
+    "ja",
+    "ko",
+    "ar",
+    "hi",
+    "pt",
+    "base_model:CognitusLab/Chiike",
+    "base_model:finetune:CognitusLab/Chiike",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7958983093,
+  "storage_human": "8.0 GB",
+  "context_length": null,
+  "base_model": "CognitusLab/Chiike",
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multimodal Reasoning",
+      "dataset": "MMMU-Pro (10-Choice Multimodal)",
+      "metric": "Accuracy",
+      "value": 34.74
+    },
+    {
+      "task": "Expert Multimodal & Text Reasoning",
+      "dataset": "Humanity's Last Exam (Full Multimodal)",
+      "metric": "Accuracy",
+      "value": 5.48
+    },
+    {
+      "task": "Graduate Science Reasoning",
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy",
+      "value": 38.38
+    },
+    {
+      "task": "Multi-Discipline Reasoning",
+      "dataset": "MMLU-Pro (10-Choice)",
+      "metric": "Accuracy",
+      "value": 39.74
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Instruction-Strict Accuracy",
+      "value": 50.72
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Strict Accuracy",
+      "value": 38.82
+    },
+    {
+      "task": "Knowledge & Science",
+      "dataset": "ARC-Easy Knowledge",
+      "metric": "Accuracy",
+      "value": 91.5
+    },
+    {
+      "task": "General Knowledge",
+      "dataset": "MMLU Core Baseline",
+      "metric": "Accuracy",
+      "value": 65
+    },
+    {
+      "task": "CLI & Systems Execution",
+      "dataset": "Terminal-Bench (Live Bash Execution)",
+      "metric": "Pass Rate",
+      "value": 65
+    },
+    {
+      "task": "Function Calling (AST)",
+      "dataset": "BFCL Simple (AST)",
+      "metric": "AST Accuracy",
+      "value": 24.75
+    },
+    {
+      "task": "Contamination-Free Reasoning",
+      "dataset": "LiveBench (Reasoning)",
+      "metric": "Accuracy",
+      "value": 17.5
+    },
+    {
+      "task": "Long-Context Recall",
+      "dataset": "RULER / Needle-in-a-Haystack (4K)",
+      "metric": "Exact Recall",
+      "value": 100
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (Fixed AST Turn-1)",
+      "metric": "Pass@1",
+      "value": 2.44
+    },
+    {
+      "task": "Competition Mathematics",
+      "dataset": "AIME 2024 + 2025",
+      "metric": "Accuracy",
+      "value": 1.67
+    }
+  ],
+  "sources": []
+}

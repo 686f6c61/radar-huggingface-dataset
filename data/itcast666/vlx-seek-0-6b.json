@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "itcast666/vlx-seek-0.6B",
+  "slug": "itcast666-vlx-seek-0-6b",
+  "author": "itcast666",
+  "url": "https://huggingface.co/itcast666/vlx-seek-0.6B",
+  "created_at": "2026-12-25T06:14:54.000Z",
+  "updated_at": "2026-12-25T06:37:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "vlx_seek_1_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1563990840,
+  "parameters_human": "1.56B",
+  "storage_bytes": 3148107161,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

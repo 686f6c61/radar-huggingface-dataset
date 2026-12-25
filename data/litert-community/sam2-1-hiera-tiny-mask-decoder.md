@@ -2,113 +2,106 @@
 
 ## Resumen
 
-SAM2.1-Hiera-Tiny-Mask-Decoder es la conversión a LiteRT/TFLite del decodificador de máscaras del modelo SAM 2.1 Hiera-Tiny de Meta, publicada por la comunidad litert-community. No se trata de un modelo completo de segmentación, sino de la mitad ligera del pipeline de SAM 2: recibe las incrustaciones de imagen generadas por el codificador y un prompt de punto, y devuelve máscaras de segmentación por cada clic del usuario. El codificador de imagen (la mitad pesada) se distribuye por separado.
+SAM2.1-Hiera-Tiny-Mask-Decoder es la conversion a LiteRT/TFLite del decodificador de mascaras de SAM 2.1 Hiera-Tiny de Meta, el componente ligero que transforma una pista de prompt (un clic) en mascaras de segmentacion. Lo publica la comunidad litert-community y esta pensado para ejecutarse integramente en la GPU de moviles y navegadores mediante la API CompiledModel de LiteRT (delegado ML Drift / LITERT_CL). Se distribuye en FP16, ocupa 17 MB (sam2_tiny_mask_decoder_v2_fp16.tflite, la version recomendada) y forma pareja con el codificador de imagen SAM 2.1 Hiera-Tiny, que se ejecuta una vez por imagen (208 ms en Galaxy S26) frente a los ~10 ms por clic del decodificador.
 
-El modelo está pensado para inferencia totalmente en dispositivo, ejecutándose en la GPU móvil mediante la API `CompiledModel` de LiteRT con el delegado ML Drift. Su arquitectura es un transformer bidireccional de dos capas con atención cruzada token-imagen, seguido de un sobremuestreador de máscaras. Con 17 MB en FP16, permite interacción de "toca para segmentar" con latencias de decenas de milisegundos por clic en teléfonos de gama alta.
-
-La relevancia actual reside en que demuestra un caso realista de segmentación interactiva en el borde sin conexión a la nube, con métricas medidas en dispositivos concretos (Pixel 8a, Galaxy S26) y una corrección técnica documentada sobre un fallo silencioso del delegado GPU que producía máscaras erróneas en la primera versión del artefacto.
+Su relevancia es practica: demuestra segmentacion interactiva "tap-to-segment" en dispositivo sin nube, con latencias de 8-10 ms por clic en moviles (Galaxy S26, Pixel 8a) y 7,9 ms en navegador via WebGPU. La version v2 corrige un fallo numerico del delegado GPU con atencion de rango 3 que devolvia mascaras silenciosamente incorrectas, y mantiene la misma interfaz de entrada/salida, por lo que es sustituto directo. Todo el peso del modelo hereda la licencia Apache-2.0 del checkpoint base de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional de 2 capas (atención cruzada token↔imagen) + sobremuestreador de máscaras |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija de 1024×1024 en espacio de modelo) |
-| Tipos de cuantizacion | FP16 (artefactos `sam2_tiny_mask_decoder_fp16.tflite` y `sam2_tiny_mask_decoder_v2_fp16.tflite`) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | Transformer bidireccional de 2 capas (cross-attention token↔imagen) + upsampler de mascaras |
+| Parametros totales | no disponible (tamano de fichero FP16: 17 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (no es modelo de lenguaje; trabaja sobre embeddings de imagen 64×64) |
+| Tipos de cuantizacion | FP16 |
+| Idiomas soportados | no disponible (modelo de vision, independiente del idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | TFLite (LiteRT); tamaño 17 MB en FP16 |
-| Entradas | `image_embeddings [1,256,64,64]`, `sparse_prompt [1,2,256]`, `feat_s1 [1,64,128,128]`, `feat_s0 [1,32,256,256]` |
-| Salidas | `pred_masks [1,3,256,256]` (logits, 3 candidatos multimáscara), `iou_scores [1,3]` |
-| Operadores | BATCH_MATMUL ×15, SOFTMAX ×7, GELU ×2, CONV_2D ×2; `banned ops = NONE`, 0 tensores >4-D |
-| Modelo base | facebook/sam2.1-hiera-tiny |
+| Formato de pesos | TFLite (.tflite) para LiteRT / LiteRT.js |
+
+Entradas: `image_embeddings [1,256,64,64]`, `sparse_prompt [1,2,256]`, `feat_s1 [1,64,128,128]`, `feat_s0 [1,32,256,256]`. Salidas: `pred_masks [1,3,256,256]` (logits, 3 candidatas multimask) e `iou_scores [1,3]`. Conjunto de operadores: `banned ops = NONE`, `>4-D tensors = 0` (BATCH_MATMUL ×15, SOFTMAX ×7, GELU ×2, CONV_2D ×2).
 
 ## Arquitectura y entrenamiento
 
-El decodificador es la mitad prompt-conditioned del camino de imagen de SAM 2. Consta de un transformer bidireccional de dos capas en el que los tokens de prompt (punto positivo codificado en el host) y los tokens de imagen se atienden mutuamente mediante atención cruzada, seguido de una cabeza que produce tres candidatos de máscara a resolución 256×256 junto con puntuaciones IoU para seleccionar el mejor. La versión `v2` mantiene la dimensión de lote principal en la atención (SDPA de rango 4, `[1, heads, N, d]`), corrección necesaria porque el delegado GPU de LiteRT calculaba mal la forma de rango 3 con el lote colapsado.
+El modelo es el decodificador de mascaras condicionado por prompt de la ruta de imagen de SAM 2 (segment-anything). Consiste en un transformer bidireccional de dos capas con cross-attention entre tokens de prompt e imagen, seguido de un upsampler que produce tres mascaras candidatas de 256×256 con sus correspondientes puntuaciones IoU. Trabaja sobre la piramide de caracteristicas del codificador Hiera-Tiny, que debe ejecutarse una vez por imagen; el decodificador consume `image_embeddings` y las caracteristicas `feat_s0`/`feat_s1`, y la codificacion del punto (posicional sin/cos) se realiza en el host con los constantes `posmat`, `point_embed` y `not_a_point` para mantener el grafo decisor libre de sin/cos.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo etapas de ajuste por refuerzo o preferencias; esos detalles pertenecen al modelo original de Meta y no se documentan en esta conversión. La innovación técnica destacable es de ingeniería de despliegue: el grafo se ha reescrito para evitar operadores prohibidos por el delegado, mantener todos los tensores en rango ≤4 y excluir las funciones sin/cos del grafo GPU, codificando el prompt en el host con las constantes `posmat [2,128]`, `point_embed[1] [256]` y `no_memory`. La variante de codificador asociada ya incorpora `conv_s0`/`conv_s1` y `no_memory`, de modo que sus salidas son directamente consumibles por este decodificador sin remodelado intermedio.
+El entrenamiento es el del checkpoint original facebook/sam2.1-hiera-tiny (Meta, Apache-2.0); sobre el no se ha realizado reentrenamiento en esta conversion, solo cuantizacion a FP16 y trazado a TFLite para LiteRT. La conversion v2 sostiene la dimension de batch en la atencion (SDPA rango 4, `[1, heads, N, d]`), frente a la v1 que colapsaba el batch y provocaba errores numericos en el delegado GPU de ciertos telefonos. No se ha publicado informacion sobre datos de entrenamiento, tokens o metodos de alineacion para este artefacto concreto; corresponde al modelo base.
 
 ## Capacidades
 
-- Segmentación interactiva por punto: convierte un clic (coordenada x,y en espacio 1024×1024) en tres máscaras candidatas con puntuación IoU.
-- Selección automática de la mejor máscara mediante `argmax` sobre `iou_scores`.
-- Segmentación multimáscara: los tres candidatos cubren interpretaciones alternativas del mismo punto (objeto, parte, región).
-- Ejecución completa en GPU móvil: 425 de 425 nodos delegados en Pixel 8a con el artefacto `v2`.
-- Ejecución en navegador vía LiteRT.js y WebGPU, con reserva a WASM.
-- Aceleración por NPU en hardware Qualcomm (delegado QNN/HTP) en Galaxy S26.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje; es un componente puramente visual.
-- No soporta audio ni generación de texto.
+- Segmentacion interactiva por punto: un clic (coordenada x,y en espacio 1024) genera tres mascaras candidatas y sus IoU.
+- Seleccion automatica de la mejor mascara mediante argmax de IoU.
+- Salida en logits 256×256 reescalables al tamano de la imagen original.
+- Decodificacion en GPU de movil mediante LiteRT (ML Drift / LITERT_CL) y en navegador via LiteRT.js sobre WebGPU, con fallback a WASM.
+- Ejecucion en CPU como alternativa al delegado GPU.
+- Inferencia de bajisima latencia por clic (~8-10 ms en Galaxy S26 y Pixel 8a).
+- Uso combinado con el codificador de imagen SAM 2.1 Hiera-Tiny (repositorio complementario de litert-community).
+- No dispone de generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Edición fotográfica en el móvil: el usuario toca un objeto en la imagen y obtiene una máscara precisa en 10-30 ms por toque, lo que permite selecciones en tiempo real sin enviar la foto a un servidor. El decodificador se ejecuta por cada clic mientras el codificador se ejecuta una sola vez por imagen.
-- Recorte y sustitución de fondos en aplicaciones de cámara: tras una pasada del codificador (208 ms en Galaxy S26), cada ajuste del punto de selección cuesta unos 10 ms, suficiente para retroalimentación visual fluida.
-- Anotación asistida de datasets: un anotador hace clic sobre el objeto y el modelo propone la máscara; el flujo reduce el tiempo por instancia frente a la delineación manual y funciona sin conexión en portátiles o tablets.
-- Herramientas de accesibilidad: selección de regiones de una imagen mediante un único punto, útil en interfaces con entrada limitada (pantallas táctiles pequeñas, control por mirada o conmutadores).
-- Procesamiento en el borde con privacidad: aplicaciones médicas o industriales donde la imagen no puede salir del dispositivo; el par codificador-decodificador completo corre localmente en GPU o NPU.
-- Demos web sin instalación: integración en páginas con LiteRT.js y WebGPU para segmentación interactiva en el navegador (8,33 ms p50 en un M4 Max con Chromium 151), útil para validación rápida de producto.
-- Segmentación por lotes en pipelines de visión: combinado con el codificador, permite generar máscaras para múltiples puntos de interés sobre la misma imagen reutilizando las incrustaciones.
+- Herramienta de recorte en apps de edicion movil: tras ejecutar el codificador una vez, cada toque del usuario sobre el objeto genera una mascara en ~10 ms, lo que permite interaccion "tap-to-segment" sin servidor.
+- Retoque de fotos en navegador: la demo de Hugging Face Spaces muestra el decodificador y el codificador corriendo en WebGPU (LiteRT.js), con lo que se puede integrar en un editor web sin instalar nada.
+- Seleccion interactiva de objetos en documentos o capturas para apps de accesibilidad o automatizacion de pantalla, aprovechando el bajo coste por clic frente al coste unico del codificador.
+- Anotacion asistida de datasets de vision por computador en dispositivos: el anotador marca puntos y el modelo propone mascaras, reduciendo el tiempo de etiquetado sin depender de un backend.
+- Segmentacion de productos en aplicaciones de comercio electronico (mascaras para fondos, pruebas virtuales) en el propio telefono, manteniendo la imagen en el dispositivo.
+- Prototipado en web con LiteRT.js: evaluacion rapida de segmentacion interactiva en el navegador (12-20 ms por interaccion incluido codificador) sin infraestructura adicional.
+- Pipeline offline en dispositivos de borde: combinacion con el codificador Hiera-Tiny para segmentar areas de interes en tareas de analisis de imagen local.
 
 ## Benchmarks y rendimiento
 
-Latencias medidas en dispositivo por el autor (edge-compat), en milisegundos p50 por toque:
+No se han publicado resultados de benchmarks de calidad (mIoU, precision por dataset) en la informacion disponible. Los datos de rendimiento medidos en dispositivo son:
 
-| Dispositivo / runtime | Artefacto | Latencia p50 | Notas |
+| Dispositivo / entorno | Build | Delegado / backend | Latencia p50 |
 |---|---|---|---|
-| Galaxy S26, LiteRT 2.2.0, GPU (ML Drift) | `sam2_tiny_mask_decoder_fp16` | 10,1 ms | 2026-08-26 |
-| Galaxy S26, LiteRT 2.2.0, GPU (ML Drift) | `sam2_tiny_mask_decoder_v2_fp16` | 10,5 ms | 2026-08-26 |
-| Galaxy S26, LiteRT 2.2.0, NPU (QNN/HTP) | `sam2_tiny_mask_decoder_fp16` | 8,08 ms | 2026-08-26 |
-| Galaxy S26, LiteRT 2.2.0, NPU (QNN/HTP) | `sam2_tiny_mask_decoder_v2_fp16` | 8,04 ms | 2026-08-26 |
-| Pixel 8a, LiteRT 2.2.0, GPU (ML Drift) | `sam2_tiny_mask_decoder_fp16` | 30,1 ms | 378/378 operadores delegados |
-| Pixel 8a, LiteRT 2.2.0, GPU (ML Drift) | `sam2_tiny_mask_decoder_v2_fp16` | 30,9 ms | 425/425 operadores delegados |
-| Navegador, Chromium 151 en M4 Max, LiteRT.js 2.5.3, WebGPU | `sam2_tiny_mask_decoder_fp16` | 8,33 ms | salida difiere de CPU (diferencia relativa máxima 1e+04) |
-| Navegador, Chromium 151 en M4 Max, LiteRT.js 2.5.3, WebGPU | `sam2_tiny_mask_decoder_v2_fp16` | 7,91 ms | diferencia relativa máxima 0,027 frente a CPU |
+| Galaxy S26 · LiteRT 2.2.0 | fp16 | GPU (ML Drift) | 10,1 ms |
+| Galaxy S26 · LiteRT 2.2.0 | v2 fp16 | GPU (ML Drift) | 10,5 ms |
+| Galaxy S26 · LiteRT 2.2.0 | fp16 | NPU (QNN/HTP) | 8,08 ms |
+| Galaxy S26 · LiteRT 2.2.0 | v2 fp16 | NPU (QNN/HTP) | 8,04 ms |
+| Pixel 8a · LiteRT 2.2.0 | fp16 / v2 fp16 | GPU (ML Drift) | 378/378 y 425/425 ops delegados; mascaras correctas en v2, corr 0,9998 / binary-IoU 0,999 vs CPU (v1: corr 0,265) |
+| Navegador · Chromium 151 · M4 Max | fp16 | LiteRT.js 2.5.3 · WebGPU | 8,33 ms (difiere de CPU, max rel diff 1e+04) |
+| Navegador · Chromium 151 · M4 Max | v2 fp16 | LiteRT.js 2.5.3 · WebGPU | 7,91 ms (max rel diff 0,027) |
 
-Datos adicionales de referencia: en Pixel 8a, la ejecución en CPU del mismo decodificador tarda 222,8 ms por toque, frente a 30,9 ms en GPU. El codificador de imagen asociado tarda 208,0 ms en GPU de Galaxy S26, es decir, aproximadamente veinte veces más que el decodificador. En la comparación interna de la versión `v2` frente a la primera compilación, la corrección frente a CPU pasa de correlación 0,265 a 0,9998 e IoU binario 0,999 en la GPU del Pixel 8a, con una mejora de velocidad de aproximadamente el 20 % (6,8 ms frente a 8,5 ms). No se han publicado resultados de benchmarks estándar (mAP de segmentación, MMLU, HumanEval ni similares) en la información disponible.
+Referencias de coste complementario: el codificador de imagen SAM 2.1 Hiera-Tiny tarda 208,0 ms en GPU de Galaxy S26 frente a los 10,08 ms de este decodificador, por lo que es el componente dominante del pipeline.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el artefacto FP16 ocupa 17 MB; el consumo real de memoria del delegado GPU no se documenta, pero es del orden de decenas de MB incluyendo búferes intermedios.
-- GPU recomendadas: GPU móvil con soporte del delegado ML Drift de LiteRT (Pixel 8a, Galaxy S26 verificados); en escritorio, cualquier GPU compatible con WebGPU para LiteRT.js (verificado en M4 Max).
-- Aceleradores adicionales: NPU Qualcomm Hexagon vía QNN/HTP (verificado en Galaxy S26 con 8,04 ms p50).
-- Cabe en GPU de consumo: sí, por tamaño; el requisito real es el soporte del runtime LiteRT y del delegado, no la capacidad de memoria.
-- Opciones de despliegue: LiteRT `CompiledModel` (GPU y NPU), LiteRT.js con WebGPU y reserva WASM en navegador. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
-- Latencia y throughput: 8-10 ms por toque en Galaxy S26 (GPU y NPU), 30,9 ms en Pixel 8a GPU, 7,91 ms en navegador con WebGPU en M4 Max. El coste dominante del pipeline es el codificador (208 ms en Galaxy S26), que se ejecuta una vez por imagen.
-- Requisito de emparejamiento: necesita el codificador de imagen `litert-community/SAM2.1-Hiera-Tiny-Image-Encoder` y la codificación del prompt en el host con las constantes empaquetadas.
+- VRAM/uso de memoria: el fichero FP16 ocupa 17 MB; la memoria en ejecucion incluye los tensores intermedios del grafo (embeddings de imagen 64×64 y piramide de caracteristicas), no cuantificada de forma explicita en la informacion disponible.
+- GPU de movil: ejecucion completa en GPU via LiteRT (ML Drift / LITERT_CL) verificada en Pixel 8a (425/425 nodos delegados) y Galaxy S26 (~10 ms p50).
+- NPU de movil: soportada en Galaxy S26 via QNN/HTP (~8 ms p50).
+- Navegador: Chrome/Chromium 151 con WebGPU via LiteRT.js sobre Apple M4 Max (~8 ms p50); fallback a WASM disponible.
+- CPU: soportada como heap; no es la ruta recomendada para produccion por la mayor latencia no cuantificada.
+- Falko de escritorio del estilo RTX 4090, A100 o H100: no es el entorno objetivo de este artefacto; no se han publicado mediciones.
+- Opciones de despliegue: LiteRT (CompiledModel API) en Android; LiteRT.js (@litertjs/core) en web; el formato no es directamente compatible con vLLM, llama.cpp u Ollama, que son motores de LLM.
+- Latencia/throughput: ~8-10 ms por clic en moviles, ~8 ms en navegador (M4 Max); el codificador complementario requiere ~208 ms una vez por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| SAM2.1-Hiera-Tiny-Mask-Decoder (este) | no disponible (17 MB FP16) | imagen 1024×1024, decodificador por punto | Apache-2.0 | LiteRT GPU/NPU, navegador | Decodificador aislado; requiere el codificador aparte |
-| facebook/sam2.1-hiera-tiny | no disponible | imagen 1024×1024, pipeline completo | Apache-2.0 | PyTorch, ONNX | Modelo original de Meta; no optimizado para GPU móvil |
-| SAM 2.1 Hiera-Tiny Image Encoder (litert-community) | no disponible | pirámide de características multiescala | Apache-2.0 | LiteRT GPU | Mitad pesada del mismo pipeline (208 ms en Galaxy S26) |
-| SAM 2 original (Meta) | no disponible | imagen, promptable | Apache-2.0 | PyTorch | Predecesor; SAM 2.1 incorpora mejoras de precisión en vídeo e imagen |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada, por lo que la comparación se limita a parámetros de despliegue, licencia y disponibilidad.
+| Modelo | Tipo | Parametros / tamano | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SAM2.1-Hiera-Tiny-Mask-Decoder (este) | Decodificador de mascaras LiteRT | 17 MB FP16 | embeddings 64×64 + prompt | ~8-10 ms/clic en moviles; ~8 ms en WebGPU | Apache-2.0 | Hugging Face, demo Spaces |
+| SAM2.1 Hiera-Tiny (facebook) | SAM 2.1 original | no disponible | imagen completa + prompt | no disponible en la informacion | Apache-2.0 | Hugging Face (base de este artefacto) |
+| SAM2.1-Hiera-Tiny Image Encoder (litert-community) | Codificador de imagen LiteRT | no disponible | imagen RGB | 208 ms en Galaxy S26 GPU | Apache-2.0 | Hugging Face |
+| SAM2.1 Hiera-Tiny Mask Decoder v1 (litert-community) | Version anterior | 17 MB FP16 | identico | 10,1 ms GPU S26; incorrecto en Pixel 8a GPU (corr 0,265) | Apache-2.0 | Hugging Face (solo referencia) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el codificador de imagen y la codificación de prompt en el host no produce resultados; la documentación asume ese emparejamiento.
-- Solo admite un punto positivo por invocación en el flujo documentado; no se describe soporte de cajas, máscaras previas ni puntos negativos en esta conversión.
-- La primera compilación (`sam2_tiny_mask_decoder_fp16.tflite`) devolvía máscaras silenciosamente erróneas en la GPU del Pixel 8a (correlación 0,265 frente a CPU) pese a delegar todos los nodos; debe usarse `v2`. El fallo no era de precisión FP16 ni de LayerNorm, sino de forma tensorial en la atención.
-- En navegador con WebGPU, la salida difiere de la CPU: la compilación antigua muestra una diferencia relativa máxima de 1e+04, lo que indica inestabilidad numérica grave; la `v2` la reduce a 0,027, pero sigue sin ser paridad exacta.
-- Riesgo de máscaras incorrectas sin verificación numérica en dispositivo: el autor advierte que un grafo hermano correcto (el codificador) no garantiza que el decodificador lo sea; es necesario comparar GPU frente a CPU en el hardware objetivo.
-- No se documentan sesgos del modelo; al ser un segmentador visual, los sesgos potenciales provendrían del dataset de entrenamiento original de SAM 2.1, no descrito aquí.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución; no se especifican restricciones adicionales en la información disponible.
-- No hay datos publicados de robustez ante imágenes de dominios alejados del entrenamiento (médicas, satelitales, microscopía) ni de comportamiento con prompts ambiguos.
-- El repositorio figura con 0,0 GB de tamaño y 328 descargas, con 0 likes; la madurez de la comunidad en torno al artefacto es baja.
+- La version v1 del build devolvia mascaras incorrectas en GPU de Pixel 8a pese a delegar todos los nodos (corr 0,265 vs CPU; un toque en una cara con IoU ~0,62 en CPU caia a ~0,10 con la mascara en el fondo). Usar v2.
+- En navegador (WebGPU), la salida difiere de CPU: max rel diff 1e+04 en el build v1 y 0,027 en v2; conviene validar numericamente en el dispositivo objetivo.
+- El decodificador no es util por si solo: requiere el codificador de imagen SAM 2.1 Hiera-Tiny y la codificacion de prompt en host; su latencia de ~10 ms excluye el coste de codificar la imagen (~208 ms).
+- No se han publicado metricas de calidad de segmentacion (mIoU) en la informacion disponible; la verificacion de acierto se basa en IoU frente a CPU.
+- Es un modelo de vision sin capacidades de lenguaje; no se le deben atribuir tareas de texto ni multilingues.
+- La licencia Apache-2.0 permite uso comercial con atribucion; el modelo base de Meta tambien es Apache-2.0.
+- Riesgos habituales de segmentacion por punto: un solo punto positivo puede no separar objetos solapados o fondos complejos; el modelo devuelve tres candidatas y confia en la puntuacion IoU para elegir.
+- En produccion movil, verificar siempre la ruta GPU/NPU con una comprobacion numerica GPU-vs-CPU en dispositivo; que el grafo se delegue completo no garantiza correccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder
-- Codificador de imagen asociado: https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Image-Encoder
+- Codificador de imagen complementario: https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Image-Encoder
 - Modelo base: https://huggingface.co/facebook/sam2.1-hiera-tiny
-- Demo interactiva en el navegador: https://huggingface.co/spaces/litert-community/sam2-1-tiny-click-to-segment
-- Registro de mediciones edge-compat (v1): https://github.com/john-rocky/edge-compat/blob/main/cards/sam2.1-hiera-tiny-mask-decoder__sam2_tiny_mask_decoder_fp16/CARD.md
-- Registro de mediciones edge-compat (v2): https://github.com/john-rocky/edge-compat/blob/main/cards/sam2.1-hiera-tiny-mask-decoder__sam2_tiny_mask_decoder_v2_fp16/CARD.md
-- LiteRT.js en npm: https://www.npmjs.com/package/@litertjs/core
-- Paper de SAM 2: https://arxiv.org/abs/2408.00714
+- Demo interactiva: https://huggingface.co/spaces/litert-community/sam2-1-tiny-click-to-segment
+- Paper SAM 2 (arXiv:2408.00714): https://arxiv.org/abs/2408.00714
+- Registro edge-compat (build v2): https://github.com/john-rocky/edge-compat/blob/main/cards/sam2.1-hiera-tiny-mask-decoder__sam2_tiny_mask_decoder_v2_fp16/CARD.md
+- Registro edge-compat (build v1): https://github.com/john-rocky/edge-compat/blob/main/cards/sam2.1-hiera-tiny-mask-decoder__sam2_tiny_mask_decoder_fp16/CARD.md
+- LiteRT.js (npm): https://www.npmjs.com/package/@litertjs/core

@@ -5,7 +5,7 @@
   "author": "glassbox",
   "url": "https://huggingface.co/glassbox/gpt-alpha-bg-14m-onnx",
   "created_at": "2026-07-26T11:25:23.000Z",
-  "updated_at": "2026-12-17T20:08:54.000Z",
+  "updated_at": "2026-12-24T12:30:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

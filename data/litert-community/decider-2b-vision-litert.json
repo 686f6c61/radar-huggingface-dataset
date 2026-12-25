@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/decider-2b-vision-LiteRT",
   "created_at": "2026-09-28T22:36:46.000Z",
-  "updated_at": "2026-12-23T21:08:09.000Z",
+  "updated_at": "2026-12-25T05:12:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 1156,
+  "downloads_30d": 1313,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

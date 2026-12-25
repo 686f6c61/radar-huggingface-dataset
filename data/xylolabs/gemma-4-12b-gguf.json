@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-12B-GGUF",
   "created_at": "2026-11-27T14:40:08.000Z",
-  "updated_at": "2026-12-20T20:42:02.000Z",
+  "updated_at": "2026-12-24T08:11:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "imatrix"
   ],
   "likes": 3,
-  "downloads_30d": 45868,
+  "downloads_30d": 46159,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

@@ -2,100 +2,111 @@
 
 ## Resumen
 
-Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic-GGUF es la version cuantizada en formato GGUF de un modelo multimodal de 4,66 B de parametros derivado de la familia Qwen3.5 (arquitectura `Qwen3_5ForConditionalGeneration`). El modelo original, publicado por xtools-at, se construye mediante fusion SLERP 2xMerge de varios modelos ajustados (Claude Opus, DeepSeek y variantes "heretic" sin censura) sobre una base Qwen3.5-4B, e incorpora datos de trazas de razonamiento y de agentes (Claude-opus-4.6/4.7 TraceInversion y hermes-agent-reasoning-traces). Esta ficha corresponde a la conversion GGUF realizada por ggufvault con cuantizaciones estaticas K-quant (Q8_0, Q6_K, Q5_K_M, Q4_K_M).
+Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic es un modelo multimodal de 4.660 millones de parametros publicado por xtools-at y cuantizado a GGUF por ggufvault. Se construye sobre la arquitectura Qwen3.5 (clase `Qwen3_5ForConditionalGeneration`) mediante un merge SLERP 2x de pesos con trazas de razonamiento destiladas de modelos Claude Opus y DeepSeek, y una variante "heretic" sin censura aparente respecto a su linaje (Qwopus3.5-4B-Coder-UNCENSORED-heretic).
 
-El modelo resuelve el despliegue local de un modelo multimodal (image-text-to-text) con capacidades de razonamiento, codigo y uso de herramientas en GPUs de consumo, gracias a cuantizaciones de 4 a 6 bits compatibles con llama.cpp, Ollama, LM Studio y Jan. Su relevancia actual radica en que combina una ventana de contexto propia de Qwen3.5 con un ajuste orientado a agentes y trazas de razonamiento, todo bajo licencia Apache 2.0 y con soporte declarado para cinco idiomas (en, zh, es, ru, ja).
+Su proposito practico es ofrecer inferencia local con capacidades de razonamiento, codigo, agentes y vision a un coste de hardware muy contenido: 4,3B parametros de pesos y ficheros GGUF de entre Q4_K_M y Q6_K pensados para llama.cpp, Ollama, LM Studio y Jan. La cuantizacion sirve los pesos en formatos K-Quant estaticos, con un corpus de calibracion hibrido orientado a chat, tool calling, CoT y codigo.
 
-El repositorio ocupa 10,4 GB e incluye tambien el proyector multimodal (`mmproj`) necesario para el pipeline image-text-to-text. La model card indica 4,66 B de parametros, mientras que los metadatos del Hub reportan 4.326.350.848 parametros de pesos completos; se recogen ambos datos.
+Es relevante ahora porque combina tres tendencias activas: merges de modelos especializados para inyectar trazas de razonamiento, cuantizaciones GGUF listas para consumo local y modelos multimodales pequenos con plantilla de chat ChatML compatible con modo "think". Conviene senalar que los terminos "Claude", "Opus" y "DeepSeek" del nombre hacen referencia a los datasets de destilacion, no a modelos oficiales de esos fabricantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, image-text-to-text) |
-| Parametros totales | 4,66 B (model card) / 4.326.350.848 (metadatos del Hub) |
+| Arquitectura | Qwen3.5 ForConditionalGeneration (transformer multimodal, vision-lenguaje) |
+| Parametros totales | 4,33B segun metadatos del Hub (4,66B segun la model card) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estaticos); variantes iQuant (IQ4_NL, IQ4_XS, IQ3_M...) en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticos K-Quant); IQ4_NL, IQ4_XS, IQ3_M en repo i1 separado |
 | Idiomas soportados | en, zh, es, ru, ja |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (proyectores mmproj para vision) y pesos originales en safetensors en el repo base |
+
+Datos adicionales: plantilla de chat ChatML (Qwen / thinking-ready) copiada del repo base (7.991 caracteres, compatible con `--jinja`), tamano del repositorio 10,4 GB, pipeline `image-text-to-text`, libreria `transformers`.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `Qwen3_5ForConditionalGeneration`, un transformer multimodal de tipo image-text-to-text con proyector visual (`mmproj`) para entrada de imagenes junto a texto. El modelo base se obtuvo mediante fusion SLERP 2xMerge de varios modelos ajustados sobre Qwen3.5-4B, incluyendo variantes derivadas de Claude Opus, DeepSeek y ajustes "heretic" (orientados a reducir rechazos). La model card cita como datasets de ajuste `Jackrong/Claude-opus-4.6-TraceInversion-9000x`, `Jackrong/Claude-opus-4.7-TraceInversion-5000x` y `lambda/hermes-agent-reasoning-traces`, lo que indica entrenamiento sobre trazas de razonamiento y de agentes. No se especifica el numero total de tokens de entrenamiento ni si hubo RLHF o DPO.
+El modelo parte de `xtools-at/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic`, un merge por SLERP de dos variantes del linaje Qwen3.5-4B, con una linea ascendente adicional hacia `xtools-at/Qwopus3.5-4B-Coder-UNCENSORED-heretic`. La cuantizacion en este repositorio no entrena pesos: convierte los safetensors originales a GGUF mediante llama.cpp con cuantizaciones K-Quant estaticas y genera ficheros adicionales mmproj para la torre de vision.
 
-La cuantizacion GGUF se realizo con llama.cpp mediante K-quants estaticos. La calibracion emplea el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, tool calling, matematicas con cadena de pensamiento y codigo. La plantilla de chat es ChatML (Qwen / Thinking-Ready), copiada del modelo base, con 7.991 caracteres y compatible con `--jinja`. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+En cuanto a los datos de entrenamiento del modelo base, los metadatos del autor listan tres datasets: `Jackrong/Claude-opus-4.6-TraceInversion-9000x`, `Jackrong/Claude-opus-4.7-TraceInversion-5000x` y `lambda/hermes-agent-reasoning-traces`. Se trata de trazas de razonamiento invertidas y trazas de agente con function calling, lo que explica las etiquetas `reasoning`, `coding` y `agent`. No se documentan en la informacion disponible el numero exacto de tokens de entrenamiento, la proporcion de etapas SFT frente a RLHF o DPO, ni innovaciones tecnicas concretas de atencion/decode.
+
+La calibracion usada por ggufvault es propia: corpus "bartowski_v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Este corpus busca preservar el comportamiento de tool calling, matemticas y codigo tras la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con soporte de modo de pensamiento (etiquetas think) segun la plantilla ChatML "Thinking-Ready".
-- Capacidad multimodal image-text-to-text: acepta imagenes y texto como entrada mediante el proyector `mmproj`.
-- Generacion de codigo, reforzada por el linaje `Qwopus3.5-4B-Coder` y por datos de instrucciones de codigo Python en la calibracion.
-- Razonamiento matematico con cadena de pensamiento, entrenado sobre trazas de razonamiento y GSM8K.
-- Soporte de tool calling / function calling, segun la calibracion y las trazas de agentes.
-- Soporte de agentes y razonamiento multi-paso, derivado de `lambda/hermes-agent-reasoning-traces`.
-- Capacidades multilingues en ingles, chino, espanol, ruso y japones.
-- Ajuste "heretic" orientado a reducir rechazos en respuestas.
+- Generacion de texto conversacional multilingue: en, zh, es, ru y ja.
+- Razonamiento en modo thinking: la plantilla ChatML es "thinking-ready" (etiquetas think heredadas del esquema Qwen).
+- Generacion de codigo, con especializacion visible en la linea ascendente Coder.
+- Tool calling / function calling y trazas de agente multi-paso (el dataset `hermes-agent-reasoning-traces` apunta en esa direccion).
+- Vision por imagen: pipeline `image-text-to-text`, soporte de `mmproj` en GGUF y etiquetas `vision`/`multimodal`.
+- Matemticas y razonamiento cadena de pensamiento (el corpus de calibracion incluye GSM8K).
+- Descensurado declarado ("heretic"/"UNCENSORED" en el linaje), es decir, con menor rechazo a peticiones sensibles que el modelo original.
+- Compatible con runtimes de inferencia local via GGUF: llama.cpp, Ollama, LM Studio, Jan, Open WebUI.
 
 ## Casos de uso
 
-- Asistente local multimodal: el modelo puede responder preguntas sobre imagenes (capturas, diagramas, fotos) en un entorno sin conexion usando llama.cpp u Ollama con el `mmproj`, adecuado para privacidad de datos en escritorio.
-- Generacion de codigo en produccion: al soportar tool calling y estar ajustado sobre instrucciones de codigo, puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas unitarias con un modelo de 4 B ejecutable en GPU de consumo.
-- Agentes autonomos de proposito general: las trazas de agentes de Hermes permiten encadenar llamadas a herramientas y razonamiento multi-paso en tareas como busqueda web, ejecucion de comandos o gestion de ficheros.
-- Atencion al cliente automatizada: con soporte multilingue (en, zh, es, ru, ja) y chat multi-turno en formato ChatML, puede gestionar conversaciones de soporte en varios idiomas en un servidor modesto.
-- Tutoria y resolucion de problemas matematicos: el ajuste sobre GSM8K y trazas de razonamiento lo hace util para explicar paso a paso ejercicios de matematica en entornos educativos.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede extraer informacion de facturas, formularios o graficos escaneados y resumirlos en texto.
-- Prototipado rapido en LM Studio o Jan: las cuantizaciones Q4_K_M y Q5_K_M permiten probar el modelo en portatiles con GPU integrada o Apple Silicon sin infraestructura adicional.
+- Asistente local de programacion en escritorio: con Q4_K_M cabe en una GPU de consumo de 8 GB y ofrece respuestas de codigo con modo thinking, util como copiloto de IDE sin conexion a la nube.
+- Agente de herramientas en local: gracias al entrenamiento sobre trazas de agente y function calling, puede encadenar llamadas (consulta de archivos, ejecucion de comandos, APIs locales) sin exponer datos fuera del equipo.
+- Analisis de imagenes con descripcion y extraccion: su torre de vision permite OCR ligero, descripcion de capturas o resumen de diagramas tecnicos como paso previo a un flujo de texto.
+- Atencion al cliente o clasificacion de tickets en castellano: es uno de los cinco idiomas oficiales del modelo y el tamano permite multiples instancias en una sola GPU.
+- Traduccion y generacion de documentacion tecnica en entornos mixtos en/zh/ja/es/ru: por ejemplo, generacion de changelogs o manuales a partir de codigo y notas.
+- Prototipado de razonamiento cadena de pensamiento en investigacion: util como modelo de referencia pequeno para comparar trazas destiladas de Claude/DeepSeek frente a modelos no destilados.
+- Implementacion de chat con imagenes en Ollama o LM Studio: al estar en GGUF con mmproj, se puede desplegar en un portatil o un Raspberry Pi 5 con suficiente RAM para demos de multimodalidad.
 
 ## Benchmarks y rendimiento
 
-La model card incluye cifras del modelo base (pre-cuantizacion) copiadas del repositorio de xtools-at. Solo se muestran las filas disponibles en la informacion proporcionada:
+Los unicos datos disponibles provienen del modelo base (valores pre-cuantizacion) y comparan este Wukong con otros derivados de Qwen3.5-4B. La model card estaba truncada en la captura proporcionada; se muestran a continuacion los resultados completos disponibles en la informacion suministrada.
 
 | Tarea (metrica) | DeepSeek-V4-Pro-Qwen3.5-4B | Qwopus3.5-4B-Coder | Qwen3.5-4B-DeepThought-STEM | Wukong-4B (este modelo) |
 |---|---|---|---|---|
-| ARC-Easy (acc_norm) | 0.7567 | 0.7508 | 0.7778 | 0.7525 |
-| ARC-Challenge (acc_norm) | 0.5350 | 0.5367 | 0.5478 | 0.5512 |
-| GSM8K (exact_match) | 0.7756 | 0.7384 | no disponible | no disponible |
+| ARC-Easy (acc_norm) | 0.7567 | 0.7508 | **0.7778** | 0.7525 |
+| ARC-Challenge (acc_norm) | 0.5350 | 0.5367 | 0.5478 | **0.5512** |
+| GSM8K (exact_match) | **0.7756** | 0.7384 | (dato truncado) | (dato truncado) |
 
-No se han publicado en la informacion disponible resultados de benchmarks para las versiones cuantizadas GGUF ni para el resto de tareas (HumanEval, MMLU, etc.).
+No hay benchmarks publicados especificos tras la cuantizacion GGUF. No obstante, el autor indica que la calibracion se diseno para preservar tool calling, codigo y CoT.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,3 GB en Q8_0, 4,3 GB en Q6_K, 3,6 GB en Q5_K_M y 3,1 GB en Q4_K_M (estimacion a partir de 4,66 B de parametros; el repositorio completo ocupa 10,4 GB e incluye todas las cuantizaciones y el `mmproj`).
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para mayor throughput; cualquier GPU con 6 GB o mas de VRAM es suficiente para Q4_K_M o Q5_K_M.
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) usando Q4_K_M o Q5_K_M, y en Apple Silicon con memoria unificada de 8 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el repositorio tambien es compatible con endpoints y con la libreria transformers para el modelo base.
-- Latencia y throughput estimados: no disponible; no se han publicado mediciones en la informacion proporcionada.
+- VRAM aproximada para inferencia segun cuantizacion (4,33B-4,66B parametros):
+  - Q8_0: ~4,6-5,0 GB de pesos + cache KV; en la practica unos 6-8 GB en total.
+  - Q6_K: ~3,8-4,0 GB de pesos; ~5-7 GB en total.
+  - Q5_K_M: ~3,2-3,4 GB de pesos; ~4-6 GB en total.
+  - Q4_K_M: ~2,6-2,8 GB de pesos; ~3,5-5 GB en total.
+- GPU recomendadas: RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A/H series para produccion con batching alto.
+- Encaje en GPU de consumo: si; Q4_K_M entra en cualquier GPU de 6-8 GB; Q6_K y Q5_K_M en 8-12 GB con margen; Q8_0 requiere 8-12 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio, Jan, Open WebUI; tambien `transformers` para el repo base con safetensors.
+- Latencia y throughput estimados: no disponibles. Como referencia orientativa, un modelo de 4B en Q4_K_M en una RTX 4090 suele alcanzar decenas de tokens por segundo, pero no se proporcionan mediciones en esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (ARC-C / GSM8K) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Modularidad / nota |
 |---|---|---|---|---|---|
-| Wukong-4B (este modelo, GGUF) | 4,66 B | no disponible | 0.5512 / no disponible | apache-2.0 | GGUF en Hugging Face |
-| Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B | ~4 B | no disponible | 0.5350 / 0.7756 | no disponible | Hugging Face |
-| Jackrong/Qwopus3.5-4B-Coder | ~4 B | no disponible | 0.5367 / 0.7384 | no disponible | Hugging Face |
-| xtools-at/Qwen3.5-4B-DeepThought-STEM | ~4 B | no disponible | 0.5478 / no disponible | no disponible | Hugging Face |
+| Wukong-4B (este) | 4,33-4,66B | no disponible | apache-2.0 | GGUF (Q4-Q8, i1) | vision + tool calling + thinking; heretic |
+| Qwen3.5-4B base (variantes oficiales de la familia) | ~4B | no disponible en esta ficha | Apache 2.0 (familia Qwen) | safetensors, derivados GGUF | modelo oficial con safety tuning |
+| Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B | ~4B | no disponible | no indicada en la info | safetensors | mejor ARC-Easy/GSM8K en la tabla |
+| xtools-at/Qwen3.5-4B-DeepThought-STEM | ~4B | no disponible | no indicada en la info | safetensors | mejor ARC-Easy; orientado a STEM |
 
-Los tres modelos comparables pertenecen a la misma familia Qwen3.5-4B y comparten tamano; este modelo destaca en ARC-Challenge (0.5512) y ofrece ademas capacidad multimodal y cuantizaciones GGUF listas para despliegue local.
+No se han identificado en la informacion suministrada modelos comparables de terceros fuera de la familia Qwen3.5-4B; los valores de contexto y demas caracteristicas de las alternativas figuran como "no disponible".
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; el ajuste "heretic" reduce los rechazos de seguridad, lo que puede aumentar la probabilidad de generar contenido sensible o inapropiado sin filtros adicionales.
-- Riesgo de alucinacion: inherente a un modelo de 4 B de parametros; conviene validar salidas en tareas factuales y de codigo en produccion.
-- Limitaciones de contexto o idioma: la longitud de contexto no se documenta; el soporte multilingue se limita a en, zh, es, ru y ja, sin garantias de calidad en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datasets de ajuste pueden tener condiciones propias que conviene revisar antes de redistribuir.
-- Caveats para produccion: las cifras de benchmarks corresponden al modelo base sin cuantizar, no a las versiones GGUF; la cuantizacion Q4_K_M puede degradar ligeramente el rendimiento en razonamiento y codigo. El pipeline multimodal requiere cargar el `mmproj` junto al GGUF, y no se han publicado mediciones de latencia ni de throughput.
+- Alucinacion: es un modelo de ~4B parametros; la model card no documenta tasas de alucinacion y su uso en tareas facturadas requiere verificacion.
+- Sesgos: al tratarse de un merge heretic y un curacion de datasets opaca, puede presentar sesgos de estilo o contenido no auditados.
+- Seguridad: el descriptor "heretic"/"UNCENSORED" implica menor rechazo en contenido sensible; no es apropiado exponerlo sin filtros en produccion abierta.
+- Contexto: no se ha publicado la longitud de ventana soportada; conviene verificarla antes de escenarios con historicos largos o documentos extensos.
+- Idioma: los cinco idiomas soportados son en, zh, es, ru y ja; no hay evidencia de calidad para otros idiomas pese a que el checkpoint Qwen3.5 pueda ser multilingue mas amplio.
+- Licencia: apache-2.0, pero el repo solo declara la licencia del artefacto GGUF; deben revisarse tambien las condiciones del modelo base y los datasets usados en el merge antes de uso comercial intensivo.
+- Cuantizacion: las metricas GGUF no estan verificadas por terceros; los benchmarks mostrados son del modelo base antes de cuantizar.
+- Nombre: "Claude/Opus/DeepSeek" son etiquetas de linaje/destilacion, no implica filiacion ni soporte oficial de Anthropic o DeepSeek.
+- Enrutamiento de think: el modelo usa etiquetas think heredadas de Qwen; algunos runtimes pueden no parsearlas y exponer el razonamiento en la salida final.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic-GGUF
+- Repositorio GGUF principal: https://huggingface.co/ggufvault/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic-GGUF
+- Variante i1 (iQuants): https://huggingface.co/ggufvault/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic-i1-GGUF
 - Modelo base: https://huggingface.co/xtools-at/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic
-- Linaje upstream: https://huggingface.co/xtools-at/Qwopus3.5-4B-Coder-UNCENSORED-heretic
-- Variantes iQuant: https://huggingface.co/ggufvault/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Modelo base del merge: https://huggingface.co/xtools-at/Qwopus3.5-4B-Coder-UNCENSORED-heretic
+- Comparativa DeepSeek-V4-Pro-Qwen3.5-4B: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B
+- Comparativa Qwopus3.5-4B-Coder: https://huggingface.co/Jackrong/Qwopus3.5-4B-Coder
+- Comparativa Qwen3.5-4B-DeepThought-STEM: https://huggingface.co/xtools-at/Qwen3.5-4B-DeepThought-STEM
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de trazas: https://huggingface.co/datasets/Jackrong/Claude-opus-4.6-TraceInversion-9000x
-- Dataset de trazas: https://huggingface.co/datasets/Jackrong/Claude-opus-4.7-TraceInversion-5000x
-- Dataset de agentes: https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces
-- Modelos comparados: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B , https://huggingface.co/Jackrong/Qwopus3.5-4B-Coder , https://huggingface.co/xtools-at/Qwen3.5-4B-DeepThought-STEM
+- Perfil ggufvault: https://huggingface.co/ggufvault

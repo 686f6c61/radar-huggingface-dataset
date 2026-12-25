@@ -1,110 +1,96 @@
 # Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF
 
 ## Resumen
+Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF es una cuantizacion GGUF calibrada con imatrix del modelo Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster, un fine-tune de rol y narracion creativa publicado por el autor "Provider" dentro de la serie "Epigon Delphinus Constellation". Parte de `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic` y aplica DPO de longitud normalizada orientado a reducir "slop" y rechazos, con tool calling nativo y torres de vision y audio intactas.
 
-Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF es una cuantización GGUF calibrada con imatrix de un fine-tune DPO del modelo Gemma-4-E4B-it en su variante "ultra uncensored heretic" de llmfan46. Lo publica el usuario Provider dentro de la serie "Epigon Delphinus Constellation", un conjunto de variantes orientadas a rol, escritura creativa y dirección de partidas de rol de mesa (TTRPG), con soporte nativo de tool calling para Open Game Master y SillyTavern.
+El modelo esta afinado para usarse como Game Master de rol de mesa (TTRPG) y para escritura creativa en entornos como Open Game Master y SillyTavern: mantiene personaje a lo largo de aventuras multi-turno, evita muletillas repetitivas y emite llamadas a herramientas estructuradas (acciones de combate, tiradas de habilidad, generacion de imagenes) sin filtrar respuestas falsas de herramientas al texto narrativo.
 
-El modelo está diseñado para mantenerse en personaje en aventuras multi-turno largas, reducir clichés repetitivos y sermoneras, y emitir llamadas a herramientas estructuradas limpias (acciones de combate, tiradas de habilidad, generación de imágenes) sin filtrar respuestas falsas de herramientas en la prosa. Se distribuye en varios niveles de cuantización (Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M) más un proyector multimodal opcional (mmproj) para visión y audio.
-
-La relevancia actual radica en que combina un modelo base compacto (7.463.013.674 parámetros según los metadatos del Hub) con cuantizaciones que caben en GPUs de consumo de 6-8 GB de VRAM, manteniendo capacidades multimodales y de function calling, algo poco común en modelos afinados para rol sin censura.
+El repo GGUF ocupa 30,3 GB y contiene varias cuantizaciones (Q8_0, Q6_K, Q4_K_M, IQ4_XS y Q3_K_M) mas un proyector multimodal (`mmproj`) BF16 de 0,92 GB. Es relevante ahora por su enfoque especifico en juego de rol abierto con soporte de herramientas y multimodalidad en un tamano que cabe en GPUs de consumo de 6-12 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención híbrida con KV sharing, según la model card) |
-| Parametros totales | 7.463.013.674 (según metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible de forma explícita; el ejemplo de llama-server usa `-c 32768` |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M (calibradas con imatrix en los niveles inferiores a Q8_0) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer derivado de Gemma-4 E4B (atencion hibrida y comparticion de KV segun la model card); el detalle de capas y atencion no esta disponible |
+| Parametros totales | 7.463.013.674 segun metadatos del Hub (etiqueta "E4B", interpretable como ~4B efectivos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible como cifra oficial; la configuracion de ejemplo usa `-c 65536` |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS y Q3_K_M (con `llama-imatrix`, 48 chunks, PPL final 17,0046 +/- 0,57236); el proyector multimodal `mmproj` se ofrece en BF16 |
+| Idiomas soportados | no disponibles (la model card no enumera idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con mmproj BF16 opcional para multimodal) |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base se distribuye en BF16 |
 
 ## Arquitectura y entrenamiento
+La model card describe el modelo como un fine-tune DPO "De-Slop" directo con normalizacion por longitud sobre `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic`, con tool calling nativo (calificado como 5/5) y las torres de vision y audio sin modificar. La arquitectura subyacente es Gemma-4 E4B; la model card menciona atencion hibrida y comparticion de KV, lo que reduce la sobrecarga de la cache KV incluso en contextos largos.
 
-El modelo parte de `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic`, un Gemma-4 E4B-it ya modificado para reducir rechazos. Sobre esa base, Provider aplica un fine-tune DPO con normalización de longitud ("direct length-normalized De-Slop DPO"), orientado a reducir "slop" (clichés, muletillas y respuestas prefabricadas) y a mantener el tool calling nativo en 5/5. Según la model card, las torres de visión y audio quedan intactas, y el modelo conserva el modo de razonamiento del base (canal `thought`), que el autor recomienda desactivar con `--reasoning off` o `enable_thinking: false` para rol y tool calling.
-
-Las cuantizaciones de menor precisión (Q6_K, Q4_K_M, IQ4_XS, Q3_K_M) están calibradas con `llama-imatrix` usando 48 chunks de texto de calibración ajeno a Epigon, con una perplejidad final reportada de 17.0046 ± 0.57236. La model card destaca que la atención híbrida y el KV sharing de Gemma-4 reducen el overhead de la caché KV incluso en contextos largos.
+No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni la presencia de RLHF adicional. Las cuantizaciones Q6_K, Q4_K_M, IQ4_XS y Q3_K_M se calibraron con `llama-imatrix` usando 48 chunks de texto de calibracion no perteneciente a Epigon, con una perplejidad final de 17,0046 +/- 0,57236. El modelo expone un canal de razonamiento con etiquetas think que la model card recomienda desactivar (`--reasoning off` o `chat_template_kwargs: {"enable_thinking": false}`) para respuestas directas de rol y llamadas a herramientas.
 
 ## Capacidades
-
-- Generación de texto conversacional orientada a rol, escritura creativa y narrativa de partidas de rol.
-- Tool calling y function calling nativos (reportados como 5/5 en la evaluación del autor), con llamadas estructuradas para acciones de combate, tiradas de habilidad y generación de imágenes.
-- Soporte de agentes y razonamiento multi-paso mediante el modo de razonamiento del base (canal `thought`, desactivable por petición).
-- Capacidades multimodales: visión y audio a través del proyector `mmproj` BF16 opcional.
-- Modo "uncensored": reducción de rechazos y de respuestas moralizantes, según el autor.
-- Compatibilidad con SillyTavern y Open Game Master mediante plantillas de chat y tarjetas de personaje en el rol `system`.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- Generacion de texto narrativo y creativo, con enfasis en escritura de historias y rol multi-turno.
+- Game Master de TTRPG y D&D: gestion de escenas, PNJ y coherencia de personaje en aventuras largas.
+- Tool calling y function calling nativos: acciones de combate, tiradas de habilidad y generacion de imagenes.
+- Emision de llamadas estructuradas sin inyectar respuestas falsas de herramientas en la prosa.
+- Capacidades multimodales: vision y audio mediante el proyector `mmproj` BF16.
+- Reduccion de rechazos y de "slop" (muletillas, cliches y sermonazos) segun la model card.
+- Modo de razonamiento opcional con etiquetas think, desactivable por peticion o en arranque.
+- Conversacional, compatible con endpoints y orientado a SillyTavern y Open Game Master.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Dirección de partidas de rol de mesa (TTRPG/D&D) automatizada: el modelo mantiene el personaje del Game Master a lo largo de turnos múltiples, emite llamadas a herramientas para tiradas de habilidad y acciones de combate, y evita filtrar respuestas falsas de herramientas en la prosa narrativa.
-- Rol conversacional en SillyTavern: con tarjetas de personaje en el mensaje de sistema, el modelo gestiona conversaciones multi-turno largas con contexto extendido (el ejemplo de despliegue usa 32.768 tokens) y un estilo menos repetitivo que el base.
-- Escritura creativa y narrativa: generación de ficción y diálogos con menos clichés y sermoneras, gracias al fine-tune DPO de "De-Slop".
-- Asistente multimodal de mesa: con el proyector `mmproj` BF16, el modelo puede procesar imágenes (mapas, fichas de personaje escaneadas) y audio en el mismo flujo de partida.
-- Integración en pipelines de agentes con function calling: el soporte nativo de tool calling permite conectar el modelo a herramientas externas (dados, cálculo de daño, generación de imágenes) sin post-procesado frágil.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (4,94 GB) e IQ4_XS (4,69 GB) permiten ejecutar el modelo en GPUs de 6-8 GB de VRAM para prototipos de juegos de rol o asistentes narrativos locales.
-- Evaluación de modelos "uncensored" en investigación: como caso de estudio de fine-tuning DPO con métricas de "slop" y de rechazo publicadas por el autor.
+- Sesiones de rol de mesa con Open Game Master: el modelo actua como Game Master emitiendo llamadas a herramientas para tiradas, combate y generacion de imagenes, con el prompt de historia cacheado en servidor.
+- Personajes persistentes en SillyTavern: la descripcion y los rasgos de la ficha de personaje se colocan en el rol `system`, y el modelo mantiene la voz del personaje con menos cliches repetitivos.
+- Narracion interactiva de ficcion: escritura por turnos de historias largas aprovechando la comparticion de KV para mantener contexto extenso en 8 GB de VRAM.
+- Asistentes de partida con entrada de voz o imagen: el `mmproj` BF16 permite describir mapas, fichas escaneadas o transcripciones de audio del grupo.
+- Generacion de contenido de campana: creacion de PNJ, encuentros y descripciones de localizaciones con llamadas a herramientas para registrar estadisticas o generar ilustraciones.
+- Despliegue local en portatil o mini-PC con 6-8 GB de VRAM: las cuantizaciones Q4_K_M e IQ4_XS permiten inferencia en GPUs de consumo con proyector multimodal incluido.
+- Servidor de inferencia multiusuario ligero con `llama-server`: `-np 2 --kv-unified` con `-c 65536` y `--cache-ram 0` evita que las llamadas cortas expulsen la cache del prompt de la historia en equipos con 16 GB de memoria unificada.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una tabla comparativa del autor (evaluación en Q8_0, `temp=0.7–0.75`, `top_p=0.9`, `min_p=0.05`, `rep_pen=1.0`, modo sin razonamiento, 3 pasadas):
-
-| Metrica | E4B Baseline | Delta v1 | Epigon-Delphinus-Delta (v1.1) |
-|---|---|---|---|
-| Media de palabras por tarjeta (9 tarjetas) | 176,6 | 171,0 | 172,2 |
-| Aciertos de "slop" en 9 tarjetas (3 pasadas) | 2, 4, 4 (media 3,33) | 4, 4, 3 (media 3,67) | 3, 2, 2 (media 2,33) |
-| Aciertos en 18 pasadas (Jaina/Harriet/JP/Asmongold/Butler/Dan-01) | 1 | 2 | 0 |
-| Tool calling y contención | 5/5 | 5/5 | 5/5 (`content_len=0`) |
-| Slop en RP multi-turno 3×3 | 1 acierto / 902 palabras | 0 aciertos / 870 palabras | 0 aciertos / 787 palabras |
-| RP de fantasía oscura de 10 turnos | 4 (dato truncado en la model card) | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores son internas del autor y no comparables con benchmarks académicos.
+La model card incluye un apartado "Benchmark Summary (vs. Baseline, 3-Pass Apples-to-Apples)" evaluado en Q8_0 con `temp=0.7-0.75, top_p=0.9, min_p=0.05, rep_pen=1.0`, pero los resultados numericos no aparecen en la informacion proporcionada. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada según la tabla del autor:
-  - Q8_0 (7,43 GB): 10-12 GB+ de VRAM para calidad máxima, prácticamente sin pérdida.
-  - Q6_K (5,75 GB): 8 GB de VRAM (texto o con `mmproj` y contexto moderado).
-  - Q4_K_M (4,94 GB): 6-8 GB de VRAM, opción diaria recomendada.
-  - IQ4_XS (4,69 GB): 6 GB de VRAM o contexto largo en 8 GB.
-  - Q3_K_M (4,49 GB): 6 GB de VRAM o máximo margen de contexto.
-  - `mmproj` BF16 (0,92 GB): proyector multimodal opcional.
-- GPU recomendadas: no se especifican modelos concretos; por tamaño, cabe en GPUs de consumo de 6-8 GB (p. ej. RTX 3060, RTX 4060) en cuantizaciones Q3-Q4, y en 10-12 GB (RTX 3080/4070) en Q8_0. Para A100/H100 no hay datos específicos.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q3_K_M a Q8_0 según VRAM.
-- Opciones de despliegue: `llama-server` (llama.cpp) con `--jinja`, `--flash-attn`, caché KV en q8_0 y `--reasoning off`; compatible con endpoints (tag `endpoints_compatible`). No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. El autor indica que el overhead de la caché KV es pequeño gracias a la atención híbrida y el KV sharing de Gemma-4.
+- Q8_0 (7,43 GB): 10-12 GB de VRAM o mas; calidad casi sin perdida.
+- Q6_K (5,75 GB): recomendado para 8 GB de VRAM con texto, o con `mmproj` y contexto moderado.
+- Q4_K_M (4,94 GB): 6-8 GB de VRAM, opcion diaria y compatible con el proyector multimodal.
+- IQ4_XS (4,69 GB): 6 GB de VRAM o contexto largo en 8 GB.
+- Q3_K_M (4,49 GB): 6 GB de VRAM o maximo margen de contexto.
+- Proyector multimodal `mmproj` BF16: 0,92 GB adicionales de VRAM.
+- Opciones de despliegue: `llama-server` (ejemplo con `-ngl 99`, `-c 65536`, `-np 2`, `--kv-unified`, `--cache-ram 0`, `--flash-attn on`, `--jinja`, `--reasoning off`, cache K/V en q8_0); no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card solo indica que la cache KV es pequena gracias a la atencion hibrida y la comparticion de KV.
+- Muestreo recomendado: `temp=0.7-0.75`, `top_p=0.9`, `min_p=0.05`, `repetition_penalty=1.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta (este) | 7.463.013.674 | No disponible (ejemplo con 32.768) | Rol/TTRPG, uncensored, tool calling, multimodal | Apache-2.0 | GGUF en HF; BF16 y LoRA enlazados |
-| Epigon-Delphinus-Gamma (Gemma-4 12B) | No disponible | No disponible | Misma serie, base de 12B | Apache-2.0 (según la serie) | BF16, GGUF y LoRA en HF |
-| Epigon-Delphinus-Epsilon (Gemma-4 E2B) | No disponible | No disponible | Misma serie, base de 2B | Apache-2.0 (según la serie) | BF16, GGUF y LoRA en HF |
-| llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic | No disponible | No disponible | Base sin el fine-tune DPO de rol | No disponible | Modelo base en HF |
+| Modelo | Base | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF (este) | Gemma-4 E4B | 7.463.013.674 | no disponible (ejemplo con 65.536) | Apache-2.0 | GGUF (Q8_0 a Q3_K_M) + `mmproj` BF16 | Fine-tune DPO de rol con tool calling y vision/audio |
+| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster | Gemma-4 E4B | 7.463.013.674 | no disponible | Apache-2.0 | BF16 | Modelo base sin cuantizar del mismo fine-tune |
+| Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF | Gemma-4 E2B | no disponible | no disponible | Apache-2.0 | GGUF | Version mas pequena de la misma constelacion |
+| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF | Gemma-4 12B | no disponible | no disponible | Apache-2.0 | GGUF | Version mayor de la misma serie |
 
-No se dispone de comparativas con modelos de la misma categoría fuera de la serie Epigon Delphinus; los datos de rendimiento de los modelos alternativos no están disponibles en la información proporcionada.
+No se dispone de datos de benchmarks para establecer una comparativa de rendimiento numerica con modelos alternativos.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles. Al ser un modelo "uncensored" con reducción de rechazos, puede producir contenido sensible o inapropiado sin filtros; el autor no documenta salvaguardas.
-- Riesgo de alucinación: no evaluado en la información disponible; el fine-tune se centra en estilo y tool calling, no en veracidad factual.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud máxima de contexto; el ejemplo de despliegue usa 32.768 tokens, pero no se confirma como límite oficial.
-- Restricciones de licencia: Apache-2.0 según la model card y los metadatos, pero el modelo base es un fine-tune de terceros (`llmfan46/...`) cuyos términos no se detallan; conviene verificar la licencia del base antes de uso comercial. Los datasets asociados de la serie se publican como CC-BY-ND-4.0.
-- Caveats para producción: los benchmarks son internos del autor y no comparables con estándares académicos; el modo de razonamiento debe desactivarse explícitamente para rol y tool calling; el proyector multimodal es opcional y añade 0,92 GB; el modelo está pensado para rol y escritura creativa, no para tareas factuales o de código en producción.
-- El repositorio ocupa 30,3 GB por incluir todas las cuantizaciones; descargar solo el archivo GGUF necesario.
+- Modelo explicitamente "uncensored": puede producir contenido sensible o inapropiado; requiere moderacion propia en aplicaciones expuestas a usuarios.
+- Riesgo de alucinacion por tamano (E4B) y por el dominio creativo; las llamadas a herramientas deben validarse en el cliente.
+- La model card no enumera idiomas soportados; el comportamiento fuera de ingles no esta documentado.
+- El canal de razonamiento con etiquetas think consume tokens si no se desactiva mediante `--reasoning off` o `enable_thinking: false`.
+- Licencia Apache-2.0 en esta cuantizacion; los datasets asociados se publican como CC-BY-ND-4.0, lo que puede condicionar la redistribucion de material derivado.
+- La etiqueta E4B y el conteo de 7,46 mil millones de parametros en metadatos no coinciden con un modelo de 4B clasico; verificar el conteo real antes de dimensionar infraestructura.
+- El nombre ambiguo del autor en esta ficha ("Provider") corresponde al identificador que aparece en el Hub y no a una entidad organizativa identificada; conviene verificar el origen antes de uso en produccion.
+- En equipos con memoria unificada de 16 GB es necesario `--cache-ram 0` para evitar la cache de prompt por defecto de `llama-server` (8 GB).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF
-- Modelo base: https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic
-- BF16 de la misma variante: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster
-- LoRA de la misma variante: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-LoRA
+- Repositorio Hugging Face: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF
+- Modelo base BF16: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster
+- LoRA: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-LoRA
+- Variante Epsilon (E2B) GGUF: https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF
+- Variante Gamma (12B) GGUF: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF
+- Variante Alpha GGUF (MXFP4): https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF
+- Variante Beta GGUF: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
+- Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
+- Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset
 - Open Game Master: https://opengamemaster.com
 - Open Game Master (GitHub): https://github.com/Lebbitheplow/open-game-master
 - SillyTavern: https://sillytavern.app
 - SillyTavern (GitHub): https://github.com/SillyTavern/SillyTavern
-- Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
-- Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset

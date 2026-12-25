@@ -2,91 +2,107 @@
 
 ## Resumen
 
-Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-GGUF es la version cuantizada en formato GGUF (Q6_K) del modelo DavidAU/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored, publicada por el usuario ggufvault. El modelo original es un fine-tune de dphn/Dolphin-Mistral-24B-Venice-Edition, a su vez derivado de la familia Mistral 24B, y combina destilacion de razonamiento de GLM 4.7 Flash con el dataset TeichAI/glm-4.7-2000x. Su proposito es ofrecer razonamiento profundo (modo thinking) y generacion de texto sin filtros de censura, orientado a escritura creativa, ficcion y tareas de razonamiento.
+Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-GGUF es la cuantización en formato GGUF (K-quants estáticos) del modelo de mismo nombre publicado por DavidAU, realizada por el usuario ggufvault. Se trata de un modelo de 23.570 millones de parámetros basado en la arquitectura `MistralForCausalLM` (clase de transformador decoder-only de Mistral), afinado sobre la línea Dolphin-Mistral-24B-Venice-Edition y destilado con datos de razonamiento de GLM 4.7 Flash (el autor referencia el dataset TeichAI/glm-4.7-2000x). No es un MoE: es un modelo denso, con ventana de contexto máxima de 32.768 tokens.
 
-Con 23,57 mil millones de parametros en una arquitectura MistralForCausalLM y una ventana de contexto de 32.768 tokens, el modelo se posiciona en la gama de 24B densos, un tamano que permite despliegue local en GPUs de consumo con cuantizaciones agresivas. La version GGUF Q6_K ocupa 19,67 GB y esta lista para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, lo que reduce la barrera de acceso frente al checkpoint original en safetensors.
+El modelo está pensado para ejecución local y offline en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con soporte de plantilla de chat Mistral y etiquetas think para modos de razonamiento. Combina tres rasgos atípicos: un ajuste "sin censura" (uncensored) que responde a instrucciones sin filtros de contenido, un entrenamiento orientado a razonamiento profundo y escritura creativa, y un perfil multilingüe limitado a inglés y chino.
 
-Su relevancia actual radica en la combinacion de tres factores poco frecuentes en un mismo paquete: razonamiento con etiquetas think, ausencia de censura declarada y una licencia Apache 2.0 que permite uso comercial. Todo ello en un formato cuantizado con plantilla de chat Mistral embebida y compatibilidad con endpoints.
+Su relevancia ahora radica en la popularización de modelos de razonamiento destilados de tamaño medio (24B) distribuidos ya cuantizados para consumidores con GPU de 24 GB, de modo que un desarrollador puede ejecutar en su equipo un razonamiento en cadena con contexto de 32K sin depender de API. El repositorio ocupa 19,7 GB y ofrece principalmente Q6_K (19,67 GB), con la recomendación del cuantizador de usar Q6_K como equilibrio entre precisión, velocidad y memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MistralForCausalLM (transformer denso) |
+| Arquitectura | MistralForCausalLM (transformer decoder-only denso) |
 | Parametros totales | 23.572.403.200 (23,57B) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q6_K (esta repo); Q8_0, Q5_K_M, Q4_K_M mencionados como metodo; IQ4_NL, IQ4_XS, IQ3_M en repo i1-GGUF separado |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (quantized), con plantilla Jinja2 embebida en tokenizer.chat_template |
+| Tipos de cuantizacion | K-quants estáticos: Q8_0, Q6_K, Q5_K_M, Q4_K_M (iQuants ponderados IQ4_NL, IQ4_XS, IQ3_M en repositorio aparte `i1-GGUF`) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 (apache-2.0) |
+| Formato de pesos | GGUF (llama.cpp), también compatible con transformers |
+| Tamaño del repositorio | 19,7 GB |
+| Plantilla de chat | Mistral (1.174 caracteres, con `--jinja`) |
+| Tokens de parada / EOS | `[/INST]`, `</s>` |
+| Temperatura por defecto | 0.15 (según `generation_config.json`) |
+| Cuantizador | ggufvault |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MistralForCausalLM, un transformer decoder-only denso de 23,57B parametros. La lineage declarada es: dphn/Dolphin-Mistral-24B-Venice-Edition como base upstream, sobre el que DavidAU aplica un fine-tune que incorpora destilacion de GLM 4.7 Flash (dataset TeichAI/glm-4.7-2000x) y un modo de razonamiento con etiquetas think. La model card menciona el uso de Unsloth en el proceso de fine-tuning.
+Arquitectura de transformador denso de tipo `MistralForCausalLM` con 23,57B de parámetros. El modelo base es `DavidAU/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored`, que a su vez desciende de `dphn/Dolphin-Mistral-24B-Venice-Edition`. La destilación se apoya en datos del dataset `TeichAI/glm-4.7-2000x`, asociados a GLM 4.7 Flash, e incluye un modo de razonamiento identificado en la model card como "thinking" (etiquetas think). El repositorio GGUF conserva la plantilla Jinja2 de chat de Mistral, que por defecto inyecta un mensaje de sistema que describe al modelo como "Dolphin Mistral 24B Venice Edition", un modelo sin censura.
 
-La cuantizacion GGUF se realiza mediante conversion estatica K-Quant con llama.cpp. El corpus de calibracion es bartowski_v6 (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, lo que busca cubrir chat multi-turno, function/tool calling, chain-of-thought matematico y codigo. La plantilla de chat es Mistral, con tokens de parada `[/INST]` y `</s>`, y un mensaje de sistema por defecto que instruye al modelo a responder sin reservas morales ni legales. Los parametros de muestreo por defecto en generation_config.json fijan temperature=0.15.
+No se publican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset de ajuste fino (SFT/DPO/RL) ni detalles como la profundidad de capas, el número de cabezas de atención ni si se utilizó decodificación especulativa o atención lineal. El proceso de cuantización utiliza K-quants estáticos de llama.cpp con un corpus de calibración denominado `bartowski_v6` (GGUFVault v6 Hybrid: chat + tool + código + cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. También está disponible una variante con iMatrix ponderado (`i1-GGUF`) para cuantizaciones IQ.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla Mistral.
-- Razonamiento profundo en modo thinking (etiquetas think) orientado a problemas complejos.
-- Generacion de codigo, con soporte para instrucciones de programacion incluidas en la calibracion.
-- Razonamiento matematico (GSM8K presente en el corpus de calibracion).
-- Escritura creativa y de ficcion, con ausencia declarada de censura.
-- Soporte multilingue limitado a ingles y chino.
-- Compatibilidad con tool calling y function calling segun la composicion del dataset de calibracion.
-- Ejecucion en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Compatibilidad con endpoints (tag endpoints_compatible).
+- Generación de texto en inglés y chino.
+- Modo de razonamiento en cadena (etiquetas think) para tareas de razonamiento profundo.
+- Generación de código y resolución de problemas matemáticos (el corpus de calibración incluye GSM8K y Python).
+- Soporte de conversación multi-turno dentro de la ventana de 32.768 tokens.
+- Escritura creativa y de ficción, con un ajuste orientado a tono narrativo y producción de texto largo.
+- Alineación "sin censura": responde a instrucciones sin aplicar filtros de contenido por ética, legalidad o seguridad, según su propia plantilla.
+- Compatibilidad con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Punto de acceso compatible con endpoints (tag `endpoints_compatible`).
+- No se documentan en la información disponible capacidades de visión, audio ni tool calling formal; la plantilla Jinja2 solo admite los roles `user`, `system` y `assistant`, lo que sugiere ausencia de soporte nativo de roles de herramienta.
 
 ## Casos de uso
 
-- Escritura creativa y ficcion sin restricciones: el modelo esta explicitamente orientado a creative writing y fiction writing, con un system prompt por defecto que elimina filtros morales; adecuado para autores que necesitan generar narrativa sin rechazos por contenido sensible.
-- Razonamiento multi-paso en local: el modo thinking con etiquetas think permite resolver problemas de logica o matematicas en una maquina con una sola GPU de 24 GB usando Q6_K, sin depender de APIs externas.
-- Asistente de codigo en IDE local: la calibracion incluye python_code_instructions_18k_alpaca y OpenHermes-2.5, por lo que el modelo puede integrarse en flujos de autocompletado o generacion de funciones con llama.cpp o LM Studio.
-- Chat multi-turno con contexto de 32K: la ventana de 32.768 tokens permite mantener conversaciones largas o procesar documentos extensos en una sola pasada, util para analisis de contratos o resumenes de informes.
-- Despliegue en Ollama para prototipado: el archivo Q6_K de 19,67 GB se carga directamente en Ollama o LM Studio, lo que facilita pruebas rapidas de un modelo de razonamiento sin infraestructura de servidor.
-- Generacion de contenido en ingles y chino: el soporte bilingue permite usarlo en pipelines de traduccion o generacion de contenido para mercados angloparlantes y sinofonos.
-- Investigacion sobre modelos sin censura: util para estudiar comportamientos de modelos sin alineamiento de seguridad en entornos controlados, comparando respuestas frente a versiones censuradas.
+- Escritura creativa y de ficción: el ajuste está orientado a narrativa y tono literario, con contexto de 32K que permite mantener continuidad de personajes y tramas en capítulos extensos.
+- Generación local de código en entornos sin conexión: el modelo se ejecuta en llama.cpp con el corpus de calibración que incluye instrucciones de código Python; adecuado para autocompletado y generación de scripts en estaciones de trabajo aisladas.
+- Investigación sobre alineación y censura: al ser un modelo deliberadamente "uncensored", sirve para estudiar cómo se comportan los modelos sin filtros de seguridad y comparar respuestas frente a versiones alineadas.
+- Prototipado de razonamiento en cadena en local: el modo thinking permite obtener cadenas de razonamiento auditables en dominios como matemáticas o lógica, sin exponer datos a APIs externas.
+- Evaluación de cuantizaciones: el repositorio ofrece Q6_K recomendado y variantes Q8_0/Q5_K_M/Q4_K_M, lo que permite medir el impacto de la compresión en la calidad de generación sobre un mismo modelo.
+- Localización EN/ZH: la cobertura de inglés y chino permite tareas de generación o reformulación bilingüe en productos para mercados asiáticos o de angloparlantes.
+- Asistente personal o chat interactivo en escritorio: integrable en LM Studio o Open WebUI como servicio local con plantilla Mistral, útil para usuarios que priorizan que las conversaciones no salgan del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El repositorio solo indica que la calibración utilizó el corpus `bartowski_v6` y que la cuantización recomendada es Q6_K, sin cifras de MMLU, HumanEval, GSM8K ni comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q6_K ocupa 19,67 GB de pesos, por lo que requiere aproximadamente 20-22 GB de VRAM/RAM considerando overhead de contexto KV cache (32K tokens anaden varios GB adicionales).
-- GPU recomendadas: RTX 4090 (24 GB) para Q6_K con contexto moderado; A100 40GB o H100 para contexto completo de 32K; RTX 3090 (24 GB) como alternativa consumer.
-- Cabe en GPU consumer: si, en RTX 4090, RTX 3090 y RTX 4080 Super (16 GB) solo con cuantizaciones mas agresivas (Q4_K_M o IQ4_XS del repo i1-GGUF).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo i1-GGUF ofrece cuantizaciones iMatrix para menor huella.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada (solo pesos, sin overhead de contexto KV):
+  - Q8_0: aproximadamente 25-26 GB.
+  - Q6_K: aproximadamente 19,7 GB (tamaño de fichero declarado); mínimo indicado en la tabla del repositorio: no disponible de forma explícita, pero el archivo ocupa 19,67 GB.
+  - Q5_K_M: aproximadamente 16-17 GB.
+  - Q4_K_M: aproximadamente 14-15 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para servicio concurrente; RTX 4090 (24 GB) y RTX A6000 (48 GB) en un solo nodo. En consumer GPU de 24 GB cabe Q6_K ajustado (con contexto reducido), y Q5_K_M o Q4_K_M con más margen para la caché KV.
+- En consumer GPU de 16 GB (RTX 4080, 4070 Ti Super) solo caben Q4_K_M con contexto moderado; en 12 GB o menos hay que reducir cuantización por debajo de Q4 o descargar capas a CPU.
+- Opciones de despliegue: llama.cpp (nativo), Ollama, LM Studio, Jan, Open WebUI y servidor compatible con OpenAI de llama.cpp; también es posible cargar el modelo base en transformers para GPU (formato safetensors, no GGUF).
+- Latencia y throughput: el cuantizador no publica cifras de tokens/s en la información disponible; en una RTX 4090 con Q6_K a 32K de contexto es esperable una velocidad moderada por tamaño y ventana, pero no hay datos concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored (GGUF Q6_K) | 23,57B | 32.768 | Apache 2.0 | GGUF | Razonamiento think, sin censura, en/zh |
-| dphn/Dolphin-Mistral-24B-Venice-Edition | 24B | no disponible | Apache 2.0 | safetensors | Base upstream, sin destilacion GLM 4.7 Flash |
-| Mistral Small 24B (familia Mistral) | ~24B | 32K-128K segun version | Apache 2.0 | safetensors/GGUF | Modelo oficial, con alineamiento de seguridad |
-| Qwen2.5-32B-Instruct | 32B | 128K | Apache 2.0 | safetensors/GGUF | Mayor contexto, multilingue amplio, denso |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Formato / despliegue | Notas |
+|---|---|---|---|---|---|---|
+| Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored (este, GGUF Q6_K) | 23,57B | 32.768 | Apache 2.0 | en, zh | GGUF (llama.cpp, Ollama, LM Studio) | Pensado para local, uncensored, razonamiento con etiquetas think |
+| DavidAU/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored (base) | 23,57B | 32.768 | Apache 2.0 | en, zh | Safetensors (transformers) | Mismo modelo sin cuantizar; referencia para el GGUF |
+| dphn/Dolphin-Mistral-24B-Venice-Edition (línea upstream) | 24B (aprox.) | no disponible | Apache 2.0 | no disponible | Safetensors | Upstream de la línea Dolphin Mistral Venice |
+| Repositorio hermano ggufvault/…-i1-GGUF | 23,57B | 32.768 | Apache 2.0 | en, zh | GGUF con iMatrix (IQ4_NL, IQ4_XS, IQ3_M) | Variante de cuantización ponderada del mismo modelo |
+| Modelos de 24B con razonamiento: comparativa frente a alternativas como Qwen 2.5-32B o Mistral Small 24B | no disponible | no disponible | varias | varias | varias | No hay datos de benchmarks en la información para comparar rendimiento de forma honesta |
+
+No se dispone de datos de benchmarks comparativos de este modelo con alternativas de la misma categoría, por lo que la comparación en rendimiento se limita a parámetros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- El modelo esta declarado como "uncensored" y su system prompt por defecto instruye a ignorar consideraciones eticas, legales y morales; no es apto para despliegues en produccion orientados al publico sin capas de moderacion adicionales.
-- Riesgo de alucinacion propio de modelos de 24B en tareas de razonamiento largo; no hay benchmarks publicados que cuantifiquen su fiabilidad.
-- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas si se usa sin supervision; la responsabilidad recae en el desplegador.
-- El modelo es una cadena de fine-tunes (Mistral -> Dolphin Venice -> DavidAU -> ggufvault) sin evaluacion independiente publicada; la calidad final depende de cada eslabon.
-- La cuantizacion Q6_K introduce perdida de precision frente al checkpoint original en safetensors; para tareas sensibles a precision conviene usar el modelo base o cuantizaciones Q8_0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia comunitaria de validacion.
-- La fecha de creacion del repo (2026-12-22) es posterior a la mayoria de referencias conocidas; conviene verificar la procedencia del modelo base antes de confiar en el.
+- Sesgos y contenido: el ajuste "uncensored" está diseñado expresamente para responder cualquier instrucción sin filtros de seguridad; puede generar contenido ilegal, dañino, sesgado o, no apto para producción de cara al público. Su uso debe limitarse a entornos controlados.
+- Alucinaciones: al no haber datos de benchmarks publicados, no se puede verificar su fidelidad factual; modelos de razonamiento en cadena sin evaluar pueden producir razonamientos con apariencia verosímil pero incorrectos.
+- Idiomas: solo inglés y chino; el castellano no está soportado como idioma declarado, por lo que su rendimiento en español es una incógnita.
+- Ventana de contexto: 32.768 tokens. No soporta contextos mayores sin extensión externa y cuantitativamente no se ha probado la degradación en el límite.
+- Licencia: Apache 2.0 permite uso comercial, pero la propia descripción del modelo y su comportamiento sin censura pueden chocar con políticas de uso de productos y plataformas; es responsabilidad del operador evaluar el riesgo legal y de reputación.
+- Tool calling: la plantilla de chat solo admite roles `user`, `system` y `assistant`; no hay role de herramienta, por lo que integraciones de function calling requieren envoltorios adicionales.
+- Cuantización: las cifras de memoria en la tabla del repositorio no están detalladas para todas las cuantizaciones; usar margen amplio en 24 GB si se despliega Q6_K con contexto largo, por la caché KV.
+- Estado del modelo: creado el 22 de diciembre de 2026, actualizado el 24 de diciembre de 2026; 470 descargas y 0 likes en el momento de la consulta; ecosistema reducido y sin validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-GGUF
-- Modelo base: https://huggingface.co/DavidAU/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored
-- Upstream Dolphin Venice: https://huggingface.co/dphn/Dolphin-Mistral-24B-Venice-Edition
-- Repo i1-GGUF (iMatrix): https://huggingface.co/ggufvault/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-i1-GGUF
-- Dataset de destilacion: https://huggingface.co/datasets/TeichAI/glm-4.7-2000x
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Hugging Face (este repositorio GGUF): https://huggingface.co/ggufvault/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-GGUF
+- Repositorio con cuantizaciones IQ ponderadas: https://huggingface.co/ggufvault/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-i1-GGUF
+- Modelo base (DavidAU): https://huggingface.co/DavidAU/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored
+- Línea upstream (Dolphin-Mistral-24B-Venice-Edition): https://huggingface.co/dphn/Dolphin-Mistral-24B-Venice-Edition
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Fichero Q6_K: https://huggingface.co/ggufvault/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-GGUF/resolve/main/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-Q6_K.gguf
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de destilación: https://huggingface.co/datasets/TeichAI/glm-4.7-2000x
+- Dataset de calibración: https://huggingface.co/datasets/teknium/OpenHermes-2.5 ; https://huggingface.co/datasets/openai/gsm8k ; https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

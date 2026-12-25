@@ -1,98 +1,89 @@
 # RikkaBotan/NexteraBERTv2-base-mrpc-gguf
 
 ## Resumen
+NexteraBERTv2-base-mrpc-gguf es la conversion a formato GGUF de NexteraBERTv2-base-mrpc, un modelo encoder de arquitectura NexteraBERTv2 afinado para clasificacion de secuencias (tarea MRPC, tarea de parafraseo de GLUE). Lo publica el investigador independiente RikkaBotan dentro del ecosistema de su propio runtime C++ (NexteraBERTv2.cpp), que ejecuta estos ficheros en CPU sin dependencias de PyTorch.
 
-NexteraBERTv2-base-mrpc-gguf es la version cuantizada en formato GGUF del modelo RikkaBotan/NexteraBERTv2-base-mrpc, un encoder de tipo BERT fine-tuneado para clasificacion de secuencias (text-classification) en ingles. Lo publica el investigador independiente japones RikkaBotan, y su nombre indica que el checkpoint base fue ajustado sobre la tarea MRPC (Microsoft Research Paraphrase Corpus) del benchmark GLUE, orientada a determinar si dos frases son parafrasis.
+El paquete quirurgico de este repositorio no es el modelo base sino la distribucion empaquetada: cada fichero GGUF incluye pesos, hiperparametros, tokenizador y cabeza de clasificacion, en seis variantes de precision (F32 a Q4_K_M). Con 128.751.832 parametros y un repo de 1,2 GB, esta pensado para quien necesita inferencia de clasificacion con huella minima (hasta 90,6 MiB en Q4_K_M) y baja latencia en CPU.
 
-El modelo cuenta con 128.751.832 parametros y se distribuye en seis ficheros GGUF autocontenidos (pesos, hiperparametros, tokenizer y cabeza de clasificacion) en cuantizaciones F32, F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M, con tamanos que van de 90,6 MiB a 494,6 MiB. Emplea el contenedor GGUF de ggml, pero la arquitectura NexteraBERTv2 no es reconocida por llama.cpp, por lo que requiere el cargador propio `python/nexterabert_v2_gguf.py` del repositorio NexteraBERTv2.cpp.
-
-Su relevancia es practica: permite ejecutar un clasificador de parafrasis de 128M de parametros con precision casi identica al modelo fp32 (F1 de 94,01 en Q4_K_M frente a 94,04 en fp32) en entornos con poca memoria, con licencia MIT y sin dependencia de llama.cpp para la inferencia.
+Es relevante porque demuestra un caso atipico en GGUF: los ficheros son compatibles con el contenedor de llama.cpp pero no con su runtime, lo que exige un ejecutable propio. Ademas de despliegue embebido o en maquinas sin GPU, sirve como muestra para quien quiera construir pipelines de cuantizacion con GGML para arquitecturas custom.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo BERT (NexteraBERTv2), con cabeza de clasificacion de secuencias |
+| Arquitectura | NexteraBERTv2 (encoder tipo BERT; arquitectura custom) |
 | Parametros totales | 128.751.832 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F32, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (contenedor ggml); modelo base en PyTorch/safetensors en el repo original |
+| Formato de pesos | GGUF |
+
+Tamanos por fichero: F32 494,6 MiB; F16 250,1 MiB; Q8_0 135,4 MiB; Q6_K 111,9 MiB; Q5_K_M 101,0 MiB; Q4_K_M 90,6 MiB. Solo se cuantizan los pesos bidimensionales de las capas lineales y la matriz de embeddings; normas, kernels de convolucion, sesgos y tensores pequenos permanecen en float32. Los tipos K requieren filas multiplo de 256 pesos; el resto usan el tipo uniforme mas cercano (regla de llama.cpp).
 
 ## Arquitectura y entrenamiento
+Se trata de un encoder de tipo BERT con cabeza de clasificacion de secuencias, afinado sobre la tarea MRPC. El modelo original es NexteraBERTv2-base-mrpc; este repositorio es su conversion cuantizada a GGUF generado con NexteraBERTv2.cpp, por lo que no aporta un entrenamiento nuevo: el proceso se limita a cuantizar pesos y empaquetarlos en GGUF junto con hiperparametros, tokenizador y cabeza.
 
-NexteraBERTv2 es una arquitectura de encoder de tipo transformer (familia BERT) disenada por RikkaBotan. El checkpoint publicado aqui es la version fine-tuneada para la tarea MRPC del benchmark GLUE, es decir, clasificacion binaria de pares de frases para decidir si son parafrasis. La model card no detalla el numero de tokens de preentrenamiento, la composicion del dataset ni si hubo tecnicas de ajuste como RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
-
-La innovacion tecnica destacable esta en el proceso de cuantizacion: solo se cuantizan las matrices bidimensionales de las capas lineales y la matriz de embeddings, mientras que las normas, los kernels de convolucion, los sesgos y otros tensores pequenos permanecen en float de 32 bits. Las cuantizaciones de tipo K requieren filas con un numero de pesos multiplo de 256, y las filas que no cumplen esa condicion usan el tipo uniforme mas cercano, siguiendo la regla de llama.cpp. Cada fichero GGUF es autocontenido e incluye pesos, hiperparametros, tokenizer y cabeza del modelo.
+No hay detalles en la model card sobre datos de entrenamiento originales, numero de tokens, composicion del corpus, ni sobre si se aplico RLHF o DPO en el afinado. La unica informacion evaluativa disponible es la fidelidad de cuantizacion frente al modelo en fp32, medida en 408 ejemplos de validacion mediante F1, porcentaje de acuerdo y similitud coseno.
 
 ## Capacidades
-
-- Clasificacion de secuencias en ingles: en concreto, clasificacion de pares de frases (parafrasis) heredada del ajuste sobre MRPC.
-- Inferencia sobre pares de frases o frases individuales mediante el tokenizer incluido en el fichero GGUF.
-- Ejecucion con pesos cuantizados de 4 a 8 bits con degradacion minima de precision (F1 entre 94,01 y 94,20 frente a 94,04 en fp32).
-- Carga mediante el script `python/nexterabert_v2_gguf.py` de NexteraBERTv2.cpp, que descomprime los pesos a un modelo PyTorch.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un encoder de clasificacion.
-- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
+- Clasificacion de pares de oraciones y clasificacion de secuencias individuales (tarea MRPC / parafraseo).
+- Devuelve logits bruto sobre la cabeza de clasificacion (`model.logits("frase 1", "frase 2")`).
+- Ejecucion en CPU con runtime C++ propio, sin PyTorch.
+- Kernels int8 para los tipos cuantizados.
+- Inferencia con cuantizacion de activaciones a 8 bits en los tipos cuantizados (segun la model card, desviacion de hasta 0,4 puntos F1 en Q8_0 y 1,3 en Q4_K_M frente a fp32).
+- Modelo monolingue en ingles; no soporta generacion de texto, chat, tool calling, agentes ni razonamiento multi-paso.
+- No hay modo thinking ni capacidades de vision o audio.
 
 ## Casos de uso
-
-- Deteccion de duplicados y parafrasis en bases de conocimiento: el modelo puede comparar pares de frases para decidir si expresan la misma informacion, con F1 de 94,01 en cuantizacion Q4_K_M, adecuado para deduplicar articulos o entradas de un catalogo.
-- Moderacion y agrupacion de tickets de soporte: clasificar si dos incidencias describen el mismo problema permite fusionar tickets duplicados antes de asignarlos a un agente.
-- Busqueda semantica ligera en entornos con recursos limitados: al ocupar 90,6 MiB en Q4_K_M, puede desplegarse en CPU para reordenar resultados de busqueda comparando la consulta con los documentos candidatos.
-- Validacion de preguntas frecuentes en chatbots: determinar si una pregunta nueva equivale a una ya respondida en la base de FAQ, evitando respuestas duplicadas o inconsistentes.
-- Control de calidad de traducciones o reformulaciones: comprobar si una frase reescrita mantiene el significado de la original en pipelines editoriales en ingles.
-- Filtrado previo en pipelines de datos de entrenamiento: eliminar pares de ejemplos casi identicos en datasets en ingles antes de entrenar modelos mayores, con un coste de memoria inferior a 500 MiB.
-- Clasificacion por lotes en servidores sin GPU: la combinacion de cuantizacion de 4 bits y carga via PyTorch permite procesar volumenes moderados de pares de frases en CPU.
+- Deteccion de parafraseo en un pipeline de deduplicacion de textos: clasificar pares de frases y umbrales de logits para descartar duplicados, con 90,6 MiB en Q4_K_M y sin GPU.
+- Filtro de preguntas repetidas en un foro o documentacion: clasificacion binaria de pares (pregunta entrante frente a FAQ), con inferencia en CPU.
+- Normalizacion de pares en un sistema de QA: verificar si la pregunta reformulada mantiene la misma intencion que la original antes de consultar el indice.
+- Servicio de clasificacion embebido en un contenedor pequeno o en una Raspberry/edge: el runtime C++ no precisa PyTorch y consume poca memoria, util para deployments con restricciones de imagen.
+- Clasificacion por lotes offline (batch de 8 y superiores): los datos de la model card indican que Q4_K_M en C++ es 2,0x-3,5x mas rapido que PyTorch fp32 con lote de 8, adecuado para reprocesar corpus.
+- Modulo de validacion de de-dup en un pipeline de ingesta de datos de entrenamiento: inferencia local para marcar pares casi duplicados antes de pasar el dataset a entrenamiento.
+- Prototipado de investigacion sobre cuantizacion GGML: servir como referencia para validar cuantizaciones con F1, acuerdo y coseno frente a fp32.
 
 ## Benchmarks y rendimiento
+Fidelidad de cuantizacion frente a PyTorch fp32 (408 ejemplos de validacion; F1 multiplicado por 100; coseno y acuerdo en escala 0-100):
 
-La model card publica la precision de cada cuantizacion frente al modelo fp32 original, evaluada sobre 408 ejemplos de validacion. Las puntuaciones distintas del coseno estan multiplicadas por 100.
+| Fichero | F1 | Acuerdo con fp32 | Coseno con fp32 |
+|---|---:|---:|---:|
+| PyTorch fp32 | 94,04 | - | - |
+| F32 | 94,04 | 100,00 | 1,0000 |
+| F16 | 94,04 | 100,00 | 1,0000 |
+| Q8_0 | 94,20 | 99,75 | 0,9998 |
+| Q6_K | 94,20 | 99,75 | 0,9979 |
+| Q5_K_M | 94,04 | 99,02 | 0,9980 |
+| Q4_K_M | 94,01 | 99,51 | 0,9961 |
 
-| Fichero | Tipo | F1 | Concordancia con fp32 | Coseno con fp32 |
-|---|---|---:|---:|---:|
-| PyTorch fp32 | fp32 | 94,04 | - | - |
-| F32 | F32 | 94,04 | 100,00 | 1,0000 |
-| F16 | F16 | 94,04 | 100,00 | 1,0000 |
-| Q8_0 | Q8_0 | 94,20 | 99,75 | 0,9998 |
-| Q6_K | Q6_K | 94,20 | 99,75 | 0,9979 |
-| Q5_K_M | Q5_K_M | 94,04 | 99,02 | 0,9980 |
-| Q4_K_M | Q4_K_M | 94,01 | 99,51 | 0,9961 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, GLUE completo u otros) en la informacion disponible; solo se reportan las metricas de fidelidad de la cuantizacion frente al modelo fp32.
+Velocidad: en una Core Ultra 7 265K a 18 hilos, Q4_K_M en el runtime C++ es 2,3x-5,0x mas rapido que el modelo fp32 en PyTorch (secuencia individual) y 2,0x-3,5x para lote de 8. Todos los tipos cuantizados corren a la misma velocidad porque comparten kernel int8; el tipo solo cambia tamano y precision. No se han publicado resultados de benchmarks en la informacion disponible (no consta MMLU, GLUE global ni HumanEval).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 90,6 MiB (Q4_K_M) y 494,6 MiB (F32) solo para los pesos; el proceso completo en PyTorch necesita algo mas de memoria por activaciones y sobrecarga del runtime, pero cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; no requiere A100 ni H100. Funciona tambien en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna (GTX 1050, RTX 3050, RTX 4090, etc.), e incluso en Raspberry Pi o portatiles sin GPU dedicada en CPU.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI, porque llama.cpp no reconoce la arquitectura NexteraBERTv2. El unico camino documentado es cargar el GGUF con `python/nexterabert_v2_gguf.py` de NexteraBERTv2.cpp, que descomprime los pesos a un modelo PyTorch.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Memoria: el fichero Q4_K_M ocupa 90,6 MiB; F32 ocupa 494,6 MiB. El pico de memoria en ejecucion es ligeramente superior al tamano del fichero por activaciones y buffers.
+- CPU: disenado para CPU; el rendimiento reportado es en Core Ultra 7 265K a 18 hilos. No hay mediciones publicadas de GPU.
+- GPU: no se han documentado kernels CUDA/Metal para este runtime; no hay GPUs recomendadas.
+- Cabe en cualquier equipo consumer, incluso en un portatil modesto o en un contenedor de memoria pequeña, dado el tamano en Q4_K_M.
+- Despliegue: NexteraBERTv2.cpp (`nexterabertv2-cli` o binding Python `nexterabertv2_cpp`). No carga en `llama-server` ni `llama-embedding`, porque llama.cpp no conoce esta arquitectura. Tambien hay un script `python/nexterabert_v2_gguf.py` para cargar en PyTorch (decuantizando, sin ganancia de velocidad).
+- Latencia: la model card incluye una grafica de latencia (enlace de asset en el repositorio de NexteraBERTv2.cpp); no se proporcionan cifras absolutas en el texto.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NexteraBERTv2-base-mrpc-gguf | 128,75M | No disponible | Clasificacion de pares de frases (MRPC) | MIT | GGUF en Hugging Face, carga via NexteraBERTv2.cpp |
-| RikkaBotan/NexteraBERTv2-base-mrpc | 128,75M | No disponible | Clasificacion de pares de frases (MRPC) | MIT | Modelo base en PyTorch/safetensors |
-| BERT-base uncased fine-tuneado en MRPC (referencia de la familia BERT) | ~110M | 512 tokens (tipico en BERT-base) | Clasificacion de pares de frases | Apache 2.0 en el modelo original | Amplia disponibilidad en Hugging Face y ecosistema transformers |
-
-La comparativa con alternativas concretas de la misma categoria no esta documentada en la informacion proporcionada; los datos de BERT-base se incluyen solo como referencia de la familia arquitectonica y no como resultado medido frente a este modelo.
+No disponible. La informacion proporcionada no incluye alternativas comparables en la misma categoria (clasificadores encoder MRPC cuantizados a GGUF con runtime custom). Las metricas de la model card solo comparan sus propios formatos entre si frente a fp32.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la model card; al estar entrenado solo en ingles, puede degradarse con texto en otros idiomas.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero la clasificacion puede producir falsos positivos o negativos en pares de frases ambiguos o con negaciones.
-- Limitaciones de contexto o idioma: la longitud maxima de contexto no esta especificada en la informacion disponible; el soporte linguistico se limita al ingles.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia.
-- Caveat importante para produccion: los ficheros GGUF no cargan en llama.cpp, `llama-server` ni `llama-embedding`; es obligatorio usar el cargador propio de NexteraBERTv2.cpp, lo que implica dependencia de un repositorio de terceros y de PyTorch en el entorno de inferencia.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria ni soporte contrastado.
-- La evaluacion de cuantizacion se hizo sobre 408 ejemplos de validacion; el rendimiento en dominios distintos de MRPC no esta medido.
+- Solo ingles; no hay soporte multilingue ni castellano.
+- Ventana de contexto no documentada en la informacion disponible.
+- Tareanfocada aclasificacion de pares (MRPC); no se puede usar como generador ni como modelo de embeddings general.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si hay riesgo de clasificaciones erroneas en dominios fuera del parafraseo de MRPC.
+- No es compatible con llama.cpp ni con runtimes GGUF genericos; requiere NexteraBERTv2.cpp.
+- La cuantizacion de activaciones a 8 bits en el runtime C++ puede introducir desviaciones de hasta 1,3 puntos de F1 en Q4_K_M.
+- Licencia MIT: permite uso comercial, pero conviene revisar los terminos del modelo base (NexteraBERTv2-base-mrpc, tambien MIT) y del runtime (NexteraBERTv2.cpp) para el despliegue en productos.
+- Sin descargas masivas ni comunidad: 475 descargas y 0 likes en el momento de la ficha; soporte y mantenimiento limitados.
+- El repo tiene 1,2 GB para 128 millones de parametros porque incluye seis variantes; no hay que descargar el repo completo si solo se usa una.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-base-mrpc-gguf
+- Repositorio GGUF: https://huggingface.co/RikkaBotan/NexteraBERTv2-base-mrpc-gguf
 - Modelo base: https://huggingface.co/RikkaBotan/NexteraBERTv2-base-mrpc
-- Repositorio NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
-- Perfil del autor en X (Twitter): https://twitter.com/peony__snow
+- Runtime C++: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
+- Grafica de velocidad: https://github.com/Rikka-Botan/NexteraBERTv2.cpp/raw/main/assets/speed.png
+- Perfil del autor en X: https://twitter.com/peony__snow

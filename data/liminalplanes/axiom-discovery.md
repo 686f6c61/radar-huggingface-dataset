@@ -2,84 +2,93 @@
 
 ## Resumen
 
-Axiom Discovery es un modelo de descubrimiento causal para datos tabulares desarrollado por liminalplanes. A diferencia de los modelos de lenguaje, su tarea es inferir la estructura causal entre variables de una tabla: en una sola pasada hacia delante sobre una matriz de filas por variables, etiqueta cada par de variables como `causes`, `caused_by`, `undirected`, `confounded` o `none`, con probabilidades asociadas, y ensambla el resultado en un grafo acíclico dirigido.
+Axiom Discovery es un modelo de descubrimiento causal para datos tabulares desarrollado por liminalplanes. Su tarea no es la generacion de texto, sino etiquetar la relacion causal entre cada par de variables de una tabla (filas x variables) en una sola pasada hacia delante: `causes` (a -> b), `caused_by` (b -> a), `undirected` (vinculadas pero con direccion no identificable), `confounded` (sin arista directa, pero con una causa comun oculta) o `none`, acompanando cada etiqueta con probabilidades y ensamblando el resultado en un grafo aciclico dirigido.
 
-El modelo tiene 11,9 millones de parámetros y se distribuye en safetensors fp32 (48 MB), con licencia Apache 2.0. Es relevante porque aborda el descubrimiento causal tabular con un enfoque aprendido y de una sola pasada, en lugar de los métodos clásicos iterativos basados en tests de independencia condicional o en búsqueda sobre el espacio de grafos, y admite valores ausentes y filas procedentes de experimentos conocidos (intervenciones).
+El modelo tiene 9,1 millones de parametros y se distribuye en safetensors de precision fp32 con un tamano aproximado de 36 MB (el repositorio completo ocupa 0,2 GB). Admite valores faltantes (NaN) y filas procedentes de experimentos conocidos mediante una lista de objetivos de intervencion por fila o una mascara booleana de dimensiones (n, d).
 
-La salida debe interpretarse como un conjunto de hipótesis ordenadas por confianza, no como un veredicto: los pares inciertos son candidatos a experimentos y los pares con alta probabilidad pueden alimentar la identificación y estimación de efectos causales.
+Su relevancia reside en que sustituye aproximaciones estadisticas clasicas de descubrimiento causal por un modelo neuronal que decodifica todas las relaciones de la tabla de forma conjunta, devolviendo probabilidades calibradas y un grafo aciclico. La salida debe interpretarse como un conjunto de hipotesis ordenadas que verificar con conocimiento de dominio o mediante experimentos, no como un veredicto definitivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de descubrimiento causal tabular, librería `axiom`) |
-| Parametros totales | 11.933.003 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de filas recomendada de 256 a 2048 (usable desde ~100), variables de 2 a 50 en entrenamiento |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no aplica (entrada tabular, no texto) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (fp32, 48 MB) |
+| Arquitectura | No disponible (modelo neuronal de descubrimiento causal sobre datos tabulares; no se detalla en la model card) |
+| Parametros totales | 9.090.635 (aproximadamente 9,1 M) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica: procesa tablas de filas x variables. Recomendado a partir de 256 filas (utilizable desde ~100); entrenado con 2-50 variables; las tablas de mas de 2048 filas se dividen en subconjuntos aleatorios de 2048 filas |
+| Tipos de cuantizacion | No disponible: solo se publican pesos fp32 en safetensors |
+| Idiomas soportados | No disponible (no aplica: no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (fp32, ~36 MB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un modelo de descubrimiento causal para datos tabulares implementado en PyTorch y cargado mediante la librería `axiom`. El modelo procesa la tabla completa en una única pasada hacia delante y produce, para cada par de variables, una distribución de probabilidad sobre cinco relaciones causales, que después se decodifica en un grafo acíclico.
+La model card no detalla la arquitectura interna del modelo neuronal mas alla de su libreria (`axiom`), su naturaleza tabular y el procesamiento en una unica pasada hacia delante sobre la tabla completa. Lo que si se explicita es el mecanismo de decodificacion: las predicciones por par de variables se decodifican en dos fases. Primero se decide si existe arista, mediante el umbral Bayes-optimo exacto de F1 sobre P(causes) + P(caused_by) + P(undirected) por grafo (segun Lipton et al., 2014, con una guarda para grafos vacios), junto con un MAP grueso de tres clases (`none` / `linked` / `confounded`); si se pasa un `thresh` numerico, se usa el MAP de tres clases escalado por `thresh / (1 - thresh)`. Despues se decide la direccion: un par vinculado recibe direccion si esa direccion concentra mas de 0,5 de la probabilidad de vinculo y mantiene el grafo aciclico; en caso contrario se etiqueta como `undirected`.
 
-El preprocesado estandariza cada columna tal como se hizo en entrenamiento (función `axiom.preprocess`), admite valores ausentes representados como NaN y acepta etiquetas de intervención por fila, ya sea como lista con una entrada por fila o como máscara booleana de forma (n, d). El modelo fue entrenado con tablas de entre 2 y 50 variables; en datos simulados mantuvo la precisión hasta 100 variables, aunque en datos reales por encima de 50 no está probado. No se dispone de información sobre el número de tokens, la composición del dataset ni el uso de RLHF o DPO, que no aplican a este tipo de modelo.
-
-La decodificación del grafo se realiza en dos pasos controlados por el parámetro `thresh`. Por defecto (`thresh="f1"`) se calcula el umbral Bayes-óptimo exacto de F1 sobre la probabilidad de arista (suma de `causes`, `caused_by` y `undirected`) por grafo, junto con un MAP grueso de tres vías sobre `none`, `linked` y `confounded`; con un valor numérico se aplica MAP de tres vías escalado por `thresh / (1 - thresh)`. Después, un par enlazado recibe dirección si esa dirección supera 0,5 de la probabilidad de enlace y mantiene el grafo acíclico; en caso contrario queda como `undirected`.
+No se dispone de datos sobre el numero de tokens o filas de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (poco habituales en este tipo de modelos). La model card indica que el modelo se entreno con tablas de entre 2 y 50 variables y que en datos simulados mantuvo la precision hasta 100 variables. Tampoco se detallan innovaciones de decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Descubrimiento causal sobre datos tabulares: clasifica cada par de variables en cinco relaciones (`causes`, `caused_by`, `undirected`, `confounded`, `none`) con probabilidades que suman 1.
-- Construcción de un grafo acíclico dirigido a partir de las relaciones detectadas, con ordenación de las relaciones de mayor a menor confianza.
-- Manejo de valores ausentes mediante NaN en la tabla de entrada.
-- Soporte de intervenciones: acepta filas procedentes de experimentos conocidos mediante una lista de objetivos por fila o una máscara booleana (n, d).
-- Gestión de tablas grandes: por encima de 2048 filas, `discover` promedia 8 subconjuntos aleatorios de 2048 filas y permite aumentar `n_subsets`; conserva además las predicciones de cada subconjunto para evaluar estabilidad.
-- Consulta de resultados por par concreto (`g.relation`), extracción de solo las aristas dirigidas (`g.edges`) y exportación a DataFrame (`g.to_frame`, con opción `all_pairs=True` para ver todos los pares y la clase más probable).
-- No dispone de generación de texto, código, matemáticas, visión, audio, tool calling ni capacidades multilingües.
+- Descubrimiento causal sobre datos tabulares: etiqueta cada par de variables con una de cinco clases (`causes`, `caused_by`, `undirected`, `confounded`, `none`) y su probabilidad asociada.
+- Salida probabilistica completa: para cada par devuelve un objeto `Relation(a, b, kind, p, probs)` con las probabilidades de las cinco clases, que suman 1.
+- Ensamblaje en grafo aciclico dirigido: las predicciones se integran en un DAG mediante la decodificacion en dos fases descrita.
+- Soporte de valores faltantes: los NaN se interpretan como ausentes.
+- Soporte de intervenciones: permite etiquetar filas procedentes de experimentos conocidos mediante una lista de objetivos por fila (None = observacional) o una mascara booleana (n, d).
+- Gestion de tablas grandes: las tablas de mas de 2048 filas se dividen en subconjuntos aleatorios de 2048 filas cuyas predicciones se promedian, con la opcion de elevar `n_subsets` para aprovechar mas datos.
+- API de consulta: `g.relations`, `g.edges`, `g.relation(a, b)`, `g.to_frame()` y `g.to_frame(all_pairs=True)`.
+- No es un modelo de lenguaje: no genera texto, no hace razonamiento simbolico, no soporta codigo ni matematicas, no tiene tool calling, ni vision, ni audio, ni capacidades multilingues.
 
 ## Casos de uso
 
-- Análisis exploratorio en ciencia de datos: dada una tabla con decenas de variables, el modelo propone en una pasada qué pares están directamente relacionados y en qué dirección, lo que sirve como punto de partida para revisar hipótesis con conocimiento de dominio.
-- Priorización de experimentos: los pares clasificados como `undirected` o con probabilidad intermedia son candidatos naturales a intervención experimental, ya que el modelo indica explícitamente dónde los datos no permiten identificar la dirección.
-- Detección de confusión oculta: filtrar las relaciones de tipo `confounded` permite identificar pares sin enlace directo pero con una causa común no medida, útil para evitar conclusiones causales erróneas en estudios observacionales.
-- Identificación y estimación de efectos causales: las aristas dirigidas con alta probabilidad pueden alimentar pipelines posteriores de identificación (por ejemplo, selección de conjuntos de ajuste) y estimación de efectos.
-- Análisis de datos de experimentos: cuando parte de las filas proviene de experimentos con objetivos conocidos, etiquetarlas mediante `interventions` permite al modelo aprovechar esa información y evitar que las filas experimentales actúen como causas ocultas.
-- Análisis de datos biológicos y de señalización: la model card ejemplifica con variables como PKA, PKC y PIP3, un escenario típico de redes de señalización celular donde el descubrimiento de direccionalidad a partir de datos tabulares es relevante.
-- Auditoría de pipelines de datos: comparar la estructura inferida entre subconjuntos de filas (estabilidad entre subconjuntos) para detectar relaciones inestables antes de incorporarlas a un modelo downstream.
+- Analisis exploratorio de datos biologicos o farmacologicos: el modelo propone rela
+ciones direccionales entre variables como PKC, PKA y PIP3 en una tabla de senalizacion, con probabilidades que orientan que pares requieren experimentos de validacion.
+- Priorizacion de experimentos: las aristas con alta confianza alimentan la identificacion y estimacion de efectos causales, mientras que los pares `confounded` senalan la existencia de variables latentes que conviene medir.
+- Analisis causal con datos de experimentos: con una mascara de intervenciones (por ejemplo, filas que corresponden a manipulaciones sobre PKC o PKA), el modelo puede distinguir vinculos directos de asociaciones inducidas por el tratamiento.
+- Auditoria de variables en sistemas de produccion: aplicar el modelo a metricas de negocio (ventas, clics, temperatura) para detectar relaciones directas y descartar asociaciones espurias con causas ocultas.
+- Filtrado de candidatos antes de modelado predictivo: las relaciones directas de alta probabilidad sugieren variables utiles y los pares `none` ayudan a podar el espacio de caracteristicas.
+- Analisis de estabilidad en tablas grandes: para tablas con mas de 2048 filas, el modelo promedia predicciones sobre subconjuntos aleatorios y conserva las predicciones de cada subconjunto, lo que permite comprobar la consistencia de las relaciones antes de darlas por buenas.
+- Docencia e investigacion en causalidad: con coste de inferencia muy bajo (9,1 M de parametros, ~1 GB de RAM a 100 variables en CPU) sirve para ilustrar descubrimiento causal sobre datos tabulares con salidas calibradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta indicaciones cualitativas de uso: funciona mejor con 256 filas o más, es usable desde ~100 filas y por debajo de esa cifra los resultados dejan de ser fiables; el entrenamiento cubre de 2 a 50 variables y en datos simulados mantuvo la precisión hasta 100 variables.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card menciona, sin cifras, que en datos simulados el modelo mantuvo la precision hasta 100 variables frente a las 50 variables del rango de entrenamiento, y que sobre 50 variables en datos reales no esta probado. No se publican metricas de F1, precision, recall ni SHD sobre datasets estandar de descubrimiento causal.
 
 ## Requisitos de hardware
 
-- El modelo tiene 11,9 millones de parámetros en fp32 (48 MB de pesos), por lo que la inferencia cabe holgadamente en CPU y en cualquier GPU consumer.
-- El consumo de memoria crece rápidamente con el número de variables: aproximadamente 1 GB en CPU con 100 variables y unos 3 GB con 200 variables.
-- GPU recomendadas: no se especifican; dado el tamaño, cualquier GPU con suficiente memoria para la tabla y el grafo resultante es suficiente, y la CPU es una opción viable.
-- Cabe en GPU consumer (por ejemplo, RTX 4090 y modelos inferiores) sin problema por el tamaño de los pesos; el límite práctico es la memoria necesaria para el número de variables.
-- Opciones de despliegue: instalación vía `pip install "git+https://huggingface.co/liminalplanes/axiom-discovery"` y uso de la API de Python (`Axiom.from_pretrained`, `model.discover`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: los pesos ocupan ~36 MB en fp32. El consumo dominante es la memoria de la matriz filas x variables: aproximadamente 1 GB en CPU con 100 variables y ~3 GB con 200 variables.
+- GPU recomendadas: no disponible; el modelo es lo bastante pequeno para ejecutarse en CPU y no se especifican GPU recomendadas.
+- Cabe en GPU consumer: si, cualquier GPU con mas de ~1 GB de memoria puede albergarlo; dado el tamano, la CPU es una opcion realista y probablemente preferible para tablas de hasta 50 variables.
+- Opciones de despliegue: libreria propia `axiom` (instalable con `pip install "git+https://huggingface.co/liminalplanes/axiom-discovery"`), sobre PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible; la model card indica una unica pasada hacia delante sobre la tabla completa y el promedio de subconjuntos de 2048 filas para tablas mayores.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los métodos clásicos de descubrimiento causal tabular (basados en tests de independencia condicional o en búsqueda sobre grafos) son alternativas conceptuales, pero no se aportan datos de rendimiento que permitan una comparación cuantitativa.
+No se conoce un modelo neuronal comparable de descubrimiento causal tabular con especificaciones publicadas en la informacion proporcionada. Los metodos alternativos habituales (algoritmos clasicos como PC, GES o LiNGAM) no son modelos con pesos y la model card no incluye comparaciones cuantitativas. Datos disponibles para una comparacion basica:
+
+| Modelo | Parametros | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Axiom Discovery | 9,1 M | Tabla (filas x variables), 2-50 variables recomendado | Par etiquetado de 5 clases con probabilidades + DAG | Apache-2.0 | Hugging Face y pagina del proyecto |
+| Metodos clasicos de descubrimiento causal | No disponible (no aplica) | Tabla de datos observacionales | Grafo causal | Segun implementacion | Bibliotecas estadisticas |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La salida debe tratarse como hipótesis ordenadas por confianza, especialmente las direcciones de las aristas, y no como un veredicto; la model card recomienda verificarlas con conocimiento de dominio.
-- Solo se detectan enlaces directos: en una cadena a -> b -> c, el par a, c se clasifica como `none` aunque exista efecto indirecto; qué cuenta como directo depende de las variables incluidas en la tabla.
-- Con menos de ~100 filas los resultados dejan de ser fiables; por encima de 2048 filas se promedian subconjuntos aleatorios, lo que puede diluir relaciones locales.
-- El entrenamiento cubre de 2 a 50 variables; por encima de 50 en datos reales no está probado, y el consumo de memoria crece rápido con el número de variables.
-- Las filas de experimentos deben etiquetarse todas: las filas experimentales sin etiquetar actúan como causas ocultas y pueden producir aristas erróneas o invertidas.
-- En datos lineales-gaussianos la dirección no es identificable y el modelo devuelve `undirected`, lo que limita la utilidad en ese régimen.
-- No se dispone de información sobre sesgos del modelo ni sobre riesgos de alucinación en el sentido habitual, ya que no genera texto.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y la atribución correspondiente.
+- Las relaciones y, en particular, las direcciones son hipotesis ordenadas que deben contrastarse con conocimiento de dominio o experimentos; no son conclusiones definitivas.
+- Las filas de experimentos no etiquetadas actuan como causas ocultas y pueden producir aristas erroneas o invertidas; si hay filas experimentales, hay que etiquetarlas todas.
+- El modelo solo reconoce enlaces directos: en a -> b -> c, el par (a, c) se marca como `none`; ademas, lo que se considera directo depende de que variables se incluyan en la tabla (si se elimina b, a -> c pasa a ser directo).
+- Con menos de ~100 filas los resultados dejan de ser fiables; por encima de 2048 filas se promedian subconjuntos aleatorios de 2048 filas, con la perdida de informacion que ello implica.
+- El rango de entrenamiento es de 2 a 50 variables; por encima de 50 variables en datos reales no esta probado, y la memoria crece rapidamente con el numero de variables (~1 GB a 100 variables y ~3 GB a 200 en CPU).
+- Los datos de tipo lineal-gaussiano producen relaciones `undirected`, porque ambas direcciones se ajustan igual de bien.
+- Existen riesgos de versiones: hasta 1.0.0 el paquete se llamaba `axiom-causal` y ambas instalaciones comparten la carpeta `axiom`, por lo que desinstalar una rompe la otra; antes de 0.3.0 los pesos se descargaban siempre de `main`, de modo que una instalacion 0.2.0 carga los pesos actuales sin error pero da resultados incorrectos.
+- La model card no documenta sesgos conocidos, limitaciones de idioma ni advertencias de uso comercial; la licencia Apache-2.0 permite uso comercial sin restricciones adicionales declaradas.
+- No se dispone de informacion sobre la arquitectura interna ni sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos de dominio o de muestreo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/liminalplanes/axiom-discovery
-- Página del proyecto: https://liminalplanes.com/axiom
-- Paper referenciado en los tags: arxiv:2609.11897 (no se dispone de URL verificada en la información proporcionada)
-- Referencia metodológica citada en la model card: Lipton et al., 2014 (umbral Bayes-óptimo de F1)
+- Hugging Face: https://huggingface.co/liminalplanes/axiom-discovery
+- Pagina del proyecto: https://liminalplanes.com/axiom
+- Paper de referencia citado en la model card (umbral Bayes-optimo de F1 en decodificacion): Lipton et al., 2014 (no se proporciona URL en la informacion disponible)
+- Repositorio PyTorch: no disponible (la instalacion se realiza desde el propio repositorio de Hugging Face)
+- Demo: no disponible

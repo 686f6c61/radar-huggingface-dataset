@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/GLM-5.4-EXL3-3.0bpw",
   "created_at": "2026-12-24T20:16:38.000Z",
-  "updated_at": "2026-12-24T20:47:06.000Z",
+  "updated_at": "2026-12-24T21:13:50.000Z",
   "license": "glm-5.4",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 144173038594,

@@ -2,114 +2,107 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Thinking es la variante de razonamiento del modelo estrella de Liquid AI, una arquitectura híbrida conv-attention (convolution + attention) de 1.200 millones de parámetros orientada a dispositivos edge. El modelo trabaja los problemas dentro de etiquetas think antes de responder, lo que mejora su rendimiento en tareas que requieren razonamiento multi-paso como matemáticas o lógica.
+LFM2.5-1.2B-Thinking es la variante de razonamiento del modelo estrella de Liquid AI de arquitectura hibrida convolucion-atencion, publicado originalmente como LiquidAI/LFM2.5-1.2B-Thinking. Este repositorio, mantenido por la comunidad litert-community, ofrece la conversion del modelo al formato LiteRT-LM (`.litertlm`) para inferencia en dispositivo con el runtime LiteRT-LM de Google, heredero de TensorFlow Lite.
 
-Esta ficha corresponde a la conversión comunitaria realizada por litert-community al formato LiteRT-LM (`.litertlm`) de Google, el runtime on-device sucesor de TensorFlow Lite, para ejecución en Android, Raspberry Pi, macOS y otros entornos con recursos limitados. El repositorio incluye múltiples recetas de cuantización (int8 e int4) con variantes específicas para CPU y GPU.
+El modelo resuelve el problema de ejecutar razonamiento explicito en entornos de borde (moviles, Raspberry Pi, portatiles) sin depender de la nube: antes de responder, genera su cadena de pensamiento mediante etiquetas think, que el runtime expone en un canal separado (`thought`) de modo que la aplicacion puede mostrar u ocultar el razonamiento y eliminar el pensamiento previo del contexto multiturno de forma automatica.
 
-Su relevancia actual radica en que demuestra que un modelo de razonamiento de 1.2B puede ejecutarse en un Raspberry Pi 5 a 7-9 tokens por segundo o en un smartphone Galaxy S26 a 35 tokens por segundo (int8, CPU), con una ventana de contexto de 4096 tokens y una licencia abierta con restricciones comerciales.
+Su relevancia actual radica en que combina un modelo de 1.2B parametros con recetas de cuantizacion agresivas (int8 e int4) que caben en menos de 1.25 GB, con artefactos especificos para GPU de Mac, GPU de telefono, NPU de Snapdragon SM8850 y Google Tensor G6, y medidas de rendimiento reales en Galaxy S26 y Raspberry Pi 5. El contexto de KV cache esta limitado a 4096 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida conv-attention (Liquid AI LFM2.5), con capas ShortConv y atención |
-| Parámetros totales | 1.200 millones (1.2B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (KV cache máximo) |
-| Tipos de cuantización | int8 dinámico (linears + embedding, convs en float); int4 blockwise-32 + OCTAV linears, int8 embedding, convs en float |
+| Arquitectura | Hibrida convolucion-atencion (familia LFM2.5 de Liquid AI, etiquetada como hybrid/liquid) |
+| Parametros totales | 1.2B (segun denominacion del modelo; desglose no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (KV cache maximo) |
+| Tipos de cuantizacion | int8 dinamico (lineales y embedding, convoluciones en float), int4 blockwise-32 + OCTAV en lineales con embedding int8 y convoluciones en float |
 | Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como "other") |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en safetensors en LiquidAI/LFM2.5-1.2B-Thinking |
+| Licencia | lfm-open-license-v1.0 (etiqueta `license: other`) |
+| Formato de pesos | `.litertlm` (LiteRT-LM), variantes para CPU, GPU de Mac, GPU de telefono y paquetes AOT precompilados para NPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LFM2.5-1.2B-Thinking de Liquid AI, una arquitectura híbrida que combina capas convolucionales (ShortConv) con capas de atención, un diseño pensado para reducir el coste computacional en inferencia respecto a transformers puros manteniendo capacidad de modelado de secuencias. La variante "Thinking" añade un canal de razonamiento explícito: el modelo genera su cadena de pensamiento entre etiquetas think antes de producir la respuesta final.
+El modelo base es LiquidAI/LFM2.5-1.2B-Thinking, una arquitectura hibrida que combina capas convolucionales (ShortConv) con capas de atencion, lo que reduce el coste de la atencion clasica y facilita la ejecucion en dispositivo. La variante Thinking anade un modo de razonamiento que genera el pensamiento entre etiquetas think antes de emitir la respuesta final; la model card indica que el fichero declara el canal de pensamiento en sus metadatos para que LiteRT-LM lo transmita por un canal `thought` independiente.
 
-La conversión a LiteRT-LM la realiza litert-community mediante `litert_torch` (antiguo `ai-edge-torch`), el conversor de PyTorch de LiteRT. Según la model card, una conversión sin modificar con `litert_torch.convert` igualó al original con un error de 4e-7 en un Galaxy S26. Los archivos `.litertlm` declaran el canal de pensamiento en sus metadatos, de modo que el runtime LiteRT-LM transmite el razonamiento por un canal `thought` separado que la aplicación puede mostrar u ocultar, y el pensamiento pasado se elimina automáticamente del contexto multi-turno. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La conversion a LiteRT-LM se realiza con `litert-torch` (el antiguo `ai-edge-torch`); la model card reporta que un modelo PyTorch convertido sin modificaciones con `litert_torch.convert` coincidio con el original con un error de 4e-7 en un Galaxy S26. Las recetas de cuantizacion emplean int8 dinamico en lineales y embedding, o int4 blockwise-32 con lineales OCTAV, manteniendo las convoluciones en punto flotante.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento explícito (etiquetas think) antes de la respuesta final.
-- Razonamiento matemático y resolución de problemas multi-paso: el modelo necesita presupuesto de tokens (la evaluación usa max-tokens 2048) para completar su cadena de pensamiento.
-- Canal `thought` nativo en LiteRT-LM: el razonamiento se emite por un canal separado y se elimina del contexto en turnos posteriores.
-- Ejecución on-device en CPU y GPU (GPU en LiteRT-LM 0.20.0 con los archivos `_v0200`, `_int4_gpu` e `_int8_gpu`).
-- Plantilla de chat incluida en el archivo, compatible con el formato de string y con el formato content-parts de la versión 0.18.
-- Soporte de cuantización int8 e int4 para reducir huella de memoria.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües en la información disponible.
+- Generacion de texto con modo de razonamiento explicito: resuelve problemas dentro de etiquetas think antes de responder, con el razonamiento expuesto en un canal `thought` separado.
+- Razonamiento matematico: la model card muestra un ejemplo de calculo de velocidad media cuya respuesta termina en `\boxed{80}`.
+- Gestion de contexto multiturno con eliminacion automatica del pensamiento previo del historial.
+- Plantilla de chat compatible con la forma de mensaje en cadena y con la forma de content-parts de LiteRT-LM 0.18.
+- Inferencia en dispositivo en CPU, GPU de Mac (WebGPU), GPU de telefono y NPU de telefono mediante paquetes AOT precompilados.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingues especificas mas alla de lo anterior.
 
 ## Casos de uso
 
-- Asistentes de razonamiento en smartphone: el modelo int8 corre en CPU de un Galaxy S26 a 35,5 tok/s de decode y 600 ms de TTFT, suficiente para un asistente conversacional local que resuelve problemas matemáticos o lógicos sin conexión.
-- Automatización en Raspberry Pi 5: con 4 hilos de CPU, el int4 alcanza 9,2 tok/s de decode y 55 tok/s de prefill, y el int8 7,1 tok/s y 75 tok/s; útil para prototipos de IoT, domótica o kioscos con razonamiento local.
-- Aplicaciones Android con LiteRT: al ser el runtime oficial de Google para on-device (paquete `com.google.ai.edge.litert:litert`), el modelo se integra en apps Android que necesiten privacidad de datos y funcionamiento offline.
-- Tutoría educativa de matemáticas: el canal `thought` separado permite mostrar u ocultar el razonamiento paso a paso al estudiante, y el modelo obtiene un 77% en GSM8K (int8, n=100) con cadena de pensamiento 0-shot.
-- Procesamiento de documentos con contexto moderado: la ventana de 4096 tokens permite resumir o responder preguntas sobre fragmentos de texto en entornos sin GPU.
-- Evaluación y benchmarking de runtimes edge: el repositorio sirve como referencia para comparar recetas de cuantización (int8 frente a int4) y backends (CPU frente a GPU) en LiteRT-LM, con métricas publicadas de decode, prefill y TTFT.
-- Aplicaciones de escritorio en macOS: con `litert-lm` 0.20.0 desde PyPI y `--backend gpu` (WebGPU), el modelo ejecuta razonamiento local en Mac (verificado en M4 Max).
+- Asistentes de razonamiento sin conexion en moviles: el modelo ejecuta su cadena de pensamiento en el dispositivo y la aplicacion puede ocultarla o mostrarla al usuario gracias al canal `thought` separado, con un artefacto int4 de 736 MB apto para GPU de telefono.
+- Tutoria matematica en aplicaciones educativas: el modo Thinking muestra el desarrollo paso a paso antes de la respuesta final, util para explicar problemas en un dispositivo sin conexion.
+- Automatizacion en Raspberry Pi y dispositivos embebidos: con 9.2 tok/s de decodificacion en CPU de 4 hilos (int4) y 7.1 tok/s (int8), el modelo puede atender tareas de generacion de texto y razonamiento simple en hardware de bajo coste.
+- Prototipado de inferencia local en Mac: con LiteRT-LM 0.20.0 y backend GPU sobre WebGPU, se puede lanzar el modelo desde un directorio vacio con `uvx` para pruebas rapidas de preguntas y respuestas con razonamiento.
+- Aplicaciones Android con NPU: los paquetes AOT precompilados para Snapdragon SM8850 y Google Tensor G6 permiten desplegar el modelo en el acelerador neuronal de terminales de gama alta sin compilar desde el modelo base.
+- Chat multiturno con presupuesto de contexto ajustado: el limite de 4096 tokens de KV cache y la eliminacion automatica del pensamiento previo lo hacen adecuado para dialogos cortos en memoria de dispositivo.
+- Evaluacion comparativa de runtimes en dispositivo: la documentacion y los registros de edge-compat permiten reproducir mediciones de TTFT, prefill y decode entre LiteRT-LM y otros runtimes.
 
 ## Benchmarks y rendimiento
 
-Evaluación de GSM8K (greedy, 0-shot CoT, max-tokens 2048, n=100, mismo script para todas las filas):
+| Fichero | Receta | Tamano | GSM8K (n=100) |
+|---|---|---|---|
+| `LFM2.5-1.2B-Thinking_int8.litertlm` | int8 dinamico (lineales + embedding; convoluciones float) | 1.24 GB | 77% (referencia bf16: 81%) |
+| `LFM2.5-1.2B-Thinking_int4.litertlm` | int4 blockwise-32 + OCTAV, embedding int8, convoluciones float | 736 MB | 72% |
+| `LFM2.5-1.2B-Thinking_int4_gpu.litertlm` | misma receta int4, reexportada para GPU | 736 MB | igual que int4 |
+| `LFM2.5-1.2B-Thinking_int8_gpu.litertlm` | misma receta y pesos que int8, reexportada para GPU | 1.24 GB | 77% (medido frente a frente) |
+| `LFM2.5-1.2B-Thinking_int8_v0200.litertlm` | para LiteRT-LM 0.20.0: int8 en lineales + embedding, convoluciones float, export con compuestos GPU (ShortConv state channels-last) | 1.25 GB | no medido |
+| `LFM2.5-1.2B-Thinking_int4_v0200.litertlm` | para LiteRT-LM 0.20.0: receta int4, export separado en el mismo commit de litert-torch | 737 MB | no medido |
 
-| Modelo / receta | GSM8K |
-|---|---|
-| PyTorch bf16 (referencia) | 81% |
-| LiteRT int8 (`LFM2.5-1.2B-Thinking_int8.litertlm`) | 77% (−4 pt) |
-| LiteRT int4 (`LFM2.5-1.2B-Thinking_int4.litertlm`) | 72% (−9 pt) |
-| LiteRT int8 GPU (`_int8_gpu`) | 77% (igual que int8, medido cara a cara) |
-| LiteRT int4 GPU (`_int4_gpu`) | Igual que int4 |
-| `_v0200` (int8 e int4) | No medido |
+Mediciones en dispositivo (edge-compat):
 
-Rendimiento en dispositivo (edge-compat):
+| Dispositivo | Runtime | Backend | Decode | Prefill | TTFT | Fecha |
+|---|---|---|---|---|---|---|
+| Galaxy S26 | LiteRT-LM 0.16.0 | GPU | no arranca (`engine_create_failed`) | - | - | 2026-08-24 |
+| Galaxy S26 | LiteRT-LM 0.16.0 | CPU | 35.5 tok/s | 357 tok/s | 600 ms | 2026-09-05 |
+| Raspberry Pi 5 (4 hilos) | LiteRT-LM 0.16.1 | CPU | 9.2 tok/s | 55 tok/s | 4.78 s | 2026-09-01 |
+| Raspberry Pi 5 (4 hilos) | LiteRT-LM 0.16.1 | CPU | 7.1 tok/s | 75 tok/s | 3.56 s | 2026-09-01 |
 
-| Dispositivo | Archivo | Backend | Decode | Prefill | TTFT |
-|---|---|---|---|---|---|
-| Galaxy S26 | int8 | CPU (LiteRT-LM 0.16.0) | 35,5 tok/s | 357 tok/s | 600 ms |
-| Galaxy S26 | int4 | GPU (LiteRT-LM 0.16.0) | No ejecutó (`engine_create_failed`) | — | — |
-| Galaxy S26 | int8 | GPU (LiteRT-LM 0.16.0) | No ejecutó (`engine_create_failed`) | — | — |
-| Raspberry Pi 5 | int8 | CPU, 4 hilos (LiteRT-LM 0.16.1) | 7,1 tok/s | 75 tok/s | 3,56 s |
-| Raspberry Pi 5 | int4 | CPU, 4 hilos (LiteRT-LM 0.16.1) | 9,2 tok/s | 55 tok/s | 4,78 s |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: 736 MB (int4) y 1,24 GB (int8); las variantes `_v0200` pesan 737 MB (int4) y 1,25 GB (int8).
-- Cabe en cualquier GPU consumer y en dispositivos móviles; no requiere GPU dedicada, ya que el backend principal es CPU.
-- GPU verificadas: WebGPU en Mac M4 Max con `litert-lm` 0.20.0 (PyPI, Python ≥3.10) usando los archivos `_v0200`, `_int4_gpu` o `_int8_gpu`. En Galaxy S26 con LiteRT-LM 0.16.0 el backend GPU falló con `engine_create_failed`.
-- Despliegue: runtime LiteRT-LM (`litert-lm` CLI, paquete Python desde PyPI, librería Android `com.google.ai.edge.litert:litert`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- En iOS hay que fijar `maxNumTokens` a 1024; un valor distinto rompe la creación del engine.
-- Throughput y latencia: ver tabla de benchmarks (35,5 tok/s en Galaxy S26 CPU int8; 7-9 tok/s en Raspberry Pi 5 CPU).
-- Nota operativa: los archivos `_v0200` solo funcionan en GPU con LiteRT-LM 0.20.0; con 0.19.2 en GPU producen texto corrupto sin error. Si la descarga queda incompleta (bus error, exit 138, o log `too large for file size`), hay que borrar el archivo en `~/.litert-lm/cache/huggingface/litert-community/LFM2.5-1.2B-Thinking/` y reintentar.
+- VRAM/RAM estimada: 1.24-1.25 GB para los artefactos int8 y 736-737 MB para los int4, sin contar el overhead del runtime ni la KV cache de hasta 4096 tokens.
+- GPU recomendadas: GPU de telefono para el fichero int4 (736 MB); GPU de Mac con LiteRT-LM 0.20.0 y backend GPU sobre WebGPU para `_v0200` (1.25 GB int8 o 737 MB int4); NPU de Snapdragon SM8850 o Google Tensor G6 mediante paquetes AOT precompilados.
+- Cabe en hardware de consumo: si, en Raspberry Pi 5 con CPU, Galaxy S26 con CPU, y Mac con GPU via WebGPU. En Galaxy S26 con GPU y LiteRT-LM 0.16.0 el int4 y el int8 no arrancaron (`engine_create_failed`).
+- Opciones de despliegue: LiteRT-LM (`litert-lm` CLI y libreria `com.google.ai.edge.litert:litert` en Android), con Python 3.10 o superior para `litert-lm` 0.20.0 desde PyPI. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: Galaxy S26 CPU con int8, 35.5 tok/s decode, 357 tok/s prefill, TTFT 600 ms; Raspberry Pi 5 CPU 4 hilos, 9.2 tok/s decode con int4 y 7.1 tok/s con int8, TTFT entre 3.56 y 4.78 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| LFM2.5-1.2B-Thinking (LiteRT int8, esta ficha) | 1,2B | 4096 | 77% (n=100) | LFM Open License v1.0 | `.litertlm` on-device |
-| LFM2.5-1.2B-Thinking (base LiquidAI, bf16) | 1,2B | No disponible | 81% (n=100) | LFM Open License v1.0 | Safetensors, Hugging Face |
-| LFM2.5-1.2B-Instruct (litert-community) | 1,2B | No disponible | No disponible | LFM Open License v1.0 (según familia) | `.litertlm` on-device |
-| Otras alternativas de 1-2B con razonamiento | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Razonamiento | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| litert-community/LFM2.5-1.2B-Thinking (este) | 1.2B | 4096 tokens KV cache | Si (etiquetas think, canal `thought`) | `.litertlm` | lfm-open-license-v1.0 | Hugging Face, 2687 descargas |
+| litert-community/LFM2.5-1.2B-Instruct | 1.2B | no disponible | No documentado | `.litertlm` | no disponible | Hugging Face (misma familia) |
+| LiquidAI/LFM2.5-1.2B-Thinking | 1.2B | no disponible | Si (etiquetas think) | safetensors (modelo base) | lfm-open-license-v1.0 | Hugging Face (modelo base) |
 
-No se dispone de datos de benchmarks de alternativas de otros fabricantes en la información proporcionada; la comparación se limita a las variantes de la misma familia.
+No se dispone de datos de benchmarks comparativos con otras familias de modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una conversión comunitaria cuantizada: pierde 4 puntos en GSM8K con int8 y 9 puntos con int4 respecto a la referencia bf16 (81%).
-- La ventana de contexto es de solo 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- El modo de razonamiento consume presupuesto de tokens: la evaluación usa max-tokens 2048; con presupuestos menores la calidad puede degradarse.
-- Idiomas soportados no documentados; no asumir multilingüismo.
-- Licencia LFM Open License v1.0 con restricciones: revisar el archivo LICENSE antes de uso comercial.
-- El backend GPU tiene caveats importantes: falló en Galaxy S26 con LiteRT-LM 0.16.0, los `_v0200` solo funcionan en GPU con 0.20.0, y no se han probado en teléfono con 0.20.0 ni en iOS.
-- En iOS, `maxNumTokens` debe ser 1024 o falla la creación del engine.
-- El CLI de litert-lm puede reutilizar descargas incompletas sin verificar el tamaño, provocando fallos silenciosos o bus errors.
-- Riesgo de alucinación inherente a modelos de 1.2B; no se documentan sesgos específicos.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines complejos.
+- Ventana de contexto limitada a 4096 tokens de KV cache, insuficiente para documentos largos o conversaciones extensas.
+- Idiomas soportados no documentados en la model card.
+- La cuantizacion int4 reduce GSM8K del 81% de la referencia bf16 al 72%; el int8 lo mantiene en el 77%.
+- En Galaxy S26 con LiteRT-LM 0.16.0 y backend GPU, tanto int4 como int8 fallaron al crear el motor (`engine_create_failed`).
+- Los ficheros `_v0200` solo estan pensados para LiteRT-LM 0.20.0; con LiteRT-LM 0.19.2 en GPU de Mac imprimen texto corrupto sin error y con codigo de salida 0. No se han probado en telefono con 0.20.0 ni en iOS.
+- El CLI de `litert-lm` puede conservar descargas incompletas en `~/.litert-lm/cache/huggingface/` sin verificar el tamano y reutilizarlas, provocando fallos; hay que borrar el fichero y repetir la ejecucion.
+- Riesgo de alucinacion propio de un modelo de 1.2B con razonamiento generado; la model card no documenta evaluaciones de seguridad ni sesgos.
+- Licencia lfm-open-license-v1.0: hay que revisar sus terminos antes de uso comercial, ya que la etiqueta de Hugging Face es `other`.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/LFM2.5-1.2B-Thinking
+- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-1.2B-Thinking
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
 - Variante Instruct de la misma familia: https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Ficha edge-compat int4: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-thinking-int4/CARD.md
-- Ficha edge-compat int8: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-thinking-int8/CARD.md
-- Benchmark de runtimes en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Registro de mediciones edge-compat int4: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-thinking-int4/CARD.md
+- Registro de mediciones edge-compat int8: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-1.2b-thinking-int8/CARD.md
+- Benchmark de runtimes en Android (LiteRT): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

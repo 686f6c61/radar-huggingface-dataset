@@ -2,116 +2,120 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-chonk-GGUF es una cuantizacion en formato GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario V3sr. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 95.192.439.439 parametros totales y aproximadamente 7.000 millones de parametros activos por token (segun la nomenclatura A7B del identificador), disenado para generacion de texto conversacional y tareas de codigo.
+NemoChonk-Nano-95B-A7B-chonk-GGUF es una cuantización en formato GGUF del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario V3sr el 18 de diciembre de 2026. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 95.192.439.439 parámetros totales y aproximadamente 7B de parámetros activos por token, según indica el sufijo A7B de su nomenclatura. Está pensado para generación de texto conversacional y compatible con endpoints.
 
-La relevancia de esta publicacion reside en que ofrece versiones cuantizadas (Q8_0-MXFP4, Q6_K-MXFP4 y una variante DualBank IQ3_S) optimizadas para el runtime chonk.cpp v2.0, un reemplazo compatible con llama.cpp que reparte la carga entre GPU de consumo y RAM del host. El autor reporta velocidades de decodificacion de hasta 218,53 tok/s en frio y 623,40 tok/s en caliente sobre una RTX 5090, y throughput agregado de 733,5 tok/s con 32 peticiones concurrentes, lo que permite ejecutar modelos de ~95B en GPUs de 12 a 32 GB de VRAM.
+El modelo base pertenece a un linaje híbrido con componente Nemo (familia de Mistral/NVIDIA) y capacidad multimodal: la model card indica que las capacidades de visión requieren añadir un projector `mmproj` separado, disponible en el repositorio de ggml-org. El peso total del repositorio es de 153,0 GB, con archivos cuantizados individuales que rondan los 45-53 GB.
 
-La licencia es la mistral-5-ecosystem-open-weight-license, una licencia "other" con condiciones especificas que deben revisarse antes de cualquier uso comercial.
+Su relevancia actual radica en que permite ejecutar un MoE de 95B con solo 7B activos en GPUs de consumo (desde una RTX 3060 de 12 GB hasta una RTX 5090 de 32 GB) mediante offloading a RAM del host, con decodificación especulativa (MTP, Multi-Token Prediction) y volcado de sesión de n-gramas, lo que produce throughput de decodificación de hasta 623,40 tok/s en una RTX 5090. La descarga acumulada (122.364 descargas) y la fecha de actualización (25 de diciembre de 2026) indican una adopción reciente y activa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; inferida de los tags `moe` y de la nomenclatura A7B |
+| Arquitectura | Mixture of Experts (MoE), tipo transformer (no se detalla en la informacion proporcionada si es híbrida con SSM) |
 | Parametros totales | 95.192.439.439 |
-| Parametros activos | Aproximadamente 7B (segun el sufijo A7B del identificador; no se detalla en la model card) |
-| Longitud de contexto | Hasta 32.768 tokens en los benchmarks de prefill (PP32K); el ejemplo de arranque usa `-c 8192` |
-| Tipos de cuantizacion | Q8_0-MXFP4, Q6_K-MXFP4, Q6K-F16p-DualBank-H128-IQ3_S-im256, y un draft MTP en Q3Kout-Q2Kexp |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other`) |
-| Formato de pesos | GGUF |
+| Parametros activos | ~7B (según el sufijo A7B de la nomenclatura; no se especifica cifra exacta) |
+| Longitud de contexto | No especificada en la model card; los benchmarks usan contextos de 8.192, 16.384 y 33.792 tokens |
+| Tipos de cuantizacion | Q8_0-MXFP4, Q6_K-MXFP4, Q6K-F16p-DualBank-H128-IQ3_S-im256; además MTP Q3Kout-Q2Kexp y projector Q8_0 |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (safetensors del modelo base no publicados en este repo de cuantización) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base ni los datos de entrenamiento. Los metadatos del Hub y los tags indican que se trata de un modelo MoE (tag `moe`, sufijo A7B) con 95.192.439.439 parametros totales, del cual esta publicacion es una cuantizacion (`base_model_relation: quantized`) del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview.
+La información disponible indica que el modelo base es `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un MoE de 95.192.439.439 parámetros con 7B activos por token. El sufijo "Nano" y "A7B" sugiere una variante de eficiencia de la familia Nemo/Chonk, y la existencia de un projector `mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf` en el repo de ggml-org confirma capacidad de procesamiento de imagen (vision-language) cuando se añade dicho projector.
 
-La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en la cuantizacion y el runtime: el autor proporciona variantes con cuantizacion mixta MXFP4 y una variante DualBank con KLD medido frente a BF16-MXFP4 (0,00211 para Q8_0-MXFP4 y 0,00475 para Q6_K-MXFP4). Ademas, incluye un draft MTP (Multi-Token Prediction) opcional de 1.928.586.464 bytes para decodificacion especulativa, que acelera la generacion en el runtime chonk.cpp v2.0. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO.
+El número de tokens de entrenamiento, la composición del dataset así como el uso de RLHF, DPO u otras técnicas de alineación no se detallan en la model card. Como innovaciones técnicas destacables, la cuantización incluye un modelo auxiliar de Multi-Token Prediction (MTP) que permite decodificación especulativa (drafting), y una variante "DualBank-H128" que requiere la variable de entorno `CHONK_DUALBANK_ENABLE=1`. Están disponibles métricas de fidelidad de la cuantización: KLD medio de 0,00211 para Q8_0-MXFP4, 0,00475 para Q6_K-MXFP4 y 0,030447 para Q6K-F16p-DualBank-H128-IQ3_S-im256, todas medidas contra referencias BF16-MXFP4 o Q6_K-MXFP4.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational` y pipeline `text-generation`).
-- Razonamiento y generacion de codigo: los benchmarks del autor se basan en tareas de Python y agentes de codigo.
-- Soporte de vision: la model card indica que para vision debe usarse el projector de ggml-org (`mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf`) ejecutando el encoder en CPU con `--mmproj FILE --no-mmproj-offload`.
-- Decodificacion especulativa mediante un draft MTP opcional.
-- Ejecucion concurrente multi-peticion: el runtime soporta hasta 32 slots simultaneos (`-np 32`) con contexto de 512 tokens por slot.
-- Capacidades de agente: el ejemplo `chonk_swarm_demo.py` ejecuta codigo Python generado por el modelo en un escenario de ocho agentes de codificacion en paralelo.
-- Capacidades multilingues: no disponibles (el campo de idiomas del Hub esta vacio).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y generación de código: la model card reporta pruebas con tareas cortas de código y ediciones de código de 512 tokens.
+- Edición de código: benchmarks de edición con coincidencia exacta de 512 tokens greedy en casos Code Edit 1 y Code Edit 2.
+- Capacidades multimodales (visión): soportadas mediante el projector `mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf` y los flags `--mmproj FILE --no-mmproj-offload`.
+- Decodificación especulativa con Multi-Token Prediction (MTP) para acelerar la generación.
+- Soporte de agentes: los tests descritos incluyen escenarios de ocho agentes con tasa de éxito 8/8 en ejecución paralela y serial.
+- Concurrencia multi-petición: probado con hasta 32 peticiones concurrentes por lotes.
+- Capacidades multilingües: no disponibles / no documentadas.
+- Tool calling / function calling: no consta explícitamente; la model card no lo menciona.
+- Etiquetas think: la model card no menciona el uso de etiquetas de razonamiento.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion con agentes: el modelo puede ejecutarse con ocho agentes de codificacion en paralelo sobre una sola RTX 5090 (el autor reporta 8/8 tareas correctas y una mejora de 2,33x frente a ejecucion serial), lo que lo hace adecuado para pipelines de generacion y revision de codigo.
-- Asistente conversacional de contexto largo: con hasta 32.768 tokens de prefill medidos y 16.384 tokens de contexto configurados en los benchmarks, puede gestionar conversaciones multi-turno extensas o analisis de documentos largos.
-- Servicio de inferencia multi-usuario: con 32 peticiones concurrentes alcanza 733,5 tok/s agregados en RTX 5090 y 443,8 tok/s en RTX 4090, por lo que es viable para servir a varios usuarios desde una unica GPU de consumo.
-- Despliegue en hardware modesto: la tabla de configuraciones CUDA muestra que cabe en una RTX 3060 de 12 GB (con 251,73 GiB de RAM de host) o una RTX A4000 de 16 GB, lo que permite ejecutar un modelo de ~95B en equipos de gama media.
-- Analisis de imagen con el projector multimodal: usando el mmproj de ggml-org con el encoder en CPU, el modelo puede procesar entradas visuales junto con texto.
-- Prototipado e investigacion de MoE en local: las variantes cuantizadas con KLD medido permiten evaluar el impacto de la cuantizacion en calidad (0,00211 KLD para Q8_0-MXFP4) sin necesidad de infraestructura de datacenter.
-- Automatizacion de tareas de codigo en lote: el draft MTP y la especulacion por n-gramas de sesion permiten decodificacion rapida en cargas repetitivas (hasta 623,40 tok/s en caliente en RTX 5090).
+- Inferencia local de modelos MoE grandes en GPUs de consumo: el modelo puede ejecutarse en RTX 3060 12 GB o RTX 3090 24 GB con volcado selectivo a RAM (hasta 1,5-2 TB de RAM del host según los registros de la model card) y rendimientos de 14,94-218,53 tok/s en primer decode según la GPU, lo que permite servir un MoE de 95B sin infraestructura de datacenter.
+- Generación de código en estaciones de trabajo: los benchmarks de edición de código (512 tokens greedy con coincidencia 512/512 en edit 1 y edit 2 en RTX 3090/4090/5090) muestran utilidad para tareas de edición de ficheros de código con ventanas de contexto de 8-16K.
+- Asistentes conversacionales con contexto largo: los experimentos con contextos de 16.384 y hasta 33.792 tokens permiten gestionar conversaciones multi-turno con historial extenso.
+- Servicio multi-cliente concurrente: con 32 peticiones simultáneas y contexto de 512/4.096 tokens por slot, el rendimiento agregado alcanza 733,5 tok/s (5090), 443,8 tok/s (4090) y 431,8 tok/s (3090), lo que permite atender peticiones cortas en entornos de desarrollo y pruebas.
+- Orquestación de agentes paralelos: los tests con ocho agentes en paralelo y 8/8 PASS a 261,7 tok/s en una RTX 5090 encajan con workflows de automatización de tareas donde múltiples agentes ejecutan acciones concurrentes.
+- Análisis multimodal de capturas o documentos escaneados: añadiendo el projector `mmproj`, el modelo puede combinarse con prompts de imagen (los detalles cualitativos de la modalidad vision no están documentados en la model card).
+- Aplicaciones de edición asistida de código en producción: la combinación de MTP y edición con coincidencia exacta permite integrar el modelo en pipelines de revisión y corrección de ficheros, siempre que se cumplan los requisitos de VRAM y RAM del host.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento (no de calidad tipo MMLU o HumanEval). No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente métricas internas de cuantización (KLD, PPL y coincidencia greedy) contra referencias; no se reportan MMLU, HumanEval, GSM8K ni otras suites estándar.
 
-Rendimiento de decodificacion por GPU (tok/s, excluyendo prefill; Linux, 41 tokens de entrada / 256 de salida, temperatura 0):
+Datos cuantitativos de rendimiento reportados por el autor (no son benchmarks de calidad):
 
-| RTX | Frio | Caliente | Diverso 4K | Repetido 4K | PP4K | PP32K |
-|---|---|---|---|---|---|---|
-| 5090 | 218,53 | 623,40 | 501,28 | 550,06 | 2.879 | 3.852 |
-| 4090 | 112,92 | 236,85 | 184,37 | 278,98 | 1.652 | 2.565 |
-| 3090 | 102,64 | 216,71 | 172,57 | 254,08 | 1.128 | 2.081 |
-| A4000 | 40,34 | 67,29 | 52,30 | 55,18 | 1.175 | 1.198 |
-| 3060 | 14,94 | 28,11 | 19,95 | 20,34 | 374 | 384 |
-
-Throughput agregado con peticiones concurrentes (Q8_0-MXFP4, sin draft, temperatura 0, tok/s totales de salida):
-
-| RTX | -np 1 | -np 2 | -np 4 | -np 8 | -np 16 | -np 32 |
-|---|---|---|---|---|---|---|
-| 5090 | 118,89 | 191,57 | 276,66 | 467,10 | 656,16 | 733,52 |
-| 4090 | 60,94 | 87,55 | 140,78 | 186,89 | 336,33 | 443,76 |
-| 3090 | 56,74 | 90,49 | 136,26 | 215,21 | 313,61 | 431,81 |
-
-A ocho peticiones, la A4000 de 16 GB entrega 103,93 tok/s y la 3060 de 12 GB entrega 33,93 tok/s. Metricas de calidad de cuantizacion reportadas: 0,00211 KLD para Q8_0-MXFP4 frente a BF16-MXFP4, 0,00475 KLD para Q6_K-MXFP4 y 0,030447 KLD para la variante DualBank IQ3_S frente a Q6_K-MXFP4.
+| Metrica | Valor |
+|---|---|
+| KLD medio, Q8_0-MXFP4 | 0,00211 (vs BF16-MXFP4) |
+| KLD medio, Q6_K-MXFP4 | 0,00475 (vs BF16-MXFP4) |
+| KLD medio, Q6K-F16p-DualBank-H128-IQ3_S-im256 | 0,030447 (vs Q6_K-MXFP4, 32 chunks WikiText-2) |
+| WikiText-2, Q6_K-MXFP4 vs stock logits | 572 chunks (292.864 tokens), KLD 0,001809 ± 0,000025, PPL 6,6908 vs 6,6890, SameTopP 98,045% |
+| Primer decode cold / warm, RTX 5090 | 218,53 / 623,40 tok/s |
+| Primer decode cold / warm, RTX 4090 | 112,92 / 236,85 tok/s |
+| Primer decode cold / warm, RTX 3090 | 102,64 / 216,71 tok/s |
+| Primer decode cold / warm, RTX A4000 | 40,34 / 67,29 tok/s |
+| Primer decode cold / warm, RTX 3060 | 14,94 / 28,11 tok/s |
+| Prefill PP4K / PP32K, RTX 5090 | 2.879 / 3.852 tok/s |
+| Agregado 32 peticiones, RTX 5090 / 4090 / 3090 | 733,5 / 443,8 / 431,8 tok/s (incluye prefill) |
+| Ocho agentes paralelos vs serial, RTX 5090 | 6,9 s vs 16,2 s (2,33x, 261,7 tok/s) |
 
 ## Requisitos de hardware
 
-- VRAM pico por GPU (contexto 16.384, draft MTP, backend CUDA): RTX 3060 12 GB con 10.019 MiB; RTX A4000 16 GB con 12.967 MiB; RTX 3090 24 GB con 21.672 MiB; RTX 4090 24 GB con 21.626 MiB; RTX 5090 32 GB con 30.100 MiB.
-- RAM de host: el runtime reparte pesos entre GPU y RAM del host; las configuraciones del autor usan desde 123,47 GiB (RTX 5090) hasta 2.003,89 GiB (RTX A4000) de capacidad instalada reportada.
-- Tamano de los ficheros: Q8_0-MXFP4 ocupa 53.382.838.528 bytes (~49,7 GiB), Q6_K-MXFP4 ocupa 52.189.010.176 bytes (~48,6 GiB), la variante DualBank IQ3_S ocupa 45.505.748.960 bytes (42,38 GiB) y el draft MTP ocupa 1.928.586.464 bytes.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX A4000 16 GB, RTX 3090 y 4090 de 24 GB, y RTX 5090 de 32 GB, siempre con RAM de host suficiente.
-- Opciones de despliegue: el autor recomienda chonk.cpp v2.0.0 (reemplazo compatible con llama.cpp); no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ver tabla de benchmarks; el ejemplo de arranque usa `-c 8192 -np 1` con el draft MTP.
-- Para vision, el encoder del projector debe ejecutarse en CPU con `--mmproj FILE --no-mmproj-offload`.
+- VRAM pico registrada por GPU (Linux CUDA, Q8_0-MXFP4, con MTP):
+  - RTX 3060 12 GB: 10.019 MiB de VRAM con 251,73 GiB de RAM del host, contexto 8.192.
+  - RTX A4000 16 GB: 12.967 MiB de VRAM con 2.003,89 GiB de RAM, contexto 16.384.
+  - RTX 3090 24 GB: 21.672 MiB de VRAM con 125,66 GiB de RAM, contexto 16.384.
+  - RTX 4090 24 GB: 21.626 MiB de VRAM con 503,51 GiB de RAM, contexto 16.384.
+  - RTX 5090 32 GB: 30.100 MiB de VRAM con 123,47 GiB de RAM, contexto 16.384.
+- GPU recomendadas: RTX 5090 (mejor rendimiento, hasta 623,40 tok/s en decode repetido), RTX 4090 o RTX 3090 (rendimiento intermedio), RTX A4000 (40,34 tok/s), RTX 3060 12 GB (14,94 tok/s).
+- El modelo cabe en GPUs de consumo desde RTX 3060 12 GB, pero requiere mucha RAM del host (hasta ~2 TB en el caso de la A4000) porque los pesos residen parcialmente en memoria del sistema. La variante DualBank-H128 (42,38 GiB) necesita `CHONK_DUALBANK_ENABLE=1`.
+- Opciones de despliegue: el autor provee `chonk.cpp` v2.0.0, un runtime propio basado en ggml con servidor, flags `-m`, `-md` (MTP), `-c` (contexto), `-np` (paralelismo de peticiones), `--mmproj` y `--no-mmproj-offload`. El formato GGUF también es compatible con el ecosistema ggml/llama.cpp; el projector de visión procede del repo ggml-org.
+- Latencia y throughput: ver tabla de benchmarks. El primer decode (cold) en RTX 5090 es de 218,53 tok/s; con warmup y n_match=12 asciende a 623,40 tok/s. El prefill de 32K prompts alcanza 3.852 tok/s en la 5090.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos comparables en la informacion proporcionada. La unica referencia comparable es el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, del cual esta publicacion es una cuantizacion GGUF con las mismas dimensiones (95.192.439.439 parametros). El autor enlaza tambien su propia publicacion V3sr/Qwen4-35B-A3B-chonk-GGUF como alternativa del mismo runtime, pero no se proporcionan datos comparativos.
+La model card incluye una comparación aislada con un modelo denominado "Qwen4-35B-A3B" (cuantización UD-IQ4_XS de Unsloth), pero no se dispone de comparación con alternativas de igual tamaño y contexto. Los datos disponibles son limitados:
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-chonk-GGUF | 95.192.439.439 (A7B) | hasta 32K en benchmarks | mistral-5-ecosystem-open-weight-license | GGUF |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95.192.439.439 (A7B) | no disponible | no disponible | no disponible |
-| V3sr/Qwen4-35B-A3B-chonk-GGUF | no disponible | no disponible | no disponible | GGUF |
+| Modelo | Parametros | Contexto | Rendimiento destacado (RTX 3090) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B (esta ficha) | 95,19B totales, ~7B activos | Hasta 33.792 tokens en pruebas | 102,64 tok/s cold decode; 216,71 warm; KLD 0,00211 en Q8_0-MXFP4 | mistral-5-ecosystem-open-weight-license | Hugging Face (V3sr), 122.364 descargas |
+| Qwen4-35B-A3B (según model card, cuantizacion UD-IQ4_XS) | No disponible en la informacion proporcionada | No disponible | 195,66 tok/s decode tras warmup en RTX 3090 (según datos del autor) | No disponible | Referencia cruzada en la model card |
+
+No se dispone de comparación con alternativas de la misma categoría (MoE ~95B con ~7B activos) como Mixtral, Qwen-MoE o DeepSeek, por lo que esta sección queda incompleta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se han publicado evaluaciones de calidad; los benchmarks del autor miden velocidad, no correccion de las respuestas (el propio autor indica que no califico las respuestas en la prueba de concurrencia).
-- Limitaciones de contexto o idioma: el campo de idiomas del Hub esta vacio; no hay informacion sobre cobertura multilingue. El contexto maximo verificado en benchmarks es de 32.768 tokens de prefill.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license es una licencia "other" con condiciones especificas; debe revisarse el fichero LICENSE.md antes de cualquier uso comercial.
-- El ejemplo swarm ejecuta codigo Python generado por el modelo y el autor advierte explicitamente de que no es un sandbox: debe usarse en un entorno desechable sin secretos.
-- Los benchmarks se realizaron en Linux con CUDA; el autor advierte de que Windows WDDM y el muestreo con temperatura mayor que 0 pueden alterar las tasas de decodificacion.
-- El modelo base es una version "Preview", lo que puede implicar cambios o inestabilidad en versiones posteriores.
-- La variante de vision requiere un projector externo de ggml-org y ejecutar el encoder en CPU, lo que anade latencia.
+- Sesgos: no documentados en la model card.
+- Riesgo de alucinación: no evaluado explícitamente; las métricas publicadas son de cuantización (KLD/PPL) y no de calidad generativa.
+- Limitación de idioma: los idiomas soportados no están especificados.
+- La licencia `mistral-5-ecosystem-open-weight-license` es "other" y no se detalla su texto en la model card (enlace a LICENSE.md); es necesario revisarla antes de uso comercial.
+- En el benchmark de edición de código, los casos short 1 y short 2 no coincidieron en todas las GPUs (6/12 exact overall); las tareas cortas tienen más variabilidad de salida que las ediciones largas.
+- El modelo no incluye projector multimodal: para visión debe descargarse aparte `mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf` y cargarlo con `--no-mmproj-offload`.
+- Muy sensible a la infraestructura: requiere GPU con mucha memoria y, sobre todo, RAM del host muy abundante (hasta ~2 TB en los tests de la A4000); velocidades reportadas con `temp=0` y `cache_prompt=false` en Linux CUDA; Windows WDDM puede cambiar los ratios.
+- La cuantización DualBank-H128 requiere una variable de entorno específica (`CHONK_DUALBANK_ENABLE=1`).
+- El ejemplo de enjambre (`chonk_swarm_demo.py`) ejecuta código Python generado sin aislamiento; debe correrse en entornos desechables sin secretos.
+- Los tests de agentes y concurrencia no están calificados en calidad (189/189 peticiones "ungraded"); el rendimiento agregado se mide incluyendo prefill.
+- El modelo base es una "Preview", con el riesgo implícito que ello conlleva para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/V3sr/NemoChonk-Nano-95B-A7B-chonk-GGUF
-- Inventario de ficheros: https://huggingface.co/V3sr/NemoChonk-Nano-95B-A7B-chonk-GGUF/tree/main
+- Repositorio GGUF: https://huggingface.co/V3sr/NemoChonk-Nano-95B-A7B-chonk-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Runtime chonk.cpp v2.0.0: https://github.com/V3sr/chonk.cpp/releases/tag/v2.0.0
 - Repositorio chonk.cpp: https://github.com/V3sr/chonk.cpp
-- Quickstart e instaladores: https://github.com/V3sr/chonk.cpp#quickstart
-- Benchmarks completos: https://github.com/V3sr/chonk.cpp/blob/main/docs/BENCHMARKS.md
-- Release chonk.cpp v2.0.0: https://github.com/V3sr/chonk.cpp/releases/tag/v2.0.0
-- Ejemplo swarm: https://github.com/V3sr/chonk.cpp/blob/v2.0.0/examples/chonk_swarm_demo.py
-- Publicacion Qwen4-35B-A3B: https://huggingface.co/V3sr/Qwen4-35B-A3B-chonk-GGUF
-- Projector de vision ggml-org: https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+- Benchmarks: https://github.com/V3sr/chonk.cpp/blob/main/docs/BENCHMARKS.md
+- Ejemplo de enjambre de agentes: https://github.com/V3sr/chonk.cpp/blob/v2.0.0/examples/chonk_swarm_demo.py
+- Projector de vision (ggml-org): https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+- Graficas referenciadas en la model card: `assets/card2_multigpu_nemochonk_dark.png`, `assets/card3_quality_and_vram_envelope_dark.png`, `assets/card4_multiuser_scaling_dark.png`, `assets/chonk_v2_5090_8agent_race_readme.gif`, `assets/social_preview_v2.png`

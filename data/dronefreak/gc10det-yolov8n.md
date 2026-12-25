@@ -2,53 +2,57 @@
 
 ## Resumen
 
-gc10det-yolov8n es un modelo de deteccion de objetos basado en YOLOv8n (la variante nano de Ultralytics) ajustado mediante fine-tuning sobre el conjunto de datos GC10-DET, un benchmark de deteccion de defectos superficiales en acero laminado. Lo publica el usuario dronefreak dentro del proyecto DetectionBench, un marco que unifica receta de entrenamiento y evaluacion para comparar familias de detectores sobre distintos datasets.
+gc10det-yolov8n es un ajuste fino de YOLOv8n (Ultralytics) realizado por el usuario dronefreak sobre el conjunto de datos GC10-DET, un benchmark de deteccion de defectos superficiales en acero laminado. El modelo detecta diez clases de defectos industriales (crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line) en imagenes monocromas de inspeccion en linea. Su relevancia radica en que es un detector extremadamente ligero (3,2 M de parametros) que alcanza 0,44 ms de latencia en TensorRT sobre una RTX 4070 SUPER, lo que lo hace apto para inspeccion en tiempo real en entornos de fabricacion con recursos limitados.
 
-El modelo resuelve la localizacion y clasificacion de diez tipos de defectos industriales (crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line) en imagenes de linea de escaneo en escala de grises. Con 3,02 millones de parametros y 8,7 GFLOPs a 640 px, esta pensado para inspeccion industrial en tiempo real sobre hardware modesto.
-
-Es relevante porque forma parte de un zoo comparativo donde se evaluan YOLOv8, YOLO11, YOLO26 y RF-DETR bajo la misma receta, lo que permite medir de forma homogenea el rendimiento de detectores ligeros en un dominio industrial con clases muy desbalanceadas. El checkpoint alcanza 73,25 de mAP@50 y 38,74 de mAP@50-95 en el split de test.
+El modelo se enmarca en el proyecto DetectionBench, que compara de forma homogenea distintas familias de detectores (YOLOv8, YOLO11, YOLO26 y RF-DETR) bajo una misma receta de entrenamiento y evaluacion sobre GC10-DET, el primer dataset de inspeccion industrial incorporado al benchmark. Esta ficha refleja resultados declarados por el autor, no verificados externamente, y con las advertencias metodologicas que el propio autor documenta (split propio, clase desbalanceada y dominio visual distinto al de escenas naturales).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8n (detector de objetos de una etapa, familia Ultralytics YOLOv8) |
-| Parametros totales | 3.023.198 (3,2 M) |
+| Arquitectura | CNN de deteccion de objetos YOLOv8n (familia YOLOv8) |
+| Parametros totales | 3.023.198 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; resolucion de entrada 640 px) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; el autor reporta latencia con TensorRT bf16 |
+| Idiomas soportados | no disponibles |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors y PyTorch (best.pt via libreria ultralytics) |
+| Formato de pesos | safetensors y PyTorch (best.pt) |
+| Libreria | ultralytics |
+| Resolucion de entrada | 640 px (evaluacion) |
+| FLOPs | 8,7 GFLOPs a 640 px |
+| Latencia (TensorRT bf16, RTX 4070 SUPER, batch 1) | 0,44 ms (2256 FPS, sin NMS) |
+| Total de imagenes del dataset | 2300 (1840 de entrenamiento) |
+| Clases | 10 (defectos en superficie metalica) |
 
 ## Arquitectura y entrenamiento
 
-YOLOv8n es un detector de objetos de una etapa con backbone y cabeza anchor-free, disenado por Ultralytics para inferencia de baja latencia. El checkpoint tiene 3,2 M de parametros y 8,7 GFLOPs a 640 px. No es un transformer generativo ni un modelo de lenguaje: es una red convolucional de deteccion que devuelve cajas y clases.
+YOLOv8n es una red neuronal convolucional de deteccion de objetos de una etapa, la variante nano de YOLOv8 (desarrollada por Ultralytics), con una arquitectura backbone-neck-head que incorpora un modulo C2f y una cabeza de deteccion sin anclas (anchor-free) con asignacion dinamica de etiquetas. Con 3,2 M de parametros y 8,7 GFLOPs a 640 px, esta variante esta disenada para inferencia de baja latencia en GPU de consumo.
 
-El fine-tuning se realizo con la receta de DetectionBench: 180 epocas configuradas con parada temprana en la epoca 120, paciencia 25, batch automatico, resolucion 640 px, optimizador AdamW con learning rate 0,001 y semilla 0. El dataset GC10-DET contiene 2.300 imagenes en total (1.840 de entrenamiento) repartidas en 10 clases; como el paper original no define split oficial, el autor creo una division determinista 80/10/10 sobre la lista de imagenes ordenada y barajada. No se menciona uso de RLHF, DPO ni tecnicas de aumento especificas mas alla de las del pipeline de Ultralytics.
+El ajuste fino se realizo con la receta de DetectionBench: 180 epochs (con parada temprana en la epoca 120), paciencia 25, batch automatico, resolucion 640 px, optimizador AdamW con lr 0,001 y semilla 0. El dataset GC10-DET no define una division oficial train/valid/test; el autor crea un split determinista 80/10/10 sobre la lista de imagenes ordenada y barajada. El conjunto tiene 1.840 imagenes de entrenamiento (2.300 totales) y 10 clases, con un promedio de 1,55 instancias por imagen (mediana 1, maximo 11) y una marcada desproporcion: silk_spot supone el 24,8 % de las cajas, mientras que crease solo tiene 74 instancias (2,1 %).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes industriales en escala de grises (superficies de acero laminado).
-- Clasificacion en 10 clases de defecto superficial: crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line.
-- Localizacion de cajas delimitadoras con puntuaciones de confianza por instancia.
-- Inferencia de baja latencia apta para linea de produccion (3,2 M de parametros, 8,7 GFLOPs a 640 px).
-- Integracion directa con la libreria ultralytics (`YOLO(...).predict(...)`).
-- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa ni capacidades multilingues: es exclusivamente un detector visual.
+- Deteccion de objetos en imagenes industriales monocromas de acero laminado, con salida de cajas, clases y confianzas para 10 tipos de defecto superficial.
+- Localizacion de defectos en imagenes con cajas grandes (mediana 3,48 % del area de imagen) y escenas mayoritariamente de un solo defecto (1,55 instancias por imagen).
+- Inferencia de baja latencia (0,44 ms en TensorRT bf16 sobre RTX 4070 SUPER) apta para lineas de produccion en tiempo real.
+- Compatible con el ecosistema Ultralytics, incluyendo el pipeline de prediccion, validacion y exportacion estandar.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un detector de vision puro.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Inspeccion en linea de produccion de acero: el modelo procesa imagenes de camaras de linea de escaneo a 640 px y marca defectos como rolled_pit o crescent_gap en tiempo real, aprovechando su tamano reducido para ejecutarse en GPU de gama media o incluso CPU.
-- Control de calidad automatizado en planta: clasifica cada pieza como conforme o defectuosa segun las detecciones y su confianza, integrándose en el sistema MES/SCADA para rechazar lotes.
-- Precribado de imagenes antes de revision humana: al tener 67,99 de precision y 70,87 de recall, sirve como primera pasada que prioriza las imagenes con mayor probabilidad de defecto para que un operario las revise.
-- Monitorizacion de desgaste de utillaje: la deteccion sistematica de clases como punching_hole o welding_line permite correlacionar la aparicion de defectos con el estado de la maquinaria.
-- Prototipado rapido de sistemas de vision industrial: al ser un YOLOv8n con receta reproducible (DetectionBench), sirve como linea base para comparar con modelos mayores (YOLOv8s/m, YOLO11, YOLO26, RF-DETR) antes de escalar.
-- Despliegue en dispositivos edge: los 3,2 M de parametros y 8,7 GFLOPs permiten ejecutar el modelo en Jetson, mini-PC con GPU integrada o camaras inteligentes con aceleracion, sin necesidad de servidores dedicados.
-- Analisis offline de archivos historicos de inspeccion: procesamiento por lotes de imagenes almacenadas para auditar la tasa de defectos por clase y periodo.
+- Inspeccion en linea de acero laminado: el modelo puede clasificar y localizar defectos en cada fotograma de una linea industrial de paso rapido gracias a su latencia de 0,44 ms y su reducido coste computacional (3,2 M de parametros), permitiendo su despliegue sobre GPUs de gama media en planta.
+- Control de calidad automatizado en manufactura: integrar el detector en el pipeline de produccion para rechazar o marcar piezas con defectos como rolled_pit, punching_hole o welding_line antes de pasar a la siguiente fase, reduciendo el coste de inspeccion manual.
+- Monitorizacion de superficies metalicas en tiempo real: desplegarlo en camaras line-scan junto con NMS y postprocesado para emitir alertas de defectos cuando la confianza supera un umbral configurable (por ejemplo, conf=0,25 en el ejemplo de la model card).
+- Prototipado y evaluacion de pipelines de inspeccion industrial: sirve como baseline ligero y reproducible dentro de DetectionBench para comparar contra detectores mas pesados (RF-DETR, YOLO26, YOLO11) bajo la misma receta de evaluacion.
+- Seleccion de modelos en entornos embebidos o edge: al ser la variante nano con solo 3,2 M de parametros, puede compararse con alternativas para elegir el detector que mejor ajuste entre precision (mAP@50 de 73,25 %) y recursos disponibles.
+- Investigacion en defectos superficiales de dominio industrial: permite reproducir el split determinista 80/10/10 y el protocolo de evaluacion (conf 0,001, IoU 0,7) para experiments controlados sobre GC10-DET y como base para comparar con otras familias.
+- Filtrado previo en sistemas de inspeccion visual: usar el modelo como etapa de primer nivel para descartar imagenes sin defectos y derivar las dudosas a un modelo mayor o a revision humana, aprovechando su bajo coste por inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de GC10-DET a 640 px (Ultralytics `val`, conf 0,001, IoU 0,7; precision y recall al mejor F1). No verificados por terceros.
+Resultados declarados por el autor (no verificados), test split a 640 px, Ultralytics `val` con conf 0,001 e IoU 0,7; precision/recall medidos en el mejor punto de F1.
 
 | Metrica | Valor |
 |---|---|
@@ -56,24 +60,27 @@ Resultados declarados por el autor en el split de test de GC10-DET a 640 px (Ult
 | mAP@50-95 | 38,74 |
 | Precision | 67,99 |
 | Recall | 70,87 |
+| Parametros | 3,2 M |
+| FLOPs | 8,7 B a 640 px |
+| Latencia (TensorRT bf16, RTX 4070 SUPER, batch 1, sin NMS) | 0,44 ms (2256 FPS) |
 
-Comparativa del zoo GC10-DET (misma receta DetectionBench, split de test):
+Comparativa del zoo GC10-DET del autor (misma receta y evaluacion; latencias en TensorRT bf16, batch 1, RTX 4070 SUPER, sin NMS):
 
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---:|---:|---:|---:|
-| RF-DETR Small | 76,07 | 42,51 | 87,86 | 65,03 |
-| RF-DETR Medium | 75,93 | 41,93 | 78,25 | 67,76 |
-| YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 |
-| YOLO26n | 74,25 | 38,31 | 80,5 | 67,99 |
-| YOLO26m | 73,97 | 36,94 | 75,7 | 68,19 |
-| **YOLOv8n** | **73,25** | **38,74** | **67,99** | **70,87** |
-| YOLO11s | 72,54 | 35,07 | 72,39 | 66,8 |
-| YOLOv8s | 72,54 | 37,79 | 78,54 | 65,23 |
-| YOLOv8m | 71,88 | 38,8 | 69,77 | 70,84 |
-| YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 |
-| RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 |
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
+|---|---:|---:|---:|---:|---:|
+| RF-DETR Small | 76,07 | 42,51 | 87,86 | 65,03 | 1,64 |
+| RF-DETR Medium | 75,93 | 41,93 | 78,25 | 67,76 | 2,22 |
+| YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 | 0,85 |
+| YOLO26n | 74,25 | 38,31 | 80,5 | 67,99 | 0,53 |
+| YOLO26m | 73,97 | 36,94 | 75,7 | 68,19 | 1,73 |
+| YOLOv8n (este modelo) | 73,25 | 38,74 | 67,99 | 70,87 | 0,44 |
+| YOLO11s | 72,54 | 35,07 | 72,39 | 66,8 | 0,79 |
+| YOLOv8s | 72,54 | 37,79 | 78,54 | 65,23 | 0,8 |
+| YOLOv8m | 71,88 | 38,8 | 69,77 | 70,84 | 1,94 |
+| YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 | 0,48 |
+| RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 | 1,2 |
 
-Resultados por clase de YOLOv8n:
+Resultados por clase (mAP@50 / mAP@50-95):
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---:|---:|
@@ -90,34 +97,37 @@ Resultados por clase de YOLOv8n:
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 3,2 M de parametros y 8,7 GFLOPs a 640 px, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer (por debajo de 1 GB en FP32, previsiblemente unos cientos de MB).
-- GPU recomendadas: cualquier GPU moderna sirve; para produccion en linea de alta cadencia se recomienda NVIDIA T4, L4, A10G o superiores; para prototipado, RTX 3060/4060 o superiores.
-- Cabe en GPU consumer: si, en practicamente todas (GTX 1650, RTX 3050, RTX 4090, etc.), asi como en CPUs modernas y dispositivos edge tipo Jetson.
-- Opciones de despliegue: libreria Ultralytics (PyTorch), exportacion a ONNX, TensorRT, OpenVINO y TFLite mediante las utilidades de Ultralytics; no se documentan en la informacion proporcionada formatos GGUF ni despliegue con vLLM/TGI (no aplicables a un detector visual).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible como cifra explicita en la informacion proporcionada; con 3,2 M de parametros el modelo pesa pocos MB en precision completa y es apto para GPUs de gama de entrada y embebidas.
+- GPU recomendada segun el autor: RTX 4070 SUPER (donde se midio la latencia reportada de 0,44 ms en TensorRT bf16).
+- Cabe en GPU de consumo: si; el perfil nano (3,2 M de parametros) permite inferencia a 640 px en tarjetas de gama de entrada y media.
+- Opciones de despliegue: Ultralytics (PyTorch) y TensorRT bf16 segun los datos del autor; el resto de backends (vLLM, llama.cpp, Ollama, TGI) no son aplicables a un detector de vision.
+- Latencia y throughput: 0,44 ms y 2256 FPS (TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS).
+- Nota importante: la precision se midio en PyTorch, no sobre el motor bf16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | mAP@50 (GC10-DET) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **gc10det-yolov8n** | 3,2 M | 640 px | 73,25 | AGPL-3.0 | Hugging Face (dronefreak) |
-| YOLO11n (GC10-DET) | no disponible | 640 px | 70,44 | AGPL-3.0 (Ultralytics) | Zoo DetectionBench |
-| YOLO26n (GC10-DET) | no disponible | 640 px | 74,25 | no disponible | Zoo DetectionBench |
-| RF-DETR Nano (GC10-DET) | no disponible | no disponible | 70,17 | no disponible | Zoo DetectionBench |
-| YOLOv8s (GC10-DET) | no disponible | 640 px | 72,54 | AGPL-3.0 (Ultralytics) | Zoo DetectionBench |
+| Modelo | mAP@50 | mAP@50-95 | Latencia (ms) | Parametros | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|---|
+| RF-DETR Small | 76,07 | 42,51 | 1,64 | no disponible | no disponible | zoo DetectionBench |
+| YOLO26n | 74,25 | 38,31 | 0,53 | no disponible | no disponible | zoo DetectionBench |
+| YOLOv8n (este modelo) | 73,25 | 38,74 | 0,44 | 3,2 M | AGPL-3.0 | Hugging Face + DetectionBench |
+| YOLO11n | 70,44 | 40,09 | 0,48 | no disponible | no disponible | zoo DetectionBench |
+| RF-DETR Nano | 70,17 | 38,06 | 1,2 | no disponible | no disponible | zoo DetectionBench |
 
-En el zoo comparativo, YOLOv8n queda por debajo de RF-DETR Small/Medium y de YOLO26s/n en mAP@50, pero por encima de YOLO11n, YOLOv8s, YOLOv8m y RF-DETR Nano. Su mAP@50-95 (38,74) es competitivo con los modelos mas grandes del zoo.
+Lectura: el modelo lidera en latencia (0,44 ms) con un mAP@50 intermedio (73,25) frente a RF-DETR Small (76,07 con 1,64 ms) y YOLO26n (74,25 con 0,53 ms). Las cifras de parametros y licencia de los modelos comparables no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos de dominio: GC10-DET son imagenes industriales en escala de grises de linea de escaneo; el modelo no esta entrenado para escenas naturales ni para deteccion de objetos pequenos o densos (1,55 instancias por imagen de media, cajas que ocupan de mediana el 3,48 % del area).
-- Desbalanceo severo de clases: silk_spot representa el 24,8 % de las cajas, mientras que crease solo tiene 74 instancias (2,1 %) en todo el dataset; su mAP@50 de 32,63 y mAP@50-95 de 13,23 se miden sobre muy pocos ejemplos y son ruidosos.
-- Splits no oficiales: GC10-DET no define division train/valid/test en su paper; el autor creo un split 80/10/10 determinista, por lo que los resultados no son directamente comparables con publicaciones que usen otra particion.
-- Datos escasos: solo 1.840 imagenes de entrenamiento (2.300 totales), lo que hace que las metricas absolutas sean sensibles al split concreto.
-- Riesgo de falsos positivos y negativos: precision de 67,99 y recall de 70,87 al mejor F1; en produccion habra que calibrar el umbral de confianza segun el coste de cada error.
-- Licencia AGPL-3.0: uso comercial permitido, pero con obligaciones copyleft (publicar el codigo fuente de modificaciones y del software que lo integre distribuido); revisar implicaciones legales antes de integrarlo en productos propietarios.
-- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, tool calling ni multilingues; cualquier descripcion textual de los resultados debe hacerse con un componente externo.
-- Resultados no verificados: las metricas provienen del model-index del autor y no han sido validadas de forma independiente.
+- Split no oficial: GC10-DET no define division train/valid/test; el autor crea un split determinista 80/10/10 sobre la lista ordenada y barajada, por lo que los resultados no son comparables con los de un paper que use otra division.
+- Dataset pequeno: 1.840 imagenes de entrenamiento (2.300 totales) y 10 clases; las puntuaciones absolutas son mas sensibles al split concreto y las clases mas raras tienen puntuaciones ruidosas.
+- Desbalance severo de clases: silk_spot concentra el 24,8 % de las cajas, mientras que crease tiene solo 74 instancias (2,1 %) en todo el conjunto; su puntuacion (mAP@50 de 32,63 y mAP@50-95 de 13,23) se mide sobre muy pocos ejemplos.
+- Escenas dispersas y con un solo defecto: 1,55 instancias por imagen de media (mediana 1, maximo 11); es una tarea de localizacion de cajas grandes (mediana 3,48 % del area) y no de deteccion densa o de objetos pequenos.
+- Dominio visual distinto: GC10-DET son imagenes monocromas de inspeccion industrial en linea, no escenas naturales; los resultados no dicen nada sobre el rendimiento en deteccion exterior o natural y viceversa.
+- Restriccion de licencia: AGPL-3.0 implica obligaciones de copyleft en red si se ofrece como servicio; revisar compatibilidad para uso comercial cerrado antes de produccion.
+- Riesgo de alucinacion aplicable a deteccion: falsos positivos y falsos negativos; precision de 67,99 % y recall de 70,87 % en el mejor punto de F1, por lo que el umbral de confianza debe ajustarse por caso de uso.
+- Caveat de evaluacion: la precision se midio en PyTorch, no sobre el motor TensorRT bf16; la latencia se midio solo sobre la red, sin NMS.
+- Sin datos de cuantizacion (FP16/INT8/GGUF/ONNX) publicados en la informacion proporcionada para este checkpoint.
+- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento, tool calling ni multilingues.
 
 ## Enlaces
 

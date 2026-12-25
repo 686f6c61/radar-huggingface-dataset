@@ -2,117 +2,100 @@
 
 ## Resumen
 
-Zipformer-medium-CR-CTC-LiteRT es un modelo de reconocimiento automatico del habla (ASR) en ingles, empaquetado en formato LiteRT (.tflite) para ejecucion en dispositivos moviles y de borde. Lo publica la comunidad litert-community a partir del checkpoint oficial de la receta LibriSpeech de icefall (k2), concretamente `Zengwei/icefall-asr-librispeech-zipformer-medium-cr-ctc-20241018`, convertido para que todos los operadores del grafo sean compatibles con la GPU de LiteRT (ML Drift), sin fallback a CPU y sin FFT interna.
+Zipformer-medium-CR-CTC-LiteRT es la conversión a LiteRT (GPU) del checkpoint medio CR-CTC de la receta oficial de LibriSpeech en k2/icefall, desarrollado originalmente por Zengwei y empaquetado por la comunidad litert-community para su ejecución íntegra en el acelerador GPU de LiteRT (`CompiledModel`, ML Drift). Resuelve un problema muy concreto: llevar un reconocedor de voz en inglés de 64 M de parámetros al dispositivo (Android, Raspberry Pi o navegador) sin ninguna capa de respaldo en CPU y sin operaciones FFT dentro del grafo.
 
-El modelo emplea la arquitectura Zipformer2 (familia k2/icefall, paper arXiv:2310.11230) con cabecera CTC y decodificacion greedy sobre un vocabulario BPE de 500 tokens. Con 64 millones de parametros y 132 MB en fp16, alcanza un WER de 2,12 en test-clean y 4,62 en test-other de LibriSpeech con decodificacion greedy, lo que lo situa en un punto de equilibrio muy competitivo entre tamano y precision para inferencia en el dispositivo.
+El modelo procesa ventanas fijas de 16 s de audio PCM mono a 16 kHz, precalcula las características de entrada como kaldi-fbank de 80 bins en el host y aplica el encoder Zipformer2 de 6 stacks junto con una cabeza CTC lineal en un único grafo compatible con GPU. Incluye también las variantes small (23 M) y large (148 M) con firmas de entrada/salida idénticas, de modo que son intercambiables sin modificar la aplicación.
 
-Su relevancia actual radica en que demuestra ASR de calidad investigacion ejecutandose integramente en GPU movil: una ventana fija de 16 segundos se transcribe en 156 ms en un Pixel 8a (RTF aproximado de 0,01), y el repo incluye las tres variantes CR-CTC (small, medium, large) con firmas de entrada/salida identicas, de modo que son intercambiables sin cambios en la aplicacion.
+Su relevancia actual radica en la latencia declarada en dispositivo: 14–41 ms p50 en WebGPU sobre Chromium en un M4 Max (según variante) y 606–1055 ms p50 en Raspberry Pi 5 con CPU/XNNPACK a 4 hilos, con licencia Apache 2.0 y tamaño de repositorio de 0,5 GB. Es una referencia práctica para ASR embebido en producción y para evaluar la compatibilidad GPU de LiteRT en el framework `litert`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 (k2/icefall) con Conv2dSubsampling y cabecera CTC lineal |
-| Parametros totales | 64 M (variante medium) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana fija de 16 s de audio (fbank [1, 1600, 80]); salida CTC de 398 frames a 25 Hz |
-| Tipos de cuantizacion | fp16 (unico formato publicado en el repo) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Zipformer2 (k2/icefall), encoder convolucional con 6 stacks y atención lineal, seguido de cabeza CTC lineal |
+| Parametros totales | 64 M (variante medium); variantes incluidas: small 23 M y large 148 M |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | Ventana fija de 16 s de audio (entrada fbank `[1, 1600, 80]`); salida CTC de 398 frames a 25 Hz |
+| Tipos de cuantizacion | Pesos en fp16 (`zipformer_ctc_fp16.tflite`, `zipformer_ctc_small_fp16.tflite`, `zipformer_ctc_large_fp16.tflite`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (.tflite) para LiteRT CompiledModel GPU; vocabulario en tokens.txt y bpe.model |
-| Entrada | fbank kaldi de 80 mel [1, 1600, 80] mas 4 sesgos de mascara aditivos [1,796], [1,398], [1,199], [1,100] |
-| Salida | logits CTC crudos [1, 398, 500] a 25 Hz, blank id 0 |
-| Frecuencia de muestreo | 16 kHz mono, PCM en rango [-1, 1] float |
-| Tamano del repo | 0,5 GB |
-| Variantes incluidas | small (23 M, 46 MB, WER 2,57/5,95), medium (64 M, 132 MB, WER 2,12/4,62), large (148 M, 298 MB, WER 2,03/4,37) |
+| Formato de pesos | TFLite / LiteRT (`*.tflite`), más `tokens.txt` y `bpe.model` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Zipformer de icefall: un encoder con subsampling convolucional (Conv2dSubsampling) seguido de seis stacks Zipformer2 que operan a tasas de frame internas decrecientes (50 Hz, 25 Hz y subdivisiones posteriores), combinando atencion con convoluciones y mecanismos de downsampling por etapas. Sobre la representacion del encoder se aplica una capa lineal que proyecta a logits CTC sobre un vocabulario BPE de 500 tokens. La innovacion CR-CTC (consistency-regularized CTC) del checkpoint base anade regularizacion de consistencia entre augmentaciones durante el entrenamiento, lo que mejora la robustez de la decodificacion greedy.
+El encoder sigue la arquitectura Zipformer (arXiv:2310.11230) del ecosistema k2/icefall: reemplaza la atención cuadrática clásica por atención lineal con decodificación temporal por escalas, sobre 6 stacks y con downsampling que reduce la resolución temporal a lo largo de la red. La conversión a LiteRT elimina del grafo toda operación no compatible con GPU (no hay FFT interno ni fallback a CPU) y mantiene un único grafo con las entradas de máscara plegadas como sesgos aditivos de atención (`0` para frame real, `-1000` para padding) en cuatro resoluciones de frame interno: `[1, 796]`, `[1, 398]`, `[1, 199]` y `[1, 100]`. La salida son logits CTC crudos a 25 Hz con blank id 0 y vocabulario BPE de 500 tokens; el `log_softmax` se desplaza al host, lo que no afecta al argmax codicioso.
 
-El entrenamiento se realizo con la receta oficial de LibriSpeech de icefall sobre el corpus LibriSpeech (960 horas de audio en ingles leido), con decodificacion greedy CTC como referencia de evaluacion. La conversion a LiteRT reorganiza el grafo para eliminar operadores no soportados por la GPU: el log_softmax se traslada al host (el argmax greedy no se ve afectado), el enmascaramiento de padding se pliega dentro del grafo como sesgos de atencion aditivos (0 para frame real, -1000 para padding) a cada tasa de frame interna, y no queda ninguna FFT dentro del modelo. El fbank kaldi se calcula en el host con `torchaudio.compliance.kaldi.fbank` con dither=0, snip_edges=False y high_freq=-400.
+El entrenamiento corresponde al checkpoint CR-CTC medio de la receta oficial de LibriSpeech en icefall (checkpoint base con fecha 2024-10-18), con el objetivo CTC consistente/resiliente propio del recipe. Los detalles concretos del dataset, número de tokens de audio, composición y si hubo algún tipo de ajuste posterior no están disponibles en la información proporcionada. El modelo base se distribuye en la ruta `Zengwei/icefall-asr-librispeech-zipformer-medium-cr-ctc-20241018` con relación declarada `quantized` respecto de la conversión LiteRT.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles sobre audio de 16 kHz mono, con ventana fija de 16 segundos.
-- Decodificacion CTC greedy con detokenizacion BPE integrada en el host (vocabulario de 500 tokens, marcador de palabra ▁).
-- Ejecucion integra en GPU via LiteRT CompiledModel (ML Drift), sin fallback a CPU en el grafo.
-- Interoperabilidad entre variantes: small, medium y large comparten firmas de entrada/salida identicas y son intercambiables en la misma aplicacion.
-- Soporte de enmascaramiento de padding para audio mas corto de 16 segundos, mediante sesgos aditivos por tasa de frame.
-- Despliegue en Android (Kotlin, CompiledModel), Python (ai_edge_litert Interpreter) y navegador (LiteRT.js con WebGPU).
-- No soporta tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento; es exclusivamente un modelo ASR.
+- Reconocimiento automático del habla en inglés (ASR) con salida de texto a partir de audio PCM mono a 16 kHz.
+- Extracción de características en el host mediante `torchaudio.compliance.kaldi.fbank` (80 bins mel, `dither=0`, `snip_edges=False`, `high_freq=-400`).
+- Decodificación codiciosa CTC con detokenización BPE (vocabulario de 500 tokens; blank id 0).
+- Procesamiento por ventanas fijas de 16 s con padding explícito mediante máscaras aditivas.
+- Ejecución completa en GPU de LiteRT sin fallback a CPU, tanto en Android (`CompiledModel` con `Accelerator.GPU`) como en navegador vía LiteRT.js con WebGPU.
+- Interoperabilidad entre las variantes small, medium y large: firmas de entrada/salida idénticas.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, visión, audio generation ni modo thinking; es un modelo discriminativo de ASR.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real en Android: con RTF aproximado de 0,01 en un Pixel 8a (156 ms para una ventana de 16 s), el modelo permite transcribir audio de microfono por ventanas deslizantes y mostrar subtitulos con latencia inferior a 200 ms.
-- Dictado por voz offline en aplicaciones moviles: al ejecutarse integramente en la GPU del dispositivo, no requiere conexion ni envio de audio a servidores, lo que simplifica el cumplimiento de privacidad.
-- Transcripcion de notas de voz y reuniones en el borde: la ventana fija de 16 s encaja con la segmentacion natural de intervenciones cortas; el padding con log(1e-10) permite procesar fragmentos mas breves sin reentrenamiento.
-- Procesamiento por lotes en Raspberry Pi 5: con 763 ms p50 en CPU/XNNPACK a 4 hilos, es viable para transcripcion diferida de archivos en dispositivos de bajo consumo.
-- Transcripcion en navegador sin backend: LiteRT.js con WebGPU sobre Chromium permite 25,2 ms p50 en un M4 Max, habilitando aplicaciones web de dictado que no salen del cliente.
-- Preprocesado de pipelines de voz en servidores: el modelo puede actuar como primer paso de ASR en sistemas de analitica de llamadas o moderacion de audio, con la variante large (WER 2,03/4,37) cuando la precision prima sobre el coste.
-- Prototipado de investigacion en ASR: las tres variantes con interfaz comun facilitan experimentos de compromiso precision/latencia sin reescribir el codigo de integracion.
+- Subtitulado en directo en Android: el modelo transcribe ventanas de 16 s completamente en la GPU de un Pixel 8a, sin dependencias de red ni de CPU, lo que permite subtitular contenido grabado o videollamadas con el móvil en modo avión.
+- Dictado offline en aplicaciones móviles: al pesar 132 MB la variante medium (46 MB la small), se puede empaquetar en el APK y ofrecer dictado por voz sin enviar audio a servidores externos, reduciendo exposición de datos personales.
+- Asistente de voz en Raspberry Pi 5: en un dispositivo como Pi 5 con CPU/XNNPACK y 4 hilos la variante medium transcribe una ventana de 16 s en 763 ms p50, suficiente para un asistente por turnos o para transcripción de notas de voz con latencia subsegundo.
+- Transcripción en navegador: mediante LiteRT.js 2.5.3 y WebGPU en Chromium sobre Apple Silicon, la variante small alcanza 14,1 ms p50 por ventana, lo que permite transcripción casi instantánea de grabaciones cortas sin subir archivos a un backend.
+- Transcripción de reuniones y archivos históricos: el modelo produce fines de palabra greedy-CTC aptos para alineación temporal, como el ejemplo de la model card con el discurso inaugural de Kennedy de 1961 a partir de la grabación de dominio público de los US National Archives.
+- Pipeline de búsqueda y moderación de audio: combinado con un VAD en el host, el modelo puede alimentar un índice de transcripciones y un sistema de búsqueda sobre grabaciones ya almacenadas, ejecutándose en el mismo dispositivo de borde donde se ingieren los audios.
+- Evaluación de compatibilidad de LiteRT: al estar convertido para `CompiledModel` GPU sin fallback, sirve como test unitario del runtime en dispositivos y versiones de LiteRT concretas (por ejemplo, LiteRT 2.2.0.dev20260804).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (WER sobre LibriSpeech con decodificacion greedy CTC):
-
-| Variante | Parametros | Tamano | WER test-clean | WER test-other | Pixel 8a, ventana 16 s |
+| Modelo | Parametros | Tamano | WER test-clean | WER test-other | Latencia p50 en dispositivo |
 |---|---|---|---|---|---|
-| zipformer_ctc_small_fp16 | 23 M | 46 MB | 2,57 | 5,95 | 124 ms |
-| zipformer_ctc_fp16 (medium) | 64 M | 132 MB | 2,12 | 4,62 | 156 ms |
-| zipformer_ctc_large_fp16 | 148 M | 298 MB | 2,03 | 4,37 | 220 ms |
+| Zipformer small CR-CTC fp16 | 23 M | 46 MB | 2,57 | 5,95 | RasPi 5 CPU 606 ms; WebGPU 14,1 ms |
+| Zipformer medium CR-CTC fp16 | 64 M | 132 MB | 2,12 | 4,62 | RasPi 5 CPU 763 ms; WebGPU 25,2 ms |
+| Zipformer large CR-CTC fp16 | 148 M | 298 MB | 2,03 | 4,37 | RasPi 5 CPU 1055 ms; WebGPU 41,2 ms |
 
-Latencia medida en otros dispositivos (edge-compat):
-
-| Entorno | Variante | Latencia p50 |
-|---|---|---|
-| Raspberry Pi 5, LiteRT 2.2.0.dev20260804, CPU/XNNPACK, 4 hilos | medium | 763 ms |
-| Raspberry Pi 5, mismo entorno | large | 1055 ms |
-| Raspberry Pi 5, mismo entorno | small | 606 ms |
-| Chromium 151 en M4 Max, LiteRT.js 2.5.3, WebGPU | medium | 25,2 ms |
-| Chromium 151 en M4 Max, LiteRT.js 2.5.3, WebGPU | large | 41,2 ms |
-| Chromium 151 en M4 Max, LiteRT.js 2.5.3, WebGPU | small | 14,1 ms |
-
-Nota: la model card advierte que la salida en WebGPU difiere de la de CPU (diferencia relativa maxima de 8,1e+04 para medium, 2,7e+04 para large y 1,1e+04 para small), un caveat relevante para produccion. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) por tratarse de un modelo ASR.
+Notas sobre las mediciones publicadas en la model card: los WER corresponden a decodificación CTC codiciosa; las latencias de Raspberry Pi 5 se midieron con LiteRT 2.2.0.dev20260804 en CPU/XNNPACK a 4 hilos (2026-08-31) y las de navegador con Chromium 151 en un M4 Max, LiteRT.js 2.5.3 y WebGPU (2026-08-20). En las mediciones de WebGPU el resultado difiere del de CPU, con una diferencia relativa máxima declarada de 8,1e+04 (medium), 2,7e+04 (large) y 1,1e+04 (small). No se han publicado resultados adicionales de benchmarks (por ejemplo MMLU, HumanEval o GSM8K) en la información disponible, dado que el modelo es un ASR y no un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 132 MB de pesos en fp16 para la variante medium; el grafo completo con buffers intermedios requiere un presupuesto adicional no especificado en la informacion disponible.
-- GPU moviles: Pixel 8a validado (156 ms para 16 s de audio, unos 19 ms de encolado).
-- GPU de escritorio: funciona en Apple M4 Max via WebGPU en navegador (25,2 ms p50); no se han publicado mediciones en A100, H100 ni RTX 4090.
-- CPU: Raspberry Pi 5 con XNNPACK a 4 hilos (763 ms p50 para medium); cabe en cualquier CPU moderna, aunque no se detallan requisitos minimos.
-- Cabe en GPU consumer: si, dado el tamano de 132 MB, aunque las pruebas publicadas se centran en GPU movil, WebGPU en navegador y CPU de borde.
-- Opciones de despliegue: LiteRT CompiledModel con acelerador GPU en Android (Kotlin), ai_edge_litert Interpreter en Python, LiteRT.js 2.5.3 con WebGPU en navegador y CPU/XNNPACK. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Throughput y latencia: RTF aproximado de 0,01 en Pixel 8a GPU; 14,1 a 41,2 ms p50 en WebGPU sobre M4 Max segun variante; 606 a 1055 ms p50 en Raspberry Pi 5 CPU segun variante.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de modelo es de 46 MB (small), 132 MB (medium) y 298 MB (large) en fp16, más el overhead del runtime LiteRT/WebGPU.
+- GPU compatibles: cualquier GPU con soporte de LiteRT `CompiledModel` con acelerador GPU (ML Drift), incluida la GPU móvil de un Pixel 8a donde las tres variantes se ejecutan según la model card.
+- GPU de escritorio/portátil: no consta una lista concreta; las mediciones de navegador se hicieron sobre un M4 Max con WebGPU. No se reportan pruebas en RTX 4090, A100 ni H100.
+- Consumer GPU / borde: cabe sin problemas en Raspberry Pi 5 (CPU/XNNPACK con 4 hilos) y en móviles Android de gama media/alta; la small de 46 MB es la opción más austera.
+- Opciones de despliegue: LiteRT Interpreter (`ai_edge_litert.interpreter`) en Python, LiteRT `CompiledModel` en Android con Kotlin y LiteRT.js con WebGPU en navegador. No se mencionan vLLM, llama.cpp, Ollama, TGI ni otros servidores.
+- Latencia estimada: medium 763 ms p50 en Pi 5 (CPU) y 25,2 ms p50 en navegador (WebGPU); small 606 ms y 14,1 ms; large 1055 ms y 41,2 ms.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER LibriSpeech (clean/other) | Licencia | Formato |
+| Modelo | Parametros | Contexto | WER test-clean / test-other | Latencia publicada | Licencia |
 |---|---|---|---|---|---|
-| Zipformer-medium-CR-CTC-LiteRT (este) | 64 M | ventana 16 s | 2,12 / 4,62 | Apache 2.0 | TFLite (LiteRT GPU) |
-| Zipformer-large-CR-CTC-LiteRT (misma familia) | 148 M | ventana 16 s | 2,03 / 4,37 | Apache 2.0 | TFLite (LiteRT GPU) |
-| Zipformer-small-CR-CTC-LiteRT (misma familia) | 23 M | ventana 16 s | 2,57 / 5,95 | Apache 2.0 | TFLite (LiteRT GPU) |
-| Whisper (variantes de tamano pequeno/medio) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Zipformer medium CR-CTC LiteRT (este) | 64 M | 16 s fijos | 2,12 / 4,62 | 763 ms (Pi 5 CPU), 25,2 ms (WebGPU) | Apache 2.0 |
+| Zipformer small CR-CTC LiteRT | 23 M | 16 s fijos | 2,57 / 5,95 | 606 ms (Pi 5 CPU), 14,1 ms (WebGPU) | Apache 2.0 |
+| Zipformer large CR-CTC LiteRT | 148 M | 16 s fijos | 2,03 / 4,37 | 1055 ms (Pi 5 CPU), 41,2 ms (WebGPU) | Apache 2.0 |
+| Checkpoint base icefall Zipformer medium CR-CTC | 64 M | 16 s fijos | 2,12 / 4,62 | No disponible | Apache 2.0 |
 
-La informacion proporcionada no incluye datos de benchmarks de modelos alternativos de otras familias, por lo que la comparativa cuantitativa con Whisper, wav2vec2 u otros sistemas ASR queda como no disponible.
+La comparativa disponible se limita a las propias variantes incluidas y al checkpoint origen; no se han proporcionado datos de otros sistemas ASR externos (Whisper, Conformer, etc.) en la información disponible. La ventaja diferencial frente al checkpoint base es que este empaquetado garantiza un grafo único compatible con GPU de LiteRT, sin dependencia del stack PyTorch/k2 en el dispositivo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha entrenado ni evaluado en otros idiomas.
-- Ventana fija de 16 segundos: audio mas largo debe segmentarse externamente y audio mas corto se rellena con frames log(1e-10), lo que introduce coste constante por invocacion.
-- El preprocesado fbank debe replicarse exactamente en el host (dither=0, snip_edges=False, high_freq=-400, waveform en [-1, 1] float); escalar a rango int16 degrada la transcripcion.
-- La salida en WebGPU difiere de la de CPU (diferencias relativas maximas de hasta 8,1e+04 en medium), lo que puede alterar transcripciones en produccion si se cambia de backend.
-- Riesgo de alucinacion y errores en audio con ruido, acentos no nativos o dominio distinto de LibriSpeech (lectura limpia), no cuantificado en la informacion disponible.
-- Sesgos demograficos y de acento no documentados en la model card; el corpus LibriSpeech tiene una distribucion conocida de hablantes de ingles estadounidense.
-- Solo se publica cuantizacion fp16; no hay versiones int8 ni GGUF en el repo.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los ficheros de vocabulario deben conservar los avisos de atribucion correspondientes.
-- El repo tiene 136 descargas y 1 like, con actualizacion reciente; no hay evidencia de validacion extensa en produccion por terceros.
+- Idioma único: solo inglés; no se reporta soporte multilingüe ni code-switching.
+- Ventana fija de 16 s: los audios más largos requieren segmentación manual en el host (y padding con `log(1e-10)` para los más cortos); no hay gestión dinámica de contexto.
+- Preprocesado obligatorio en el host: es necesario replicar exactamente el pipeline kaldi-fbank (`num_mel_bins=80`, `sample_frequency=16000`, `dither=0`, `snip_edges=False`, `high_freq=-400`) y construir las máscaras aditivas `[796, 398, 199, 100]` con la fórmula `valid = (fbank_frames - 7) // 2` y sus subsampling. Cualquier desviación degrada el WER.
+- Entrada en rango [-1, 1] float: no debe escalarse a rango int16.
+- Salida en logits CTC crudos (sin `log_softmax` en el grafo); el consumidor debe aplicar argmax, eliminar blanks y repetir colapso, y detokenizar BPE.
+- Diferencia numérica entre WebGPU y CPU: la model card reporta diferencias relativas máximas grandes (hasta 8,1e+04 en medium), por lo que no cabe esperar paridad exacta entre backends en producción.
+- Riesgo de alucinación: no aplica el concepto clásico de alucinación generativa, pero un ASR CTC puede producir transcripciones espurias en segmentos sin voz o con ruido; conviene validar con un VAD.
+- Sesgos conocidos: no disponibles en la información proporcionada; el entrenamiento parece limitado a LibriSpeech en inglés, con la distribución y sesgos que ello implica (dominio de lectura, acento estadounidense).
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no se indican restricciones adicionales.
+- Estado del objeto: es una exportación de comunidad del checkpoint de icefall, con 98 descargas y 1 like en el momento de la consulta; conviene verificar la paridad con el checkpoint original antes de certificarla para producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/Zipformer-medium-CR-CTC-LiteRT
-- Modelo base: https://huggingface.co/Zengwei/icefall-asr-librispeech-zipformer-medium-cr-ctc-20241018
+- Checkpoint base: https://huggingface.co/Zengwei/icefall-asr-librispeech-zipformer-medium-cr-ctc-20241018
 - Paper de Zipformer: https://arxiv.org/abs/2310.11230
-- Registro de mediciones edge-compat (medium): https://github.com/john-rocky/edge-compat/blob/main/cards/zipformer-medium-cr-ctc__zipformer_ctc_fp16/CARD.md
-- Registro de mediciones edge-compat (large): https://github.com/john-rocky/edge-compat/blob/main/cards/zipformer-medium-cr-ctc__zipformer_ctc_large_fp16/CARD.md
-- Registro de mediciones edge-compat (small): https://github.com/john-rocky/edge-compat/blob/main/cards/zipformer-medium-cr-ctc__zipformer_ctc_small_fp16/CARD.md
+- Registro edge-compat de la variante medium fp16: https://github.com/john-rocky/edge-compat/blob/main/cards/zipformer-medium-cr-ctc__zipformer_ctc_fp16/CARD.md
+- Registro edge-compat de la variante large fp16: https://github.com/john-rocky/edge-compat/blob/main/cards/zipformer-medium-cr-ctc__zipformer_ctc_large_fp16/CARD.md
+- Registro edge-compat de la variante small fp16: https://github.com/john-rocky/edge-compat/blob/main/cards/zipformer-medium-cr-ctc__zipformer_ctc_small_fp16/CARD.md

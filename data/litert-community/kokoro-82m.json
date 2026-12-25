@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/Kokoro-82M",
   "created_at": "2026-07-07T02:27:31.000Z",
-  "updated_at": "2026-12-03T16:40:01.000Z",
+  "updated_at": "2026-12-24T16:52:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -50,7 +50,7 @@
     "region:us"
   ],
   "likes": 10,
-  "downloads_30d": 62043,
+  "downloads_30d": 61287,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,105 +2,105 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-MLX-6bit es una cuantización en 6 bits para MLX del modelo multimodal kanana-2-o-1.3b de Kakao, publicada por Xylolabs el 11 de diciembre de 2026. El modelo original es un sistema omnimodal de unos 1,53B parámetros totales que combina un LLM de 1,29B con un codificador de visión de 98,7M y un codificador de audio de 122M, y que entiende texto, imagen y audio respondiendo siempre en texto.
+kanana-2-o-1.3b-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo multimodal kanana-2-o-1.3b de Kakao, publicada por Xylolabs para ejecución en Apple Silicon mediante `mlx-lm >= 0.31.3`. El modelo base es un modelo ómnimodal compacto de unos 1,53B de parámetros totales (1,29B de LLM más codificadores de visión y audio de 98,7M y 122M respectivamente) que entiende texto, imagen y audio y responde en texto, con foco en coreano e inglés.
 
-La cuantización reduce el peso del repositorio a 1,27 GB (el repo completo ocupa 1,3 GB), lo que permite ejecutarlo en cualquier Mac con Apple Silicon y 8 GB de memoria unificada o más, con contextos de 32K tokens o superiores. Está pensada para `mlx-lm >= 0.31.3` y conserva el decodificador de texto en 6 bits `g64`, mientras que `embed_tokens` y `lm_head` se mantienen en 8 bits `g64` y las capas de normalización en BF16.
+Esta variante cuantizada ocupa 1,27 GB y está pensada para inferencia local en Macs con 8 GB o más de memoria unificada, manteniendo ventanas de contexto de 32K o más. La cuantización aplica 6 bits con grupo `g64` a las proyecciones del decodificador, 8 bits con `g64` a `embed_tokens` y `lm_head`, y deja las capas de normalización en BF16.
 
-Su relevancia radica en que ofrece capacidades de transcripción de voz con múltiples hablantes, traducción en streaming entre coreano e inglés y tool calling por voz en un formato que cabe en un portátil Apple Silicon, algo poco habitual en modelos omnimodales de este tamaño.
+Su relevancia radica en que permite desplegar un modelo ómnimodal con reconocimiento de voz multihablante, comprensión de documentos e imágenes y tool calling en hardware de consumo Apple, algo poco habitual en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LLM kanana-2-1.3b-instruct + codificador de visión tiny + codificador de audio tiny) |
-| Parametros totales | ~1,53B en el modelo base; ~1,29B corresponden al LLM |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K tokens o superior en Mac con 8 GB+ según la model card de la cuantización |
-| Tipos de cuantizacion | 6 bits (esta versión); el autor publica también 8, 4 y 3 bits |
-| Idiomas soportados | coreano (ko) y inglés (en) |
-| Licencia | kanana-open-license (Kanana Open License Agreement) |
-| Formato de pesos | MLX safetensors (librería `mlx`, requiere `mlx-lm >= 0.31.3`) |
+| Arquitectura | Transformer (LLM kanana-2-1.3b-instruct) con codificadores de visión y audio y proyectores MLP / 1-D C-Abstractor |
+| Parametros totales | ~1,53B en el modelo base (1,29B LLM + 98,7M visión + 6,8M proyector visión + 122M audio + 11M proyector audio); cuantizado a 6 bits en este repo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32K o más (según la model card, cabe con 32K+ de contexto en Macs de 8 GB+) |
+| Tipos de cuantizacion | 6 bits g64 en proyecciones del decodificador, 8 bits g64 en `embed_tokens` y `lm_head`, normas en BF16; el repo base ofrece también 8-bit, 4-bit y 3-bit MLX, además de w4a16 |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Licencia | Kanana Open License Agreement (licencia `other`, `kanana-open-license`) |
+| Formato de pesos | safetensors (MLX); tamaño del repo 1,3 GB, pesos de 1,27 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base kanana-2-o-1.3b es un sistema omnimodal construido sobre el LLM kanana-2-1.3b-instruct de Kakao (1,29B parámetros), al que se añaden dos codificadores pequeños: kanana-2-vision-encoder-tiny (98,7M parámetros) con un proyector MLP de fusión de parches 2×2 (6,8M) y kanana-2-audio-encoder-tiny (122M) con un proyector 1-D C-Abstractor (11M). El total asciende a 1,53B parámetros. La salida es siempre texto, aunque la entrada pueda ser texto, imagen o audio en una misma petición.
+El modelo base kanana-2-o-1.3b es un modelo ómnimodal construido sobre el LLM kanana-2-1.3b-instruct de Kakao, al que se añaden dos codificadores: kanana-2-vision-encoder-tiny (98,7M) con un proyector MLP de fusión de parches 2×2 (6,8M), y kanana-2-audio-encoder-tiny (122M) con un proyector 1-D C-Abstractor (11M). El conjunto suma aproximadamente 1,53B de parámetros y procesa texto, imagen y audio en una sola petición, generando siempre respuesta en texto.
 
-La cuantización de Xylolabs aplica 6 bits con grupo de 64 (`g64`) a las proyecciones del decodificador de texto, 8 bits `g64` a `embed_tokens` y `lm_head`, y mantiene las capas de normalización en BF16. Según la model card, se midió frente al modelo en BF16 en `mlx-lm 0.31.3` sobre WikiText-2, chat y texto bilingüe retenido. El modelo base incluye además un checkpoint borrador `dflash2` de ~259M parámetros para decodificación especulativa, publicado como rama del repositorio original. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+La model card del modelo base no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. Sí se menciona la existencia de un modelo draft de ~259M (`dflash2`) para decodificación especulativa, orientado a reducir la latencia de generación.
+
+Esta variante de Xylolabs no reentrena el modelo: aplica cuantización post-entrenamiento con 6 bits `g64` en las proyecciones del decodificador y 8 bits `g64` en los embeddings y la cabeza de salida. Las métricas de fidelidad frente a BF16 se midieron en `mlx-lm 0.31.3` sobre WikiText-2, chat y texto bilingüe reservado.
 
 ## Capacidades
 
 - Generación de texto conversacional en coreano e inglés.
-- Comprensión de imágenes y documentos (OCR y preguntas sobre imágenes).
-- Reconocimiento de voz (ASR) con transcripción en streaming.
-- Traducción en streaming entre coreano e inglés con emisión en bloques cortos.
-- Transcripción de conversaciones con hasta 7 hablantes y hasta 20 minutos, con etiquetas de hablante y marcas de tiempo.
-- Respuesta a preguntas habladas (spoken QA) sobre imágenes o documentos.
-- Tool calling y function calling desde peticiones escritas o habladas mediante la interfaz estándar `tools` de OpenAI.
-- Comprensión conjunta de texto, imagen y audio en una sola petición.
+- Comprensión de imágenes y documentos en una misma petición junto con texto.
+- Reconocimiento de voz (ASR) con transcripción multihablante de hasta 7 hablantes y hasta 20 minutos, con etiquetas de hablante y marcas de tiempo.
+- Streaming STT y traducción entre coreano e inglés mientras llega el audio, emitiendo texto en bloques para subtítulos e interpretación en directo.
+- Respuesta a preguntas habladas (spoken QA) y preguntas sobre imágenes o documentos.
+- Tool calling desde peticiones escritas o habladas mediante la interfaz estándar `tools` de OpenAI.
+- Capacidad multimodal combinada: preguntar por voz sobre una foto o dar instrucciones escritas sobre un clip de audio.
 
 ## Casos de uso
 
-- Subtitulado y transcripción en directo: el modelo emite texto en bloques cortos mientras llega el audio, lo que permite generar subtítulos de baja latencia en coreano o inglés.
-- Interpretación simultánea coreano-inglés: la traducción en streaming entre ambos idiomas encaja en escenarios de reuniones o atención presencial bilingüe.
-- Actas de reuniones multipersona: la transcripción con etiquetas de hablante y marcas de tiempo para hasta 7 personas y 20 minutos permite generar resúmenes estructurados de reuniones sin preprocesado adicional.
-- Asistente por voz con acciones: el tool calling desde peticiones habladas permite integrar el modelo en asistentes que ejecutan funciones (calendario, búsqueda, control doméstico) mediante la interfaz `tools` de OpenAI.
-- Preguntas sobre documentos o fotos por voz: al aceptar audio e imagen en la misma petición, un usuario puede preguntar hablando sobre una factura o una foto y recibir respuesta en texto.
-- Despliegue local en portátiles Apple Silicon: con 1,27 GB de pesos y 8 GB de memoria unificada, es viable ejecutar el modelo en un MacBook para prototipos de asistentes multimodales sin GPU dedicada.
-- Clasificación y extracción de información en coreano: al soportar coreano nativo, sirve para tareas de extracción estructurada o resumen de textos coreanos en pipelines internos.
+- Subtitulado en directo: el modelo transcribe y traduce audio en streaming emitiendo texto en bloques, adecuado para captions de baja latencia en coreano e inglés.
+- Interpretación simultánea ligera: la traducción en streaming ko/en permite montar un asistente de interpretación local en un Mac sin depender de la nube.
+- Actas de reuniones multihablante: transcribe conversaciones de hasta 7 personas y 20 minutos con etiquetas de hablante y timestamps, útil para generar resúmenes posteriores.
+- Asistente por voz con acciones: el tool calling desde peticiones habladas permite ejecutar funciones (calendario, búsqueda, automatización) dictadas por voz.
+- Comprensión de documentos con preguntas: el codificador de visión permite extraer información de facturas, formularios o capturas y responder preguntas sobre ellas en local.
+- Atención al cliente bilingüe en el dispositivo: conversaciones multi-turno en coreano e inglés con 32K de contexto, desplegables en equipos Apple sin servidor.
+- Prototipado de agentes locales: integración con `mlx-lm` y la interfaz `tools` para probar flujos de agente en un portátil antes de pasar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantización publica métricas de fidelidad frente al modelo en BF16 en `mlx-lm 0.31.3` (divergencia KL y acuerdo top-1), no benchmarks de tareas estándar como MMLU o HumanEval.
+La model card publica métricas de fidelidad de la cuantización frente a BF16 en `mlx-lm 0.31.3`, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K).
 
-| Cuantización | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 1,58 GB | 0,001099 | 97,51% | 0,000655 | 98,43% | 0,000917 | 97,64% | 6/7 |
-| Xylolabs MLX 6-bit | 1,27 GB | 0,003622 | 96,49% | 0,003245 | 97,61% | 0,003524 | 96,69% | 6/7 |
+| **Xylolabs MLX 6-bit** | **1,27 GB** | **0,003622** | **96,49%** | **0,003245** | **97,61%** | **0,003524** | **96,69%** | **6/7** |
 | Xylolabs MLX 4-bit | 0,98 GB | 0,033129 | 90,06% | 0,038114 | 90,79% | 0,036385 | 90,10% | 6/7 |
 | Xylolabs MLX 3-bit | 0,84 GB | 0,152931 | 79,49% | 0,192692 | 80,83% | 0,160870 | 79,85% | 6/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 1,27 GB de pesos en 6 bits; la model card indica que cabe en cualquier Mac con Apple Silicon y 8 GB o más de memoria unificada con contexto de 32K o superior.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No está pensado para GPU NVIDIA, ya que el formato es MLX.
-- Cabe en GPU de consumo: sí, en cualquier Mac Apple Silicon con 8 GB o más; no aplica a GPU de consumo NVIDIA en este formato.
-- Opciones de despliegue: `mlx-lm >= 0.31.3` (comando `mlx_lm.generate`). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- Latencia y throughput: no disponible.
+- Memoria: la model card indica que cabe en cualquier Mac con Apple Silicon y 8 GB o más, con contexto de 32K o más.
+- Pesos: 1,27 GB en disco (6 bits); el repo completo ocupa 1,3 GB.
+- GPU recomendadas: Apple Silicon (M1 en adelante); no está pensado para GPU NVIDIA, ya que usa el backend MLX.
+- Opciones de despliegue: `mlx-lm >= 0.31.3` (comando `mlx_lm.generate` o API Python de mlx-lm). No es compatible con vLLM, llama.cpp, TGI ni Ollama en su forma MLX.
+- Latencia y throughput: no disponibles en la información proporcionada; el modelo base ofrece un draft de ~259M (`dflash2`) para decodificación especulativa, pero no hay cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de kanana-2-o-1.3b frente a alternativas en la información proporcionada. A continuación se comparan únicamente aspectos estructurales y de licencia con modelos de tamaño y propósito cercanos, marcando como no disponible cualquier dato no confirmado.
-
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kanana-2-o-1.3b (MLX 6-bit) | ~1,53B | 32K+ (según model card de la cuantización) | Texto, imagen, audio (salida texto) | kanana-open-license | Hugging Face (Xylolabs y kakaocorp) |
-| kanana-2-1.3b-instruct | 1,29B | no disponible | Texto | kanana-open-license | Hugging Face (kakaocorp) |
-| Alternativas omnimodales de ~1-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs kanana-2-o-1.3b-MLX-6bit | ~1,53B (base) | 32K+ | Texto, imagen, audio | Kanana Open License | MLX, safetensors |
+| Xylolabs kanana-2-o-1.3b-MLX-8bit | ~1,53B (base) | 32K+ | Texto, imagen, audio | Kanana Open License | MLX, 1,58 GB, mayor fidelidad (97,51% top-1 en WikiText-2) |
+| Xylolabs kanana-2-o-1.3b-MLX-4bit | ~1,53B (base) | 32K+ | Texto, imagen, audio | Kanana Open License | MLX, 0,98 GB, menor fidelidad (90,06% top-1) |
+| kakaocorp/kanana-2-o-1.3b (BF16) | ~1,53B | 32K+ | Texto, imagen, audio | Kanana Open License | Pesos originales, revisión `main`, `w4a16` y draft `dflash2` |
+
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre coreano e inglés; no hay soporte declarado para castellano ni otros idiomas.
-- La salida es únicamente texto: no genera imagen ni audio.
-- La licencia kanana-open-license es "other" y no equivale a una licencia permisiva estándar; es necesario revisar el Kanana Open License Agreement antes de cualquier uso comercial.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente ejecutable en GPU NVIDIA sin reconversión.
-- La cuantización a 6 bits introduce divergencia respecto al BF16 (KL de 0,0036 en WikiText-2 y acuerdo top-1 del 96,49%), por lo que puede degradar tareas sensibles a precisión numérica.
-- El modelo base tiene 1,53B parámetros, por lo que su capacidad de razonamiento complejo y conocimiento factual es limitada en comparación con modelos de mayor tamaño; riesgo de alucinación en preguntas abiertas.
-- No se han publicado detalles sobre sesgos, composición del dataset de entrenamiento ni evaluaciones de seguridad.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- Solo admite coreano e inglés; no hay soporte declarado para castellano.
+- Esta variante es solo de texto en su interfaz MLX: la model card la describe como "Text-only MLX 6-bit quantization", por lo que las capacidades de visión y audio del modelo base pueden no estar operativas en este paquete.
+- La licencia Kanana Open License no es una licencia open source estándar; es necesario revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial.
+- La cuantización introduce degradación medible: KL de 0,0036 en WikiText-2 y 96,49% de acuerdo top-1 frente a BF16, con un 6/7 en la comprobación de respuestas; para tareas sensibles a la precisión conviene valorar la variante de 8 bits.
+- Riesgo de alucinación inherente a un modelo de 1,3B; no hay evaluaciones publicadas de sesgo ni de robustez.
+- Dependencia estricta de `mlx-lm >= 0.31.3` y de hardware Apple Silicon; no hay soporte para CUDA.
+- El recuento de parámetros del repo no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-6bit
+- Hugging Face (esta cuantización): https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-6bit
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- LLM subyacente: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
+- Variante 8-bit: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-8bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-4bit
+- Variante 3-bit: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-3bit
+- LLM base: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
 - Codificador de visión: https://huggingface.co/kakaocorp/kanana-2-vision-encoder-tiny
 - Codificador de audio: https://huggingface.co/kakaocorp/kanana-2-audio-encoder-tiny
-- Blog de Kakao sobre kanana-2-o-1.3b: https://tech.kakao.com/posts/853
-- Cuantización MLX 8-bit: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-8bit
-- Cuantización MLX 4-bit: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-4bit
-- Cuantización MLX 3-bit: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-MLX-3bit
-- Rama w4a16 del modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b/tree/w4a16
-- Rama dflash2 (modelo borrador): https://huggingface.co/kakaocorp/kanana-2-o-1.3b/tree/dflash2
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de Kakao: https://tech.kakao.com/posts/853
+- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Referencias arXiv citadas en los tags: arxiv:2605.27984 y arxiv:2604.19782

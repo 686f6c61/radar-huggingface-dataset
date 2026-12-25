@@ -2,57 +2,54 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion-GGUF es la version cuantizada para llama.cpp del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por Xylolabs. Se trata de un modelo de generacion de texto de aproximadamente 8,84 mil millones de parametros, con arquitectura de mezcla de expertos (MoE, segun las etiquetas del repositorio), distribuido en formato GGUF para inferencia autoregresiva en local.
+ZAYA1.5-8B-Diffusion-GGUF es la version cuantizada del modelo Zyphra/ZAYA1.5-8B-Diffusion, un modelo de lenguaje de ~8.840 millones de parametros distribuido en formato GGUF para su uso con llama.cpp. La cuantizacion la realiza Xylolabs mediante OBS/GPTQ, orientada a inferencia autorregresiva en la implementacion de llama.cpp.
 
-El modelo base emplea tecnicas de difusion aplicadas a la generacion de lenguaje, una linea de investigacion que busca alternativas a la decodificacion autoregresiva clasica. Esta ficha cubre la variante GGUF, orientada a despliegue en CPU, GPU consumer y entornos con memoria limitada mediante cuantizacion OBS/GPTQ.
+El paquete incluye diez variantes de cuantizacion que abarcan desde Q8_0 (9,527 GB, 8,62 BPW) hasta Q3_K_S (4,168 GB, 3,77 BPW), y el repositorio ocupa 59,3 GB en total. Los metadatos del Hub etiquetan el modelo base como MoE ("moe") y enlazan un hermano en FP4 (NVFP4), ademas de la relacion de cuantizacion con el modelo original.
 
-Su relevancia practica radica en que permite ejecutar un modelo de 8B con cuantizaciones desde 3,77 hasta 8,62 bits por peso (bpw), con tamanos de archivo entre 4,17 GB y 9,53 GB, lo que facilita su uso en hardware modesto. La licencia Apache 2.0 permite uso comercial.
+Resulta relevante porque permite ejecutar un modelo de 8,8B con capacidades conversacionales en hardware de consumo, dado que la variante Q4_K_M ocupa 5,612 GB. La licencia Apache 2.0 heredada del modelo base facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun etiquetas del repositorio; modelo base con difusion aplicada a generacion de texto |
-| Parametros totales | 8.840.069.624 (aprox. 8,84B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K (retenida) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con MoE (segun etiqueta "moe" de la model card); detalles internos no disponibles |
+| Parametros totales | 8.840.069.624 (~8,84B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S (Q2_K no publicado) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Zyphra/ZAYA1.5-8B-Diffusion combina una arquitectura de mezcla de expertos con un esquema de difusion para generacion de texto. Las etiquetas del repositorio confirman la naturaleza MoE, pero no se dispone de datos sobre el numero de expertos, la topologia de enrutamiento ni los parametros activos por token.
+La model card identifica el modelo base como Zyphra/ZAYA1.5-8B-Diffusion y lo etiqueta con "moe", lo que indica una arquitectura de mezcla de expertos con ~8,84B parametros totales. No se proporciona informacion sobre parametros activos, capas, dimensiones ocultas, ni sobre el numero y tamano de los expertos.
 
-La variante publicada por Xylolabs se genera mediante cuantizacion OBS/GPTQ aplicada sobre los pesos del modelo base para su uso en llama.cpp en modo autoregresivo, con calibracion imatrix. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados ni si el modelo base empleo tecnicas de RLHF o DPO.
+Xylolabs aplica cuantizacion OBS/GPTQ (basada en optimizacion de redondeo y reconstruccion de pesos) para producir los ficheros GGUF, con un fichero de tabla de importancias imatrix. No se han publicado en la informacion disponible los datos de entrenamiento del modelo original (tokens, composicion del corpus, si hubo RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general.
-- Razonamiento y respuesta a preguntas, segun la evaluacion "answer check" del autor (preguntas de conocimiento general; el BF16 obtiene 19/33 + 6/7).
-- Generacion de codigo y matematicas: no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Capacidades especiales (modo pensamiento, vision, audio): no disponibles.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation y etiqueta "conversational").
+- Inferencia autorregresiva en llama.cpp mediante cuantizaciones K-quant e I-quant.
+- Compatible con endpoints de inferencia (etiqueta endpoints_compatible).
+- Capacidades de razonamiento, codigo, matematicas y soporte multilingue: no disponibles en la informacion proporcionada.
+- Tool calling y capacidades de agentes: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos con GPU consumer: las cuantizaciones Q4_K_M (5,61 GB) o Q4_K_S (5,31 GB) permiten ejecutar el modelo en tarjetas de 8-12 GB de VRAM con llama.cpp, manteniendo una calidad cercana a BF16 en la evaluacion del autor.
-- Despliegue en servidores sin GPU dedicada: las variantes Q3_K_M (4,55 GB) y Q3_K_S (4,17 GB) estan pensadas para entornos con memoria limitada, ejecutandose en CPU con llama.cpp.
-- Prototipado de asistentes conversacionales: el pipeline text-generation y la etiqueta "conversational" indican que el modelo puede usarse para dialogos multi-turno, aunque la longitud de contexto no esta documentada.
-- Evaluacion de tecnicas de difusion para lenguaje: investigadores que quieran comparar generacion por difusion frente a modelos autoregresivos pueden desplegar esta variante GGUF en llama.cpp sin necesidad de infraestructura de entrenamiento.
-- Integracion en aplicaciones de escritorio o edge: el formato GGUF y el soporte de llama.cpp facilitan la integracion en herramientas locales de generacion de texto con requisitos modestos de memoria.
-- Uso comercial en productos derivados: la licencia Apache 2.0 permite redistribucion y modificacion, lo que habilita su inclusion en pipelines comerciales siempre que se cumplan las condiciones de atribucion y avisos.
+- Asistente conversacional local: las variantes Q4_K_M (5,612 GB) y Q5_K_M (6,470 GB) permiten ejecutar un modelo de 8,8B en una GPU con 8 GB de VRAM, adecuado para chatbots personales o prototipos sin conexion.
+- Despliegue en entornos sin GPU: las variantes Q3_K_S (4,168 GB) y Q3_K_M (4,553 GB) caben en memoria de CPU y permiten servir generacion de texto en equipamiento modesto, en linea con la indicacion de la model card de uso para "memory-limited setups".
+- Evaluacion rapida en pipelines de desarrollo: la unica dependencia es llama.cpp, de modo que un equipo puede ejecutar `llama-cli -hf ...` para comparar cualidad y velocidad frente a otros modelos de 8B.
+- Estudio y benchmarking de cuantizacion: la model card publica una tabla de acierto por cuantizacion (por ejemplo, Q8_0 obtiene 19/33 + 5/7 y BF16 19/33 + 6/7), util para medir la perdida de calidad frente a memoria ocupada.
+- Servidor de API interno: al ser compatible con endpoints y con llama.cpp, puede integrarse en un servidor interno de inferencia para tareas de texto en produccion de bajo coste.
+- Generacion de textos sin datos fuera del dispositivo: ejecutar el modelo en local es adecuado cuando los datos no deben salir de la infraestructura y el modelo puede copiarse libremente gracias a su licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion propia ("answer check") sobre preguntas de conocimiento general, comparando cuantizaciones con el modelo en BF16:
+La unica evaluacion publicada es la "answer check" interna del autor de la cuantizacion.
 
 | Cuantizacion | Tamano | BPW | Answer check |
 |---|---:|---:|---:|
-| BF16 (referencia) | no disponible | no disponible | 19/33 + 6/7 |
 | Q8_0 | 9,527 GB | 8,62 | 19/33 + 5/7 |
 | Q6_K | 7,389 GB | 6,69 | 19/33 + 5/7 |
 | Q5_K_M | 6,470 GB | 5,85 | 19/33 + 6/7 |
@@ -63,40 +60,44 @@ El autor publica una evaluacion propia ("answer check") sobre preguntas de conoc
 | Q3_K_L | 4,877 GB | 4,41 | 19/33 + 6/7 |
 | Q3_K_M | 4,553 GB | 4,12 | 21/33 + 7/7 |
 | Q3_K_S | 4,168 GB | 3,77 | 20/33 + 6/7 |
+| BF16 (referencia) | — | — | 19/33 + 6/7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluacion anterior es una prueba propia del cuantizador, no un benchmark de referencia.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4,2 GB (Q3_K_S) y 9,5 GB (Q8_0) solo para pesos; hay que anadir el espacio de la cache KV, cuyo tamano depende de la longitud de contexto (no documentada).
-- GPU recomendadas: no hay recomendaciones oficiales. Por tamano, cuantizaciones Q4 y Q5 encajan en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4060 Ti 16 GB); Q8_0 requiere 12-16 GB (RTX 4080, RTX 4090) o GPUs de datacenter (A100, H100).
-- Cabe en GPU consumer: si, en cuantizaciones Q3 a Q5 para tarjetas de 6-12 GB; Q8_0 en tarjetas de 12-16 GB.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), con soporte de offload parcial a GPU mediante `-ngl`. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de cache KV): de 4,17 GB (Q3_K_S) a 9,53 GB (Q8_0); Q4_K_M requiere 5,61 GB.
+- GPU recomendadas: no hay datos especificos publicados; por tamano de pesos, modelos de 8 GB de VRAM como RTX 3070/4060 pueden ejecutar Q4_K_M, y tarjetas de 12-16 GB (RTX 4070, RTX 4080/4090) ejecutan hasta Q8_0 con margen.
+- Cabe en GPU de consumo: si, al menos para las variantes Q3_K_S a Q6_K.
+- Opciones de despliegue: llama.cpp (CLI y servidor), con soporte de `llama-cli -hf` y `--ngl 99` para descargar todas las capas a GPU; tambien disponibles como paquete hermano NVFP4 para hardware compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos con otros modelos en la informacion proporcionada. A nivel de formato, esta variante GGUF es comparable a otras distribuciones GGUF de modelos de 8B (por ejemplo, cuantizaciones GGUF de modelos Llama 3 8B o Qwen 2.5 7B), pero no hay benchmarks que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Formato | Licencia |
+|---|---|---:|---|---|
+| ZAYA1.5-8B-Diffusion-GGUF | 8,84B | No disponible | GGUF | Apache 2.0 |
+| Zyphra/ZAYA1.5-8B-Diffusion (base) | 8,84B | No disponible | safetensors (base) | Apache 2.0 |
+| Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4 | 8,84B | No disponible | NVFP4 | Apache 2.0 |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Benchmark comparable |
-|---|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion-GGUF | 8,84B (MoE) | no disponible | Apache 2.0 | GGUF | solo answer check propio |
-| Alternativas GGUF de 8B | no disponible | no disponible | no disponible | GGUF | no disponible |
+No hay mas modelos comparables identificados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado; la evaluacion publicada solo cubre 33+7 preguntas de conocimiento general, insuficiente para estimar fiabilidad.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben conservarse los avisos de licencia y atribucion del modelo base Zyphra/ZAYA1.5-8B-Diffusion.
-- Caveat importante: las cuantizaciones por debajo de 4,5 bpw (Q3_K_L, Q3_K_M, Q3_K_S) estan destinadas a entornos con memoria limitada y pueden degradar la calidad; la Q2_K se retiene y no se publica.
-- El modelo base usa difusion para generacion de texto, pero esta variante se ejecuta en llama.cpp en modo autoregresivo; el comportamiento puede diferir del modelo original.
-- No hay informacion sobre soporte de tool calling, agentes ni contexto largo, por lo que no se recomienda su uso en produccion para esas tareas sin evaluacion previa.
+- No se han publicado datos de sesgos, evaluaciones de seguridad ni de alineacion en la informacion disponible.
+- Riesgo de alucinacion: no se ha publicado informacion al respecto; por tratarse de un modelo de generacion de texto de 8B, debe validarse en produccion.
+- Idiomas soportados: no disponibles; no se puede garantizar el rendimiento en castellano.
+- Las cuantizaciones por debajo de 4,5 BPW (Q3_K_L, Q3_K_M y Q3_K_S) se indican en la model card como destinadas a entornos con poca memoria y pueden degradar la calidad frente a BF16.
+- La "answer check" es una evaluacion interna del autor (33 + 7 preguntas) y no sustituye a un benchmark estandar; no hay datos de MMLU, HumanEval o GSM8K.
+- La cuantizacion se ha realizado con OBS/GPTQ; no hay garantia de paridad exacta con el modelo base BF16.
+- Licencia Apache 2.0 heredada del modelo base; no se especifican restricciones adicionales en la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/ZAYA1.5-8B-Diffusion-GGUF
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion
-- Variante NVFP4: https://huggingface.co/Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/zaya1.5-8b-diffusion-gguf/
+- Modelo hermano NVFP4: https://huggingface.co/Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/zaya1.5-8b-diffusion-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ficheros de evaluacion del repositorio: BENCHMARKS.md, accuracy-by-size.csv y MANIFEST (en la raiz del repositorio)

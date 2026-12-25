@@ -2,108 +2,92 @@
 
 ## Resumen
 
-Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF es una familia de cuantizaciones GGUF, calibradas con `llama-imatrix`, de un ajuste fino del modelo base `AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16`. Lo publica el usuario Provider bajo licencia Apache 2.0 y esta orientado a rol en vivo (roleplay), escritura creativa y direccion de partidas de rol de mesa (TTRPG) mediante llamadas a herramientas nativas.
+Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF es una coleccion de cuantizaciones GGUF calibradas con imatrix del modelo Epigon-Delphinus-Gamma v3.3, un ajuste fino de Gemma-4 12B orientado a rol (roleplay), escritura creativa y direccion de partidas de rol de mesa (Game Master / TTRPG). El autor es Provider, que distribuye toda una constelacion de variantes (Alpha, Beta, Gamma, Delta, Epsilon) sobre distintas bases.
 
-El modelo resuelve dos problemas concretos de los asistentes conversacionales en juegos de rol: las negativas o sermones moralizantes (el ajuste se presenta como "uncensored" y "deslopped") y la fuga de respuestas falsas de herramientas dentro de la prosa. Incorpora ademas soporte multimodal heredado del modelo base (torres de vision y audio sin modificar) y un modo de razonamiento que conviene desactivar en produccion con `--reasoning off`.
+El modelo resuelve un problema muy concreto: los asistentes conversacionales genericos rechazan contenidos propios de una partida de rol o de ficcion adulta y tienden a producir texto repetitivo y formulas manidas ("slop"). Esta variante combina un ajuste SFT quirurgico con DPO especificamente disenado para reducir rechazos y cliches, y anade soporte nativo de tool calling pensado para integrarse en Open Game Master y SillyTavern.
 
-Con 11.907.350.576 parametros totales (unos 11,9 B), encaja en GPU de consumo de 8 a 24 GB segun cuantizacion. Es relevante ahora porque demuestra un flujo de trabajo reproducible de cuantizacion con imatrix y DPO de "des-slop" sobre un modelo Gemma-4 de 12B, con artefactos LoRA y BF16 publicados en paralelo para quien quiera reproducir o continuar el ajuste.
+La relevancia practica esta en que ofrece pesos en formato GGUF de 5,67 a 11,80 GiB, lo que permite ejecutar un modelo de 11.907.350.576 parametros en GPU de consumo de 8 GB con contexto extendido, con cuantizaciones calibradas por imatrix y una receta de despliegue documentada para llama-server.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador (Gemma-4 12B), multimodal con torres de vision y audio heredadas del modelo base; no disponible el detalle exacto de capas y cabezas |
-| Parametros totales | 11.907.350.576 (~11,9 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue; el modelo base admite contexto mayor, no disponible el maximo exacto |
-| Tipos de cuantizacion | Q8_0 (11,80 GiB), Q6_K (9,11 GiB), Q4_K_M (6,87 GiB), IQ4_XS (6,18 GiB), Q3_K_M (5,67 GiB); calibracion imatrix en Q6_K, Q4_K_M, IQ4_XS y Q3_K_M (48 chunks, PPL final 10,5740 ± 0,25839) |
-| Idiomas soportados | No disponibles en la informacion proporcionada; hereda los del modelo base Gemma-4-it |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF; existen tambien BF16 y LoRA del mismo ajuste en la serie Epigon Delphinus |
+| Arquitectura | Transformer denso (base Gemma-4); detalles internos no disponibles |
+| Parametros totales | 11.907.350.576 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 65.536 tokens en la configuracion recomendada de llama-server; no se especifica el contexto nativo maximo del modelo base |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M (calibracion imatrix en Q6_K, Q4_K_M, IQ4_XS y Q3_K_M) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repositorio de 42,6 GB; pesos completos en BF16 en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16`, una variante "abliterated" (con los mecanismos de rechazo atenuados) de Gemma-4 12B instruct. Sobre esa base se aplica un ajuste en dos etapas:
+El modelo parte de `AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16` y se entrena en dos etapas documentadas para la version v3.3. La etapa 1 es un SFT con LoRA quirurgico: rango 16, alfa 32, 95 pasos, con supervision exacta del token de parada `<|tool_response>` de Gemma-4 y enmascarado de payload (50 y 51 ejemplos respectivamente). Las torres de vision y audio del modelo base se dejan intactas, lo que conserva la capacidad multimodal.
 
-- **Etapa 1, SFT con LoRA quirurgico:** rango 16, alpha 32, 95 pasos, con supervision especifica de parada en etiquetas `<|tool_response>` (50) y enmascarado de carga util (51). Las torres de vision y audio no se tocan.
-- **Etapa 2, DPO de "des-slop":** primero con 106 pares durante 2 epocas (margen +6,544) y despues con el conjunto unificado `dpo_pairs_delphinus_v33.jsonl` de 188 pares auditados contra fugas, 1 epoca, beta 0,11, nll_w 0,22, lr 1,0e-5 y margen final +6,724.
+La etapa 2 es DPO de reduccion de slop: primero la version v3.1 con 106 pares durante 2 epocas (margen +6,544) y despues un pulido unificado v3.3 con 188 pares auditados contra fugas de datos, 1 epoca, beta=0,11, nll_w=0,22 y lr=1,0e-5, hasta un margen final de +6,724. El autor reporta que con ello el slop en una prueba de 9 tarjetas baja a 1 impacto (solo "copper", 8/9 limpio), ningun nombre de slop en 2.717 palabras de partida Cyberpunk y 5/5 de tool calling nativo sin envoltorios.
 
-Los datos de entrenamiento combinan conjuntos publicos de roleplay y llamadas a herramientas (PIPPA, estilos Stheno/Kalo, trazas de SillyTavern y Open Game Master, function calling estilo Toolmaxx) con conjuntos privados de roleplay, relato y un dataset de "permissive superalignment". El autor reporta efectos medibles del DPO v3.3: 1 acierto de slop de 9 tarjetas (8/9 limpias, solo "copper"), 0 nombres de slop en 2.717 palabras de direccion de partida cyberpunk y 5/5 llamadas nativas a herramientas sin envoltorio.
+Las cuantizaciones de bits bajos se calibran con `llama-imatrix` (48 chunks de texto de calibracion no perteneciente a Epigon, perplejidad final 10,5740 ± 0,25839).
 
 ## Capacidades
 
-- Generacion de texto narrativo y escritura creativa orientada a rol y ficcion.
-- Direccion de partidas de rol de mesa (TTRPG): gestion de turnos, tiradas de habilidad, acciones de combate y narrativa consistente en multiples turnos.
-- Llamadas a herramientas y funciones nativas (`tool calling` / `function calling`) con etiquetas `<|tool_response>` y sin verter respuestas falsas de herramienta en la prosa.
-- Generacion de imagenes invocada como herramienta (el autor menciona acciones de imagen dentro del flujo de juego).
-- Multimodalidad heredada: vision y audio disponibles en el modelo base, aunque no se documenta su calidad tras el ajuste.
-- Modo de razonamiento con etiquetas think, desactivable con `--reasoning off`.
-- Reduccion de cliches repetitivos y de sermones moralizantes ("deslopped", "uncensored").
-- Multi-turno con contexto de hasta 32.768 tokens en la configuracion recomendada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y escritura creativa de formato largo, con enfasis en narracion y consistencia de personaje.
+- Rol (roleplay) y direccion de partidas de mesa (TTRPG, D&D) con personajes persistentes a lo largo de aventuras multi-turno.
+- Tool calling / function calling nativo: acciones de combate, tiradas de habilidad y generacion de imagenes, con control del token de parada para no filtrar respuestas falsas de herramienta dentro de la prosa.
+- Integracion documentada con Open Game Master y SillyTavern.
+- Capacidad multimodal (vision) heredada del modelo base; segun el autor, no se toca durante el ajuste.
+- Modo de razonamiento por canal (`<|channel>thought`), desactivable con `--reasoning off` en llama-server.
+- Ajuste DPO orientado a reducir rechazos y cliches repetitivos.
 
 ## Casos de uso
 
-- **Direccion de partidas de TTRPG asistida por IA:** integrado en Open Game Master, el modelo actua como master que describe escenas, resuelve tiradas y emite llamadas estructuradas de herramienta para el estado del juego. Su entrenamiento con trazas de ese proyecto y su contexto de 32K permiten mantener coherencia en aventuras largas.
-- **Chat de rol en SillyTavern:** con las trazas de SillyTavern en el entrenamiento y el DPO de des-slop, reduce cliches y sermones en conversaciones multi-turno, manteniendo el personaje en escenas largas.
-- **Generacion de imagenes dentro de la partida:** el modelo puede emitir llamadas a herramienta para generar ilustraciones de escena sin mezclar la respuesta de la herramienta con la narracion.
-- **Escritura colaborativa de ficcion:** util para continuar relatos con estilo consistente, gracias al ajuste DPO contra formulas repetitivas y a la temperatura recomendada de 0,72 con top-p 0,9 y min-p 0,05.
-- **Prototipado de agentes con function calling en local:** sirve como banco de pruebas de bajo coste para validar esquemas de herramientas con `llama-server --jinja` antes de pasar a modelos mayores.
-- **Despliegue en equipos con GPU de 8 GB:** las cuantizaciones IQ4_XS y Q3_K_M permiten ejecutar el modelo en tarjetas de 8 GB con contexto de 16K-24K o 32K+ usando cache KV en `q8_0`.
-- **Investigacion sobre alineacion permisiva:** los datasets y LoRA publicados permiten estudiar el efecto del DPO en la tasa de rechazos y en la calidad narrativa.
+- Direccion de partidas de rol de mesa en Open Game Master: el modelo actua como Game Master emitiendo tool calls estructurados para combate y tiradas de habilidad, con el contexto de 65K tokens necesario para sostener una campana larga sin perder continuidad.
+- Partidas conversacionales en SillyTavern: la variante esta entrenada para mantener el personaje y evitar respuestas moralizantes, y su cuantizacion IQ4_XS cabe en 8 GB de VRAM con 16K-24K de contexto usando KV q8_0.
+- Escritura de ficcion y narrativa interactiva: la reduccion de slop entrenada con DPO limpia frases formulaicas, lo que la hace adecuada para borradores de novela o guion generados por capitulos.
+- Generacion de imagenes durante la partida: el tool calling nativo permite que el modelo pida imagenes de escena mientras escribe la narracion, sin inyectar texto de respuesta de herramienta en la prosa.
+- Despliegue en equipos de consumo con GPU de 8 GB: la tabla del autor recomienda Q3_K_M (5,67 GiB) para contexto de 32K o mas en Windows de 8 GB, y IQ4_XS (6,18 GiB) como mejor relacion calidad/tamano en 8 GB.
+- Servidor local multiusuario con llama-server: la configuracion `-np 2 --kv-unified --cache-ram 0` evita que llamadas pequenas del lector desalojen la cache del prompt de la historia, util para entornos de 16 GB de memoria unificada.
+- Experimentacion de investigacion sobre alineacion permisiva: el modelo forma parte de una constelacion con datasets CC-BY-ND-4.0 publicados, util para estudiar el impacto de DPO en tasas de rechazo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas internas de su evaluacion cualitativa y de calibracion:
-
-| Metrica | Valor |
-|---|---|
-| Perplejidad de calibracion imatrix | 10,5740 ± 0,25839 (48 chunks, texto no Epigon) |
-| Slop en 9 tarjetas de prueba | 1 acierto ("copper"), 8/9 limpias |
-| Nombres de slop en 2.717 palabras de GM cyberpunk | 0 |
-| Llamadas nativas a herramientas sin envoltorio | 5/5 |
-| Margen DPO final (v3.3) | +6,724 |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas internas del proceso de ajuste: margen DPO final de +6,724, perplejidad de calibracion imatrix de 10,5740 ± 0,25839, 1 impacto de slop en una prueba de 9 tarjetas con 8/9 limpio, 0 nombres de slop en 2.717 palabras de partida Cyberpunk y 5/5 de tool calling nativo sin envoltorios.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** de 5,67 GiB (Q3_K_M) a 11,80 GiB (Q8_0) solo para pesos; anadir la cache KV, que con `q8_0` en K y V y 32K de contexto ocupa varios GB adicionales.
-- **GPU recomendadas:** 16-24 GB o mas para Q8_0; 12-16 GB para Q6_K; 10-12 GB para Q4_K_M; 8 GB para IQ4_XS (16K-24K de contexto) o Q3_K_M (32K+).
-- **Cabe en GPU de consumo:** si, en tarjetas de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070) con IQ4_XS o Q3_K_M, y con mas holgura en 12-16 GB (RTX 4070, RTX 4080) y 24 GB (RTX 4090).
-- **Opciones de despliegue:** `llama-server` (llama.cpp) con `-ngl 99 --flash-attn on --jinja --reasoning off --cache-type-k q8_0 --cache-type-v q8_0`; tambien compatible con Ollama y otros frontales GGUF, y marcado como `endpoints_compatible` en el Hub.
-- **Latencia y throughput:** no disponibles en la informacion proporcionada.
+- VRAM estimada por cuantizacion (segun el autor): Q8_0 11,80 GiB; Q6_K 9,11 GiB; Q4_K_M 6,87 GiB; IQ4_XS 6,18 GiB; Q3_K_M 5,67 GiB.
+- GPU recomendadas: segun las notas del autor, 16-24 GB o mas para Q8_0; 12-16 GB para Q6_K; 10-12 GB para Q4_K_M; 8 GB para IQ4_XS y Q3_K_M con KV cache q8_0.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB con IQ4_XS (16K-24K de contexto) o Q3_K_M (32K+ de contexto). Para 16 GB de memoria unificada hay una receta especifica con `--cache-ram 0` y `-np 2 --kv-unified`.
+- Opciones de despliegue: llama-server (llama.cpp) con la orden documentada, incluyendo `-ngl 99`, `--flash-attn on`, `--jinja`, `--reasoning off`, `--cache-type-k q8_0 --cache-type-v q8_0`, `--temp 0,72 --top-p 0,9 --min-p 0,05`. Otros motores (vLLM, Ollama, TGI) no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma (este) | ~11,9 B | 32K en config recomendada | Rol/TTRPG, tool calling, multimodal | Apache 2.0 | GGUF, BF16 y LoRA en el Hub |
-| Gemma-4-12B-it-AEON-Abliterated-K4-BF16 (base) | ~12 B | No disponible | Base instruct abliterated | No disponible en la informacion | BF16 en el Hub |
-| Muse-Glimmer-1.5 30B-Uncensored-Epigon-Delphinus-Beta | 30 B | No disponible | Rol/TTRPG, misma serie | Apache 2.0 | BF16, GGUF y LoRA |
-| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta | ~4 B | No disponible | Rol/TTRPG, misma serie | Apache 2.0 | BF16, GGUF y LoRA |
-
-Dentro de la propia serie Epigon Delphinus, Gamma ocupa la posicion intermedia en tamano (12B) entre Delta (E4B) y Beta (30B), y es la unica variante de 12B con cuantizaciones GGUF calibradas con imatrix. No se dispone de comparativas de rendimiento frente a modelos de terceros.
+| Modelo | Parametros | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF | 11.907.350.576 | GGUF (5 cuantizaciones) | apache-2.0 | Variante Gamma de la constelacion; rol, escritura creativa y tool calling |
+| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster (BF16) | 11.907.350.576 | safetensors (BF16) | apache-2.0 | Mismo modelo sin cuantizar; punto de partida de estas GGUF |
+| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-LoRA | no disponible | adaptadores LoRA | apache-2.0 | Ajuste reutilizable sobre la base |
+| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster | no disponible | BF16, GGUF, NVFP4+DFlash2+Vision | no disponible en la informacion proporcionada | Misma familia y tarea, base de 30B |
+| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster | no disponible | BF16, GGUF | no disponible en la informacion proporcionada | Misma familia sobre Gemma-4 E4B, menor tamano |
 
 ## Limitaciones y advertencias
 
-- **Contenido sin filtros:** el ajuste "uncensored" y "abliterated" reduce deliberadamente los rechazos; en produccion hay que anadir moderacion propia si el publico no es adulto o controlado.
-- **Riesgo de alucinacion:** como cualquier modelo de 12B, puede inventar reglas, estados de juego o resultados de herramientas; conviene validar las llamadas a herramientas en el codigo del cliente.
-- **Fuga de herramientas:** aunque el autor reporta 5/5 llamadas limpias y audita los pares DPO contra fugas, no hay garantia formal de que no se filtren respuestas falsas de herramienta en contextos largos o no vistos.
-- **Modo de razonamiento:** si no se pasa `--reasoning off`, el modelo puede gastar tokens en etiquetas think antes de responder, lo que degrada la experiencia de rol y aumenta la latencia.
-- **Multimodalidad no evaluada:** las torres de vision y audio se dejan intactas, pero no se documenta su rendimiento tras el ajuste; no asumir calidad equivalente al modelo base.
-- **Idiomas:** no se documentan los idiomas soportados; el entrenamiento se describe en ingles (PIPPA, Stheno/Kalo, SillyTavern, Open Game Master), por lo que el rendimiento en castellano es incierto.
-- **Licencia:** Apache 2.0 permite uso comercial, pero los datasets asociados son CC-BY-ND-4.0, lo que impide crear derivados de los datos.
-- **Tamano del repo:** 42,6 GB, con 779 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (diciembre de 2026) sin validacion independiente conocida.
+- Es un ajuste fino "uncensored" con DPO permisivo: cabe esperar una tasa reducida de rechazos, lo que traslada al operador la responsabilidad de filtrar contenidos en produccion.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados de exactitud factual, matematica ni codigo.
+- No se especifican los idiomas soportados; aunque la base Gemma-4 suele ser multilingue, la model card no confirma idiomas.
+- El modo de razonamiento viene activado por defecto en el chat template; si no se pasa `--reasoning off`, el modelo gasta tokens dentro del canal de pensamiento antes de responder, lo que degrada latencia y coste en rol.
+- El tool calling depende de la implementacion del motor: el autor documenta `--jinja` y el token de parada `<|tool_response>` de Gemma-4; otros motores pueden no respetar el enmascarado de payload.
+- La licencia declarada es apache-2.0, pero los datasets asociados son CC-BY-ND-4.0, lo que restringe la creacion de derivados a partir de esos datos.
+- En 8 GB de VRAM solo entran las cuantizaciones IQ4_XS y Q3_K_M con KV cache q8_0; usar Q4_K_M o superiores obliga a descarga de capas a CPU.
+- El repositorio pesa 42,6 GB por contener todas las cuantizaciones; descargar solo el archivo GGUF necesario.
+- La model card cita contenido adulto y tematicas de rol; no es adecuado para entornos infantiles o corporativos sin moderacion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF
-- Modelo base: https://huggingface.co/AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16
-- Version BF16 de la serie: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster
-- LoRA de la serie: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-LoRA
-- Variante Beta (30B): https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
-- Variante Delta (E4B): https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF
-- Variante Epsilon (E2B): https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF
-- Variante Alpha (95B-A7B): https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF
+- Modelo base BF16: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster
+- Adaptadores LoRA: https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-LoRA
 - Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
 - Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset
 - Open Game Master: https://opengamemaster.com

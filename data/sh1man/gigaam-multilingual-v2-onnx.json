@@ -5,11 +5,11 @@
   "author": "Sh1man",
   "url": "https://huggingface.co/Sh1man/gigaam-multilingual-v2-onnx",
   "created_at": "2026-12-03T12:16:28.000Z",
-  "updated_at": "2026-12-03T12:16:35.000Z",
+  "updated_at": "2026-12-23T11:36:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "ru",
     "en",
@@ -34,9 +34,9 @@
     "tt"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "gigaam-multilingual-v2-rnnt",
-    "onnx-asr",
     "speech-recognition",
     "multilingual",
     "automatic-speech-recognition",
@@ -67,12 +67,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3117758593,
-  "storage_human": "3.1 GB",
+  "storage_bytes": 5476323186,
+  "storage_human": "5.5 GB",
   "context_length": null,
   "base_model": "ai-sage/GigaAM-Multilingual-v2",
   "formats": [

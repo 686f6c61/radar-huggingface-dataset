@@ -2,94 +2,104 @@
 
 ## Resumen
 
-drbrentallenjensen-chocolate es un modelo de lenguaje especializado en elaboración histórica de chocolate y confitería, publicado por el autor ambitionmagician bajo la línea de investigación "Deep Archives" atribuida a "Dr. Brent Allen Jensen — Radical Blueprinting Research". Se distribuye como archivo GGUF y está afinado sobre Qwen/Qwen2.5-1.5B-Instruct, según los metadatos del repositorio, con 1.543.714.304 parámetros reales en safetensors. El modelo resuelve un problema acotado: responder sobre técnicas y vocabulario de la confitería histórica (atemperado, molienda, conchado, moldeado) a partir de literatura de dominio público, en lugar de ofrecer resúmenes modernos.
+`drbrentallenjensen-chocolate` es un ajuste fino (LoRA) del modelo base Qwen/Qwen2.5-1.5B-Instruct, desarrollado por Dr. Brent Allen Jensen dentro del proyecto Radical Blueprinting Research (linea Deep Archives). Su proposito es especializar un modelo pequeno de 1.500 millones de parametros en el dominio historico de la elaboracion de chocolate y confiteria, a partir de textos de dominio publico (recetas y literatura de epoca procedente de Project Gutenberg).
 
-La model card declara resultados de un "examen sellado" de 50 preguntas retenidas: F1 de 0,133 en el modelo base frente a 0,310 tras el ajuste fino, y victoria en 39 de 50 comparaciones directas contra su propio modelo base. Estos datos proceden exclusivamente del autor y no están verificados de forma independiente. Conviene señalar una inconsistencia documental relevante: la model card describe el modelo base como "Granite 3.1 1B class (MoE)" con un ajuste LoRA, mientras que los metadatos de Hugging Face indican Qwen/Qwen2.5-1.5B-Instruct como base. Esa discrepancia debe tenerse en cuenta antes de cualquier uso en producción.
+El problema que aborda es la perdida de terminologia y metodos de la chocolateria tradicional en los corpus modernos: el modelo responde con vocabulario y procedimientos de epoca (atemperado, molienda, conchado, moldeado) en lugar de resumenes contemporaneos. El ajuste se realizo con LoRA sobre las capas q/v (rango 8, alfa 16), fusionado y cuantizado a GGUF Q4_K_M.
 
-El interés del modelo es, por tanto, limitado y muy específico: sirve como experimento de especialización en un dominio histórico concreto y como ejemplo de ajuste fino ligero sobre un modelo pequeño. No es un modelo generalista ni compite en razonamiento, código o matemáticas con modelos de su tamaño.
+Es relevante como ejemplo de publicacion verificable y autoauditada: el autor reporta una mejora en un examen sellado de 50 preguntas (F1 de 0,133 a 0,310, y victoria en 39 de 50 comparaciones frente al base), con el 15 % final de cada libro fuente reservado antes del entrenamiento. Licencia Apache-2.0 y despliegue trivial via Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda la del modelo base; la model card menciona "Granite 3.1 1B class (MoE)", los metadatos indican Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (1,54 mil millones) |
-| Parametros activos | no disponible (la model card sugiere MoE, pero no se aportan cifras de expertos ni de parámetros activos) |
-| Longitud de contexto | no disponible (no se declara en la model card; el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | GGUF (no se detallan los niveles de cuantización publicados) |
-| Idiomas soportados | inglés (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio de 1,0 GB) |
+| Arquitectura | Transformer tipo decoder-only (base Qwen2.5-1.5B-Instruct), ajuste LoRA (q/v, r8, alpha 16) fusionado |
+| Parametros totales | 1.543.714.304 (~1,54 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 1,0 GB |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-12-01 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer decoder-only de aproximadamente 1,5 mil millones de parámetros. La model card describe un ajuste fino mediante LoRA sobre las matrices q/v con rango 8 y alpha 16, con el router congelado, lo que sugiere una arquitectura de mezcla de expertos en el modelo base declarado. Sin embargo, los metadatos de Hugging Face apuntan a Qwen/Qwen2.5-1.5B-Instruct, que es un transformer denso. Esta contradicción no se resuelve en la información disponible y afecta a la interpretación de la arquitectura real.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,54 B de parametros. Sobre el se aplico un ajuste fino LoRA restringido a las proyecciones q/v con rango 8 y alfa 16; posteriormente las adaptaciones se fusionaron en los pesos base y el resultado se convirtio a GGUF con cuantizacion Q4_K_M para inferencia en CPU y GPU de gama consumer.
 
-Los datos de entrenamiento declarados son exclusivamente textos de confitería de dominio público, con la indicación de que el último 15 % de cada libro fuente se reservó antes de iniciar el entrenamiento para construir un examen sellado de 50 preguntas. No se especifica el número de tokens, la composición exacta del corpus ni si hubo etapas de RLHF o DPO. Tampoco se detalla ninguna innovación técnica más allá del propio ajuste LoRA y de la metodología de evaluación con datos retenidos.
+Los datos de entrenamiento son exclusivamente textos de confiteria y chocolate de dominio publico (recetas y literatura de epoca, procedentes de Project Gutenberg). No se indica el numero de tokens ni la composicion exacta del dataset, ni la existencia de RLHF/DPO adicional. La validacion se realizo mediante un examen sellado de 50 preguntas: el 15 % final de cada libro fuente se reservo antes del entrenamiento para evitar contaminacion. No se han documentado innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre elaboración tradicional de chocolate y confitería.
-- Respuesta con vocabulario y terminología de época (atemperado, conchado, molienda, moldeado, medidas históricas).
-- Recuperación de métodos descritos en literatura de dominio público, en lugar de resúmenes modernos.
-- Conversación multi-turno básica heredada del modelo base.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta capacidad de visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al inglés según los metadatos.
+- Generacion de texto conversacional en ingles orientada a dominio: recetas, metodos y terminologia historica de chocolate y confiteria.
+- Respuesta a preguntas sobre procesos historicos (atemperado, molienda, conchado, moldeado).
+- Recuperacion de vocabulario de epoca y unidades tradicionales presentes en las fuentes.
+- Conversacion multi-turno (capacidad heredada del modelo base instruct).
+- Capacidades generales de texto heredadas parcialmente del base Qwen2.5-1.5B-Instruct.
+- No consta soporte especifico de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito mas alla del heredado del base.
 
 ## Casos de uso
 
-- Consulta histórica de técnicas de chocolate: un investigador o divulgador puede preguntar cómo se atemperaba el chocolate en el siglo XIX y obtener respuestas con la terminología y los métodos de las fuentes originales, que es exactamente el dominio sobre el que se ajustó.
-- Reconstrucción de recetas de época: el modelo puede ayudar a interpretar recetas antiguas de confitería y aclarar medidas y procesos, gracias al vocabulario histórico incluido en el corpus de entrenamiento.
-- Apoyo a museos y archivos gastronómicos: para redactar fichas explicativas o responder preguntas del público sobre procesos de elaboración tradicional, con la advertencia de que toda salida debe verificarse contra las fuentes.
-- Asistencia a artesanos y chocolateros aficionados: como ayuda para entender descripciones históricas de conchado o molienda antes de adaptarlas a un proceso actual.
-- Docencia y talleres de historia de la alimentación: para generar material de discusión sobre cómo evolucionaron las técnicas de confitería, siempre con revisión humana.
-- Prototipado de asistentes temáticos: al ser un GGUF de 1 GB, puede desplegarse en local con Ollama para demos de un asistente especializado en historia del chocolate sin infraestructura dedicada.
+- Consulta historica de oficio: un chocolatero o historiador pregunta por un procedimiento del siglo XIX y obtiene la descripcion con la jecucion y vocabulario originales.
+- Generacion de fichas de receta de epoca: convertir preguntas en fichas con ingredientes, proporciones y pasos en terminologia antigua.
+- Apoyo en docencia y divulgacion: complemento para explicar la evolucion de las tecnicas de confiteria en talleres o articulos.
+- Curacion de archivos gastronomicos: etiquetado y normalizacion de texto historico de libros de recetarios.
+- Prototipado de asistentes tematicos en Ollama: demostracion de especializacion ligera de 1,5 B con cuantizacion Q4_K_M en equipos modestos.
+- Investigacion de humanidades digitales: herramienta de exploracion de corpus publicos de cocina de epoca, con advertencia de verificacion frente a fuentes primarias.
+- Comparativa metodologica: referencia de ajuste LoRA con evaluacion sellada contra el modelo base, replicable para otros dominios.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden de la model card del autor y corresponden a un examen propio de 50 preguntas retenidas, no a benchmarks estándar:
+Resultados reportados por el autor en el examen sellado de 50 preguntas (sin detalles de la metrica por categoria):
 
 | Metrica | Modelo base | Modelo ajustado |
 |---|---|---|
-| F1 en examen sellado (50 preguntas) | 0,133 | 0,310 |
-| Comparaciones directas ganadas (de 50) | — | 39 |
+| F1 (examen sellado, 50 preguntas) | 0,133 | 0,310 |
+| Comparaciones directas ganadas | — | 39 de 50 |
+| Categorias con ventaja | — | todas |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, y las cifras anteriores no son verificables de forma independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-2 GB para cuantizaciones de 4 bits de un modelo de 1,5 mil millones de parámetros; el repositorio ocupa 1,0 GB en GGUF.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; no requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en equipos con GPU integrada mediante cuantizaciones agresivas.
-- Opciones de despliegue: Ollama (comando indicado en la model card), llama.cpp y otros runners compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 1 GB en GGUF Q4_K_M (peso de los ficheros del repo: 1,0 GB); con overhead de contexto y KV cache, entorno a 1,5-2,5 GB segun longitud de contexto.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas (GTX 1050 Ti, RTX 3050, RTX 4090, etc.) y tambien en CPU con llama.cpp/Ollama.
+- GPU recomendadas: no es necesario hardware de datacenter; el modelo es de gama baja y funciona mejor en CPU/GPU consumer. A100/H100 no aportan ventaja relevante.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-chocolate`), llama.cpp, llama-cpp-python y cualquier runtime compatible con GGUF. vLLM y TGI requieren adaptacion a GGUF o conversion a safetensors.
+- Latencia y throughput: no disponible (no publicados). Se espera baja latencia dado el tamano, pero sin cifras verificables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-chocolate | 1,54 mil millones | no disponible | Confitería histórica | apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct (base declarada) | 1,54 mil millones | 32.768 tokens | Generalista | apache-2.0 | Safetensors y GGUF |
-| drbrentallenjensen-candy (misma línea) | no disponible | no disponible | Confitería histórica | no disponible | GGUF en Hugging Face |
+| drbrentallenjensen-chocolate | 1,54 B | no disponible | Confiteria/chocolate historica, GGUF Q4_K_M | Apache-2.0 | Hugging Face, Ollama |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54 B | no disponible | General instruct | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-candy | no disponible | no disponible | Confiteria historica (linea Deep Archives) | Apache-2.0 | Hugging Face, Ollama |
+| drbrentallenjensen-old-recipes | no disponible | no disponible | Recetas historicas (linea Deep Archives) | Apache-2.0 | Hugging Face, Ollama |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+La comparativa de rendimiento solo es posible frente al modelo base, segun la metrica sellada reportada (F1 0,310 frente a 0,133). Para el resto de modelos de la linea Deep Archives no hay datos de longitud de contexto ni benchmarks publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia documental sobre el modelo base: la model card cita "Granite 3.1 1B class (MoE)" y los metadatos indican Qwen2.5-1.5B-Instruct; conviene verificar la arquitectura real antes de desplegarlo.
-- Los resultados del examen sellado proceden del propio autor y no han sido replicados de forma independiente.
-- Riesgo elevado de alucinación en detalles históricos concretos, medidas y proporciones, dado el tamaño reducido del modelo y la naturaleza del ajuste.
-- Dominio muy restringido: fuera de la confitería histórica, su calidad degrada hacia la del modelo base.
-- Solo inglés; no se garantiza un comportamiento correcto en castellano.
-- Ventana de contexto no declarada; no debe asumirse la del modelo base sin verificación.
-- Aunque la licencia es apache-2.0, la model card incluye atribuciones de autoría y marcas de la línea "Deep Archives" que conviene revisar si se redistribuye.
-- No apto para uso en producción sin validación humana y sin contraste con fuentes primarias.
+- Sesgos y dominio muy restringido: entrenado exclusivamente con textos historicos de confiteria en ingles; fuera de ese dominio su utilidad y precision pueden degradarse respecto al base.
+- Riesgo de alucinacion: los metodos de epoca que reproduce pueden incluir ingredientes, medidas o practicas hoy consideradas inseguras; el propio autor advierte que no constituye consejo profesional actual.
+- Limitacion de idioma: solo ingles; no hay soporte documentado de castellano ni multilingue.
+- Longitud de contexto: no documentada en la informacion disponible; se asume la del base, pero no puede confirmarse.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion con las obligaciones de atribucion y aviso habituales; no constan restricciones adicionales en la informacion disponible.
+- Caveat de produccion: las evaluaciones son autoinformadas por el autor (50 preguntas, una sola comparativa); no sustituyen una evaluacion independiente.
+- Cuantizacion: solo se distribuye Q4_K_M; posibles perdidas de calidad frente a precision completa no cuantificada.
+- Procedencia de los datos: textos de dominio publico procedentes de Project Gutenberg; la calidad y normalizacion de las transcripciones puede variar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-chocolate
-- Modelo base declarado en metadatos: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelos relacionados de la misma línea: https://huggingface.co/ambitionmagician/drbrentallenjensen-candy, https://huggingface.co/ambitionmagician/drbrentallenjensen-old-recipes, https://huggingface.co/ambitionmagician/drbrentallenjensen-woodwork
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-chocolate
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Proyecto Deep Archives (modelo relacionado): https://huggingface.co/ambitionmagician/drbrentallenjensen-candy
+- Proyecto Deep Archives (modelo relacionado): https://huggingface.co/ambitionmagician/drbrentallenjensen-old-recipes
+- Proyecto Deep Archives (modelo relacionado): https://huggingface.co/ambitionmagician/drbrentallenjensen-woodwork
+- Project Gutenberg: https://www.gutenberg.org
+- Ollama: https://ollama.com
+- Paper, blog o demo adicionales: no disponible

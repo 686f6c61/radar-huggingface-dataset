@@ -2,118 +2,110 @@
 
 ## Resumen
 
-Ling-3.2-flash-GGUF es la distribucion cuantizada en formato GGUF del modelo inclusionAI/Ling-3.2-flash, publicada por Xylolabs para su uso con llama.cpp (build b13072 o superior). El modelo base es un transformer de gran escala con 563.946.483.520 parametros totales (unos 564 B) y una ventana de contexto de 1 millon de tokens, con soporte de entradas de texto, imagen y video. La model card del modelo base indica ademas soporte de decodificacion especulativa mediante sidecars MTP (multi-token prediction) de capa 72.
+Ling-3.2-flash-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal Ling-3.2-flash de inclusionAI, publicada por Xylolabs para su uso con llama.cpp (build b13072 en adelante). El modelo base es un modelo de lenguaje de gran escala con 563.946.483.520 parametros en pesos completos (unos 564.000 millones) que acepta entradas de texto, imagen y video dentro de una ventana de contexto de 1M de tokens.
 
-La relevancia de esta publicacion es practica: ofrece cuantizaciones GGUF verificadas (de Q8_0 a IQ3_M) con metricas de calidad KL frente al modelo original, junto con sidecars MTP que aceleran la decodificacion entre un 1,01x y un 1,25x segun hardware. El repositorio ocupa 2.590,4 GB en total y esta pensado para despliegues con offload parcial de expertos en CPU y RAM del host, con GPUs de 24 GB hasta B300.
+La relevancia de esta publicacion reside en que permite ejecutar un modelo de ese tamano en hardware que no encaja en una sola GPU: el repositorio ofrece cuantizaciones desde IQ3_M (264,06 GB) hasta Q8_0 (599,64 GB), con validacion de calidad frente al modelo original (KL de WikiText-2, KL de chat y KL en conjunto held-out) y sidecars MTP para decodificacion especulativa. Incluye ademas una guia explicita de colocacion por hardware: desde un equipo con 24 GB de GPU y 256 GB de RAM hasta B200, B300 y H200.
 
-La licencia es MIT, lo que permite uso comercial sin restricciones adicionales. El modelo esta etiquetado como conversacional y es compatible con endpoints compatibles con la API de OpenAI.
+El repositorio acumula 27.481 descargas y 3 likes, ocupa 2.590,4 GB y se distribuye bajo licencia MIT, la misma del modelo upstream. La actualizacion mas reciente es del 24 de diciembre de 2026, apenas dos semanas despues de su creacion, lo que indica un ritmo de mantenimiento activo (quants adicionales, informes de verificacion de repeticiones y manifiestos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (MoE, inferido por el offload de expertos en `-ot 'exps=CPU'`); detalles de atencion no disponibles |
-| Parametros totales | 563.946.483.520 (aprox. 564 B) |
+| Arquitectura | no disponible (modelo MoE segun la referencia a capas de expertos enrutadas y a "expert layers" en la guia de despliegue) |
+| Parametros totales | 563.946.483.520 (563,95 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens (1M) segun la model card del modelo base |
-| Tipos de cuantizacion | Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M (todas en GGUF) |
+| Longitud de contexto | 1M tokens (segun la model card del modelo base); ventana operativa validada de 16K/32K en las pruebas de repeticion y 32K en el perfil B200-RAM192 |
+| Tipos de cuantizacion | Q4_K_M (345,84 GB, 4,91 bits/peso), IQ4_XS (317,92 GB, 4,51 bits/peso), Q5_K_M (415,23 GB, 5,89), IQ3_M (264,06 GB, 3,75), Q3_K_M (286,54 GB, 4,06), Q8_0 (599,64 GB, 8,51). Incluye sidecars MTP en Q4_K_M (6,20 GB) y Q8_0 (10,07 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (shards multiples; mantener todos los shards juntos) |
+| Formato de pesos | GGUF (multishard, hasta 8 ficheros en Q4_K_M), mas sidecars MTP en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de aproximadamente 564 B de parametros con ventana de contexto de 1M tokens y capacidad multimodal de entrada (texto, imagen y video). La model card de la cuantizacion confirma que se trata de una arquitectura de mezcla de expertos (MoE): el comando de referencia de llama.cpp usa `-ot 'exps=CPU'` para mantener las capas no expertas en GPU y los expertos enrutados en RAM del host. No se dispone de informacion sobre el numero de expertos, parametros activos, tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO; todos esos datos figuran como no disponibles en la informacion proporcionada.
+El modelo base emplea una arquitectura de mezcla de expertos (MoE), deducible de que la documentacion indica explicitamente el offload selectivo de expertos enrutados a RAM del host (`-ot 'exps=CPU'`) mientras las capas no-expertas se mantienen en GPU. Los 563.946.483.520 parametros corresponden a los pesos totales almacenados; el numero de parametros activos por token no se detalla en la informacion disponible. No se dispone de datos sobre composicion del dataset, numero de tokens de entrenamiento, metodologia de postentrenamiento (RLHF, DPO u otras) ni detalles del encoder multimodal, salvo la confirmacion de que el modelo acepta entrada de texto, imagen y video.
 
-La innovacion tecnica destacable en esta publicacion son los sidecars MTP (multi-token prediction) de capa 72, que habilitan decodificacion especulativa con `--spec-type draft-mtp`. El sidecar Q4_K_M (6,20 GB) alcanza un 58,0 % de aceptacion y 1,25x de aceleracion en CPU con IQ3_M (4,03 a 5,03 tok/s) y 58,8 % de aceptacion y 1,05x en NVIDIA H200 con B200-RAM192 (14,35 a 15,07 tok/s). El sidecar Q8_0 (10,07 GB) logra un 58,6 % de aceptacion y 1,24x en CPU, y 60,8 % y 1,01x en H200.
+La innovacion tecnica destacable en esta distribucion es el soporte de decodificacion especulativa con sidecares MTP (multi-token prediction) de capa 72. Segun las mediciones del repositorio, el sidecar Q4_K_M alcanza una tasa de aceptacion del 58,0% y una aceleracion de 1,25x en CPU con IQ3_M (de 4,03 a 5,03), y del 58,8% con 1,05x en NVIDIA H200 con B200-RAM192 (de 14,35 a 15,07). El sidecar Q8_0 logra 58,6% y 1,24x en CPU, y 60,8% y 1,01x en H200. Las cuantizaciones emplean calibracion con imatrix, y el autor reporta metricas de fidelidad frente al modelo original: KL sobre WikiText-2, KL por peticiones de chat, KL en un conjunto held-out y una prueba de coherencia de respuestas (39/40 aciertos en Q4_K_M, Q3_K_M y Q8_0; 38/40 en Q5_K_M e IQ3_M).
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational` y `pipeline_tag: text-generation`).
-- Entrada multimodal: texto, imagen y video, segun la model card del modelo base.
-- Ventana de contexto de 1M tokens, apta para documentos extensos y conversaciones largas.
-- Decodificacion especulativa con sidecars MTP para reducir latencia en inferencia.
-- Compatibilidad con endpoints compatibles con la API de OpenAI (`endpoints_compatible`).
-- Soporte de `llama-cli` y `llama-server` de llama.cpp con modo conversacional (`-cnv`).
-- Soporte de tool calling, agentes, razonamiento multi-paso, thinking mode o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional: el repositorio se etiqueta como "conversational" y el quickstart emplea el modo chat de `llama-cli` (`-cnv`).
+- Entrada multimodal: texto, imagen y video, segun la declaracion literal de la model card del modelo base.
+- Razonamiento de contexto largo: ventana de 1M tokens a nivel de modelo; las pruebas del repositorio validan 16K/32K sin bucles de repeticion.
+- Capacidades de codigo y agentes: la model card propone un flujo de trabajo para agentes de programacion ("Give your coding agent this prompt"), y el modelo upstream se distribuye con pipeline de generacion de texto.
+- Decodificacion especulativa via MTP: los sidecars permiten acelerar la inferencia integrandolos en un caso real de uso.
+- Compatibilidad con endpoints: el repositorio esta marcado como `endpoints_compatible`, lo que permite servirlo a traves de una API compatible con OpenAI usando `llama-server`.
+- No se documentan en la informacion disponible capacidades especificas de tool calling, function calling, audio o patrones de pensamiento explicito.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno de larga duracion gracias a su ventana de 1M tokens, evitando truncar el historial y manteniendo coherencia en sesiones extensas.
-- Analisis de documentos extensos: informes tecnicos, contratos o expedientes de cientos de miles de tokens pueden procesarse en una sola pasada sin chunking ni recuperacion externa.
-- Procesamiento de video e imagen en pipelines de inspeccion: la entrada multimodal permite describir o clasificar contenido audiovisual en tareas de moderacion, etiquetado o generacion de resumenes.
-- Servicio de inferencia self-hosted compatible con OpenAI: el despliegue con `llama-server` expone una API compatible con clientes existentes, lo que facilita migrar aplicaciones sin cambiar el codigo cliente.
-- Despliegue en hardware mixto (GPU + RAM): las cuantizaciones IQ3_M y Q3_K_M permiten ejecutar el modelo con offload parcial de expertos en CPU, util en entornos con GPUs de 24-80 GB y 192-256 GB de RAM.
-- Aceleracion de generacion en produccion: los sidecars MTP reducen la latencia de decodificacion hasta 1,25x en CPU y 1,05x en H200, util para servicios interactivos con requisitos de tiempo de respuesta.
-- Evaluacion de calidad de cuantizaciones: las metricas KL y de respuestas (Answers 38-39/40) facilitan elegir el compromiso tamano-calidad segun el presupuesto de memoria del host.
+- Analisis de documentos extensos: con una ventana de 1M tokens y perfil validado a 32K, el modelo puede resumir y consultar repositorios documentales completos en una sola pasada sin fragmentacion ni perdida de referencias cruzadas.
+- Revision de video e imagen con texto asociado: al aceptar texto, imagen y video, sirve para generar descripciones, extraer informacion estructurada de fotogramas o auditar contenido audiovisual combinado con instrucciones textuales.
+- Asistente de programacion sobre repositorios grandes: la ventana de contexto permite cargar varios modulos simultaneamente, y la guia de arranque para agentes de codigo en `llama-server` facilita su integracion como servidor local compatible con API OpenAI.
+- Servicio de chat autoalojado bajo demanda: desplegado como `llama-server` en un nodo con B200/B300 y RAM de 192 GB, atiende conversaciones multi-turno con KV cache de 32K y decodificacion especulativa para reducir la latencia percibida.
+- Ejecucion en infraestructura restringida por presupuesto: las variantes IQ3_M (264 GB) e IQ4_XS (318 GB) permiten servir el modelo en hosts con CPU y 128-256 GB de RAM y una GPU de 24 GB mediante offload parcial de expertos, con un coste de calidad medido y publicado.
+- Procesado por lotes offline de texto y multimedia: con throughput medido en CPU (4,03 tok/s en IQ3_M con MTP apagado) y en H200 (14,35 tok/s en B200-RAM192), resulta adecuado para tareas nocturnas de generacion de informes o etiquetado masivo donde el coste se amortiza frente a APIs externas.
+- Validacion de pipelines antes de migrar a GPU: los informes de KL y los datos `accuracy-by-size.csv` permiten elegir la cuantizacion minima aceptable para cada tolerancia de calidad, evitando desplegar 600 GB cuando 264 GB bastan para el caso de uso.
 
 ## Benchmarks y rendimiento
 
-La publicacion proporciona metricas de fidelidad de cuantizacion (KL frente al modelo original) y de repeticion, no benchmarks academicos (MMLU, HumanEval, GSM8K).
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El repositorio si publica metricas de fidelidad de la cuantizacion frente al modelo original y mediciones de la decodificacion especulativa:
 
-| Cuantizacion | Tamano | Bits/peso | Mean KL | Answers | Repeticiones (16K/32K) |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 | 599,64 GB | 8,51 | 0,08702 | 39/40 | 0 loops |
-| Q5_K_M | 415,23 GB | 5,89 | 0,09418 | 38/40 | 0 loops |
-| Q4_K_M | 345,84 GB | 4,91 | 0,11193 | 39/40 | 0 loops |
-| IQ4_XS | 317,92 GB | 4,51 | 0,11812 | 39/40 | 0 loops |
-| Q3_K_M* | 286,54 GB | 4,06 | 0,16271 | 39/40 | 0 loops |
-| IQ3_M* | 264,06 GB | 3,75 | 0,19750 | 38/40 | 0 loops |
+| Cuantizacion | Tamano | Bits/peso | KL WikiText-2 | KL chat | KL held-out | KL medio | Respuestas coherentes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Q4_K_M | 345,84 GB | 4,91 | 0,052324 | 0,249029 | 0,034438 | 0,11193 | 39/40 |
+| IQ4_XS | 317,92 GB | 4,51 | 0,059013 | 0,256225 | 0,039121 | 0,11812 | 39/40 |
+| Q5_K_M | 415,23 GB | 5,89 | 0,036748 | 0,218555 | 0,027223 | 0,09418 | 38/40 |
+| IQ3_M | 264,06 GB | 3,75 | 0,126236 | 0,391846 | 0,074430 | 0,19750 | 38/40 |
+| Q3_K_M | 286,54 GB | 4,06 | 0,097887 | 0,331764 | 0,058487 | 0,16271 | 39/40 |
+| Q8_0 | 599,64 GB | 8,51 | 0,030200 | 0,208566 | 0,022288 | 0,08702 | 39/40 |
 
-\* Por debajo de 4,5 bits por peso; pensadas para hosts con memoria limitada.
-
-Rendimiento de decodificacion especulativa con sidecars MTP:
-
-| Sidecar | Tamano | IQ3_M en CPU (b13361) | B200-RAM192 en NVIDIA H200 (b13072) |
+| Sidecar MTP | Tamano | CPU IQ3_M (build b13361) | NVIDIA H200 con B200-RAM192 (build b13072) |
 |---|---:|---|---|
-| mtp-Ling-3.2-flash-Q4_K_M.gguf | 6,20 GB | 58,0 % aceptacion, 1,25x (4,03 -> 5,03) | 58,8 % aceptacion, 1,05x (14,35 -> 15,07) |
-| mtp-Ling-3.2-flash-Q8_0.gguf | 10,07 GB | 58,6 % aceptacion, 1,24x (4,03 -> 4,99) | 60,8 % aceptacion, 1,01x (14,35 -> 14,48) |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| mtp-Ling-3.2-flash-Q4_K_M.gguf | 6,20 GB | 58,0% aceptacion, 1,25x (4,03 -> 5,03) | 58,8% aceptacion, 1,05x (14,35 -> 15,07) |
+| mtp-Ling-3.2-flash-Q8_0.gguf | 10,07 GB | 58,6% aceptacion, 1,24x (4,03 -> 4,99) | 60,8% aceptacion, 1,01x (14,35 -> 14,48) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el modelo completo en IQ3_M ocupa 264,06 GB (245,9 GiB); Q4_K_M, 345,84 GB; Q8_0, 599,64 GB. Hay que sumar espacio para KV cache y sidecar MTP.
-- GPU de 24 GB: solo es viable con IQ3_M y offload parcial, acompanado de 256 GB o mas de RAM del host.
-- NVIDIA H100 (80 GB): IQ3_M con 192 GB de RAM y offload parcial.
-- NVIDIA H200 (141 GB): IQ3_M con 192 GB de RAM y offload parcial.
-- B200 (180 GB): configuracion B200-RAM192 con 344,88 GB en total y 192 GB de RAM para contexto de 32K.
-- B300 (288 GB): IQ3_M en una sola GPU.
-- Host con 128 GB de RAM: IQ3_M emparejado con B200 o B300.
-- Host con 192 GB de RAM: IQ3_M emparejado con NVIDIA H200 o superior.
-- Host con 256 GB de RAM: IQ3_M (245,9 GiB), muy justo en CPU.
-- Despliegue: llama.cpp (build b13072+), con `llama-cli` o `llama-server`; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: en CPU con IQ3_M, 4,03 tok/s en decodificacion simple y 5,03 tok/s con MTP; en NVIDIA H200 con B200-RAM192, 14,35 tok/s simple y 15,07 tok/s con MTP.
+- VRAM y RAM necesarias: la cuantizacion minima publicada, IQ3_M, pesa 264,06 GB; la recomendada en calidad, Q4_K_M, 345,84 GB; Q8_0 llega a 599,64 GB. Hay que anadir espacio para la KV cache y el sidecar MTP (6,20 o 10,07 GB).
+- Configuraciones recomendadas por el autor: 24 GB de GPU con 256 GB o mas de RAM (offload parcial); H100 de 80 GB con 192 GB de RAM; 128 GB de RAM con B200 o B300; 192 GB de RAM con H200 o superior; NVIDIA H200 de 141 GB con 192 GB de RAM; B200 de 180 GB con perfil B200-RAM192 (344,88 GB) validado a 32K; B300 de 288 GB con IQ3_M en una sola GPU.
+- GPU de consumo: no se recomienda ninguna RTX para ejecutar el modelo completo. Un equipo con RTX 4090 o similar solo puede actuar como combinacion de GPU de 24 GB mas 256 GB o mas de RAM del sistema, con decodificacion muy limitada por el ancho de banda de la CPU.
+- Opciones de despliegue: `llama-cli` en modo conversacion y `llama-server` para servir la API, ambos sobre llama.cpp build b13072 o superior (b13361 para las pruebas del sidecar MTP). vLLM, Ollama y TGI no aparecen documentados en la informacion disponible.
+- Comandos de referencia: `llama-cli -m Ling-3.2-flash-Q4_K_M-00001-of-00008.gguf -ngl 99 -ot 'exps=CPU' -c 4096 -cnv` para decodificacion plana, y `llama-server` con `-md mtp-Ling-3.2-flash-Q4_K_M.gguf --spec-type draft-mtp` para decodificacion especulativa.
+- Latencia y throughput medidos: 4,03 tok/s en CPU con IQ3_M y MTP apagado (5,03 tok/s con MTP activado); 14,35 tok/s en un nodo NVIDIA H200 con perfil B200-RAM192 y MTP apagado (15,07 tok/s con MTP activado). Hay que mantener todos los shards juntos y prever la memoria para la KV cache y el sidecar.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada; la ficha solo incluye el modelo base inclusionAI/Ling-3.2-flash como referencia directa.
+No se dispone de datos de modelos comparables en la informacion proporcionada: no hay benchmarks de tareas, no se conocen parametros activos ni arquitectura exacta del modelo, y no se han aportado descripciones de alternativas de inclusionAI u otros laboratorios de la misma categoria. Los unicos terminos de comparacion son las propias cuantizaciones del repositorio entre si:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Ling-3.2-flash-GGUF | 563,9 B (total) | 1M tokens | MIT | GGUF | Hugging Face, 24.457 descargas, 3 likes |
-| inclusionAI/Ling-3.2-flash | no disponible | 1M tokens | MIT | no disponible | Hugging Face (modelo base) |
+| Criterio | IQ3_M | Q4_K_M | Q8_0 |
+|---|---:|---:|---:|
+| Tamano | 264,06 GB | 345,84 GB | 599,64 GB |
+| KL medio | 0,19750 | 0,11193 | 0,08702 |
+| Respuestas coherentes | 38/40 | 39/40 | 39/40 |
+| Perfil de hardware | 24 GB GPU + 256 GB RAM, H100 + 192 GB | B200 + 192 GB RAM | No documentado |
+| Uso recomendado | Hosts limitados en memoria | Equilibrio calidad/tamano | Maxima fidelidad |
 
 ## Limitaciones y advertencias
 
-- El modelo base es de 564 B de parametros; incluso la cuantizacion mas agresiva (IQ3_M) ocupa 264 GB, lo que descarta su ejecucion en GPUs de consumo sin offload masivo a RAM.
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ3_M y Q3_K_M) muestran un aumento claro de la divergencia KL (0,19750 y 0,16271 frente a 0,08702 en Q8_0) y pueden degradar la calidad en tareas exigentes.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni idiomas soportados; la model card no detalla la composicion del dataset de entrenamiento.
-- La ventana de 1M tokens requiere memoria adicional para KV cache no cuantificada en las tablas de tamano; los tamanos indicados no la incluyen.
-- Es imprescindible mantener todos los shards del GGUF juntos; la falta de un shard invalida la carga.
-- La decodificacion especulativa con MTP solo esta disponible en builds de llama.cpp b13072+ (y b13361 para las pruebas en CPU); versiones anteriores no soportan `--spec-type draft-mtp`.
-- El soporte multimodal (imagen y video) proviene del modelo base; la publicacion GGUF no detalla si las capacidades de vision estan operativas en llama.cpp.
-- La licencia MIT permite uso comercial sin restricciones, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo en produccion.
+- Riesgo de alucinacion: como en cualquier modelo de generacion de texto de este tamano, no se documenta mitigacion especifica en la informacion disponible; la ausencia de benchmarks de tareas impide estimar la tasa de error factual.
+- Sesgos conocidos: no disponibles. La model card no incluye evaluaciones de sesgo, toxicidad ni seguridad.
+- Idioma: no se declara la lista de idiomas soportados. Aunque el modelo acepta entradas en varios idiomas, la calidad por idioma no esta cuantificada en la documentacion.
+- Contexto: la ventana declarada de 1M tokens es una capacidad del modelo base, pero las pruebas publicadas en este repositorio solo validan 16K/32K sin bucles de repeticion y el perfil B200-RAM192 esta confirmado a 32K. Usar 1M en produccion exigiria una KV cache muy superior a la considerada en las guias de hardware.
+- Infraestructura: los tamanos son de decenas o cientos de gigabytes; en la mayoria de configuraciones el modelo no cabe en GPU dedicada y depende de RAM del host, con un factor de penalizacion importante en las cuantizaciones por debajo de 4,5 bits/peso (IQ3_M, Q3_K_M), que el autor etiqueta explicitamente como destinadas a hosts limitados en memoria.
+- Licencia: MIT, sin restricciones de uso comercial segun la informacion disponible, pero el repositorio remite a los ficheros LICENSE y NOTICE, que pueden contener atribuciones o condiciones adicionales no incluidas en esta ficha.
+- Compatibilidad: la model card exige llama.cpp b13072 o superior (b13361 para el flujo de sidecars MTP); versiones anteriores no estan soportadas.
+- Integridad: los quants son multishard (hasta 8 ficheros en Q4_K_M) y hay que mantenerlos juntos; mezclar shards de cuantizaciones distintas producira errores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/accuracy-by-size.csv
-- MANIFEST: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/MANIFEST
-- B200-RAM192-FIT.json: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/B200-RAM192-FIT.json
-- COMMAND-B200-RAM192.txt: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/COMMAND-B200-RAM192.txt
-- LICENSE: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/NOTICE
+- BENCHMARKS.md (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/accuracy-by-size.csv
+- LICENSE (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/LICENSE
+- NOTICE (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/NOTICE
+- Informe de repeticiones Q4_K_M (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/REPCHECK-Q4_K_M.tsv
+- Perfil B200-RAM192 (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/B200-RAM192-FIT.json
+- Comando de referencia B200-RAM192 (relativo al repo): https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF/blob/main/COMMAND-B200-RAM192.txt

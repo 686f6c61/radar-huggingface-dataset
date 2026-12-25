@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Onrulin/Jezdec-Small-GGUF",
+  "slug": "onrulin-jezdec-small-gguf",
+  "author": "Onrulin",
+  "url": "https://huggingface.co/Onrulin/Jezdec-Small-GGUF",
+  "created_at": "2026-12-25T11:39:40.000Z",
+  "updated_at": "2026-12-25T12:18:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "cs",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "cs",
+    "en",
+    "base_model:Onrulin/Jezdec-small",
+    "base_model:quantized:Onrulin/Jezdec-small",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 89884800,
+  "parameters_human": "89.9M",
+  "storage_bytes": 408875776,
+  "storage_human": "409 MB",
+  "context_length": 8192,
+  "base_model": "Onrulin/Jezdec-small",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

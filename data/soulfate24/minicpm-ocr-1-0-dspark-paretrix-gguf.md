@@ -2,57 +2,61 @@
 
 ## Resumen
 
-MiniCPM-OCR-1.0-DSpark-Paretrix-GGUF es una distribución cuantizada en formato GGUF del modelo multimodal MiniCPM-OCR-1.0 de OpenBMB, publicada por el usuario Soulfate24 bajo el paraguas de su suite de cuantización Paretrix. El modelo base es un vision-language model especializado en transcripción de documentos: reconocimiento óptico de caracteres, parsing de tablas y reconocimiento de fórmulas matemáticas a partir de imágenes. Con 752 millones de parámetros totales, está diseñado para ejecutarse en hardware modesto, y esta versión concreta ofrece una escalera de cuantizaciones híbridas optimizadas empíricamente, además de un módulo de decodificación especulativa (DSpark) para acelerar la transcripción.
+MiniCPM-OCR-1.0-DSpark-Paretrix-GGUF es una cuantizacion en formato GGUF del modelo de vision-lenguaje openbmb/MiniCPM-OCR-1.0, orientada al reconocimiento optico de caracteres, el analisis de documentos y la transcripcion de paginas. El repositorio lo mantiene el usuario Soulfate24 dentro de su suite Paretrix, un conjunto de herramientas de cuantizacion empíricas y basadas en activaciones para modelos GGUF, que en este caso se aplica tanto al modelo objetivo como al modulo de decodificacion especulativa DSpark.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo, sino un artefacto de cuantización que empaqueta el modelo base con una metodología propia (Paretrix) que planifica cada nivel de compresión midiendo el impacto real sobre los logits BF16. El resultado es un conjunto de cuantizaciones que, según la model card, dominan estrictamente a las cuantizaciones estándar de llama.cpp en la frontera de Pareto tamaño-calidad, con opciones desde 774 MiB (Q8_0) hasta 323 MiB (Femto-21pc).
+El modelo resuelve dos tareas concretas sobre imagenes de documentos: reconocimiento de texto, tablas y formulas, y transcripcion de paginas completas. Se distribuye en varios niveles ("rungs") de compromiso entre tamano y fidelidad, desde Q8_0 (774 MiB) hasta Femto-21pc (323 MiB), de modo que el desarrollador elige el punto de la curva precision-tamano que le conviene segun su presupuesto de memoria y su tolerancia a degradacion.
 
-El modelo soporta únicamente inglés y chino, se distribuye bajo licencia Apache 2.0 y está pensado para integrarse en pipelines de digitalización documental mediante llama.cpp, con soporte de decodificación especulativa para la tarea de transcripción de páginas.
+Es relevante ahora porque combina una arquitectura multimodal pequena (752.167.744 parametros en los pesos completos segun los metadatos del Hub) con cuantizaciones que caben holgadamente en GPUs de consumo, junto a un borrador de decodificacion especulativa de 109 MiB que acelera la transcripcion hasta un factor x1.12 en KV q8_0 sobre una RTX 4060 de 8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (MiniCPM-OCR-1.0); detalles de capas y atención no disponibles |
-| Parametros totales | 752.167.744 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible en la model card; las pruebas de la suite se hicieron con prefijo de 16.000 tokens (`-c 16384`) |
-| Tipos de cuantizacion | Q8_0, Fidelity-48pc, Precision-42pc, Q6_K-imx, Q5_K_M-imx, Quality-36pc, Compact-33pc, IQ4_XS-imx, Mini-30pc, IQ3_M-imx, Nano-27pc, Pico-24pc, Femto-21pc; draft DSpark en Paretrix-Balanced |
+| Arquitectura | Vision-lenguaje multimodal (imagen a texto); libreria minicpm-ocr; arquitectura interna (transformer, MoE, hibrida) no detallada en la informacion disponible |
+| Parametros totales | 752.167.744 (metadatos del Hub, pesos completos) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible de forma explicita para el modelo base; las pruebas del borrador usan prefijo de 16.000 tokens y ventana `-c 16384`, y el borrador "lite32K" hace su readout sobre 32.768 tokens |
+| Tipos de cuantizacion | GGUF-Q8_0 (stock), Fidelity-48pc, Precision-42pc, Q6_K-imx (stock), Q5_K_M-imx (stock), Quality-36pc, Compact-33pc, IQ4_XS-imx (stock), Mini-30pc, IQ3_M-imx (stock), Nano-27pc, Pico-24pc, Femto-21pc; borrador en Paretrix-Balanced y BF16 |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp); el borrador BF16 se incluye como `dspark-lite32K-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-OCR-1.0 es un vision-language model de OpenBMB orientado a parsing documental, con pipeline image-text-to-text. La información disponible no detalla el número de capas, la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO. Lo que sí se documenta es que OpenBMB entrenó un módulo draft específico (MiniCPM-OCR-1.0-DSpark) para la tarea de transcripción de páginas, que se usa como decodificador especulativo.
+El modelo base es un sistema vision-lenguaje de openbmb para image-text-to-text con ~752 M de parametros en los pesos completos, especializado en OCR, analisis de documentos, reconocimiento de tablas y reconocimiento de formulas. La model card no describe la arquitectura interna (tipo de encoder visual, numero de capas, atencion, composicion del dataset). Los modelos base declarados son openbmb/MiniCPM-OCR-1.0 y openbmb/MiniCPM-OCR-1.0-DSpark, y la relacion es "quantized".
 
-La innovación técnica de esta publicación no está en el modelo sino en el proceso de cuantización. Paretrix es una suite de cuantización activation-aware que, partiendo de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure), mueve cada clase de tensor individualmente a cada tipo de cuantización y mide el efecto contra los logits BF16. Con esas mediciones, un problema de mochila exacto planifica cada nivel de la escalera, y un duelo en el régimen de veredicto (contexto 4096, según los badges de la suite) decide si el plan sustituye al campeón. La model card reporta 27 dominaciones estrictas en la frontera de Pareto. El módulo DSpark se cuantiza también con Paretrix-Balanced.
+El valor tecnico diferencial esta en el proceso de cuantizacion. Paretrix es un planificador de cuantizacion empirical y activation-aware: alrededor de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx, Q4_K-pure), cada clase tensorial se mueve de forma aislada a cada tipo y se mide contra los logits de referencia BF16; despues un problema exacto de mochila ("knapsack") planifica cada nivel de la escalera a partir de esas mediciones, y un "duelo" en el regimen de veredicto (ctx 4096x3, build 12420) decide si el plan sustituye al campeon. La metrica de control es KLD, complementada con variacion de PPL, RMS de la diferencia de probabilidad y top-p.
+
+El modulo DSpark es un borrador de decodificacion especulativa entrenado originalmente por openbmb para la tarea de transcripcion de paginas. Paretrix incluye ademas `dspark-lite32K`, un borrador "Lite" de 109 MiB podado y reentrenado por Soulfate24 con el script `16_dspark-generator.py` a partir del oficial, usando las respuestas del propio modelo a prompts de texto y un readout sobre los 32.768 tokens que escribe con mas frecuencia, con deslizamiento de ventana de 512 entradas por capa.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos.
-- Parsing de documentos estructurados: extracción de texto con orden de lectura.
-- Reconocimiento de tablas: transcripción de estructuras tabulares.
-- Reconocimiento de fórmulas matemáticas en imágenes.
-- Procesamiento multimodal image-text-to-text (entrada de imagen, salida de texto).
-- Decodificación especulativa mediante el draft DSpark, limitada a peticiones de transcripción de páginas.
-- Soporte multilingüe limitado a inglés y chino.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento extendido en la información disponible.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos.
+- Analisis y reconstruccion de estructura de documentos (parsing).
+- Reconocimiento de tablas.
+- Reconocimiento de formulas matematicas.
+- Transcripcion de paginas completas, tarea para la que openbmb entreno el borrador DSpark.
+- Entrada multimodal imagen más texto y salida de texto (pipeline image-text-to-text).
+- Uso conversacional (tag `conversational`, plantilla de chat aplicada en las pruebas).
+- Decodificacion especulativa con borrador (`--spec-type draft-dspark` en llama-server).
+- Capacidad de razonamiento, codigo, agentes o tool calling: no disponible en la informacion.
+- Capacidad de audio o de thinking mode: no disponible en la informacion.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos administrativos: el modelo transcribe páginas escaneadas en inglés o chino, y con la cuantización Quality-36pc (528 MiB) cabe en servidores pequeños o incluso en equipos de sobremesa, lo que permite procesar lotes grandes sin GPU dedicada.
-- Extracción de tablas de informes financieros: la capacidad de table-recognition permite convertir tablas impresas o escaneadas en texto estructurado para su posterior parsing en pipelines de datos.
-- Conversión de artículos científicos a texto plano: el reconocimiento de fórmulas facilita recuperar expresiones matemáticas de PDF renderizados como imagen, útil para bases de conocimiento técnico.
-- Aceleración de pipelines de OCR con decodificación especulativa: usando el draft DSpark junto con el target Quality-36pc se obtienen 104,5 t/s con KV q8_0 (×0,52 frente al target solo), lo que reduce el coste por página en cargas de transcripción puras.
-- Despliegue en dispositivos de borde: las variantes Pico-24pc (364 MiB) y Femto-21pc (323 MiB) permiten ejecutar OCR en entornos con memoria muy limitada, aceptando la pérdida de fidelidad documentada (ΔPPL de +2,05 y +3,88 respectivamente).
-- Preprocesado para sistemas RAG: transcribir documentos escaneados a texto antes de indexarlos en un motor de búsqueda vectorial, usando la variante Compact-33pc (487 MiB) como compromiso entre tamaño y calidad.
-- Automatización de facturación y recibos: extracción de campos de documentos comerciales en inglés o chino con un modelo de menos de 1 GB, integrable en flujos de contabilidad.
+- Digitalizacion de archivo administrativo: extraccion de texto de expedientes escaneados en un pipeline por lotes con llama-server y el prompt de transcripcion. La cuantizacion Compact-33pc (487 MiB) o Mini-30pc (446 MiB) permite procesos afinados en una GPU de 8 GB con latencia baja y espacio para procesar miles de paginas.
+- Facturas y albaranes: reconocimiento de tablas y formulas para extraer lineas, importes e impuestos por bloques, validando despues la consistencia aritmetica. El tag `table-recognition` cubre esta tarea y el modelo se comporta bien con paginas densas.
+- Extraccion de notacion matematica: conversion de formulas impresas de articulos o apuntes a texto plano o LaTeX para su posterior alimentacion a motores de algebra. Conceptualizado como OCR con salida de texto, el tag `formula-recognition` indica que el modelo esta ajustado para esta tarea.
+- Aceleracion de servidores de OCR en produccion: con `Quality-36pc` (528 MiB) y el borrador `dspark-lite32K` de 109 MiB se miden 248,6 t/s (x1.12 sobre el objetivo solo) a KV q8_0 sobre una RTX 4060 de 8 GB, con `--spec-draft-n-max 4`, para de-servir peticiones de transcripcion a bastante mayor cadencia.
+- Ejecucion en portatil o estacion sin GPU dedicada: los niveles Mini (446 MiB) a Pico (364 MiB) y Femto (323 MiB) dejan el modelo en un tamano equivalente a un modelo de chat pequeno, lo que facilita usarlo en CPU con llama.cpp para digitalizar lotes de fotos y documentos en un entorno de escritorio. A cambio de un coste de calidad mayor (KLD de 0,05 a 0,31).
+- Verificacion de OCR competitivo en un unico modelo: Quality-36pc (KLD 0,0178, top-p 92,5 por ciento) o Compact-33pc (KLD 0,0305, top-p 90,6 por ciento) se sientan en el limite de 0,045 KLD, lo que recomienda esos niveles como punto de partida para nuevas integraciones.
+- Evaluacion de cuantizaciones para investigadores: el repositorio permite reproducir la curva PPL/KLD por tamano (de Q8_0 con KLD 0,0014 a Femto-21pc con 0,3136) y comparar el comportamiento de distintos tipos de cuantizacion en un mismo modelo multimodal.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, etc.) sino métricas de fidelidad de cuantización frente a los logits BF16, medidas en el régimen de veredicto (contexto 4096). Se reproducen a continuación:
+Los datos publicados son de calidad de cuantizacion sobre BF16 de referencia y de velocidad del borrador especulativo, no de tareas estandar de OCR:
 
-| Modelo | MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
+| Modelo | MiB | PPL | Delta PPL | KLD | RMS Delta p | top-p |
 |---|---:|---:|---:|---:|---:|---:|
 | Q8_0 (stock) | 774 | 15,3214 | +0,0821 | 0,0014 | 0,98% | 98,0% |
 | Fidelity-48pc | 704 | 15,3345 | +0,0952 | 0,0027 | 1,36% | 97,4% |
@@ -68,45 +72,63 @@ La model card no publica benchmarks de tareas (MMLU, HumanEval, etc.) sino métr
 | Pico-24pc | 364 | 17,2935 | +2,0541 | 0,1777 | 11,04% | 78,2% |
 | Femto-21pc | 323 | 19,1170 | +3,8777 | 0,3136 | 14,60% | 70,6% |
 
-Rendimiento del draft DSpark contra Quality-36pc (RTX 4060 8 GB, build 13024, prefijo de 16.000 tokens, `--spec-draft-n-max 5`, media de dos barridos):
+Rules de recomendacion declaradas: nivel con estrella (recomendado) es, entre los que quedan por debajo de 0,045 KLD, el cuyo top-p queda mas cerca de 91,5 por ciento. Quality-36pc es el nivel marcado como recomendado e indicado con estrella en la model card.
 
-| Target | Draft | Módulo | KV q8_0 | KV q5_1 |
+Rendimiento de decodificacion especulativa medido sobre Quality-36pc, RTX 4060 de 8 GB, prefijo de 16.000 tokens (`-c 16384`), plantilla de chat en todas las pruebas:
+
+| Objetivo (nivel recomendado) | Borrador | Modulo | KV q8_0 | KV q5_1 |
 |---|---|---:|---:|---:|
-| Quality-36pc | DSpark oficial (transcripción) | 206 MiB | 104,5 t/s · ×0,52 | 105,4 t/s · ×0,67 |
+| MiniCPM-OCR-1.0 Quality-36pc | borrador oficial, entrenado para transcripcion de paginas | 206 MiB | 149,8 t/s, x0,70 | 131,1 t/s, x0,78 |
+| MiniCPM-OCR-1.0 Quality-36pc | `dspark-lite32K`, oficial podado y reentrenado | 109 MiB | 237,4 t/s, x1,07 | 210,2 t/s, x1,23 |
+
+Notas de esas mediciones: `--spec-draft-n-max 5` para el borrador oficial y `--spec-draft-n-max 4` para el Lite, que rinde mejor en ese punto (248,6 t/s, x1,12 en KV q8_0; 218,7 t/s, x1,28 en KV q5_1). El borrador oficial acepta el 7,7 por ciento de los tokens redactados en las pruebas de chat y ralentiza al modelo, por lo que solo se recomienda con peticiones de transcripcion. Una barrido por celda, comparando cada velocidad contra el objetivo solo al mismo tipo de KV, sobre el build 13415 (b13415 con los PR #31802 y #34380). No se han publicado resultados frente a modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~323 MiB (Femto-21pc) hasta ~774 MiB (Q8_0) solo para los pesos; hay que sumar la caché KV y el buffer de visión.
-- El módulo draft DSpark añade 206 MiB.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 4060 8 GB es la referencia usada por el autor; también en GPUs de 4 GB o menos con las variantes pequeñas.
-- Despliegue mediante llama.cpp (build 13024 o superior, con el PR #31372 para el draft DSpark); la model card muestra el comando `llama-server` con `--spec-type draft-dspark`.
-- Throughput medido: 104,5 t/s con KV q8_0 y 105,4 t/s con KV q5_1 usando el draft sobre Quality-36pc, con aceleraciones de ×0,52 y ×0,67 respectivamente frente al target solo.
-- No se documentan requisitos para vLLM, TGI u Ollama.
+- VRAM estimada para inferencia: desde los ~323 MiB del nivel Femto-21pc hasta los ~774 MiB del Q8_0 solo para pesos, mas la cache KV. Segun el borrador y la configuracion medida con 16.000 tokens de prefijo, la cache KV en q8_0 o q5_1 suma centenas de MiB, por lo que los niveles recomendados (Quality-36pc, Compact-33pc) caben sin problema en una GPU de 4-8 GB.
+- GPU recomendadas: las pruebas oficiales se realizaron en una RTX 4060 de 8 GB, con 237,4-248,6 t/s. Los niveles Fidelity-48pc y Q8_0 se usarian en GPUs mas grandes, mientras que un modelo de 774 MiB tambien cabe en una RTX 4050 de 6 GB o incluso 4 GB de VRAM dejando poco margen para el KV largo.
+- Cabe en GPU de consumidor: si, con claridad. Un modelo de ~0,5-0,8 GiB de pesos es compatible incluso con las inferiores de la generacion actual.
+- Opciones de despliegue: llama.cpp y llama-server (build 13415 probado; los PR #31802 y #34380 se emplean para la decodificacion especulativa DSpark). Otros motores no se mencionan en la informacion disponible.
+- Latencia y throughput: en las condiciones de la model card, speedups de x1,07 y x1,12 en KV q8_0 y x1,23 y x1,28 en KV q5_1 con el borrador Lite; throughputs absolutos de 237,4-248,6 t/s (q8_0) y 210,2-218,7 t/s (q5_1) sobre una RTX 4060. No se publican latencias para CPU ni para otros backends.
+
+Comando de referencia:
+
+```
+llama-server -m model-Paretrix-Quality-36pc.gguf -md dspark-lite32K-Paretrix-Balanced.gguf --spec-type draft-dspark --spec-draft-n-max 4
+llama-server -m model-Paretrix-Quality-36pc.gguf -md dspark-Paretrix-Balanced.gguf --spec-type draft-dspark --spec-draft-n-max 5
+```
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye comparaciones con otros modelos de OCR o VLM; la model card solo compara las cuantizaciones Paretrix con las cuantizaciones estándar de llama.cpp del mismo modelo. Comparativa con alternativas externas: no disponible.
+| Modelo | Parametros | Contexto | Calidad/rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM-OCR-1.0-DSpark-Paretrix-GGUF (Q8_0 / Quality-36pc) | 752.167.744 (completos) | no disponible | KLD 0,0014 (Q8_0); 0,0178 (Quality-36pc); 248,6 t/s aprox. con borrador Lite | apache-2.0 | Hugging Face, 6517 descargas |
+| MiniCPM-OCR-1.0-DSpark-Paretrix-GGUF (Compact-33pc) | 752.167.744 (completos) | no disponible | KLD 0,0305; 487 MiB de pesos | apache-2.0 | mismo repositorio |
+| openbmb/MiniCPM-OCR-1.0-DSpark | no disponible | no disponible | borrador oficial: 7,7 por ciento de aceptacion en pruebas de chat, x0,70 en q8_0 | no disponible | Hugging Face |
+| openbmb/MiniCPM-OCR-1.0 (modelo base en BF16) | 752.167.744 (completos) | no disponible | referencia de las mediciones de KLD; tamano y calidad sin cuantizar | apache-2.0 segun el repositorio quantizado | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| MiniCPM-OCR-1.0-DSpark-Paretrix (este) | 752 M | no disponible | Apache 2.0 | GGUF |
-| MiniCPM-OCR-1.0 (base) | 752 M | no disponible | Apache 2.0 | safetensors |
-| Alternativas de OCR/VLM | no disponible | no disponible | no disponible | no disponible |
+Otros modelos de OCR de tamano comparable no se describen en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El draft DSpark solo acelera peticiones de transcripción de páginas; en las pruebas de chat de la tabla acepta únicamente el 8,5% de los tokens propuestos y ralentiza el modelo. No debe usarse fuera de tareas de transcripción.
-- Las cuantizaciones por debajo de Nano-27pc (Pico-24pc y Femto-21pc) presentan degradaciones notables: ΔPPL de +2,05 y +3,88 y KLD de 0,1777 y 0,3136, respectivamente, lo que puede afectar a la fidelidad de la transcripción.
-- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
-- No se publican datos sobre sesgos, tasas de alucinación ni robustez ante documentos degradados.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de OpenBMB.
-- El modelo es una cuantización de terceros (Soulfate24), no una publicación oficial de OpenBMB; la calidad depende de la metodología Paretrix y del build de llama.cpp empleado.
-- El contexto máximo no está documentado en la model card; las mediciones usan 16.000 tokens, por lo que no debe asumirse una ventana mayor.
+- Sesgos conocidos no documentados en la model card; la cuantizacion puede ampliar diferencias respecto a BF16, especialmente en los niveles con KLD alto (Pico-24pc 0,1777, Femto-21pc 0,3136).
+- Riesgo de alucinacion: el modelo produce texto generado; los niveles bajos degradan la fidelidad (PPL de 19,1170 frente a 15,32 del Q8_0 base), lo que puede manifestarse como caracteres, cifras o filas de tabla incorrectas. Se recomienda extraer con al menos un nivel <=0,045 KLD.
+- El borrador DSpark oficial solo conviene con peticiones de transcripcion de paginas: en pruebas de chat acepta el 7,7 por ciento de los tokens y ralentiza al modelo (x0,70). Si el trafico es conversacional, use el borrador `dspark-lite32K` o prescinda de el.
+- La model card advierte de que el borrador oficial se entreno para una unica tarea (transcripcion de paginas). No se documenta su comportamiento en otros tipos de prompt.
+- Limite de idioma: los idiomas declarados son en y zh; no se garantiza calidad en castellano ni en otros idiomas. Occidente de Europa, en concreto, no aparece como idioma soportado.
+- Longitud de contexto: no se declara un valor para el modelo; el experimento usa 16.000 tokens de prefijo y el readout del borrador Lite cubre 32.768 tokens. Los documentos mas largos requieren verificar experimentalmente.
+- Licencia apache-2.0: permite uso comercial, modificacion y redistribucion con atribucion. Debe conservarse el aviso de licencia y los avisos de copyright de openbmb y del autor de la cuantizacion.
+- Al ser una cuantizacion de terceros (Soulfate24) y no el original de openbmb, la correccion de errores no se garantiza por parte del autor original; referirse al repositorio base.
+- Los niveles con estrelas y el ranking de recomendacion dependen de la regla propia de Paretrix (top-p cerca de 91,5 por ciento entre los niveles bajo 0,045 KLD); no sustituyen una evaluacion sobre el corpus propio.
+- El repositorio ocupa 9,6 GB en total y contiene todos los niveles, por lo que descargar el repo completo no es igual a descargar un solo fichero.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Soulfate24/MiniCPM-OCR-1.0-DSpark-Paretrix-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Draft DSpark: https://huggingface.co/openbmb/MiniCPM-OCR-1.0-DSpark
+- Borrador oficial: https://huggingface.co/openbmb/MiniCPM-OCR-1.0-DSpark
 - Suite Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- Seccion de la regla de niveles: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#-the-mod-3-ladder
+- Benchmarks de la suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#-benchmarks
+- Dominaciones Pareto: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#summary--strict-pareto-dominations
 - llama.cpp: https://github.com/ggml-org/llama.cpp

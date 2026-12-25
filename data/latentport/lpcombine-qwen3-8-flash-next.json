@@ -5,7 +5,7 @@
   "author": "latentport",
   "url": "https://huggingface.co/latentport/LPCombine-Qwen3.8-Flash-Next",
   "created_at": "2026-11-18T08:58:03.000Z",
-  "updated_at": "2026-12-19T09:23:53.000Z",
+  "updated_at": "2026-12-24T11:26:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 90,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 1640960,
   "parameters_human": "1.6M",

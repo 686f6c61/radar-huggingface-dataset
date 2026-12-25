@@ -2,51 +2,47 @@
 
 ## Resumen
 
-Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF es una cuantizacion GGUF, generada con el metodo imatrix de mradermacher, del modelo comunitario applesauce33/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1. Se trata de un modelo de 27.320.697.856 parametros (unos 27,3 mil millones) orientado a roleplay, escritura creativa y conversacion sin censura, construido a partir de la familia Qwen3 y afinado mediante LoRA fusionada sobre una base etiquetada como "heretic" (es decir, con las capas de rechazo reducidas o eliminadas).
+`Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF` es una distribucion de pesos cuantizados en formato GGUF de la familia Qwen3 generada por mradermacher a partir del modelo base `applesauce33/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1`, un derivado de Qwen3.8 con fusión de LoRA, orientado a escritura creativa, roleplay y contenido NSFW sin restricciones, con tags que identifican variantes heretic (ablación de rechazos) e i1 (cuantizaciones con imatrix). El modelo cuenta con 27.320.697.856 parametros en precision completa (bfloat16), lo que lo situa en la gama de 27B, y se distribuye con licencia Apache 2.0.
 
-El modelo original declara bfloat16 como formato de pesos y una licencia Apache 2.0, y esta pensado para su uso en front-ends conversacionales tipo SillyTavern. La version que nos ocupa es la variante cuantizada i1 (imatrix), que ofrece desde ficheros de 8,3 GB (i1-IQ1_S) hasta las cuantizaciones de mayor calidad, lo que permite ejecutar un modelo de este tamano en hardware de consumo ajustando la precision.
-
-La relevancia de esta ficha es doble: por un lado, documenta un caso tipico de modelo comunitario derivado y sin benchmarks publicados; por otro, advierte de que el contenido esta marcado como no apto para todas las audiencias (nsfw, vore) y de que las capacidades tecnicas declaradas (tool calling, contexto, idiomas) no estan verificadas en la informacion disponible.
+Su relevancia radica en que permite ejecutar localmente un modelo de 27B en hardware de consumo gracias a cuantizaciones muy agresivas (desde IQ1_S de 8,3 GB hasta Q5_K_M de 19,9 GB) calibradas mediante una imatrix generada especificamente. El repositorio ocupa 316,2 GB en el Hub por el elevado numero de variantes publicadas. La model card no detalla arquitectura interna, datos de entrenamiento, longitud de contexto ni resultados de benchmarks, por lo que esta ficha recoge solo los datos verificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3; variante no confirmada en la informacion disponible) |
-| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Arquitectura | no disponible (pertenece a la familia Qwen3.5/Qwen3.8; detalles tecnicos no publicados en la model card) |
+| Parametros totales | 27.320.697.856 (27,3B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_M, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_K_S, i1-Q4_0, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S y superiores (lista truncada en la informacion) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (version cuantizada); el modelo base en bfloat16 |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_M, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_0, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M; disponibles tambien variantes estaticas en el repo hermano `-GGUF` |
+| Idiomas soportados | ingles (en); idiomas adicionales no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion de tipo i1 con imatrix, derivada de pesos bfloat16/transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia Qwen3 y de su naturaleza transformer. Los tags indican que se trata de una LoRA fusionada (lora-merged) sobre una base afinada para roleplay y escritura creativa, con el calificativo "heretic", que en la practica suele implicar un proceso de ablacion o ajuste fino destinado a reducir las respuestas de rechazo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+La model card es minimalista: identifica el modelo base (`applesauce33/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1`), los tags `lora-merged`, `heretic`, `qwen3_5` y `qwen3_8`, y confirma que los pesos provienen de un modelo de transformers originalmente en bfloat16. Los comentarios internos de la plantilla de mradermacher indican `convert_type: hf` y `output_tensor_quantised: 1`, lo que confirma que la cuantizacion se hizo a partir de pesos Hugging Face con una imatrix calibrada (`Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1.imatrix.gguf`, 0,1 GB).
 
-La innovacion tecnica destacable de esta publicacion concreta es el uso de cuantizacion imatrix (i1), que emplea una matriz de importancia para ponderar la cuantizacion de los tensores y mejorar la calidad respecto a las cuantizaciones estaticas del mismo tamano. El autor proporciona ademas el fichero imatrix (0,1 GB) para que terceros puedan generar sus propias cuantizaciones. La model card menciona que el modelo es de vision y que los ficheros mmproj, si existen, se alojan en el repositorio estatico; no se confirma en la informacion disponible que dichos ficheros esten presentes.
+No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni detalles arquitectonicos internos. El tag `lora-merged` indica que al menos parte del comportamiento se consiguio fusionando uno o varios LoRA sobre el modelo Qwen3 original, y `heretic` sugiere una variante orientada a eliminar o reducir rechazos en generacion creativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional y escritura creativa, con enfasis declarado en roleplay.
-- Generacion de texto sin censura (uncensored, heretic): el modelo esta disenado para reducir rechazos en contenido sensible.
-- Soporte de conversaciones multi-turno orientadas a personajes y narrativa (uso previsto en SillyTavern).
-- Capacidad de vision potencialmente disponible segun la model card, supeditada a la existencia de ficheros mmproj en el repositorio estatico; no confirmada.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: solo se declara ingles (en).
-- Modo thinking: no disponible en la informacion (no se mencionan etiquetas think).
+- Generacion de texto conversacional, con enfasis en roleplay y escritura creativa.
+- Contenido NSFW y tematicas adultas sin restricciones de rechazo (tag `uncensored`).
+- Especializacion en tematicas de vore, segun el nombre y el tag correspondiente.
+- Compatible con SillyTavern (tag `sillytavern`), entorno habitual para roleplay con modelos locales.
+- Condiciones de conversacion multi-turno con plantillas compatibles con transformers y con motores GGUF.
+- Funcionamiento offline en local mediante llama.cpp o derivados.
+- No se documentan capacidades de tool calling, codigo, matematicas, vision, audio ni agentes.
 
 ## Casos de uso
 
-- Roleplay conversacional en SillyTavern: el modelo esta afinado especificamente para mantener personajes coherentes en conversaciones largas; su naturaleza "heretic" evita interrupciones por rechazo en tramas adultas, lo que lo hace adecuado para narrativa interactiva sin restricciones.
-- Escritura creativa de ficcion adulta: la combinacion de ajuste para creative-writing y ausencia de censura permite generar relatos y dialogos en generos que los modelos alineados suelen rechazar, con control de estilo mediante prompting.
-- Prototipado de chatbots de personaje: gracias a las cuantizaciones ligeras (i1-IQ1_S de 8,3 GB), se puede desplegar un prototipo funcional en una GPU de consumo para iterar sobre prompts y personalidad antes de pasar a un modelo mayor.
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio de un modelo "heretic" para analizar como la ablacion de rechazos afecta a la utilidad y al riesgo, comparandolo con la base Qwen3 original.
-- Generacion de dialogos para videojuegos narrativos: la ventana de contexto (no confirmada) y el ajuste conversacional permiten generar arboles de dialogo ramificados con consistencia de personaje, siempre que el contenido adulto sea aceptable en el producto.
-- Experimentacion con cuantizacion imatrix: el fichero imatrix publicado permite a investigadores generar sus propias cuantizaciones y medir la perdida de calidad frente a las estaticas, un caso de uso metodologico.
-- Despliegue local en hardware modesto: las variantes Q4_K_S (16,0 GB) y Q4_K_M (17,3 GB) permiten ejecutar el modelo en GPUs de 24 GB o en configuraciones con offload a CPU, util para entornos sin acceso a la nube.
+- Roleplay con personajes en local: el modelo esta afinado para conversacion multi-turno y `sillytavern`, por lo que puede cargarse en una RTX 4090 o similar con cuantizacion Q4_K_M (~17 GB) y mantener personajes con alto nivel de sumersion.
+- Escritura creativa de ficcion adulta: el tag `uncensored` y la fusion heretic evitan los rechazos tipicos de modelos alineados, lo que facilita generar narrativa con tematicas adultas sin filtros automaticos.
+- Servidor de personajes para comunidades privadas: la licencia Apache 2.0 permite desplegar el modelo en un servidor interno con Ollama o llama.cpp y exponerlo a un grupo reducido de usuarios mediante una API compatible con OpenAI.
+- Prototipado de pipelines de roleplay con LoRA: al estar los LoRA ya fusionados en el modelo base, los desarrolladores pueden pasar directamente a probar prompts y flujos sin reentrenamiento previo.
+- Experimentacion con cuantizaciones i1 para evaluar la degradacion de calidad en modelos de 27B: el repositorio ofrece diez niveles entre IQ1_S (8,3 GB) y Q5_K_M (19,9 GB), lo que sirve para estudiar el compromiso tamaño/calidad en un modelo del mismo linaje.
+- Generacion de dialogos sinteticos para datasets creativos: el modelo admite generacion por lotes desde Python con `llama-cpp-python` o `llama-server`, permitiendo producir corpus creativos en ingles para investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +50,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion): i1-IQ1_S ~8,3 GB; i1-IQ2_M ~11,0 GB; i1-IQ3_S ~13,2 GB; i1-IQ4_XS ~15,9 GB; i1-Q4_K_S ~16,0 GB; i1-Q4_K_M ~17,3 GB; i1-Q5_K_S ~19,3 GB. Anadir margen para el contexto KV cache.
-- GPU recomendadas: para cuantizaciones Q4 en adelante, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente; para Q5 y superiores conviene una A100 40 GB, H100 o una configuracion multi-GPU.
-- Cabe en GPU de consumo: si, en tarjetas de 16-24 GB con cuantizaciones IQ3/IQ4; las variantes de 8-11 GB caben incluso en GPUs de 12 GB con contexto corto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput estimados: no disponibles (dependen de la GPU, la cuantizacion y la longitud de contexto).
+- VRAM estimada para inferencia (solo pesos; sumar KV cache y buffers):
+  - IQ1_S: ~8,3 GB
+  - IQ2_M: ~11,0 GB
+  - IQ3_S: ~13,2 GB
+  - Q4_K_M: ~17,3 GB
+  - Q5_K_M: ~19,9 GB
+- GPU recomendadas: una RTX 4090 (24 GB) ejecuta comodamente Q4_K_M y Q5_K_M; una RTX 3090 (24 GB) o RTX 4080 (16 GB) admiten IQ3 a IQ4_XS; A100/80 GB y H100 permiten cargar variantes de alta precision con contexto largo.
+- Cabe en GPU de consumo: si, desde una GPU de 12 GB con cuantizaciones IQ2/IQ3, y con 16-24 GB para Q4 o Q5 usables a velocidad razonable.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), llama-server, KoboldCpp y LM Studio. Al ser GGUF tambien puede cargarse con vLLM en modo experimental o TGI si se convierte de vuelta a safetensors (menos habitual).
+- Latencia y throughput: no disponibles; dependen de la cuantizacion y de la GPU. En una RTX 4090 con Q4_K_M es razonable esperar decenas de tokens por segundo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF (este) | 27,3 B | no disponible | Apache 2.0 | GGUF | Roleplay sin censura, cuantizacion imatrix |
-| Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1 (base) | 27,3 B | no disponible | Apache 2.0 | bfloat16 | Modelo original sin cuantizar |
-| Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-GGUF (estatico) | 27,3 B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas del mismo autor |
-| Modelos Qwen3 de ~27B (familia oficial) | ~27 B | no disponible | Apache 2.0 | safetensors, GGUF | Base alineada, con rechazos; sin benchmarks comparables en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF (este) | 27,3B | no disponible | Apache 2.0 | Variante heretic/uncensored cuantizada con imatrix |
+| Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1 (base) | 27,3B | no disponible | Apache 2.0 | Pesos originales en bfloat16/HF, referencia para el GGUF |
+| Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-GGUF (mradermacher, static) | 27,3B | no disponible | Apache 2.0 | Cuantizaciones estaticas del mismo base |
+| Qwen3-27B oficial (si existe) | 27B aprox. | no disponible | Apache 2.0 (segun familia Qwen3) | Modelo de referencia sin fusion LoRA heretic |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+Comparativa de benchmarks: no disponible. No se han publicado metricas para el modelo base ni para las variantes cuantizadas.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todas las audiencias: el modelo esta etiquetado como nsfw y vore, con contenido sexual y potencialmente perturbador; no debe desplegarse en entornos generalistas sin filtros.
-- Modelo "heretic": la reduccion de rechazos implica mayor probabilidad de generar contenido danino, ilegal o eticamente problematico; requiere moderacion externa en produccion.
-- Riesgo de alucinacion: al ser un modelo afinado para roleplay, no esta optimizado para precision factual; no debe usarse como fuente de verdad.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- Contexto: la longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar conversaciones largas con garantias.
-- Licencia: Apache 2.0 permite uso comercial, pero el contenido generado y el uso previsto (nsfw) pueden incumplir las politicas de las plataformas de despliegue; revisar terminos de servicio.
-- Sin benchmarks: no hay evaluaciones publicadas que respalden las capacidades declaradas (tool calling, vision, etc.).
-- Procedencia: modelo comunitario derivado, sin garantias de mantenimiento ni soporte; el repositorio base puede desaparecer o cambiar.
-- Cuantizaciones muy bajas (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate".
+- Contenido NSFW y tematicas adultas explicitas por diseno; no apto para productos comerciales orientados a publico general sin filtros adicionales.
+- La cuantizacion IQ1/IQ2 causa degradacion notable de calidad; el propio autor anota comentarios como "for the desperate" en IQ1_S y "very low quality" en Q2_K_S.
+- Las cuantizaciones heretic suelen incrementar sesgos y alucinaciones al eliminar mecanismos de rechazo, por lo que requieren evaluacion cuidadosa antes de produccion.
+- Sesgos desconocidos en temas sensibles; no hay evaluacion de seguridad publicada.
+- Idioma principal solo ingles; el soporte multilingue (castellano incluido) no esta documentado.
+- La model card no especifica longitud de contexto; conviene asumirla conservadora hasta verificarla en el config del base.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado debe cumplir las politicas de la plataforma donde se publique.
+- Repositorio muy grande (316 GB); la descarga de variantes innecesarias puede consumir espacio significativo. Se recomienda seleccionar solo el archivo GGUF deseado.
+- No hay garantias de exactitud en tareas tecnicas (codigo, matematicas); el modelo esta orientado a generacion creativa.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF
 - Modelo base: https://huggingface.co/applesauce33/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF
-- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones estaticas del mismo base: https://huggingface.co/mradermacher/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-GGUF
+- Listado y vista general de cuantizaciones mradermacher: https://hf.tst.eu/model#Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1-i1-GGUF
+- Guia de uso de GGUF referenciada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

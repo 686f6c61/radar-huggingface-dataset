@@ -2,53 +2,56 @@
 
 ## Resumen
 
-Amuse Glummer 30B v1 es un ajuste fino (finetune) del modelo base Muse Glimmer 1.5 30B de Meta, publicado por el usuario TheDrummer en Hugging Face. Su objetivo declarado es mejorar la escritura creativa —prosa, narrativa y adherencia a personajes— ampliando al mismo tiempo la capacidad del modelo para abordar temáticas y temas más difíciles o sensibles. El modelo cuenta con 29.776.626.688 parámetros (aproximadamente 30B) en pesos safetensors, con un tamaño de repositorio de 59,6 GB, lo que indica pesos en precisión de 16 bits.
+Amuse-Glummer-30B-v1 es un ajuste fino (finetune) del modelo Muse-Glimmer-1.5-30B de Meta, desarrollado por el creador de modelos comunitario TheDrummer. El objetivo declarado es mejorar la escritura creativa (prosa, narrativa y coherencia de personajes) y ampliar la capacidad del modelo para abordar tematicas y temas mas dificiles. No es un modelo entrenado desde cero, sino un derivado de pesos abiertos sobre el que se aplica un posentrenamiento orientado a estilo literario y adherencia a personaje.
 
-La relevancia de este lanzamiento reside en su especialización: no es un modelo generalista, sino un derivado orientado a generación creativa de alta fidelidad, con soporte de razonamiento mediante etiquetas think y un template de chat específico ("Muse chat template") cuyo esfuerzo por defecto se ha fijado en `medium`. Al estar construido sobre un modelo base de 30B, ofrece un equilibrio entre capacidad expresiva y requisitos de hardware moderados para su escala.
+El modelo cuenta con 29.776.626.688 parametros (aproximadamente 30B) en formato safetensors, con un repositorio de 59,6 GB, lo que indica pesos en precision alta (probablemente BF16/FP16) sin cuantizar. La arquitectura subyacente corresponde a la de Muse-Glimmer 1.5, un transformer de la familia Meta; la model card no detalla la arquitectura interna, la longitud de contexto ni los datos de entrenamiento.
 
-La información pública disponible es limitada: la model card no detalla la licencia, los idiomas soportados ni los datos de entrenamiento, y no se han publicado resultados de benchmarks. Esta ficha recoge únicamente los datos verificables de los metadatos del Hub y de la model card, marcando explícitamente como "no disponible" todo aquello que no consta.
+Su relevancia actual es acotada pero clara: se publico el 20 de diciembre de 2026 y en dos dias acumula 528 descargas y 134 likes, con etiquetas de cuantizaciones y adaptadores QAT ya disponibles en el Hub. Es relevante para la comunidad de escritura creativa y roleplay, que busca modelos de ~30B con licencia permisiva o negociable y soporte de plantilla de chat con modo de razonamiento. El autor indica explicitamente que hay que contactar para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: Muse Glimmer 1.5 30B; tag de arquitectura `muse_glimmer`) |
+| Arquitectura | no disponible (derivado de muse_glimmer; tag `muse_glimmer`) |
 | Parametros totales | 29.776.626.688 (~30B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; existe version GGUF publicada por bartowski |
+| Tipos de cuantizacion | no disponible en la card; existen repositorios cuantizados de terceros bajo la etiqueta `base_model:quantized:TheDrummer/Amuse-Glummer-30B-v1` |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible (el autor indica "Contact me for commercial use") |
-| Formato de pesos | safetensors (pesos completos); GGUF disponible en repo de terceros |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 59,6 GB |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
+| Plantilla de chat | plantilla Muse (esfuerzo por defecto cambiado a `medium`) |
+| Fecha de creacion | 2026-12-20 |
+| Descargas / likes | 528 / 134 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del modelo base `meta-models/Muse-Glimmer-1.5-30B`, según los metadatos del Hub (`base_model:finetune`). No se proporciona en la model card información sobre la arquitectura interna (tipo de transformer, mecanismos de atención, si emplea MoE o arquitectura híbrida), ni sobre el número de tokens de entrenamiento, la composición del dataset o el uso de técnicas como RLHF o DPO.
+La model card no especifica la arquitectura interna del modelo base Muse-Glimmer 1.5 de Meta. Los metadatos del Hub indican la etiqueta `muse_glimmer`, que corresponden a la familia de arquitectura del modelo base, y el modelo hereda su tokenizador, plantilla de chat y ventana de contexto. El numero de parametros (29.776.626.688) coincide con un transformer denso de ~30B en precision BF16.
 
-La model card sí menciona que el modelo utiliza un template de chat propio ("Muse chat template") con niveles de esfuerzo de razonamiento, y que el esfuerzo por defecto se cambió a `medium`. Se advierte que el razonamiento funciona, pero que el nivel `xhigh` podría presentar problemas. No se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento de Amuse-Glummer-30B-v1 consiste en un ajuste fino supervisado sobre Muse-Glimmer-1.5-30B, orientado a escritura creativa: prosa, narrativa y adherencia al personaje, ademas de ampliar el tratamiento de temas dificiles. No se publican detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares. La card menciona que el modo de razonamiento funciona, aunque el nivel `xhigh` puede presentar problemas, y que el nivel de esfuerzo por defecto se cambio a `medium`. Se recomienda usar la plantilla de chat de Muse y, en el caso de KoboldCPP, la version v1.127 o posterior.
 
 ## Capacidades
 
-- Generación de texto orientada a escritura creativa: prosa, narrativa y storywriting, según la descripción del autor.
-- Adherencia a personajes (character adherence), pensada para roleplay y ficción con personajes consistentes.
-- Manejo ampliado de temáticas difíciles o sensibles respecto al modelo base.
-- Razonamiento mediante etiquetas think, con niveles de esfuerzo configurables (por defecto `medium`; `xhigh` puede dar problemas).
-- Template de chat específico ("Muse chat template") para formatear conversaciones.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponible.
-- Modo thinking: sí, con niveles de esfuerzo (ver arriba).
+- Generacion de texto y escritura creativa: prosa, narrativa y control de estilo.
+- Adherencia a personaje en conversaciones multi-turno y roleplay.
+- Capacidad de abordar tematicas y temas dificiles con mayor amplitud que el modelo base.
+- Modo de razonamiento (reasoning) con niveles de esfuerzo configurables; el nivel `xhigh` puede presentar problemas segun el autor.
+- Soporte de plantilla de chat tipo Muse para conversacion estructurada.
+- Generacion de codigo, matematicas y vision: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Escritura creativa y narrativa: el modelo está específicamente ajustado para mejorar prosa y storywriting, por lo que es adecuado para generar relatos, capítulos o borradores literarios con coherencia estilística.
-- Roleplay y personajes de ficción: la adherencia a personajes es uno de los objetivos declarados del finetune, lo que lo hace útil en aplicaciones de chat con personajes persistentes.
-- Asistencia a guionistas y autores: como herramienta de generación de diálogos y escenas, aprovechando su capacidad para mantener voces de personaje diferenciadas.
-- Exploración de temáticas complejas: el autor indica que amplía la capacidad de trabajar con temas difíciles, lo que resulta útil en ficción adulta o narrativa de género oscuro.
-- Prototipado de aplicaciones de chat con razonamiento: el soporte de etiquetas think y niveles de esfuerzo permite integrarlo en flujos donde se requiera razonamiento visible, con la precaución de no usar `xhigh`.
-- Experimentación e investigación en finetunes: al ser un modelo derivado de 30B con pesos safetensors y GGUF disponibles, sirve como base para estudiar técnicas de ajuste orientadas a estilo y creatividad.
-- Despliegue local con cuantización: la existencia de una versión GGUF publicada por bartowski facilita su uso en entornos con GPU de consumo mediante llama.cpp u Ollama.
+- Escritura creativa asistida: el modelo esta ajustado especificamente a prosa y narrativa, por lo que se puede usar como generador de capitulos, continuaciones y borradores con control de estilo; la ventaja frente al modelo base es la mejora declarada en calidad literaria y coherencia.
+- Roleplay y simulacion de personajes: la mejora en adherencia a personaje permite mantener consistencia en conversaciones largas con ficha de personaje y memoria de dialogo, usando la plantilla de chat de Muse.
+- Generacion de narrativa ramificada (interactive fiction): integrar el modelo en un entorno de juego de texto o novela interactiva donde el usuario decide acciones y el modelo mantiene el estado narrativo en cada turno.
+- Prototipado de asistentes de entretenimiento: construir demos conversacionales con temas maduros o complejos que el modelo base rechaza o trata con menor profundidad.
+- Evaluacion de cuantizaciones en escritura creativa: dado que existen repositorios cuantizados bajo la etiqueta del Hub, es util como caso de prueba para comparar calidad de prosa entre cuantizaciones (GGUF/BPW) en KoboldCPP o llama.cpp.
+- Ajuste adicional con adaptadores: la existencia de adaptadores QAT (Quantization-Aware Training) bajo la etiqueta del Hub permite reutilizar el modelo como base para ajustes especificos de genero (terror, romance, ciencia ficcion).
+- Generacion de fichas de personaje y prompts: el modelo puede redactar biografias, descripciones y prompts de sistema coherentes para usarse en pipelines de roleplay.
 
 ## Benchmarks y rendimiento
 
@@ -56,43 +59,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamaño de parámetros (~30B) y el tamaño del repo (59,6 GB en safetensors), la inferencia en 16 bits requeriría del orden de 60 GB de VRAM; en cuantizaciones GGUF de 4-8 bits el requisito se reduciría aproximadamente a 16-32 GB, aunque estos valores son estimaciones basadas en el tamaño y no cifras publicadas por el autor.
-- GPU recomendadas: no disponible. Por escala, serían necesarias GPUs de datacenter (A100 80GB, H100) para precisión completa, o GPUs de consumo de gama alta con cuantización.
-- ¿Cabe en consumer GPU?: no confirmado; con cuantización GGUF podría caber en GPUs de 24 GB o superiores, pero no hay datos oficiales.
-- Opciones de despliegue: existe versión GGUF (bartowski/TheDrummer_Amuse-Glummer-30B-v1-GGUF), lo que habilita llama.cpp y Ollama. Soporte de vLLM o TGI: no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en BF16, ~60 GB de pesos, por lo que requiere 64 GB o mas de VRAM/VRAM+GTT (2x A100 80GB o 2x H100, o GPU de 80 GB con offload).
+- Cuantizacion: en 8 bits (Q8) ~32 GB; en 4 bits (Q4/Q5) ~18-20 GB, viable en una RTX 4090 (24 GB) con contexto modesto.
+- GPU recomendadas: H100 80GB o A100 80GB para BF16 sin offload; RTX 4090 24GB con cuantizacion 4-5 bits; en consumer GPU de gama alta (3090/4090) es posible con cuantizacion y reduciendo el contexto.
+- Opciones de despliegue: llama.cpp, KoboldCPP (v1.127 o superior segun la card), Ollama y vLLM (para formatos compatibles); no se detalla en la card si el soporte de vLLM esta confirmado para esta familia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Amuse Glummer 30B v1 | ~30B | no disponible | no disponible (contacto para uso comercial) | Hugging Face (safetensors + GGUF de terceros) | Finetune creativo de Muse Glimmer 1.5 30B |
-| Muse Glimmer 1.5 30B (base) | ~30B | no disponible | no disponible | Hugging Face (meta-models) | Modelo base del que deriva |
-| Alternativas de 30B para escritura creativa | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad / notas |
+|---|---|---|---|---|
+| TheDrummer/Amuse-Glummer-30B-v1 | ~29,8B | no disponible | no disponible (autor indica contacto para uso comercial) | Hub: 528 descargas, 134 likes; cuantizaciones y adaptadores QAT en el Hub |
+| meta-models/Muse-Glimmer-1.5-30B (base) | ~30B (supuesto) | no disponible | no disponible | Modelo base del finetune; no se detallan resultados comparativos |
+| Otros finetunes creativos de ~30B (p. ej., familia Muse o similares de la comunidad) | ~30B | no disponible | variable segun autor | No se dispone de datos concretos en la informacion proporcionada |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría; los datos de rendimiento, contexto y licencia de los modelos comparables no están disponibles en la información proporcionada.
+No hay en la informacion disponible datos de rendimiento ni fichas de modelos comparables que permitan una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan sesgos específicos.
-- Riesgo de alucinación: no cuantificado; al ser un modelo orientado a ficción, la generación de contenido inventado es esperable por diseño.
-- Limitaciones de contexto o idioma: no disponible; no se especifica ventana de contexto ni idiomas soportados.
-- Restricciones de licencia: la licencia no está declarada en el Hub y el autor indica explícitamente "Contact me for commercial use", por lo que el uso comercial requiere contacto previo con el autor.
-- El nivel de esfuerzo de razonamiento `xhigh` "might have issues" según la model card; se recomienda usar `medium` (valor por defecto) o niveles inferiores.
-- El modelo está etiquetado con `region:us` y no tiene descargas registradas en el momento de la consulta; su adopción y soporte comunitario son limitados.
-- Es un finetune de un modelo base de terceros (Meta), por lo que las restricciones del modelo base podrían aplicar adicionalmente, aunque no se detallan.
-- No hay benchmarks publicados que permitan evaluar su rendimiento frente a alternativas.
+- Licencia: no publicada; el autor pide contactar para uso comercial. No se puede asumir uso comercial libre.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no documentado para este finetune; previsiblemente similar al modelo base.
+- Razonamiento: el nivel de esfuerzo `xhigh` puede presentar problemas segun la card; el nivel por defecto es `medium`.
+- Contexto e idiomas: la longitud de contexto y los idiomas soportados no se indican; no se puede planificar un despliegue multiproductor sin verificar la configuracion real.
+- Dependencia del tooling: requiere plantilla de chat Muse y, en KoboldCPP, version v1.127 o superior; el uso con otros servidores puede requerir templates manuales.
+- Temas dificiles: el objetivo declarado del modelo es ampliar el tratamiento de temas dificiles; en producción conviene aplicar filtros de contenido segun el caso de uso.
+- Pesos en repositorio de 59,6 GB: el despliegue en BF16 exige hardware de gama profesional; en consumer GPU se depende de cuantizaciones de terceros y su calidad no esta validada por el autor.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/TheDrummer/Amuse-Glummer-30B-v1
-- Hugging Face (GGUF, bartowski): https://huggingface.co/bartowski/TheDrummer_Amuse-Glummer-30B-v1-GGUF
-- Repositorio del autor: https://huggingface.co/TheDrummer
-- Demo / prueba en línea (BeaverNet): https://net.beaverai.org/
-- Discord de BeaverAI: https://discord.gg/BeaverAI
+- Modelo en Hugging Face: https://huggingface.co/TheDrummer/Amuse-Glimmer-30B-v1
+- Cuantizaciones del modelo: https://huggingface.co/models?other=base_model:quantized:TheDrummer/Amuse-Glummer-30B-v1
+- Adaptadores QAT: https://huggingface.co/models?other=base_model:adapter:TheDrummer/Amuse-Glummer-30B-v1
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la card)
+- Feedback (Discord BeaverAI): https://discord.com/channels/1238219753324281886/1584180790705520741
+- Comunidad BeaverAI: https://discord.gg/BeaverAI
+- BeaverNet (prueba online): https://net.beaverai.org/?utm_source=huggingface&utm_medium=badge&utm_campaign=TheDrummer/Amuse-Glummer-30B-v1
 - Patreon del autor: https://www.patreon.com/TheDrummer
-- Kitani (API serverless): https://kitani.ai/
-- Canales de contacto del autor: https://linktr.ee/thelocaldrummer
-- Hoja de samplers comunitarios: https://docs.google.com/spreadsheets/d/1wil6YEHTnQP3DO9EF35ImQMY3lbmRt5_ns-LJavUqwQ
+- Kitani: https://kitani.ai/
+- Samplers de la comunidad (hoja de calculo): https://docs.google.com/spreadsheets/d/1wil6YEHTnQP3DO9EF35ImQMY3lbmRt5_ns-LJavUqwQ
 - Formulario para compartir samplers: https://docs.google.com/forms/d/e/1FAIpQLSfeiOeLbNt-xc8tr0BopJ4KawMm3YrLGD5mYLjZqg8ehl35BQ/viewform
-- Feedback en Discord: https://discord.com/channels/1238219753324281886/1584180790705520741
+- KoboldCPP v1.127: https://github.com/LostRuins/koboldcpp/releases/tag/v1.127
+- Perfil del autor: https://huggingface.co/TheDrummer
+- Enlaces de contacto del autor: https://linktr.ee/thelocaldrummer

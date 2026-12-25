@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-XENO-v7e4 es una redistribución del modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE, 35B parámetros totales, ~3B activos) publicada por Levier-IA. No es un fine-tune: es una recompresión sin pérdida (bit-exact) del checkpoint BF16 original a un formato propietario denominado XNT1 en su variante mode 3 (v7e4), con codificación de rango de 4 flujos intercalados y fallback raw para bloques incompresibles.
+Qwen4-35B-A3B-XENO-v7e4 es un paquete de despliegue listo para GPU derivado del modelo base Qwen/Qwen4-35B-A3B, publicado por Levier-IA el 21 de diciembre de 2026. No es un ajuste fino de pesos: el repositorio redistribuye los pesos originales comprimidos sin pérdida en 33 ficheros `.safetensors.xnt` (formato XNT1 modo 3, 75,45 GB frente a 113,65 GB en BF16 bruto) y los envía junto con una pila de ejecución (TensorFold 1.3.8, cargador CUDA `libxeno_xnt_cuda.so`, banco de sidecars y adaptador OpenAI API) pensada para NVIDIA DGX Spark con GPU GB10 (`sm_121`).
 
-El interés de esta ficha es logístico más que algorítmico: el repo ocupa 75,45 GB frente a los 113,65 GB del BF16 original (66,39%), sin ningún fichero .safetensors en disco, y declara 0 discrepancias SHA-256 sobre 1.466 tensores y 3.468.182 bloques. El autor reporta 38,59 GB/s de decodificación en kernel CUDA sm_121 (Blackwell, DGX Spark GB10) y serving con contexto de 512K tokens.
+El problema que resuelve es operativo: desplegar un MoE de 35B de parámetros con 512K de contexto en un equipo con 121 GiB de memoria unificada sin desempaquetar ningún `.safetensors` en disco. Según las mediciones certificadas del autor, el arranque en frío baja a 40,3 s (11,37× sobre decodificación XNT1 en CPU NEON y 1,43× sobre BF16 sin comprimir) y el servicio alcanza 448,75 tok/s agregados con concurrencia x8 y 524.288 tokens de ventana.
 
-La relevancia práctica es acotada: el modelo solo se puede servir con el stack XNT1 del autor (libxeno_xnt_cuda_v3 / xeno_v2 + tensorfold), por lo que no es un artefacto desplegable en vLLM, llama.cpp u Ollama. Para el resto de usuarios, el modelo útil es el Qwen4-35B-A3B original.
+Es relevante por su enfoque de compresión exacta y por el componente `SELFWRITE`, un injerto de adaptadores de bajo rango exportables que permite intercambiar el factor `alpha` en caliente sin recargar el modelo base. La licencia Apache-2.0 y la ausencia de pesos copiados fuera de formato permiten integrarlo en pipelines internos con las obligaciones habituales de atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen4_moe`, derivado de Qwen/Qwen4-35B-A3B) |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 512K tokens (configuración de serving certificada: 524.288 ctx) |
-| Tipos de cuantizacion | No cuantizado: BF16 puro recomprimido sin pérdida en XNT1 mode 3 (v7e4) |
-| Idiomas soportados | en, fr, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | XNT1 (`mode 3` v7e4, 4-stream range coding; `mode 2` raw fallback); 0 ficheros `.safetensors` en disco, 33 ficheros `.safetensors.xnt` |
-
-Datos adicionales del repositorio: tamaño 75.451.673.985 B (75,45 GB), 1.466 tensores, 978 tensores BF16, 3.468.182 bloques; `config.json` sin `quantization_config`; creado el 2026-12-21, 0 descargas y 1 like en el momento de la consulta.
+| Arquitectura | Transformer MoE (identificador de arquitectura `qwen4_moe`; capacidades de vision referenciadas en la pila) |
+| Parametros totales | 35B (según el identificador del modelo base Qwen/Qwen4-35B-A3B) |
+| Parametros activos | 3B (según el identificador A3B del modelo base) |
+| Longitud de contexto | 524.288 tokens (512K), configurado con `MAX_CONTEXT_LEN=524288` |
+| Tipos de cuantizacion | No es cuantizacion con perdida: compresion sin perdida XNT1 modo 3 (modos 0/1/2/3 en decodificador), base en BF16 exacto y cuantizacion E4M3 de 128×128 fusionada en la ruta CUDA |
+| Idiomas soportados | Inglés, francés y chino (etiquetas de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | 33 shards `.safetensors.xnt` (75,45 GB); 0 ficheros `.safetensors` desempaquetados en disco; exportación de sidecars en `.safetensors` alineados a 256 bytes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen/Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token. Esta release no modifica pesos ni añade entrenamiento: el autor declara que cada tensor conserva su digest SHA-256 BF16 original en la cabecera JSON de XNT1, verificado con 0/1.466 discrepancias tanto en CUDA sm_121 como en CPU ARMv9.2 NEON (`xeno_v2`).
+El modelo base es un transformer de mezcla de expertos de 35.000 millones de parámetros con 3.000 millones activos por token, etiquetado como `qwen4_moe` y distribuido originalmente como Qwen/Qwen4-35B-A3B. El repositorio XENO no documenta regimen de entrenamiento ni datos de preentrenamiento, ajuste instruccional o preferencias (RLHF/DPO): no hay información disponible al respecto en la model card.
 
-La innovación técnica está en la capa de compresión, no en el modelo: codificación de rango de 4 flujos intercalados (mode 3, v7e4) frente al mode 1 (v7e) de un solo flujo de la release previa `ichibanm/Qwen4-35B-A3B-XENO`. El cambio afecta a 3.468.128 bloques y añade solo +73,56 MB (+0,0976%) sobre 75,45 GB, a cambio de 2,89× más rendimiento en el kernel GPU (13,36 → 38,59 GB/s) y 1,40× en CPU optimizada (4,17 → 5,82 GB/s). El kernel `cuda_v3` reporta 0 B de stack, 0 B de spill, 40 registros y 4.608 B de memoria compartida SoA; el pico por shard es de 40,26 GB/s (shard 23).
-
-No se dispone de información sobre datos de entrenamiento, composición del dataset, RLHF/DPO ni sobre el proceso de entrenamiento del modelo base en la documentación proporcionada.
+La innovación del paquete está en la ruta de carga y ejecución. Los 1.466 tensores (de ellos 978 en BF16) se empaquetan en 3.468.182 bloques que se reparten en modo 3 (3.468.128 bloques), modo 2 (54), modo 1 (0) y modo 0 (0), con verificación SHA-256 que reporta 0 discrepancias de 1.466; es decir, la compresión es bit-exacta frente al BF16 original. El cargador CUDA para `sm_121` decodifica los cuatro modos y fusiona una cuantizacion IEEE-754 E4M3 de bloques 128×128 directamente en buffers de GPU, con `memcmp == 0` frente a la referencia en CPU y sin uso de pila (`0 B` stack/spill). Sobre eso se apoya TensorFold 1.3.8 con caché LRU real, `max_released_xnt=36` y expertos enrutados representados como huecos dispersos en `memfd`, de modo que los 33 shards se liberan al terminar la capa 40 y la memoria compartida estable se queda en 75 MiB. La reserva total del modelo es de 37,84 GiB sobre 121 GiB unificados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base Qwen4-35B-A3B (capacidades heredadas; no se detallan en la model card de esta release).
-- Capacidades multilingües limitadas a inglés, francés y chino según los metadatos de idioma; el autor reporta una prueba en vivo de `/v1/chat/completions` en francés con resultado PASS.
-- Serving con contexto largo: configuración certificada con 524.288 tokens, `PARALLEL=8`, `DECODE_GRAPH=1` y pool KV de 47,4 GiB tras reserva de 2,0 GiB (8.717 páginas / 31,55 GiB).
-- Evaluación de calidad declarada por el autor: 7/7 en `quality_check.py` y 20/21 en `hard_quality_eval.py` (math 6/6, code 4/5, logic 3/3, struct 3/3, longctx 1/1, prose_sampled 3/3; medias dist2=0,970, dist3=0,997).
-- Hot-swap en vivo de un banco Sidecar GPU de 4 slots (verificado con `alpha=0.0`).
-- No se documentan en esta ficha capacidades de tool calling, function calling, agentes, visión ni audio; deben consultarse en la model card del modelo base.
+- Generación de texto autoregresiva con ventana de 524.288 tokens, suficiente para libros completos, bases de código extensas o historiales largos de conversación.
+- Razonamiento y matemáticas en el nivel propio del modelo base Qwen4-35B-A3B; no se aportan benchmarks específicos del paquete XENO.
+- Generación de código y asistencia de programación mediante el mismo modelo base; la pila compila bibliotecas de gramática (`libtfgrammar.so`) que sugieren decodificación restringida.
+- Soporte de vision mencionado en la descripción de compilación de la imagen (`vision libs`), sin especificaciones detalladas en la model card.
+- Endpoint compatible con OpenAI en `http://0.0.0.0:8888/v1`, que habilita tool calling y agentes en la medida en que lo permita el servidor y el modelo base; no se documenta el detalle de function calling.
+- Servicio concurrente con `PARALLEL=8` y `DECODE_GRAPH=1`, con métricas de TTFT y TPOT por nivel de concurrencia.
+- Panel opcional SparkDash en el puerto 5555 para supervisión de la instancia.
+- Adaptadores de bajo rango de `SELFWRITE` con ortogonalización Gram-Schmidt en FP64 (error menor que 1e-12), banco de 4 ranuras en GPU, tap de captura `TFCAP01` e intercambio en caliente de `alpha` sin recargar el modelo base.
 
 ## Casos de uso
 
-- Despliegue en DGX Spark GB10 con presupuesto de disco ajustado: el formato XNT1 reduce el checkpoint de 113,65 GB a 75,45 GB y permite arranque en frío en 40,3 s cargados (40,77 s wall), frente a 57,6 s del BF16 sin comprimir y 458,3 s del decodificador Zig NEON en CPU.
-- Serving de contexto largo (512K) en un único nodo: con `PARALLEL=8` y el pool KV configurado, el modelo sostiene 448,75 tok/s agregados en x8 con TTFT de 191,5 ms y TPOT de 17,15 ms, adecuado para análisis de documentos extensos o repositorios completos.
-- Evaluación de pipelines de compresión sin pérdida: el repositorio sirve como caso de estudio reproducible de recompresión bit-exact con verificación SHA-256 sobre 1.466 tensores y métricas de kernel (PTXAS, throughput por shard).
-- Investigación en decodificación acelerada en Blackwell: los datos de `cuda_v3` en sm_121 (38,59 GB/s de kernel, 2,654 GB/s en wall incluyendo mmap H2D/D2H) permiten comparar el coste real de la compresión frente al ancho de banda efectivo.
-- Servicio multilingüe en inglés, francés y chino: el endpoint `/v1/chat/completions` está verificado en francés y el modelo base cubre los tres idiomas declarados.
-- Benchmarking de serving con `bench_openai.py`: útil para comparar configuraciones de contexto (512K frente a 262K) y concurrencia (x1 a x8) en hardware GB10.
+- Atención al cliente automatizada: el servidor expone 524.288 tokens de contexto con 8 hilos de concurrencia, lo que permite mantener conversaciones multi-turno con historiales de soporte muy largos sin truncar. La latencia medida es de 191,5 ms de TTFT y 17,15 ms por token con 8 peticiones simultáneas.
+- Análisis de repositorios completos: con 512K de ventana se puede inyectar una base de código mediana junto con su documentación y trazas de fallos en una sola petición, útil para triaje de errores y propuestas de parche.
+- Servicio interno de generación de código sobre una DGX Spark: el endpoint compatible con OpenAI permite sustituir una API remota por una instancia local con 448,75 tok/s agregados en el mismo hardware, manteniendo el código dentro de la red corporativa.
+- Ajuste ligero sin reentrenar: el injerto `SELFWRITE` captura activaciones con `TFCAP01`, entrena adaptadores de bajo rango y permite variar `alpha` en caliente para medir el efecto de un adaptador sin nuevos arranques del modelo.
+- Despliegue en entornos con disco limitado: la huella de 75,45 GB en `safetensors.xnt`, un 33,6 % menor que los 113,65 GB en BF16, reduce el tiempo de aprovisionamiento y el espacio en repositorios de artefactos.
+- Investigación sobre cuantizacion y compresión de MoE: los 3.468.182 bloques con verificación SHA-256 y la ruta de cuantizacion E4M3 fusionada sirven como referencia reproducible para validar decodificadores sin pérdida en Blackwell.
+- Multilingüe EN/FR/ZH: generación y resumen de documentos en inglés, francés y chino con una única instancia, aplicable a equipos de documentación técnica en esos tres idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos numéricos son de rendimiento del decodificador XNT1 y del serving en DGX Spark GB10:
+Los datos siguientes proceden de `benchmarks/results/certified_live_bench.json` del repositorio del autor, medidos en DGX Spark GB10 con contexto de 524.288 tokens, `PARALLEL=8`, `MEMORY_RESERVE_GIB=2`, `DFLASH=0` y `DECODE_GRAPH=1`. No son benchmarks de calidad (no hay MMLU, HumanEval ni GSM8K publicados en la información disponible), sino de arranque y servicio.
 
-| Decoder | Formato | Tiempo total | Throughput | Aceleración vs CPU stock |
-|---|---|---:|---:|---:|
-| CPU stock (`libxeno_stock.so`) | mode 1 original | 35,693 s | 3,184 GB/s | 1,00× |
-| CPU opt (`xeno_v2`, ARMv9.2 NEON) | mode 1 original | 27,267 s | 4,168 GB/s | 1,31× |
-| CPU opt (`xeno_v2`, ARMv9.2 NEON) | mode 3 (v7e4) | 19,517 s | 5,823 GB/s | 1,83× |
-| `cuda_v3` kernel (sm_121) | mode 1 original | 8,504 s | 13,364 GB/s | 4,20× |
-| `cuda_v3` kernel (sm_121) | mode 3 (v7e4) | 2,945 s | 38,586 GB/s | 12,12× |
-| `cuda_v3` wall (mmap H2D + D2H) | mode 1 original | 48,456 s | 2,345 GB/s | — |
-| `cuda_v3` wall (mmap H2D + D2H) | mode 3 (v7e4) | 42,823 s | 2,654 GB/s | — |
+| Configuración | Arranque en frío | Aceleración vs CPU NEON XNT1 | Huella en disco |
+|---|---:|---:|---:|
+| CPU NEON XNT1 | 458,3 s | 1,00× | 75,38 GB |
+| Hybrid FP8 PLE de referencia | 166,3 s | 2,76× | no disponible |
+| XNT1 modo 3 (pre-LRU) | 63,0 s | 7,27× | 75,45 GB |
+| BF16 sin comprimir (CPU, 16 hilos) | 57,6 s | 7,96× | 113,65 GB |
+| XNT1 modo 3 GPU fusionado (certificado) | 40,3 s (40,77 s wall) | 11,37× (1,43× vs BF16) | 75,45 GB |
 
-Throughput de serving con 512K de contexto (`bench_openai.py`, comparado con baseline de 262K):
-
-| Concurrencia | Throughput | Baseline 262K | TTFT | TPOT |
+| Concurrencia | tok/s salida a 512K | TTFT mediano | TPOT mediano | tok/s a 262K |
 |---|---:|---:|---:|---:|
-| x1 | 73,96 tok/s | 83,09 tok/s | 42,5 ms | 13,41 ms |
-| x2 | 142,64 tok/s | 174,69 tok/s | 61,6 ms | 13,83 ms |
-| x4 | 256,84 tok/s | 327,87 tok/s | 109,5 ms | 15,21 ms |
-| x8 | 448,75 tok/s | 427,54 tok/s | 191,5 ms | 17,15 ms |
+| x1 | 73,96 | 42,5 ms | 13,41 ms | 83,09 |
+| x2 | 142,64 | 61,6 ms | 13,83 ms | 174,69 |
+| x4 | 256,84 | 109,5 ms | 15,21 ms | 327,87 |
+| x8 | 448,75 (+5,0 %) | 191,5 ms | 17,15 ms | 427,54 |
+
+Respecto a la capacidad de KV, la model card indica 47,4 GiB de pool libre tras una reserva de 2,0 GiB (8.717 páginas / 31,55 GiB con 524.288 tokens) y 72,63 GiB de RAM de host disponibles de los 121 GiB unificados.
 
 ## Requisitos de hardware
 
-- VRAM: el modelo se sirve en 37,84 GiB en la configuración certificada (DGX Spark GB10), con 47,4 GiB libres de pool KV tras reserva de 2,0 GiB.
-- GPU recomendada: NVIDIA DGX Spark GB10 (Blackwell, sm_121). El kernel `cuda_v3` está compilado específicamente para sm_121; no se documenta soporte para otras arquitecturas CUDA.
-- RAM de sistema: 72,63 GiB disponibles en estado estacionario, 75 MiB de memoria compartida y 0 B de swap; la tabla n-gram PLE permanece en NVMe mediante `pread` diferido.
-- Almacenamiento: 75,45 GB para el checkpoint XNT1; no se requieren ficheros `.safetensors` en disco.
-- Despliegue: exclusivamente mediante el stack del autor (`libxeno_xnt_cuda_v3.so` / `xeno_v2` + `tensorfold:levier-xeno-v1`), con despliegue en un comando desde el repositorio GitHub. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: kernel de decodificación a 38,586 GB/s (pico 40,26 GB/s); wall con mmap H2D/D2H a 2,654 GB/s; serving de 73,96 a 448,75 tok/s según concurrencia; arranque en frío de 40,3 s cargados.
-- Nota de configuración: en GB10, `zero_copy=1` (`cudaHostRegisterMapped`) evita L1/L2 y cae a 0,16 GB/s; el autor usa `zero_copy=0` con staging acotado con `cudaMalloc`.
+- GPU: NVIDIA DGX Spark con GB10 y arquitectura `sm_121` (Blackwell). El cargador CUDA `libxeno_xnt_cuda.so` se compila específicamente para ese objetivo.
+- Memoria: 121 GiB unificados en el equipo de referencia, con 37,84 GiB asignados al modelo, 2,0 GiB de reserva y 47,4 GiB para el pool de KV a 512K de contexto. El repositorio ocupa 75,5 GB en disco.
+- No hay datos de ejecución en GPU de consumo (RTX 4090 y similares) ni en aceleradores A100 o H100: el paquete está certificado únicamente sobre GB10.
+- Despliegue: imagen Docker `tensorfold:levier-xeno-v1` construida desde `TensorFold/Dockerfile`, con `tensorfold-native`, `libtfgrammar.so`, bibliotecas de vision y `libxeno_xnt_cuda.so`. El arranque se orquesta con `./start.sh` (con opciones `DRY_RUN=1`, `UPGRADE_FROM_MODE1=1`, `SIDECAR_PATH`, `SIDECAR_ALPHA`) y `./stop.sh`.
+- Servidor: endpoint compatible con OpenAI en el puerto 8888, panel SparkDash opcional en el 5555.
+- Latencia y rendimiento medidos: 448,75 tok/s agregados a x8, TTFT mediano de 191,5 ms y TPOT mediano de 17,15 ms en esas condiciones; a x1, 73,96 tok/s con TTFT de 42,5 ms.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI: la pila de ejecución es el propio TensorFold.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / compresión | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-XENO-v7e4 (esta release) | 35B totales / 3B activos | 512K | XNT1 mode 3 (v7e4), 75,45 GB (66,39%) | 38,59 GB/s kernel sm_121; 448,75 tok/s x8 | apache-2.0 | Solo stack XNT1 del autor |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible en esta ficha | BF16 safetensors, 113,65 GB | Arranque en frío 57,6 s en GB10 | apache-2.0 | Estándar (safetensors) |
-| ichibanm/Qwen4-35B-A3B-XENO | 35B totales / 3B activos | no disponible | XNT1 mode 1 (v7e), 75,38 GB (66,33%) | 13,36 GB/s kernel; 4,17 GB/s CPU opt | apache-2.0 | Solo stack XNT1 del autor |
-
-La ventaja de v7e4 sobre la release previa de ichibanm es de 2,89× en kernel GPU y 1,40× en CPU optimizada, con un coste de +73,56 MB. Frente al BF16 sin comprimir, el ahorro de disco es de 38,2 GB y el arranque en frío es 1,43× más rápido.
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-XENO-v7e4 | 35B totales / 3B activos | 524.288 tokens | 448,75 tok/s a x8 en GB10; arranque 40,3 s | Apache-2.0 | Hugging Face (33 shards `.safetensors.xnt`) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible (512K efectivos según el paquete derivado) | no disponible | no disponible en la información proporcionada | Hugging Face |
+| XNT1 modo 1 (`ichibanm/Qwen4-35B-A3B-XENO`) | 35B totales / 3B activos | no disponible | decodificación en CPU NEON: 458,3 s de arranque | no disponible | Hugging Face; actualizable a modo 3 con `UPGRADE_FROM_MODE1=1` |
+| BF16 sin comprimir de referencia | 35B totales / 3B activos | no disponible | arranque 57,6 s en CPU de 16 hilos; 113,65 GB en disco | no disponible | espacio de pesos estándar |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del stack propietario XNT1: sin `libxeno_xnt_cuda_v3.so` o `xeno_v2` y sin `tensorfold`, el checkpoint no es utilizable; no hay ficheros `.safetensors` en el repositorio.
-- El kernel CUDA está compilado para sm_121 (Blackwell GB10); no se documenta compatibilidad con A100, H100 ni RTX 4090.
-- El rendimiento de serving con 512K de contexto es inferior al baseline de 262K en concurrencias x1 (73,96 frente a 83,09 tok/s), x2 (142,64 frente a 174,69) y x4 (256,84 frente a 327,87); solo en x8 mejora un 5,0%.
-- Idiomas limitados a inglés, francés y chino; no hay datos de cobertura para español.
-- No se publican benchmarks de calidad estándar (MMLU, HumanEval, GSM8K); las únicas métricas de calidad son las del autor (20/21 en `hard_quality_eval.py`), no comparables con terceros.
-- Riesgo de alucinación y sesgos: no evaluados en la documentación proporcionada; deben asumirse los del modelo base Qwen4-35B-A3B.
-- Licencia Apache 2.0: permite uso comercial, pero la cadena de dependencias del decodificador XNT1 no está cubierta por esa licencia y debe verificarse por separado.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: madurez y soporte comunitario muy limitados.
-- El fallback `mode 2` (raw) solo cubre 54 bloques de 3.468.182; cualquier corrupción del flujo de codificación de rango afectaría al resto sin recuperación parcial documentada.
+- El paquete está certificado solo sobre GB10 (`sm_121`). El cargador CUDA no tiene ruta documentada para otras arquitecturas, por lo que el rendimiento de 448,75 tok/s y 40,3 s de arranque no es portable.
+- La model card documenta rendimiento de sistema, no calidad del modelo: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad publicadas, y los tokens/s no informan sobre la precisión de las respuestas.
+- Al ser pesos redistribuidos sin ajuste fino, hereda los sesgos, el riesgo de alucinación y las limitaciones idiomáticas del modelo base Qwen4-35B-A3B, no documentados aquí.
+- Idiomas declarados únicamente inglés, francés y chino; el castellano no figura entre los idiomas soportados por el autor.
+- El repositorio pesa 75,5 GB y exige descargar 33 shards mediante `huggingface_hub` + `hf_transfer`; el arranque en frío requiere además compilar la imagen Docker si no está presente localmente.
+- El modelo carga 37,84 GiB en memoria: con 121 GiB unificados el margen es amplio en GB10, pero no cabe en GPU de consumo con 24 GB, que además carecerían de la arquitectura compilada.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones licencia del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial, ya que la model card de XENO no las reproduce.
+- El injerto `SELFWRITE` y el tap `TFCAP01` modifican activaciones en servicio; el intercambio en caliente de `alpha` debe validarse en pruebas antes de usarlo en producción.
+- Con 8 peticiones concurrentes el TPOT sube de 13,41 ms a 17,15 ms y el TTFT de 42,5 ms a 191,5 ms; los acuerdos de nivel de servicio deben dimensionarse con esos valores.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Levier-IA/Qwen4-35B-A3B-XENO-v7e4
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release previa XENO mode 1: https://huggingface.co/ichibanm/Qwen4-35B-A3B-XENO
-- Repositorio de despliegue DGX Spark: https://github.com/Levier-IA/Qwen4-35B-XENO-DGX-Spark
+- Hugging Face: https://huggingface.co/Levier-IA/Qwen4-35B-A3B-XENO-v7e4
+- Repositorio de despliegue: https://github.com/Levier-IA/Qwen4-35B-XENO-DGX-Spark
+- Integración continua del repositorio: https://github.com/Levier-IA/Qwen4-35B-XENO-DGX-Spark/actions/workflows/ci.yml
+- Licencia en el repositorio: https://github.com/Levier-IA/Qwen4-35B-XENO-DGX-Spark/blob/main/LICENSE
+- Resultados de benchmarks: `benchmarks/results/certified_live_bench.json` y `benchmarks/results/hero_boot_and_throughput_gb10.png` en el repositorio anterior
+- Modelo base: Qwen/Qwen4-35B-A3B (enlace no proporcionado en la información disponible)
+- Directorio de origen XNT1 modo 1 citado en la model card: `ichibanm/Qwen4-35B-A3B-XENO` (URL no proporcionada)

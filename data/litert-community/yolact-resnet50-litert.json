@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/YOLACT-ResNet50-LiteRT",
   "created_at": "2026-07-06T20:40:57.000Z",
-  "updated_at": "2026-11-04T21:04:22.000Z",
+  "updated_at": "2026-12-24T16:56:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",

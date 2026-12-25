@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/hydra-1-flash-Sushi-STQ-2.0bpw",
   "created_at": "2026-12-20T10:08:40.000Z",
-  "updated_at": "2026-12-20T17:33:48.000Z",
+  "updated_at": "2026-12-24T11:02:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 588,
+  "downloads_30d": 596,
   "trending_score": 0,
   "parameters": 48854424414,
   "parameters_human": "48.85B",

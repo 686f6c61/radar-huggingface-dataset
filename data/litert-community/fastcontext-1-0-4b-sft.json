@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/FastContext-1.0-4B-SFT",
   "created_at": "2026-06-26T19:16:14.000Z",
-  "updated_at": "2026-12-23T04:17:55.000Z",
+  "updated_at": "2026-12-25T06:23:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 957,
+  "downloads_30d": 1162,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

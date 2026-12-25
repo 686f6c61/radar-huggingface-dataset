@@ -2,103 +2,117 @@
 
 ## Resumen
 
-Arabic-Sentiment-BiLSTM es un clasificador de sentimiento en arabe desarrollado por Sakina Saif y publicado en Hugging Face. Se trata de un modelo de deep learning construido con Keras que combina embeddings preentrenados de fastText (300 dimensiones) con una capa Bidirectional LSTM de 16 unidades y una cabeza densa que produce tres clases: positivo, negativo y mixto. El modelo esta disenado para analisis de sentimiento en resenas y textos en arabe, un idioma con recursos limitados en el ecosistema de PLN.
+Arabic-Sentiment-BiLSTM es un clasificador de sentimiento para texto en arabe desarrollado por SakinaSaif y publicado en Hugging Face. El modelo resuelve una tarea concreta de procesamiento de lenguaje natural: asignar a una resena o texto en arabe una de tres etiquetas (positivo, negativo o mixto) junto con una puntuacion de confianza. Se apoya en una red neuronal recurrente Bidirectional LSTM sobre embeddings estaticos preentrenados de fastText, lo que lo convierte en un modelo ligero y de bajo coste computacional frente a los LLM generativos actuales.
 
-El modelo se entrena sobre el dataset `akhooli/ar_reviews_100k_3`, con casi 100.000 muestras divididas en entrenamiento, validacion y test. Su arquitectura es ligera (vocabulario de 20.000 tokens, longitud maxima de secuencia de 218) y el repositorio ocupa 0,3 GB, lo que lo hace adecuado para despliegues con recursos modestos. Es relevante como ejemplo de pipeline completo de PLN en arabe con preprocesado especifico del idioma y como alternativa de bajo coste frente a modelos transformer multilingues mucho mas grandes.
+El modelo se entrena sobre una version limpia de `akhooli/ar_reviews_100k_3` (99.971 muestras tras el filtrado, repartidas en 79.976 de entrenamiento, 9.997 de validacion y 9.998 de prueba). Su relevancia actual radica en que cubre un nicho poco atendido —analisis de sentimiento en arabe con la clase "mixto"— con un artefacto de solo 0,4 GB, desplegable en CPU y facil de integrar en pipelines de Keras. El contexto maximo de entrada es de 218 tokens, con un vocabulario de 20.000 unidades y embeddings de 300 dimensiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiLSTM (Keras) con embeddings fastText preentrenados |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 218 tokens (longitud maxima de secuencia) |
-| Tipos de cuantizacion | no disponible (formato nativo Keras) |
-| Idiomas soportados | arabe (ar) |
-| Licencia | other |
-| Formato de pesos | Keras (`.keras`), tokenizer en JSON, config en JSON y script de preprocesado en Python |
+| Arquitectura | Bidirectional LSTM sobre embeddings fastText (Keras Sequential) |
+| Parametros totales | No disponible (red pequena; ~6 M de pesos en embeddings mas ~40 k en capas recurrentes y densas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 218 tokens (max_len) |
+| Tipos de cuantizacion | No disponible (formato nativo `.keras`; sin cuantizaciones publicadas) |
+| Idiomas soportados | Arabe (`ar`) |
+| Licencia | Otra (`other`; condiciones no detalladas en la model card) |
+| Formato de pesos | `.keras` (Keras 3 / TensorFlow), mas `tokenizer.json`, `config.json` y `preprocess.py` |
+| Tamano del repositorio | 0,4 GB |
+| Vocabulario | 20.000 tokens |
+| Dimension de embedding | 300 |
+| Clases de salida | Positive, Negative, Mixed (softmax de 3 unidades) |
+| Libreria | Keras |
+| Pipeline | text-classification |
+| Descargas | 221 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-La red tiene la siguiente estructura: capa de embedding fastText de 300 dimensiones con vocabulario de 20.000 tokens, SpatialDropout1D con tasa 0,35, una capa Bidirectional LSTM de 16 unidades, Dropout de 0,5, capa Dense de 32 unidades con activacion ReLU, otro Dropout de 0,5 y capa de salida de 3 unidades con Softmax. El entrenamiento usa el optimizador Adam con tasa de aprendizaje 0,0003, batch size de 128, hasta 20 epocas, funcion de perdida Sparse Categorical Crossentropy, regularizacion L2 y callbacks EarlyStopping, ReduceLROnPlateau y ModelCheckpoint.
+El modelo es una red secuencial de Keras con la siguiente topologia: capa de embedding de 300 dimensiones inicializada con vectores fastText para 20.000 tokens, `SpatialDropout1D` con tasa 0,3, capa `Bidirectional LSTM` de 32 unidades en cada direccion, `Dropout` de 0,4, capa densa de 32 unidades con activacion ReLU, `Dropout` de 0,4 y capa de salida de 3 unidades con softmax. Se entrena sobre el dataset `SakinaSaif/Arabic-Sentiment-Reviews-Cleaned`, derivado de `akhooli/ar_reviews_100k_3`.
 
-El dataset de partida tenia 99.999 muestras; tras limpieza quedaron 99.971, repartidas en 79.976 de entrenamiento, 9.997 de validacion y 9.998 de test. El preprocesado incluye eliminacion de HTML y URL, retirada de diacriticos arabes, reduccion de caracteres repetidos, separacion de puntuacion y emojis, eliminacion de duplicados, tokenizacion y padding/truncation. No se menciona uso de RLHF, DPO ni tecnicas de ajuste por preferencias.
+El entrenamiento usa el optimizador Adam con tasa de aprendizaje 0,0001, tamano de lote 128, hasta 20 epocas, perdida `SparseCategoricalCrossentropy` y regularizacion L2 en las capas densas. Se aplican EarlyStopping, ReduceLROnPlateau y ModelCheckpoint. El preprocesado, incluido en `preprocess.py`, elimina etiquetas HTML y URLs, retira diacriticos, reduce letras repetidas, separa puntuacion y emojis de las palabras, elimina duplicados y unifica la longitud mediante padding o truncado. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa; el modelo es un clasificador puro, no generativo.
 
 ## Capacidades
 
-- Clasificacion de texto en tres clases de sentimiento: positivo (إيجابي), negativo (سلبي) y mixto (مختلط).
-- Analisis de sentimiento sobre resenas y textos en arabe.
-- Preprocesado integrado especifico para arabe (diacriticos, caracteres repetidos, emojis, HTML/URL).
-- No soporta generacion de texto, tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades de vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al arabe; no se documenta soporte para otros idiomas.
+- Clasificacion de sentimiento en texto en arabe en tres clases: positivo, negativo y mixto.
+- Devuelve la etiqueta predicha junto con una probabilidad de confianza (softmax).
+- Procesa entradas de hasta 218 tokens tras el preprocesado.
+- Incluye una funcion de limpieza (`preprocess_text`) que normaliza texto arabe: elimina marcado, diacriticos, duplicados y separa puntuacion.
+- No es un modelo generativo: no produce texto, codigo ni razonamiento.
+- Sin soporte de tool calling, function calling ni uso como agente.
+- Sin capacidades de vision ni audio.
+- Multilingue limitado al arabe (`ar`); no soporta otros idiomas.
 
 ## Casos de uso
 
-- Analisis de resenas de productos en comercio electronico: el modelo clasifica resenas en arabe en positivo, negativo o mixto, permitiendo agregar puntuaciones de satisfaccion por producto o vendedor con un coste computacional bajo.
-- Monitorizacion de redes sociales: procesar menciones y comentarios en arabe para detectar quejas o sentimiento negativo y priorizar respuestas de atencion al cliente.
-- Encuestas de satisfaccion abiertas: clasificar respuestas de texto libre en arabe para obtener metricas cuantitativas de satisfaccion sin revision manual.
-- Filtrado de contenido en plataformas: detectar comentarios negativos o problematicos en foros y secciones de comentarios en arabe.
-- Analisis de opinion sobre marcas: agregar el sentimiento de miles de resenas para construir paneles de seguimiento de reputacion.
-- Etiquetado asistido de datos: usar el modelo como preetiquetador para acelerar la anotacion de nuevos corpus en arabe, con revision humana posterior.
-- Clasificacion de tickets de soporte: enrutar automaticamente incidencias segun el tono del mensaje del usuario en arabe.
+- Analisis de resenas de productos en arabe: el modelo asigna a cada opinion una etiqueta y una probabilidad, lo que permite calcular puntuaciones de satisfaccion agregadas por producto o categoria. Es adecuado por su coste bajo y su entonamiento a resenas.
+- Monitorizacion de redes sociales y comentarios: clasificar en lotes los comentarios arabes para detectar tendencias negativas o mejoras en los terminos mixtos, con la clase "mixto" permitiendo aislar mensajes ambiguos para revision humana.
+- Enrutado de tickets de soporte: usar la etiqueta negativa y su probabilidad como senal de priorizacion de incidencias en un centro de ayuda arabigo, integrando el modelo en un pipeline de Keras o como microservicio.
+- Analisis de encuestas abiertas con NPS: convertir respuestas libres en arabe en indicadores positivos, negativos y mixtos para reportes automaticos.
+- Filtrado previo para moderacion de contenido: detectar resenas con sentimiento fuertemente negativo que merezcan una revision manual adicional.
+- Investigacion de PLN en arabe: punto de partida reproducible con pipeline de preprocesado, tokenizador y evaluacion publicada, util para comparar tecnicas sobre `ar_reviews_100k_3`.
+- Clasificacion en entornos con recursos limitados: al ser ligero y compatible con Keras, puede ejecutarse en CPU o en GPU de gama baja sin necesidad de LLM.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test:
+Las metricas publicadas en la model card son de evaluacion sobre el conjunto de prueba y validacion del propio dataset de entrenamiento:
 
-| Metrica | Valor |
-|---|---:|
-| Precision de validacion | 65,82 % |
-| Precision de test | 65,81 % |
-| Perdida de test | 0,7558 |
-| Precision macro | 65 % |
-| Recall macro | 66 % |
-| F1 macro | 65 % |
+| Conjunto / metrica | Valor |
+|---|---|
+| Validacion (accuracy) | 68,41 % |
+| Test (accuracy) | 68,64 % |
+| Test (loss) | 0,7328 |
+| Macro precision | 68 % |
+| Macro recall | 69 % |
+| Macro F1 | 68 % |
 
-Informe de clasificacion por clase:
+Desglose por clase:
 
 | Clase | Precision | Recall | F1 |
-|---|---:|---:|---:|
-| Mixed | 0,61 | 0,46 | 0,53 |
-| Negative | 0,67 | 0,76 | 0,71 |
-| Positive | 0,68 | 0,75 | 0,72 |
+|---|---|---|---|
+| Mixed | 0,62 | 0,55 | 0,58 |
+| Negative | 0,72 | 0,76 | 0,74 |
+| Positive | 0,71 | 0,76 | 0,73 |
 
-No se han publicado comparativas con otros modelos en la informacion disponible.
+No se han publicado comparativas con modelos externos (BERT arabigo, AraBERT, XLM-R u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo es muy pequeno (BiLSTM de 16 unidades y embeddings de 300 dimensiones con vocabulario de 20.000 tokens).
-- GPU recomendadas: cualquier GPU consumer es suficiente; no requiere A100 ni H100. Funciona en CPU con latencias aceptables para lotes pequenos.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, incluso GPUs integradas) y en CPU.
-- Opciones de despliegue: TensorFlow/Keras nativo, TensorFlow Serving, o exportacion a ONNX para inferencia optimizada. No hay soporte directo documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Inferencia muy ligera: el repositorio ocupa 0,4 GB, mayormente por los embeddings fastText; en memoria de ejecucion ocupa mucho menos.
+- Cabe holgadamente en cualquier GPU de consumo (incluso integradas) y funciona en CPU sin problemas de latencia.
+- No se han publicado mediciones de latencia ni throughput.
+- Recomendada para ejecucion en CPU por lotes con Keras/TensorFlow; el modo servidor (TGI, vLLM, llama.cpp, Ollama) no esta soportado porque el formato es `.keras` y la carga requiere `keras.models.load_model` y `preprocess.py`.
+- Para despliegue en produccion se recomienda exponer un servicio HTTP propio que cargue el modelo una sola vez y preprocese cada peticion con `preprocess_text`.
 
 ## Comparativa con modelos similares
 
+No se ha publicado informacion comparativa en la fuente; se ofrecen referencias generales de la categoria:
+
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arabic-Sentiment-BiLSTM | BiLSTM + fastText | no disponible | 218 tokens | other | Hugging Face |
-| MARBERT (sentiment) | Transformer BERT | ~163 M | 512 tokens | MIT/Apache (segun variante) | Hugging Face |
-| AraBERT (sentiment) | Transformer BERT | ~136 M | 512 tokens | Apache 2.0 | Hugging Face |
-| CAMeLBERT (sentiment) | Transformer BERT | ~110 M | 512 tokens | MIT | Hugging Face |
+| Arabic-Sentiment-BiLSTM | BiLSTM + fastText | No disponible | 218 tokens | Other (conditions unspecified) | Hugging Face, Keras |
+| AraBERT (referencia) | Transformer encoder | ~110 M (base) | 512 tokens | MIT/Apache-like (verificar) | Hugging Face |
+| XLM-R (referencia) | Transformer encoder | ~278 M (base) | 512 tokens | MIT (verificar) | Hugging Face |
+| Otros clasificadores arabe con fastText (referencia) | BoW / promedio de embeddings | No disponible | variable | variable | Hugging Face |
 
-Los modelos transformer preentrenados en arabe (AraBERT, MARBERT, CAMeLBERT) suelen obtener precisiones superiores en tareas de sentimiento, pero requieren mas recursos y tienen arquitecturas mas complejas. El BiLSTM de Sakina Saif es mas ligero y facil de desplegar en entornos con restricciones de memoria, a costa de un rendimiento menor (en torno al 65 % de precision).
+Nota: las filas de AraBERT y XLM-R se incluyen como alternativas reconocidas pero no se validan sus datos contra la fuente de este documento.
 
 ## Limitaciones y advertencias
 
-- Dificultad para identificar sentimiento mixto: F1 de 0,53 en la clase Mixed, con recall de 0,46.
-- El rendimiento puede variar entre dialectos arabes y dominios; el modelo se entrena sobre un dataset concreto de resenas.
-- Precision global moderada (65,81 % en test), insuficiente para aplicaciones donde se requiera alta fiabilidad sin revision humana.
-- Licencia "other": no se especifican los terminos exactos, por lo que es necesario revisar las condiciones antes de uso comercial.
-- Modelo no generativo: no soporta conversacion, razonamiento, tool calling ni otras capacidades de los LLM.
-- Longitud maxima de secuencia de 218 tokens: textos mas largos se truncan, lo que puede perder informacion relevante.
-- No hay informacion sobre sesgos especificos ni sobre el equilibrio de clases del dataset de entrenamiento.
-- En produccion conviene combinar con revision humana o con un modelo transformer mas grande cuando la precision sea critica.
+- Rendimiento limitado: accuracy de 68,64 % en test con F1 macro de 68 %; sensiblemente por debajo de los transformers tipo AraBERT.
+- Clase "Mixed" claramente mas debil (F1 = 0,58, recall 0,55), con tendencia a subdetectarla.
+- Sesgos por dominio: el dataset proviene de resenas arabe de 100K, por lo que la distribucion de lenguaje es propia de resenas; el propio autor advierte que el rendimiento puede variar segun dialecto y dominio.
+- Riesgo de sobreajuste al dataset de entrenamiento y de invalidacion en lenguas o registros distintos del arabe estandarizado no revisado.
+- Restricciones de licencia: la licencia se declara como `other` sin terminos explicitos en la model card; verificar antes de uso comercial.
+- No es un LLM: no mantiene contexto conversacional, no genera texto y no dispone de ventana larga; se limita a clasificar hasta 218 tokens tras el preprocesado.
+- Preprocesado obligatorio: las predicciones dependen de aplicar `preprocess_text` de forma consistente; usos directos sin preprocesado pueden degradar el resultado y desalinear el vocabulario.
+- No se han publicado cuantizaciones ni variantes ONNX; el despliegue en motores tipo TGI/llama.cpp no es compatible de forma directa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SakinaSaif/Arabic-Sentiment-BiLSTM
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/SakinaSaif/arabic1-sentment-app
-- Dataset: https://huggingface.co/datasets/akhooli/ar_reviews_100k_3
+- Hugging Face del modelo: https://huggingface.co/SakinaSaif/Arabic-Sentiment-BiLSTM
+- Dataset: https://huggingface.co/datasets/SakinaSaif/Arabic-Sentiment-Reviews-Cleaned
+- Dataset original: https://huggingface.co/datasets/akhooli/ar_reviews_100k_3
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/SakinaSaif/Arabic-Sentiment-2-App
+- Perfil del autor: https://huggingface.co/SakinaSaif

@@ -2,93 +2,87 @@
 
 ## Resumen
 
-`ghostcitadel/factory-scheduling-agent` es un agente de aprendizaje por refuerzo publicado por el usuario ghostcitadel en Hugging Face, orientado a la programación de talleres de trabajo (*job-shop scheduling*, JSS) en entornos flexibles con grupos de máquinas y estaciones paralelas. No es un modelo de lenguaje: se trata de una política entrenada desde cero con PPO sobre un codificador Graph Isomorphism Network (GIN) de dos iteraciones de paso de mensajes y 64 dimensiones ocultas, que produce acciones de despacho sobre un grafo de operaciones y precedencias.
+`ghostcitadel/factory-scheduling-agent` es un agente de aprendizaje por refuerzo desarrollado por el usuario ghostcitadel para planificación de talleres job-shop flexibles (flexible job-shop scheduling). El agente combina una red neuronal de grafos del tipo Graph Isomorphism Network (GIN) con un actor-crítico PPO entrenado desde cero sobre un entorno propio (`jss_env.py`) derivado del simulador de rutas de vehículos del autor, con 15 operaciones distribuidas en 15 grupos de máquinas con estaciones paralelas.
 
-Su relevancia es doble. Por un lado, demuestra un flujo completo y reproducible de RL para scheduling sobre grafos (entorno, entrenamiento y evaluación incluidos en el repositorio). Por otro, y de forma explícita, documenta un **resultado negativo**: la política iguala en makespan a reglas de despacho clásicas (FIFO, EDD, SPT) y no supera a EDD en tardanza, lo que convierte la ficha en un caso útil para evaluar cuándo el RL no aporta valor frente a heurísticas operativas sencillas.
+El interés de este modelo no reside en su rendimiento, sino en que se publica como resultado negativo documentado: en 100 instancias no vistas con 20 trabajos y 50 instancias con 50 trabajos, el agente obtiene exactamente el mismo makespan que reglas de despacho simples (FIFO, EDD, SPT) y no supera a EDD en tardiness (0,107 días frente a 0,065 días con n=20). El autor concluye explícitamente que las reglas de despacho simples siguen siendo la línea base operativa correcta para esta familia de instancias.
 
-El modelo está publicado bajo licencia Apache 2.0, con un checkpoint `model.pt` y curvas de entrenamiento, pero sin pesos en formatos estándar de inferencia de LLM (safetensors, GGUF) ni datos de idiomas.
+Es relevante para investigadores en scheduling con RL porque documenta con detalle la arquitectura, el entorno y la evaluación honesta de un caso donde el RL no aporta ventaja frente a heurísticas clásicas, algo poco frecuente en publicaciones de este tipo. El repositorio de pesos ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Graph Isomorphism Network (GIN), 2 iteraciones de message passing, 64 dimensiones ocultas + BatchNorm, mean pooling; cabeza actor-critic PPO |
-| Parametros totales | No disponible (el repo ocupa 0.0 GB y no se detalla el recuento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre grafos de operaciones del entorno) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Graph Isomorphism Network (GIN) con 2 iteraciones de message passing, 64 dimensiones ocultas, BatchNorm y mean pooling; actor-crítico PPO |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el estado es un grafo de operaciones) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint PyTorch (`model.pt`) |
+| Formato de pesos | checkpoint PyTorch (`model.pt`) con `state_dict` |
 
 ## Arquitectura y entrenamiento
 
-La política combina un encoder GIN con dos iteraciones de paso de mensajes, 64 unidades ocultas con BatchNorm y agregación por *mean pooling*, sobre un grafo cuyas características de nodo se amplían a 7 dimensiones (cota inferior de finalización, longitud de cola, holgura respecto a la fecha de entrega, entre otras) e incluyen aristas de cadena de precedencias. Sobre esa representación se entrena un actor-critic PPO con surrogate recortado, γ = 1, clip 0.2, coeficiente de entropía 0.01 y tasa de aprendizaje 2e-5.
+La política es una Graph Isomorphism Network con 2 iteraciones de message passing, 64 unidades ocultas, normalización por lotes y agregación por media (mean pooling), acoplada a un actor-crítico PPO con surrogate recortado, γ=1, clip 0,2, coeficiente de entropía 0,01 y tasa de aprendizaje 2e-5. Los nodos del grafo representan operaciones con vectores de características de 7 dimensiones (cota inferior de finalización, longitud de cola, holgura respecto a la fecha de entrega, entre otras) y las aristas codifican cadenas de precedencia. La recompensa se define como la mejora de la cota inferior menos la tardanza terminal. Respecto a la referencia L2D (arXiv:2010.12367), el autor simplifica el diseño ampliando las características de nodo y añadiendo aristas de cadena de precedencia.
 
-El entrenamiento se realizó desde cero sobre el entorno flexible de job-shop `rl/jss_env.py`, derivado de la ruta de vehículos del simulador: 15 operaciones sobre 15 grupos de máquinas con estaciones paralelas. Se ejecutaron 400 iteraciones de 2 episodios cada una, con un pool de instancias de 10 a 40 trabajos, en una Nvidia T4 durante aproximadamente 25 minutos y un pico de 234 MiB de GPU. El autor señala simplificaciones respecto a la referencia L2D (arXiv:2010.12367) y define la recompensa como la mejora de la cota inferior menos la tardanza terminal.
+El entrenamiento se realizó desde cero en una Nvidia T4 durante aproximadamente 25 minutos, con 400 iteraciones de 2 episodios cada una y un número de trabajos muestreado entre 15, 20 y hasta 50. El pico de memoria GPU fue de 234 MiB. El conjunto de datos asociado es `ghostcitadel/the-last-bolt` y el código del entorno y de evaluación está incluido tanto en el repositorio como en el dataset bajo `rl/src/`. Las curvas de entrenamiento se publican en `training_curves.json`.
 
 ## Capacidades
 
-- Toma de decisiones secuenciales de despacho sobre instancias de job-shop scheduling flexible.
-- Codificación de grafos de operaciones con GIN y agregación por *mean pooling*.
-- Política estocástica entrenada con PPO (actor-critic) y evaluación greedy sobre acciones válidas.
-- Soporte de entornos con precedencias (cadenas de precedencia como aristas) y estaciones paralelas por grupo de máquinas.
-- No dispone de generación de texto, razonamiento en lenguaje natural, código, matemáticas, visión, tool calling, capacidades de agente conversacional ni multilingüismo.
-- No dispone de modo de razonamiento explícito ni de etiquetas think.
+- Planificación de secuencias de despacho en entornos job-shop flexibles con estaciones paralelas.
+- Representación de estados mediante grafos con características de operación y restricciones de precedencia.
+- Política estocástica entrenada con PPO y evaluación greedy mediante `greedy_episode`.
+- Generalización entre tamaños de instancia: entrenado con n_jobs entre 15 y 50 y evaluado con n=20 y n=50.
+- No es un modelo de lenguaje: no genera texto, no hace tool calling, no soporta agentes conversacionales ni capacidades multilingües.
+- No incluye modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Evaluación de políticas RL frente a reglas de despacho: el modelo sirve como referencia reproducible para comparar PPO sobre GIN con FIFO, EDD y SPT en instancias de 20 a 50 trabajos, usando `evaluate.py` del repositorio.
-- Investigación en scheduling con grafos: permite reproducir el pipeline completo (entorno, entrenamiento y evaluación) en menos de media hora en una T4, útil para experimentos académicos de bajo coste.
-- Línea base negativa en artículos y tesis: documenta de forma honesta que, para esta familia de instancias, las reglas simples siguen siendo el baseline operativo correcto.
-- Prototipado de entornos de simulación: `jss_env.py` puede reutilizarse como banco de pruebas para otras políticas de RL en entornos derivados de rutas de vehículos.
-- Estudio de features de grafo en scheduling: las 7 dimensiones de nodo (cota inferior, cola, holgura) y las aristas de precedencia sirven como punto de partida para ablaciones.
-- Docencia y formación en RL aplicado: el caso ilustra el ciclo completo de diseño de recompensa, entrenamiento PPO y análisis crítico de resultados, incluida la publicación de resultados negativos.
+- Línea base de investigación en scheduling con RL: sirve como referencia reproducible para comparar nuevos agentes GIN+PPO sobre el mismo entorno `jss_env.py`, con código de evaluación incluido.
+- Estudio de resultados negativos en RL aplicado a operaciones: útil en docencia o artículos metodológicos para ilustrar por qué reglas de despacho simples (FIFO, EDD, SPT) pueden igualar o superar a un agente entrenado en familias de instancias concretas.
+- Prototipado de entornos de simulación: el código del entorno y del entrenamiento (400 iteraciones en una T4 en ~25 minutos) permite reproducir el pipeline completo en hardware de gama media.
+- Evaluación de representaciones con grafos: el diseño GIN con 2 iteraciones y características de 7 dimensiones sirve como punto de partida para experimentar con features adicionales o mayor profundidad de message passing.
+- Análisis de métricas de tardanza frente a makespan: el agente se evaluó con makespan, tardanza en días y porcentaje de trabajos a tiempo, lo que permite estudiar qué métricas son sensibles a la política de despacho.
+- Comparación de tamaños de instancia: al entrenar con n_jobs de 15 a 50 y evaluar con n=20 y n=50, se puede analizar la degradación de la política al escalar el número de trabajos.
+- Integración con simuladores de rutas de vehículos: el entorno deriva del simulador de rutas del autor, por lo que el agente puede adaptarse a problemas de scheduling con estaciones paralelas similares.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de evaluación sobre 100 instancias no vistas con n_jobs = 20 y 50 instancias con n_jobs = 50, comparando con reglas de despacho:
+| Escenario | Métrica | Agente GIN+PPO | EDD | FIFO | SPT |
+|---|---|---|---|---|---|
+| 100 instancias no vistas, n_jobs=20 | Makespan | igual que las reglas | igual | igual | igual |
+| 100 instancias no vistas, n_jobs=20 | Tardanza (días) | 0,107 | 0,065 | no disponible | no disponible |
+| 50 instancias, n_jobs=50 | Trabajos a tiempo (%) | 17,2 | no disponible | 15,4 | no disponible |
+| 50 instancias, n_jobs=50 | Tardanza (días) | 6,32 | no disponible | 6,30 | no disponible |
 
-| Metrica | Agente | FIFO / EDD / SPT |
-|---|---|---|
-| Makespan (n=20) | Paridad con las tres reglas (idéntico hasta 10 decimales en agregado) | Referencia |
-| Tardanza media (n=20) | 0.107 d | EDD: 0.065 d |
-| Porcentaje a tiempo (n=50) | 17.2% | FIFO/SPT: 15.4% |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que no es un modelo de lenguaje.
+El autor indica que SPT iguala a FIFO en todos los números porque todos los trabajos tienen la misma duración, por lo que no se reporta como línea base separada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el entrenamiento completo alcanzó un pico de 234 MiB en una Nvidia T4, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA (T4, RTX 3060, RTX 4090, A100, H100); también es viable en CPU para evaluación de instancias pequeñas.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en GPUs integradas para inferencia puntual.
-- Opciones de despliegue: carga directa del checkpoint `model.pt` con PyTorch y el entorno `jss_env.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles; el coste dominante es el bucle de simulación del entorno, no la inferencia de la red.
+- Entrenamiento: Nvidia T4, ~25 minutos para 400 iteraciones × 2 episodios, con pico de GPU de 234 MiB.
+- Inferencia: el checkpoint `model.pt` se carga con `torch.load(..., map_location="cpu")` y se ejecuta en CPU, así que no requiere GPU.
+- GPU recomendadas: cualquier GPU consumer o incluso CPU es suficiente dado el tamaño reducido del grafo (64 dimensiones ocultas, 15 operaciones en el caso base).
+- Cabida en GPU consumer: sí, con margen amplio; el pico de 234 MiB está muy por debajo de cualquier GPU consumer actual.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama o TGI); la ejecución es mediante PyTorch y el script `train_ppo.py` del repositorio.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ghostcitadel/factory-scheduling-agent | GIN + PPO para JSS | No disponible | No aplica | Paridad en makespan con FIFO/EDD/SPT; peor en tardanza que EDD | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| L2D (arXiv:2010.12367) | Referencia de RL para scheduling | No disponible | No aplica | No disponible en la información proporcionada | No disponible | Paper |
-| Reglas de despacho (FIFO, EDD, SPT) | Heurísticas deterministas | 0 | No aplica | Baseline operativo; EDD mejor en tardanza (0.065 d vs 0.107 d) | No aplica | Implementación trivial |
-
-No se dispone de datos de otros agentes RL comparables en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (agentes RL para job-shop scheduling) con datos de parámetros, contexto o rendimiento. La única referencia mencionada es L2D (arXiv:2010.12367), usada como base arquitectónica y no como comparativa de resultados.
 
 ## Limitaciones y advertencias
 
-- Resultado negativo publicado: el agente no supera a EDD en tardanza y solo iguala en makespan a las reglas de despacho, por lo que no debe desplegarse como sustituto de estas en producción.
-- Entrenamiento muy corto (400 iteraciones × 2 episodios) y sobre un único entorno derivado de una ruta de vehículos; la generalización a otras familias de instancias no está demostrada.
-- El repositorio ocupa 0.0 GB y no se detalla el recuento de parámetros ni el contenido completo de los archivos; conviene verificar el checkpoint antes de reutilizarlo.
-- Sin soporte de idiomas, texto ni visión: cualquier uso fuera de scheduling sobre grafos requiere reentrenamiento.
-- Riesgo de sobreajuste al pool de instancias de 10 a 40 trabajos; el comportamiento a n_jobs = 50 solo mejora marginalmente el porcentaje a tiempo (17.2% frente a 15.4%).
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni mantenimiento.
-- Sin datos de sesgos, alucinación o seguridad aplicables (no es un modelo generativo de lenguaje).
+- Resultado negativo publicado: el agente no supera a reglas de despacho simples; en makespan iguala a FIFO, EDD y SPT, y en tardanza con n=20 EDD lo mejora (0,065 días frente a 0,107 días).
+- En n=50 el agente tiene más trabajos a tiempo que FIFO (17,2 % frente a 15,4 %) pero también más tardanza (6,32 días frente a 6,30 días).
+- El autor indica que en este entorno el orden de despacho no puede cambiar el makespan, lo que limita el margen de mejora de cualquier política.
+- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling, agentes conversacionales ni multilingües; cualquier uso fuera del entorno `jss_env.py` requiere reentrenamiento.
+- El repositorio pesa 0,0 GB y no registra descargas ni likes; conviene verificar la disponibilidad y el contenido real de los ficheros antes de reutilizarlo.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, sin restricciones adicionales documentadas.
+- No se reportan sesgos ni riesgos de alucinación porque no es un modelo generativo de lenguaje.
+- No hay datos sobre cuantización, formatos GGUF ni despliegue en servidores de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ghostcitadel/factory-scheduling-agent
-- Paper de referencia citado en las etiquetas: https://arxiv.org/abs/2010.12367
-- Código de entorno y evaluación: incluido en el repositorio del dataset bajo `rl/` (`jss_env.py`, `train_ppo.py`, `evaluate.py`)
-- Curvas de entrenamiento: `training_curves.json` en el repositorio
-- Checkpoint: `model.pt` en el repositorio
+- Dataset asociado: https://huggingface.co/datasets/ghostcitadel/the-last-bolt
+- Referencia L2D: https://arxiv.org/abs/2010.12367

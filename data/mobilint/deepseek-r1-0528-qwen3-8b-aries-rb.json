@@ -5,7 +5,7 @@
   "author": "mobilint",
   "url": "https://huggingface.co/mobilint/DeepSeek-R1-0528-Qwen3-8B-aries-rb",
   "created_at": "2026-12-02T02:22:13.000Z",
-  "updated_at": "2026-12-21T11:34:57.000Z",
+  "updated_at": "2026-12-24T23:54:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

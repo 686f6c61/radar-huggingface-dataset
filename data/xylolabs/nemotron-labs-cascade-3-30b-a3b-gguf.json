@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-GGUF",
   "created_at": "2026-12-20T05:53:59.000Z",
-  "updated_at": "2026-12-20T23:04:50.000Z",
+  "updated_at": "2026-12-24T08:19:52.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 29216,
+  "downloads_30d": 30971,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",

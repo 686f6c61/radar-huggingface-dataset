@@ -2,52 +2,55 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-v3 es un artefacto cuantizado en formato GGUF del modelo DeepSeek-V4.1-Flash-1017 GSQ-RCO Coder, publicado por el usuario WaveCut. Se trata de una conversión para NInfer (en concreto para la bifurcación NInfer-all) de un build podado de DeepSeek-V4.1-Flash-1017 en el que ISTA-DASLab eliminó 192 de los 384 expertos enrutados de cada uno de los 40 bloques, seleccionados con el método RCO para preservar código, uso agéntico de herramientas, contexto largo y visión.
+DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-v3 es un artefacto GGUF de cuantización mixta publicado por WaveCut sobre el modelo Coder de ISTA-DASLab, que a su vez deriva de DeepSeek-V4.1-Flash-1017. Se trata de un modelo MoE con poda de expertos (se eliminan 192 de los 384 expertos enrutados de cada uno de los 40 bloques, quedando 192 por bloque con 6 activos por token) orientado a código, uso agéntico con herramientas, contexto largo y visión.
 
-El modelo es un transformer MoE con seis expertos activos por token, cuantizado con precisión mixta (predominantemente IQ1_M e IQ2_XXS en los expertos enrutados, Q5_K y Q8_0 en atención y expertos compartidos, FP32 en routers y matrices de hiperconexión). Su relevancia radica en que permite ejecutar un modelo de la familia DeepSeek V4.1 en una única GPU de 24 GB (RTX 4090) manteniendo los expertos en memoria de host fijada o en streaming desde disco, con soporte de decodificación especulativa DSpark, visión y llamadas a herramientas.
+El artefacto está empaquetado específicamente para NInfer-all, el fork de NInfer mantenido por iamwavecut; las builds upstream de NInfer rechazan el archivo porque la familia del modelo y los formatos `gguf_*` solo existen en NInfer-all. El motor permite ejecutarlo en una única GPU de 24 GB manteniendo los expertos enrutados en memoria host fijada (61,5 GiB) o transmitiéndolos en streaming desde el propio archivo.
 
-El pipeline declarado es image-text-to-text, está etiquetado con licencia MIT y el repositorio ocupa 77,1 GB. No se dispone de información sobre el número de parámetros totales ni sobre los idiomas soportados.
+Su relevancia práctica reside en que combina poda agresiva de expertos, cuantización mixta por tensor (IQ1_M, IQ2_XXS, IQ2_XS, Q5_K, Q8_0) y decodificación especulativa (DSpark) para hacer viable un modelo MoE de gran tamaño en hardware consumer, aunque con pérdida de capacidad fuera de los dominios usados para calibrar la búsqueda de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atención latente, hiperconexiones y componente Engram; poda de expertos (192 de 384 por bloque, 40 bloques) |
+| Arquitectura | Transformer MoE con atención latente y expertos compartidos; poda de expertos por bloque (192 de 384 expertos enrutados por bloque, 40 bloques) |
 | Parametros totales | no disponible |
-| Parametros activos | 6 expertos activos por token (valor absoluto de parámetros activos no disponible) |
-| Longitud de contexto | no disponible (se menciona soporte de contexto largo en la calibración de la poda) |
-| Tipos de cuantizacion | Precisión mixta: IQ1_M (44 de 80 bancos), IQ2_XXS (25), IQ2_XS (11) en expertos enrutados; Q5_K en expertos compartidos, proyecciones de salida y token table; Q8_0 en proyecciones de consulta y down-projection latente; FP32 en routers, compresores, indexadores, matrices de hiperconexión y normas |
+| Parametros activos | 6 expertos enrutados por token (parámetros activos numéricos no disponibles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Cuantización mixta por tensor: expertos enrutados en IQ1_M (44 de 80 bancos), IQ2_XXS (25) e IQ2_XS (11); expertos compartidos en Q5_K; atención latente con proyecciones de query y down Q8_0 y proyección up y salidas agrupadas Q5_K; tabla Engram en IQ4_NL (descarga separada) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (artefacto NInfer v3; requiere NInfer-all, no NInfer estándar) |
+| Formato de pesos | GGUF (librería `ninfer`, formato v3 de NInfer-all) |
+| Tamano del repo | 77,1 GB |
+| Pipeline | image-text-to-text |
+| Modelo base | ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF |
+| Descargas / likes | 2942 / 3 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con 40 bloques y 384 expertos enrutados por bloque en el modelo original. Este build aplica una poda de expertos que elimina 192 de los 384 expertos por bloque (un 50 %), seleccionados mediante el método RCO con calibración orientada a código, uso agéntico de herramientas, contexto largo y visión. Se mantienen 6 expertos activos por token, igual que en la versión sin podar. Incluye atención latente con proyecciones de consulta y down-projection cuantizadas, matrices de hiperconexión, un componente Engram (tabla de proyecciones descargable por separado) y un borrador DSpark para decodificación especulativa.
+El modelo es un MoE derivado de DeepSeek-V4.1-Flash-1017. ISTA-DASLab aplicó poda de expertos con el método RCO, eliminando 192 de los 384 expertos enrutados de cada uno de los 40 bloques y conservando los 192 restantes con la cuantización por tensor de su build IQ2_XXS. La selección de expertos se calibró para preservar código, uso agéntico de herramientas, contexto largo y visión. Cada token activa 6 expertos, igual que en la versión original, y el modelo mantiene expertos compartidos y atención latente con proyecciones cuantizadas en Q8_0 y Q5_K.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La cuantización conserva los bloques ggml byte a byte del GGUF original y el motor NInfer multiplica los bloques en su sitio. Los routers y matrices de hiperconexión se ensanchan de BF16/F16 a FP32 para preservar exactitud. La tabla Engram se lee desde disco (formato IQ4_NL), por lo que ocupa almacenamiento y no memoria de GPU.
+El artefacto de WaveCut no recuantiza: conserva byte a byte los bloques ggml de cada tensor del GGUF de origen y el motor multiplica dichos bloques in situ. La decodificación especulativa se apoya en borradores DSpark (`--spec dspark`) y en drafting por búsqueda en contexto. El modelo incluye además una tabla Engram externa que se descarga por separado y que se identifica por digest; se lee desde disco y no consume memoria de GPU. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de razonamiento (etiquetas think) según la model card.
-- Generación y comprensión de código, con énfasis en tareas de programación (build "Coder").
-- Visión: procesamiento de imágenes mediante el flag `--vision` (pipeline image-text-to-text).
-- Llamadas a herramientas: las llamadas DSML se devuelven como llamadas de herramienta en formato OpenAI.
-- Uso agéntico y razonamiento multi-paso, preservado por la calibración RCO de la poda.
-- Salida estructurada (structured output).
-- Decodificación especulativa con borradores DSpark (`--spec dspark`) y drafting por búsqueda en contexto.
-- Reutilización de prefijos de prompt y hasta ocho peticiones concurrentes.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento con soporte de modo de razonamiento (etiquetas think) en el motor NInfer-all.
+- Generación y asistencia de código, dominio para el que se calibró la selección de expertos.
+- Llamada a herramientas: las llamadas DSML se devuelven como tool calls en formato OpenAI.
+- Uso agéntico multi-paso con salidas estructuradas.
+- Capacidades de visión: entrada de imágenes mediante `--vision` (pipeline image-text-to-text).
+- Contexto largo, preservado explícitamente durante la poda de expertos.
+- Decodificación especulativa con borradores DSpark y drafting por búsqueda en contexto.
+- Servidor con hasta 64 peticiones concurrentes y reutilización de prefijos de prompt.
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede generar y revisar código en una RTX 4090 de 24 GB gracias a la cuantización mixta y al streaming de expertos, integrándose en editores o pipelines de CI/CD mediante llamadas a herramientas.
-- Agentes autónomos de desarrollo: el soporte de llamadas a herramientas en formato OpenAI y el razonamiento multi-paso permiten encadenar acciones sobre repositorios, ejecutar tests y corregir errores de forma iterativa.
-- Análisis de capturas y diagramas técnicos: con `--vision` puede interpretar imágenes junto a texto, por ejemplo para extraer información de diagramas de arquitectura o revisar interfaces.
-- Servicio de inferencia multiusuario: hasta ocho peticiones concurrentes con reutilización de prefijos de prompt lo hacen adecuado para servir a un equipo pequeño en una única GPU.
-- Generación con salida estructurada: útil para extraer datos de documentos o generar JSON validado en pipelines de datos.
-- Despliegue en entornos con presupuesto de VRAM limitado: los expertos enrutados pueden residir en memoria de host fijada (61,5 GiB) o transmitirse desde disco, con hilos de CPU calculando parte de los expertos mientras la GPU copia el resto.
-- Prototipado de decodificación especulativa: los borradores DSpark y el drafting por búsqueda en contexto permiten experimentar con aceleración de inferencia en hardware de consumo.
+- Asistente de código en local sobre una RTX 4090 de 24 GB: el artefacto está diseñado y probado para ejecutarse en una única GPU consumer con los expertos enrutados en memoria host fijada o en streaming desde el GGUF.
+- Integración en pipelines de CI/CD para revisión y generación de parches: el modelo devuelve tool calls en formato OpenAI y salidas estructuradas, lo que facilita encadenarlo con scripts de automatización.
+- Agente de programación multi-paso con acceso a herramientas: la combinación de reasoning, tool calling DSML y contexto largo permite bucles de agente con historiales extensos.
+- Análisis de documentación técnica con imágenes: el soporte de visión (`--vision`) permite procesar capturas de pantalla, diagramas o errores visuales junto con texto.
+- Servicio de inferencia multiusuario en una sola GPU: hasta 64 peticiones concurrentes y reutilización de prefijos de prompt reducen el coste por consulta en cargas de trabajo con system prompts compartidos.
+- Despliegue en entornos con VRAM limitada: la opción de streaming de expertos desde disco y el cómputo parcial en hilos de CPU permiten ejecutar el modelo cuando ni siquiera los pesos en host fijada son viables.
+- Evaluación comparativa de técnicas de cuantización y poda: el artefacto documenta la representación exacta de cada componente, útil como referencia para medir el impacto de IQ1_M/IQ2_XXS y de la poda RCO.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +58,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto está diseñado para ejecutarse en una única GPU de 24 GB (RTX 4090) con los expertos enrutados en memoria de host fijada (61,5 GiB) o en streaming desde el archivo GGUF de 77,1 GB.
-- GPU recomendadas: RTX 4090 (24 GB) es el objetivo declarado; no se especifican otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 con el esquema de expertos en host o streaming.
-- Opciones de despliegue: exclusivamente NInfer-all (bifurcación de iamwavecut/ninfer, rama master), disponible en GitHub releases o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estándar de NInfer rechazan este archivo.
-- Latencia y throughput: no disponibles. Se menciona que con expertos en host los hilos de CPU calculan una parte de los expertos faltantes de cada llamada de decodificación mientras la GPU copia el resto.
+- VRAM: el modelo está diseñado para caber en una única GPU de 24 GB (etiqueta `rtx-4090`), manteniendo los expertos enrutados en memoria host fijada (61,5 GiB) o en streaming desde el archivo GGUF.
+- GPU recomendadas: RTX 4090 (caso de referencia del autor); el contenedor `ghcr.io/iamwavecut/ninfer-all:cuda13.4` cubre GPUs recientes y `cuda12.9` está indicado para Pascal y Volta.
+- Cabe en GPU consumer: sí, en una GPU de 24 GB, con requisito adicional de RAM host para los expertos fijados o de almacenamiento rápido para streaming.
+- Despliegue: NInfer-all (fork de NInfer); las builds upstream de NInfer rechazan el archivo. Está disponible como binario en GitHub Releases y como imagen Docker `ghcr.io/iamwavecut/ninfer-all`.
+- Almacenamiento: el repo ocupa 77,1 GB; la tabla Engram IQ4_NL es una descarga aparte y consume disco, no memoria de GPU.
+- Latencia y throughput: no disponible; con expertos en host, hilos de CPU calculan parte de los expertos faltantes de cada paso de decodificación mientras la GPU copia el resto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Notas |
 |---|---|---|---|---|---|
-| WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-v3 | no disponible (MoE podado, 6 expertos activos/token) | no disponible | no disponible | MIT | GGUF NInfer v3, solo NInfer-all |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF base del que deriva este artefacto |
-| WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all | no disponible | no disponible | no disponible | no disponible | Conversión NInfer-all del modelo sin podar |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | no disponible | Recomendado por ISTA-DASLab para uso general (sin poda) |
+| DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-v3 (este) | no disponible (MoE con 192 de 384 expertos por bloque, 6 activos) | no disponible | no disponible | MIT | Solo NInfer-all; 77,1 GB; expertos en host o streaming; 24 GB de VRAM |
+| WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all | no disponible | no disponible | no disponible | MIT | Conversión del release sin podar orientado a uso general; cuantización IQ1_M |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | no disponible | Release sin poda de expertos, recomendado por ISTA-DASLab para uso general |
+| WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all | no disponible | no disponible | no disponible | MIT | Release actualizada del 14 de diciembre de 2026, con tabla Engram propia |
 
 ## Limitaciones y advertencias
 
-- La poda de la mitad de los expertos reduce capacidades fuera de los dominios calibrados (código, uso agéntico, contexto largo, visión); ISTA-DASLab recomienda las versiones sin podar para uso general.
-- El archivo solo funciona con NInfer-all; las builds estándar de NInfer lo rechazan y la familia de modelos y los formatos `gguf_*` solo existen en esa bifurcación.
-- La tabla Engram es una descarga separada (WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all) y solo se lee en formato IQ4_NL.
-- La cuantización IQ1_M/IQ2_XXS es muy agresiva y puede degradar la calidad frente al GGUF original; no se han publicado benchmarks que cuantifiquen la pérdida.
-- Riesgo de alucinación y sesgos: no disponible información específica; aplican los riesgos habituales de los modelos de lenguaje.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Licencia MIT declarada en el repositorio, aunque no se detallan restricciones adicionales del modelo base.
-- El autor solicita patrocinio para sufragar los alquileres de GPU de NInfer-all, lo que indica que el mantenimiento del motor depende de financiación externa.
+- La poda del 50 % de los expertos reduce capacidad fuera de los dominios usados para calibrar la búsqueda de expertos; ISTA-DASLab recomienda los releases sin poda para uso general.
+- El artefacto solo funciona con NInfer-all; las builds upstream de NInfer lo rechazan y no es compatible con vLLM, llama.cpp ni Ollama.
+- Requiere descargar por separado la tabla Engram en IQ4_NL y esta debe coincidir con el digest que declara el modelo.
+- El modelo está desactualizado respecto a la revisión 1214 publicada el 14 de diciembre de 2026, que tiene su propia tabla Engram.
+- Las etiquetas del repositorio mencionan decodificación especulativa y drafting DSpark, funciones que dependen del motor y no del archivo de pesos.
+- Uso con expertos en host o streaming implica latencia dependiente de la CPU, la RAM y el almacenamiento; no hay cifras publicadas de throughput.
+- Riesgo de alucinación, sesgos y cobertura de idiomas inherentes al modelo base: no disponible en la documentación proporcionada.
+- La licencia MIT permite uso comercial, pero el respaldo del código de inferencia (NInfer-all) y el mantenimiento del proyecto dependen de un único mantenedor que solicita patrocinio.
+- No se publican datos de benchmarks ni de longitud de contexto, por lo que cualquier afirmación de rendimiento debe validarse empíricamente antes de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-v3
-- Modelo base (GGUF): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF
-- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Versión sin podar recomendada: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- Conversión IQ1_M de NInfer-all: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all
-- Tabla Engram: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
-- NInfer (upstream): https://github.com/Neroued/ninfer
-- NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Contacto del autor: https://selit.ski/#contact
-- Papers referenciados en tags: arxiv:2604.18556, arxiv:2605.00649
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-v3
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- NInfer upstream: https://github.com/Neroued/ninfer
+- Modelo base GGUF: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF
+- Release sin poda de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
+- DeepSeek-V4.1-Flash-1017 original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Conversión IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all
+- Tabla Engram IQ4_NL: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
+- Release 1214 IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all
+- Tabla Engram de la release 1214: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
+- Contacto del mantenedor para patrocinio: https://selit.ski/#contact
+- Referencias arXiv citadas en las etiquetas: arxiv:2604.18556, arxiv:2605.00649

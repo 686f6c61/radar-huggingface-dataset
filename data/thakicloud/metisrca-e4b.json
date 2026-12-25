@@ -5,7 +5,7 @@
   "author": "ThakiCloud",
   "url": "https://huggingface.co/ThakiCloud/MetisRCA-E4B",
   "created_at": "2026-10-25T23:42:08.000Z",
-  "updated_at": "2026-12-10T04:12:34.000Z",
+  "updated_at": "2026-12-24T21:09:18.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 2047,
+  "downloads_30d": 2039,
   "trending_score": 0,
   "parameters": 7996156490,
   "parameters_human": "8.00B",
@@ -62,19 +62,19 @@
   "benchmarks": [
     {
       "task": "Incident root-cause diagnosis (greedy v4)",
-      "dataset": "Whole unseen split (1566 rows, held-out, internal)",
+      "dataset": "Whole unseen split (1566 rows, held-out, internal; top-1 over its 754 determinable rows)",
       "metric": "Top-1",
       "value": 0.8727
     },
     {
       "task": "Incident root-cause diagnosis (greedy v4)",
-      "dataset": "Whole unseen split (1566 rows, held-out, internal)",
+      "dataset": "Whole unseen split (1566 rows, held-out, internal; top-1 over its 754 determinable rows)",
       "metric": "Evidence F1",
       "value": 0.8183
     },
     {
       "task": "Incident root-cause diagnosis (greedy v4)",
-      "dataset": "Whole unseen split (1566 rows, held-out, internal)",
+      "dataset": "Whole unseen split (1566 rows, held-out, internal; top-1 over its 754 determinable rows)",
       "metric": "Fabricated-cause rate (lower is better)",
       "value": 0.0026
     }

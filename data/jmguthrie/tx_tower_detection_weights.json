@@ -5,7 +5,7 @@
   "author": "jmguthrie",
   "url": "https://huggingface.co/jmguthrie/tx_tower_detection_weights",
   "created_at": "2026-09-22T18:06:24.000Z",
-  "updated_at": "2026-12-18T15:43:36.000Z",
+  "updated_at": "2026-12-18T17:13:08.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

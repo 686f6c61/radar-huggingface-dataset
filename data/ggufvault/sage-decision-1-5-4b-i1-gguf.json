@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Sage-Decision-1.5-4B-i1-GGUF",
   "created_at": "2026-12-21T08:42:51.000Z",
-  "updated_at": "2026-12-23T17:09:09.000Z",
+  "updated_at": "2026-12-24T19:09:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 883,
+  "downloads_30d": 907,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Définition de complétion | Dictionnaire français",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/completion",
+      "snippet": "Feb 14, 2024 · Étymologie de « complétion » (Milieu XXe siècle) Probablement d'après l'anglais completion. Usage du mot « …Read more"
+    }
+  ]
 }

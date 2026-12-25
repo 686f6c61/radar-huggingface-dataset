@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Sico-GUI-0.8B-GGUF es la version cuantizada en formato GGUF de Sico-GUI-0.8B, un modelo multimodal de tipo image-text-to-text desarrollado por Microsoft Sico y convertido por Xylolabs para su uso con llama.cpp. El modelo original es un agente GUI especializado en Android que observa la pantalla del telefono mediante capturas y ejecuta acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo.
+Sico-GUI-0.8B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal Sico-GUI-0.8B de Microsoft, un agente de interfaz gráfica (GUI agent) orientado a Android. El modelo observa la pantalla del dispositivo mediante capturas de imagen y ejecuta acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo. Está construido sobre Qwen3.5-0.8B y se ha afinado durante siete rondas de "evolución conjunta datos-modelo" (Data–Model Co-Evolution), un bucle cerrado en el que las interacciones del modelo alimentan la siguiente ronda de datos de entrenamiento.
 
-Con 752.393.024 parametros (aproximadamente 0,8B), el modelo deriva de Qwen3.5-0.8B y se ha afinado mediante siete rondas de co-evolucion datos-modelo, una metodologia en la que las interacciones del agente alimentan el siguiente ciclo de entrenamiento. Su longitud de contexto es de 262.144 tokens, lo que permite mantener el historial completo de pasos de una tarea GUI extensa.
-
-La relevancia de esta ficha radica en que ofrece cuantizaciones GGUF optimizadas con OBS/GPTQ e imatrix, acompanadas de proyecciones multimodales (mmproj) en BF16 y Q8_0, lo que facilita el despliegue en hardware modesto con llama.cpp y llama-server. La licencia MIT permite uso comercial sin restricciones significativas.
+La versión original tiene 0,8B parámetros (752.393.024 pesos según metadatos del Hub) y una ventana de contexto de 262.144 tokens, lo que permite mantener el historial de pasos de una tarea GUI extensa. Esta variante GGUF, publicada por Xylolabs el 4 de diciembre de 2026, ofrece cuantizaciones desde Q2_K (0,34 GB) hasta Q8_0 (0,81 GB), junto con los ficheros de proyección multimodal `mmproj-BF16.gguf` y `mmproj-Q8_0.gguf`, y está pensada para ejecutarse con llama.cpp en hardware modesto. Su relevancia actual reside en que permite desplegar un agente GUI multimodal de 0,8B en GPUs de consumo o incluso en entornos con poca VRAM, manteniendo una fidelidad medida frente al modelo BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM multimodal decoder-only (imagen + texto -> texto) |
-| Parametros totales | 752.393.024 (~0,8B) |
+| Arquitectura | LM decoder-only multimodal (imagen + texto → texto), afinado desde Qwen3.5-0.8B |
+| Parametros totales | 752.393.024 (0,8B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q2_K, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K, Q8_0; mmproj en BF16 y Q8_0 |
+| Tipos de cuantizacion | Q2_K, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (con imatrix/OBS-GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp), con `mmproj-BF16.gguf` y `mmproj-Q8_0.gguf` para la parte visual |
 
 ## Arquitectura y entrenamiento
 
-Sico-GUI-0.8B es un modelo de lenguaje multimodal decoder-only que acepta como entrada una tarea de usuario en texto, la captura de pantalla actual y resumenes de pasos previos. Genera como salida un bloque de razonamiento y resumen de paso, seguido de un bloque de llamada a herramienta con una accion JSON etiquetada en XML. El modelo base es Qwen3.5-0.8B y fue afinado por Microsoft Sico entre septiembre y noviembre de 2026.
+Sico-GUI-0.8B es un modelo decoder-only multimodal que recibe como entradas la tarea del usuario en texto, la captura de pantalla actual y resúmenes de los pasos previos. Produce un bloque de razonamiento y resumen del paso, seguido de un bloque de llamada a herramienta con una acción JSON etiquetada en XML. Está afinado desde Qwen3.5-0.8B mediante siete rondas de evolución conjunta datos-modelo: en cada ronda, un modelo más fuerte explora más trayectorias, enriquece el grafo de máquina de estados (SMG) de cada aplicación y genera nuevas tareas y datos de entrenamiento para la ronda siguiente.
 
-El entrenamiento se realizo mediante siete rondas de co-evolucion datos-modelo, con un coste computacional de 8 x NVIDIA H20 durante 1,5 dias en total. En cada ronda, un modelo mas fuerte explora el entorno y produce trayectorias que enriquecen el State Machine Graph (SMG) de cada aplicacion, generando nuevas tareas y datos de entrenamiento paraection la siguiente ronda. La cuantizacion GGUF de Xylolabs emplea OBS/GPTQ con imatrix, y el modelo se publico el 4 de diciembre de 2026.
+El entrenamiento se realizó entre septiembre y noviembre de 2026 sobre 8 × NVIDIA H20, con un total de 1,5 días repartidos en las siete rondas. La versión GGUF ha sido cuantizada con OBS/GPTQ e imatrix por Xylolabs, y se compara frente al modelo BF16 en WikiText-2, chat y texto reservado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal a partir de capturas de pantalla.
-- Acciones GUI estructuradas: tap, type, scroll, navigate y answer, emitidas como llamadas a herramienta con JSON etiquetado en XML.
-- Soporte de tool calling / function calling mediante bloques de accion estructurados.
-- Razonamiento multi-paso con resumenes de pasos previos para mantener el estado de la tarea.
-- Capacidad de agente autonomo para completar tareas de extremo a extremo en Android.
-- Soporte multimodal imagen-texto (pipeline image-text-to-text).
-- Capacidades multilingues: no disponible.
+- Control de interfaz gráfica en Android: emite acciones estructuradas tap, type, scroll, navigate y answer en formato JSON con etiquetado XML.
+- Comprensión multimodal imagen + texto: procesa capturas de pantalla como entrada visual junto con la instrucción del usuario.
+- Razonamiento multi-paso: genera un bloque de razonamiento y resumen del paso antes de la acción, lo que facilita el encadenamiento de varias acciones para completar una tarea.
+- Llamada a herramientas (tool calling): la salida del modelo es una llamada a herramienta con un JSON de acción, apta para ser parseada por un orquestador.
+- Ventana de contexto muy amplia (262.144 tokens) para mantener el historial de pasos y resúmenes en tareas GUI largas.
+- Uso conversacional: la etiqueta `conversational` del Hub confirma soporte para interacción multi-turno.
 
 ## Casos de uso
 
-- Automatizacion de tareas en Android: el modelo recibe una captura de pantalla y una instruccion en lenguaje natural, y emite la secuencia de acciones (tap, scroll, type) necesaria para completar la tarea. Es adecuado porque su entrenamiento especifico en el dominio GUI le permite interpretar la interfaz y planificar pasos.
-- Testing automatizado de aplicaciones moviles: puede integrarse en pipelines de QA para recorrer flujos de usuario y verificar que las pantallas responden correctamente, gracias a su capacidad de emitir acciones estructuradas y resumenes de paso.
-- Asistentes de accesibilidad: el modelo puede traducir instrucciones habladas o escritas en acciones concretas sobre la pantalla, ayudando a usuarios con dificultades motoras a operar el telefono.
-- Agentes de automatizacion de back-office movil: tareas repetitivas como rellenar formularios, navegar entre menus o responder notificaciones pueden delegarse al agente, que mantiene el contexto de la tarea gracias a su ventana de 262.144 tokens.
-- Investigacion en co-evolucion datos-modelo: el modelo sirve como referencia para reproducir el ciclo SMG y evaluar como las trayectorias del agente mejoran el rendimiento en rondas sucesivas.
-- Despliegue en dispositivos con recursos limitados: las cuantizaciones Q4_K_M (0,51 GB) y Q5_K_M (0,61 GB) permiten ejecutar el modelo en GPUs consumer o incluso en entornos edge con llama.cpp, manteniendo una fidelidad alta respecto a BF16 (top-1 del 88,33% y 93,52% respectivamente).
+- Automatización de pruebas end-to-end en Android: el modelo recibe la captura de la app bajo prueba y emite las acciones necesarias para recorrer un flujo; su contexto de 262.144 tokens permite mantener todo el historial de pasos de una suite larga.
+- Agentes de automatización personal en móvil: asistente que ejecuta tareas como rellenar formularios, navegar por menús o responder notificaciones interpretando la pantalla paso a paso.
+- RPA ligera sin acceso a la API interna de la app: al operar solo con capturas y acciones, funciona sobre aplicaciones de terceros que no exponen API.
+- Orquestación de agentes con tool calling: el JSON de acción generado se entrega directamente a un ejecutor (ADB u otro driver) que aplica la acción sobre el dispositivo.
+- Despliegue en entornos de recursos limitados: la cuantización Q4_K_M (0,51 GB) permite ejecutar el agente en GPU de consumo o en portátiles con llama.cpp, con una fidelidad medida del 87,90% de top-1 frente al BF16.
+- Investigación en evolución datos-modelo: reproduce el bucle SMG + tareas descrito en el paper de Sico para experimentar con nuevas apps o dominios.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a la fidelidad de las cuantizaciones GGUF frente a BF16, medidos en NVIDIA H200 con llama.cpp (`-ngl 99`) sobre WikiText-2, chat y texto retenido.
+La model card publica la fidelidad de cada cuantización frente al BF16 en NVIDIA H200 con `llama.cpp` (`-ngl 99`):
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | Ans7 |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Held-out KL | Top-1 | Ans7 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Q2_K | 0,34 GB | 0,536734 | 64,08% | 0,706117 | 0,575063 | 63,85% | 4/7 |
-| IQ3_M | 0,42 GB | 0,135497 | 79,42% | 0,163428 | 0,148101 | 80,64% | 5/7 |
-| IQ4_XS | 0,46 GB | 0,068383 | 86,08% | 0,082904 | 0,083923 | 85,23% | 5/7 |
-| IQ4_NL | 0,50 GB | 0,046938 | 88,28% | 0,056565 | 0,051812 | 87,55% | 5/7 |
-| Q4_K_M | 0,51 GB | 0,043878 | 88,33% | 0,053341 | 0,047594 | 87,90% | 6/7 |
-| Q5_K_M | 0,61 GB | 0,011791 | 93,52% | 0,014697 | 0,013062 | 93,79% | 5/7 |
-| Q6_K | 0,66 GB | 0,005004 | 95,48% | 0,005927 | 0,005884 | 95,80% | 6/7 |
-| Q8_0 | 0,81 GB | 0,002164 | 97,23% | 0,002476 | 0,002741 | 96,92% | 6/7 |
+| Xylolabs Q2_K | 0.34 GB | 0.536734 | 64.08% | 0.706117 | 0.575063 | 63.85% | 4/7 |
+| Xylolabs IQ3_M | 0.42 GB | 0.135497 | 79.42% | 0.163428 | 0.148101 | 80.64% | 5/7 |
+| Xylolabs IQ4_XS | 0.46 GB | 0.068383 | 86.08% | 0.082904 | 0.083923 | 85.23% | 5/7 |
+| Xylolabs IQ4_NL | 0.50 GB | 0.046938 | 88.28% | 0.056565 | 0.051812 | 87.55% | 5/7 |
+| Xylolabs Q4_K_M | 0.51 GB | 0.043878 | 88.33% | 0.053341 | 0.047594 | 87.90% | 6/7 |
+| Xylolabs Q5_K_M | 0.61 GB | 0.011791 | 93.52% | 0.014697 | 0.013062 | 93.79% | 5/7 |
+| Xylolabs Q6_K | 0.66 GB | 0.005004 | 95.48% | 0.005927 | 0.005884 | 95.80% | 6/7 |
+| Xylolabs Q8_0 | 0.81 GB | 0.002164 | 97.23% | 0.002476 | 0.002741 | 96.92% | 6/7 |
 
-No se han publicado resultados de benchmarks de tareas GUI (por ejemplo, tasas de exito en Android) en la informacion disponible.
+Estos datos miden fidelidad respecto al BF16, no rendimiento absoluto en tareas GUI; no se han publicado benchmarks de éxito en tareas (por ejemplo, tasa de cumplimiento en apps Android) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,34 GB (Q2_K) y 0,81 GB (Q8_0) para los pesos del modelo, mas la proyeccion multimodal mmproj (BF16 o Q8_0) y el overhead de contexto. Con contexto largo (262.144 tokens) la KV cache puede incrementar sustancialmente el consumo.
-- GPU recomendadas: el modelo cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100, H200). Los benchmarks de fidelidad se midieron en NVIDIA H200.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 2-4 GB de VRAM libre segun cuantizacion y longitud de contexto.
-- Opciones de despliegue: llama.cpp y llama-server (comando de ejemplo en la model card: `llama-server -hf Xylolabs/Sico-GUI-0.8B-GGUF:Q4_K_M --mmproj mmproj-Q8_0.gguf --jinja`). Compatible con endpoints (tag `endpoints_compatible`).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: entre ~0,34 GB (Q2_K) y ~0,81 GB (Q8_0) para los pesos cuantizados, más el fichero de proyección multimodal (`mmproj-Q8_0.gguf` o `mmproj-BF16.gguf`); con contexto de 262.144 tokens la caché KV domina el consumo, muy superior a los pesos.
+- GPU recomendadas: cualquier GPU con varios GB de VRAM libre; los benchmarks de la model card se midieron en NVIDIA H200, pero el tamaño de pesos permite tarjetas muy modestas.
+- Cabe en GPU de consumo: sí, RTX 3060/4060 y superiores, incluso en portátiles, siempre que se recorte la longitud de contexto.
+- Despliegue: llama.cpp (`llama-server -hf Xylolabs/Sico-GUI-0.8B-GGUF:Q4_K_M --mmproj mmproj-Q8_0.gguf --jinja`), compatible con endpoints; no se menciona soporte vLLM ni Ollama en la documentación del modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sico-GUI-0.8B-GGUF (Xylolabs) | 0,8B | 262.144 | MIT | GGUF en Hugging Face |
-| Sico-GUI-2B (Microsoft) | 2B | no disponible | MIT | Hugging Face (modelo base) |
-| Sico-GUI-4B (Microsoft) | 4B | no disponible | MIT | Hugging Face (modelo base) |
-| Sico-GUI-9B (Microsoft) | 9B | no disponible | MIT | Hugging Face (modelo base) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---:|---:|---|---|---|
+| Xylolabs/Sico-GUI-0.8B-GGUF | 0,8B | 262.144 | GGUF (Q2_K–Q8_0) | MIT | Cuantizacion de Sico-GUI-0.8B para llama.cpp |
+| microsoft/Sico-GUI-0.8B | 0,8B | 262.144 | safetensors | MIT | Modelo base original en BF16 |
+| microsoft/Sico-GUI-2B / 4B / 9B | 2B / 4B / 9B | no disponible | safetensors | MIT | Misma familia, mayor tamano |
 
-La familia Sico-GUI se publica en cuatro tamanos (0.8B, 2B, 4B y 9B) con la misma licencia MIT. No se dispone de datos comparativos de rendimiento frente a otros agentes GUI en la informacion proporcionada.
+No se dispone de comparativa con otros agentes GUI de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; en el dominio GUI puede traducirse en acciones erroneas sobre la pantalla, por lo que se recomienda validacion o supervisacion en produccion.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan documentados. El modelo esta especializado en Android; su comportamiento en otras plataformas (iOS, escritorio) no esta garantizado.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial con atribucion y sin garantia.
-- Caveats para produccion: las cuantizaciones de baja precision (Q2_K, IQ3_M) degradan notablemente la fidelidad (top-1 de 64,08% y 79,42% respectivamente); para produccion se recomienda Q4_K_M o superior. La proyeccion multimodal debe descargarse por separado (mmproj-BF16.gguf o mmproj-Q8_0.gguf) y el flag `--jinja` es necesario para el formato de plantilla.
+- Orientado exclusivamente a GUI de Android: no es un modelo de propósito general y su salida esperada es una acción JSON etiquetada en XML.
+- Las cuantizaciones agresivas degradan notablemente la fidelidad: Q2_K baja al 64,08% de top-1 en WikiText-2 y 4/7 en Ans7; para producción se recomienda Q4_K_M o superior.
+- Riesgo de acciones erróneas: al tratarse de un agente que opera un dispositivo, una salida mal parseada o alucinada puede desencadenar taps o textos no deseados; conviene validar el JSON y aplicar límites de pasos.
+- El contexto de 262.144 tokens es costoso en memoria KV y latencia; para tareas cortas conviene truncar.
+- Idiomas soportados no declarados en el Hub; la precisión multilingüe no está verificada.
+- No se publican tasas de éxito en tareas reales; los benchmarks son de fidelidad de cuantización frente al BF16.
+- Licencia MIT en el repo de cuantización; debe verificarse también el cumplimiento de la licencia del modelo base y de Qwen3.5-0.8B antes de uso comercial a gran escala.
+- La salida depende de la calidad de la captura de pantalla; resoluciones inusuales o interfaces muy dinámicas pueden degradar el comportamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-GGUF
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B
 - Coleccion Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
-- Sico-GUI-2B: https://huggingface.co/microsoft/Sico-GUI-2B
-- Sico-GUI-4B: https://huggingface.co/microsoft/Sico-GUI-4B
-- Sico-GUI-9B: https://huggingface.co/microsoft/Sico-GUI-9B
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
-- Repositorio Sico: https://github.com/microsoft/Sico
-- Harness Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/sico-gui-0.8b-gguf/
+- Repo Sico: https://github.com/microsoft/Sico
+- Harness: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
+- Guia Model Zoo: https://modelzoo.xylolabs.com/m/sico-gui-0.8b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Publicacion Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/

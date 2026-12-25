@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "aoikamishiro/ruri-v3-310m-GGUF",
+  "slug": "aoikamishiro-ruri-v3-310m-gguf",
+  "author": "aoikamishiro",
+  "url": "https://huggingface.co/aoikamishiro/ruri-v3-310m-GGUF",
+  "created_at": "2026-12-25T08:45:43.000Z",
+  "updated_at": "2026-12-25T08:46:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "modernbert",
+    "embeddings",
+    "feature-extraction",
+    "ja",
+    "base_model:cl-nagoya/ruri-v3-310m",
+    "base_model:quantized:cl-nagoya/ruri-v3-310m",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 314611968,
+  "parameters_human": "314.6M",
+  "storage_bytes": 631860576,
+  "storage_human": "632 MB",
+  "context_length": 8192,
+  "base_model": "cl-nagoya/ruri-v3-310m",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

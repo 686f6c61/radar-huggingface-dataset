@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Artefacto de inferencia en formato `.ninfer` (v3) del modelo Qwen3.8-27B, preparado por el usuario WaveCut a partir del GGUF cuantizado IQ3_S de ISTA-DASLab (Qwen3.8-27B-GSQ-RCO-GGUF) y del adaptador DFlash2 de z-lab. El modelo base es un Qwen3.8-27B de 64 capas con mezcla de bloques transformer y capas GDN (gated delta network), orientado a tareas de imagen-texto-a-texto, con cabecera MTP (multi-token prediction) y torre de visión. La cuantización mixta GSQ-RCO promedia 3,5 bits por peso, lo que permite ejecutar un modelo de 27B en GPUs de consumo como RTX 3090, RTX 4090 o RTX 5090.
+Qwen3.8-27B-GSQ-RCO-IQ3_S-NInfer-all es un artefacto empaquetado en formato `.ninfer` (versión 3) creado por WaveCut a partir de la cuantización mixta IQ3_S de ISTA-DASLab del modelo Qwen3.8-27B (3,5 bits por peso de media) y del adaptador de borrado especulativo DFlash2 de z-lab. El paquete conserva los bloques ggml originales de cada tensor sin recuantizar, añade la torre de visión en BF16 y el cabezal MTP Q6_K, e incluye una cabeza de propuesta basada en las filas Q4_K del cabezal de salida para los 131.072 tokens más frecuentes.
 
-La relevancia de este artefacto es que empaqueta en un único fichero de 13,99 GiB el modelo de texto cuantizado, la torre de visión en BF16, la cabecera MTP en Q6_K, el adaptador de borrador DFlash2 en Q8 y una cabecera de propuesta para decodificación especulativa. La conversión preserva los bloques ggml originales byte a byte (sin recuantizar) y el motor los multiplica en su sitio. El artefacto está creado y probado exclusivamente para **NInfer-all**, el fork de WaveCut de NInfer; las builds upstream de NInfer rechazan este fichero.
+El modelo es multimodal de imagen y texto con una ventana de contexto de 262.144 tokens y está orientado a ejecutarse íntegramente en GPU de consumo (RTX 3090, 4090 y 5090), con un único archivo de 15.017.456.896 bytes (13,99 GiB) y 10,95 GiB de pesos de texto residentes sin visión ni borradores. Su relevancia radica en que permite servir contexto largo y visión en equipos de 24 GB mediante decodificación especulativa y cuantización de precisión mixta, aunque con una dependencia estricta del motor NInfer-all (fork de iamwavecut), ya que el NInfer estándar rechaza el archivo. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida transformer + GDN (gated delta network), 64 capas, con cabecera MTP y torre de visión |
-| Parametros totales | 27B (según nombre del modelo base; no se detalla desglose) |
+| Arquitectura | Transformer Qwen3.8-27B con 64 capas de texto, cabezal MTP y bloques GDN (atencion lineal/estado) en la rama de control; adaptador DFlash2 para borrado especulativo |
+| Parametros totales | 27B (según el nombre y el receta `qwen3_8_27b_gguf`) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 176.128 tokens (valor de `--max-context` y `--kv-capacity` en el ejemplo de ejecución) |
-| Tipos de cuantizacion | Mixta: IQ3_S, IQ3_XXS, IQ4_XS, Q4_K, IQ2_S, Q2_K, IQ2_XS, IQ2_XXS, IQ1_M (media 3,5 bits/peso); Q6_K en cabecera MTP; Q8 en adaptador DFlash2; BF16/FP32 en controles GDN y normas |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | IQ3_S, IQ3_XXS, IQ4_XS, Q4_K, IQ2_S, Q2_K, IQ2_XS, IQ2_XXS e IQ1_M (precisión mixta por tensor, 3,5 bits/peso de media); cabezal de salida Q4_K/IQ2_S; cabezal MTP Q6_K; adaptador DFlash2 Q8; torre de visión BF16 con proyección Q4/Q5/Q6/Q8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` v3 (un único fichero de 15.017.456.896 bytes / 13,99 GiB); derivado de GGUF |
+| Formato de pesos | `.ninfer` v3 (bloques ggml empaquetados, no recuantizados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B combina 64 capas transformer con capas GDN (gated delta network), un mecanismo de atención lineal recurrente. Los controles GDN (A/B, normas, convolución, `A_log`, `dt_bias`) se restauran en BF16/FP32 siguiendo las convenciones del exportador de llama.cpp: cabeceras de valor agrupadas, `w` en lugar de `1 + w` y `A_log` derivado de `-exp(A_log)`. La proyección de salida GDN conserva el orden de columnas almacenado y lee su entrada mediante una permutación registrada en el artefacto.
+El artefacto empaqueta un modelo de 64 capas de texto cuyas proyecciones conservan los bloques ggml de la cuantización IQ3_S de ISTA-DASLab, con un tipo de cuantización distinto por tensor (mayoritariamente IQ3_S, IQ3_XXS, IQ4_XS y Q4_K en las proyecciones principales, y menores IQ2_S, Q2_K, IQ2_XS, IQ2_XXS e IQ1_M hasta promediar 3,5 bits por peso). Los controles de la rama GDN (A/B, normas, convolución, `A_log` y `dt_bias`) se restauran en BF16/FP32 siguiendo las convenciones del exportador de llama.cpp, con permutación registrada para la proyección de salida. Se añade el adaptador DFlash2 en Q8 (borrado especulativo), el cabezal MTP Q6_K y una cabeza de propuesta con las filas Q4_K del cabezal de salida para los 131.072 tokens más frecuentes del ranking de NInfer.
 
-El artefacto integra además tres componentes adicionales: una cabecera MTP en Q6_K para predicción multi-token, un adaptador DFlash2 (Q8) de z-lab/Qwen3.8-27B-DFlash2 para decodificación especulativa con borrador, y una cabecera de propuesta que reutiliza las filas Q4_K de la cabecera de salida para los 131.072 tokens más frecuentes del ranking de tokens de NInfer. La torre de visión usa el proyector BF16 de la release oficial, con cuantización por grupos Q4/Q5/Q6/Q8. La plantilla de chat es `qwen3_8.jinja`, fijada por NInfer. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases de RLHF/DPO o destilación. La conversión se realiza con `tools.convert` del repositorio NInfer-all, usando la receta `qwen3_8_27b_gguf`, y el artefacto usa la plantilla de chat `qwen3_8.jinja` fijada por NInfer. La innovación técnica clave es la compatibilidad byte a byte con los bloques de cuantización del GGUF original sin recuantizar, junto con la decodificación especulativa vía DFlash2 y la cabeza de propuesta.
 
 ## Capacidades
 
-- Generación de texto en modalidad imagen-texto-a-texto (pipeline `image-text-to-text`), con torre de visión integrada.
-- Razonamiento multi-paso y decodificación especulativa mediante MTP y borrador DFlash2.
-- Contexto largo de hasta 176.128 tokens con KV cache en `rk8v4` y estado GDN en FP16.
-- Soporte de plantilla de chat estilo Qwen3.8 con etiquetas think para modo de razonamiento.
-- Capacidades multilingües: no disponibles (el campo de idiomas está vacío en la información).
-- Tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Generación de texto multimodal: la pipeline es `image-text-to-text` y el paquete incluye torre de visión en BF16 con proyección cuantizada, por lo que soporta entrada de imágenes además de texto.
+- Contexto largo de hasta 262.144 tokens en un único flujo, según la card.
+- Decodificación especulativa mediante adaptador DFlash2 y cabeza de propuesta con los 131.072 tokens más frecuentes.
+- Cabezal MTP (multi-token prediction) en Q6_K.
+- Ejecución en GPU NVIDIA desde Pascal hasta Blackwell con el fork NInfer-all.
+- Razonamiento multi-paso y tool calling: no disponible en la información proporcionada; la card no lo detalla.
 
 ## Casos de uso
 
-- **Asistente multimodal de escritorio**: ejecutar el modelo en una RTX 4090 o RTX 5090 con el contenedor de NInfer-all para procesar capturas de pantalla, diagramas y texto en una única sesión, aprovechando la torre de visión BF16 y el contexto de 176k tokens.
-- **Análisis de documentos largos con imágenes**: extraer información de PDFs con tablas y figuras usando el contexto extendido y el modo de razonamiento, útil para revisión técnica o auditoría documental.
-- **Generación de código asistida con borrador especulativo**: desplegar con `--spec mtp --draft-tokens 3` para reducir la latencia de generación en entornos de autocompletado de código en IDE, siempre que el hardware sea una de las GPUs soportadas.
-- **Agente de investigación multi-turno**: mantener conversaciones largas con memoria de contexto amplia en tareas de búsqueda y síntesis, usando el estado GDN en FP16 para estabilidad numérica en secuencias extensas.
-- **Prototipado de pipelines de visión-lenguaje**: servir el modelo con `--model-id qwen3.8-27b` en un endpoint HTTP local para evaluar tareas de captioning, VQA o descripción de diagramas antes de invertir en infraestructura mayor.
-- **Evaluación de cuantización mixta en producción**: comparar el rendimiento de IQ3_S/IQ4_XS/Q4_K en tareas reales sobre RTX 3090 para decidir el compromiso calidad-memoria antes de desplegar el GGUF completo.
+- Asistente de código en local sobre RTX 3090/4090/5090: el archivo de 13,99 GiB (10,95 GiB de pesos de texto residentes) permite cargar un modelo de 27B cuantizado a 3,5 bits en 24 GB de VRAM, dejando espacio para el contexto y los borradores.
+- Análisis de documentos e imágenes extensos: con 262.144 tokens de ventana y soporte de visión se puede procesar manuales, capturas o informes largos en una sola pasada sin trocear.
+- Investigación on-premise sin fuga de datos: al ejecutarse en GPU de consumo con Docker y la imagen `ghcr.io/iamwavecut/ninfer-all`, se despliega en estaciones de trabajo locales sin servicios en la nube.
+- Evaluación de técnicas de cuantización mixta: el artefacto permite comparar por capas tipos IQ3_S/IQ3_XXS/IQ4_XS/Q4_K/IQ2_S frente al GGUF original sin recuantizar, útil para estudios de precisión efectiva.
+- Servir contexto largo con latencia reducida: el uso de DFlash2 y la cabeza de propuesta sobre los 131.072 tokens más frecuentes acelera la generación en flujos de conversación o resumen continuo.
+- Benchmarking de inferencia en GPUs de consumo: las etiquetas del repositorio (rtx-3090, rtx-4090, rtx-5090) indican soporte y pruebas orientadas a estas tarjetas, adecuado para comparar latencia entre arquitecturas Ampere y Ada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,99 GiB para el fichero completo; 10,95 GiB de pesos de texto residentes sin visión ni borradores. Con torre de visión y adaptador DFlash2 cargados, se aproxima al tamaño total del fichero.
-- GPUs objetivo declaradas: RTX 3090, RTX 4090, RTX 5090 y RTX PRO 6000 Blackwell.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090/5090 (24-32 GB de VRAM), con margen para KV cache en `rk8v4` y estado GDN en FP16.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de WaveCut), vía binarios de releases de GitHub o imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Requiere driver NVIDIA de la rama CUDA 13 (580 o superior) y NVIDIA Container Toolkit. Las builds upstream de NInfer rechazan este fichero.
-- Latencia y throughput: no disponibles. El ejemplo de ejecución usa `--spec mtp --draft-tokens 3` para decodificación especulativa en un único stream.
+- VRAM estimada: 13,99 GiB para el archivo completo; 10,95 GiB residentes de pesos de texto sin torre de visión ni borradores. Con contexto completo de 262.144 tokens se requiere además la caché KV correspondiente, no cuantificada en esta ficha.
+- GPU recomendadas por el autor: RTX 3090 (24 GB), RTX 4090 (24 GB) y RTX 5090 (32 GB). La tarjeta soporta desde Pascal hasta Blackwell.
+- Cabida en GPU de consumo: sí, en tarjetas de 24 GB o más; la card menciona explícitamente RTX 3090, 4090 y 5090.
+- Motor de despliegue: NInfer-all (fork de `iamwavecut/ninfer`), con imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (y `cuda12.9` para Pascal y Volta) y Releases en GitHub. Se requiere driver NVIDIA de la rama CUDA 13 (580 o superior) y el NVIDIA Container Toolkit. El NInfer upstream no admite este archivo.
+- Otros motores (llama.cpp, vLLM, Ollama, TGI): no soportados según la información disponible, ya que el formato `.ninfer` es específico de NInfer y los tipos `gguf_*` solo existen en el fork.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B GSQ-RCO IQ3_S (NInfer-all) | 27B | 176.128 tokens | Apache 2.0 | `.ninfer` v3, solo NInfer-all |
-| ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF | 27B | no disponible | Apache 2.0 | GGUF, ecosistema llama.cpp |
-| z-lab/Qwen3.8-27B-DFlash2 | 27B | no disponible | no disponible | adaptador de borrador DFlash2 |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Notas |
+|---|---|---|---|---|---|
+| WaveCut Qwen3.8-27B-GSQ-RCO-IQ3_S-NInfer-all | 27B | 262.144 | `.ninfer`, NInfer-all | Apache 2.0 | Incluye visión, MTP y DFlash2; 13,99 GiB |
+| ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF | 27B | no disponible | GGUF (IQ3_S), llama.cpp | no disponible | Base del paquete; no recuantizado aquí |
+| z-lab/Qwen3.8-27B-DFlash2 | no disponible | no disponible | Adaptador | no disponible | Adaptador de borrado especulativo integrado en Q8 |
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad restringida**: el artefacto solo funciona con NInfer-all (fork de WaveCut) desde el commit `8706bfc0`; las builds upstream de NInfer lo rechazan. Esto limita la portabilidad frente a un GGUF estándar.
-- **Cuantización agresiva**: media de 3,5 bits por peso con bloques IQ1_M, IQ2_XXS e IQ2_XS en algunos tensores; es esperable degradación de calidad frente a cuantizaciones de 4-5 bits, aunque no se han publicado mediciones.
-- **Licencia Apache 2.0**: permite uso comercial, pero el modelo base y los artefactos derivados pueden tener términos adicionales no detallados en la información.
-- **Idiomas**: el campo de idiomas está vacío; no se garantiza cobertura multilingüe más allá de la del modelo base.
-- **Riesgo de alucinación**: no cuantificado en la información disponible; como todo modelo generativo de 27B cuantizado, requiere validación en producción.
-- **Dependencia de hardware específico**: requiere driver CUDA 13 (580+) y GPUs NVIDIA de la lista soportada; no hay soporte para CPU ni para GPUs fuera de esa lista.
-- **Estado del proyecto**: la model card indica que el autor busca patrocinadores para mantener los alquileres de GPU de NInfer-all, lo que supone un riesgo de continuidad para despliegues a largo plazo.
+- Dependencia exclusiva de NInfer-all: el NInfer upstream rechaza el archivo; cualquier otro motor (llama.cpp, vLLM, Ollama, TGI) no lo soporta según la información disponible.
+- Cuantización agresiva: 3,5 bits por peso con tensores IQ2_S, Q2_K, IQ2_XS, IQ2_XXS e IQ1_M puede degradar la precisión en tareas sensibles; no hay benchmarks publicados que lo cuantifiquen.
+- Requisitos de sistema estrictos: driver NVIDIA de la rama CUDA 13 (580 o superior), NVIDIA Container Toolkit y el `--ulimit memlock=-1` indicado en la card.
+- Sesgos y riesgo de alucinación: no hay datos en la información proporcionada; al ser un modelo Qwen3.8 cuantizado, se heredan los sesgos del modelo base, no documentados aquí.
+- Idiomas: el repositorio no declara idiomas soportados.
+- Contexto: aunque se anuncia una ventana de 262.144 tokens, la memoria KV adicional puede exceder los 24 GB de las tarjetas objetivo.
+- Licencia Apache 2.0 declarada, pero la cadena de derivación incluye dos modelos base cuyo estado de licencia no se detalla en la info proporcionada.
+- Proyecto comunitario con financiación solicitada por el autor: riesgo de discontinuidad en comparación con motores con mantenimiento empresarial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/Qwen3.8-27B-GSQ-RCO-IQ3_S-NInfer-all
-- Modelo base GGUF: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
-- Adaptador DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- NInfer (upstream): https://github.com/Neroued/ninfer
-- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Commit de compatibilidad: https://github.com/iamwavecut/ninfer-all/commit/8706bfc078bc35bd571494f9904217e9fbe11c41
-- Contacto del autor: https://selit.ski/#contact
-- Papers referenciados en tags: arxiv:2604.18556, arxiv:2605.00649
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen3.8-27B-GSQ-RCO-IQ3_S-NInfer-all
+- Modelo base GGUF (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
+- Adaptador DFlash2 (z-lab): https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit de soporte de tipos `gguf_*`: https://github.com/iamwavecut/ninfer-all/commit/8706bfc078bc35bd571494f9904217e9fbe11c41
+- NInfer upstream: https://github.com/Neroued/ninfer
+- Contacto para patrocinios: https://selit.ski/#contact
+- Artículos referenciados en los tags: arXiv:2604.18556 y arXiv:2605.00649 (no verificados en esta ficha)

@@ -2,85 +2,99 @@
 
 ## Resumen
 
-lightweight-OpenPose es un modelo de estimación de pose humana en 2D, originalmente desarrollado por Daniil Osokin, que ha sido convertido al formato LiteRT (sucesor de TensorFlow Lite) por la comunidad `litert-community` para su ejecución en dispositivos móviles y edge. El modelo se basa en una red de mapas de calor (heatmaps) con backbone MobileNet, diseñada para ser ligera y eficiente en hardware con recursos limitados. Esta conversión específica está optimizada para ejecutarse completamente en la GPU mediante el acelerador `CompiledModel` de LiteRT, sin caídas a CPU, lo que la hace especialmente adecuada para aplicaciones Android en tiempo real.
+lightweight-OpenPose es una conversión a LiteRT (`.tflite`) del modelo público Lightweight OpenPose, una red de estimación de pose humana basada en MobileNet que predice mapas de calor de puntos clave. Lo publica la comunidad `litert-community` como un paquete listo para ejecutar en dispositivo (on-device), orientado a Android y con soporte completo de aceleración GPU mediante LiteRT `CompiledModel` (ML Drift). La conversión se ha realizado con `litert-torch` sin parches.
 
-El modelo recibe una imagen RGB de 256x256 píxeles y produce 19 mapas de calor de 32x32 (18 keypoints del cuerpo humano más un canal de fondo). La decodificación de los keypoints (argmax) se realiza en el código de la aplicación, lo que permite mantener el grafo completamente convolucional y, por tanto, 100% ejecutable en GPU. Se distribuyen dos versiones: una con pesos en fp16 (~8,3 MB) y otra en fp32 (~16,4 MB), ambas bajo licencia Apache-2.0. Su relevancia actual radica en que ofrece una alternativa ligera y de código abierto a modelos como MoveNet, con la ventaja de no requerir operaciones no soportadas por el delegado GPU.
+El modelo resuelve la estimación de pose 2D de una persona en imágenes de 256×256 píxeles y devuelve 18 puntos clave corporales (más un canal de fondo) sobre una rejilla de 32×32. La decisión de diseño clave es que el grafo contiene únicamente convoluciones y operaciones compatibles con GPU: la decodificación argmax de los puntos clave se delega al código de la aplicación. Así se evita el `GATHER_ND` que lastra a MoveNet en delegados GPU y se consigue residencia total en GPU (158/158 nodos en Pixel 8a).
+
+Es relevante ahora porque permite inferencia de pose 100 % en dispositivo y 100 % en GPU con un peso de apenas 8,3 MB en FP16, sin fallback a CPU, lo que encaja en pipelines de visión por computador para móviles con requisitos estrictos de latencia y privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de mapas de calor con backbone MobileNet (convolucional puro) |
+| Arquitectura | Red convolucional basada en MobileNet para estimación de pose (mapas de calor) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | fp16 (pesos) y fp32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT / TFLite (`.tflite`) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 256×256×3) |
+| Tipos de cuantizacion | FP16 y FP32 |
+| Idiomas soportados | no disponible (tarea de visión, independiente del idioma) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TFLite (`pose_256_fp16.tflite` ~8,3 MB; `pose_256.tflite` ~16,4 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red totalmente convolucional basada en MobileNet que genera mapas de calor de keypoints. La entrada es una imagen `[1, 256, 256, 3]` en formato NHWC, RGB, normalizada como `(px - 128) / 256`. La salida es `[1, 32, 32, 19]`, donde cada uno de los 18 canales corresponde a un keypoint del cuerpo (nariz, cuello, hombros, codos, muñecas, caderas, rodillas, tobillos, ojos y orejas) y el canal 19 es el fondo. La decodificación de posiciones se realiza mediante argmax sobre la cuadrícula de 32x32 en el código de la aplicación, no dentro del grafo.
+El modelo es una red de mapas de calor de tipo MobileNet, procedente de Lightweight OpenPose, una implementación ligera de OpenPose. Recibe una entrada NHWC de `[1, 256, 256, 3]` en RGB normalizada con `(px - 128) / 256` y produce una salida NHWC de `[1, 32, 32, 19]`: 18 canales de puntos clave corporales más un canal de fondo. El grafo emplea 41 `CONV_2D`, 14 `DEPTHWISE_CONV_2D`, 14 `TRANSPOSE` y activaciones `ELU` que se descomponen en `EXP`, `SUB`, `GREATER_EQUAL`, `SELECT` y `ADD`, todas compatibles con GPU. No hay `GATHER_ND` ni operaciones Flex o custom.
 
-El modelo original fue entrenado para estimación de pose 2D sobre el dataset COCO 2017 keypoints. Esta conversión a LiteRT es una transformación de formato exacta de los pesos, sin reentrenamiento ni modificación de la arquitectura. La conversión se realizó con `litert-torch` sin parches. El grafo contiene 41 capas `CONV_2D`, 14 `DEPTHWISE_CONV_2D`, y operaciones de activación ELU que se descomponen en `EXP`, `SUB`, `GREATER_EQUAL` y `SELECT`, todas soportadas por el delegado GPU. No incluye operaciones como `GATHER_ND` ni Flex/Custom, lo que garantiza la residencia completa en GPU.
+No se ha realizado entrenamiento nuevo: se trata de una conversión exacta de pesos del modelo público Lightweight OpenPose, convertida con `litert-torch` sin parches. El modelo original se entrenó para estimación de pose humana 2D sobre el conjunto COCO 2017 keypoints. No se ha publicado información sobre el número de tokens, composición del dataset ni si hubo RLHF o DPO (no aplica en un modelo de visión supervisado). La innovación técnica destacable es mantener el grafo puro de convoluciones con la decodificación argmax en código de aplicación, lo que permite que el delegado GPU ejecute el 100 % de los nodos.
 
 ## Capacidades
 
-- Estimacion de pose humana en 2D: detecta 18 keypoints del cuerpo (cabeza, torso, brazos y piernas) a partir de una imagen RGB.
-- Salida de mapas de calor: proporciona heatmaps de 32x32 por keypoint, lo que permite decodificacion flexible en la aplicacion (argmax, suavizado, etc.).
-- Ejecucion 100% en GPU: todos los nodos del grafo son nativos de GPU, sin fallback a CPU, gracias al acelerador `CompiledModel` de LiteRT.
-- Compatibilidad con Android: incluye un ejemplo completo de camara y galeria con superposicion de esqueleto en el repositorio `litert-samples`.
-- Ligereza: el modelo fp16 ocupa aproximadamente 8,3 MB, adecuado para descarga y ejecucion en dispositivos moviles.
-- Sin dependencias de operaciones exoticas: no requiere `GATHER_ND` ni Flex, lo que facilita la portabilidad a distintos backends.
+- Estimación de pose humana 2D con 18 puntos clave: nariz, cuello, hombros, codos, muñecas, caderas, rodillas, tobillos, ojos y orejas.
+- Salida en forma de mapas de calor sobre rejilla 32×32; la decodificación de coordenadas (argmax por canal) se realiza en la aplicación.
+- Inferencia completamente en GPU con LiteRT `CompiledModel` (ML Drift), sin fallback a CPU.
+- Aceleración en NPU Snapdragon (Hexagon) con mejoras medidas frente a GPU.
+- Soporte para Android (Kotlin) y verificación en escritorio con Python (`ai_edge_litert`).
+- No dispone de tool calling, razonamiento multi-paso, generación de texto ni capacidades multilingües: es un modelo exclusivamente visual de detección de puntos clave.
 
 ## Casos de uso
 
-- Aplicaciones de fitness y entrenamiento personal: el modelo puede analizar la postura del usuario en tiempo real desde la camara del movil, contando repeticiones o corrigiendo la forma de ejercicios como sentadillas o flexiones. Su baja latencia (15-21 ms en Pixel 8a) permite feedback inmediato.
-- Analisis de movimiento en fisioterapia: los heatmaps de 18 keypoints permiten medir angulos articulares y rangos de movimiento, util para aplicaciones de rehabilitacion que guian al paciente con ejercicios.
-- Realidad aumentada y filtros interactivos: la deteccion de pose puede usarse para superponer objetos virtuales sobre el cuerpo del usuario, como ropa, accesorios o efectos animados, con seguimiento fluido en dispositivos moviles.
-- Control por gestos en interfaces: los keypoints de manos y brazos pueden traducirse en comandos para navegar menus o controlar aplicaciones sin contacto fisico, aprovechando la ejecucion en GPU para baja latencia.
-- Deportes y analisis de tecnica: en aplicaciones de entrenamiento deportivo, el modelo puede evaluar la posicion de brazos y piernas en movimientos como lanzamientos o golpeos, proporcionando metricas objetivas al entrenador.
-- Vigilancia y seguridad en entornos controlados: la deteccion de pose puede usarse para identificar caidas o posturas anormales en personas mayores o en entornos industriales, con la ventaja de ejecutarse localmente en el dispositivo sin enviar video a la nube.
+- Aplicaciones de fitness y entrenamiento guiado: el modelo procesa fotogramas de 256×256 en GPU y permite superponer un esqueleto sobre la cámara en tiempo real en Android, adecuado por su residencia total en GPU y bajo peso.
+- Análisis de ergonomía y postura laboral: se integra en apps móviles que capturan imágenes y extraen coordenadas anónimas de 18 puntos clave para evaluar posturas sin enviar datos a la nube.
+- Control gestual y corporal en interfaces: el modelo permite detectar la posición de brazos y cuerpo para interacciones sin contacto en aplicaciones Android.
+- Vídeo deportivo en el dispositivo: con latencias de ~1,3–3,7 ms por inferencia en Pixel 8a o Snapdragon, es viable procesar secuencias para extraer trayectorias de articulaciones.
+- Telemedicina y rehabilitación remota: la salida de puntos clave anónimos sirve para monitorizar ejercicios de pacientes sin identificar a la persona.
+- Integración en pipelines de CI/CD de visión: el script Python de verificación permite validar el modelo en escritorio antes de desplegarlo en Android, comprobando entradas y salidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (mAP, PCK, etc.) en la informacion disponible. La model card solo incluye mediciones de latencia en un Pixel 8a (Tensor G3, Android 16) con la herramienta `benchmark_model` de TFLite, que se reproducen a continuacion:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Se ofrecen medidas de rendimiento en dispositivo:
 
-| Runtime | Backend | Grafo en GPU | Latencia media |
+| Escenario | Backend | Nodos en GPU | Resultado |
 |---|---|---|---|
-| TFLite `benchmark_model` (delegado GPU OpenCL) — `pose_256.tflite` (fp32) | GPU (OpenCL) | 103 / 103 | 15,0 ms |
-| TFLite `benchmark_model` (delegado GPU OpenCL) — `pose_256_fp16.tflite` | GPU (OpenCL) | 158 / 158 | 21,1 ms |
-| TFLite `benchmark_model` — `pose_256.tflite` | CPU (XNNPACK, 4 hilos) | — | 157,3 ms |
-| TFLite `benchmark_model` — `pose_256_fp16.tflite` | CPU (XNNPACK, 4 hilos) | — | XNNPACK rechazo el grafo |
+| `pose_256.tflite` (Pixel 8a, benchmark_model) | GPU (OpenCL) | 103 / 103 | ejecuta |
+| `pose_256_fp16.tflite` (Pixel 8a, benchmark_model) | GPU (OpenCL) | 158 / 158 | ejecuta |
+| `pose_256.tflite` (Pixel 8a, benchmark_model) | CPU (XNNPACK, 4 hilos) | — | ejecuta |
+| `pose_256_fp16.tflite` (Pixel 8a, benchmark_model) | CPU (XNNPACK, 4 hilos) | — | XNNPACK rechaza el grafo |
+| `pose_256.tflite` NPU Hexagon | NPU | — | 1,34 ms (2,70× faster que GPU), carga 106 ms |
+| `pose_256_fp16.tflite` NPU Hexagon | NPU | — | 1,36 ms (2,69× faster que GPU), carga 105 ms |
 
-Nota: la model card advierte que las cifras obtenidas con el acelerador `CompiledModel` de LiteRT (reportado como `LITERT_CL`) no son comparables con las de `benchmark_model` clasico, por lo que las filas anteriores deben leerse como un piso reproducible, no como la velocidad maxima del modelo en LiteRT. XNNPACK no puede ejecutar el grafo fp16 (falla en `DEPTHWISE_CONV_2D`), por lo que no hay cifra CPU util para esa variante.
+La comparativa GPU de referencia: `pose_256.tflite` tarda 3,62 ms y `pose_256_fp16.tflite` 3,66 ms, con tiempos de carga de 508 ms y 525 ms respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica directamente, ya que el modelo esta disenado para GPU integrada en dispositivos moviles; el tamaño del grafo es de ~8-16 MB, por lo que cabe en cualquier GPU movil moderna.
-- GPU recomendadas: cualquier GPU compatible con OpenCL o Vulkan en Android (por ejemplo, Adreno en Snapdragon, Mali en Exynos, Tensor G3 en Pixel). Verificado en Pixel 8a.
-- Compatibilidad con GPU de consumo: no aplica para desktop; el modelo esta pensado para edge. En desktop podria ejecutarse con el interprete de LiteRT en CPU o GPU, pero no es el caso de uso principal.
-- Opciones de despliegue: LiteRT `CompiledModel` con acelerador GPU (recomendado), interprete TFLite clasico con delegado GPU OpenCL, o CPU con XNNPACK (solo fp32; fp16 no soportado).
-- Latencia y throughput: 15,0 ms (fp32) y 21,1 ms (fp16) en Pixel 8a con delegado GPU OpenCL, lo que permite procesamiento en tiempo real a ~47-66 FPS.
+- VRAM estimada: no disponible de forma explícita; el peso FP16 es de ~8,3 MB y el FP32 de ~16,4 MB, con entrada de 256×256×3 y salida de 32×32×19.
+- GPU recomendadas: cualquier GPU compatible con OpenCL en Android; verificado en Pixel 8a (Tensor G3, Android 16). También se menciona NPU Snapdragon Hexagon con rendimiento superior (~1,3 ms).
+- Cabe en GPU de móviles consumer; no está pensado para GPU de escritorio de gran formato, pero puede ejecutarse en escritorio con Python para verificación.
+- Opciones de despliegue: LiteRT `CompiledModel` (Android, acelerador GPU), TFLite `benchmark_model` con `TfLiteGpuDelegateV2` (OpenCL), intérprete Python `ai_edge_litert.interpreter`, y NPU Hexagon en Snapdragon. No se menciona vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput estimados: inferencia en GPU ~3,6 ms y en NPU ~1,3 ms por fotograma en el hardware medido; carga del modelo ~105–525 ms según backend.
+- XNNPACK en CPU rechaza los grafos FP16 (`failed to delegate DEPTHWISE_CONV_2D`), por lo que no hay cifra de CPU representativa para FP16.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos directos con otros modelos de estimacion de pose en la informacion proporcionada. La model card menciona que MoveNet (el modelo oficial de Google) incluye la decodificacion de keypoints dentro del grafo mediante `GATHER_ND`, lo que impide que el delegado GPU lo ejecute completamente, mientras que lightweight-OpenPose mantiene el grafo puramente convolucional. Sin embargo, no se proporcionan metricas de precision ni latencia de MoveNet para una comparacion cuantitativa. Por tanto, la comparativa queda limitada a esta observacion cualitativa.
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lightweight-OpenPose (LiteRT) | no disponible | 256×256×3 | ~3,6 ms GPU, ~1,3 ms NPU (Pixel 8a/Snapdragon) | Apache 2.0 | Hugging Face, on-device Android |
+| MoveNet (TFLite oficial) | no disponible | no disponible | Solo desvía parcialmente a GPU por `GATHER_ND` | no disponible | TensorFlow Hub / TFLite |
+| Lightweight OpenPose (original PyTorch) | no disponible | 256×256×3 | no disponible en esta información | no disponible | GitHub Daniil-Osokin |
+| Posición de comparación adicional | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La diferencia principal frente a MoveNet es que este modelo mantiene el grafo limpio de convoluciones y decodifica en la aplicación, lo que permite la ejecución completa en GPU.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo fue entrenado en COCO 2017, que contiene principalmente fotos de personas en contextos occidentales; puede tener menor precision con otros tipos de cuerpo, edades o vestimenta.
-- Riesgo de alucinacion: al ser un modelo discriminativo de vision, no genera texto, pero puede producir keypoints incorrectos en imagenes con oclusiones, posturas extremas o multiples personas solapadas.
-- Limitaciones de contexto: solo procesa imagenes de 256x256; no maneja video directamente, aunque puede aplicarse fotograma a fotograma.
-- Limitaciones de idioma: no aplica, es un modelo de vision.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe mantener el aviso de copyright y las condiciones de la licencia. La conversion no anade PII, pero el usuario es responsable del tratamiento de datos de las imagenes procesadas.
-- Caveat de produccion: la variante fp16 no es ejecutable con XNNPACK en CPU; si se necesita fallback a CPU, debe usarse la version fp32. Ademas, las latencias reportadas dependen del hardware y del runtime; se recomienda medir en el dispositivo objetivo.
+- Sesgos conocidos: al derivarse de un modelo entrenado sobre COCO 2017 keypoints (fotos web de personas), puede heredar sesgos de representación del dataset.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la salida de mapas de calor puede producir puntos clave poco fiables en poses atípicas, oclusiones o imágenes de baja calidad.
+- Limitaciones de contexto o idioma: entrada fija de 256×256; no procesa texto ni soporta idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia original del modelo base.
+- Privacidad/PII: el modelo procesa imágenes de personas y aunque solo devuelve coordenadas anónimas, la aplicación debe aplicar su propia gestión de contenido y datos personales.
+- Caveat de producción: en CPU, XNNPACK rechaza el grafo FP16; para FP16 es necesario GPU o NPU. El rendimiento depende del dispositivo y del backend.
+- La decodificación argmax no está incluida en el grafo; el desarrollador debe implementarla y conectar los puntos clave.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/lightweight-openpose
-- Repositorio original del modelo: https://github.com/Daniil-Osokin/lightweight-human-pose-estimation.pytorch
-- Repositorio de LiteRT: https://github.com/google-ai-edge/litert
-- Issue de solicitud del modelo en LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/issues/2634
-- Documentacion de despliegue de GenAI con LiteRT: https://developers.google.com/edge/litert/genai/overview
+- Hugging Face: https://huggingface.co/litert-community/lightweight-openpose
+- Repositorio original Lightweight OpenPose: https://github.com/Daniil-Osokin/lightweight-human-pose-estimation.pytorch
+- LiteRT (documentación): https://ai.google.dev/edge/litert
+- `litert-torch`: https://github.com/google-ai-edge/ai-edge-torch
+- Ejemplo Android en LiteRT samples: https://github.com/google-ai-edge/litert-samples
+- Herramienta `benchmark_model`: https://ai.google.dev/edge/litert/models/measurement

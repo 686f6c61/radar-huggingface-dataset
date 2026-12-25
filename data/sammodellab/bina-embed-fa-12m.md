@@ -1,101 +1,106 @@
 # SamModelLab/bina-embed-fa-12m
 
 ## Resumen
+Bina-Embed-Fa-12M es un modelo de embeddings estáticos bilingüe persa-inglés desarrollado por SamModelLab. Convierte texto en vectores densos de 256 dimensiones mediante una tabla de pesos int8 de 12,4 MB más un tokenizador WordPiece de 48.000 tokens, y funciona íntegramente en CPU sin dependencias de GPU.
 
-Bina-Embed-Fa-12M es un modelo de embeddings estaticos bilingue persa-ingles desarrollado por SamModelLab. A diferencia de los modelos basados en transformers, utiliza la tecnica model2vec: una tabla de embeddings de tokens que se promedia y normaliza para producir un vector de 256 dimensiones, sin atencion ni capas transformer. El modelo resuelve el problema de la busqueda semantica y el calculo de similitud en entornos con recursos muy limitados, ya que funciona en CPU de forma completamente offline tras la primera descarga.
+Resuelve el problema de disponer de búsqueda semántica y recuperación de información en persa e inglés con huella mínima: mantiene el 76 % de la media de 30 tareas de su profesor Qwen3-Embedding-4B con aproximadamente 1/650 del tamaño de los pesos, y se queda cerca de blink-multilingual-64M en recuperación con 1/20 del tamaño.
 
-Con solo 12,4 MB de pesos en int8 y un tokenizador WordPiece de 48.000 tokens (1,2 MB), el modelo ocupa una fraccion minima de lo que requiere cualquier modelo neuronal denso. Esta pensado para escenarios donde el coste computacional, la latencia y el almacenamiento son criticos: busqueda semantica en produccion, clustering de documentos, deduplicacion o sistemas de recomendacion sobre corpus en persa e ingles.
+Es relevante ahora porque los modelos estáticos tipo Model2Vec permiten desplegar índices vectoriales en dispositivos sin acelerador, servicios de bajo coste y entornos aislados. La contrapartida deliberada es que sacrifica el orden de las palabras, por lo que el emparejamiento de frases paralelas (Tatoeba) cae a 61,96 frente a 93,62 del profesor.
 
-Su relevancia actual radica en que demuestra que es posible obtener resultados razonables en tareas MTEB (media de 54,27 en 30 tareas, 59,49 en 16 tareas persas) con un modelo de 12 MB que corre en cualquier CPU, lo que lo hace adecuado para despliegues edge, sistemas embebidos o pipelines de bajo coste.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Model2Vec (embeddings estaticos de tokens, sin transformer) |
-| Parametros totales | No disponible (tabla de embeddings de 48.000 tokens x 256 dimensiones en int8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (ventana practica de hasta 512 tokens por fragmento) |
-| Tipos de cuantizacion | int8 (pesos de 12,4 MB) |
-| Idiomas soportados | Persa (fa) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model_int8.safetensors) + tokenizer.json |
+| Arquitectura | Embeddings estáticos (Model2Vec): WordPiece + media ponderada de vectores por token y normalización L2 |
+| Parámetros totales | 12,3 M (tabla 48.000 × 256; versión recortada de 128d: 6,1 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens por fragmento |
+| Tipos de cuantización | int8 (tabla `embeddings_int8` + escalas por token); la rebanada de 128d deriva de la misma tabla |
+| Idiomas soportados | persa (fa) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`model_int8.safetensors`), más `tokenizer.json` y `normalizer.py` |
 
 ## Arquitectura y entrenamiento
+El modelo no es un transformer: es una tabla de embeddings por token que se promedia sobre la secuencia (bolsa de palabras ponderada) y se normaliza. El tokenizador es un WordPiece equilibrado propio de 48.000 tokens (`clean_48k_wp`) que opera sobre el texto normalizado con `normalizer.py`, que unifica variantes árabes y persas, elimina diacríticos y tatweel, convierte dígitos persas y arábigo-índicos a ASCII, sustituye ZWNJ por espacio y pasa a minúsculas el ASCII.
 
-Bina-Embed-Fa-12M sigue la arquitectura model2vec, que consiste en una tabla de embeddings de tokens estaticos derivada de un modelo transformer destilado. El modelo no ejecuta atencion ni ninguna capa neuronal en inferencia: simplemente tokeniza el texto con un WordPiece de 48.000 tokens, busca los vectores correspondientes en la tabla, los promedia y normaliza el resultado a norma unitaria. La dimension del embedding es 256.
-
-Los pesos estan cuantizados a int8 (12,4 MB) y acompanados de un vector de escalas por token. El tokenizador ocupa 1,2 MB. El modelo incluye un script `normalizer.py` con una funcion `normalize_text` que debe aplicarse antes de la tokenizacion; la model card proporciona un checksum SHA-256 para verificar su integridad. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-La principal innovacion tecnica es la ausencia total de coste de atencion: el coste de inferencia es O(n) en numero de tokens, con una simple media de vectores. La contrapartida es que se pierde el orden de las palabras, por lo que frases con las mismas palabras en roles distintos pueden obtener puntuaciones de similitud altas.
+El entrenamiento se hizo por destilación en dos fases. Primero se ajustó un PCA de 2.560 a 256 dimensiones (66,37 % de varianza explicada) sobre 80.000 textos con embeddings de Qwen3-Embedding-4B. Después se inicializó la tabla 48.000 × 256 proyectando los embeddings de token del profesor mediante ese PCA, escalándolos con pesos SIF de frecuencia documental, y se ejecutó destilación tipo Tokenlearn con `EmbeddingBag` sobre 470.000 pasajes en persa e inglés procedentes de `wikimedia/wikipedia` (fa/en), `epfml/FineWeb2-HQ`, `HuggingFaceFW/fineweb-edu`, consultas de entrenamiento muestreadas y frases paralelas, con pérdida coseno tipo Matryoshka. Qwen3-Embedding-4B actúa como profesor principal de destilación y reordenación, y BAAI/bge-m3 aporta el 50 % del objetivo relacional (matriz de Gram) previo al PCA.
 
 ## Capacidades
-
-- Generacion de embeddings de texto de 256 dimensiones para busqueda semantica, similitud y clustering.
-- Soporte bilingue persa-ingles en un mismo espacio vectorial, lo que permite recuperacion cruzada entre ambos idiomas.
-- Ejecucion completamente offline en CPU tras la primera descarga.
-- Inferencia con coste lineal en el numero de tokens, sin atencion cuadratica.
-- Procesamiento por fragmentos de hasta 512 tokens.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es exclusivamente un modelo de extraccion de caracteristicas (feature-extraction).
-- Devuelve un vector cero para entradas vacias o compuestas solo por tokens desconocidos; estos vectores deben excluirse al indexar.
+- Generación de embeddings de texto de 256 dimensiones para recuperación densa y similitud semántica.
+- Bilingüe persa-inglés en el mismo espacio vectorial, lo que permite consultas en inglés contra documentos en persa y viceversa (con la salvedad de Tatoeba).
+- Recuperación de pasajes (nDCG@10) y reordenación por similitud coseno.
+- Tokenizador y normalizador propios que tratan las variantes ortográficas del persa y del árabe.
+- Inferencia en CPU con NumPy puro, sin framework de deep learning.
+- Dimensiones reducibles por recorte a 128d con pérdida medida de calidad.
+- No soporta tool calling, agentes, multimodalidad ni razonamiento multi-paso: sólo produce vectores.
 
 ## Casos de uso
-
-- Busqueda semantica en produccion sobre corpus persas: el modelo permite indexar documentos y consultas en el mismo espacio de 256 dimensiones con un coste de almacenamiento minimo (256 bytes por vector en float32, 64 bytes en int8), adecuado para motores de busqueda con millones de documentos.
-- Recuperacion cruzada persa-ingles: al mapear ambos idiomas al mismo espacio, una consulta en ingles puede recuperar documentos en persa y viceversa, util para bases de conocimiento bilingues o sistemas de traduccion asistida.
-- Deduplicacion y clustering de documentos: la similitud coseno entre embeddings permite agrupar noticias, articulos o registros duplicados en pipelines de limpieza de datos sin GPU.
-- Sistemas de recomendacion basados en contenido: al codificar titulos o descripciones en vectores de 256 dimensiones, se pueden calcular vecinos mas cercanos para sugerir articulos o productos relacionados con latencia de milisegundos en CPU.
-- Despliegue en edge y entornos embebidos: con 12,4 MB de pesos y sin dependencia de GPU, el modelo cabe en dispositivos con memoria limitada, Raspberry Pi o contenedores ligeros, y funciona sin conexion a internet.
-- Clasificacion y enrutamiento de tickets o consultas: los embeddings pueden alimentar un clasificador ligero (por ejemplo, regresion logistica o kNN) para enrutar consultas de soporte en persa o ingles hacia el departamento adecuado.
-- Filtrado previo en pipelines RAG: como primera etapa de recuperacion de bajo coste, el modelo puede reducir el corpus candidato antes de aplicar un re-ranker mas pesado, disminuyendo el coste total del sistema.
+- Búsqueda semántica en corpus persas: el modelo codifica consultas y documentos en el mismo espacio de 256 dimensiones y permite un índice vectorial en CPU sobre colecciones de cientos de miles de documentos, como demuestra PersianWeb (166.819 documentos, nDCG@10 de 47,65).
+- Motor de búsqueda local en dispositivos sin GPU: los pesos int8 de 12,4 MB y el tokenizador de 1,2 MB caben en cualquier embebido o aplicación de escritorio y permiten ejecutar la recuperación sin red.
+- Deduplicación y agrupamiento de textos bilingües: la similitud coseno sobre pasajes permite detectar duplicados o agrupar noticias en persa e inglés dentro del mismo índice.
+- Clasificación y enrutado de tickets con muy baja latencia: al ser un promedio de vectores sin transformer, la codificación de una entrada es una operación de indexación y media, adecuada para pipelines de alto volumen en CPU.
+- Filtro de primera etapa en un sistema RAG: recuperar 50-100 candidatos con Bina y reordenarlos con un cross-encoder o un modelo generativo, aprovechando el coste casi nulo de la fase inicial.
+- Base de recuperación para MIRACL-fa o colecciones web persas reducidas: 58,49 de nDCG@10 en el pool reducido de 56.405 documentos de MIRACL-fa dev lo hace viable como línea base y como sistema de bajo coste en producción.
+- Monitorización de similitud en producción: medir deriva de contenidos comparando embeddings antes y después, con memoria y CPU despreciables.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card (puntuaciones sobre 100, modelo de 256 dimensiones en int8):
+Todas las filas se evaluaron sobre las mismas 30 tareas bajo MTEB 2.28.4 (profesor en bfloat16, longitud máxima 512). Las puntuaciones están sobre 100.
 
-| Benchmark | Resultado |
-|---|---|
-| Media MTEB 2.28.4 (30 tareas, peso igual) | 54,27 |
-| FaMTEB (16 tareas persas) | 59,49 |
-| NanoBEIR (13 tareas de retrieval en ingles) | 47,24 |
-| Tatoeba persa-ingles | 61,96 |
-| MIRACL-fa dev (nDCG@10, pool reducido de 56.405 documentos, vectores float) | 58,49 |
-| PersianWeb (nDCG@10, 166.819 documentos, vectores float) | 47,65 |
+| Modelo | Tipo | Tamaño en disco | FaMTEB (16) | NanoBEIR (13) | Tatoeba (pes-eng) | Media 30 tareas |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `Qwen/Qwen3-Embedding-4B` (profesor) | Transformer (4B) | ~8,0 GB | 70,80 | 69,73 | 93,62 | 71,10 |
+| `intfloat/multilingual-e5-small` | Transformer (118M) | ~470 MB | 63,10 | 58,20 | 86,26 | 61,75 |
+| `minishlab/blink-multilingual-64M` | Estático / Model2Vec (64M) | ~256 MB | 58,70 | 48,02 | 84,81 | 54,94 |
+| `SamModelLab/bina-embed-fa-12m` (256d int8) | Estático (12,3M) | 12,4 MB (sólo pesos) | 59,49 | 47,24 | 61,96 | 54,27 |
+| `SamModelLab/bina-embed-fa-12m` (rebanada 128d) | Estático (6,1M) | 6,2 MB (sólo pesos) | 58,36 | 43,35 | 54,02 | 51,71 |
+| `minishlab/potion-multilingual-128M` | Estático / Model2Vec (128M) | 488,6 MB (tensor fp32) | 55,58 | 36,65 | 53,42 | 47,31 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en la model card.
+A esos 12,4 MB hay que añadir el `tokenizer.json` de 1,2 MB. La media de 54,27 pondera igual todos los 30 trabajos: 16 en persa (FaMTEB), 13 de recuperación en inglés (NanoBEIR) y uno de emparejamiento de frases paralelas persa-inglés (Tatoeba).
+
+En dos benchmarks adicionales de recuperación en persa, consultas y documentos se codificaron desde la tabla int8 y se guardaron como vectores float32 (sin cuantización del índice): nDCG@10 (×100) de 58,49 en MIRACL-fa dev (pool reducido de 56.405 documentos) y 47,65 en PersianWeb (los 166.819 documentos completos).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 0 GB (el modelo no requiere GPU; los pesos int8 ocupan 12,4 MB en RAM).
-- GPU recomendadas: no aplica; el modelo esta disenado para ejecutarse en CPU.
-- Cabe en cualquier GPU consumer y en cualquier CPU moderna, incluidos dispositivos embebidos.
-- Opciones de despliegue: inferencia directa con numpy, tokenizers y safetensors (el snippet de la model card usa `snapshot_download`, `Tokenizer.from_file` y `safetensors.numpy.load_file`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo estatico.
-- Latencia y throughput: no disponibles de forma explicita; al ser una media de vectores sobre una tabla int8, la latencia es del orden de microsegundos a milisegundos por lote en CPU, pero no se publican cifras medidas.
+- VRAM: 0 MB. La inferencia se ejecuta en CPU con NumPy; los pesos ocupan 12,4 MB en int8 más 1,2 MB de tokenizador.
+- GPU: no requerida. Cualquier GPU puede alojar el vector y la tabla sin presión de memoria; no hay impacto medido en la información disponible.
+- Consumer GPU: irrelevante, cabe en cualquier dispositivo y corre igualmente en CPU.
+- Despliegue: `numpy`, `tokenizers`, `safetensors` y `huggingface_hub` según el ejemplo de la model card; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (son servidores de generación, no aplicables a un modelo de embeddings estático).
+- Latencia y throughput: no disponible en la información proporcionada.
+- Precisión: los cálculos se hacen en int8 con escalas en float32 y la salida es un vector float32 de 256 dimensiones; la longitud máxima por fragmento es de 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bina-Embed-Fa-12M | 12,4 MB int8, 256 dim | 512 tokens por fragmento | Model2Vec estatico, bilingue fa-en | Apache 2.0 | Hugging Face |
-| Modelos model2vec multilingues (p. ej. potion-base-8M) | ~8M parametros, ~30 MB | Sin atencion, fragmentos | Model2Vec estatico | MIT / Apache 2.0 segun variante | Hugging Face |
-| Sentence-transformers densos (p. ej. paraphrase-multilingual-MiniLM-L12-v2) | ~118M parametros, ~470 MB | 128-512 tokens | Transformer con atencion | Apache 2.0 | Hugging Face |
-| E5-small / multilingual-e5-small | ~118M parametros | 512 tokens | Transformer | MIT | Hugging Face |
+| Criterio | Bina-Embed-Fa-12M | blink-multilingual-64M | multilingual-e5-small | Qwen3-Embedding-4B |
+| :--- | :--- | :--- | :--- | :--- |
+| Tipo | Estático Model2Vec | Estático Model2Vec | Transformer | Transformer |
+| Parámetros | 12,3 M | 64 M | 118 M | 4 B |
+| Dimensión | 256 (recortable a 128) | no disponible | no disponible | 2.560 |
+| Contexto | 512 tokens | no disponible | no disponible | 512 en la evaluación |
+| Peso en disco | 12,4 MB int8 | ~256 MB | ~470 MB | ~8,0 GB |
+| Media 30 tareas | 54,27 | 54,94 | 61,75 | 71,10 |
+| Tatoeba | 61,96 | 84,81 | 86,26 | 93,62 |
+| Licencia | Apache-2.0 | no disponible | no disponible | no disponible |
+| Idiomas | fa, en | multilingüe | multilingüe | multilingüe |
 
-La comparativa detallada con puntuaciones no esta disponible en la informacion proporcionada; los modelos citados son alternativas de la misma categoria (embeddings de texto) pero no se han contrastado sus resultados con los de Bina-Embed-Fa-12M.
+Frente a blink-multilingual-64M, Bina es unas 20 veces menor y queda a 0,67 puntos de media, pero pierde 22,85 puntos en Tatoeba. Frente a multilingual-e5-small, Bina pesa unas 38 veces menos y cede 7,48 puntos de media. Frente a su profesor Qwen3-Embedding-4B, conserva el 76 % de la media con ~1/650 del tamaño. Bina supera a potion-multilingual-128M en las tres suites pese a ser 39 veces menor en disco.
 
 ## Limitaciones y advertencias
-
-- Al promediar vectores de tokens se pierde el orden de las palabras; frases con las mismas palabras en roles distintos pueden puntuar alto en similitud.
-- No es un modelo generativo: no produce texto, razonamiento, codigo ni respuestas; solo embeddings.
-- La ventana practica es de 512 tokens por fragmento; textos mas largos deben trocearse, lo que puede perder contexto entre fragmentos.
-- Devuelve vectores cero para entradas vacias o con solo tokens desconocidos; hay que excluirlos al indexar para evitar falsos positivos.
-- Es necesario fijar la misma revision del modelo para documentos y consultas, y reconstruir el indice si cambian tokenizador o pesos.
-- El script `normalizer.py` debe verificarse con el checksum SHA-256 indicado en la model card antes de ejecutarlo.
-- Solo cubre persa e ingles; el rendimiento en otros idiomas no esta documentado.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; revisar los terminos completos antes de produccion.
-- El numero de descargas es 0 en el momento de la consulta y el modelo es reciente (creado en diciembre de 2026), por lo que la validacion comunitaria es limitada.
+- El modelo promedia vectores por token y pierde el orden: frases que usan las mismas palabras en papeles distintos pueden obtener una similitud alta. No es apto para tareas sensibles al orden gramatical, como la paráfrasis fina o el reconocimiento de relaciones sintácticas.
+- El emparejamiento de frases paralelas persa-inglés es claramente débil (61,96 en Tatoeba frente a 84,81 de blink-multilingual-64M y 93,62 del profesor). No usarlo para minería de bitextos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos por similitud léxica: dos textos con solapamiento de vocabulario pueden puntuar alto sin ser semánticamente equivalentes.
+- Una entrada vacía o compuesta sólo por tokens desconocidos devuelve el vector cero; hay que excluir esos vectores al indexar.
+- Hay que fijar la misma revisión del modelo para consultas y documentos, y reconstruir el índice si cambian el tokenizador o los pesos. Los textos largos deben trocearse en fragmentos de hasta 512 tokens.
+- El normalizador se carga desde `normalizer.py` dentro del repositorio y la model card recomienda verificar su SHA-256 antes de ejecutarlo, lo que implica ejecutar código descargado.
+- Cobertura lingüística limitada a persa e inglés: en otros idiomas el rendimiento no está medido y previsiblemente degrada.
+- Licencia Apache-2.0, permisiva para uso comercial, sin cláusulas de restricción adicionales indicadas en la información disponible.
+- La cuantización int8 de la tabla es la única publicada; no se documentan versiones fp16 o fp32 para la tabla completa.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SamModelLab/bina-embed-fa-12m
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Modelo en Hugging Face: https://huggingface.co/SamModelLab/bina-embed-fa-12m
+- Profesor de destilación Qwen3-Embedding-4B: https://huggingface.co/Qwen/Qwen3-Embedding-4B
+- Profesor relacional BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- Comparativa blink-multilingual-64M: https://huggingface.co/minishlab/blink-multilingual-64M
+- Comparativa potion-multilingual-128M: https://huggingface.co/minishlab/potion-multilingual-128M
+- Comparativa multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
+- Datasets citados: https://huggingface.co/datasets/wikimedia/wikipedia, https://huggingface.co/datasets/epfml/FineWeb2-HQ, https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Paper o blog del autor: no disponible en la información proporcionada.

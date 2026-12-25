@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Everyday-Language-3B-GGUF",
+  "slug": "mradermacher-everyday-language-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Everyday-Language-3B-GGUF",
+  "created_at": "2025-01-17T11:18:39.000Z",
+  "updated_at": "2026-12-25T12:21:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:MultivexAI/Everyday-Language-Corpus",
+    "base_model:MultivexAI/Everyday-Language-3B",
+    "base_model:quantized:MultivexAI/Everyday-Language-3B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 211,
+  "trending_score": 0,
+  "parameters": 3212749888,
+  "parameters_human": "3.21B",
+  "storage_bytes": 29288844288,
+  "storage_human": "29.3 GB",
+  "context_length": 131072,
+  "base_model": "MultivexAI/Everyday-Language-3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

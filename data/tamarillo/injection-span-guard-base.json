@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/injection-span-guard-base",
   "created_at": "2026-11-23T12:36:24.000Z",
-  "updated_at": "2026-12-16T14:35:36.000Z",
+  "updated_at": "2026-12-24T10:27:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -59,11 +59,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 159,
+  "downloads_30d": 157,
   "trending_score": 0,
   "parameters": 307532547,
   "parameters_human": "307.5M",
-  "storage_bytes": 11221082190,
+  "storage_bytes": 11221394545,
   "storage_human": "11.2 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-base",
@@ -136,24 +136,24 @@
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Tamarillo ... The tamarillo (Solanum betaceum) is a tree or shrub in the flowering plant family Solanaceae (the nightshade family). It …Read more"
-    },
-    {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Le tamarillo se décline en deux variétés : l’une avec une peau orangée et une chair jaune, l’autre affichant une peau bordeaux et une …Read more"
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Un tamarillo bien entretenu est un arbuste qui fructifiera généreusement. L’arrosage, la fertilisation et la taille sont les …Read more"
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
     }
   ]
 }

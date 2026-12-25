@@ -1,95 +1,91 @@
 # aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt
 
 ## Resumen
+`DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt` es un pack de cuantización de 407 GB publicado por el usuario aesoteric sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un modelo MoE con capacidad de visión, tool calling en paralelo y ventana de contexto de 1.048.576 tokens (1M). El pack está en formato `.basalt` v2, orientado al motor de inferencia local `aesoteric-labs/basalt`, con cuantización dinámica STQ (`pair1`) a 2,724 bits por peso de media, una tabla Engram en MXFP8 sin pérdida y un propulsor especulativo DSpark.
 
-DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt es un empaquetado cuantizado en formato `.basalt` v2 del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario aesoteric. Se trata de una arquitectura Mixture of Experts (MoE) con 15.360 expertos enrutados (40 capas × 384), vision projector, DSpark speculative drafter y soporte de tool calling en paralelo, empaquetada a 2,724 bits por peso (bpw) en promedio mediante cuantización dinámica STQ (`pair1`).
+La particularidad del modelo es su estrategia de "abliteración" (eliminación del subespacio de rechazo). En lugar de almacenar pesos ya modificados en disco, el pack mantiene los pesos base 100 % intactos y aplica la edición en tiempo de ejecución mediante el hook `--proj-edit` en FP32 exacto, a partir de un fichero `abliteration-edit.npz` de 41.780 bytes. Así, el mismo pack permite servir la variante estándar o la variante sin censura con un simple flag de CLI, lo que evita el ruido de la doble cuantización.
 
-La particularidad del paquete es que mantiene los pesos base completamente sin modificar en disco y aplica la edición de "abliteration" (eliminación del subespacio de rechazo) en tiempo de ejecución mediante el hook `--proj-edit` de `aesoteric-labs/basalt`, en FP32 exacto. Esto permite alternar entre comportamiento estándar y "uncensored" con un simple flag de CLI, sin doble cuantización ni mutación del pack.
-
-El modelo está pensado para inferencia local en GPUs NVIDIA Ampere, Hopper y Blackwell, con un tamaño total de 407,03 GB (379,08 GiB), lo que lo sitúa en el rango de despliegue multi-GPU o servidores de gama alta, no en consumer GPU.
+El interés actual del repositorio radica en que despliega un modelo de la familia DeepSeek-V4.1 de tamaño masivo (~379 GiB en disco) en GPUs NVIDIA Ampere, Hopper y Blackwell, con soporte de visión y tool calling en un solo paquete, y con una licencia MIT declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con vision projector, DSpark speculative drafter y Engram table |
-| Parametros totales | no disponible (el pack ocupa 407,03 GB; se desconoce el recuento exacto de parametros) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (segun la API hospedada del autor) |
-| Tipos de cuantizacion | STQ dynamic `pair1` (2,724 bpw medio: 10.869 expertos a 2,5 bpw, 2.098 a 3,0 bpw, 2.393 a 3,5 bpw); tronco denso `Q8_0`; routers `BF16`; normas/gates `F32`; Engram `MXFP8` sin perdida; vision projector `BF16`; DSpark `Q8_0` |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con trunk denso, 40 capas de expertos enrutables (384 expertos por capa, 15.360 en total), tabla Engram, propulsor especulativo DSpark y proyector de visión |
+| Parametros totales | No disponible de forma explícita; el footprint en disco es 407,03 GB (379,08 GiB) a 2,724 bpw promedio |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.048.576 tokens (1M) según la API del autor |
+| Tipos de cuantizacion | STQ dinámico `pair1` (2,724 bpw promedio: 10.869 expertos a 2,5 bpw, 2.098 a 3,0 bpw, 2.393 a 3,5 bpw); Engram en MXFP8 (`F8_E4M3_RAW`); trunk `Q8_0`, routers `BF16`, normas y gates `F32`; DSpark `Q8_0`; proyector de visión `BF16` |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` v2 (pack propietario del motor aesoteric-labs/basalt) + `abliteration-edit.npz` |
+| Formato de pesos | `.basalt` v2 (lectura en streaming desde NVMe, `--ple-io direct`); edición opcional `.npz` (compatible también con `.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con trunk denso, routers y normas en precisión reducida al mínimo imprescindible para la estabilidad numérica (routers en BF16, normas en F32). Los 15.360 expertos enrutables se almacenan como trellis STQ `pair1` con asignación dinámica de bits por capa; la conversión se realizó con `tools/convert/stq_pack.py` de `aesoteric-labs/basalt` a partir del pack Sushi, calibrado sobre 906.240 tokens del corpus `6pCorpus-1m` con Hessianos por capa, verificando la biyección del router con `min_cos=0.999990` y `max_bias=0.00e+00`.
 
-El modelo base es DeepSeek-V4.1-Flash-1214, una arquitectura MoE con 40 capas y 384 expertos enrutados por capa (15.360 expertos en total). El pack incluye además una tabla Engram en `MXFP8` sin pérdida (188,83 GiB), un tronco denso en `Q8_0` con routers en `BF16` y normas en `F32`, un DSpark speculative drafter en `Q8_0` (7,43 GiB) para decodificación especulativa, y un vision projector en `BF16` (0,91 GiB). El tokenizador y la plantilla de chat con soporte de tool calling en paralelo están embebidos.
-
-La cuantización STQ se generó a partir de `beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw`, calibrada sobre 906.240 tokens de `6pCorpus-1m` con Hessians por capa y bijección de router (`min_cos=0.999990`, `max_bias=0.00e+00`). La edición de abliteration es un ajuste de rango 2 del subespacio de rechazo, tomado de `Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated` (revisión `ba0f08cb`), que se aplica en FP32 en tiempo de ejecución mediante `--proj-edit`. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Además del bloque MoE, el pack incorpora un módulo Engram en MXFP8 nativo sin pérdida (188,83 GiB, idéntico bit a bit a la versión original), un propulsor especulativo DSpark en Q8_0 para decodificación especulativa (7,43 GiB) y un proyector de visión BF16 (0,91 GiB). La variante sin censura se obtiene aplicando en tiempo de ejecución un edit de rango 2 del subespacio de rechazo, tomado de `Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated`, mediante `--proj-edit` en FP32 exacto. No se dispone de información sobre el número de tokens de entrenamiento original del modelo base, la composición del dataset ni sobre fases de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en modo chat.
-- Comprensión de imágenes (pipeline `image-text-to-text`, vision projector incluido).
-- Tool calling y function calling en paralelo (plantilla de chat específica embebida).
-- Decodificación especulativa mediante DSpark drafter para acelerar la generación.
-- Modo "uncensored" opcional activable en tiempo de ejecución con `--proj-edit`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se menciona modo de razonamiento extendido ni etiquetas think en la model card.
+- Generación de texto y razonamiento multiturno con ventana de hasta 1.048.576 tokens.
+- Comprensión de imágenes (pipeline `image-text-to-text`, entrada de texto e imagen).
+- Tool calling en paralelo, con plantilla de chat específica para herramientas en paralelo.
+- Capacidad de agente y razonamiento en múltiples pasos (soporte de tool calling + contexto largo).
+- Decodificación especulativa con DSpark para acelerar la generación.
+- Modo sin censura activable en tiempo de ejecución mediante `--proj-edit`; también es posible servir el modelo estándar sin ese flag.
+- Compatible con OpenAI API y Anthropic API mediante la API alojada del autor.
 
 ## Casos de uso
-
-- **Asistente multimodal local de alta privacidad**: el modelo acepta entrada de imagen y texto y puede desplegarse en infraestructura propia sin salida de datos, gracias a su vision projector integrado y a la licencia MIT.
-- **Agentes con tool calling en paralelo**: la plantilla de chat soporta invocación simultánea de múltiples herramientas, adecuada para pipelines de agentes que consultan APIs, bases de datos o servicios externos en un solo turno.
-- **Generación de código asistida por contexto largo**: con 1M tokens de contexto (según la API hospedada), puede ingerir repositorios completos o documentación extensa y responder con tool calling para editar ficheros o ejecutar comandos.
-- **Investigación sobre alineación y seguridad**: la posibilidad de alternar entre modelo estándar y versión abliterated en tiempo de ejecución convierte este pack en una herramienta útil para estudiar el efecto del subespacio de rechazo sin necesidad de mantener dos checkpoints.
-- **Servicio de inferencia con decodificación especulativa**: el DSpark drafter incluido permite reducir la latencia en despliegues de producción siempre que el motor `basalt` lo soporte.
-- **Procesamiento de documentos con imágenes**: extracción de información de PDFs escaneados, capturas o diagramas combinando visión y razonamiento en un único modelo.
-- **Evaluación de cuantizaciones agresivas**: el pack a 2,724 bpw sirve como referencia para medir degradación de calidad frente a versiones en BF16 o cuantizaciones más suaves.
+- Atención al cliente automatizada: con 1M de tokens de contexto, el modelo puede sostener conversaciones multiturno largas con historial completo y políticas internas extensas, reduciendo la pérdida de contexto al final de sesiones prolongadas.
+- Generación y revisión de código en producción: el soporte de tool calling en paralelo permite integrarlo en pipelines de CI/CD para lanzar correcciones, ejecutar tests y consultar documentación en una sola pasada.
+- Agentes autónomos de investigación: la combinación de razonamiento multi-step y tool calling paralelo es adecuada para tareas que requieren orquestar varias herramientas (búsqueda, cálculo, lectura de ficheros) en secuencia.
+- Análisis documental con visión: el proyector de visión permite procesar capturas, diagramas y páginas escaneadas junto a texto, útil en extracción estructurada de informes y PDFs.
+- Evaluación de sesgos y alineación en investigación: la posibilidad de alternar entre pesos base y versión abliterada con un flag facilita estudios comparativos sobre comportamiento de rechazo y tasas de negativa sin entrenar variantes separadas.
+- Servicio en local en nodos con GPU NVIDIA modernas: para entornos con requisitos de privacidad que no quieren depender de API externas, el pack `.basalt` con streaming de Engram desde NVMe permite servir el modelo en Ampere, Hopper o Blackwell.
+- Despliegue de un asistente multimodal interno con salida sin filtros: útil en dominios técnicos o creativos donde los filtros de contenido bloquean respuestas legítimas, siempre con controles de uso responsables.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- **VRAM estimada**: el pack completo ocupa 379,08 GiB (407,03 GB) en disco; la inferencia requiere cargar al menos el tronco denso (8,86 GiB), routers y normas, más los expertos activos por token. La tabla Engram (188,83 GiB) se puede transmitir desde NVMe mediante `--ple-io direct`, lo que reduce la VRAM necesaria a costa de I/O.
-- **GPU recomendadas**: NVIDIA Ampere, Hopper y Blackwell (el motor `basalt` está compilado para estas arquitecturas). Para cargar el pack completo en memoria se necesitan múltiples A100/H100 de 80 GB o GPUs Blackwell de gama alta.
-- **Consumer GPU**: no cabe en GPUs de consumo (RTX 4090, 24 GB) salvo usando streaming de expertos y Engram desde NVMe, con latencia muy elevada.
-- **Opciones de despliegue**: `aesoteric-labs/basalt` (commit `6b11f3d` o posterior) es el único motor documentado; también existe API hospedada en `app.aesoteric.ai` compatible con OpenAI y Anthropic.
-- **Latencia y throughput**: no disponibles. La decodificación especulativa con DSpark está pensada para mejorar el throughput, pero no se publican cifras.
+- VRAM estimada: el pack completo ocupa 379,08 GiB en disco; la tabla Engram (188,83 GiB) puede servirse en streaming desde NVMe mediante `--ple-io direct`, de modo que no toda la cifra necesita residir en VRAM. El resto de componentes (expertos STQ, trunk, DSpark, visión) suma aproximadamente 190 GiB, aunque el reparto exacto en VRAM no está publicado.
+- GPUs objetivo: NVIDIA Ampere (`sm_86`), Hopper (`sm_90a`), Blackwell (`sm_100a`, `sm_120`, `sm_121`).
+- En GPU de consumo: no está indicado; por el volumen de pesos, el pack completo no cabe en una única GPU de consumo tipo RTX 4090.
+- Motor de despliegue: `aesoteric-labs/basalt` (commit `6b11f3d` o posterior) es el motor oficial; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor menciona que incluye decodificación especulativa DSpark para acelerar la generación, sin cifras publicadas.
+- Alternativa gestionada: la API alojada del autor, con contexto de 1.048.576 tokens, precio de $0,32 por millón de tokens de entrada, $0,008 en caché y $1,31 por millón de salida, con crédito inicial de $1 para cuentas nuevas elegibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt | no disponible (MoE, 15.360 expertos) | 1M (API) | STQ 2,724 bpw | MIT | Hugging Face + API hospedada |
-| beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw | no disponible | no disponible | STQ 2,7 bpw | no disponible | Hugging Face |
-| mixture88/DeepSeek-V4.1-Flash-1214-STQ-2.5-Basalt | no disponible | no disponible | STQ 2,5 bpw | no disponible | Hugging Face |
-| Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated | no disponible | no disponible | no disponible | MIT | Hugging Face |
+| Modelo | Licencia | Formato | Contexto | Notas |
+|---|---|---|---|---|
+| `aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt` | MIT | `.basalt` v2 | 1M | Edición de abliteración aplicada en tiempo de ejecución; visión y tool calling |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1214` | No disponible | No disponible | 1M (según el autor) | Modelo base original, sin cuantizar ni editar |
+| `beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw` | No disponible | STQ 2,7 bpw | No disponible | Fuente de los expertos enrutables del pack |
+| `mixture88/DeepSeek-V4.1-Flash-1214-STQ-2.5-Basalt` | No disponible | `.basalt` | No disponible | Fuente de Engram, trunk, DSpark, proyector y tokenizador |
+| `Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated` | MIT | No disponible | No disponible | Origen del fichero de edición `abliteration-edit.npz` |
 
-Los tres modelos comparables son variantes del mismo modelo base DeepSeek-V4.1-Flash-1214; la diferencia principal de este pack es la combinación de cuantización STQ 2,7 bpw con abliteration aplicada en tiempo de ejecución sin mutar el pack.
+No se dispone de datos suficientes para comparar rendimiento (benchmarks) ni tamaño de parámetros activos frente a alternativas como DeepSeek-V4 u otros MoE de rango similar.
 
 ## Limitaciones y advertencias
-
-- **Modelo "uncensored"**: la edición de abliteration elimina el subespacio de rechazo, lo que puede aumentar la probabilidad de generar contenido sensible, inseguro o no alineado con políticas de uso responsables. No se recomienda su uso en aplicaciones orientadas al público sin filtros adicionales.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad; como todo modelo de lenguaje, puede inventar hechos, especialmente en contextos largos.
-- **Idiomas**: no se especifican los idiomas soportados; no hay garantía de calidad en castellano.
-- **Licencia MIT**: permite uso comercial, pero el modelo base y los packs de origen pueden tener condiciones adicionales no reflejadas en esta ficha.
-- **Dependencia de motor propietario**: el formato `.basalt` v2 solo es compatible con `aesoteric-labs/basalt`; no se puede cargar directamente en vLLM, llama.cpp, Ollama ni TGI.
-- **Tamaño de despliegue**: 407 GB en disco y requisitos multi-GPU hacen inviable el uso en estaciones de trabajo convencionales.
-- **Contexto de 1M tokens**: la cifra procede de la API hospedada; no se confirma que el pack local soporte la misma longitud efectiva.
-- **Cuantización agresiva a 2,724 bpw**: puede degradar la calidad frente a versiones en BF16, especialmente en tareas de razonamiento matemático o código complejo.
+- Sesgos conocidos: no disponibles en la documentación; el modelo base procede de DeepSeek y no se detalla la composición del dataset.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se publican evaluaciones de fidelidad.
+- La variante "uncensored / abliterated" elimina parcialmente el comportamiento de rechazo del modelo base; puede generar contenido sensible o inapropiado si no se aplican salvaguardas a nivel de aplicación.
+- La ablación se aplica solo con `--proj-edit` y en FP32; el efecto exacto sobre la calidad en tareas sensibles no está documentado.
+- No se especifican los idiomas soportados; aunque la familia DeepSeek suele cubrir varios idiomas, la ficha no lo confirma.
+- El tamaño del pack (407,03 GB) exige almacenamiento NVMe rápido y un nodo con GPU Ampere, Hopper o Blackwell; no es viable en equipos de consumo.
+- La compatibilidad está restringida al motor `aesoteric-labs/basalt`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- El precio y la política de datos de la API alojada (retención cero según el autor) no están verificados de forma independiente en esta ficha.
 
 ## Enlaces
-
-- [Hugging Face: aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt](https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt)
-- [Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
-- [Pack de cuantización: beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw](https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw)
-- [Pack de referencia: mixture88/DeepSeek-V4.1-Flash-1214-STQ-2.5-Basalt](https://huggingface.co/mixture88/DeepSeek-V4.1-Flash-1214-STQ-2.5-Basalt)
-- [Abliteration de origen: Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated](https://huggingface.co/Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated)
-- [Motor de inferencia: aesoteric-labs/basalt](https://github.com/aesoteric-labs/basalt)
-- [Pull request del hook --proj-edit](https://github.com/aesoteric-labs/basalt/pull/12)
-- [API hospedada: app.aesoteric.ai](https://app.aesoteric.ai)
-- [Documentación de la API](https://docs.aesoteric.ai)
-- [Edición alternativa: OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored](https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored)
+- Repositorio Hugging Face: https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Pack Sushi STQ 2,7 bpw: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
+- Pack Mixture88 Basalt STQ 2,5: https://huggingface.co/mixture88/DeepSeek-V4.1-Flash-1214-STQ-2.5-Basalt
+- Modelo abliterado de origen: https://huggingface.co/Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated
+- Variante sin censura alternativa: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Motor de inferencia `basalt`: https://github.com/aesoteric-labs/basalt
+- Pull request del hook `--proj-edit`: https://github.com/aesoteric-labs/basalt/pull/12
+- API alojada: https://api.aesoteric.ai/v1
+- Documentación de la API: https://docs.aesoteric.ai
+- Claves de API: https://app.aesoteric.ai/keys
+- Portal del autor: https://aesoteric.ai

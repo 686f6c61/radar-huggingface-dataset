@@ -5,7 +5,7 @@
   "author": "huawei-csl",
   "url": "https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-Q4-GGUF",
   "created_at": "2026-12-04T10:56:51.000Z",
-  "updated_at": "2026-12-04T11:17:19.000Z",
+  "updated_at": "2026-12-24T09:33:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 19041,
+  "downloads_30d": 19076,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

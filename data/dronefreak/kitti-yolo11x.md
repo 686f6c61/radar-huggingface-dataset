@@ -2,133 +2,142 @@
 
 ## Resumen
 
-`dronefreak/kitti-yolo11x` es un modelo de deteccion de objetos basado en YOLO11x de Ultralytics, afinado sobre el dataset KITTI (escenas de calle para conduccion autonoma). Lo publica el usuario `dronefreak` dentro de su proyecto DetectionBench, que agrupa una familia de detectores YOLO entrenados con la misma receta sobre KITTI para permitir comparaciones homogeneas.
+`dronefreak/kitti-yolo11x` es un modelo de deteccion de objetos YOLO11x (Ultralytics) afinado sobre el conjunto de datos KITTI para deteccion en escenas de calle y conduccion autonoma. Lo publica el usuario `dronefreak` en Hugging Face como parte de un zoo de modelos KITTI evaluados con una receta comun (DetectionBench). El modelo parte de `Ultralytics/YOLO11` y cuenta con 56.976.520 parametros, con pesos en formato `.pt` (PyTorch/Ultralytics) y `safetensors` en el repositorio.
 
-El modelo resuelve deteccion de objetos en imagenes de trafico con 8 clases (Car, Cyclist, Misc, Pedestrian, Person_sitting, Tram, Truck, Van). Cuenta con 56.976.520 parametros (57,0 M) y un coste computacional de 784,0 B FLOPs a 1280 px. Su relevancia es practica: sirve como referencia reproducible de un detector grande (variante "x") dentro de un zoo de modelos donde tambien hay variantes mas pequenas (n, s, m) y de otras generaciones (YOLOv8, YOLOv9, YOLO26).
+Su relevancia practica es acotada pero clara: proporciona un checkpoint listo para usar en tareas ADAS y percepcion vial (coches, peatones, ciclistas, camiones, furgonetas, tranvias) con metricas declaradas y comparables frente a otras variantes YOLO del mismo zoo. No es un modelo de lenguaje: no tiene contexto de texto, capacidades linguisticas ni tool calling; su dominio es la vision por computador en escenas de carretera.
 
-El resultado principal declarado por el autor es mAP@50 de 39,18 % y mAP@50-95 de 23,6 % en el split de validacion, valores que en el propio zoo quedan por debajo de variantes mas pequenas como YOLO11s (42,0 % / 25,1 %) o YOLOv8s (41,99 % / 25,2 %), lo que sugiere sobreajuste o infrautilizacion de la capacidad del modelo con solo 3.712 imagenes de entrenamiento.
+Los resultados reportados en el split de validacion son modestos y el propio autor advierte de las razones: el dataset KITTI de deteccion tiene solo 3.712 imagenes de entrenamiento, una relacion de aspecto inusual (~1242x375) y un fuerte desequilibrio de clases (`Car` supone el 70,8 % de las cajas). Ademas, la licencia del modelo hereda las restricciones de KITTI (CC BY-NC-SA 3.0, no comercial), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (detector de objetos de una etapa, familia Ultralytics) |
-| Parametros totales | 56.976.520 (57,0 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors/PyTorch; no se documentan formatos cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | AGPL-3.0 (con restricciones adicionales por el dataset KITTI, CC BY-NC-SA 3.0) |
-| Formato de pesos | safetensors / PyTorch (`best.pt`, libreria `ultralytics`) |
-| Coste computacional | 784,0 B FLOPs a 1280 px |
-| Entrada | imagenes de ~1242x375 (relacion de aspecto nativa ~3,3:1) |
-| Tarea | object-detection |
-| Dataset de entrenamiento | dronefreak/KITTI (3.712 imagenes de train, 3.769 de validacion) |
+| Arquitectura | YOLO11 (Ultralytics), red convolutional de deteccion de objetos en una etapa; variante `x` (extra large) |
+| Parametros totales | 56.976.520 (~57.0 M declarados en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | No se documentan cuantizaciones especificas del checkpoint; la latencia reportada usa un engine TensorRT en bf16. No hay conversiones GGUF/ONNX publicadas en la informacion disponible |
+| Idiomas soportados | No disponible (no es un modelo linguistico) |
+| Licencia | agpl-3.0 para el modelo; el dataset KITTI subyacente es CC BY-NC-SA 3.0 (no comercial, share-alike) |
+| Formato de pesos | `.pt` de Ultralytics (PyTorch); etiqueta `safetensors` en el repo. Tamano del repo: 0.2 GB |
+| Tarea (pipeline) | `object-detection` |
+| Framework / libreria | Ultralytics |
+| Resolucion de entrada recomendada | 1280 px (usada en entrenamiento y evaluacion) |
+| Coste computacional | 784.0 BFLOPs a 1280 px |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector YOLO11 en su variante "x" (la mayor de la familia), afinado sobre KITTI. No hay paper oficial de Ultralytics para YOLO11; la referencia arquitectonica citada por el autor es Khanam y Hussain (arXiv:2410.17725). La model card no detalla la composicion de capas, la funcion de perdida ni si se aplicaron tecnicas como decodificacion especulativa o attention lineal, por lo que esos detalles quedan como no disponibles.
+Se trata de un fine-tuning del detector YOLO11x de Ultralytics, una arquitectura convolucional de deteccion en una sola etapa con cabeza de prediccion multiple y asignacion de etiquetas propia de la familia YOLO11. El checkpoint original se afina sobre el conjunto KITTI de deteccion en escenas de calle (8 clases: `Car`, `Cyclist`, `Misc`, `Pedestrian`, `Person_sitting`, `Tram`, `Truck`, `Van`). No hay componentes linguisticos, capas de atencion de largo alcance ni mecanismos de razonamiento por texto.
 
-El entrenamiento se realizo con Ultralytics sobre el split estandar de Chen et al. (2015) 3DOP: 3.712 imagenes de train y 3.769 de validacion, sin split de test oficial (KITTI no publica etiquetas de test). La receta fue de 100 epocas con parada temprana en la epoca 34, paciencia 20, batch 4, resolucion 1280 px, optimizador AdamW con lr 0.001 y semilla 0. La evaluacion se hizo con `val` de Ultralytics a 1280 px, confianza 0.001 e IoU 0.7; precision y recall se reportan en el punto de mejor F1.
+El autor documenta la receta de entrenamiento: 100 epocas con parada temprana a las 34 (paciencia 20), batch de 4, resolucion de entrada de 1280 px, optimizador AdamW con learning rate 0,001 y semilla 0. La division de datos sigue la convencion 3DOP de Chen et al. (2015) sobre KITTI: 3.712 imagenes de entrenamiento y 3.769 de validacion, sin test publico etiquetado. Todas las metricas declaradas se calculan sobre el split de validacion con la funcion `val` de Ultralytics (confianza 0,001, IoU 0,7), y la precision/recall se reportan con la confianza de mejor F1. La exactitud se midio en PyTorch, no sobre el engine TensorRT bf16 con el que se midio la latencia.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de calle con 8 clases: Car, Cyclist, Misc, Pedestrian, Person_sitting, Tram, Truck y Van.
-- Inferencia en imagenes individuales y en video (la demo del autor usa secuencias de tracking de KITTI sin etiquetar).
-- Integracion directa con la libreria `ultralytics` mediante `YOLO(...).predict(...)`.
-- Compatible con el ecosistema de exportacion de Ultralytics (aunque la model card no documenta formatos exportados concretos).
-- No dispone de capacidades de lenguaje, tool calling, agentes, razonamiento multi-paso, vision-lenguaje ni audio: es un detector puro.
-- Capacidades multilingues: no aplica.
+- Deteccion de objetos por caja delimitadora en 8 clases de escenas de calle: coche, ciclista, miscelaneo, peaton, persona sentada, tranvia, camion y furgoneta.
+- Inferencia sobre fotogramas individuales de escenas de conduccion con la API `YOLO` de Ultralytics (`model.predict`).
+- Evaluacion reproducible mediante la libreria Ultralytics (`val`) y visualizacion de resultados (`results[0].show()`).
+- Integracion directa en pipelines PyTorch/TensorRT; despliegue con la exportacion estandar de Ultralytics.
+- No dispone de tool calling, function calling, agentes, razonamiento multi-paso ni capacidad multilingue: es exclusivamente un modelo de vision.
+- No se documentan capacidades de segmentacion, pose, clasificacion de imagen ni procesamiento de video integrado; el video de demo se pasa fotograma a fotograma por el modelo.
 
 ## Casos de uso
 
-- Deteccion de vehiculos en imagenes de trafico: el modelo identifica coches con mAP@50 de 91,27 % y mAP@50-95 de 69,04 %, lo que lo hace util para conteo y localizacion de coches en escenas KITTI, aunque el resto de clases rinde mucho peor.
-- Analisis de flujo peatonal y ciclista: detecta peatones (63,97 % mAP@50) y ciclistas (55,4 % mAP@50) en imagenes de calle, util para estudios de movilidad o prototipos de ADAS.
-- Prototipado de sistemas ADAS en investigacion: sirve como linea base reproducible dentro del zoo de DetectionBench para comparar variantes YOLO bajo la misma receta y split.
-- Procesado de video de camaras de trafico: al ser un detector de una etapa, puede ejecutarse sobre secuencias de video; el autor lo demuestra sobre secuencias de tracking de KITTI (0000-0028.mp4).
-- Generacion de pseudoetiquetas para preentrenamiento: como detector afinado en KITTI, puede etiquetar imagenes de dominio similar antes de un afinado posterior con datos propios.
-- Benchmarking de pipelines de deteccion: su model-index y los resultados por clase permiten validar implementaciones de evaluacion (mAP, precision, recall) frente a una referencia publica.
-- Filtrado de imagenes con vehiculos grandes: la clase Truck obtiene 32,02 % mAP@50 y Van 39,06 % mAP@50, suficiente para tareas de cribado grueso en escenas de carretera.
+- **Deteccion de vehiculos y peatones en imagenes de carretera**: util como baseline de investigacion en percepcion vial, cargando `best.pt` con Ultralytics y llamando a `model.predict` a 1280 px. Apto para prototipos de deteccion de `Car` (mAP@50 de 69,04 en mAP@50-95) y `Pedestrian`, las dos clases mejor resueltas.
+- **Evaluacion comparativa de arquitecturas YOLO**: integrado en el zoo KITTI de DetectionBench, permite contrastar YOLO11x frente a YOLO11s, YOLOv8, YOLOv9 y YOLO26 bajo la misma receta y division de datos.
+- **Investigacion academica en ADAS**: sirve para estudios de deteccion de objetos en escenas urbanas con etiquetas KITTI, siempre que se respete el caracter no comercial del dataset.
+- **Generacion de lineas base para modelos propios de percepcion**: punto de partida reproducible (seed 0, hiperparametros publicados) para afinar sobre otros datasets de conduccion propia.
+- **Prototipos de aviso frontal o analisis de escenas a nivel de investigacion**: el coche, con alta mAP@50, puede usarse para conteo o localizacion aproximada de vehiculos en imagenes de calle.
+- **Banco de pruebas de despliegue TensorRT bf16**: el modelo incluye una medicion de latencia de red (16,23 ms, 62 FPS a batch 1 en RTX 4070 SUPER, sin NMS) que permite replicar el pipeline de optimizacion y medir el coste real con postprocesado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de validacion de KITTI (1280 px, Ultralytics `val`, conf 0.001, IoU 0.7):
+Resultados declarados por el autor sobre el split de validacion de KITTI a 1280 px, con `val` de Ultralytics (conf 0.001, IoU 0.7):
 
 | Metrica | Valor |
-|---|---:|
-| mAP@50 | 39,18 % |
-| mAP@50-95 | 23,6 % |
-| Precision (mejor F1) | 46,28 % |
-| Recall (mejor F1) | 41,69 % |
+|---|---|
+| mAP@50 (%) | 39.18 |
+| mAP@50-95 (%) | 23.6 |
+| Precision (%) | 46.28 |
+| Recall (%) | 41.69 |
+| Parametros | 57.0 M |
+| FLOPs | 784.0 B @ 1280 px |
+| Latencia (TensorRT bf16, batch 1, RTX 4070 SUPER, red solo, sin NMS) | 16.23 ms (62 FPS) |
 
-Resultados por clase (mAP@50 / mAP@50-95):
+Comparativa dentro del zoo KITTI del autor (mismas condiciones y misma evaluacion sobre el split de validacion):
 
-| Clase | mAP@50 | mAP@50-95 |
+| Modelo | mAP@50 (%) | mAP@50-95 (%) | Precision (%) | Recall (%) | Latencia (ms) |
+|---|---:|---:|---:|---:|---:|
+| YOLO26x | 43.73 | 25.96 | 64.17 | 41.28 | 16.35 |
+| YOLO26n | 42.54 | 25.43 | 48.62 | 42.84 | 1.35 |
+| YOLO11s | 42.00 | 25.10 | 47.27 | 43.71 | 2.49 |
+| YOLOv8s | 41.99 | 25.20 | 49.02 | 43.66 | 2.54 |
+| YOLO26m | 41.91 | 25.78 | 63.34 | 39.71 | 6.33 |
+| YOLO26s | 41.79 | 26.54 | 59.64 | 42.42 | 2.65 |
+| YOLOv9t | 41.60 | 25.73 | 48.30 | 44.20 | 1.96 |
+| YOLOv9s | 40.84 | 25.92 | 54.27 | 41.51 | 3.32 |
+| YOLOv8m | 40.48 | 25.37 | 50.81 | 39.86 | 6.51 |
+| YOLOv8n | 40.11 | 24.75 | 46.05 | 41.85 | 1.18 |
+| **YOLO11x (este modelo)** | **39.18** | **23.60** | **46.28** | **41.69** | **16.23** |
+| YOLO11n | 38.77 | 23.97 | 52.84 | 40.19 | 1.29 |
+
+Resultados por clase del modelo (mAP@50 / mAP@50-95):
+
+| Clase | mAP@50 (%) | mAP@50-95 (%) |
 |---|---:|---:|
-| Car | 91,27 | 69,04 |
-| Cyclist | 55,4 | 31,46 |
-| Misc | 6,71 | 2,79 |
-| Pedestrian | 63,97 | 28,97 |
-| Person_sitting | 10,11 | 3,49 |
-| Tram | 14,92 | 7,48 |
-| Truck | 32,02 | 20,85 |
-| Van | 39,06 | 24,75 |
-
-Comparativa dentro del zoo KITTI del mismo autor (misma receta y split):
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---:|---:|---:|---:|
-| YOLO26x | 43,73 | 25,96 | 64,17 | 41,28 |
-| YOLO26n | 42,54 | 25,43 | 48,62 | 42,84 |
-| YOLO11s | 42,0 | 25,1 | 47,27 | 43,71 |
-| YOLOv8s | 41,99 | 25,2 | 49,02 | 43,66 |
-| YOLO26m | 41,91 | 25,78 | 63,34 | 39,71 |
-| YOLO26s | 41,79 | 26,54 | 59,64 | 42,42 |
-| YOLOv9t | 41,6 | 25,73 | 48,3 | 44,2 |
-| YOLOv9s | 40,84 | 25,92 | 54,27 | 41,51 |
-| YOLOv8m | 40,48 | 25,37 | 50,81 | 39,86 |
-| YOLOv8n | 40,11 | 24,75 | 46,05 | 41,85 |
-| **YOLO11x (este modelo)** | **39,18** | **23,6** | **46,28** | **41,69** |
-| YOLO11n | 38,77 | 23,97 | 52,84 | 40,19 |
+| Car | 91.27 | 69.04 |
+| Pedestrian | 63.97 | 28.97 |
+| Cyclist | 55.40 | 31.46 |
+| Van | 39.06 | 24.75 |
+| Truck | 32.02 | 20.85 |
+| Tram | 14.92 | 7.48 |
+| Person_sitting | 10.11 | 3.49 |
+| Misc | 6.71 | 2.79 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion. Con 57,0 M de parametros en FP32 los pesos ocupan unos 228 MB; en FP16 unos 114 MB. El coste de activaciones a 1280 px es el factor dominante.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano de modelo, una GPU consumer moderna (RTX 3060 12 GB o superior) deberia ser suficiente; no se aportan mediciones.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de pesos, aunque no hay datos verificados.
-- Opciones de despliegue: libreria `ultralytics` (documentada en la model card), con descarga via `huggingface_hub`. Otros formatos de exportacion (ONNX, TensorRT, OpenVINO) no estan documentados en la ficha.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no se publica de forma explicita; con 56.976.520 parametros en float32 los pesos ocupan aproximadamente 228 MB, y en bf16/fp16 unos 114 MB, mas el coste de activaciones a 1280 px, que domina el consumo. No se dispone de una cifra medida de VRAM.
+- **GPU de referencia**: el autor reporta 16,23 ms (62 FPS) con TensorRT bf16, batch 1, en una RTX 4070 SUPER, midiendo solo la red y sin NMS.
+- **Compatibilidad con GPU de consumo**: si cabe en GPU de gama media-alta como la RTX 4070 SUPER citada; no hay mediciones publicadas para GPU de gama baja o integradas.
+- **Aceleracion para GPU de datacenter**: no se han publicado mediciones en A100, H100 ni similares.
+- **Opciones de despliegue**: libreria Ultralytics con PyTorch, exportacion a TensorRT (medida en la model card) y las exportaciones estandar de Ultralytics (ONNX, etc.). No se distribuyen pesos GGUF ni se documenta despliegue con llama.cpp, Ollama, vLLM o TGI, que no son aplicables a un detector visual.
+- **Latencia**: 16,23 ms por imagen a 1280 px en el entorno descrito; el coste de NMS y postprocesado no esta incluido. La exactitud se midio en PyTorch, no sobre el engine bf16, por lo que puede haber pequenas diferencias numericas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | mAP@50 | mAP@50-95 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| YOLO11x (este modelo) | 57,0 M | 39,18 | 23,6 | AGPL-3.0 (+ KITTI CC BY-NC-SA 3.0) | Hugging Face, 148 descargas |
-| YOLO11s (mismo zoo) | no disponible | 42,0 | 25,1 | AGPL-3.0 | mismo zoo DetectionBench |
-| YOLOv8s (mismo zoo) | no disponible | 41,99 | 25,2 | AGPL-3.0 | mismo zoo DetectionBench |
-| YOLO26x (mismo zoo) | no disponible | 43,73 | 25,96 | AGPL-3.0 | mismo zoo DetectionBench |
+Alternativas del mismo zoo KITTI publicadas por el mismo autor con la misma receta y evaluacion:
 
-La comparativa relevante es dentro del propio zoo: todas las variantes comparten receta, split y evaluacion, y el YOLO11x queda por debajo de todas las variantes pequenas y medianas listadas, salvo YOLO11n. No se dispone de comparativas con detectores de otras familias (Faster R-CNN, DETR, etc.) en la informacion proporcionada.
+| Modelo | Parametros / familia | Contexto | mAP@50 (%) | Latencia (ms) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| YOLO11x (este modelo) | 57.0 M, YOLO11 | No aplica (vision) | 39.18 | 16.23 | agpl-3.0 (+ KITTI CC BY-NC-SA) | Hugging Face, repo 0.2 GB |
+| YOLO26x | No disponible en la informacion | No aplica | 43.73 | 16.35 | agpl-3.0 (familia Ultralytics) | Zoo del autor |
+| YOLO11s | No disponible | No aplica | 42.00 | 2.49 | agpl-3.0 (familia Ultralytics) | Zoo del autor |
+| YOLOv8s | No disponible | No aplica | 41.99 | 2.54 | agpl-3.0 (familia Ultralytics) | Zoo del autor |
+| YOLOv9s | No disponible | No aplica | 40.84 | 3.32 | No disponible en la informacion | Zoo del autor |
+
+En este zoo, el modelo afinado mas grande (YOLO11x) obtiene el mAP@50 mas bajo y la mayor latencia; variantes mucho mas pequenas (YOLO26n, YOLO11s, YOLOv8s) superan su mAP@50 con una latencia entre 1,35 y 2,54 ms. No se dispone de comparativas frente a otros modelos KITTI ajenos al DetectionBench en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia: AGPL-3.0 para el modelo, pero el dataset KITTI es CC BY-NC-SA 3.0 (no comercial, share-alike), lo que se extiende a cualquier modelo entrenado sobre el. El uso comercial no esta permitido sin atender a esa restriccion.
-- Sin split de test oficial: KITTI no publica etiquetas de test, por lo que todas las metricas son sobre validacion (3.769 imagenes), que tambien se uso como senal de parada temprana; riesgo de sobreajuste a la validacion.
-- Desequilibrio severo de clases: Car representa el 70,8 % de las cajas, mientras que Person_sitting tiene solo 222 instancias (0,5 %) en 7.481 imagenes. Las metricas de clases raras (Misc 6,71 %, Person_sitting 10,11 %, Tram 14,92 %) son poco fiables.
-- Relacion de aspecto inusual (~1242x375, ~3,3:1): el letterboxing cuadrado desperdicia lienzo en relleno, reduciendo la resolucion efectiva; el autor lo compensa parcialmente con 1280 px de entrada.
-- Dataset pequeno para la dificultad: solo 3.712 imagenes de entrenamiento, lo que explica unos resultados absolutos bajos y el hecho de que la variante grande no supere a las pequenas.
-- Riesgo de alucinacion: como detector, puede producir falsos positivos en clases poco representadas; la matriz de confusion normalizada esta incluida en el repo.
-- La demo en video usa secuencias de tracking de KITTI sin etiquetas y las cajas mostradas son predicciones sin verificar contra ground truth.
-- No hay informacion sobre sesgos, comportamiento fuera del dominio KITTI, ni sobre latencia en produccion.
-- El modelo no tiene capacidades de lenguaje ni multilingues; no es aplicable a tareas de texto.
+- **Licencia no comercial del dato subyacente**: KITTI es CC BY-NC-SA 3.0 y el autor advierte de que esa restriccion se traslada a los modelos entrenados con el. Esto limita el uso comercial del checkpoint.
+- **Desequilibrio severo de clases**: `Car` concentra el 70,8 % de las cajas; `Person_sitting` tiene solo 222 instancias (0,5 %) en 7.481 imagenes. Las clases `Misc` (mAP@50 6,71), `Person_sitting` (10,11) y `Tram` (14,92) son practicamente inservibles en produccion y sus metricas se calculan sobre muy pocos ejemplos.
+- **Tamano del dataset de entrenamiento**: solo 3.712 imagenes para una tarea de deteccion en escenas reales; los resultados absolutos son bajos en comparacion con datasets mayores.
+- **Resolucion inusual**: los fotogramas de KITTI miden ~1242x375 (relacion ~3,3:1), por lo que el padding cuadrado desperdicia resolucion efectiva; el entrenamiento a 1280 px solo compensa parcialmente esa perdida.
+- **Riesgo de alucinacion / falsos positivos**: con precision del 46,28 % y recall del 41,69 %, las detectones incumplidas o duplicadas son frecuentes; es probable que las clases raras generen falsos positivos o ausencias de deteccion.
+- **Sin test publico oficial**: KITTI no tiene etiquetas publicas de su conjunto de test; todas las metricas provienen del split de validacion, que tambien se uso como senal de parada temprana, lo que puede sobreestimar el rendimiento real.
+- **Diferencias entre precision medida y despliegue**: la exactitud se midio en PyTorch y la latencia en TensorRT bf16; no se ha verificado la exactitud del engine bf16.
+- **Latencia sin NMS**: los 16,23 ms corresponden solo a la red; en un pipeline real hay que sumar NMS y pre/postprocesado, y el rendimiento real sera menor que los 62 FPS declarados.
+- **Modelo solo vision**: no tiene capacidad de lenguaje, razonamiento, agentes ni tool calling; no es adecuado para cualquiera de las tareas tipicas de un modelo de lenguaje.
+- **Baja adopcion**: 136 descargas y 0 likes en el Hub; las metricas no estan verificadas (`verified: false` en el model-index).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dronefreak/kitti-yolo11x
-- Dataset KITTI (dronefreak): https://huggingface.co/datasets/dronefreak/KITTI
+- Hugging Face: https://huggingface.co/dronefreak/kitti-yolo11x
+- Dataset KITTI del autor: https://huggingface.co/datasets/dronefreak/KITTI
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Paper de referencia arquitectonica YOLOv11: https://arxiv.org/abs/2410.17725
-- Paper original KITTI: https://doi.org/10.1109/CVPR.2012.6248074
-- Demo en video (assets del repo): https://huggingface.co/dronefreak/kitti-yolo11x/resolve/main/assets/demo_banner.mp4
-- Matriz de confusion: https://huggingface.co/dronefreak/kitti-yolo11x/blob/main/confusion_matrix_normalized.png
-- Modelo base Ultralytics YOLO11: https://huggingface.co/Ultralytics/YOLO11
+- Modelo base Ultralytics/YOLO11: https://huggingface.co/Ultralytics/YOLO11
+- Demo banner (video): https://huggingface.co/dronefreak/kitti-yolo11x/resolve/main/assets/demo_banner.mp4
+- Demo banner (poster): https://huggingface.co/dronefreak/kitti-yolo11x/resolve/main/assets/demo_banner_poster.jpg
+- Articulo arXiv referenciado (2410.17725): https://arxiv.org/abs/2410.17725
+- KITTI Vision Benchmark Suite (Geiger et al., 2012): https://www.cvlibs.org/kitti/
+- DOI del paper KITTI: https://doi.org/10.1109/CVPR.2012.6248074
+- Ultralytics (libreria y documentacion): https://docs.ultralytics.com/

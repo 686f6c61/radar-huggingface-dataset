@@ -2,94 +2,109 @@
 
 ## Resumen
 
-Looped-Qwen4-35B-A3B-Adapter-NInfer-v3 es un adaptador de bajo rango (46 tensores FP32, 12,8 millones de parametros) que convierte el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales, en un transformer recurrente en profundidad. El adaptador, publicado por WaveCut, procede del trabajo Looped Qwen4-35B-A3B de Jason Titus y se distribuye como overlay para NInfer-all, el fork de NInfer mantenido por el propio autor.
+Looped-Qwen4-35B-A3B-Adapter-NInfer-v3 es un adaptador para el modelo Qwen4-35B-A3B de Qwen que transforma el transformer en un modelo de profundidad recurrente ("looped transformer"): las capas centrales 12-27 se ejecutan tres veces por token, reentrando en el núcleo desde el estado que deja la pasada anterior. El adaptador lo publica WaveCut como overlay para su runtime NInfer-all, y se basa en el adaptador Looped Qwen4-35B-A3B v2.2 de Jason Titus (entrada y cuatro mixers entre pasadas, 12,8 M de parámetros FP32).
 
-Su mecanismo es inusual: no modifica ningun peso del modelo base, sino que hace que las capas 12-27 se ejecuten tres veces por token. Cada pasada posterior reentra en el nucleo desde el estado que dejo la anterior, mediante una entrada y un mezclador entre pasadas situados antes de cada una de las cuatro capas de atencion dispersa, operando sobre una pila de hiperconexion de cuatro flujos. Todos los deltas que anade el adaptador se escalan al flujo que actualizan, de modo que cada pasada usa los kernels originales del artefacto base.
+La propuesta no añade parámetros al modelo base ni modifica sus pesos: el adaptador aporta 51.261.440 bytes (0,05 GiB) de tensores FP32 que NInfer-all inyecta al arrancar sobre un artefacto Qwen4-35B-A3B ya cuantizado (UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M, Q8_0, GSQ-RCO, QUASAR o NVFP4). El objetivo es reducir la longitud de la cadena de razonamiento en tareas de planificación y depuración de código manteniendo la precisión del modelo base.
 
-Es relevante porque demuestra una via de incrementar la profundidad efectiva de un MoE grande sin reentrenar pesos ni duplicar memoria, con un coste de almacenamiento de 0,05 GiB. La contrapartida es una dependencia fuerte del runtime: solo funciona con NInfer-all (rama master, build 2026-12-17.4 o posterior, con el PR #634) y requiere una tabla n-gram de 38,15 GiB en BF16.
+Su relevancia actual es doble: por un lado, demuestra una técnica de escalado por cómputo en inferencia (iterar profundidad en lugar de aumentar parámetros) aplicada a un MoE de 35B; por otro, introduce una dependencia fuerte de un runtime concreto (NInfer-all 2026-12-17.1 o posterior), lo que condiciona por completo su despliegue. La licencia es MIT y el modelo base se distribuye en formato GGUF, con soporte de MTP y visión en los artefactos de base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con profundidad recurrente (looped transformer) mediante adaptador de bajo rango; nucleo de capas 12-27 ejecutado 3 veces por token |
-| Parametros totales | 35.000 millones en el modelo base (Qwen4-35B-A3B); el adaptador suma 12,8 millones en FP32 (46 tensores) |
-| Parametros activos | No disponible (el modelo base es MoE, pero la model card no detalla el numero de parametros activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador se distribuye en FP32 sin cuantizar; los artefactos base compatibles son Unsloth Dynamic GGUF en UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M y Q8_0 |
+| Arquitectura | Transformer MoE con profundidad recurrente (looped): capas centrales 12-27 reiteradas 3 veces por token mediante adaptador de entrada y mixers entre pasadas, más gate conditioning por pasada y hyper-connections de 4 flujos |
+| Parametros totales | 35B en el modelo base (Qwen4-35B-A3B); adaptador con 12,8 M de parámetros FP32 (46 tensores) según la card |
+| Parametros activos | A3B en el modelo base (3B activos declarados por el nombre del modelo base); no disponible en detalle para el adaptador |
+| Longitud de contexto | No disponible en la información proporcionada (la evaluación del adaptador menciona hasta 28.672 tokens de razonamiento) |
+| Tipos de cuantizacion | Adaptador en FP32; artefactos base en UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M, Q8_0 (bloques GGUF de Unsloth), GSQ-RCO, QUASAR y NVFP4 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Un archivo `.ninfer` de 51.261.440 bytes (0,05 GiB); el checkpoint original es safetensors (`ckpt_best.safetensors`) |
+| Formato de pesos | Fichero propietario `.ninfer` (51.261.440 bytes; SHA-256 `076305023d720a22e188eeab6505ec2ea05e894870afbd2d7303eb363c63841b`) cargado por NInfer-all; no contiene pesos del modelo base ni tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con atencion dispersa y una pila de hiperconexion de cuatro flujos (4 x 2048 valores en el adaptador, frente a los 4 x 2560 de Qwen3.8-Flash-Next, que por eso rechaza el overlay). El adaptador introduce una entrada de rango 128 sobre la pila de 8.192 valores y un mezclador entre pasadas de rango 128 antes de cada una de las capas 15, 19, 23 y 27, con sus normas y compuertas condicionadas por pasada. Por defecto se ejecutan tres pasadas y no se aplica LoopCD.
+El adaptador implementa inferencia con profundidad recurrente sobre Qwen4-35B-A3B. En lugar de ejecutar cada capa una sola vez, las capas 12-27 se ejecutan tres veces por token: cada pasada posterior reentra en el núcleo con el estado que dejó la anterior. La inyección pasa por una entrada (rank 128 sobre el stack de 8.192 valores) y cuatro mixers entre pasadas (rank 128) situados antes de cada una de las cuatro capas de atención dispersa (15, 19, 23 y 27), con sus normalizaciones y gates condicionados por la pasada, sobre un stack de hyper-connections de 4 flujos. Cada delta que añade el adaptador se escala al flujo que actualiza y no modifica los pesos de ninguna capa, por lo que cada pasada usa los kernels nativos del artefacto base, conservando MTP y visión.
 
-En cuanto al entrenamiento, la model card no documenta el dataset, el numero de tokens, la composicion ni si hubo RLHF o DPO; solo indica que el adaptador proviene de `ckpt_best` del proyecto Looped Qwen4-35B-A3B de Jason Titus. Un detalle tecnico relevante: los 684 tensores de actualizacion de bajo rango del checkpoint (13,3 millones de parametros) se descartan en la conversion porque la matriz `B` de cada actualizacion es cero en `ckpt_best` y solo anadiria ceros exactos. La conversion se realiza con `python3 -m tools.convert --model Qwen4-35B-A3B --recipe loop_adapter`, leyendo unicamente el `config.json` del checkpoint base.
+El adaptador deriva de Looped Qwen4-35B-A3B v2.2 (`ckpt_best`) de Jason Titus y se reparte como overlay NInfer-all: el fichero no incluye pesos base ni tokenizer y se adjunta con la opción `--loop-adapter` al arrancar sobre un artefacto Qwen4-35B-A3B. La configuración por defecto es tres pasadas y sin LoopCD; `--loop-passes 1` desactiva el efecto y equivale al modelo base. No se especifica en la información disponible el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO para el adaptador; el autor indica que las cifras de referencia son las del release v2.2, no de este repackaging NInfer-all.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Qwen4-35B-A3B; el adaptador esta etiquetado con el tag `reasoning`.
-- Razonamiento multi-paso mediante profundidad recurrente: las capas 12-27 se reevaluan tres veces por token, lo que incrementa el computo por token sin cambiar los pesos.
-- Capacidades multimodales (vision) y prediccion multi-token (MTP) conservadas en los artefactos base compatibles, segun la tabla de bases de la model card.
-- Compatibilidad con cuantizacion GGUF dinamica de Unsloth (UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M) y Q8_0.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de pensamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en modo "thinking" sobre Qwen4-35B-A3B, con cadenas de razonamiento de hasta 28.672 tokens evaluadas en la comparativa del release base.
+- Razonamiento de planificación y depuración de código con cadenas más cortas: según la card, 49% menos en una prueba de planificación y 46% menos en corrección de bugs con tres pasadas.
+- Programación competitiva y matemáticas abiertas: disponibles en el modelo base, aunque la card advierte que en estas tareas tres pasadas no ahorran tokens y ralentizan unas 1,8 veces, por lo que recomienda `--loop-passes 1`.
+- Capacidades del modelo base conservadas (MTP y visión) al no modificar pesos: la tabla de bases indica que mantiene MTP y Vision con el loop.
+- Inferencia con cuantizaciones agresivas (UD-IQ1_S) hasta 8 bits (Q8_0), además de GSQ-RCO, QUASAR y NVFP4 con drafter DFlash2 en los artefactos compatibles.
+- Soporte de tool calling / function calling y de agentes: no disponible de forma específica en la información proporcionada; heredado del modelo base si este lo soporta.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repo está vacío).
 
 ## Casos de uso
 
-- Razonamiento con presupuesto de computo ajustable: el adaptador permite pasar de una a tres pasadas por token sobre el mismo artefacto base, de modo que un pipeline puede aumentar la profundidad efectiva en tareas dificiles sin descargar otro modelo.
-- Despliegue con huella de disco minima: al ocupar 0,05 GiB y no contener pesos base ni tokenizador, el adaptador se puede versionar y distribuir junto a un unico artefacto Qwen4-35B-A3B cuantizado en lugar de mantener variantes duplicadas.
-- Evaluacion de investigacion sobre transformers recurrentes: sirve para reproducir el experimento de profundidad recurrente sobre un MoE de 35.000 millones con kernels sin modificar, comparando una pasada frente a tres.
-- Inferencia en entornos con VRAM limitada: combinado con UD-IQ1_S o UD-IQ4_XS, permite ejecutar el modelo base cuantizado manteniendo MTP y vision, aunque requiere la tabla n-gram de 38,15 GiB en BF16.
-- Servicio de generacion de codigo y matematicas: el modelo base y el tag `reasoning` apuntan a tareas de razonamiento; la profundidad recurrente es adecuada para problemas que se benefician de mas pasos de computo por token.
-- Experimentacion con atencion dispersa e hiperconexiones: el adaptador expone puntos de inyeccion concretos (capas 15, 19, 23 y 27) utiles para estudiar el efecto de mezcladores entre pasadas sobre una pila de cuatro flujos.
+- Depuración de código en producción: el adaptador reduce un 46% la longitud del razonamiento en corrección de bugs con tres pasadas, lo que abarata el coste por consulta en pipelines de revisión de PR siempre que el artefacto base esté servido por NInfer-all.
+- Planificación de agentes multi-paso: con un 49% menos de tokens de razonamiento en la prueba de planificación, encaja en bucles de planificación de agentes donde cada paso reinyecta el historial y el coste de decodificación se acumula.
+- Despliegue de razonamiento en hardware con VRAM limitada: al admitir UD-IQ1_S y UD-IQ4_XS como base, permite servir un MoE de 35B (3B activos) en GPUs de gama alta de consumo, añadiendo solo 0,05 GiB de adaptador.
+- Evaluación de técnicas de profundidad recurrente en investigación: el adaptador permite comparar empíricamente tres pasadas frente a una sobre el mismo artefacto base con una única bandera (`--loop-passes`), sin reentrenar nada.
+- Rutas de visión con razonamiento: los artefactos base conservan el proyector de visión al aplicar el overlay, de modo que se puede usar en tareas de comprensión de imagen que requieran cadena de razonamiento.
+- Servicio híbrido por tarea: la card recomienda usar tres pasadas para planificación y depuración, y una pasada para matemáticas abiertas y programación competitiva, lo que se traduce en configurar dos endpoints NInfer-all con el mismo artefacto base y distintos valores de `--loop-passes`.
+- Evaluación comparativa con decodificación especulativa: los artefactos NVFP4 con drafter DFlash2 también aceptan el overlay, permitiendo combinar especulación y profundidad recurrente en una misma instancia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la documentacion del repositorio (`docs/looped-qwen.md`) para las mediciones, pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares.
+Los datos publicados en la información disponible provienen del release Looped Qwen4-35B-A3B v2.2 comparado con el modelo base sobre ocho conjuntos de prueba, con hasta 28.672 tokens de razonamiento:
+
+| Metrica | Base | Tres pasadas | Diferencia |
+|---|---|---|---|
+| Precision media (8 conjuntos) | 81,98% | 82,57% | +0,59 pp; p = 0,795 (no significativa) |
+| Longitud de razonamiento, planificacion | Referencia | -49% | Reduccion |
+| Longitud de razonamiento, correccion de bugs | Referencia | -46% | Reduccion |
+| Matematicas abiertas y programacion competitiva | Referencia | Ahorro medio nulo; ~1,8x mas tiempo | Empeora |
+
+No se han publicado resultados de benchmarks en la información disponible para este repackaging NInfer-all v3 concreto más allá de las cifras citadas del release v2.2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Depende del artefacto base elegido (UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M o Q8_0) y de la tabla n-gram, que en BF16 ocupa 38,15 GiB.
-- GPU recomendadas: no disponible. El autor menciona que paga alquileres de GPU de varios cientos de dolares al mes para NInfer-all, lo que sugiere hardware de datacenter, pero no se especifican modelos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: exclusivamente NInfer-all (rama master, build 2026-12-17.4 o posterior con el PR #634), desde sus releases de GitHub o la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream y las releases antiguas no leen el overlay. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Cualitativamente, el coste por token aumenta al ejecutar tres veces las capas 12-27.
-- Almacenamiento: 0,05 GiB para el adaptador, mas el artefacto base y la tabla n-gram (38,15 GiB en BF16; existen tablas Q8_0 e IQ4_NL mas pequenas, desaconsejadas salvo falta de disco).
+- VRAM estimada: no disponible de forma explícita. El adaptador ocupa 0,05 GiB; el modelo base en Q8_0 requiere del orden de 37-40 GiB considerando pesos y overhead, en UD-Q4_K_M del orden de 19-21 GiB, en UD-IQ4_XS del orden de 18-20 GiB y en UD-IQ1_S del orden de 11-13 GiB (estimaciones según el tamaño del MoE, no publicadas en la card).
+- Requisito adicional de almacenamiento: cada artefacto base necesita una tabla de n-gram (BF16, 38,15 GiB recomendada; las tablas Q8_0 e IQ4_NL del mismo repositorio están desaconsejadas salvo falta de disco).
+- GPU recomendadas: no disponibles en la card; por tamaño del base, el Q8_0 exige A100 80 GB, H100 80 GB o dos RTX 4090; UD-Q4_K_M y UD-IQ4_XS caben en RTX 4090 24 GB; UD-IQ1_S puede entrar en GPUs de 16 GB (por ejemplo RTX 4080 o 4090 con folio) y probablemente en 12-16 GB dependiendo de la longitud de contexto.
+- Cabe en consumer GPU: sí, con las cuantizaciones UD-IQ1_S, UD-IQ4_XS y UD-Q4_K_M; el Q8_0 no en una única GPU de consumo de 24 GB.
+- Opciones de despliegue: exclusivamente NInfer-all 2026-12-17.1 o posterior (binarios para Linux y Windows, o imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`, con `cuda12.9` para Pascal y Volta). No compatible con vLLM, llama.cpp, Ollama o TGI porque el formato `.ninfer` y el mecanismo `--loop-adapter` son propios del runtime.
+- Latencia y throughput estimados: no disponible; la card indica que en matemáticas abiertas y código competitivo tres pasadas tardan aproximadamente 1,8 veces más que una pasada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Razonamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B-Adapter-NInfer-v3 | 12,8 M (adaptador) sobre base de 35.000 M | No disponible | Adaptador de profundidad recurrente para MoE | MIT | Hugging Face, requiere NInfer-all |
-| Qwen/Qwen4-35B-A3B (base) | 35.000 M | No disponible | MoE estandar, una pasada por capa | No disponible | Hugging Face |
-| Looped-Qwen4-35B-A3B (sliderforthewin) | Checkpoint completo con 684 tensores de bajo rango (13,3 M) | No disponible | Version original del adaptador looped | No disponible | Hugging Face |
-| Qwen3.8-Flash-Next | No disponible | No disponible | MoE con pila de 4 x 2560 | No disponible | Rechaza este overlay por incompatibilidad de geometria |
+| Looped-Qwen4-35B-A3B-Adapter-NInfer-v3 (este) | 35B totales / 3B activos + adaptador 12,8 M FP32 | No disponible (evaluado hasta 28.672 tokens) | -49% en planificacion, -46% en bug fixing | MIT | Solo NInfer-all |
+| Looped-Qwen4-35B-A3B (v2.2, sliderforthewin) | 35B / 3B activos + adaptador 12,8 M FP32 | No disponible (28.672 tokens de razonamiento) | Igualdad de precision en 8 conjuntos; mismo ahorro de tokens | No disponible en la informacion proporcionada | Repositorio HF separado |
+| Qwen4-35B-A3B base | 35B / 3B activos | No disponible | Referencia (81,98% en 8 conjuntos) | No disponible en la informacion proporcionada | Multiples artefactos GGUF en WaveCut y Hugging Face de Qwen |
+| Qwen3.8-Flash-Next con stack 4x2560 | No disponible | No disponible | Rechaza el overlay (geometria incompatible) | No disponible | Repositorios propios |
+
+La comparativa se limita a los artefactos y variantes citados en la card; no se han facilitado datos de modelos externos de la misma categoría (MoE de tamaño similar con profundidad recurrente), por lo que no disponible esa ruta de comparación.
 
 ## Limitaciones y advertencias
 
-- Dependencia critica del runtime: solo funciona con NInfer-all (rama master, build 2026-12-17.4 o posterior, PR #634). El NInfer upstream y las releases antiguas no leen el archivo.
-- Requiere una tabla n-gram de 38,15 GiB en BF16; las tablas Q8_0 e IQ4_NL del mismo repositorio no se recomiendan salvo falta de espacio en disco.
-- Incompatible con artefactos Qwen3.8-Flash-Next: su pila de 4 x 2560 valores no encaja con los 4 x 2048 del adaptador.
-- El adaptador no incluye pesos base ni tokenizador; sin `--loop-adapter` el modelo base se ejecuta como modelo base, sin efecto del loop.
-- Sin datos publicados de benchmarks, contexto, idiomas ni parametros activos: no es posible estimar su rendimiento frente al modelo base sin medirlo.
-- El proyecto depende de financiacion del autor para el alquiler de GPU; la continuidad del mantenimiento de NInfer-all no esta garantizada.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplican los del modelo base, que tampoco se detallan.
-- Licencia MIT para el adaptador; las condiciones del modelo base Qwen4-35B-A3B no se detallan en la informacion proporcionada y deben verificarse antes de uso comercial.
+- Dependencia total de NInfer-all: el fichero `.ninfer` no es cargable por vLLM, llama.cpp, Ollama u otros runtimes; requiere NInfer-all 2026-12-17.1 o posterior.
+- Geometria fija: el adaptador espera un stack de hyper-connections de 4x2048 valores; artefactos con 4x2560 (Qwen3.8-Flash-Next) lo rechazan.
+- En matemáticas abiertas y programación competitiva tres pasadas son más lentas (~1,8x) sin ahorro de tokens; la configuración por defecto no es óptima para todas las cargas.
+- La ganancia de precisión (82,57% frente a 81,98%, p = 0,795) no es estadísticamente significativa: el beneficio principal es la reducción de longitud de razonamiento, no la calidad.
+- La tabla de n-gram BF16 recomendada suma 38,15 GiB adicionales de disco; las tablas Q8_0 e IQ4_NL están desaconsejadas por el autor salvo falta de espacio.
+- El adaptador no incluye tokenizer ni pesos base; hay que gestionar por separado el artefacto Qwen4-35B-A3B y el adaptador.
+- La model card está en inglés y el repositorio no declara idiomas soportados: el comportamiento multilingüe efectivo depende del modelo base.
+- Riesgo de alucinación, sesgos y limitaciones de contexto del modelo base no están documentados en la información disponible.
+- Licencia MIT para el adaptador, pero la licencia del modelo base Qwen4-35B-A3B no consta en la información proporcionada y debe verificarse antes de uso comercial.
+- El autor solicita patrocinadores para cubrir los costes de GPU del proyecto; el soporte y la continuidad del proyecto no están garantizados contractualmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WaveCut/Looped-Qwen4-35B-A3B-Adapter-NInfer-v3
+- Hugging Face del modelo: https://huggingface.co/WaveCut/Looped-Qwen4-35B-A3B-Adapter-NInfer-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador original de Jason Titus: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Pull request #634: https://github.com/iamwavecut/ninfer-all/pull/634
-- Documentacion tecnica del looped Qwen: https://github.com/iamwavecut/ninfer-all/blob/master/docs/looped-qwen.md#looped-qwen4-35b-a3b
+- Repositorio del adaptador v2.2 (sliderforthewin): https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
+- Documentacion de Looped Qwen4-35B-A3B en NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/looped-qwen4.html#looped-qwen4-35b-a3b
+- Lista de artefactos Qwen4-35B-A3B para NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/models.html#qwen4-35b-a3b
+- Repositorio de NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
 - Artefacto base UD-IQ1_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer-all
 - Artefacto base UD-IQ4_XS: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
 - Artefacto base UD-Q4_K_M: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-all
 - Artefacto base Q8_0: https://huggingface.co/WaveCut/Qwen4-35B-A3B-Q8_0-NInfer-all
-- Tabla n-gram BF16: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all
-- Contacto para patrocinio: https://selit.ski/#contact
+- Tabla de n-gram BF16: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all
+- Contacto del autor para patrocinio: https://selit.ski/#contact

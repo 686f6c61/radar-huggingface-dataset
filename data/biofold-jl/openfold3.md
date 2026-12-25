@@ -2,75 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene los pesos del modelo OpenFold-3 convertidos al formato `.safetensors`, concretamente el checkpoint `of3-ob-2025-06-30-174k.safetensors` correspondiente a OpenBind-0, la primera versión de una serie de modelos de predicción de estructuras moleculares co-plegadas, especializados en proteínas unidas a ligandos de moléculas pequeñas. El autor del repositorio es `biofold-jl`, y la licencia es Apache-2.0.
+OpenFold3 es una reproducción abierta de AlphaFold3 desarrollada por el AlQuraishi Lab (Universidad de Columbia) junto con el consorcio OpenFold. Resuelve el problema de la predicción de estructura biomolecular de interacciones entre proteínas, ácidos nucleicos, ligandos y iones, una tarea que AlphaFold3 de DeepMind cubrió pero cuyos parámetros no pueden redistribuirse. OpenFold3 ofrece pesos entrenados bajo licencia Apache 2.0, lo que permite su uso y modificación sin las restricciones de los pesos originales.
 
-OpenFold3 es un modelo de predicción de estructuras biomoleculares de tercera generación, desarrollado por el AlQuraishi Lab de la Universidad de Columbia y el consorcio OpenFold, que busca ser una reproducción bit a bit de AlphaFold3 de DeepMind. Este modelo predice la estructura tridimensional de complejos moleculares que incluyen proteínas, ADN, ARN y ligandos. La relevancia de este repositorio radica en ofrecer los pesos en un formato listo para usar con herramientas modernas de inferencia, aunque actualmente solo contiene el checkpoint de OpenBind-0, con planes de actualización futura.
+El repositorio `biofold-jl/openfold3` contiene los parámetros de OpenFold3 convertidos de `.pt` a `.safetensors` para su uso con BioFold.jl (`LuxAlphaFold3`). La conversión no altera los tensores: conserva nombres y layout de PyTorch. El checkpoint incluido es `of3-ob-2025-06-30-174k.safetensors` (OpenBind-0, OpenFold3 v0.5.0, publicado el 21 de agosto de 2026, arquitectura versión 2), con un tamaño de repositorio de 2,3 GB.
 
-No se dispone de información detallada sobre arquitectura, número de parámetros, contexto u otras especificaciones técnicas en la información proporcionada. El repositorio tiene un tamaño de 2.3 GB y fue creado en agosto de 2026.
+Es relevante ahora porque proporciona un conjunto de pesos de predicción de estructura biomolecular con licencia permisiva y verificación reproducible mediante scripts, algo escaso en esta categoría frente a modelos con licencias restrictivas o pesos no redistribuibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (OpenFold3 es un modelo de predicción de estructuras biomoleculares, basado en la arquitectura de AlphaFold3) |
+| Arquitectura | OpenFold3 (reproduccion de AlphaFold3), version de arquitectura 2; detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos están en formato safetensors, sin cuantización indicada) |
-| Idiomas soportados | no disponible (modelo de biología estructural, no de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible (modelo de prediccion de estructura, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar indicada) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tensor `of3-ob-2025-06-30-174k.safetensors`, 2,3 GB en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no incluye detalles específicos sobre la arquitectura del modelo, el número de parámetros, la longitud de contexto ni los datos de entrenamiento. Según la búsqueda web, OpenFold3 es un modelo de predicción de estructuras biomoleculares que reproduce AlphaFold3, desarrollado por el AlQuraishi Lab y el consorcio OpenFold. Se sabe que incorpora innovaciones como NVIDIA cuEquivariance, MMseqs2-GPU y NVIDIA FLARE para aceleración y colaboración preservando la privacidad, pero estos detalles no están confirmados en la model card de este repositorio concreto.
+OpenFold3 es una reproducción de AlphaFold3, el sistema de predicción de estructura de biomoléculas mediante aprendizaje profundo. El AlQuraishi Lab y el consorcio OpenFold la publicaron como referencia abierta, y este repositorio ofrece los pesos en formato `.safetensors` en lugar de los `.pt` originales. La arquitectura del checkpoint corresponde a la versión 2 y al checkpoint OpenBind-0 de OpenFold3 v0.5.0, liberado el 21 de agosto de 2026.
 
-El checkpoint incluido, OpenBind-0, está especializado en la predicción de estructuras de proteínas unidas a ligandos de moléculas pequeñas, y se ha entrenado con un conjunto de datos de 717 estructuras ligadas a ligandos que capturan la progresión de fragmento a hit. No se dispone de información sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO, etc.) para este checkpoint específico.
+No se dispone de detalles sobre el número de parámetros, la composición del conjunto de entrenamiento ni el uso de técnicas de ajuste como RLHF/DPO en la información proporcionada. La conversión a safetensors se realizó copiando los tensores sin cambios, manteniendo nombres y layout de PyTorch. La procedencia es verificable: el script `scripts/convert_weights.jl` descarga las fuentes oficiales listadas en `config/sources.toml`, comprueba su sha256 y compara el sha256 del resultado con los archivos del repositorio.
 
 ## Capacidades
 
-- Predicción de estructuras tridimensionales de complejos biomoleculares, incluyendo proteínas, ADN, ARN y ligandos (según la descripción general de OpenFold3).
-- Especialización en co-plegado de proteínas con ligandos de moléculas pequeñas (OpenBind-0).
-- Capacidad de modelar complejos multi-cadena y ácidos nucleicos, según la información de NVIDIA NIM.
-- No se dispone de información sobre capacidades de tool calling, agentes, razonamiento multi-paso, ni capacidades multilingües, al ser un modelo de biología estructural y no un modelo de lenguaje.
+- Predicción de estructuras biomoleculares complejas y de interacciones entre biomoléculas (proteínas, ácidos nucleicos, ligandos e iones).
+- Correspondiente a la funcionalidad de AlphaFold3, orientada a modelado de complejos y unión de ligandos.
+- Uso directo con BioFold.jl (módulo `LuxAlphaFold3`) en Julia.
+- Pesos redistribuibles bajo Apache 2.0, a diferencia de los parámetros originales de DeepMind.
+- Verificación reproducible mediante hash sha256 y script de conversión.
+- No se dispone de información sobre capacidades de texto, tool calling, agentes o multilingüismo, dado que es un modelo de predicción estructural, no generativo de lenguaje.
 
 ## Casos de uso
 
-- Descubrimiento de fármacos: OpenBind-0 puede predecir cómo se unen ligandos de moléculas pequeñas a proteínas diana, lo que permite evaluar virtualmente la afinidad de unión y guiar la optimización de compuestos líderes en etapas tempranas del desarrollo farmacéutico.
-- Diseño racional de proteínas: los investigadores pueden usar el modelo para predecir estructuras de complejos proteína-ligando y diseñar mutaciones que mejoren la unión o la especificidad, reduciendo el número de experimentos de laboratorio necesarios.
-- Estudio de mecanismos de resistencia a fármacos: al predecir cómo mutaciones en proteínas alteran la unión de ligandos, se puede anticipar la aparición de resistencias y diseñar fármacos de segunda generación.
-- Biología estructural de ácidos nucleicos: el modelo puede predecir estructuras de complejos que incluyen ADN o ARN, útil para estudiar interacciones proteína-ADN/ARN en regulación génica o en el diseño de terapias basadas en ácidos nucleicos.
-- Cribado virtual de bibliotecas químicas: con la capacidad de predecir estructuras de complejos proteína-ligando, se puede filtrar grandes colecciones de compuestos para identificar candidatos prometedores antes de la síntesis y ensayo experimental.
-- Integración en pipelines de biología computacional: al estar disponible en formato safetensors, el modelo puede integrarse en flujos de trabajo con herramientas como PyTorch o frameworks de inferencia para automatizar la predicción de estructuras en proyectos de investigación a gran escala.
+- Predicción de complejos proteína-ligando: útil para evaluar la interacción de moléculas pequeñas con dianas y priorizar cribados de unión mediante modelos de estructura predictiva.
+- Modelado de interacciones proteína-ácido nucleico: permite analizar complejos de proteínas con ADN o ARN para estudiar sitios de interacción y mecanismos de reconocimiento.
+- Descubrimiento farmacológico temprano: permite generar hipótesis estructurales de los complejos ligando-diana bajo una licencia permisiva (Apache 2.0), facilitando su uso en entornos comerciales sin las restricciones de pesos no redistribuibles.
+- Reproducción de experimentos de AlphaFold3 en entornos con requisitos de licencia: el uso de pesos con Apache 2.0 y verificación por hash permite integrar el modelo en pipelines de investigación auditables.
+- Integración en BioFold.jl: carga directa de los pesos mediante `LuxAlphaFold3` en flujos de trabajo en Julia para simulaciones y verificación.
+- Validación de pipelines de estructura biomolecular: la conversión reproducible permite comprobar la integridad de los pesos y usarlos como referencia en pruebas de integración de la librería.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos de rendimiento comparativo (MMLU, HumanEval, GSM8K, etc.) para este modelo, ya que se trata de un modelo de predicción de estructuras biomoleculares y no de un modelo de lenguaje o razonamiento general.
+No se han publicado resultados de benchmarks en la información disponible. La model card no reporta métricas como pLDDT, RMSD, CASP u otras comparativas.
 
 ## Requisitos de hardware
 
-- No se dispone de información específica sobre requisitos de VRAM, GPUs recomendadas o latencia para este checkpoint concreto.
-- Dado que el repositorio tiene un tamaño de 2.3 GB, se puede estimar que el modelo es de tamaño moderado, pero no se puede confirmar sin datos de parámetros.
-- Al ser un modelo de predicción de estructuras biomoleculares, es probable que requiera una GPU con al menos 16 GB de VRAM para inferencia, pero esto es una suposición no confirmada.
-- No se dispone de información sobre opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) para este modelo específico.
+- VRAM estimada: no disponible, aunque el archivo de pesos ocupa 2,3 GB en safetensors; la inferencia requiere memoria adicional para activaciones y buffers de alfabeto estructural.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU consumer: no confirmada; el tamaño del checkpoint sugiere que podría caber en GPUs consumer con suficiente VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: carga mediante BioFold.jl (Julia) y `LuxAlphaFold3`; no se describen integraciones con vLLM, llama.cpp, Ollama ni TGI (orientados a modelos de lenguaje).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con modelos similares. El modelo OpenFold3 es una reproducción de AlphaFold3, pero no se proporcionan datos de rendimiento ni especificaciones técnicas de este checkpoint concreto. Se puede mencionar que AlphaFold3 de DeepMind es el modelo de referencia, pero no se dispone de datos comparativos.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenFold3 (este repo) | no disponible | no disponible | sin benchmarks en la fuente | Apache 2.0 | Hugging Face (safetensors), GitHub |
+| AlphaFold3 (DeepMind) | no disponible | no disponible | publicado por DeepMind, sin datos en la fuente | parámetros no redistribuibles según la model card | pesos no redistribuibles |
+| Otros modelos OpenFold | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no ofrece detalles de rendimiento de AlphaFold3 ni de otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo contiene el checkpoint de OpenBind-0, no el modelo completo de OpenFold3. Esto limita su uso a la predicción de complejos proteína-ligando, no a todas las capacidades de OpenFold3.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación o limitaciones de contexto o idioma, al ser un modelo de biología estructural.
-- La licencia Apache-2.0 permite uso comercial, pero se debe verificar si los pesos del modelo original (OpenFold3) tienen restricciones adicionales, ya que este repositorio es una conversión de un checkpoint existente.
-- No se han publicado resultados de benchmarks ni validaciones independientes para este checkpoint, por lo que su precisión en tareas reales no está confirmada.
-- El modelo está especializado en ligandos de moléculas pequeñas; su rendimiento en otros tipos de complejos (proteína-proteína, proteína-ácido nucleico) puede ser limitado.
+- Los pesos son de OpenFold3, no de AlphaFold3 de DeepMind; aunque la reproducción persigue la misma tarea, los resultados pueden diferir.
+- Solo se incluye el checkpoint `of3-ob-2025-06-30-174k` (arquitectura versión 2); los checkpoints `of3-p2-*` (arquitectura versión 1) no están en este repositorio.
+- No hay benchmarks ni métricas de precisión publicados en la información disponible, por lo que no se puede evaluar su rendimiento sin ejecutar pruebas propias.
+- La licencia Apache 2.0 permite uso comercial, pero exige conservar avisos de licencia y atribución.
+- No se dispone de datos sobre sesgos, idioma (el modelo no es de lenguaje) ni riesgos de alucinación en el sentido de modelos generativos; la precisión estructural no está cuantificada en la fuente.
+- No se especifican requisitos de hardware ni instrucciones de inferencia, más allá del uso con BioFold.jl.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/biofold-jl/openfold3
-- Blog de NVIDIA sobre OpenFold3 NIM: https://developer.nvidia.com/blog/how-to-predict-biomolecular-structures-using-the-openfold3-nim/
-- Repositorio GitHub de OpenFold3 (AlQuraishi Lab): https://github.com/aqlaboratory/openfold-3
-- Repositorio GitHub alternativo de OpenFold3: https://github.com/jurgjn/openfold3
-- Página de NVIDIA NIM para OpenFold3: https://build.nvidia.com/openfold/openfold3
-- Blog de OpenBind-0: https://openbind.uk/news/blog-openbind-0-advancing-open-molecular-structure-prediction/
+- Hugging Face: https://huggingface.co/biofold-jl/openfold3
+- Repositorio OpenFold3: https://github.com/aqlaboratory/openfold-3
+- BioFold.jl: https://github.com/Janssena/BioFold.jl
+- DeepMind AlphaFold3 (Nature): https://doi.org/10.1038/s41586-024-07487-w
+- OpenFold3-preview (software, Zenodo): https://doi.org/10.5281/zenodo.19001000
+- Checkpoint original: https://openfold3-data.s3.amazonaws.com/openfold3-parameters/of3-ob-2025-06-30-174k.pt
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

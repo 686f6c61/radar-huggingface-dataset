@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Ling-3.2-air-Uncensored-GGUF",
   "created_at": "2026-12-11T13:37:03.000Z",
-  "updated_at": "2026-12-19T00:30:57.000Z",
+  "updated_at": "2026-12-24T11:08:35.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1184,
+  "downloads_30d": 1372,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",

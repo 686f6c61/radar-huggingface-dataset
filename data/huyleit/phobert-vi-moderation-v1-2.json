@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "huyleit/phobert-vi-moderation-v1.2",
+  "slug": "huyleit-phobert-vi-moderation-v1-2",
+  "author": "huyleit",
+  "url": "https://huggingface.co/huyleit/phobert-vi-moderation-v1.2",
+  "created_at": "2026-12-25T08:25:08.000Z",
+  "updated_at": "2026-12-25T08:26:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "phobert",
+    "content-moderation",
+    "vietnamese-nlp",
+    "social-media",
+    "hate-speech",
+    "mental-health",
+    "self-harm",
+    "pytorch",
+    "vi",
+    "dataset:huyleit/vietnamese-social-moderation",
+    "base_model:vinai/phobert-base-v2",
+    "base_model:quantized:vinai/phobert-base-v2",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 135001348,
+  "parameters_human": "135.0M",
+  "storage_bytes": 1216164015,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "vinai/phobert-base-v2",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Contextual Content Moderation",
+      "dataset": "Vietnamese Social Media Moderation Dataset v1.2",
+      "metric": "Accuracy",
+      "value": 0.8247
+    },
+    {
+      "task": "Contextual Content Moderation",
+      "dataset": "Vietnamese Social Media Moderation Dataset v1.2",
+      "metric": "Macro F1",
+      "value": 0.7703
+    },
+    {
+      "task": "Contextual Content Moderation",
+      "dataset": "Vietnamese Social Media Moderation Dataset v1.2",
+      "metric": "Weighted F1",
+      "value": 0.8218
+    }
+  ],
+  "sources": []
+}

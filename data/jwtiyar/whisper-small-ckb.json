@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "jwtiyar/whisper-small-ckb",
+  "slug": "jwtiyar-whisper-small-ckb",
+  "author": "jwtiyar",
+  "url": "https://huggingface.co/jwtiyar/whisper-small-ckb",
+  "created_at": "2026-12-25T11:11:34.000Z",
+  "updated_at": "2026-12-25T11:14:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ckb"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "ckb",
+    "kurdish",
+    "sorani",
+    "central-kurdish",
+    "automatic-speech-recognition",
+    "faster-whisper",
+    "ctranslate2",
+    "base_model:razhan/whisper-small-ckb",
+    "base_model:finetune:razhan/whisper-small-ckb",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 1215198877,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "razhan/whisper-small-ckb",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 28 (Central Kurdish, 500 speaker-disjoint dev clips)",
+      "metric": "WER (normalized)",
+      "value": 20.15
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 28 (Central Kurdish, 500 speaker-disjoint dev clips)",
+      "metric": "CER (normalized)",
+      "value": 7.59
+    }
+  ],
+  "sources": []
+}

@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Chocolate — Granite Variant es un ajuste fino (LoRA, rango 16) del modelo IBM Granite 3.2 2B Instruct, publicado por Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. El modelo está especializado en repostería y elaboración histórica de chocolate: templado, molienda, conchado, moldeado y terminología de época. Forma parte de la línea Deep Archives, una colección de especialistas de dominio construidos a partir de literatura de dominio público.
+Chocolate — the Granite Variant es un ajuste fino (LoRA, r16) de IBM Granite 3.2 2B Instruct especializado en literatura histórica de chocolatería y confitería: atemperado, molienda, conchado, moldeado y terminología de época. Lo publica Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research, dentro de la colección Deep Archives, que convierte textos de dominio público (Project Gutenberg y similares) en especialistas funcionales de pequeño tamaño.
 
-El dato técnico más singular es su método de entrenamiento: se entrenó en una Jetson Orin Nano de 4 GB de VRAM en modo MAXN_SUPER, un equipo de borde muy por debajo de lo habitual para ajuste fino. El entrenamiento se detuvo en el paso 122 de 500 por un mecanismo de seguridad al detectar lotes de entrenamiento con valores no finitos; el checkpoint publicado es exactamente el guardado en ese paso. Un intento de reanudación supervisada fue vetado tras comprobar que los gradientes volvían a ser no finitos en cuatro pasos.
+El modelo se distribuye únicamente en formato GGUF (1,5 GB de repositorio) y está pensado para ejecutarse en equipos de borde: de hecho, el entrenamiento se realizó en una Jetson Orin Nano de 4 GB en modo MAXN_SUPER, lo que lo convierte en un caso poco habitual de ajuste fino ejecutado íntegramente en hardware de bajo consumo.
 
-Se distribuye en formato GGUF bajo licencia Apache 2.0, con un tamaño de repositorio de 1,5 GB y 2.533.531.648 parámetros, y está pensado para ejecutarse localmente con Ollama. Su relevancia es acotada: no compite en capacidades generales, sino que documenta un caso de ajuste fino de dominio con recursos mínimos y un protocolo de evaluación explícito sobre un examen sellado de 50 preguntas.
+Su relevancia es doble: por un lado, cubre un nicho documental concreto (recetas y métodos de confitería de época) con un modelo de 2,5 mil millones de parámetros y licencia Apache-2.0; por otro, publica un registro de entrenamiento inusualmente honesto, incluyendo la parada temprana en el paso 122 de 500 por gradientes no finitos y la evaluación contra el modelo base en un examen sellado de 50 preguntas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de IBM Granite 3.2 2B Instruct) |
-| Parametros totales | 2.533.531.648 |
+| Arquitectura | Transformer tipo Granite 3.2 (el autor la describe como MoE de clase 2B; el modelo base de IBM es denso) |
+| Parametros totales | 2.533.531.648 (2,53 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (el repositorio contiene pesos GGUF; no se detallan las variantes por bit) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base: un transformer con mezcla de expertos (MoE) de la familia Granite 3.2, en la clase de 2B parámetros. Sobre esa base se aplicó un ajuste fino LoRA de rango 16, no un entrenamiento completo, por lo que el conocimiento general del modelo original se conserva y la especialización se concentra en el dominio de la confección histórica de chocolate.
+El modelo parte de `ibm-granite/granite-3.2-2b-instruct` y aplica un ajuste fino supervisado mediante LoRA con rango 16 sobre el "pack" ampliado de chocolate de Deep Archives: 1.340 filas y 201.762 tokens construidos exclusivamente con textos de confitería de dominio público. Antes de entrenar se reservó un examen sellado de 50 preguntas para evaluar la mejora frente al modelo base.
 
-El conjunto de entrenamiento es el "enlarged Deep Archives chocolate pack": 1.340 filas y 201.762 tokens extraídos exclusivamente de textos de confitería de dominio público. El proceso se ejecutó en una Jetson Orin Nano de 4 GB con el perfil de potencia MAXN_SUPER y ventilación fijada, en diciembre de 2026. La ejecución se detuvo en el paso 122 de 500 al detectar lotes con valores no finitos; el guardado automático preservó los pesos en ese punto. Un intento posterior de reanudación pasó una auditoría de finitud de los pesos, pero la sonda de crecimiento detectó gradientes no finitos en cuatro pasos, por lo que la reanudación se vetó conforme a la regla de parada del consultor supervisor. No se documentan fases de RLHF ni DPO.
+El entrenamiento se detuvo en el paso 122 de 500 por un guardián de seguridad interno que detectó lotes repetidos con valores no finitos; el guardián guardó los pesos en lugar de permitir que gradientes corruptos los modificaran. El autor intentó reanudar el entrenamiento de forma supervisada: los pesos reanudados pasaron una auditoría completa de finitud, pero una sonda de preflight detectó gradientes no finitos en menos de cuatro pasos, lo que indica que los pesos están en el límite de su capacidad de entrenamiento. La reanudación fue vetada y la línea se cerró. Lo que se publica es, por tanto, el checkpoint del paso 122 tal cual se guardó.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre elaboración histórica de chocolate y confitería.
-- Dominio de terminología de época: templado, molienda, conchado, moldeado y vocabulario de recetarios antiguos.
-- Respuesta a preguntas sobre técnicas y procesos de la repostería histórica.
-- Capacidades generales heredadas del base Granite 3.2 2B Instruct (razonamiento básico, código y matemáticas elementales), no evaluadas de forma específica en esta ficha.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en inglés, heredada de Granite 3.2 2B Instruct (etiqueta `conversational`).
+- Consultas sobre elaboración histórica de chocolate: atemperado, molienda, conchado, moldeado y terminología de época.
+- Recuperación de recetas y procedimientos de confitería procedentes de textos de dominio público.
+- Razónamiento general y código básico como capacidades residuales del modelo base de 2B, no como especialidad del ajuste.
+- Soporte de tool calling o function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multiímodales (visión, audio): no disponibles; el pipeline es únicamente `text-generation`.
 
 ## Casos de uso
 
-- Consulta de recetarios históricos: el modelo responde preguntas sobre proporciones y pasos de recetas de confitería de dominio público, usando la terminología original en lugar de la moderna, lo que facilita la lectura y adaptación de fuentes antiguas.
-- Asistente educativo sobre procesos del cacao: explicar el conchado, el templado o la molienda a estudiantes o aficionados con el vocabulario técnico de época, aprovechando el ajuste sobre textos de confitería.
-- Digitalización y anotación de archivos culinarios: apoyar la interpretación de recetas manuscritas o impresas antiguas traduciendo instrucciones arcaicas a pasos comprensibles, dado que el modelo fue entrenado sobre ese registro lingüístico.
-- Prototipado en dispositivos de borde: al caber en 1,5 GB en GGUF y haberse entrenado en una Jetson Orin Nano de 4 GB, es adecuado para demos locales en hardware embebido sin conexión a la nube.
-- Base para nuevos ajustes de dominio: su licencia Apache 2.0 y su tamaño reducido lo hacen útil como punto de partida para especializaciones en otras artes culinarias o artesanías históricas.
-- Experimentación metodológica: sirve como caso documentado de ajuste fino con presupuesto mínimo, con registro completo de pasos, métricas y criterios de parada, útil para investigar entrenamiento en hardware restringido.
-- Chatbot temático para museos o exposiciones: un asistente local en inglés sobre historia del chocolate que puede ejecutarse en un equipo modesto sin depender de servicios externos.
+- Consulta especializada en confitería histórica: el modelo responde preguntas sobre técnicas y terminología de época usando el vocabulario de los tratados originales, lo que resulta útil para documentalistas y escritores que reconstruyen métodos del siglo XIX o anteriores.
+- Museos y centros de interpretación del chocolate: como asistente en quiosco o exposiciones interactivas, aprovechando que los pesos GGUF caben en un dispositivo de borde de 4 GB como la Jetson Orin Nano sobre la que se entrenó.
+- Transmedia y ficción histórica: generación de descripciones coherentes de utensilios, ingredientes y procesos de producción para guiones, novelas o juegos ambientados en épocas previas a la industrialización.
+- Enriquecimiento de archivos y digitalización: ayuda a resumir o reescribir pasajes de recetarios de dominio público con terminología consistente, como paso previo a la revisión humana.
+- Educación y divulgación gastronómica: explicación de por qué se conchaba el cacao o cómo se atemperaba en tablillas, con detalle técnico procedente de las fuentes.
+- Base para nuevos ajustes de nicho: al ser Apache-2.0 y GGUF, sirve como punto de partida para experimentos de LoRA con corpus igualmente pequeños en hardware de bajo consumo.
+- Demostración de entrenamiento en el borde: caso de estudio reproducible de ajuste fino en 4 GB de VRAM con registro público del fallo y de la parada de seguridad.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el examen sellado de 50 preguntas descrito en la model card:
+El autor publica resultados del examen sellado de 50 preguntas en F1, medidos a lo largo del entrenamiento:
 
-| Checkpoint | F1 |
+| Modelo / checkpoint | F1 en examen sellado (50 preguntas) |
 |---|---|
-| Modelo base (Granite 3.2 2B Instruct) | 0,176 |
-| Paso 50 | 0,261 |
-| Paso 100 | 0,279 |
-| Paso 122 (publicado) | 0,283 |
+| Granite 3.2 2B Instruct (base) | 0,176 |
+| Chocolate Granite, paso 50 | 0,261 |
+| Chocolate Granite, paso 100 | 0,279 |
+| Chocolate Granite, paso 122 (publicado) | 0,283 |
 
-Comparación pareada frente al base en el mismo examen: 33 victorias, 14 derrotas y 3 empates. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparación pareada frente al base en ese examen: 33 victorias, 14 derrotas y 3 empates.
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otros conjuntos estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 1,5 GB para el archivo GGUF publicado; el consumo real depende de la cuantización y de la longitud de contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM; el propio autor lo entrenó y ejecutó en una Jetson Orin Nano de 4 GB.
-- Cabe en GPU consumer: sí, en tarjetas de gama media y baja con al menos 4 GB, y también en equipos de borde tipo Jetson.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-chocolate-granite`), llama.cpp y otros runners compatibles con GGUF; los tags indican compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: un GGUF de 2,53 mil millones de parámetros ocupa del orden de 1,5-1,7 GB en cuantización de 4 bits y aproximadamente 5 GB en FP16 (estimación a partir del tamaño de parámetros; el repositorio no detalla las variantes).
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para cuantizaciones bajas; A100, H100 o RTX 4090 resultan sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, en tarjetas de 6-8 GB como RTX 3060, RTX 2060 o similares, y también en hardware integrado.
+- Cabe en dispositivos de borde: sí; el propio autor lo entrenó en una Jetson Orin Nano de 4 GB (MAXN_SUPER).
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run ambitionmagician/drbrentallenjensen-chocolate-granite`), endpoints compatibles según la etiqueta `endpoints_compatible`, y vLLM/TGI si se convierte o se dispone del checkpoint base en safetensors.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Especialidad | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-chocolate-granite | 2,53B | no disponible | Chocolate histórico | Apache 2.0 | GGUF |
-| ibm-granite/granite-3.2-2b-instruct | clase 2B | no disponible | Uso general | Apache 2.0 | safetensors y otros |
-| drbrentallenjensen-chocolate (edición Qwen) | no disponible | no disponible | Chocolate histórico | no disponible | no disponible |
+| ambitionmagician/drbrentallenjensen-chocolate-granite | 2,53 B | no disponible | Apache-2.0 | Confitería histórica | GGUF en Hugging Face |
+| ibm-granite/granite-3.2-2b-instruct | 2 B | no disponible | Apache-2.0 | Instrucciones generales (base) | Safetensors y cuantizaciones |
+| ambitionmagician/drbrentallenjensen-chocolate | no disponible | no disponible | no disponible | Confitería histórica (edición basada en Qwen) | GGUF en Hugging Face |
+| ambitionmagician/drbrentallenjensen-candy | no disponible | no disponible | no disponible | Confitería histórica | GGUF en Hugging Face |
 
-El modelo base es la referencia natural: mismo tamaño y licencia, pero sin especialización de dominio y con F1 de 0,176 frente a 0,283 en el examen sellado. La edición Qwen de la misma línea Deep Archives comparte dominio y metodología, aunque no se dispone de sus especificaciones concretas.
+Comparativa en rendimiento: frente a su base Granite 3.2 2B Instruct, el F1 en el examen sellado sube de 0,176 a 0,283. No hay datos comparativos frente a modelos de tamaño superior ni frente a otros ajustes de la misma colección.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento incompleto: solo se completaron 122 de 500 pasos; el autor lo describe como una "dosis parcial" y los pesos están en el límite de entrenabilidad, con gradientes no finitos detectados al intentar reanudar.
-- Rendimiento de dominio moderado: un F1 de 0,283 sobre 50 preguntas es una mejora clara frente al base, pero sigue siendo bajo en términos absolutos.
-- Riesgo de alucinación: al ser un ajuste fino sobre un modelo pequeño y con pocos datos (201.762 tokens), puede inventar recetas, proporciones o terminología que suenen plausibles pero sean incorrectas.
-- Idioma: solo inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Sesgos: no documentados en la información disponible; al entrenarse solo con textos históricos de dominio público, puede reproducir convenciones y sesgos de época.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la precisión en el dominio no está garantizada para aplicaciones de producción sin validación adicional.
-- Contexto: la longitud de contexto no se especifica en la información disponible, lo que impide planificar conversaciones largas con garantías.
-- Origen de los datos: el corpus de entrenamiento no está publicado, solo se describe como textos de confitería de dominio público.
+- Entrenamiento incompleto: el checkpoint publicado corresponde al paso 122 de 500 y los pesos están en el límite de finitud; no admiten entrenamiento adicional según el propio autor.
+- Corpus pequeño: 1.340 filas y 201.762 tokens, solo de dominio público, lo que limita la cobertura y puede producir respuestas plausibles pero no respaldadas por la fuente.
+- Sesgos de época: las técnicas, ingredientes y afirmaciones procedentes de textos antiguos pueden no cumplir criterios de seguridad alimentaria modernos; el contenido no es asesoramiento profesional actual.
+- Idioma: únicamente inglés; no hay garantía de calidad en castellano ni en otros idiomas.
+- Riesgo de alucinación: propio de un modelo de 2B con ajuste parcial; exige verificación contra fuentes primarias para cualquier dato técnico o médico.
+- Longitud de contexto: no disponible en la información proporcionada, por lo que no se recomiendan documentos largos sin verificación previa.
+- Cuantificación: solo se distribuye GGUF y el repositorio no detalla qué variantes; la pérdida de calidad por cuantización agresiva no está documentada.
+- Licencia: Apache-2.0 permite uso comercial, pero el aviso de seguridad sobre recetas de época sigue aplicando.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-chocolate-granite
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-chocolate-granite
 - Modelo base: https://huggingface.co/ibm-granite/granite-3.2-2b-instruct
-- Edición Qwen de la misma línea: https://huggingface.co/ambitionmagician/drbrentallenjensen-chocolate
-- Otros modelos de la línea Deep Archives: https://huggingface.co/ambitionmagician/drbrentallenjensen-candy, https://huggingface.co/ambitionmagician/drbrentallenjensen-old-recipes, https://huggingface.co/ambitionmagician/drbrentallenjensen-woodwork
+- Colección Deep Archives (otros modelos del autor): https://huggingface.co/ambitionmagician
+- Repositorio local de Ollama: `ollama run ambitionmagician/drbrentallenjensen-chocolate-granite`
+- Papers, blogs y demos: no disponible en la información proporcionada.

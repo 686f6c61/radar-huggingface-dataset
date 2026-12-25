@@ -2,58 +2,60 @@
 
 ## Resumen
 
-ETA0-preview-27B-1204-GGUF es la version cuantizada en formato GGUF del modelo multimodal OpenMOSS-Team/ETA0-preview-27B-1204, publicada por Xylolabs. El modelo base es un derivado de Qwen3.8-27B que continua el entrenamiento desde el checkpoint step6000 del ETA0-preview-27B original con 1.575 pasos adicionales sobre datos de entrenamiento de tool calling en XML. La configuracion utiliza la arquitectura `Qwen3_5ForConditionalGeneration`, con una ventana de contexto declarada de 262.144 tokens y capacidad de entrada imagen-texto.
+ETA0-preview-27B-1204-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal OpenMOSS-Team/ETA0-preview-27B-1204, publicada por Xylolabs. El modelo base es un derivado de Qwen3.8-27B sometido a un entrenamiento adicional de 1.575 pasos sobre datos de tool calling en XML respecto al checkpoint step6000 de ETA0-preview-27B. Con 26.895.998.464 parametros (unos 27B), arquitectura Qwen3_5ForConditionalGeneration y una ventana de contexto de 262.144 tokens, esta orientado a generacion de texto e imagen-texto con soporte de llamadas a herramientas.
 
-Esta publicacion GGUF es relevante porque ofrece pesos cuantizados con tecnicas OBS/GPTQ e imatrix, acompanados de projectores multimodales (`mmproj-BF16.gguf`, `mmproj-F16.gguf`, `mmproj-Q8_0.gguf`) y una matriz de calibracion `imatrix-ETA0-preview-27B-1204.gguf`. El repositorio incluye una tabla detallada de fidelidad frente a la referencia BF16 (divergencia KL y top-1 en WikiText-2, chat y conjunto held-out) para once niveles de cuantizacion, lo que permite elegir el compromiso entre tamano y precision con datos medidos.
+La relevancia de esta publicacion es practica: el repositorio ofrece 11 variantes de cuantizacion GGUF con imatrix, desde IQ1_S (6,23 GB) hasta Q8_0 (28,60 GB), ademas de tres proyectores de vision (BF16, F16 y Q8_0) que permiten ejecutar el modelo multimodal en llama.cpp en hardware de consumo. La model card incluye mediciones de divergencia KL y acuerdo top-1 frente a la referencia BF16 para cada cuantizacion, lo que permite elegir el compromiso tamano/precision con datos concretos.
 
-Con 26.895.998.464 parametros (aproximadamente 27B) y un repo de 166,4 GB que agrupa todos los ficheros, el modelo esta pensado para despliegue local con llama.cpp reciente, que soporta la arquitectura hibrida Gated DeltaNet + full-attention de la familia Qwen3.5/Qwen3.8. La licencia es Apache 2.0, heredada del modelo base.
+El pipeline declarado es image-text-to-text y la licencia es Apache 2.0, heredada del modelo base. No se han publicado datos de idiomas soportados ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrida Gated DeltaNet + full-attention (`Qwen3_5ForConditionalGeneration`) |
-| Parametros totales | 26.895.998.464 (~27B) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision) |
+| Parametros totales | 26.895.998.464 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (limite configurado) |
-| Tipos de cuantizacion | IQ1_S, IQ2_XXS, Q2_K, IQ3_S, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Longitud de contexto | 262.144 tokens (limite configurado en el modelo base) |
+| Tipos de cuantizacion | IQ1_S, IQ2_XXS, Q2_K, IQ3_S, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyectores de vision BF16, F16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mas projectores mmproj en BF16, F16 y Q8_0) |
+| Formato de pesos | GGUF (con ficheros mmproj para vision); el modelo base usa 18 shards en Safetensors BF16 |
+| Modelo base | OpenMOSS-Team/ETA0-preview-27B-1204 (commit a97e9522d0a1) |
+| Libreria | gguf (llama.cpp b13681 o posterior) |
+| Tamano del repositorio | 166,4 GB |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura hibrida que combina capas de Gated DeltaNet (una variante de atencion lineal/SSM) con capas de full-attention, segun indica la model card al referirse al soporte de "Qwen3.5/Qwen3.8 hybrid Gated DeltaNet + full-attention" en llama.cpp. La configuracion se registra como `Qwen3_5ForConditionalGeneration` con version de Transformers 5.12.1. El checkpoint es multimodal (pipeline `image-text-to-text`) e incluye projectores de vision separados en los ficheros `mmproj-*.gguf`.
+El modelo parte de Qwen3.8-27B, pasa por ETA0-preview-27B (checkpoint step6000) y se somete a 1.575 pasos adicionales de entrenamiento con datos de tool calling en XML, dando lugar al checkpoint hf-step-0001575 que constituye ETA0-preview-27B-1204. La configuracion declara Qwen3_5ForConditionalGeneration con Transformers 5.12.1, un limite de contexto de 262.144 tokens y un export BF16 completo en 18 shards Safetensors junto con tokenizer, processor y chat template.
 
-El entrenamiento parte del checkpoint step6000 de ETA0-preview-27B y aplica 1.575 pasos adicionales sobre datos de tool calling en XML, dando como resultado el checkpoint `hf-step-0001575`. El modelo es un derivado fine-tuned de Qwen3.8-27B a traves de ETA0-preview-27B. La model card advierte explicitamente de que las puntuaciones de evaluacion del modelo step6000 original no deben atribuirse a este checkpoint sin una evaluacion separada. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-La cuantizacion GGUF se realizo con tecnicas OBS/GPTQ e imatrix, con calibracion especifica (`imatrix-ETA0-preview-27B-1204.gguf`) y medicion de fidelidad frente a la referencia BF16.
+Sobre esa base, Xylolabs aplica conversion y cuantizacion GGUF con una matriz de importancia (imatrix-ETA0-preview-27B-1204.gguf) y publica proyectores de vision separados (mmproj-BF16.gguf, mmproj-F16.gguf y mmproj-Q8_0.gguf) para habilitar la entrada de imagenes en llama.cpp. La model card describe el proceso como "OBS/GPTQ quantized GGUF weights". No se detalla la composicion del dataset de entrenamiento ni si hubo fases de RLHF o DPO en ninguna de las etapas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (tag `conversational`).
-- Entrada multimodal imagen-texto mediante projectores `mmproj` (BF16, F16, Q8_0).
-- Tool calling nativo en XML, activado con `--jinja` en llama.cpp; el entrenamiento de continuacion se centro precisamente en datos de tool calling XML.
-- Razonamiento multi-paso y uso como agente, segun el pipeline `image-text-to-text` y el soporte de tool calling.
-- Ventana de contexto de hasta 262.144 tokens configurados, sujeta a la memoria y al runtime disponibles.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional con soporte de chat template propio.
+- Comprension de imagen junto con texto (pipeline image-text-to-text) mediante los proyectores mmproj.
+- Tool calling / function calling en formato XML, reforzado explicitamente en los 1.575 pasos de entrenamiento adicional.
+- Razonamiento multiturno y conversaciones de contexto largo, hasta 262.144 tokens configurados.
+- Compatibilidad con endpoints compatibles (tag endpoints_compatible en el Hub).
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido, vision adicional o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana configurada de 262.144 tokens, manteniendo el historial completo de la interaccion sin truncar.
-- Agentes con tool calling en produccion: el entrenamiento adicional de 1.575 pasos sobre datos de tool calling XML y el soporte de `--jinja` en llama.cpp permiten integrar el modelo en pipelines que invocan funciones externas (APIs, consultas a bases de datos) con formato XML nativo.
-- Analisis de documentos con imagenes: al aceptar entrada imagen-texto mediante `mmproj`, puede procesar capturas, diagramas o formularios escaneados junto con texto para extraer y resumir informacion.
-- Despliegue local en estaciones de trabajo con GPU consumer: las cuantizaciones Q4_K_M (16,30 GB) y Q4_K_S (15,25 GB) caben en GPUs de 24 GB como la RTX 4090, con fidelidad top-1 del 96,11% y 95,40% respectivamente frente a BF16.
-- Entornos con memoria muy limitada: las variantes IQ2_XXS (7,34 GB) e IQ1_S (6,23 GB) permiten ejecutar el modelo en equipos con 8-12 GB de VRAM, aceptando una caida de fidelidad (top-1 del 77,32% y 66,55%) documentada en la tabla de precision.
-- Asistente de codigo y automatizacion de CI/CD: con tool calling XML y contexto largo puede integrarse en flujos que leen ficheros, ejecutan comandos y encadenan pasos de razonamiento sobre repositorios extensos.
-- Servicio de inferencia cuantizada con llama.cpp: el repo incluye todos los niveles de cuantizacion y la imatrix, lo que facilita seleccionar el fichero segun el presupuesto de memoria del servidor sin re-cuantizar.
+- Despliegue local de un asistente multimodal en estacion de trabajo: con Q4_K_M (16,30 GB) y el proyector mmproj-Q8_0 se puede ejecutar en llama-server con `-c 32768` en una GPU de 24 GB, manteniendo un acuerdo top-1 del 95,45% en held-out frente a BF16.
+- Atencion al cliente automatizada con imagenes: el modelo acepta capturas, documentos escaneados o fotos junto a texto y mantiene conversaciones multiturno gracias a la ventana de 262.144 tokens.
+- Agentes con llamadas a herramientas: el entrenamiento especifico en tool calling XML lo hace adecuado para pipelines de agentes que invocan APIs y encadenan varios pasos, con la advertencia de que las cuantizaciones por debajo de 4,5 bits por peso solo estan recomendadas para entornos con memoria muy limitada.
+- Procesamiento de documentacion tecnica de gran extension: la ventana de contexto permite cargar manuales completos o repositorios de documentacion junto con imagenes de diagramas y hacer preguntas sobre ellos.
+- Asistente de codigo con contexto de repositorio: en combinacion con herramientas de lectura de ficheros, la ventana larga y el soporte de function calling permiten flujos de edicion asistida en local sin enviar codigo a la nube.
+- Analisis de imagenes en entornos sin conexion: al ser pesos GGUF ejecutables en llama.cpp, se puede integrar en entornos aislados (sanidad, legal, industrial) donde no se permite salida a internet.
+- Evaluacion e investigacion de cuantizaciones: el repositorio publica curvas de divergencia KL y acuerdo top-1 por variante, util para estudios de degradacion por cuantizacion en modelos multimodales de 27B.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una tabla de fidelidad de cada cuantizacion frente a la referencia BF16 (divergencia KL y acuerdo top-1 en WikiText-2, chat y conjunto held-out, mas una comprobacion de respuesta):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si publica metricas de fidelidad de la cuantizacion frente a la referencia BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | IQ1_S | 6,23 GB | 0,608048 | 66,55% | 0,882514 | 70,78% | 0,733624 | 66,25% | 6/7 |
 | IQ2_XXS | 7,34 GB | 0,261421 | 77,32% | 0,778636 | 77,01% | 0,403874 | 75,25% | 6/7 |
@@ -67,44 +69,44 @@ La model card proporciona una tabla de fidelidad de cada cuantizacion frente a l
 | Q6_K | 21,77 GB | 0,001792 | 98,03% | 0,063705 | 97,17% | 0,002881 | 98,16% | 7/7 |
 | Q8_0 | 28,60 GB | 0,000849 | 98,72% | 0,039970 | 97,75% | 0,000873 | 98,73% | 7/7 |
 
-El tool calling XML se marca como correcto en todos los niveles; en las cuantizaciones por debajo de 4,5 bits por peso (IQ1_S, IQ2_XXS, Q2_K, IQ3_S) la model card lo senala como apto para uso con memoria limitada. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Segun la model card, todas las variantes hasta IQ3_S pasan la comprobacion de tool calling XML, marcada con asterisco como "below 4.5 bits per weight: for memory-limited use".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 6,23 GB (IQ1_S) hasta 28,60 GB (Q8_0) solo para pesos; hay que anadir el coste de la cache KV para el contexto utilizado, que con 262.144 tokens puede ser considerable.
-- GPUs recomendadas: A100 o H100 para Q6_K/Q8_0 con contexto largo; RTX 4090 (24 GB) para Q4_K_M (16,30 GB) y Q4_K_S (15,25 GB) con margen para cache KV; GPUs de 16 GB para IQ4_XS (14,07 GB) o Q3_K_M (12,94 GB).
-- Cabe en GPU consumer: si, desde IQ1_S/IQ2_XXS en GPUs de 8-12 GB hasta Q4_K_M en RTX 4090.
-- Opciones de despliegue: llama.cpp reciente (requerido para la arquitectura hibrida Gated DeltaNet + full-attention), con `--jinja` para tool calling XML y `--mmproj mmproj-Q8_0.gguf` (o BF16) para vision. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (pesos, sin contar KV cache): de 6,23 GB en IQ1_S a 28,60 GB en Q8_0. Con Q4_K_M, el punto recomendado en el quickstart, son 16,30 GB mas el proyector de vision Q8_0.
+- La KV cache para 32.768 tokens y 262.144 tokens anade memoria proporcional; el modelo base declara 262.144 tokens de limite, pero la capacidad real de servicio depende del runtime y de la memoria disponible.
+- GPU de consumo: Q4_K_M cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) y las cuantizaciones Q2_K a IQ3_S permiten bajar a tarjetas de 12-16 GB. IQ1_S e IQ2_XXS estan pensadas para entornos con menos de 10 GB.
+- GPU de centro de datos: A100 40/80 GB y H100 permiten Q8_0 con contexto largo; las cuantizaciones menores dejan margen amplio para KV cache.
+- Opciones de despliegue: llama.cpp (llama-server, version b13681 o posterior) mediante `-hf`; los ficheros GGUF tambien son utilizables con otros runtimes compatibles con GGUF. vLLM y TGI no aparecen mencionados en la informacion disponible para esta distribucion.
+- Latencia y throughput: no disponible.
+- Repositorio: 166,4 GB en total, al incluir todas las variantes de cuantizacion y los proyectores de vision.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ETA0-preview-27B-1204-GGUF (este) | ~27B | 262.144 | GGUF cuantizado + mmproj | Apache 2.0 | Tool calling XML, multimodal, 11 niveles de cuantizacion con tabla de fidelidad |
-| OpenMOSS-Team/ETA0-preview-27B-1204 | ~27B | 262.144 | Safetensors BF16 (18 shards) | Apache 2.0 | Modelo base sin cuantizar; referencia BF16 para las metricas KL |
-| OpenMOSS-Team/ETA0-preview-27B | no disponible | no disponible | Safetensors | Apache 2.0 | Checkpoint step6000 original; la model card advierte de no atribuirle las metricas del 1204 |
-| Qwen3.8-27B | ~27B | no disponible | no disponible | no disponible | Modelo original del que deriva ETA0-preview-27B |
+| ETA0-preview-27B-1204-GGUF (esta ficha) | 26.895.998.464 | 262.144 | GGUF, 11 cuantizaciones + 3 mmproj | Apache 2.0 | Derivado de Qwen3.8-27B, entrenado en tool calling XML |
+| OpenMOSS-Team/ETA0-preview-27B-1204 | ~27B | 262.144 | Safetensors BF16 (18 shards) | Apache 2.0 | Modelo base sin cuantizar, referencia de calidad |
+| OpenMOSS-Team/ETA0-preview-27B | ~27B | no disponible | Safetensors | Apache 2.0 | Checkpoint step6000 previo, sin el entrenamiento adicional de tool calling |
 
-No se dispone de datos de benchmarks comparativos con modelos de terceros en la informacion proporcionada.
+No se dispone en la informacion proporcionada de resultados comparativos de calidad entre estas variantes ni frente a otros modelos multimodales de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de entrenamiento continuado: las puntuaciones de evaluacion del step6000 original no deben atribuirse a este modelo sin una evaluacion separada, segun advierte la propia model card.
-- El limite de contexto de 262.144 tokens es una configuracion, no una evaluacion de comportamiento; la capacidad real de servicio depende del runtime, la memoria disponible y los ajustes de despliegue.
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ1_S, IQ2_XXS, Q2_K, IQ3_S) degradan notablemente la fidelidad (top-1 entre 66,55% y 90,77% en WikiText-2) y estan pensadas para entornos con memoria limitada.
-- Requiere una version reciente de llama.cpp con soporte para la arquitectura hibrida Gated DeltaNet + full-attention; versiones antiguas no cargaran el modelo.
-- El tool calling XML nativo depende de pasar `--jinja`; sin esa opcion el formato de llamadas a herramientas puede no funcionar correctamente.
-- Idiomas soportados no disponibles: no se puede garantizar el rendimiento multilingue sin evaluacion propia.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada; como modelo de ~27B caben esperar los riesgos habituales de generacion, pero no hay datos especificos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es un derivado fine-tuned de Qwen3.8-27B; conviene revisar las condiciones heredadas en el repositorio del modelo base.
-- El repositorio agrupa todos los ficheros (166,4 GB); descargar solo el GGUF y el mmproj deseados para evitar consumir el espacio completo.
+- Es una cuantizacion: las cuantizaciones por debajo de 4,5 bits por peso (IQ1_S, IQ2_XXS, Q2_K, IQ3_S) degradan de forma notable la fidelidad, con KL en WikiText-2 de hasta 0,608 y acuerdo top-1 del 66,55% en IQ1_S; la model card las restringe a usos con memoria muy limitada.
+- El modelo base es una continuacion de entrenamiento desde step6000; las evaluaciones del ETA0-preview-27B original no deben atribuirse a este checkpoint sin evaluar de nuevo.
+- No se documenta el dataset de entrenamiento adicional, por lo que no se puede evaluar el riesgo de sobreajuste al formato de tool calling XML ni a los dominios cubiertos.
+- Los 262.144 tokens de contexto son un limite de configuracion; la model card advierte que no constituye una evaluacion del comportamiento real a todas las longitudes.
+- Sesgos conocidos, riesgo de alucinacion y comportamiento multilingue: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0, que permite uso comercial, modificacion y redistribucion con atribucion; se recomienda conservar el fichero LICENSE y las notas de derivacion del modelo base.
+- Requiere llama.cpp b13681 o posterior y la plantilla de chat y el processor originales para formatear correctamente las peticiones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-GGUF
-- Modelo base (BF16): https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B-1204
-- Checkpoint step6000 original: https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/eta0-preview-27b-1204-gguf/
+- Modelo base: https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B-1204
+- Checkpoint previo: https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/eta0-preview-27b-1204-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: BENCHMARKS.md incluido en el repositorio de Hugging Face

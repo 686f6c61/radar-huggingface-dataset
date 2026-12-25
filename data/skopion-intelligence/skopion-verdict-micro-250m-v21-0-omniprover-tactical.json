@@ -5,7 +5,7 @@
   "author": "SKOPION-Intelligence",
   "url": "https://huggingface.co/SKOPION-Intelligence/skopion-verdict-micro-250m-v21.0-omniprover-tactical",
   "created_at": "2026-11-06T12:49:44.000Z",
-  "updated_at": "2026-11-06T12:49:44.000Z",
+  "updated_at": "2026-12-23T12:00:59.000Z",
   "license": "skopion-sovereign-kritis-audit-license-v1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -72,16 +72,5 @@
       "value": 100
     }
   ],
-  "sources": [
-    {
-      "title": "SKOPION Intelligence - GitHub",
-      "url": "https://github.com/SKOPION-Intelligence/",
-      "snippet": "Sovereign European AI Safety, KRITIS Cybersecurity, Post-Quantum Cryptography (PQC) & Deterministic Decision Models (SKOPION Verdict v15.0). EU PIC 861665939. - SKOPION Intelligence"
-    },
-    {
-      "title": "SKOPION-Intelligence (SKOPION Intelligence) – Models - Hugging Face",
-      "url": "https://huggingface.co/SKOPION-Intelligence/models",
-      "snippet": "Sovereign European AI Safety, KRITIS Cybersecurity, Post-Quantum Cryptography (PQC) & Deterministic Decision/Judge Models (SKOPION Verdict v15.0 Native-Sovereign). Mönchengladbach, Germany (EU PIC ..."
-    }
-  ]
+  "sources": []
 }

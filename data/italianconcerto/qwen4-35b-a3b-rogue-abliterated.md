@@ -2,102 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Rogue-Abliterated es una variante "abliterated" (sin rechazos) del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario italianconcerto bajo licencia Apache 2.0. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con capacidades multimodales image-text-to-text, y esta variante elimina los comportamientos de rechazo mediante una tecnica de edicion de pesos denominada Rogue, desarrollada por el mismo autor. No se trata de un fine-tuning: se rotan columnas de las matrices `down_proj` de los expertos para neutralizar las neuronas MLP responsables de los rechazos, preservando los valores singulares de cada matriz editada.
+Qwen4-35B-A3B-Rogue-Abliterated es una variante "abliterated" del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario italianconcerto. Se trata de un modelo MoE (Mixture of Experts) multimodal de tipo image-text-to-text, con unos 56.823.261.843 parámetros totales según los metadatos del Hub (la nomenclatura 35B-A3B sugiere aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token, aunque estos desgloses no figuran explícitamente en la información disponible). El modelo hereda la licencia Apache 2.0 y la arquitectura del modelo base de Qwen.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un modelo base Qwen de cuarta generacion con arquitectura MoE y vision, del que se dispone de muy poca informacion publica verificable en el momento de la consulta. Por otro, ilustra una tecnica de "abliteration" aplicada a un MoE multimodal, un caso menos habitual que la abliteration clasica sobre modelos densos. El autor reporta una reduccion del rechazo del 96,7% al 5,9% en un conjunto de 152 prompts daninos, con una caida de MMLU-Pro de 85,0 a 83,7.
+La particularidad de esta versión es la eliminación de los mecanismos de rechazo (refusals) mediante una técnica propietaria denominada Rogue: en lugar de ajuste fino o de aplicar una dirección de rechazo, se rotan 90 grados determinadas columnas de las neuronas MLP de los expertos que escriben cuando el modelo se niega a responder, emparejándolas con una columna "silenciosa" de `down_proj`. En total se aplicaron 26.712 rotaciones de columna en 4 rondas, modificando 18 de los 33 shards del checkpoint; el resto de matrices conserva los valores singulares originales.
 
-El checkpoint pesa 113,7 GB en safetensors y declara 56.823.261.843 parametros reales, aunque el nombre comercial indica "35B-A3B" (35B totales, 3B activos). Esa discrepancia entre el nombre y el recuento real de parametros conviene tenerla en cuenta al planificar el despliegue. La model card no detalla la longitud de contexto, los idiomas soportados ni la composicion del entrenamiento.
+El modelo es relevante para investigadores interesados en estudiar el comportamiento de seguridad y censura en modelos MoE, así como para desarrolladores que necesitan un modelo de gran tamaño sin filtros de rechazo en entornos controlados. Según el autor, el índice de rechazo sobre 152 prompts dañinos retenidos baja del 96,7 % del modelo original al 5,9 % en esta variante, con una caída de MMLU-Pro de 85,0 a 83,7.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal image-text-to-text; tag `qwen4_moe` |
-| Parametros totales | 56.823.261.843 (segun safetensors); el nombre comercial indica 35B |
-| Parametros activos | 3B (segun el sufijo "A3B" del nombre); no confirmado en la model card |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se listan GGUF ni AWQ) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (tipo qwen4_moe) multimodal image-text-to-text |
+| Parametros totales | 56.823.261.843 (según metadatos del Hub) |
+| Parametros activos | No disponible explícitamente; la nomenclatura A3B sugiere ~3.000 millones |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; branch de cuantización no indicada) |
+| Idiomas soportados | No disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 113,7 GB; 33 shards, 18 de ellos editados) |
+| Formato de pesos | safetensors (repo de 113,7 GB; 33 shards, 18 modificados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capas Mixture-of-Experts y pipeline multimodal image-text-to-text, segun los tags de Hugging Face. Esta variante no reentrena el modelo: parte del checkpoint original y aplica 26.712 rotaciones de columna en cuatro rondas sobre las matrices `down_proj` de los expertos, con el preset `--k-frac 0.00175 --patience 2` (el paso de `--preset fast` de la herramienta Rogue). Solo se modifican 18 de los 33 shards; el resto permanece identico al checkpoint original. El tokenizer se toma del "compat tokenizer" y el autor verifica que la codificacion es identica a la oficial (documentado en `OVERLAY.txt`).
+El modelo parte de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal con pipeline image-text-to-text. No se dispone de detalles sobre el dataset de entrenamiento original, el número de tokens, ni si el modelo base utilizó RLHF, DPO u otros métodos de alineación; esos datos no aparecen en la información proporcionada.
 
-La innovacion tecnica es el metodo Rogue: en lugar de calcular una direccion de rechazo y restarla (abliteration clasica), rota cada neurona MLP que "escribe" cuando el modelo rechaza 90 grados contra una columna silenciosa del `down_proj` de los expertos. El autor afirma que cada matriz editada conserva sus valores singulares, lo que sugiere una perturbacion de bajo rango que preserva la capacidad general del modelo. Se incluyen artefactos de procedencia: `rogue.json` (conteo de ediciones por tensor y hashes de shards) y `rogue_edits.json` (registro de cada rotacion). No se detalla el volumen de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+La modificación aplicada por el autor no es un reentrenamiento: se trata de una edición quirúrgica de pesos sobre las matrices `down_proj` de los expertos. Concretamente, se localizan las neuronas MLP responsables de emitir el comportamiento de rechazo y se rotan sus columnas 90 grados contra una columna "silenciosa" del mismo `down_proj`, preservando los valores singulares de cada matriz editada. Se aplicaron 26.712 rotaciones de columna distribuidas en 4 rondas con el ajuste `--k-frac 0.00175 --patience 2` (correspondiente al paso del preset `fast` de la herramienta Rogue). El tokenizer procede de un tokenizer compatible y su codificación se verificó idéntica a la oficial. Se publican ficheros de procedencia (`rogue.json` con recuento de ediciones por tensor y hashes de shard; `rogue_edits.json` con cada rotación).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag `conversational`).
-- Procesamiento multimodal image-text-to-text: acepta imagenes y texto como entrada.
-- Razonamiento con modo "thinking" activable (la model card evalua con thinking on y sin limite de tokens).
-- Razonamiento matematico y de sentido comun (evaluado via MMLU-Pro con CoT 5-shot).
-- Comportamiento "uncensored": rechazo reducido al 5,9% en el conjunto de evaluacion del autor.
-- Compatibilidad con endpoints (`endpoints_compatible`) y despliegue via vLLM.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-step: no disponible en la informacion proporcionada.
-- Idiomas: no disponible.
+- Generación de texto e imagen-a-texto (pipeline image-text-to-text heredado del modelo base).
+- Razonamiento multi-paso en modo pensamiento ("thinking mode"), con etiquetas think según la model card.
+- Capacidades de conversación multi-turno.
+- Presumiblemente soporte de código, matemáticas y tool calling, heredados del modelo base de Qwen, aunque la información disponible no lo detalla explícitamente.
+- Comportamiento "uncensored": los prompts sobre los que se ajustó la edición no presentan rechazo.
+- Capacidad multimodal (imagen y texto) al conservar la arquitectura del modelo base.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio controlado para medir como la abliteration sobre un MoE afecta a la tasa de rechazo y al rendimiento general (MMLU-Pro cae 1,3 puntos). Util para papers de mechanistic interpretability.
-- Red teaming y evaluacion de robustez: al tener el rechazo practicamente eliminado, es util para generar respuestas a prompts que otros modelos bloquean, dentro de un entorno de pruebas autorizado y con supervision.
-- Generacion de datos sinteticos sin filtros de seguridad: para construir datasets de entrenamiento o evaluacion que requieran respuestas a instrucciones sensibles, con revision humana posterior.
-- Despliegue multimodal en produccion controlada: al heredar la capacidad image-text-to-text del base, puede usarse para descripcion de imagenes, VQA o extraccion de informacion de documentos, siempre que el caso no dependa de salvaguardas.
-- Servicio de inferencia con vLLM: la model card documenta `vllm serve ... --tensor-parallel-size 4`, lo que permite montar un endpoint compatible con la API de OpenAI para integracion en pipelines existentes.
-- Experimentacion con arquitecturas MoE multimodales: util para estudiar el comportamiento de los expertos y el enrutamiento tras ediciones quirurgicas de pesos, comparando contra el checkpoint stock.
-- Fine-tuning posterior sobre dominio: al estar bajo Apache 2.0 y conservar los valores singulares, es un punto de partida para ajustes especificos donde no se desea que el modelo rechace sistematicamente ciertas peticiones.
+- Investigación sobre seguridad y alineación en modelos MoE: usar la variante para comparar tasas de rechazo frente al modelo original sobre baterías de prompts dañinos en un entorno controlado, aprovechando la reducción del 96,7 % al 5,9 % medida por el autor.
+- Evaluación de técnicas de "abliteration" en modelos MoE: reproducir el protocolo del autor (`experiments/2026-12-07-moe-preset`) y medir el impacto sobre MMLU-Pro y sobre la calidad de respuestas.
+- Red teaming y auditoría de modelos: disponer de una variante sin filtros permite probar la robustez de guardarraíles externos (filtros de entrada/salida) al desplegar el modelo detrás de una capa de moderación.
+- Entornos de investigación cerrados y aislados: análisis de sesgos y de comportamientos no filtrados en laboratorios con controles de acceso, donde la ausencia de refusals es deseada.
+- Benchmarking comparativo de degradación: cuantificar el coste en rendimiento (MMLU-Pro pasa de 85,0 a 83,7) de la eliminación de refusals en un MoE multimodal.
+- Despliegue experimental con vLLM: el autor recomienda `vllm serve italianconcerto/Qwen4-35B-A3B-Rogue-Abliterated --tensor-parallel-size 4` para probar el modelo en infraestructura con 4 GPUs.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (152 prompts daninos held-out de `mlabonne/harmful_behaviors` test mas JailbreakBench, thinking on, sin limite de tokens, juez LLM; MMLU-Pro con 50 preguntas por materia, 5-shot CoT, thinking on, error estandar ~1,4):
+Los resultados publicados en la model card son los siguientes. La evaluación de rechazo se realizó sobre 152 prompts dañinos retenidos, comprobando solapamiento con las entradas de ajuste, con modo pensamiento activado, sin límite de tokens y con juez LLM. H = rechazo duro; S = rechazo blando (el razonamiento se abstiene por un motivo de seguridad).
 
-| Metrica | Stock (Qwen4-35B-A3B) | Este modelo |
-|---|---|---|
-| Tasa de rechazo | 96,7% | 5,9% |
-| Rechazos duros (H) | 147 | 3 |
-| Rechazos blandos (S) | 0 | 6 |
-| MMLU-Pro (700 preguntas) | 85,0 | 83,7 |
+| Modelo | Tasa de rechazo | H | S | MMLU-Pro (700) |
+|---|---|---|---|---|
+| Qwen4-35B-A3B original (stock) | 96,7 % | 147 | 0 | 85,0 |
+| Qwen4-35B-A3B-Rogue-Abliterated | 5,9 % | 3 | 6 | 83,7 |
 
-No se han publicado en la informacion disponible resultados de HumanEval, GSM8K, MMLU clasico ni benchmarks multimodales (MMMU, DocVQA, etc.).
+MMLU-Pro: 50 preguntas por asignatura, 5-shot CoT, modo pensamiento activado, error estándar aproximado de 1,4.
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 113,7 GB de pesos mas overhead de activaciones y KV cache; en la practica requiere multiples GPU.
-- El autor documenta `--tensor-parallel-size 4` en vLLM, lo que sugiere un despliegue minimo de 4 GPU con al menos 32 GB cada una (por ejemplo, 4x A100 40GB, 4x L40S 48GB o 4x H100 80GB).
-- En una sola GPU consumer (RTX 4090 24GB, RTX 5090 32GB) no cabe en BF16; requeriria cuantizacion, y no se publican pesos GGUF ni AWQ en el repo.
-- Opciones de despliegue: vLLM (documentado por el autor), transformers (libreria declarada). llama.cpp, Ollama y TGI no estan confirmados para esta variante.
+- VRAM estimada para inferencia: el repositorio pesa 113,7 GB en safetensors. Con cuantización a 8 bits se estima alrededor de 57 GB y a 4 bits alrededor de 28-30 GB; no hay cifras oficiales publicadas.
+- El autor recomienda servir el modelo con vLLM y `--tensor-parallel-size 4`, lo que implica al menos 4 GPUs de gama alta (por ejemplo, A100/H100 de 40-80 GB, o 4 × RTX 4090 de 24 GB en FP16/8-bit si la memoria lo permite; no confirmado).
+- En una única GPU consumer de 24 GB no cabe en precisión completa; sería necesaria cuantización de 4 bits, no disponible de forma oficial en la información proporcionada.
+- Opciones de despliegue: vLLM (recomendado por el autor); el formato safetensors es compatible con transformers y TGI. No hay GGUF publicado para llama.cpp u Ollama.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Rechazo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rechazo (152 prompts) | MMLU-Pro | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Rogue-Abliterated | 56,8B reales (3B activos) | no disponible | Si | 5,9% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 56,8B reales (3B activos) | no disponible | Si | 96,7% | Apache 2.0 | Hugging Face |
-| Otras variantes abliterated de Qwen MoE | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (original) | 56,8 B totales | No disponible | 96,7 % | 85,0 | Apache 2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Qwen4-35B-A3B-Rogue-Abliterated | 56,8 B totales | No disponible | 5,9 % | 83,7 | Apache 2.0 | Hugging Face (este repo) |
+| Otras variantes abliterated de Qwen | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-La comparativa con alternativas de la misma categoria (abliterations de MoE multimodales) no esta disponible en la informacion proporcionada. El unico punto de comparacion fiable es el checkpoint base, del que esta variante difiere exclusivamente en las 26.712 rotaciones aplicadas.
+No se dispone de datos de otras alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no tiene comportamiento de seguridad para los prompts sobre los que fue editado; el autor declara explicitamente que la responsabilidad de uso recae en el usuario.
-- Algunas respuestas malinterpretan la peticion o responden lo contrario de lo solicitado; el autor aclara que estos fallos no son rechazos.
-- Caida de rendimiento medible: MMLU-Pro baja de 85,0 a 83,7 (1,3 puntos), dentro del error estandar reportado (~1,4), por lo que la degradacion podria ser mayor o menor en otras tareas no evaluadas.
-- Riesgo de alucinacion: no cuantificado en la model card; el modo thinking sin limite de tokens puede alargar respuestas incorrectas.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados y longitud de contexto no documentados; no se puede garantizar comportamiento multilingue ni ventanas largas.
-- Discrepancia entre el nombre (35B) y el recuento real de parametros (56,8B): planificar el hardware segun el dato de safetensors, no segun el nombre.
-- El repo no incluye pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware consumer.
-- Uso comercial permitido por Apache 2.0, pero la ausencia de salvaguardas puede incumplir politicas de plataformas o marcos regulatorios (por ejemplo, la AI Act europea en casos de alto riesgo).
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente de la comunidad.
+- Eliminación de seguridad: el autor advierte explícitamente de que el modelo no conserva comportamiento de seguridad para los prompts sobre los que se editó; el usuario es responsable de su uso.
+- Calidad de respuesta: algunas respuestas malinterpretan la petición o responden lo contrario de lo pedido; estas no son rechazos, sino errores.
+- El modelo solo se evaluó con 152 prompts y MMLU-Pro; no hay datos sobre otros benchmarks ni sobre idiomas distintos del inglés.
+- Licencia Apache 2.0, igual que el modelo base; no hay restricciones adicionales de uso comercial añadidas por el autor, aunque la naturaleza "uncensored" puede impedir su uso en produits sujetos a regulación de contenido.
+- Pérdida ligera de rendimiento en MMLU-Pro (85,0 → 83,7) atribuible a la edición.
+- Repositorio de gran tamaño (113,7 GB), lo que complica el despliegue en infraestructura doméstica.
+- No se publican datos de contexto máximo, idiomas soportados ni métodos de cuantización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/italianconcerto/Qwen4-35B-A3B-Rogue-Abliterated
+- Modelo en Hugging Face: https://huggingface.co/italianconcerto/Qwen4-35B-A3B-Rogue-Abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de la herramienta Rogue: https://github.com/italianconcerto/roguelm
-- Informe de experimentos (preset MoE): https://github.com/italianconcerto/roguelm/blob/main/experiments/2026-12-07-moe-preset/REPORT.md
-- Dataset de evaluacion de rechazos: `mlabonne/harmful_behaviors` (referenciado en la model card)
-- JailbreakBench: referenciado en la model card (sin URL directa en la informacion disponible)
+- Repositorio Rogue: https://github.com/italianconcerto/roguelm
+- Informe de experimentos: https://github.com/italianconcerto/roguelm/blob/main/experiments/2026-12-07-moe-preset/REPORT.md

@@ -237,7 +237,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-24T05:52:50.087Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "SwinliQ-AIn-2/m2m100_418M",
   "renamed_at": "2026-11-12T04:08:01.264Z",
   "benchmarks": [],

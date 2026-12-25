@@ -5,7 +5,7 @@
   "author": "SlayerLab",
   "url": "https://huggingface.co/SlayerLab/Wrobel-Cwir-1.7B-v0.3",
   "created_at": "2026-12-24T01:58:10.000Z",
-  "updated_at": "2026-12-24T02:17:41.000Z",
+  "updated_at": "2026-12-24T02:38:47.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",

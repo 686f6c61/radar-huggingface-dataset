@@ -2,101 +2,124 @@
 
 ## Resumen
 
-Fun-ASR-Nano-2512 (LiteRT-LM) es una conversión al formato `.litertlm` del modelo de reconocimiento automático del habla Fun-ASR-Nano-2512 de Tongyi Lab (Alibaba), publicada por la comunidad litert-community para su ejecución en dispositivo (on-device) mediante el runtime LiteRT-LM de Google. El modelo combina un codificador de audio SenseVoice SAN-M de 70 capas con un adaptador de 2 capas que alimenta un modelo de lenguaje Qwen3-0.6B, que genera la transcripción. La conversión agrupa audio y texto en un único archivo de 1,26 GB.
+Fun-ASR-Nano-2512 en formato LiteRT-LM es una conversión del modelo de reconocimiento automático del habla (ASR) Fun-ASR-Nano-2512 de Tongyi Lab (Alibaba), empaquetada por la comunidad litert-community para ejecutarse en dispositivo con el runtime LiteRT-LM de Google. El modelo combina un codificador de audio SenseVoice SAN-M de 70 capas y un adaptador de 2 capas con un modelo de lenguaje Qwen3-0.6B que genera la transcripción, todo en un único archivo `.litertlm` de 1,26 GB con entrada de audio y salida de texto.
 
-La relevancia de esta ficha radica en que permite ejecutar ASR de calidad en hardware de consumo (móviles, portátiles) sin depender de la nube, con soporte para chino (incluidos 7 dialectos y 26 acentos regionales), inglés y japonés, y con la posibilidad de pasar hotwords en el prompt para mejorar el reconocimiento de términos específicos. La licencia Apache-2.0 facilita su integración en productos comerciales.
+Resuelve el problema de la transcripción de voz en local, sin depender de la nube y con latencia baja en dispositivos móviles y edge. Cubre chino (con 7 dialectos y 26 acentos regionales), inglés y japonés, y admite "hotwords" en el prompt para sesgar la transcripción hacia vocabulario específico. Su relevancia actual radica en que demuestra que un pipeline ASR completo (front-end fbank + LFR, codificador, adaptador y LM) puede ejecutarse en un móvil con el camino de audio genérico de LiteRT-LM sin modificar el runtime.
 
-El modelo está pensado para transcripciones de hasta 30 segundos por mensaje (ventana fija de 30,24 s); para audio más largo hay que trocear y usar conversaciones independientes por fragmento.
+La versión del 17 de noviembre de 2026 reescribe los grafos de prefill/decode para GPU sin cambiar los pesos, lo que multiplica por aproximadamente dos el rendimiento de decodificación del LM en GPU respecto al archivo anterior (51,45 frente a 26,75 tokens/s en un Galaxy S26).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio SenseVoice SAN-M (70 capas) + adaptador (2 capas) + LLM Qwen3-0.6B |
-| Parametros totales | No disponible (el componente LLM es Qwen3-0.6B; el codificador de audio no declara número de parámetros) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio fija de 30,24 s, hasta 63 embeddings; el LLM es Qwen3-0.6B) |
-| Tipos de cuantizacion | LM int8 dinámico (pesos) con tabla de embeddings int8 y activaciones fp32 para GPU; codificador de audio fp16 (cómputo fp32) |
-| Idiomas soportados | Chino (7 dialectos, 26 acentos regionales), inglés, japonés |
+| Arquitectura | Codificador de audio SenseVoice SAN-M (70 capas) + adaptador (2 capas) + LM Qwen3-0.6B (transformer decoder) |
+| Parametros totales | No disponible de forma explícita; el LM es Qwen3-0.6B y el codificador de audio ocupa 473 MB en fp16 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio fija de 30,24 s (504 frames de 960 muestras a 16 kHz, hasta 63 embeddings); contexto de texto no disponible |
+| Tipos de cuantizacion | LM int8 dinámico (pesos) con tabla de embeddings int8 y activaciones fp32 declaradas para GPU; codificador de audio fp16 con cómputo fp32 |
+| Idiomas soportados | Chino (7 dialectos y 26 acentos regionales), inglés y japonés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en formato original de FunAudioLLM |
+| Formato de pesos | LiteRT-LM (`.litertlm`), archivo único de 1,26 GB |
+
+Desglose de secciones del archivo:
+
+| Seccion | Contenido | Tamano |
+|---|---|---|
+| `tf_lite_audio_encoder_hw` | Front-end fbank + LFR, codificador SAN-M, adaptador | 473 MB |
+| `tf_lite_prefill_decode` | Qwen3-0.6B, int8 | 622 MB |
+| `tf_lite_embedder` | Tabla de embeddings de tokens, int8 | 159 MB |
+| `HF_Tokenizer_Zlib` | Tokenizador Qwen3 | 2,1 MB |
+| `LlmMetadataProto` | Plantilla de prompt, tokens de parada, ajustes de audio | 1,7 KB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline ASR end-to-end: un front-end fbank + LFR, seguido de un codificador de audio SenseVoice SAN-M de 70 capas y un adaptador de 2 capas que proyecta las representaciones de audio al espacio del LLM. El LLM es Qwen3-0.6B, que recibe los embeddings de audio insertados en una plantilla ChatML y genera la transcripción como texto. El runtime LiteRT-LM procesa PCM de 16 kHz en tramas de 60 ms, ejecuta el codificador de audio y coloca los embeddings en el prompt sin modificar el runtime ni el conversor.
+El modelo es un ASR extremo a extremo del tipo encoder-adaptor-decoder. El front-end extrae características fbank con LFR (low frame rate) y las introduce en un codificador de audio SenseVoice SAN-M de 70 capas, que produce hasta 63 embeddings para una ventana fija de 30,24 s. Un adaptador de 2 capas proyecta esas representaciones al espacio del modelo de lenguaje Qwen3-0.6B, que genera la transcripción token a token de forma autorregresiva.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en la información proporcionada. La conversión a LiteRT-LM reescribe el grafo de prefill/decode para GPU manteniendo los pesos sin cambios (actualización del 17-11-2026). El archivo se ejecutó con LiteRT-LM 0.19.0 a 0.19.2; versiones anteriores no se probaron con esta versión.
+El runtime LiteRT-LM utiliza un camino de audio genérico: corta PCM de 16 kHz en frames de 60 ms, ejecuta el codificador del archivo e inyecta los embeddings de audio en un prompt con formato ChatML, sin cambios en el runtime ni en el conversor. La variante del 17 de noviembre de 2026 reescribe los grafos de prefill/decode para ejecutarse en GPU manteniendo idénticos todos los pesos.
+
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. El checkpoint no incluye pesos de decodificador CTC, por lo que la variante LiteRT-LM carece de rama CTC y no produce timestamps.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (audio a texto) en chino, inglés y japonés.
-- Soporte de dialectos y acentos del chino: 7 dialectos y 26 acentos regionales.
-- Instrucciones de tarea mediante texto en el mismo mensaje: transcripción por defecto (`语音转写：`), transcripción sin normalización inversa de texto (`语音转写，不进行文本规整：`) y transcripción forzada a un idioma (`中文`, `英文`, `日文`).
-- Hotwords en el prompt para mejorar el reconocimiento de nombres y términos específicos.
-- Procesamiento de audio de hasta 30 segundos por mensaje (ventana fija de 30,24 s, hasta 63 embeddings).
-- Sin marcas de tiempo: el checkpoint no incluye pesos de decodificador CTC, por lo que no hay rama CTC.
-- Ejecución on-device mediante LiteRT-LM, con backend de GPU o CPU.
+- Reconocimiento automático del habla en chino, inglés y japonés, con cobertura de 7 dialectos y 26 acentos regionales del chino.
+- Transcripción con normalización de texto inversa (ITN) activada por defecto, o desactivable mediante instrucción explícita.
+- Selección de idioma de salida mediante instrucción (`中文`, `英文`, `日文`).
+- Soporte de "hotwords" en el prompt: lista de términos que sesga la transcripción hacia nombres propios o vocabulario de dominio.
+- Procesamiento de audio de hasta 30 s por mensaje (ventana del codificador de 30,24 s).
+- Modo de conversación de un solo turno por clip recomendado para audio largo (división manual en piezas).
+- No soporta timestamps ni marcas temporales (sin rama CTC).
+- No dispone de capacidades de visión, tool calling ni agentes multi-paso: es un modelo de audio a texto.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en móvil: el modelo cabe en 1,26 GB y se ejecuta en un Galaxy S26 con decodificación de 51,45 tokens/s en GPU (51,43 en la segunda ejecución) y 21,43–22,66 tokens/s en CPU tras un prefill de 1.024 tokens, lo que permite transcribir mensajes de hasta 30 s de forma local sin conexión.
-- Subtitulado y actas de reuniones: troceando el audio en fragmentos de hasta 30 s (idealmente en pausas) y usando una conversación nueva por fragmento, se obtiene una WER de 10/143 en un clip de 60,2 s, igual que el modelo original; después se concatenan los textos.
-- Atención al cliente con grabaciones: para llamadas o mensajes de voz en chino con acentos regionales, el soporte de 7 dialectos y 26 acentos permite transcribir sin depender de servicios en la nube.
-- Reconocimiento de nombres propios y jerga: mediante hotwords en el prompt (por ejemplo, `[Birket Foster, John Collier]`) se corrige la transcripción de nombres; en una prueba de LibriSpeech la WER pasó de 10/68 a 8/68.
-- Aplicaciones de accesibilidad: dictado y transcripción en tiempo real en dispositivos de consumo con backend CPU o GPU, sin necesidad de GPU dedicada.
-- Pipelines de búsqueda y análisis de audio: transcripción por lotes de clips cortos en inglés o japonés con la instrucción de idioma correspondiente, integrable en flujos de indexación de contenido.
-- Evaluación de calidad de ASR en dispositivo: comparación de la salida del runtime LiteRT-LM frente a la referencia en `funasr` 1.4.16 (fp32, decodificación greedy) para validar despliegues.
+- Transcripción local en móvil sin conexión: el archivo único de 1,26 GB se ejecuta con LiteRT-LM en dispositivos Android de gama alta (medido en Galaxy S26) y permite dictado o notas de voz sin enviar audio a la nube, con 51,45 tokens/s en GPU en decodificación.
+- Actas y notas de reuniones por segmentos: dividir el audio en piezas de hasta 30 s en pausas naturales, enviar cada pieza en una conversación nueva y unir los textos; en una prueba de 60,2 s este procedimiento igualó al modelo original (WER 10/143 frente a 10/143).
+- Transcripción de contenido en inglés para subtítulos: con la instrucción de omitir la normalización de texto, el modelo obtuvo un WER en inglés de 17/448 en 20 clips de LibriSpeech, muy cercano al modelo original (16/448).
+- Reconocimiento de nombres propios con hotwords: en entornos médicos, jurídicos o de atención al cliente, inyectar la lista de términos esperados en el prompt corrigió "Joan Collier" a "John Collier" y redujo el WER del clip de 10/68 a 8/68.
+- Aplicaciones de asistencia en idiomas asiáticos: la cobertura de chino con dialectos y acentos, inglés y japonés permite atender a usuarios que alternan entre mandarín y japonés con un único modelo embebido.
+- Pipelines de voz en edge con latencia controlada: integrar el archivo `.litertlm` en una app nativa o en el chat web de LiteRT-LM para dictado en tiempo casi real, con la cautela de que las grabaciones MP3 pueden divergir de su decodificación a WAV en 3 de 5 muestras oficiales.
+- Prototipado en navegador: la demo web de LiteRT-LM permite cargar el modelo y enviar clips de hasta 30 s para evaluar la calidad de transcripción antes de integrarlo en producción.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a pruebas de corrección y rendimiento del archivo convertido, no a benchmarks estándar publicados por el autor original.
+| Prueba | Runtime / backend | Texto idéntico a referencia | WER inglés |
+|---|---|---|---|
+| Referencia: `funasr` 1.4.16, PyTorch fp32, greedy | — | — | 4,46 % (20/448) |
+| LiteRT-LM 0.17.1 (Python), Apple M4 Max | CPU | 21/25 clips | 4,24 % (19/448) |
 
-| Prueba | Runtime / backend | Resultado |
-|---|---|---|
-| Texto idéntico a la referencia (25 clips: 5 de ejemplo zh/en/ja/ko/yue y 20 de LibriSpeech dev-clean) | LiteRT-LM 0.17.1 (Python), Apple M4 Max, CPU | 21/25 |
-| WER en inglés (20 clips LibriSpeech, 448 palabras) | Referencia `funasr` 1.4.16 fp32 PyTorch | 4,46 % (20/448) |
-| WER en inglés (20 clips LibriSpeech, 448 palabras) | LiteRT-LM 0.17.1 (Python), Apple M4 Max, CPU | 4,24 % (19/448) |
-| WER en inglés con instrucción sin normalización inversa (20 clips, 448 palabras) | LiteRT-LM, CPU Mac | 17/448 (modelo original: 16/448; 16 de 20 transcripciones idénticas) |
-| Velocidad de decodificación del LLM en Galaxy S26 (tras prefill de 1.024 tokens) | LiteRT-LM v0.19.0, GPU | 51,45 y 51,43 tokens/s |
-| Velocidad de decodificación del LLM en Galaxy S26 (tras prefill de 1.024 tokens) | LiteRT-LM v0.19.0, CPU | 21,43–22,66 tokens/s (4 ejecuciones) |
-| Clip de 60,2 s sin trocear (una sola ventana) | LiteRT-LM | WER 83/143 |
-| Clip de 60,2 s troceado a 30,24 s en conversaciones separadas | LiteRT-LM | WER 10/143 (igual que el original) |
-| Clip de 60,2 s en dos turnos de una misma conversación | LiteRT-LM | WER 22/143 (el segundo turno repite el inicio del primero) |
+La tabla de la model card queda truncada en el punto correspondiente al último backend, por lo que los resultados restantes no están disponibles.
+
+Rendimiento de decodificación del LM en un Galaxy S26 (LiteRT-LM v0.19.0, prefill de 1.024 tokens):
+
+| Dispositivo | Backend | Tokens/s (archivo actual) | Tokens/s (archivo anterior) |
+|---|---|---|---|
+| Galaxy S26 | GPU | 51,45 y 51,43 | 26,75 y 26,76 |
+| Galaxy S26 | CPU | 21,43 a 22,66 (4 ejecuciones) | no disponible |
+
+Prueba de audio largo (clip de 60,2 s):
+
+| Estrategia | WER |
+|---|---|
+| Clip completo en un mensaje (solo se transcribe la primera ventana) | 83/143 |
+| Corte a 30,24 s, una conversación nueva por pieza | 10/143 |
+| Dos piezas en dos turnos de la misma conversación | 22/143 (el segundo turno repite el inicio del primero) |
+| Referencia original sobre el clip completo | 10/143 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo `.litertlm` ocupa 1,26 GB (codificador de audio 473 MB, prefill/decode Qwen3-0.6B int8 622 MB, embedder int8 159 MB, tokenizador 2,1 MB). El repo completo pesa 3,8 GB.
-- GPU recomendadas: no se especifican GPU de escritorio; las pruebas documentadas usan un Galaxy S26 (GPU y CPU) y un Apple M4 Max (CPU).
-- Cabe en hardware de consumo: sí, en móviles y portátiles; no requiere GPU dedicada.
-- Opciones de despliegue: LiteRT-LM (runtime oficial, versiones 0.19.0 a 0.19.2 probadas con este archivo), demo web de LiteRT-LM en navegador (rama `web`, archivo de 1,26 GB), y el modelo base original mediante `funasr` 1.4.16.
-- Latencia y throughput: 51,45 tokens/s en GPU y 21,43–22,66 tokens/s en CPU en Galaxy S26 tras prefill de 1.024 tokens; en la demo web, si falla la carga con "Failed to modify graph with delegate", hay que poner Audio en CPU en Experimental.
-- Nota de formato: enviar PCM WAV mono de 16 kHz; el runtime también decodifica MP3, pero en 3 de 5 muestras oficiales el texto difería del obtenido decodificando a WAV con ffmpeg.
+- VRAM/RAM estimada: el archivo `.litertlm` ocupa 1,26 GB en disco; el modelo está diseñado para ejecutarse en memoria de dispositivo (edge/móvil) con cuantización int8 del LM y fp16 del codificador de audio.
+- Aceleración: GPU del dispositivo declarada como backend para el grafo de prefill/decode en la versión del 17 de noviembre de 2026; el codificador de audio se ejecutó en CPU en todas las pruebas de corrección de la model card.
+- Cabe en GPU de consumo: sí, por tamaño; las pruebas publicadas son en Galaxy S26 (GPU y CPU) y en Apple M4 Max (CPU con LiteRT-LM en Python). No se publican cifras para RTX 4090, A100 ni H100, por lo que la idoneidad concreta en esas tarjetas no está disponible.
+- Opciones de despliegue: runtime LiteRT-LM (versiones 0.19.0 a 0.19.2 probadas con el archivo actual; las anteriores no se probaron), chat web de LiteRT-LM y accesos vía Python. No se mencionan vLLM, llama.cpp ni Ollama para este formato.
+- Latencia y throughput: decodificación del LM a 51,45 tokens/s en GPU y 21,43–22,66 tokens/s en CPU en Galaxy S26 tras un prefill de 1.024 tokens; no se publican latencias de inferencia de audio extremo a extremo.
+- En la demo web, si falla la carga con "Failed to modify graph with delegate", hay que fijar **Audio** en **CPU** bajo **Experimental** en la parte inferior de la barra lateral.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| Fun-ASR-Nano-2512 (LiteRT-LM) | Qwen3-0.6B + encoder SAN-M | 30,24 s por mensaje | zh (7 dialectos, 26 acentos), en, ja | Apache-2.0 | `.litertlm`, LiteRT-LM on-device |
-| FunAudioLLM/Fun-ASR-Nano-2512 (original) | Qwen3-0.6B + encoder SAN-M | No disponible | zh, en, ja | Apache-2.0 | Formato original, `funasr` 1.4.16 |
-| Whisper (tamaños pequeños) | No disponible en la información | No disponible | Multilingüe | MIT (según versión) | No disponible en la información |
+| Fun-ASR-Nano-2512 (LiteRT-LM, este modelo) | Codificador SAN-M 70 capas + Qwen3-0.6B | 30,24 s por ventana | Apache-2.0 | Hugging Face (litert-community), runtime LiteRT-LM | WER inglés 4,24–4,46 % en LibriSpeech dev-clean; 51,45 tokens/s GPU en Galaxy S26 |
+| FunAudioLLM/Fun-ASR-Nano-2512 (original) | Mismo modelo en PyTorch/funasr | Igual (30 s por ventana) | Apache-2.0 | Hugging Face; runtime `funasr` 1.4.16 | WER inglés 4,46 % (20/448); no se publican cifras de velocidad en la información disponible |
+| Otros modelos ASR comparables del mismo tamaño | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos ASR en la información proporcionada; la única comparación documentada es frente al modelo original en `funasr` (WER 4,24 % del convertido frente a 4,46 % del original en 20 clips de LibriSpeech).
+La diferencia práctica entre la variante LiteRT-LM y el original es el formato y el runtime: la primera se ejecuta en dispositivo con un único archivo `.litertlm` y soporta hotwords mediante plantilla de prompt; la segunda requiere PyTorch/`funasr`. La precisión es prácticamente equivalente en las pruebas de LibriSpeech dev-clean (19/448 frente a 20/448 en errores de palabra). No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de audio fija de 30,24 s: un clip más largo en un solo mensaje se recorta y solo se transcribe la primera ventana (WER 83/143 en un clip de 60,2 s). Hay que trocear y usar una conversación nueva por fragmento; dos turnos en la misma conversación provocan repetición del inicio (WER 22/143).
-- Sin marcas de tiempo: el checkpoint no incluye pesos de decodificador CTC, por lo que no hay rama CTC.
-- El codificador toma la longitud del clip del último sample no nulo (el runtime no pasa longitud), así que el silencio digital al final se trata como padding; en las pruebas no cambió la transcripción.
-- Precisión de nombres propios: los hotwords mejoran el reconocimiento (por ejemplo, "John Collier" en lugar de "Joan Collier"), pero no lo garantizan ("Birket" siguió saliendo como "Burkett", igual que en el original).
-- Compatibilidad de runtime: este archivo solo se probó con LiteRT-LM 0.19.0 a 0.19.2; versiones anteriores no se probaron.
-- En la demo web puede fallar la carga con "Failed to modify graph with delegate"; se recomienda configurar Audio en CPU bajo Experimental.
-- La decodificación MP3 del runtime puede diferir de la decodificación a WAV con ffmpeg (3 de 5 muestras oficiales).
-- Sesgos conocidos y riesgo de alucinación: no se documentan en la información disponible; al ser un modelo ASR con LLM generativo, la salida es texto generado y debe validarse en producción.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- Ventana de audio fija: un mensaje solo procesa una ventana de 30,24 s. Si se envía un clip más largo en un único mensaje, el runtime lo corta en varias ventanas y el modelo solo transcribe la primera (WER 83/143 en un clip de 60,2 s).
+- Conversación de un solo turno: dos piezas en dos turnos de la misma conversación producen repetición del inicio del primer turno (WER 22/143).
+- Sin timestamps: el checkpoint no tiene pesos de decodificador CTC, por lo que no se pueden obtener marcas temporales.
+- Formato de audio: se recomienda PCM WAV mono a 16 kHz. El runtime puede decodificar MP3, pero en 3 de 5 muestras oficiales el texto difirió del obtenido al decodificar a WAV con ffmpeg.
+- Silencio final: el codificador toma la longitud del clip hasta la última muestra no nula, por lo que el silencio digital al final se trata como relleno; en las pruebas no cambió la transcripción.
+- Hotwords incompletos: con los hotwords "Birket Foster" y "John Collier", el modelo escribió "Burkett" en lugar de "Birket", igual que el modelo original.
+- Compatibilidad de runtime: el archivo actual solo se probó con LiteRT-LM 0.19.0 a 0.19.2; las versiones anteriores no se probaron.
+- Riesgo de alucinación y sesgo: no se documentan en la información proporcionada.
+- Licencia: Apache-2.0, permisiva para uso comercial con atribución y aviso de cambios; no se incluyen restricciones adicionales en la información disponible.
+- Caveat de producción: la demo web puede fallar al cargar si el delegado de GPU no funciona; es necesario configurar el backend de audio en CPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/Fun-ASR-Nano-2512
 - Modelo base: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Fun-ASR-Nano-2512
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

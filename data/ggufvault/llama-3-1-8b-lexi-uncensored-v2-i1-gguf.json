@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-i1-GGUF",
   "created_at": "2026-12-14T14:34:52.000Z",
-  "updated_at": "2026-12-23T17:07:36.000Z",
+  "updated_at": "2026-12-24T19:08:48.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1676,
+  "downloads_30d": 1717,
   "trending_score": 0,
   "parameters": 8030261312,
   "parameters_human": "8.03B",

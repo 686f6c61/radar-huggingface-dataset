@@ -2,85 +2,96 @@
 
 ## Resumen
 
-YOLOX-Nano es un detector de objetos en tiempo real desarrollado originalmente por Megvii, conocido por su arquitectura CNN pura y su licencia permisiva Apache-2.0, en contraste con la familia YOLO de Ultralytics que usa AGPL. Esta versión concreta, publicada por la comunidad LiteRT (antes TFLite), reescribe el grafo original para que sea completamente nativo de GPU en dispositivos móviles, eliminando operaciones problemáticas como GATHER o TopK que impiden la delegación en aceleradores. El resultado es un archivo `.tflite` de solo 2,2 MB en FP16, con entrada de 416×416 píxeles y salida de cabezas de detección sin decodificar.
+YOLOX-Nano es un detector de objetos de tipo CNN pura, originalmente desarrollado por Megvii y entrenado sobre COCO 2017, ahora reempaquetado por la comunidad litert-community como un archivo `.tflite` GPU-native para LiteRT, el runtime on-device de Google (antes TensorFlow Lite). El objetivo es ofrecer detección de objetos en tiempo real en dispositivos Android, con toda la grafo ejecutándose en el delegado GPU sin fallback a CPU.
 
-El modelo está entrenado sobre COCO 2017 (train2017) y alcanza un AP de 25,8 en val2017 (referencia FP32). Su relevancia actual radica en que ofrece una alternativa ligera, de código abierto y con licencia comercialmente amigable para detección de objetos en el edge, verificada en hardware real como el Pixel 8a con ejecución completa en GPU (delegado OpenCL) y soporte para NPU Snapdragon. La decodificación de las cajas se realiza en el host (Kotlin o Python), lo que mantiene el grafo limpio y acelera la inferencia.
+La conversión se ha realizado con `litert_torch` (el antiguo `ai-edge-torch`), sin pasar por `onnx2tf`. Para conseguir compatibilidad total con la GPU, el stem Focus de YOLOX (un slicing space-to-depth de stride 2 que se loweriza a `GATHER_ND`, rechazado por el delegado GPU) se ha fusionado con la convolución 3x3 siguiente en una única convolución 6x6 de stride 2 numéricamente exacta. El resultado es un modelo FP16 de 2,2 MB con entrada 416x416, salida `[1, 3549, 85]` en crudo y residencia completa en GPU verificada en un Pixel 8a.
+
+La relevancia actual es práctica: permite desplegar detección de 80 clases COCO en móviles y otros dispositivos de borde usando el nuevo runtime LiteRT y su API `CompiledModel` con acelerador GPU, sin dependencias de conversión propietarias y con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOX-Nano (CNN pura, anchor-based, con Focus stem reescrito como conv 6×6 stride-2) |
-| Parametros totales | no disponible |
+| Arquitectura | CNN (YOLOX-Nano, detector anchor-free con head decoupled) |
+| Parametros totales | no disponible en la model card (peso del archivo: 2,2 MB en FP16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | FP16 (unico formato publicado) |
-| Idiomas soportados | no disponible (modelo de vision, no procesa texto) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tamano de entrada | 416 x 416 x 3 (NHWC, BGR, rango 0-255 sin normalizar) |
+| Tipos de cuantizacion | FP16 (red espacial); cuantizaciones int8 no disponibles en la ficha |
+| Idiomas soportados | no aplica (modelo de visión) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT `.tflite` (safetensors no aplica) |
+| Formato de pesos | `.tflite` (LiteRT / TensorFlow Lite); safetensors y GGUF no disponibles |
+| Salida | `[1, 3549, 85]` = 4 box + 1 obj + 80 clases COCO (obj y clase ya sigmoidizados) |
+| Libreria | litert |
 
 ## Arquitectura y entrenamiento
 
-YOLOX-Nano es un detector de una etapa (one-stage) basado en CNN, con una cabeza de detección acoplada (decoupled head) y asignación de etiquetas sin anclas (anchor-free) en su diseño original. La versión LiteRT aquí presentada modifica únicamente el grafo de operaciones, no los pesos: el stem Focus (que originalmente usa slicing space-to-depth) se pliega junto con la convolución 3×3 siguiente en una única convolución 6×6 con stride 2, numéricamente equivalente. Esto elimina todas las operaciones GATHER, GATHER_ND, TopK y Cast, así como tensores de más de 4 dimensiones, permitiendo que el grafo completo se ejecute en el delegado GPU sin caídas a CPU. Las activaciones SiLU se descomponen en LOGISTIC + MUL.
+YOLOX-Nano es una red convolucional de un solo shot, anchor-free, en la familia YOLOX de Megvii. La particularidad técnica del empaquetado LiteRT es la eliminación de operaciones no soportadas por el delegado GPU: el stem Focus (slicing space-to-depth de stride 2 que se convierte en `GATHER_ND`) y su convolución 3x3 posterior se han fusionado en una convolución 6x6 de stride 2 equivalente. Con ello el grafo resultante no contiene `GATHER`, `GATHER_ND`, `TopK` ni `Cast`, ni tensores de dimensión superior a 4. Las activaciones SiLU se lowerizan a `LOGISTIC + MUL`.
 
-El entrenamiento fue realizado por Megvii sobre COCO 2017 (train2017), un dataset académico público con licencia Creative Commons. No se utilizaron datos privados ni técnicas de RLHF/DPO, ya que se trata de un modelo de visión supervisado clásico. Los pesos son la versión oficial de Megvii; solo se reescribió el grafo para GPU, manteniendo los valores intactos.
+El modelo original fue entrenado por Megvii sobre COCO 2017 `train2017`, un conjunto académico público bajo licencia Creative Commons. Los pesos son la versión oficial de Megvii sin modificar; solo se ha reconstruido el grafo de operaciones para hacerlo GPU-clean. No se ha usado dato adicional ni privado, y la model card indica que no se modelan nombres, identidades ni atributos personales: la salida es únicamente `class id + box`. La decodificación de cajas (aplicar grid y stride, `exp()` sobre w/h y NMS por clase) se deja fuera del grafo y se realiza en el host.
 
 ## Capacidades
 
-- Detección de objetos en 80 clases COCO (personas, vehículos, animales, objetos cotidianos, etc.).
-- Salida cruda de cabezas de detección: tensor `[1, 3549, 85]` con 4 coordenadas de caja (cx, cy, w, h en unidades de grid), 1 puntuación de objetividad y 80 puntuaciones de clase, ya sigmoidizadas.
-- Decodificación de cajas y NMS en el host (Kotlin o Python), lo que permite personalizar el post-procesado sin modificar el grafo.
-- Ejecución 100% en GPU (delegado OpenCL) en dispositivos compatibles, sin fallback a CPU.
-- Soporte para NPU Snapdragon (Hexagon) con aceleración adicional (1,98× más rápido que GPU según mediciones del autor).
-- Entrada en formato NHWC, BGR, 0-255, sin normalización, con letterboxing de escala uniforme y relleno gris (114).
+- Detección de objetos en 80 clases COCO (persona, vehículo, animal, mobiliario, etc.) en imágenes RGB.
+- Ejecución completamente en GPU en dispositivos Android mediante LiteRT `CompiledModel` con acelerador `GPU` (residencia total `LITERT_CL`, sin fallback a CPU, verificado en Pixel 8a).
+- Inferencia en tiempo real en GPU móvil (Pixel 8a, Tensor G3).
+- Decodificación de cajas y NMS en host (Kotlin o Python, con código de referencia incluido en la model card).
+- Compatible con el runtime LiteRT 2.x y con el `benchmark_model` estándar de TFLite (verificado con `TfLiteGpuDelegateV2`, 482/482 nodos en GPU).
+- No incluye clasificación de lenguaje, generación de texto ni tool calling: es un detector de objetos puro.
+- No dispone de modo thinking, visión multimodal ni audio.
 
 ## Casos de uso
 
-- Detección de objetos en tiempo real en aplicaciones Android: el modelo puede integrarse en una app de cámara para identificar objetos en el flujo de vídeo, gracias a su tamaño reducido (2,2 MB) y a la ejecución completa en GPU, lo que permite latencias de ~24 ms en un Pixel 8a.
-- Vigilancia perimetral en dispositivos edge: desplegado en cámaras IP o dispositivos IoT con GPU integrada, puede detectar personas o vehículos sin depender de la nube, manteniendo la privacidad de los datos.
-- Control de inventario en retail: mediante una cámara fija, el modelo puede contar productos o detectar estanterías vacías, con la ventaja de una licencia Apache-2.0 que permite uso comercial sin restricciones.
-- Asistencia a la conducción (ADAS) en vehículos: la detección de objetos en tiempo real (peatones, señales, otros vehículos) puede ejecutarse en hardware embebido con GPU, como el Snapdragon de Qualcomm, aprovechando la aceleración NPU.
-- Automatización de procesos industriales: detección de piezas defectuosas o clasificación de objetos en cintas transportadoras, con post-procesado personalizado en el host para adaptar el NMS a necesidades específicas.
-- Investigación y prototipado rápido: al ser un modelo ligero y de código abierto, sirve como punto de partida para experimentos de detección en el edge, permitiendo comparar con otros detectores pequeños sin coste de licencia.
+- Detección de objetos en tiempo real en apps Android: la entrada 416x416 y el tamaño de 2,2 MB permiten inferencia por frame con `CompiledModel` GPU. Adecuado para apps de cámara que necesiten señalar personas, vehículos o animales sobre el flujo de vídeo sin salir del dispositivo.
+- Vigilancia y analítica de afluencia en comercio: contar personas en áreas delimitadas y clasificar vehículos en accesos, ejecutando todo on-device para evitar enviar vídeo a la nube. La decodificación en host y el NMS por clase permiten umbralizar y filtrar por clase de forma directa.
+- Asistencia a la conducción de bajo coste en dispositivos empotrados: detección de peatones, señales de tráfico y vehículos como capa auxiliar en cuadros de ciclomotores o dashcams Android, aprovechando la ejecución 100 % GPU para no bloquear el hilo de UI.
+- Apps de accesibilidad: describir objetos presentes en la escena captada por la cámara del móvil (detección de superficies, muebles y personas cercanas) para usuarios con discapacidad visual, con latencia adecuada al interactuar en tiempo real.
+- Automatización de inventario doméstico o de almacén en dispositivos Android: escanear estantes con la cámara y obtener, por frame, cajas y clases predefinidas, ejecutando el modelo localmente para mantener la privacidad y funcionar sin conectividad.
+- Prototipado y validación de pipelines LiteRT en Python de escritorio: verificar la conversión y comparar frente a la referencia PyTorch (la model card reporta correlación >= 0,999 frente al CPU/PyTorch) antes de portar el modelo a producción en Android.
+- Filtrado selectivo de galerías fotográficas en el propio móvil: preetiquetar fotos con las clases COCO (persona, perro, coche, etc.) para búsqueda o clasificación sin enviar imágenes a servidores externos.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada incluye datos de precisión y latencia medidos por el autor. No se ofrecen comparativas con otros modelos en la misma fuente.
-
-| Metrica | Valor |
-|---|---|
-| COCO val2017 AP (FP32 reference) | 25,8 |
-| Latencia en Pixel 8a (GPU OpenCL, TFLite benchmark_model) | 24,0 ms |
-| Latencia en Pixel 8a (CPU XNNPACK) | no disponible (XNNPACK declino el grafo) |
-| Aceleracion NPU Snapdragon (Hexagon) vs GPU | 1,98× mas rapido (dato cualitativo, sin valor absoluto) |
-
-Nota: la latencia de 24,0 ms corresponde al delegado OpenCL clásico de TFLite, medido con la herramienta estándar `benchmark_model`. El autor indica que las mediciones a través de LiteRT `CompiledModel` (ruta recomendada) pueden diferir y no son directamente comparables.
+| Metrica | Valor | Notas |
+|---|---|---|
+| COCO val2017 AP | 25.8 | referencia FP32 (YOLOX-Nano oficial) |
+| Nodos en GPU (Pixel 8a, TfLiteGpuDelegateV2) | 482 / 482 | grafo completo en GPU OpenCL |
+| Correlación frente a CPU/PyTorch | >= 0,999 | verificado (referencia del autor) |
+| XNNPACK CPU | Grafo rechazado | `failed to delegate DEPTHWISE_CONV_2D`; sin número CPU válido |
+| Throughput / latencia | no disponible numéricamente en la model card | solo se indica "real-time en Pixel 8a GPU" |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 10 MB (el modelo pesa 2,2 MB en FP16; la inferencia requiere buffers adicionales para entrada y salida, pero es despreciable frente a GPUs de consumo).
-- GPU recomendadas: cualquier GPU móvil con soporte OpenCL (Adreno, Mali, Apple GPU) o GPU de escritorio compatible con LiteRT/TFLite. Verificado en Pixel 8a (Tensor G3).
-- Cabe en cualquier GPU de consumo actual (RTX 2060 o superior) y en GPUs integradas de móviles.
-- Opciones de despliegue: LiteRT `CompiledModel` (API recomendada para Android), TFLite Interpreter (Python), o el runtime de LiteRT en C++.
-- Latencia y throughput: 24,0 ms por inferencia en Pixel 8a con GPU OpenCL; en NPU Hexagon se espera ~12 ms (estimación a partir del factor 1,98×), aunque no se proporciona el valor exacto.
+- VRAM/huella: archivo `.tflite` de 2,2 MB en FP16; el modelo cabe en cualquier GPU móvil moderna (Pixel 8a verificado con residencia completa en `LITERT_CL`).
+- GPU objetivo: delegado GPU de LiteRT / OpenCL; verificado en Pixel 8a (Tensor G3). No se documentan resultados en GPU de escritorio (RTX 4090, A100, etc.) en la model card.
+- CPU: XNNPACK declina los grafos FP16 (`DEPTHWISE_CONV_2D`); desactivándolo se cae a kernels de referencia, más lentos que la GPU y no representativos. No hay número CPU utilizable.
+- Opciones de despliegue: LiteRT `CompiledModel` con `Accelerator.GPU` (Kotlin, Android); `ai_edge_litert.interpreter` en Python para verificación en escritorio; `benchmark_model` de TFLite para mediciones.
+- Latencia y throughput: la model card solo confirma ejecución "real-time" en Pixel 8a GPU; cifras concretas (ms/frame, FPS) no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada. Como referencia cualitativa, YOLOX-Nano se sitúa en la misma categoría que otros detectores ligeros como YOLOv5n (también ~0,9 M parámetros) o EfficientDet-Lite0, pero no se pueden ofrecer métricas concretas sin fuentes adicionales. La ventaja principal de esta versión LiteRT es su compatibilidad garantizada con GPU móvil y su licencia Apache-2.0, frente a la AGPL de YOLOv5.
+| Modelo | Parametros | Contexto/Entrada | GPU-clean | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| litert-community/yolox-nano-litert | no disponible (archivo 2,2 MB FP16) | 416x416 | Si (sin GATHER/TopK/Cast) | Apache-2.0 | Hugging Face, LiteRT |
+| Megvii YOLOX-Nano (original PyTorch/ONNX) | ~0,9 M params (referencia pública) | 416x416 | No (Focus → GATHER_ND) | Apache-2.0 | GitHub Megvii |
+| Otros detectores LiteRT en litert-community | no disponible | no disponible | variable | Apache-2.0 | Hugging Face |
+| Alternativas YOLO ligeras (YOLOv8n, YOLOv5n) | no disponible en esta ficha | 320/416/640 | no verificado | AGPL-3.0 (YOLOv5) / AGPL-3.0 (Ultralytics) | GitHub, requiere conversión |
 
 ## Limitaciones y advertencias
 
-- Sesgos del dataset COCO: el modelo hereda los sesgos de las imágenes de COCO, que pueden no representar adecuadamente ciertas poblaciones, entornos o condiciones de iluminación.
-- Riesgo de alucinación: al ser un detector, puede producir falsos positivos (detectar objetos inexistentes) en escenas ambiguas o con oclusiones severas.
-- Sin soporte CPU: el grafo FP16 no es aceptado por XNNPACK, por lo que la inferencia en CPU requiere kernels de referencia que son ~20× más lentos que la GPU. No es adecuado para dispositivos sin GPU o con drivers OpenCL deficientes.
-- Decodificación obligatoria en el host: la salida cruda requiere post-procesado (decodificación de cajas, NMS) que debe implementarse en la aplicación; no es un modelo plug-and-play.
-- Sin cuantización INT8: solo se ofrece FP16, lo que puede limitar el despliegue en hardware que solo acelera INT8.
-- Licencia Apache-2.0: permite uso comercial, pero se debe mantener el aviso de copyright y la atribución correspondiente.
+- AP 25,8 en COCO val2017: precisión propia de un detector nano; los modelos nano cometen errores en objetos pequeños, ocluidos o poco habituales. No es adecuado para aplicaciones de seguridad crítica sin validación adicional.
+- Sesgos de COCO: el dataset contiene principalmente escenas de EE. UU. y Europa; el rendimiento puede degradarse en contextos demográficos o geográficos subrepresentados. La model card asume explícitamente que "persona" es una de las 80 clases.
+- Solo 80 clases COCO fijas: no soporta categorías personalizadas sin reentrenamiento.
+- Sin cuantización int8 verificada: XNNPACK declina los grafos FP16 y no hay cifra CPU usable; el despliegue debe planificarse sobre el delegado GPU (`LITERT_CL`), lo que excluye dispositivos sin aceleración GPU compatible.
+- Cambio de nombre del runtime: el modelo usa LiteRT 2.x (antes TFLite) y la librería `litert`; los pipelines antiguos con `tflite` clásico pueden requerir ajustes de API.
+- Decodificación y NMS obligatorios en host: la salida es cruda `[1, 3549, 85]`; no incluir el postprocesado en producción deriva en salidas sin usar o erróneas.
+- Licencia Apache-2.0 sin restricciones comerciales declaradas por la model card; sí conviene verificar las condiciones del dataset COCO original (Creative Commons) para productos derivados.
+- Idiomas no aplicables (modelo de visión), pero la model card no documenta ningún análisis de robustez frente a condiciones de iluminación, oclusión o dominios de imagen distintos de COCO.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/yolox-nano-litert
+- Hugging Face: https://huggingface.co/litert-community/yolox-nano-litert
+- Sample app + script de conversión (Android, CompiledModel GPU): https://github.com/google-ai-edge/litert-samples (directorio `compiled_model_api/object_detection`)
+- Benchmark modelo LiteRT / TensorFlow Lite: https://ai.google.dev/edge/litert/models/measurement
+- Medición de paridad LiteRT 2.2.0 en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
 - Repositorio original de YOLOX (Megvii): https://github.com/Megvii-BaseDetection/YOLOX
-- Repositorio de ejemplos LiteRT (incluye app Android y script de conversión): https://github.com/google-ai-edge/litert-samples (ruta `compiled_model_api/object_detection`)
-- Documentación de YOLOX: https://yolox.readthedocs.io/en/latest/index.html
-- Repositorio de modelos LiteRT (incluye YOLOX): https://github.com/john-rocky/LiteRT-Models/tree/main/yolox

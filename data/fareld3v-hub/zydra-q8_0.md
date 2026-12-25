@@ -2,58 +2,51 @@
 
 ## Resumen
 
-Zydra-Q8_0 es una cuantizacion en formato GGUF con cuantizacion Q8_0 publicada por el usuario fareld3v-hub en Hugging Face, derivada del modelo base Qwen/Qwen3-1.7B. Se trata, por tanto, de una variante de inferencia local del modelo Qwen3 de 1.700 millones de parametros, distribuida con licencia Apache 2.0 y orientada a ejecucion en equipos de consumo mediante runtimes compatibles con GGUF, como Ollama.
+Zydra-Q8_0 es un modelo de generacion de texto en formato GGUF, cuantizado a Q8_0, publicado por el usuario fareld3v-hub (fareldev) en Hugging Face. Deriva del modelo base Qwen/Qwen3-1.7B y se distribuye bajo licencia Apache 2.0. La model card lo describe como un modelo de IA local orientado a conversacion, razonamiento y resolucion de problemas paso a paso, con soporte para respuestas de estilo "pensamiento" (etiquetas think) heredado del modelo base.
 
-El modelo se presenta como una opcion de IA local para generacion de texto conversacional, con soporte declarado de razonamiento y estilo de respuesta con etiquetas think, aunque la propia model card advierte de que el comportamiento real de razonamiento depende del modelo subyacente, del formato de prompt y de la configuracion del runtime. El repositorio incluye pesos en safetensors y GGUF, y referencia un dataset propio llamado fareld3v-hub/zydra-f16.
+El modelo se presenta como una alternativa lista para ejecutar en local mediante Ollama, con soporte de endpoints compatibles, y esta pensado para tareas que se benefician de analisis logico y asistencia en programacion. La model card incluye un dataset propio del autor (fareld3v-hub/zydra-f16) como referencia de entrenamiento, aunque no se aportan detalles sobre el proceso de ajuste.
 
-Su relevancia practica radica en que permite desplegar un modelo de 1.7B en local con cuantizacion de 8 bits, lo que reduce requisitos de memoria frente a los pesos en precision completa y facilita su integracion en aplicaciones de escritorio, prototipos y entornos sin GPU dedicada. El numero de descargas registrado es bajo (174) y no consta validacion externa de calidad.
+Su relevancia actual es limitada pero practica: un modelo pequeno (1.7B de parametros del base) cuantizado a 8 bits, facil de desplegar en hardware de consumo, con una ventaja de licencia permisiva y compatibilidad con el ecosistema GGUF/Ollama. La informacion disponible sobre arquitectura, datos de entrenamiento y benchmarks es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3-1.7B; detalles de arquitectura no disponibles en la informacion proporcionada) |
-| Parametros totales | 1.7B (segun modelo base Qwen/Qwen3-1.7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); el repositorio tambien contiene safetensors |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (derivado de Qwen/Qwen3-1.7B) |
+| Parametros totales | no disponible (base Qwen3-1.7B; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (cuantizacion 8-bit; la model card solo indica Q8_0) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF y safetensors |
-| Tamano del repositorio | 8.3 GB |
-| Modelo base | Qwen/Qwen3-1.7B |
-| Dataset referenciado | fareld3v-hub/zydra-f16 |
-| Pipeline | text-generation |
-| Runtime recomendado | Ollama |
+| Formato de pesos | GGUF (tambien safetensors en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que el modelo deriva de Qwen/Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parametros. No se especifican en la model card el numero de capas, dimensiones de atencion, mecanismos de atencion (estandar o lineal), ni si se aplicaron tecnicas como decodificacion especulativa o atencion con ventana deslizante.
+La model card no describe la arquitectura interna mas alla de indicar que el modelo se basa en Qwen/Qwen3-1.7B, que es un transformer de tipo decoder-only con 1.7 mil millones de parametros. No se aportan datos sobre número de capas, dimensiones, atencion (estandar o lineal) ni innovaciones tecnicas especificas de Zydra-Q8_0. Tampoco se indica si el modelo ha sido ajustado mediante fine-tuning, RLHF o DPO, ni el número de tokens de entrenamiento.
 
-Tampoco se documentan los datos de entrenamiento: no consta el numero de tokens, la composicion del dataset ni si hubo fases de RLHF, DPO o SFT. El unico dato relacionado es la referencia a un dataset propio, fareld3v-hub/zydra-f16, y a un repositorio hermano del mismo autor, fareld3v-hub/zydra-f16, del que no se ofrece descripcion. No se puede confirmar si Zydra-Q8_0 es unicamente una cuantizacion del modelo base o si incorpora ajuste fino adicional sobre el mismo.
+El unico dato de entrenamiento es la referencia al dataset fareld3v-hub/zydra-f16, sin informacion sobre su composicion, tamano o procedencia. La model card menciona que el comportamiento de "thinking" y razonamiento depende del modelo base, del formato de prompt y de la configuracion del runtime, lo que sugiere que el ajuste propio del autor (si lo hay) no redefine estas capacidades. Tampoco se detalla ningun proceso de cuantizacion mas alla de la etiqueta Q8_0 y el formato GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato text-to-text.
-- Soporte declarado de respuestas con etiquetas think para tareas que requieren mayor profundidad de razonamiento, segun la model card.
+- Generacion de texto conversacional y asistencia general.
 - Razonamiento logico y resolucion de problemas multi-paso, segun la model card.
-- Asistencia en programacion: explicacion de codigo y tareas de desarrollo, segun la model card.
-- Asistencia en investigacion: organizacion de informacion y explicacion de temas complejos.
-- Integracion en aplicaciones locales mediante runtimes compatibles con GGUF, en particular Ollama.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso autonomo: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Soporte de respuestas de estilo "pensamiento" (etiquetas think del modelo base Qwen3), activable segun el prompt y el runtime.
+- Asistencia en programacion: explicacion de codigo y tareas de desarrollo.
+- Organizacion de informacion y explicacion de temas complejos.
+- Integracion en aplicaciones locales mediante Ollama y endpoints compatibles.
+- No se documentan capacidades de vision, audio, tool calling ni function calling.
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Asistente conversacional local en escritorio: el modelo puede ejecutarse con Ollama en un equipo personal para mantener conversaciones multi-turno sin conexion a servicios en la nube, gracias a su tamano de 1.7B y a la cuantizacion Q8_0, que reduce la huella de memoria frente a pesos en precision completa.
-- Integracion en aplicaciones propias mediante API local: al estar disponible en GGUF y ser compatible con Ollama, puede exponerse como endpoint local y consumirse desde aplicaciones de escritorio o scripts para generacion de texto y respuestas a preguntas.
-- Explicacion y revision de codigo en entornos de desarrollo: la model card declara capacidad de asistencia en programacion; el modelo puede usarse como ayuda para explicar fragmentos de codigo o resolver dudas puntuales en un IDE con integracion local.
-- Prototipado de funcionalidades de razonamiento: para equipos que quieran experimentar con respuestas de estilo think y cadenas de razonamiento en un entorno controlado, el modelo permite validar prompts y formatos antes de escalar a modelos mayores.
-- Organizacion y resumen de informacion en herramientas de investigacion: el modelo puede emplearse para explicar conceptos o estructurar notas en aplicaciones locales de gestion de conocimiento, siempre que el contexto requerido no supere la ventana del modelo (no documentada).
-- Despliegue en entornos con recursos limitados o sin GPU: la cuantizacion Q8_0 y el formato GGUF permiten ejecutar el modelo en CPU o en GPU de gama de consumo, lo que resulta adecuado para demos, pruebas internas y entornos de desarrollo sin infraestructura dedicada.
-- Educacion y experimentacion con modelos locales: util para talleres o practicas donde se quiera mostrar el flujo completo de descarga, ejecucion y consumo de un modelo GGUF mediante Ollama sin depender de APIs externas.
+- Asistente local en escritorio: el modelo puede ejecutarse con Ollama en una maquina personal para responder preguntas, apoyar la redaccion y mantener conversaciones; su tamano (base de 1.7B) y la cuantizacion Q8_0 lo hacen adecuado para inferencia local sin GPU de gran tamano.
+- Apoyo en programacion: explicar fragmentos de codigo, sugerir refactorizaciones o aclarar mensajes de error, integrándolo en editores o scripts de desarrollador mediante la API local de Ollama.
+- Resolucion de problemas paso a paso: tareas que requieren descomposicion logica (p. ej., puzzles, diseno de algoritmos), aprovechando el estilo de "thinking" heredado de Qwen3 y el prompt adecuado.
+- Organizacion y resumen de informacion: procesar textos y documentos de investigacion para estructurar ideas y explicar conceptos complejos en un entorno privado, sin enviar datos a la nube.
+- Prototipado de aplicaciones de IA: usar el modelo como backend conversacional en prototipos locales aprovechando la compatibilidad de endpoints indicada en las etiquetas.
+- Educacion y estudio: asistente de estudio que explica materias, resuelve dudas y guia la resolucion de ejercicios en local.
+- Generacion de texto en entornos con restricciones de privacidad: al ejecutarse localmente con licencia Apache 2.0, puede usarse en escenarios donde no se permite enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -61,38 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, un modelo de 1.7B en Q8_0 ocupa del orden de 1.8-2 GB en pesos, aunque la informacion proporcionada no confirma esta cifra y el tamano del repositorio (8.3 GB) incluye otros artefactos (safetensors, posibles ficheros adicionales).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo base (1.7B) y la cuantizacion Q8_0, es plausible su ejecucion en GPU de consumo, pero no hay datos oficiales que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el modelo esta pensado para inferencia local con runtimes GGUF.
-- Opciones de despliegue: Ollama es el runtime documentado en la model card, con los comandos `ollama pull hf.co/fareld3v-hub/zydra-f16:Q8_0` y `ollama run hf.co/fareld3v-hub/zydra-f16:Q8_0`. Otros runtimes compatibles con GGUF (llama.cpp, vLLM, TGI) no se mencionan en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion. El repositorio ocupa 8.3 GB e incluye pesos en safetensors y GGUF, pero el modelo base es Qwen3-1.7B, por lo que la huella de inferencia en Q8_0 sera sustancialmente menor que el tamano total del repositorio; no se ofrece cifra oficial.
+- GPU recomendadas: no disponibles. Dado el tamano del modelo base (1.7B), cabe esperar que funcione en GPU de consumo, pero no se confirma en la informacion.
+- Cabe en GPU de consumo: no confirmado oficialmente; el formato GGUF y Ollama apuntan a ejecucion en CPU/GPU de consumo.
+- Opciones de despliegue: Ollama es el runtime indicado en la model card (`ollama run hf.co/fareld3v-hub/Zydra-Q8_0:Q8_0`); tambien llama.cpp por el formato GGUF y endpoints compatibles. vLLM/TGI no se mencionan.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Zydra-Q8_0 (fareld3v-hub) | 1.7B (base Qwen3-1.7B) | No disponible | Apache 2.0 | GGUF, safetensors | Hugging Face, Ollama |
-| Qwen/Qwen3-1.7B | 1.7B | No disponible en la informacion proporcionada | Apache 2.0 | safetensors | Hugging Face |
-| fareld3v-hub/zydra-f16 | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Zydra-Q8_0 | no disponible (base Qwen3-1.7B, recuento no verificado) | no disponible | Apache 2.0 | GGUF, safetensors | Cuantizado Q8_0, enfocado a local/Ollama |
+| Qwen/Qwen3-1.7B | 1.7B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Modelo base oficial del que deriva |
+| fareld3v-hub/zydra-f16 | no disponible | no disponible | no disponible en esta ficha | no disponible en esta ficha | Repositorio fuente citado en la model card |
 
-La comparativa se limita al modelo base y al repositorio hermano referenciado por el autor, ya que no se han proporcionado datos de benchmarks ni de otros modelos comparables. No se dispone de informacion suficiente para comparar rendimiento, contexto o calidad frente a alternativas de la misma categoria.
+No se dispone de datos de rendimiento de Zydra-Q8_0 para comparar con alternativas; la comparativa se limita a metadatos.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente de que el comportamiento real de razonamiento y de las etiquetas think depende del modelo subyacente, del formato de prompt y de la configuracion del runtime; no debe asumirse un rendimiento de razonamiento garantizado.
-- No se han publicado benchmarks ni evaluaciones independientes; el numero de descargas (174) y de likes (0) es bajo, por lo que no existe validacion externa de calidad.
-- No se documentan los datos de entrenamiento ni si el modelo incorpora ajuste fino sobre Qwen3-1.7B o es una cuantizacion directa; esto dificulta evaluar sesgos y comportamientos esperados.
-- La longitud de contexto no esta documentada, lo que impide planificar casos de uso que requieran ventanas largas.
-- Los idiomas soportados no estan documentados; no se puede asumir un buen rendimiento en castellano u otros idiomas distintos del ingles sin pruebas.
-- No consta soporte verificado de tool calling, function calling ni uso como agente autonomo.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una cuantizacion de un modelo base de terceros conviene revisar tambien las condiciones del modelo Qwen/Qwen3-1.7B.
-- El tamano del repositorio (8.3 GB) es notablemente superior al esperado para un modelo de 1.7B en Q8_0, lo que sugiere la presencia de artefactos adicionales no documentados; conviene revisar los ficheros antes de descargar.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo de 1.7B, es esperable una tasa de alucinacion superior a la de modelos de mayor tamano, aunque no hay datos que lo confirmen.
+- La model card es meramente descriptiva y no incluye informacion sobre entrenamiento, datos, contexto o benchmarks; el comportamiento real depende del modelo base Qwen3-1.7B y de la configuracion del runtime.
+- Riesgo de alucinacion inherente a un modelo de 1.7B, agravado por la falta de documentacion sobre ajuste.
+- No hay informacion sobre sesgos; al derivar de Qwen3-1.7B, heredara los sesgos del modelo base.
+- Limitaciones de idioma no documentadas; no se confirma soporte multilingue.
+- Licencia Apache 2.0 permisiva para uso comercial, pero al ser un derivado de Qwen3-1.7B conviene verificar las condiciones de la licencia del modelo base antes de uso comercial.
+- El repositorio tiene 8.3 GB y combina safetensors y GGUF; verificar los archivos reales antes de desplegar para evitar descargar pesos no necesarios.
+- No se documentan capacidades de tool calling ni de agentes; no asumirlas en produccion sin pruebas.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de los pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
-- Repositorio Hugging Face de Zydra-Q8_0: https://huggingface.co/fareld3v-hub/Zydra-Q8_0
-- Repositorio Hugging Face referenciado (zydra-f16): https://huggingface.co/fareld3v-hub/zydra-f16
-- Modelo base Qwen/Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Descarga de Ollama: https://ollama.com/download
-- Perfil de GitHub del autor: https://github.com/fareldev-hub
+- Hugging Face: https://huggingface.co/fareld3v-hub/Zydra-Q8_0
+- Repositorio fuente citado (zydra-f16): https://huggingface.co/fareld3v-hub/zydra-f16
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Ollama (descarga): https://ollama.com/download
+- Perfil del desarrollador (GitHub): https://github.com/fareldev-hub

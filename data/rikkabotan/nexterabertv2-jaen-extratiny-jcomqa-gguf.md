@@ -2,55 +2,66 @@
 
 ## Resumen
 
-NexteraBERTv2-JaEn-extratiny-jcomqa-gguf es la version cuantizada en formato GGUF del modelo de clasificacion de texto RikkaBotan/NexteraBERTv2-JaEn-extratiny-jcomqa, desarrollado por el investigador independiente japones RikkaBotan. Se trata de un modelo de tipo encoder, ajustado para tareas de respuesta a preguntas de opcion multiple (multiple-choice QA) en japones e ingles, que sirve como base para clasificacion de texto.
+NexteraBERTv2-JaEn-extratiny-jcomqa-gguf es la version cuantizada en formato GGUF del modelo RikkaBotan/NexteraBERTv2-JaEn-extratiny-jcomqa, un encoder bifuncional japones-ingles ajustado para tareas de eleccion multiple (multiple-choice / QA). Lo publica el investigador independiente RikkaBotan (Rikka-Botan en GitHub), que mantiene la arquitectura propia NexteraBERTv2 y su runtime en C++ independiente de llama.cpp.
 
-El modelo original se ha convertido a GGUF mediante la herramienta propia NexteraBERTv2.cpp, que empaqueta pesos, hiperparametros, tokenizador y cabeza de clasificacion en un unico fichero autocontenido. La relevancia de esta version radica en que ofrece seis niveles de cuantizacion (de F32 a Q4_K_M) con perdidas de agreement frente al modelo fp32 inferiores al 1,2 % incluso en 4 bits, lo que permite desplegar un encoder pequeno en entornos con recursos muy limitados.
+El modelo resuelve el problema de clasificar y puntuar opciones candidatas (por ejemplo, respuestas a una pregunta) sin necesidad de PyTorch en produccion: el runtime NexteraBERTv2.cpp ejecuta los tipos cuantizados sobre un kernel int8 en CPU. Cada archivo GGUF es autocontenido (pesos, hiperparametros, tokenizador y cabeza del modelo), con tamanos que van de 24,4 MiB (Q4_K_M) a 126,0 MiB (F32).
 
-Es importante senalar que, aunque el contenedor es GGUF y usa los formatos de cuantizacion de ggml, llama.cpp no reconoce esta arquitectura: los ficheros no cargan en `llama-server` ni en `llama-embedding`, sino a traves del script `python/nexterabert_v2_gguf.py` del repositorio NexteraBERTv2.cpp, que desquantiza los pesos a PyTorch.
+Es relevante porque demuestra una via de despliegue ligera para encoders: los pesos cuantizados mantienen una concordancia del 98,8-100 % frente a fp32 y el runtime C++ es entre 2,3x y 5,0x mas rapido que PyTorch fp32 en un Core Ultra 7 265K. La advertencia clave es que los archivos no cargan en `llama-server` ni `llama-embedding`, porque llama.cpp no reconoce esta arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo BERT (NexteraBERTv2) con cabeza de clasificacion multiple-choice |
-| Parametros totales | no disponible (los ficheros F32 ocupan 126,0 MiB y los Q4_K_M 24,4 MiB) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Encoder (familia NexteraBERTv2) con cabeza de eleccion multiple |
+| Parametros totales | no disponible (variante "extratiny"; el repo ocupa 0,3 GB con todos los formatos) |
+| Parametros activos | No es MoE |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F32, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | GGUF (contenedor ggml), autocontenido con tokenizador y cabeza |
+| Idiomas soportados | Japones (ja) e ingles (en) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | GGUF (contenedor GGUF con cuantizacion ggml, pesos autocontenidos) |
+
+Tabla de archivos publicados:
+
+| Archivo | Tipo | Peso | Tamano |
+|---|---|---|---|
+| ...-F32.gguf | F32 | sin cuantizar | 126,0 MiB |
+| ...-F16.gguf | F16 | media precision | 66,2 MiB |
+| ...-Q8_0.gguf | Q8_0 | 8 bits | 38,2 MiB |
+| ...-Q6_K.gguf | Q6_K | 6 bits | 31,4 MiB |
+| ...-Q5_K_M.gguf | Q5_K_M | 5 bits, proyecciones de salida a 6 bits | 27,8 MiB |
+| ...-Q4_K_M.gguf | Q4_K_M | 4 bits, proyecciones de salida a 6 bits | 24,4 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de la familia NexteraBERTv2, una arquitectura derivada de BERT orientada a clasificacion y respuesta a preguntas de opcion multiple. La variante "extratiny" indica un tamano reducido dentro de la familia, y el sufijo "jcomqa" sugiere un ajuste fino sobre un corpus de QA japones de opcion multiple. La cabeza de clasificacion se incluye dentro de cada fichero GGUF junto con los pesos del encoder, el tokenizador y los hiperparametros.
+Se trata de un encoder de la familia NexteraBERTv2, ajustado como modelo de eleccion multiple (pipeline `text-classification`, variante jcomqa). La card indica que solo se cuantizan los pesos bidimensionales de las capas lineales y la matriz de embeddings; las normas, los kernels de convolucion, los sesgos y los tensores pequenos permanecen en float32. Los tipos K requieren filas con un numero de pesos multiplo de 256; el resto de filas usan el tipo uniforme mas cercano, siguiendo la regla de llama.cpp.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas del entrenamiento. La cuantizacion aplicada solo afecta a los pesos bidimensionales de las capas lineales y a la matriz de embeddings; las normas, kernels de convolucion, biases y tensores pequenos permanecen en float32. Las cuantizaciones de tipo K exigen filas de un multiplo de 256 pesos, y las filas restantes usan el tipo uniforme mas cercano (regla de llama.cpp).
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Si se documenta la relacion con el modelo original (base_model con `base_model_relation: quantized`): la cuantizacion no modifica los terminos de la licencia. Como innovacion tecnica destacable, el runtime C++ de NexteraBERTv2.cpp cuantiza tambien las activaciones de los tipos cuantizados a 8 bits y todos los tipos cuantizados comparten el mismo kernel int8.
 
 ## Capacidades
 
-- Clasificacion de texto y respuesta a preguntas de opcion multiple (multiple-choice QA) en japones e ingles.
-- Puntuacion de candidatos mediante logits de la cabeza de clasificacion incluida en el fichero.
-- Procesamiento de pares de frases (dos segmentos de entrada, como en BERT clasico).
-- Inferencia en PyTorch tras desquantizar el fichero GGUF con el script de NexteraBERTv2.cpp.
-- No soporta generacion de texto autoregresiva, tool calling, agentes ni modo de razonamiento extendido, al ser un encoder.
-- No dispone de capacidades de vision, audio ni multimodalidad.
+- Clasificacion de texto y eleccion multiple: la API `choose("question", ["opcion1", "opcion2", ...])` devuelve probabilidades sobre las opciones candidatas.
+- Puntuacion de respuestas a preguntas (QA) en japones e ingles.
+- Inferencia en CPU sin PyTorch mediante `nexterabertv2-cli` o su binding de Python.
+- Funciona con pesos autocontenidos: tokenizador, hiperparametros y cabeza incluidos en cada archivo GGUF.
+- No se mencionan capacidades de generacion de texto libre, tool calling, agentes, vision ni audio.
+- No se menciona modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Evaluacion de opcion multiple en japones: el modelo puntua cada candidato de respuesta frente a una pregunta y un contexto, y se selecciona el de mayor logit; es adecuado por su ajuste especifico a jcomqa y su bajo coste de inferencia.
-- Clasificacion de pares de frases en entornos con recursos limitados: con el fichero Q4_K_M (24,4 MiB) puede ejecutarse en CPU o en GPUs de gama baja para tareas de entailment o similitud textual.
-- Filtrado previo en pipelines de busqueda o FAQ: dado un par pregunta-candidato, el modelo descarta rapidamente las opciones irrelevantes antes de pasar a un modelo generativo mayor.
-- Prototipado de sistemas de QA en japones: el fichero F16 (66,2 MiB) mantiene agreement del 100 % con fp32 y permite iterar rapidamente en validacion.
-- Investigacion sobre cuantizacion de encoders: la tabla de agreement y similitud coseno frente a fp32 permite estudiar el impacto de cada nivel de cuantizacion en tareas de clasificacion.
-- Despliegue en dispositivos embebidos o edge: los ficheros Q5_K_M (27,8 MiB) y Q4_K_M (24,4 MiB) caben en memoria muy reducida y mantienen un agreement superior al 98,8 %.
-- Clasificacion bilingue japones-ingles en moderacion o enrutado de consultas: el soporte declarado de ambos idiomas permite usar un unico modelo para separar consultas por tema o idioma.
+- Puntuacion de respuestas en QA: dado un enunciado y varias respuestas candidatas, el modelo devuelve la distribucion de probabilidad entre ellas con `model.choose`, adecuado para reordenar resultados de un buscador o de un sistema de preguntas frecuentes.
+- Clasificacion de intenciones en chatbots: usar las opciones candidatas como posibles intenciones y seleccionar la de mayor probabilidad en un pipeline de atencion al cliente, con inferencia en CPU sin dependencias de PyTorch.
+- Filtrado previo de candidatos en generacion aumentada por recuperacion (RAG): puntuar pasajes o respuestas candidatas antes de pasarlos a un LLM generativo, reduciendo coste computacional en el servidor.
+- Evaluacion automatica de examenes de opcion multiple: el modelo puntua alternativas en japones e ingles, util para plataformas de evaluacion de idiomas.
+- Despliegue en entornos con recursos limitados: con archivos de 24,4-38,2 MiB, cabe en servidores sin GPU, contenedores ligeros o dispositivos con poca memoria, usando el runtime int8 en CPU.
+- Integracion en herramientas de linea de comandos o scripts de analisis: `nexterabertv2-cli` permite invocar la clasificacion desde shell sin cargar un entorno de PyTorch.
+- Preprocesado de conjuntos de datos bilingues: clasificar y etiquetar entradas en japonés e ingles en lote (la card reporta 2,0x a 3,5x de aceleracion frente a PyTorch con batch de 8).
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion frente al modelo fp32 (500 ejemplos de validacion, posiciones enmascaradas para un encoder; las puntuaciones distintas del coseno se multiplican por 100):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La card si publica una evaluacion de la precision de la cuantizacion frente al modelo fp32, de cuantizar y ejecutar en el mismo modelo PyTorch (500 ejemplos de validacion):
 
-| Tipo de fichero | Agreement con fp32 | Coseno con fp32 |
+| Tipo | Concordancia con fp32 | Coseno con fp32 |
 |---|---:|---:|
 | F32 | 100,00 | 1,0000 |
 | F16 | 100,00 | 1,0000 |
@@ -59,40 +70,45 @@ La model card solo publica metricas de fidelidad de la cuantizacion frente al mo
 | Q5_K_M | 99,20 | 0,9873 |
 | Q4_K_M | 98,80 | 0,9768 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Segun la card, con la cuantizacion de activaciones a 8 bits del runtime C++, Q8_0 se mantuvo a 0,4 puntos de fp32 y Q4_K_M a 1,3 puntos. En velocidad, Q4_K_M en el runtime C++ es entre 2,3x y 5,0x mas rapido que PyTorch fp32 (frente a 2,0x-3,5x con batch de 8), medido en un Core Ultra 7 265K con 18 hilos sobre los encoders extratiny, small y base en ingles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 24,4 MiB (Q4_K_M) y 126,0 MiB (F32) solo para los pesos; el modelo desquantizado en PyTorch ocupa aproximadamente lo mismo que fp32, por lo que el pico de memoria en ejecucion es del orden de cientos de MiB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI; el unico camino documentado es el script `python/nexterabert_v2_gguf.py` de NexteraBERTv2.cpp, que desquantiza a PyTorch.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM: innecesaria; el runtime NexteraBERTv2.cpp ejecuta en CPU. El archivo mayor (F32) ocupa 126,0 MiB y el mas pequeno (Q4_K_M) 24,4 MiB.
+- GPU recomendadas: no disponible; la documentacion describe ejecucion en CPU.
+- Cabe en consumer GPU: no aplica segun la informacion disponible; cabe en cualquier CPU con varios cientos de MiB de RAM.
+- Opciones de despliegue: `nexterabertv2-cli` (CLI C++), binding de Python `nexterabertv2_cpp`, o `python/nexterabert_v2_gguf.py` para cargar los pesos de-cuantizados en PyTorch. No compatible con vLLM, llama.cpp, `llama-server`, `llama-embedding`, Ollama ni TGI, segun la card.
+- Latencia y throughput: un diagrama de la card muestra latencia por secuencia en CPU (Core Ultra 7 265K, 18 hilos) para encoders extratiny/small/base; no se dan numeros absolutos en el texto. Todos los tipos cuantizados corren a la misma velocidad porque comparten kernel int8.
+- Compilacion: `cmake -B build && cmake --build build --config Release -j`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| NexteraBERTv2-JaEn-extratiny-jcomqa-gguf | no disponible (24,4-126,0 MiB) | no disponible | CC-BY-SA-4.0 | GGUF (solo via NexteraBERTv2.cpp) | Encoder multiple-choice ja/en |
-| Modelo base NexteraBERTv2-JaEn-extratiny-jcomqa | no disponible | no disponible | CC-BY-SA-4.0 | PyTorch | Version sin cuantizar del mismo modelo |
-| Alternativas BERT japonesas (p. ej. variantes de BERT-base ja) | no disponible | no disponible | variable | safetensors, GGUF | No se dispone de datos comparativos en la informacion proporcionada |
+No hay datos de benchmarks en la informacion disponible para comparar el rendimiento con alternativas. La comparativa disponible se limita a datos de plataforma frente al propio modelo base en PyTorch y frente a los modelos encoders extratiny/small/base de la misma familia:
 
-No se dispone de datos de rendimiento comparativo con otros modelos en la informacion proporcionada.
+| Modelo | Variante | Tamano en disco | Runtime | Compatible con llama.cpp |
+|---|---|---|---|---|
+| Este repo (F32) | extratiny | 126,0 MiB | NexteraBERTv2.cpp / PyTorch | No |
+| Este repo (Q4_K_M) | extratiny | 24,4 MiB | NexteraBERTv2.cpp (CPU, int8) | No |
+| Modelo base RikkaBotan/NexteraBERTv2-JaEn-extratiny-jcomqa | extratiny | no disponible | PyTorch | No disponible |
+
+Alternativas de mismo tamano o misma tarea (encoders BERT multilingues/ja-en para clasificacion y eleccion multiple) no figuran en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los ficheros GGUF no cargan en llama.cpp, llama-server ni llama-embedding; requieren el script especifico de NexteraBERTv2.cpp, lo que limita el ecosistema de despliegue.
-- El modelo es un encoder de clasificacion: no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
-- Solo soporta japones e ingles; no hay informacion sobre otros idiomas.
-- La licencia CC-BY-SA-4.0 exige atribucion y compartir derivados bajo la misma licencia, lo que puede condicionar el uso comercial.
-- El autor declara que la cuantizacion no cambia los terminos de la licencia del modelo base.
-- Riesgo de sesgos y alucinacion: no hay informacion especifica en la model card; al ser un clasificador, el riesgo se traduce en puntuaciones erroneas mas que en texto inventado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de informacion sobre la longitud de contexto soportada ni sobre el dataset de entrenamiento, lo que dificulta evaluar su robustez en produccion.
+- Incompatibilidad con el ecosistema llama.cpp: los archivos usan el contenedor GGUF y la cuantizacion de ggml, pero llama.cpp no conoce esta arquitectura, por lo que no cargan en `llama-server` ni en `llama-embedding`. Depende del runtime propio NexteraBERTv2.cpp.
+- Es un modelo de clasificacion/eleccion multiple, no un modelo generativo; no debe esperarse generacion de texto libre.
+- Idiomas limitados a japones e ingles; el rendimiento fuera de estos idiomas no esta documentado.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al puntuar opciones candidatas, la salida refleja las opciones proporcionadas y puede ser sensible a la formulacion de la pregunta.
+- Sesgos: no se documentan analisis de sesgos ni de composicion del dataset de entrenamiento.
+- Licencia cc-by-sa-4.0: se mantiene al cuantizar; requiere atribucion y compartir la obra derivada bajo la misma licencia, lo que condiciona el uso comercial. La card remite a la del modelo base para detalles.
+- Prestaciones dependientes de CPU: la velocidad reportada se midio en un Core Ultra 7 265K con 18 hilos; en CPUs mas modestas la latencia sera mayor.
+- Los tipos cuantizados K requieren filas con numero de pesos multiplo de 256; en otras filas se aplica el tipo uniforme mas cercano, lo que puede introducir pequenas diferencias de precision segun el caso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-jcomqa-gguf
+- Repositorio en Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-jcomqa-gguf
 - Modelo base: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-jcomqa
-- Repositorio NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
-- X (Twitter) del autor: https://twitter.com/peony__snow
+- Runtime C++ NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
+- Diagrama de latencia: https://github.com/Rikka-Botan/NexteraBERTv2.cpp/raw/main/assets/speed.png
+- Perfil del autor en X (Twitter): https://twitter.com/peony__snow
+- Logo del autor: https://huggingface.co/RikkaBotan/NexteraBERT-Mezzoforte-220M-en/resolve/main/assets/RikkaBotan_Logo.png

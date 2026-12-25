@@ -2,86 +2,91 @@
 
 ## Resumen
 
-SPARROW (Spatial Precision and Temporal Referential Consistency in Pixel-Grounded Video MLLMs) es un modelo multimodal de vision-lenguaje para video desarrollado por RISys-Lab y presentado en CVPR 2026. Resuelve el problema de *video grounding* a nivel de pixel: dado un video y una referencia en lenguaje natural (por ejemplo, "el perro que corre junto al coche"), devuelve mascaras de segmentacion del objeto referido a lo largo de todos los fotogramas. Este checkpoint concreto (`sparrow-finetune-davis17`) es el ajuste fino del modelo base sobre el conjunto de referencia Ref-DAVIS17, orientado a la evaluacion de referring video object segmentation (RVOS).
+SPARROW (Spatial Precision And Temporal Referential Consistency in Pixel-Grounded Video MLLMs) es un modelo multimodal de vision y lenguaje para vídeo desarrollado por RISys-Lab, presentado en CVPR 2026. Resuelve tareas de video grounding a nivel de píxel, en particular la segmentación de objetos referidos en vídeo (referring video object segmentation, Ref-VOS), donde se da una expresión en lenguaje natural y el modelo debe producir la máscara del objeto referido en cada fotograma. Esta ficha corresponde al checkpoint ajustado específicamente sobre el conjunto de datos Ref-DAVIS17.
 
-El modelo se construye sobre VideoGLaMM, combinando un LLM Phi-3-mini-4k-instruct como backbone de lenguaje, un codificador de video InternVideo2 y SAM2-L como decodificador de mascaras. Incorpora ademas un modulo de propuesta de cajas (DETR-like) preentrenado en deteccion (`sparrow-det-pretrain`) para mejorar la precision espacial. El repositorio ocupa aproximadamente 10,3 GB y contiene los pesos completos del modelo.
+El modelo se construye sobre VideoGLaMM: un LLM Phi-3 (Phi3-mini-4k en la configuración VideoGPT+) como decodificador de lenguaje, un codificador de vídeo InternVideo2 y SAM2-L como módulo de máscaras. El repositorio ocupa unos 10,3 GB e incluye los pesos completos del checkpoint, por lo que requiere descargar además varios checkpoints auxiliares (VideoGLaMM, InternVideo2, SAM2-L, VideoGPT-plus Phi3-mini-4k y RISys-Lab/sparrow-det-pretrain) para ejecutar la evaluación.
 
-Es relevante porque propone un enfoque de grounding de video a nivel de pixel con consistencia temporal, una tarea clave para edicion de video, robotica, vigilancia y analisis de escenas, donde los modelos MLLM de video habituales solo producen cajas delimitadoras o descripciones textuales sin localizacion espacial precisa.
+Su relevancia radica en que aborda la consistencia temporal y la precisión espacial en grounding de vídeo, un problema donde los MLLM de vídeo convencionales suelen fallar al mantener la identidad del objeto referido a lo largo del tiempo. Está publicado bajo licencia Apache 2.0 con 55 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Multimodal MLLM de video: LLM Phi-3-mini-4k-instruct + codificador de video InternVideo2 + decodificador de mascaras SAM2-L + modulo de propuesta de cajas DETR-like |
-| Parametros totales | No disponible (pesos completos ~10,3 GB en el repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el LLM base Phi-3-mini-4k-instruct soporta 4K tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el backbone Phi-3-mini-4k-instruct es multilingue, pero no se especifica para la tarea) |
+| Arquitectura | Multimodal vídeo-lenguaje: LLM Phi-3 (Phi3-mini-4k) + codificador de vídeo InternVideo2 + módulo de máscaras SAM2-L |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 10,3 GB con `custom_code`; probablemente safetensors/PyTorch, no confirmado) |
+| Formato de pesos | pesos PyTorch (requiere custom_code); tamaño del repo 10,3 GB |
 
 ## Arquitectura y entrenamiento
 
-SPARROW se apoya en VideoGLaMM, una arquitectura MLLM de video que conecta un codificador visual de video (InternVideo2) con un LLM (Phi-3-mini-4k-instruct) mediante un proyector, y utiliza SAM2-L para generar mascaras de segmentacion a nivel de pixel. Sobre esta base, SPARROW anade un modulo de propuesta de cajas entrenado previamente en deteccion (`sparrow-det-pretrain`) que actua como proponente de regiones, y se ajusta para tareas de grounding espacial y consistencia temporal referencial.
+SPARROW emplea una arquitectura de MLLM de vídeo con tres componentes: un codificador visual de vídeo InternVideo2, un backbone de lenguaje Phi-3 en su variante Phi3-mini-4k (configuración VideoGPT-plus) y un decodificador de máscaras SAM2-L. Sobre esta base, SPARROW incorpora un proponedor de cajas (box proposer) preentrenado para detección, disponible como checkpoint separado (RISys-Lab/sparrow-det-pretrain) y referenciado como `checkpoints_hf/ddetr_sam2`. El modelo produce máscaras a nivel de píxel guiadas por referencias textuales.
 
-El checkpoint `sparrow-finetune-davis17` es el ajuste fino especifico sobre Ref-DAVIS17, un benchmark de referring video object segmentation. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de preentrenamiento ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es la combinacion de un MLLM de video con un modulo de propuesta de cajas y un decodificador SAM2 para lograr grounding a nivel de pixel con consistencia temporal, superando el enfoque tipico de solo cajas o descripciones.
+Este checkpoint concreto ha sido ajustado (fine-tuned) sobre Ref-DAVIS17. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacada por el artículo es la mejora de la precisión espacial y la consistencia referencial temporal en MLLM de vídeo con grounding a nivel de píxel. El modelo depende de `custom_code`, por lo que la inferencia requiere el repositorio de código del proyecto.
 
 ## Capacidades
 
-- Video grounding a nivel de pixel: localiza y segmenta objetos referidos por lenguaje natural en video.
-- Referring video object segmentation (RVOS): genera mascaras por fotograma para el objeto referido.
-- Consistencia temporal referencial: mantiene la identidad del objeto a lo largo del tiempo.
-- Comprension de video multimodal: el backbone LLM permite razonamiento sobre el contenido visual.
-- Propuesta de cajas delimitadoras mediante el modulo DETR-like preentrenado en deteccion.
-- Generacion de mascaras de alta calidad gracias a SAM2-L.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision de imagenes estaticas, audio ni modo de razonamiento explicito (etiquetas think).
+- Segmentación de objetos referidos en vídeo (Ref-VOS) a nivel de píxel a partir de descripciones en lenguaje natural.
+- Video grounding y pixel grounding sobre secuencias de vídeo.
+- Generación de máscaras por fotograma mediante SAM2-L, con propuesta de cajas mediante el box proposer de detección.
+- Mantenimiento de consistencia referencial temporal del objeto referido a lo largo del vídeo (objetivo central del artículo).
+- Comprensión multimodal vídeo-lenguaje heredada del backbone VideoGLaMM (Phi-3 + InternVideo2).
+- Soporte de tool calling, agentes, thinking mode, audio o capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Edicion y postproduccion de video: dado un video y una descripcion textual del objeto a manipular, el modelo devuelve mascaras por fotograma que permiten aplicar rotoscopia o efectos selectivos sobre ese objeto con precision de pixel.
-- Robotica y manipulacion: en un entorno con camara, el modelo puede segmentar el objeto referido por una instruccion en lenguaje natural para guiar la pinza o el planificador de movimiento.
-- Vigilancia y analisis de escenas: localizar y seguir un objeto descrito por atributos ("la persona con chaqueta roja") a lo largo de una grabacion para conteo, alertas o auditoria.
-- Analisis deportivo: segmentar jugadores o balones referidos por descripcion para estadisticas automaticas y trazado de trayectorias.
-- Automatizacion de anotacion de datasets: generar mascaras de referencia para entrenar otros modelos de segmentacion o deteccion con menos etiquetado manual.
-- Accesibilidad y descripcion visual: resaltar objetos mencionados en una narracion para generar videos accesibles o resumenes visuales con resaltado.
-- Investigacion en RVOS: evaluacion y comparacion de metodos sobre Ref-DAVIS17 usando el checkpoint como linea base ajustada.
+- Edición y postproducción de vídeo: el modelo permite aislar y seguir objetos referidos mediante texto ("el ciclista de la izquierda") fotograma a fotograma, generando máscaras utilizables en herramientas de rotoscopia y composición.
+- Análisis de vídeo de vigilancia o tráfico: localizar y segmentar vehículos o peatones descritos por atributos en secuencias largas, aprovechando la consistencia temporal del modelo.
+- Anotación automática de datasets de vídeo: generar máscaras de referencia para entrenar otros modelos de segmentación, reduciendo el coste de etiquetado manual a nivel de píxel.
+- Robótica y análisis de escenas: seguimiento de objetos específicos descritos por el usuario en flujos de vídeo para tareas de manipulación o monitorización.
+- Investigación en visión por computador: referencia reproducible para evaluar Ref-VOS sobre Ref-DAVIS17 val con los scripts `eval/eval_referdavis_infer.py` y `eval/eval_referdavis_metrics.py`.
+- Sistemas de búsqueda y recuperación de vídeo: combinar descripciones textuales con máscaras de objeto para indexar y recuperar segmentos de vídeo por referencia de entidad concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de evaluacion del repositorio de GitHub del proyecto para consultar los resultados del articulo.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la sección de evaluación del repositorio de GitHub del proyecto para consultar los resultados del artículo; no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con pesos completos de ~10,3 GB, se requiere al menos ~12-16 GB de VRAM en precision FP16/BF16, mas memoria adicional para el codificador InternVideo2, SAM2-L y las activaciones de video.
-- GPU recomendadas: no disponible; por tamano, GPUs de 24 GB o mas (RTX 3090/4090, A10, L4) o GPUs de datacenter (A100, H100) para lotes mayores o videos largos.
-- Cabe en GPU consumer: probablemente en RTX 3090/4090 (24 GB) con precision reducida, aunque no confirmado por el autor.
-- Opciones de despliegue: el autor proporciona scripts de evaluacion en el repositorio de GitHub (`eval/eval_referdavis_infer.py`, `eval/eval_referdavis_metrics.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño del checkpoint: aproximadamente 10,3 GB, lo que orienta a una VRAM de inferencia en el rango de 12-16 GB en precisión completa (estimación orientativa; no confirmada por el autor).
+- Requiere, además del checkpoint principal, cargar VideoGLaMM, InternVideo2, SAM2-L, VideoGPT-plus Phi3-mini-4k y el checkpoint de detección, lo que incrementa la memoria total necesaria.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño y la naturaleza multimodal vídeo+SAM2, se espera que requiera GPUs de gama alta (por ejemplo A100/H100 o RTX 4090) para evaluación cómoda, aunque el autor no lo especifica.
+- Encaje en GPU de consumo: no confirmado; el diseño con múltiples checkpoints y SAM2-L sugiere que no es trivial en GPUs de gama baja.
+- Opciones de despliegue: los scripts de evaluación del repositorio (PyTorch con `custom_code`); no se mencionan vLLM, llama.cpp, Ollama ni TGI como soportados.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SPARROW (finetune-davis17) | No disponible (~10,3 GB pesos) | No disponible | RVOS / video grounding a nivel de pixel | Apache 2.0 | Hugging Face + GitHub |
-| VideoGLaMM | No disponible | No disponible | Video grounding y segmentacion | No disponible | Checkpoint publicado por sus autores |
-| LLaVA-Video / Video-LLaVA | No disponible | No disponible | Comprension de video (sin mascaras de pixel) | No disponible | Hugging Face |
-| SAM2 | No disponible | No aplica | Segmentacion de video (sin lenguaje) | No disponible | Meta AI |
+| Modelo | Enfoque | Backbone | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SPARROW (sparrow-finetune-davis17) | Ref-VOS / pixel grounding en vídeo | Phi-3 + InternVideo2 + SAM2-L | Apache 2.0 | Hugging Face (RISys-Lab) |
+| RISys-Lab/sparrow-finetune | Fine-tune general de SPARROW | Phi-3 + InternVideo2 + SAM2-L | Apache 2.0 | Hugging Face (RISys-Lab) |
+| RISys-Lab/sparrow-det-pretrain | Box proposer preentrenado para detección | no disponible | no disponible | Hugging Face (RISys-Lab) |
+| VideoGLaMM | MLLM de vídeo con grounding | Phi-3 + InternVideo2 + SAM2 | no disponible | Checkpoint de los autores de VideoGLaMM |
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada; la comparativa se limita a categoria y disponibilidad.
+Los tres modelos de RISys-Lab son componentes del mismo sistema SPARROW y no alternativas independientes. No se dispone de datos comparativos de rendimiento entre ellos ni con otros modelos de Ref-VOS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al depender de datasets de video y de un LLM base, puede heredar sesgos de genero, raza y contexto de esos datos.
-- Riesgo de alucinacion: el backbone LLM puede generar descripciones o referencias incorrectas; en grounding, puede segmentar objetos erroneos si la referencia es ambigua.
-- Limitaciones de contexto o idioma: el LLM base Phi-3-mini-4k-instruct tiene ventana de 4K tokens; no se documenta el soporte multilingue de la tarea de grounding.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las licencias de los componentes (VideoGLaMM, InternVideo2, SAM2-L, Phi-3-mini-4k-instruct, VideoGPT-plus) que pueden tener terminos propios.
-- Caveats para produccion: el modelo requiere descargar y configurar multiples checkpoints adicionales (VideoGLaMM, InternVideo2, SAM2-L, VideoGPT-plus Phi3-mini-4k, sparrow-det-pretrain) y usar `custom_code`; el pipeline es complejo y no se documenta despliegue optimizado (vLLM, TensorRT, etc.). El checkpoint esta ajustado especificamente a Ref-DAVIS17, por lo que su generalizacion a otros dominios no esta garantizada.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: inherente a los MLLM; no se cuantifica en la model card.
+- Limitaciones de contexto o idioma: los idiomas soportados no están indicados; el checkpoint está ajustado específicamente a Ref-DAVIS17, por lo que su generalización a otros dominios o datasets no está garantizada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo depende de checkpoints de terceros (VideoGLaMM, InternVideo2, SAM2-L, Phi-3, VideoGPT-plus) cuyas licencias deben verificarse por separado antes de su uso en producción.
+- Dependencia de `custom_code`: la inferencia no es directa con librerías estándar; requiere clonar el repositorio del proyecto y descargar varios checkpoints auxiliares con rutas específicas (`checkpoints_hf/ddetr_sam2`).
+- El checkpoint está orientado a evaluación sobre Ref-DAVIS17 val; no se documenta su comportamiento en otros conjuntos ni en producción general.
+- No se documentan requisitos de hardware, cuantizaciones soportadas ni latencias, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RISys-Lab/sparrow-finetune-davis17
-- Repositorio GitHub: https://github.com/RISys-Lab/SPARROW
-- Articulo (arXiv): https://arxiv.org/abs/2603.12382
-- Checkpoint general fine-tuned: https://huggingface.co/RISys-Lab/sparrow-finetune
-- Checkpoint det-pretrain: https://huggingface.co/RISys-Lab/sparrow-det-pretrain
+- Repositorio de código: https://github.com/RISys-Lab/SPARROW
+- Página del proyecto: https://risys-lab.github.io/SPARROW/
+- Artículo (arXiv): https://arxiv.org/abs/2603.12382
+- Modelo relacionado (fine-tune general): https://huggingface.co/RISys-Lab/sparrow-finetune
+- Modelo relacionado (box proposer): https://huggingface.co/RISys-Lab/sparrow-det-pretrain
+- Imagen del proyecto: https://raw.githubusercontent.com/RISys-Lab/SPARROW/main/assets/sparrow.png
+- Sección de evaluación del repositorio: https://github.com/RISys-Lab/SPARROW#-evaluation
+- Guía de inicio rápido del repositorio: https://github.com/RISys-Lab/SPARROW#-getting-started

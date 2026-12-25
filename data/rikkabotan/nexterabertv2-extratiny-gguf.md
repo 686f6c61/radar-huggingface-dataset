@@ -1,99 +1,107 @@
 # RikkaBotan/NexteraBERTv2-extratiny-gguf
 
 ## Resumen
+NexteraBERTv2-extratiny-gguf es la version cuantizada en formato GGUF del encoder RikkaBotan/NexteraBERTv2-extratiny, un modelo de tipo BERT preentrenado con cabeza de masked language modeling (MLM) y funcionamiento solo como encoder. Lo publica RikkaBotan, investigador independiente, y esta pensado para ejecucion en CPU sin PyTorch mediante el runtime C++ propietario NexteraBERTv2.cpp.
 
-NexteraBERTv2-extratiny-gguf es la version cuantizada en formato GGUF de NexteraBERTv2-extratiny, un encoder preentrenado con cabeza de masked language modeling (MLM) desarrollado por RikkaBotan, investigador independiente japones centrado en procesamiento de lenguaje natural. El modelo base contiene 19.607.762 parametros y esta orientado a tareas de relleno de mascaras (fill-mask) en ingles.
+El modelo tiene 19.607.762 parametros y se distribuye en seis ficheros GGUF autocontenidos (pesos, hiperparametros, tokenizador y cabeza MLM) que van de 78,2 MiB en F32 a 15,7 MiB en Q4_K_M. Aunque usa el contenedor GGUF y los tipos de cuantizacion de ggml, no es compatible con llama.cpp: no carga en `llama-server` ni `llama-embedding`, y requiere `nexterabertv2-cli` o su binding de Python.
 
-La relevancia de esta publicacion reside en que ofrece los pesos en el contenedor GGUF con los formatos de cuantizacion de ggml (los mismos que usa llama.cpp), cubriendo desde F32 sin cuantizar hasta Q4_K_M de 4 bits. Sin embargo, la arquitectura NexteraBERTv2 no es reconocida por llama.cpp, por lo que los ficheros no cargan en `llama-server` ni en `llama-embedding`: requieren el cargador propio `nexterabert_v2_gguf.py` del repositorio NexteraBERTv2.cpp, que desquantiza los pesos a PyTorch.
-
-Cada fichero GGUF es autocontenido e incluye pesos, hiperparametros, tokenizador y cabeza del modelo. El repositorio ocupa 0,2 GB y se distribuye bajo licencia MIT.
+Su relevancia es practica: demuestra un flujo de cuantizacion para encoders pequenos con kernel int8 en CPU, con una perdida de precision medida frente a fp32 (Q8_0 dentro de 0,4 puntos y Q4_K_M dentro de 1,3) y una aceleracion de 2,3x a 5,0x respecto a PyTorch fp32 en una sola secuencia. Es un modelo solo en ingles y de licencia MIT, orientado a tareas de fill-mask y embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo BERT con cabeza de masked language modeling (NexteraBERTv2) |
+| Arquitectura | Encoder transformer con cabeza MLM (arquitectura propia `nexterabert_v2`); detalles internos de capas y atencion no disponibles |
 | Parametros totales | 19.607.762 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F32, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (contenedor GGUF con cuantizacion ggml); modelo base en safetensors/PyTorch |
+| Formato de pesos | GGUF (contenedor ggml), un fichero autocontenido por cuantizacion |
+
+Detalle de los ficheros publicados:
+
+| Fichero | Tipo | Pesos | Tamano |
+|---|---|---|---|
+| `NexteraBERTv2-extratiny-F32.gguf` | F32 | sin cuantizar | 78,2 MiB |
+| `NexteraBERTv2-extratiny-F16.gguf` | F16 | media precision | 41,1 MiB |
+| `NexteraBERTv2-extratiny-Q8_0.gguf` | Q8_0 | 8 bits | 23,7 MiB |
+| `NexteraBERTv2-extratiny-Q6_K.gguf` | Q6_K | 6 bits | 19,7 MiB |
+| `NexteraBERTv2-extratiny-Q5_K_M.gguf` | Q5_K_M | 5 bits, proyecciones de salida a 6 bits | 17,6 MiB |
+| `NexteraBERTv2-extratiny-Q4_K_M.gguf` | Q4_K_M | 4 bits, proyecciones de salida a 6 bits | 15,7 MiB |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder de tipo BERT con cabeza de masked language modeling, derivado de NexteraBERTv2-extratiny y cuantizado con NexteraBERTv2.cpp. El autor no detalla en la model card el numero de capas, dimensiones ocultas, cabezas de atencion ni los datos de preentrenamiento (tokens, composicion del corpus o si hubo RLHF/DPO), por lo que esos datos se consideran no disponibles. El modelo solo trabaja en modo encoder y no genera texto autoregresivamente.
 
-NexteraBERTv2-extratiny es un encoder transformer bidireccional con cabeza MLM, en la linea de BERT. El modelo base se distribuye como pesos PyTorch y esta publicado por el mismo autor en `RikkaBotan/NexteraBERTv2-extratiny`. Los ficheros GGUF se generaron con la herramienta NexteraBERTv2.cpp y conservan la arquitectura original: solo se cuantizan las matrices bidimensionales de las capas lineales y la matriz de embeddings, mientras que las normas, los kernels de convolucion, los sesgos y el resto de tensores pequenos permanecen en float de 32 bits.
-
-La cuantizacion sigue la regla de llama.cpp para los tipos K: requieren filas con un numero de pesos multiplo de 256, y las filas que no cumplen esa condicion usan el tipo uniforme mas cercano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+La innovacion tecnica destacable es el pipeline de cuantizacion: solo se cuantizan los pesos bidimensionales de las capas lineales y la matriz de embeddings, mientras que las normalizaciones, kernels de convolucion, biases y tensores pequenos permanecen en float32. Los tipos K exigen filas multiples de 256 pesos y, en su defecto, se aplica la regla de llama.cpp de usar el tipo uniforme mas cercano. En ejecucion, el runtime C++ cuantiza tambien las activaciones de los tipos cuantizados a 8 bits, y todos los tipos cuantizados comparten kernel int8, por lo que su velocidad es identica y el tipo solo altera tamano en disco y precision. No se mencionan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-
-- Relleno de mascaras (fill-mask): predice el token enmascarado en una secuencia, que es la tarea declarada en el pipeline del modelo.
-- Representaciones contextuales bidireccionales: al ser un encoder, genera embeddings de secuencia utiles para clasificacion, extraccion de caracteristicas y similitud semantica.
-- Procesamiento en ingles exclusivamente, segun el campo `language` de la model card.
-- No soporta generacion autoregresiva de texto, tool calling, function calling, razonamiento multi-paso, agentes, vision ni audio: es un encoder MLM, no un modelo generativo de instrucciones.
-- Carga mediante el cargador propio de NexteraBERTv2.cpp; no es compatible con el ecosistema llama.cpp estandar.
+- Relleno de mascaras (fill-mask) con lista de candidatos principales por posicion `[MASK]`.
+- Extraccion de embeddings por texto con mean-pooling y normalizacion L2.
+- Codificacion de frases para similitud y recuperacion semantica.
+- Ejecucion en CPU con el runtime C++ `nexterabertv2-cli` o su binding de Python, sin PyTorch.
+- Inferencia con kernel int8 en los tipos cuantizados.
+- Aplicaciones de clasificacion derivadas de embeddings o de la cabeza MLM, segun el uso previsto por el desarrollador.
+- No soporta generacion autoregresiva, tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de vision, audio ni modo de razonamiento tipo think.
+- Multilingue: no, solo ingles.
 
 ## Casos de uso
-
-- Relleno de huecos en textos en ingles: dado un fragmento con un token `[MASK]`, el modelo devuelve la distribucion de vocabulario en esa posicion; adecuado para prototipos de autocompletado o correccion de texto.
-- Clasificacion de texto por fine-tuning: las representaciones del encoder sirven como base para tareas de analisis de sentimiento, deteccion de spam o clasificacion de temas en ingles, con un coste de entrenamiento bajo dado el tamano de 19,6 M de parametros.
-- Extraccion de caracteristicas para busqueda semantica: los embeddings de secuencia pueden alimentar indices vectoriales para recuperacion de documentos en ingles en entornos con recursos muy limitados.
-- Evaluacion de tecnicas de cuantizacion: el repositorio publica metricas de fidelidad frente al modelo fp32 (top-1 MLM, acuerdo y coseno), lo que lo convierte en un banco de pruebas reproducible para estudiar el impacto de Q4_K_M, Q5_K_M, Q6_K y Q8_0 en encoders pequenos.
-- Despliegue en dispositivos con memoria restringida: el fichero Q4_K_M ocupa 15,7 MiB, lo que permite ejecutar inferencia en CPU o en microcontroladores y entornos embebidos con presupuestos de memoria minimos.
-- Investigacion sobre arquitecturas BERT alternativas: el par de repositorios (modelo base y GGUF) permite comparar el comportamiento de una implementacion propia de encoder frente a BERT estandar en tareas MLM.
+- Relleno de huecos en textos tecnicos en ingles: dado un fragmento como "The capital of France is [MASK].", el modelo devuelve los candidatos mas probables por posicion de mascara; es adecuado por su cabeza MLM nativa y su coste de ejecucion minimo en CPU.
+- Busqueda semantica y deduplicacion en corpus pequenos: `encode()` devuelve embeddings mean-pooled y normalizados en L2, utiles para indexar documentos y detectar duplicados sin GPU ni PyTorch.
+- Clasificacion de texto mediante embeddings congelados: se usan los embeddings como caracteristicas de entrada para un clasificador ligero (regresion logistica o SVM) en tareas de etiquetado en ingles.
+- Inferencia en entornos restringidos sin Python ni PyTorch: los ficheros GGUF de 15,7 a 23,7 MiB, junto a `nexterabertv2-cli`, encajan en contenedores pequenos, sistemas embebidos o CI de CPU donde PyTorch no es viable.
+- Prototipado de NLP en investigacion: el formato permite comparar cuantizaciones con control de precision, ya que la model card publica la concordancia frente a fp32 por tipo (de 99,93 en F16 a 82,41 en Q4_K_M).
+- Simulacion de eevaluacion rapida de modelos de codificacion: la latencia de Q4_K_M en el runtime C++ es 2,3x a 5,0x menor que PyTorch fp32 en una secuencia y 2,0x a 3,5x en lotes de 8, lo que permite procesar grandes lotes de texto en servidores sin GPU.
+- Control de calidad textual: comprobacion de frases con mascara generadas automaticamente para detectar incoherencias en plantillas de generacion de texto en ingles.
 
 ## Benchmarks y rendimiento
+La model card publica resultados de precision de cuantizacion sobre 1370 ejemplos de validacion (posiciones enmascaradas de un encoder), comparando cada fichero des de cuantizado ejecutado en el mismo modelo PyTorch:
 
-La model card publica resultados de fidelidad de la cuantizacion frente al modelo fp32, evaluados sobre 1370 ejemplos de validacion (posiciones enmascaradas). Las puntuaciones distintas del coseno estan multiplicadas por 100.
+| Modelo / fichero | Tipo | MLM top-1 | Concordancia con fp32 | Coseno con fp32 |
+|---|---|---:|---:|---:|
+| PyTorch fp32 | referencia | 37,30 | - | - |
+| NexteraBERTv2-extratiny | F32 | 37,30 | 99,85 | 1,0000 |
+| NexteraBERTv2-extratiny | F16 | 37,37 | 99,93 | 1,0000 |
+| NexteraBERTv2-extratiny | Q8_0 | 37,15 | 98,25 | 0,9998 |
+| NexteraBERTv2-extratiny | Q6_K | 37,30 | 92,85 | 0,9980 |
+| NexteraBERTv2-extratiny | Q5_K_M | 37,30 | 90,73 | 0,9966 |
+| NexteraBERTv2-extratiny | Q4_K_M | 35,84 | 82,41 | 0,9911 |
 
-| Tipo de fichero | MLM top-1 | Acuerdo con fp32 | Coseno con fp32 |
-|---|---:|---:|---:|
-| PyTorch fp32 | 37,30 | - | - |
-| F32 | 37,30 | 99,85 | 1,0000 |
-| F16 | 37,37 | 99,93 | 1,0000 |
-| Q8_0 | 37,15 | 98,25 | 0,9998 |
-| Q6_K | 37,30 | 92,85 | 0,9980 |
-| Q5_K_M | 37,30 | 90,73 | 0,9966 |
-| Q4_K_M | 35,84 | 82,41 | 0,9911 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, GLUE, SQuAD u otros) en la informacion disponible.
+No se han publicados resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, GLUE, SQuAD) en la informacion disponible. Tampoco hay comparativa con modelos de la misma categoria. En velocidad, la model card indica que Q4_K_M en el runtime C++ es 2,3x a 5,0x mas rapido que PyTorch fp32 en una secuencia (Core Ultra 7 265K, 18 hilos) y 2,0x a 3,5x en lotes de 8; todos los tipos cuantizados corren a la misma velocidad porque comparten kernel int8.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; el fichero mas grande (F32) ocupa 78,2 MiB en disco y el mas pequeno (Q4_K_M) 15,7 MiB.
-- GPU recomendadas: cualquier GPU consumer o incluso CPU es suficiente; no se requiere A100, H100 ni RTX 4090. El modelo cabe en cualquier GPU con mas de 1 GB de memoria.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta, incluidos portatiles y sistemas integrados.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI. La unica via documentada es el cargador `python/nexterabert_v2_gguf.py` del repositorio NexteraBERTv2.cpp, que desquantiza los pesos a PyTorch.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM: no aplica mientras se use el runtime C++ en CPU; al cargar des de cuantizado en PyTorch, el uso de memoria ronda los 78,2 MiB de F32 mas el overhead de PyTorch.
+- GPU recomendadas: no se publican requisitos ni soporte de GPU; el runtime C++ descrito se ejecuta en CPU con int8.
+- Consumer GPU: no es necesario este modelo para caber en GPU; el fichero Q4_K_M (15,7 MiB) y el F32 (78,2 MiB) caben en cualquier memoria de sistema o GPU consumer.
+- Opciones de despliegue: runtime C++ propio `nexterabertv2-cli` y binding de Python `nexterabertv2_cpp`; tambien `python/nexterabert_v2_gguf.py` para cargar des de cuantizado en PyTorch. No es compatible con vLLM, llama.cpp, `llama-server`, `llama-embedding`, Ollama ni TGI.
+- Latencia y throughput: con Q4_K_M en C++ se reporta 2,3x a 5,0x menos latencia que PyTorch fp32 con una secuencia y 2,0x a 3,5x con lote de 8, medido en Core Ultra 7 265K con 18 hilos. No se publican valores absolutos de latencia ni throughput (tokens/s).
 
 ## Comparativa con modelos similares
+No se dispone en la informacion proporcionada de modelos comparables con los que contrastar este encoder (mismo tamano o misma tarea). Por tanto, la comparativa se marca como no disponible.
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NexteraBERTv2-extratiny-gguf | 19,6 M | no disponible | fill-mask (encoder MLM) | MIT | GGUF via cargador propio |
-| BERT-tiny (Google) | ~4,4 M | 512 | encoder MLM | Apache 2.0 | safetensors, compatible con transformers |
-| DistilBERT-base | ~66 M | 512 | encoder MLM/clasificacion | Apache 2.0 | safetensors, compatible con transformers |
-| ALBERT-base | ~12 M (11,8 M con weight sharing) | 512 | encoder MLM | Apache 2.0 | safetensors, compatible con transformers |
-
-La ventaja principal de NexteraBERTv2-extratiny-gguf frente a estos modelos es el formato GGUF autocontenido y la publicacion de metricas de fidelidad por cuantizacion; su principal desventaja es la falta de compatibilidad con el ecosistema llama.cpp y transformers, que obliga a usar un cargador especifico.
+| NexteraBERTv2-extratiny-gguf | 19.607.762 | no disponible | MLM top-1 37,30 en fp32 / 37,15 en Q8_0 / 35,84 en Q4_K_M | MIT | Hugging Face, GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Incompatibilidad con llama.cpp: aunque el contenedor es GGUF, la arquitectura NexteraBERTv2 no esta soportada por `llama-server` ni `llama-embedding`; intentar cargarlo con esas herramientas fallara.
-- Solo ingles: el campo `language` declara unicamente `en`; no hay soporte multilingue documentado.
-- Modelo muy pequeno (19,6 M de parametros): la precision en tareas MLM es limitada (top-1 de 37,30 en la validacion interna), insuficiente para aplicaciones de produccion que requieran alta exactitud.
-- No es un modelo generativo: no puede usarse para chat, generacion de codigo, razonamiento ni agentes.
-- Riesgo de alucinacion y sesgos: no hay informacion sobre el dataset de entrenamiento ni sobre evaluaciones de sesgo; al ser un encoder MLM, el riesgo se manifiesta como predicciones de mascara sesgadas o incorrectas.
-- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; no se indican restricciones adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- La fecha de creacion del repositorio (2026-12-18) es posterior a la fecha actual; conviene verificar la integridad y procedencia de los ficheros antes de usarlos.
+- Compatibilidad: no carga en `llama-server` ni `llama-embedding`; requiere el runtime C++ NexteraBERTv2.cpp. Usar GGUF no implica compatibilidad con llama.cpp.
+- Solo ingles: el campo `language` declara unicamente `en`; no hay evidencia de uso correcto en castellano.
+- Solo encoder: no genera texto libre ni ejecuta tareas de razonamiento o agentes; la funcionalidad se limita a fill-mask y embeddings.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible, lo que no implica ausencia de ellos en un modelo preentrenado con corpus no descrito.
+- Alucinacion: el riesgo en fill-mask se traduce en candidatos erroneos; la model card no aporta tasas de error por tipo de texto.
+- Precision: Q4_K_M reduce el MLM top-1 de 37,30 a 35,84 y la concordancia con fp32 al 82,41%; Q8_0 mantiene 37,15 con un 98,25% de concordancia.
+- Cuantizacion de activaciones: el runtime C++ cuantiza las activaciones de los tipos cuantizados a 8 bits, por lo que los resultados en produccion pueden diferir de la evaluacion solo de pesos.
+- Licencia MIT: no se indican restricciones comerciales adicionales; la model card remite a la del modelo base para el razonamiento de la licencia.
+- Estabilidad del runtime: el proyecto es un runtime C++ propio del autor y no se documentan pruebas de produccion ni mantenimiento a largo plazo mas alla de las fechas de publicacion y actualizacion del repositorio (18 y 24 de diciembre de 2026).
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-extratiny-gguf
+- Modelo en Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-extratiny-gguf
 - Modelo base: https://huggingface.co/RikkaBotan/NexteraBERTv2-extratiny
-- Repositorio NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
+- Repositorio runtime NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
+- Grafica de latencia del runtime: https://github.com/Rikka-Botan/NexteraBERTv2.cpp/raw/main/assets/speed.png
 - Perfil del autor en X (Twitter): https://twitter.com/peony__snow
-- Logo del autor: https://huggingface.co/RikkaBotan/NexteraBERT-Mezzoforte-220M-en/resolve/main/assets/RikkaBotan_Logo.png
+- Modelo relacionado citado en la model card: https://huggingface.co/RikkaBotan/NexteraBERT-Mezzoforte-220M-en

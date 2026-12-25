@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/story_reward_Llama3.1_8B_v1-GGUF",
+  "slug": "mradermacher-story_reward_llama3-1_8b_v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/story_reward_Llama3.1_8B_v1-GGUF",
+  "created_at": "2025-10-07T15:28:31.000Z",
+  "updated_at": "2026-12-25T05:32:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:HeAAAAA/story_reward_Llama3.1_8B_v1",
+    "base_model:quantized:HeAAAAA/story_reward_Llama3.1_8B_v1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820280704,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "HeAAAAA/story_reward_Llama3.1_8B_v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Pebble-25M-Chat-Tenstorrent-Tensix",
   "created_at": "2026-12-20T16:33:53.000Z",
-  "updated_at": "2026-12-20T16:34:06.000Z",
+  "updated_at": "2026-12-24T20:59:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Granite-speech-5.0-2b (conversión LiteRT-LM) es la adaptación para dispositivos de borde del modelo de voz de IBM granite-speech-5.0-2b, un modelo compacto de reconocimiento automático del habla (ASR) y traducción de voz multilingüe. Lo publica la comunidad litert-community dentro del ecosistema LiteRT-LM de Google AI Edge, y convierte el modelo original de IBM a un formato `.litertlm` ejecutable en móviles y hardware de borde mediante LiteRT-LM.
+`litert-community/granite-speech-5.0-2b` es la conversion a LiteRT-LM de [ibm-granite/granite-speech-5.0-2b](https://huggingface.co/ibm-granite/granite-speech-5.0-2b), el modelo compacto de voz-lenguaje de IBM para reconocimiento de voz multilingue y traduccion de voz en ingles, frances, aleman, espanol, portugues y japones, con traduccion adicional de ingles a italiano y mandarin. El repositorio lo mantiene la comunidad `litert-community` y esta orientado a ejecucion en dispositivo (on-device) en moviles y hardware de borde mediante LiteRT-LM, con ficheros `.litertlm` listos para ejecutarse sin servidor.
 
-El modelo integra un codificador de voz conformer de 16 capas, un query transformer de 2 capas con ventana y un modelo de lenguaje Granite de 40 capas derivado de un checkpoint intermedio de granite-4.0-1b-base, sumando unos 2,3 mil millones de parámetros. Acepta audio a 16 kHz y devuelve transcripciones o traducciones en inglés, francés, alemán, español, portugués y japonés (con traducción adicional de inglés a italiano y mandarín).
+El modelo tiene aproximadamente 2.300 millones de parametros: un codificador de voz conformer de 16 capas, un query transformer de 2 capas con ventana que convierte cada 0,3 s de salida del codificador en 3 embeddings (10 por segundo de audio) y un modelo de lenguaje Granite de 40 capas construido a partir de un checkpoint intermedio de granite-4.0-1b-base. Acepta audio de 16 kHz y devuelve la transcripcion o la traduccion. La relevancia actual esta en que demuestra que una pila ASR + LLM de ~2,3B puede ejecutarse en la GPU de un movil (en un Galaxy S26 transcribe un clip de 9,9 s en 2,47 s con el primer token a 1,21 s).
 
-Su relevancia actual reside en que demuestra que un sistema ASR de calidad puede ejecutarse íntegramente en un smartphone: en un Galaxy S26 transcribe un clip de 9,9 segundos en 2,47 s, con el primer texto a los 1,21 s, con el modelo de lenguaje y el codificador de audio en la GPU.
+La licencia es Apache 2.0. El repositorio ocupa 14,2 GB e incluye dos variantes de fichero con distinta ventana de contexto (2.048 y 4.096 tokens) y distintos modos de ejecucion del codificador de audio (GPU o CPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador conformer de 16 capas + query transformer de 2 capas + LLM Granite de 40 capas (base granite-4.0-1b-base) |
-| Parametros totales | ~2,3 mil millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (`_ekv2048.litertlm`) o 4.096 tokens (`granite-speech-5.0-2b.litertlm`) |
-| Tipos de cuantizacion | Pesos int8 (una escala por canal de salida) en el LLM; float16 en el codificador de audio |
-| Idiomas soportados | Inglés, francés, alemán, español, portugués y japonés (traducción también a italiano y mandarín) |
+| Arquitectura | Conformer de 16 capas (codificador de voz) + query transformer de 2 capas + LLM Granite de 40 capas (base: granite-4.0-1b-base) |
+| Parametros totales | Aproximadamente 2.300 millones (2,3B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (`_ekv2048`) o 4.096 tokens (`granite-speech-5.0-2b.litertlm`) en la cache KV |
+| Tipos de cuantizacion | Peso int8 (un scale por canal de salida) en el LLM y en la tabla de embeddings; audio encoder en float16 computado en float32 |
+| Idiomas soportados | Ingles, frances, aleman, espanol, portugues, japones; traduccion adicional ingles a italiano y mandarin |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`); el modelo base también se publica en GGUF y ONNX |
+| Formato de pesos | `.litertlm` (LiteRT-LM); IBM publica tambien GGUF y ONNX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de tres etapas: un front end log-mel alimenta un codificador conformer de 16 capas que procesa ventanas de audio de 24 s (en el archivo `_ekv2048`) o 36 s (en el archivo principal); un query transformer de 2 capas con ventana convierte cada 0,3 s de salida del codificador en 3 embeddings (10 por segundo de audio); y un modelo de lenguaje Granite de 40 capas, inicializado desde un checkpoint intermedio de granite-4.0-1b-base, genera el texto. La conversión la realizó litert-community con litert-torch 0.10.0 y litert-lm-builder 0.19.1 para LiteRT-LM 0.19.1.
+El modelo combina un frontend de log-mel a 16 kHz, un codificador conformer de 16 capas y un query transformer de 2 capas con ventana que reduce la tasa de tramas: transforma cada 0,3 s de salida del codificador en 3 embeddings, es decir, 10 embeddings por segundo de audio. Esos embeddings se proyectan al espacio del modelo de lenguaje, un Granite de 40 capas derivado de un checkpoint intermedio de granite-4.0-1b-base.
 
-Los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La optimización destacable de esta conversión es la reescritura del grafo de prefill/decode para GPU (tensores de rango 4 o menos, sin `GATHER_ND`, pesos float16 calculados en float32), que elevó la decodificación del LLM de 15,0 a 25,9 tokens/s tras un prefill de 1.024 tokens en un Galaxy S26.
+La conversion a LiteRT-LM usa litert-torch 0.10.0 y litert-lm-builder 0.19.1 sobre LiteRT-LM 0.19.1. El LLM y la tabla de embeddings se cuantizan a int8 (un scale por canal de salida). El audio encoder se reescribe con operaciones que acepta la GPU (tensores de rango 4 o menos, sin `GATHER_ND`) en weights float16 con computo en float32. Se incluyen firmas de prefill de 64, 256 y 1.024 tokens y el tokenizer original byte a byte (zlib-compressed en el contenedor). No se mencionan datos sobre corpus de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO en la informacion disponible.
+
+El 17 de noviembre de 2026 se reemplazo `granite-speech-5.0-2b.litertlm` por una version cuyo grafo de prefill y decode esta reescrito para la GPU, sin cambiar los pesos: en un Galaxy S26 la decodificacion del LLM pasa de 15,0 a 25,9 tokens/s tras un prefill de 1.024 tokens. Esa version nueva solo se ha probado con LiteRT-LM 0.19.0 a 0.19.2.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) multilingüe con puntuación y mayúsculas.
-- Traducción de voz: inglés a francés, alemán, español, portugués, japonés, italiano y mandarín.
-- Entrada de audio de 16 kHz con segmentos de hasta ~2 minutos (recomendación de la model card original).
-- Instrucciones en texto junto al audio para controlar la tarea (por ejemplo, "transcribe the speech with proper punctuation and capitalization").
-- Ejecución en dispositivo (on-device) mediante LiteRT-LM, con soporte de GPU y CPU.
-- Plantilla de chat que renderiza el prompt `USER: <|audio|>{instruction}\n ASSISTANT:` y token de parada `<|end_of_text|>` (100257).
-- Capacidades de tool calling, agentes o razonamiento multi-paso: no disponibles en la información proporcionada.
+- Reconocimiento automatico del habla (ASR) en ingles, frances, aleman, espanol, portugues y japones.
+- Traduccion de voz en los seis idiomas anteriores y traduccion adicional de ingles a italiano y mandarin.
+- Prompt-based: acepta una instruccion de texto para controlar la tarea (por ejemplo, "transcribe the speech with proper punctuation and capitalization").
+- Formato de mensaje: un item de audio seguido de la instruccion de texto, con la plantilla `USER: <|audio|>{instruction}\n ASSISTANT:` y token de parada `<|end_of_text|>` (100257), sin token de inicio.
+- Ejecucion en dispositivo con LiteRT-LM en CPU o GPU, con el codificador de audio y el LLM como grafos separados.
+- Segmentos de audio recomendados de hasta ~2 minutos por el propio fabricante.
+- Sin soporte documentado de tool calling, agentes, vision, audio bidireccional u otras modalidades en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en el móvil: el modelo procesa clips de hasta ~2 minutos con latencia de ~1,2 s al primer texto, lo que permite dictado y transcripción casi en tiempo real sin enviar audio a la nube.
-- Subtitulado y traducción en directo: al soportar traducción de inglés a siete idiomas, puede integrarse en apps de viaje o accesibilidad que muestren subtítulos traducidos en el dispositivo.
-- Atención al cliente por voz en kioscos o terminales: la inferencia local evita costes de API y problemas de privacidad al no transmitir grabaciones fuera del dispositivo.
-- Aplicaciones de accesibilidad para personas con discapacidad auditiva: transcripción local de conversaciones en español, francés o alemán en tiempo real sobre hardware de gama alta.
-- Procesamiento de audio en entornos sin conectividad: dispositivos industriales o de campo que necesitan transcribir informes de voz sin acceso a red.
-- Prototipado de asistentes de voz en Android: al usar LiteRT-LM, se integra directamente en el ecosistema de Google AI Edge para pruebas en dispositivos reales.
-- Análisis de llamadas o entrevistas en borde: con la ventana de 4.096 tokens del archivo principal se pueden transcribir segmentos de hasta ~5 minutos (234–307 s según la longitud de la respuesta).
+- **Dictado y notas de voz en moviles**: integrado via LiteRT-LM en una app Android, el modelo transcribe en el dispositivo sin subir audio a la nube; el primer token llega en ~1,2 s en un Galaxy S26 para un clip de 9,9 s, lo que permite percibir respuesta inmediata.
+- **Transcripcion de reuniones o entrevistas por bloques**: con segmentos de hasta ~116-152 s en la variante `_ekv2048` (contexto 2.048) o hasta ~234-307 s en la variante de 4.096, se pueden procesar llamadas y grabaciones divididas en tramos con un pipeline local.
+- **Subtitulado y accesibilidad sin conexion**: el modelo admite instrucciones de puntuacion y capitalizacion, lo que permite generar subtitulos legibles para apps de accesibilidad en entornos sin red.
+- **Traduccion de voz en atencion al publico**: para turnos cortos de conversacion en los seis idiomas soportados (mas italiano y mandarin desde ingles), el modelo puede traducir la intervencion del usuario en el propio dispositivo.
+- **Transcriptor en dispositivos de borde (kioscos, IoT, vehiculos)**: al empaquetarse en `.litertlm` y ocupar ~2,8 GB en disco, puede desplegarse en equipos sin GPU dedicada, ejecutando el encoder en CPU.
+- **Evaluacion de calidad de ASR en entornos multilingues**: investigadores pueden comparar en local el rendimiento del modelo en espanol, frances, aleman, portugues y japones sin depender de APIs externas, usando las variantes GGUF u ONNX de IBM para otros runtimes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, WER, BLEU, etc.) en la información disponible. Sí se publican mediciones de rendimiento en dispositivo:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, WER/BLEU estandar) en la informacion disponible. Los datos de rendimiento proporcionados son de latencia en un Galaxy S26:
 
-| Metrica | `_ekv2048.litertlm` (GPU) | `_ekv2048.litertlm` (CPU) | `granite-speech-5.0-2b.litertlm` (GPU) | `granite-speech-5.0-2b.litertlm` (CPU) |
+| Medida | `_ekv2048` (encoder en GPU) | `_ekv2048` (LLM en CPU) | `granite-speech-5.0-2b.litertlm` (LLM en GPU) | `granite-speech-5.0-2b.litertlm` (LLM en CPU) |
 |---|---|---|---|---|
-| Primer texto (clip 9,9 s, Galaxy S26) | 1,21 s | 1,44 s | 3,83 s | 5,16 s |
-| Transcripción completa (clip 9,9 s) | 2,47 s | 3,08 s | 5,87 s | 7,65 s |
-| Decodificación del LLM (prefill 1.024 tokens) | 25,9 tokens/s | no disponible | 15,0 tokens/s (archivo anterior) | no disponible |
+| Audio maximo por mensaje | 116-152 s | 116-152 s | 234-307 s | 234-307 s |
+| Primer texto (clip 9,9 s) | 1,21 s | 1,44 s | 3,83 s | 5,16 s |
+| Transcripcion completa (clip 9,9 s) | 2,47 s | 3,08 s | 5,87 s | 7,65 s |
 
-Las mediciones de `_ekv2048.litertlm` son del 2026-11-18; las de `granite-speech-5.0-2b.litertlm` del 2026-11-07, con un archivo anterior al reemplazo del 2026-11-17.
+Ademas, la version de `granite-speech-5.0-2b.litertlm` del 17 de noviembre de 2026 decodifica 25,9 tokens/s tras un prefill de 1.024 tokens en la GPU de un Galaxy S26, frente a 15,0 tokens/s de la version anterior. Los rangos de audio por mensaje corresponden al clip mas largo que cabe para respuestas de longitud maxima, percentil 95 y mediana sobre 220 clips de prueba.
 
 ## Requisitos de hardware
 
-- VRAM/tamaño en disco: el archivo `_ekv2048.litertlm` ocupa 2,82 GB y el archivo principal 2,85 GB; ambos incluyen codificador de audio, LLM int8 y tabla de embeddings.
-- GPU recomendadas: el caso de referencia es un Galaxy S26 (GPU móvil); no se especifican GPU de escritorio en la información disponible.
-- Cabe en GPU de consumo: sí, en términos de tamaño (2,8 GB), aunque el runtime LiteRT-LM está orientado a dispositivos de borde y Android, no a GPUs de escritorio.
-- Opciones de despliegue: LiteRT-LM 0.19.0 a 0.19.2 (el archivo reemplazado el 2026-11-17 solo se probó con esas versiones); el modelo base de IBM ofrece GGUF (llama.cpp/Ollama) y ONNX.
-- Latencia y throughput: ver tabla de benchmarks; en Galaxy S26, ~2,5 s para un clip de 9,9 s con `_ekv2048` en GPU.
+- **Tamano en disco**: 2,82 GB (`_ekv2048.litertlm`) y 2,85 GB (`granite-speech-5.0-2b.litertlm`); el repositorio completo ocupa 14,2 GB.
+- **VRAM estimada**: no disponible de forma explicita; el LLM usa pesos int8 (~1,63 GB en el grafo de prefill/decode mas ~205 MB de embeddings) y el encoder de audio ~0,94-0,96 GB en float16, por lo que la huella en GPU movil ronda los 2,8-3 GB.
+- **GPU recomendadas**: el autor reporta ejecucion en GPU de Galaxy S26 (SoC movil). No se publican datos para A100, H100 ni RTX 4090 en esta conversion.
+- **Consumer GPU**: cabe en moviles de gama alta con GPU Adequada (ejecucion demostrada en Galaxy S26); no se documenta soporte en GPUs de escritorio.
+- **Opciones de despliegue**: LiteRT-LM 0.19.0-0.19.2 (runtime usado en las pruebas); IBM publica tambien GGUF y ONNX en repositorios independientes para otros runtimes.
+- **Latencia y throughput**: primer token a 1,21 s y transcripcion completa de 9,9 s en 2,47 s con `_ekv2048` en GPU; 25,9 tokens/s de decodificacion tras prefill de 1.024 tokens en la version de `granite-speech-5.0-2b.litertlm` del 17 de noviembre de 2026.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| granite-speech-5.0-2b (LiteRT-LM) | ~2,3 B | 2.048 o 4.096 tokens | 6 idiomas ASR + 2 de traducción | Apache 2.0 | LiteRT-LM (borde) |
-| granite-speech-5.0-2b (original IBM) | ~2,3 B | no disponible | mismos | Apache 2.0 | PyTorch, GGUF, ONNX |
-| Whisper large-v3 (referencia de la categoría) | ~1,55 B | 30 s por ventana | ~99 idiomas | MIT | múltiples runtimes |
-| Whisper small | ~244 M | 30 s por ventana | ~99 idiomas | MIT | múltiples runtimes |
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de ASR o speech-language de tamano similar.
 
-Nota: los datos de Whisper se incluyen como referencia general de la categoría; no provienen de la información proporcionada en esta búsqueda y deben verificarse antes de usarse en una decisión técnica. La ventaja diferencial de esta conversión es la ejecución nativa en LiteRT-LM con latencias medidas en smartphone, algo que no ofrecen las alternativas de la tabla.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| granite-speech-5.0-2b (LiteRT-LM) | ~2,3B | 2.048 / 4.096 tokens KV | Apache 2.0 | Conversion on-device de IBM granite-speech-5.0-2b |
+| granite-speech-5.0-2b-GGUF (IBM) | ~2,3B | No disponible | Apache 2.0 | Mismos pesos en formato GGUF |
+| granite-speech-5.0-2b-ONNX (IBM) | ~2,3B | No disponible | Apache 2.0 | Mismos pesos en ONNX |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; como todo modelo de lenguaje acoplado a ASR, puede generar texto plausible no presente en el audio, especialmente con ruido o acentos no cubiertos.
-- Limitación de contexto: el archivo `_ekv2048` solo admite ~116–152 s de audio por mensaje (según la longitud de la respuesta); para más de ~2 minutos hay que usar el archivo de 4.096 tokens, con mayor latencia.
-- El archivo `granite-speech-5.0-2b.litertlm` reemplazado el 2026-11-17 solo se ha probado con LiteRT-LM 0.19.0–0.19.2; versiones anteriores no están verificadas.
-- El codificador de audio del archivo principal es solo CPU, lo que explica su mayor latencia frente a `_ekv2048`.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base de IBM.
-- El modelo está pensado para segmentos cortos (recomendación de ~2 minutos); el procesamiento de audio largo requiere troceado manual.
-- Solo se soportan seis idiomas de reconocimiento; el rendimiento en idiomas no listados no está garantizado.
+- **Duracion de audio**: IBM recomienda segmentos de hasta ~2 minutos; en la variante `_ekv2048` el limite real es de 116-152 s segun la longitud de la respuesta, y en la variante de 4.096 tokens de 234-307 s. Clips mas largos no caben en la cache KV.
+- **Una sola pieza de audio por mensaje**, seguida de la instruccion textual; no se documenta soporte para multiples audios en un mismo turno.
+- **Idiomas**: ASR solo en seis idiomas; traduccion solo en esos seis mas ingles a italiano y mandarin. No hay cobertura documentada de otros idiomas.
+- **Compatibilidad de runtime**: la version de `granite-speech-5.0-2b.litertlm` del 17 de noviembre de 2026 solo se ha probado con LiteRT-LM 0.19.0 a 0.19.2; versiones anteriores no fueron probadas con ese fichero. `_ekv2048.litertlm` no se reemplazo en esa fecha.
+- **Mediciones parciales**: las mediciones del card sobre `granite-speech-5.0-2b.litertlm` corresponden a ficheros anteriores con ese nombre, salvo las que se refieren explicitamente al fichero del 17 de noviembre de 2026.
+- **Sesgos y alucinacion**: no disponible en la informacion proporcionada; como modelo de ASR + LLM, existe riesgo de alucinacion en audio ruidoso o silencios, pero no se documenta.
+- **Licencia**: Apache 2.0 permite uso comercial; se debe conservar la atribucion correspondiente.
+- **Ambito**: conversión comunitaria de terceros (`litert-community`), no publicada por IBM; las garantias de soporte dependen de la comunidad y del proyecto LiteRT-LM.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/granite-speech-5.0-2b
-- Modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-2b
-- Versión GGUF: https://huggingface.co/ibm-granite/granite-speech-5.0-2b-GGUF
-- Versión ONNX: https://huggingface.co/ibm-granite/granite-speech-5.0-2b-ONNX
-- Checkpoint base del LLM: https://huggingface.co/ibm-granite/granite-4.0-1b-base
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Modelo base original: https://huggingface.co/ibm-granite/granite-speech-5.0-2b
+- GGUF oficial de IBM: https://huggingface.co/ibm-granite/granite-speech-5.0-2b-GGUF
+- ONNX oficial de IBM: https://huggingface.co/ibm-granite/granite-speech-5.0-2b-ONNX
+- LiteRT-LM (proyecto runtime): https://github.com/google-ai-edge/LiteRT-LM
+- granite-4.0-1b-base (modelo del LLM): https://huggingface.co/ibm-granite/granite-4.0-1b-base

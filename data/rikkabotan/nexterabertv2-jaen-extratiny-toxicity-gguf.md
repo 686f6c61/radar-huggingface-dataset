@@ -2,101 +2,108 @@
 
 ## Resumen
 
-NexteraBERTv2-JaEn-extratiny-toxicity-gguf es la version cuantizada en formato GGUF del modelo RikkaBotan/NexteraBERTv2-JaEn-extratiny-toxicity, un encoder de tipo BERT v2 afinado para clasificacion de secuencias (text-classification) en japones e ingles, orientado a la deteccion de toxicidad. Lo desarrolla RikkaBotan, un investigador independiente japones, y se publica bajo licencia MIT.
+NexteraBERTv2-JaEn-extratiny-toxicity-gguf es la version cuantizada en formato GGUF del modelo RikkaBotan/NexteraBERTv2-JaEn-extratiny-toxicity, un encoder afinado para clasificacion de secuencias (pipeline text-classification) orientado a la deteccion de toxicidad en japones e ingles. Lo desarrolla RikkaBotan, un investigador independiente japones, y se publica bajo licencia MIT.
 
-El modelo es de tamano "extratiny" (el repositorio completo ocupa 0,3 GB y el fichero F32 pesa 126 MiB, lo que situa el modelo en el orden de decenas de millones de parametros), lo que lo hace apto para inferencia en CPU y en GPU de consumo. Su relevancia practica reside en que ofrece una alternativa ligera y cuantizada para moderacion de contenido bilingue ja/en, con ficheros autocontenidos que incluyen pesos, hiperparametros, tokenizador y cabeza de clasificacion.
+El paquete ofrece seis variantes de cuantizacion (F32, F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) que ocupan entre 24,4 MiB y 126,0 MiB, cada una autocontenida: incluye pesos, hiperparametros, tokenizador y cabeza de clasificacion. La particularidad tecnica es que, aunque usa el contenedor GGUF y los formatos de cuantizacion de ggml, la arquitectura no es reconocida por llama.cpp, por lo que requiere el runtime C++ propio NexteraBERTv2.cpp (con binding de Python) y no carga en `llama-server` ni `llama-embedding`.
 
-Es importante senalar que estos ficheros GGUF no son compatibles con llama.cpp: usan el contenedor GGUF y los formatos de cuantizacion de ggml, pero la arquitectura NexteraBERTv2 solo se carga mediante el script `python/nexterabert_v2_gguf.py` del proyecto NexteraBERTv2.cpp, que descomprime los pesos al modelo PyTorch original.
+Es relevante ahora por su eficiencia: la inferencia se ejecuta en CPU sin PyTorch, con un kernel int8 que procesa todos los tipos cuantizados a la misma velocidad, y Q4_K_M resulta entre 2,3 y 5,0 veces mas rapido que el modelo fp32 en PyTorch para una secuencia (2,0 a 3,5 veces para un lote de 8) sobre un Core Ultra 7 265K con 18 hilos, manteniendo una concordancia del 100 % con fp32 y una similitud coseno de 0,9997.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo BERT (NexteraBERTv2), sequence-classification |
-| Parametros totales | No disponible (tamano "extratiny"; F32 = 126,0 MiB) |
+| Arquitectura | Encoder (familia NexteraBERTv2 v2, variante "extratiny") con cabeza de clasificacion de secuencias |
+| Parametros totales | No disponible (el nombre indica variante "extratiny"; no se publica el numero exacto) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F32, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Japones (ja), ingles (en) |
+| Tipos de cuantizacion | F32, F16, Q8_0 (8 bits), Q6_K (6 bits), Q5_K_M (5 bits con proyecciones de salida a 6 bits), Q4_K_M (4 bits con proyecciones de salida a 6 bits) |
+| Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (contenedor GGUF + cuantizacion ggml) |
+| Formato de pesos | GGUF (contenedor ggml), autocontenido con tokenizador y cabeza de clasificacion |
+
+Tabla de ficheros publicados:
+
+| Fichero | Tipo | Pesos | Tamano |
+|---|---|---:|---:|
+| NexteraBERTv2-JaEn-extratiny-toxicity-F32.gguf | F32 | sin cuantizar | 126,0 MiB |
+| NexteraBERTv2-JaEn-extratiny-toxicity-F16.gguf | F16 | media precision | 66,2 MiB |
+| NexteraBERTv2-JaEn-extratiny-toxicity-Q8_0.gguf | Q8_0 | 8 bits | 38,2 MiB |
+| NexteraBERTv2-JaEn-extratiny-toxicity-Q6_K.gguf | Q6_K | 6 bits | 31,4 MiB |
+| NexteraBERTv2-JaEn-extratiny-toxicity-Q5_K_M.gguf | Q5_K_M | 5 bits, salida a 6 | 27,8 MiB |
+| NexteraBERTv2-JaEn-extratiny-toxicity-Q4_K_M.gguf | Q4_K_M | 4 bits, salida a 6 | 24,4 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder de la familia NexteraBERTv2 con cabeza de clasificacion de secuencias, afinado sobre la variante extratiny para la tarea de toxicidad en japones e ingles. La model card no detalla el numero exacto de capas, dimensiones ocultas, cabezas de atencion ni el numero de tokens de entrenamiento; tampoco indica si se emplearon tecnicas de ajuste como RLHF o DPO, por lo que estos datos deben considerarse no disponibles.
+El modelo base es un encoder afinado para clasificacion de secuencias (cabeza de clasificacion incluida en los ficheros GGUF). Solo se cuantizan las matrices bidimensionales de las capas lineales y la matriz de embeddings; las normas, los nucleos de convolucion, los sesgos y el resto de tensores pequenos permanecen en flotantes de 32 bits. Las cuantizaciones de tipo K requieren filas cuyo numero de pesos sea multiplo de 256; las demas filas usan el tipo uniforme mas cercano, siguiendo la regla de llama.cpp.
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion: solo se cuantizan los pesos bidimensionales de las capas lineales y la matriz de embeddings, mientras que las normas, los kernels de convolucion, los sesgos y el resto de tensores pequenos permanecen en float de 32 bits. Los tipos K requieren filas con un numero de pesos multiplo de 256; las filas que no cumplen esa condicion usan el tipo uniforme mas cercano, siguiendo la regla de llama.cpp. La model card reporta una concordancia del 100,00 % con el modelo fp32 en 500 ejemplos de validacion para todas las variantes (F32, F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M), con cosenos de 1,0000 hasta Q6_K y de 0,9999 (Q5_K_M) y 0,9997 (Q4_K_M).
+No se ha publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset (mas alla de la tarea de toxicidad en ja/en), ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la innovacion arquitectonica especifica de la familia NexteraBERTv2 v2 respecto a otros encoders; si se documenta el criterio de validacion de la cuantizacion: cada fichero se desquantiza y se ejecuta en el mismo modelo PyTorch, de modo que la unica diferencia sea la cuantizacion de pesos, evaluado sobre 500 ejemplos de validacion con posiciones enmascaradas.
 
 ## Capacidades
 
-- Clasificacion de texto (text-classification) sobre pares de frases o frases individuales, con salida de logits por clase.
-- Deteccion de toxicidad en contenido en japones e ingles.
-- Soporte bilingue ja/en.
-- Encoder de representaciones contextuales utilizable para tareas de clasificacion derivadas.
-- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No esta disenado para agentes ni razonamiento multi-paso.
-- No incluye modo de pensamiento ni capacidades de audio.
+- Clasificacion de texto y secuencias en japones e ingles (pipeline text-classification).
+- Deteccion de toxicidad, segun indica el sufijo toxicity del nombre.
+- Clasificacion de pares de frases: la API de ejemplo acepta una o dos cadenas (`model.logits("first sentence", "second sentence (or omit)")`).
+- Inferencia en CPU sin PyTorch mediante el runtime C++ NexteraBERTv2.cpp (`nexterabertv2-cli` o su binding de Python), con kernel int8 para los tipos cuantizados.
+- Carga alternativa en PyTorch desquantizando el GGUF mediante `python/nexterabert_v2_gguf.py` (mas ligero en disco, no mas rapido).
+- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio: es un encoder de clasificacion.
 
 ## Casos de uso
 
-- Moderacion de comentarios en plataformas bilingues ja/en: el modelo clasifica cada mensaje y devuelve logits de toxicidad, lo que permite aplicar umbrales configurables en un pipeline de moderacion previo a la publicacion.
-- Filtrado de resenas de usuario en comercio electronico: al ser un encoder extratiny, puede ejecutarse en CPU por peticion y descartar resenas toxicas antes de almacenarlas o mostrarlas.
-- Clasificacion por lotes de corpus para investigacion: su bajo coste computacional permite procesar grandes volumenes de texto en japones e ingles para construir datasets etiquetados o analizar tendencias de toxicidad.
-- Pre-filtrado en sistemas de atencion al cliente: se integra como primera capa que descarta mensajes abusivos antes de pasarlos a un modelo generativo o a un agente humano.
-- Servicio de API ligero de moderacion: los ficheros Q4_K_M (24,4 MiB) y Q5_K_M (27,8 MiB) permiten desplegar el clasificador en contenedores pequenos o en entornos sin GPU.
-- Evaluacion comparativa de cuantizaciones: al ofrecer seis variantes con metricas de concordancia frente a fp32, sirve para medir el impacto real de la cuantizacion en una tarea de clasificacion concreta.
-- Deteccion de toxicidad en foros y chats de comunidades japonesas: el soporte nativo de japones evita depender de modelos multilingues genericos de mayor tamano.
+- Moderacion de comentarios en plataformas con usuarios japoneses: clasificar cada comentario con Q4_K_M (24,4 MiB) en CPU y filtrar toxicidad antes de publicar, con latencia de milisegundos y concordancia del 100 % con fp32.
+- Filtrado de resenas de producto en comercio electronico bilingue ja/en: procesar lotes de 8 textos en CPU con una reduccion de 2,0 a 3,5 veces frente a PyTorch fp32, suficiente para rellenar puntuaciones de toxicidad en un pipeline nocturno.
+- Precribado de datos de entrenamiento en NLP: usar la variante F32 (126,0 MiB) como referencia para depurar listas de corpus en japones e ingles eliminando muestras toxicas antes de entrenar modelos mayores.
+- Clasificacion en entornos con hardware muy limitado (edge, contenedores pequenos, servidores sin GPU): los ficheros de 24,4 a 38,2 MiB caben en memoria sin problemas y no requieren instalar PyTorch.
+- Deteccion de pares de oraciones en ja/en, por ejemplo para verificar la toxicidad de un par (consulta, respuesta) en sistemas de preguntas y respuestas: la API de logits admite dos cadenas.
+- Servicio de clasificacion por lotes en un servicio Python existente: el binding `nexterabertv2_cpp.NexteraBERTv2` se integra con `huggingface_hub.hf_hub_download` en unas pocas lineas, sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo se reportan metricas de fidelidad de la cuantizacion frente al modelo fp32 original:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento publicados son de fidelidad de la cuantizacion, sobre 500 ejemplos de validacion (puntuaciones multiplicadas por 100 salvo la similitud coseno):
 
-| Fichero | Tipo | Concordancia con fp32 (%) | Coseno con fp32 |
-|---|---|---:|---:|
-| F32 | F32 | 100,00 | 1,0000 |
-| F16 | F16 | 100,00 | 1,0000 |
-| Q8_0 | Q8_0 | 100,00 | 1,0000 |
-| Q6_K | Q6_K | 100,00 | 1,0000 |
-| Q5_K_M | Q5_K_M | 100,00 | 0,9999 |
-| Q4_K_M | Q4_K_M | 100,00 | 0,9997 |
+| Tipo de fichero | Concordancia con fp32 | Similitud coseno con fp32 |
+|---|---:|---:|
+| PyTorch fp32 | - | - |
+| F32 | 100,00 | 1,0000 |
+| F16 | 100,00 | 1,0000 |
+| Q8_0 | 100,00 | 1,0000 |
+| Q6_K | 100,00 | 1,0000 |
+| Q5_K_M | 100,00 | 0,9999 |
+| Q4_K_M | 100,00 | 0,9997 |
 
-Las metricas se calcularon descomprimiendo cada fichero y ejecutandolo en el mismo modelo PyTorch que los pesos originales, sobre 500 ejemplos de validacion (posiciones enmascaradas para un encoder). No se han publicado resultados de benchmarks en la informacion disponible.
+El runtime C++ cuantiza ademas las activaciones a 8 bits para los tipos cuantizados; segun la model card, Q8_0 se mantuvo dentro de 0,4 puntos respecto a fp32 y Q4_K_M dentro de 1,3. En velocidad sobre un Core Ultra 7 265K con 18 hilos (una secuencia), Q4_K_M en el runtime C++ es entre 2,3 y 5,0 veces mas rapido que el modelo PyTorch fp32 (2,0 a 3,5 veces con lote de 8). Todos los tipos cuantizados corren a la misma velocidad porque comparten el kernel int8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q4_K_M ocupa 24,4 MiB y el F32 126,0 MiB; el modelo cabe holgadamente en cualquier GPU de consumo y tambien en CPU.
-- GPU recomendadas: cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en CPU sin requisitos especiales.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en CPU.
-- Opciones de despliegue: no es compatible con `llama-server` ni `llama-embedding` de llama.cpp, porque llama.cpp no reconoce esta arquitectura. La carga se realiza mediante `python/nexterabert_v2_gguf.py` del proyecto NexteraBERTv2.cpp, que descomprime los pesos al modelo PyTorch.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible (el modelo se ejecuta en CPU; el tamano de los pesos va de 24,4 MiB a 126,0 MiB, margen comodo para RAM de cualquier equipo).
+- GPU recomendadas: no aplica ni se documentan; el runtime C++ ejecuta la inferencia en CPU y el kernel int8 es el camino optimizado.
+- ¿Cabe en consumer GPU? No disponible (no hay ruta GPU documentada para estos GGUF en llama.cpp).
+- Opciones de despliegue: runtime C++ NexteraBERTv2.cpp (`nexterabertv2-cli`) o su binding de Python; carga desquantizada en PyTorch con `python/nexterabert_v2_gguf.py`; no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia de una secuencia medida en Core Ultra 7 265K (18 hilos) sobre los encoders extratiny/small/base; Q4_K_M es 2,3 a 5,0 veces mas rapido que PyTorch fp32 (2,0 a 3,5 veces con lote de 8). No se publican cifras absolutas en milisegundos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en benchmarks publicos, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas genericas de moderacion de toxicidad.
+No disponible. En la informacion proporcionada no se incluyen modelos comparables del mismo tamano o de la misma tarea de toxicidad ja/en, ni datos cruzados con alternativas.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NexteraBERTv2-JaEn-extratiny-toxicity-gguf | No disponible (extratiny; F32 = 126 MiB) | No disponible | ja, en | MIT | GGUF |
-| NexteraBERTv2-JaEn-extratiny-toxicity (base) | No disponible | No disponible | ja, en | MIT | safetensors (PyTorch) |
-| Modelos de toxicidad tipo BERT multilingues | No disponible | No disponible | multi | variable | variable |
-
-No se identifican en la informacion proporcionada modelos comparables concretos con datos verificables; la comparativa con alternativas queda como no disponible.
+| NexteraBERTv2-JaEn-extratiny-toxicity-gguf | No disponible ("extratiny") | No disponible | Concordancia 100 % con fp32, coseno 0,9997 (Q4_K_M) | MIT | GGUF en Hugging Face, runtime C++ propio |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es compatible con llama.cpp: los ficheros GGUF no cargan en `llama-server` ni `llama-embedding`; es obligatorio usar el script de NexteraBERTv2.cpp.
-- Solo cubre japones e ingles; no hay soporte declarado para otros idiomas.
-- Es un clasificador de toxicidad, no un modelo generativo: no debe usarse para generacion de texto ni tareas fuera de la clasificacion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion de toxicidad, agravado por la ausencia de benchmarks publicados.
-- La model card no documenta sesgos conocidos ni composicion del dataset de entrenamiento, por lo que no se puede evaluar su comportamiento en dominios concretos.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento, no detallados.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y se creo el 18 de diciembre de 2026; se trata de una publicacion muy reciente y sin validacion externa.
-- El autor es un investigador independiente; no hay garantias de mantenimiento ni soporte.
+- No es compatible con llama.cpp: los ficheros no cargan en `llama-server` ni `llama-embedding`, pese a usar GGUF y la cuantizacion de ggml. Requiere el runtime de NexteraBERTv2.cpp o la carga desquantizada en PyTorch.
+- Ambito de idioma limitado a japones e ingles; no se declara soporte para castellano ni otros idiomas.
+- Es un modelo de clasificacion (encoder), no generativo: no sirve para tareas de generacion, agentes o tool calling.
+- Riesgo de alucinacion y sesgos: el paquete de cuantizacion no documenta sesgos especificos; cualquier problema de sesgo o de calidad de clasificacion hereda del modelo base RikkaBotan/NexteraBERTv2-JaEn-extratiny-toxicity, cuya card no se ha facilitado en la informacion disponible.
+- Para tareas de toxicidad, la decision debe revisarse con un umbral calibrÃ§ado: el autor lo remite a la card del modelo base, no incluida aqui.
+- Los tipos K exigen filas con numero de pesos multiplo de 256; las filas que no cumplen esa regla se cuantizan con el tipo uniforme mas cercano, con el posible efecto en precision que ello implique.
+- Licencia MIT: permisiva para uso comercial y modificacion, pero se recomienda verificar los terminos del modelo base antes de desplegar en produccion.
+- En produccion, tener en cuenta que el runtime C++ cuantiza activaciones a 8 bits: si la aplicacion exige maxima fidelidad, preferir Q8_0 (desviacion <= 0,4 puntos) o F32/F16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-toxicity-gguf
+- Repositorio GGUF: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-toxicity-gguf
 - Modelo base: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-toxicity
-- Repositorio NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
-- Twitter del autor: https://twitter.com/peony__snow
+- Runtime C++ NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
+- Grafica de latencia del runtime C++ frente a PyTorch: https://github.com/Rikka-Botan/NexteraBERTv2.cpp/raw/main/assets/speed.png
+- Perfil X (Twitter) del autor: https://twitter.com/peony__snow

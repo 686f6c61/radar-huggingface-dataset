@@ -1,102 +1,101 @@
 # infosave/Nemotron-Labs-Cascade-3-30B-A3B-cmf
 
 ## Resumen
+`infosave/Nemotron-Labs-Cascade-3-30B-A3B-cmf` es una distribucion cuantizada en formato CMF del modelo base de NVIDIA **Nemotron-Labs-Cascade-3-30B-A3B**, un modelo hibrido que combina **Mamba-2**, atencion y una **mezcla de expertos (MoE)** con 31,58 mil millones de parametros totales y unos 3 mil millones activos por token. El autor de esta version, el usuario `infosave`, empaqueta el modelo en archivos unicos CMF destinados a `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python.
 
-Nemotron-Labs-Cascade-3-30B-A3B-cmf es una cuantización en formato CMF del modelo NVIDIA Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario infosave. El modelo base es un híbrido de Mamba-2, atención y mezcla de expertos (MoE) con 31,58B parámetros totales y aproximadamente 3B activos por token, construido sobre Nemotron 3 Nano 30B-A3B Base. Esta variante redistribuye los pesos en ficheros CMF únicos para `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python, con soporte para GPU vía Vulkan, DX12 y Metal, y ejecución en CPU.
+El formato CMF permite ejecutar el modelo en hardware de consumo modesto (por ejemplo, una RTX 3060 de 12 GB con CUDA a 65-79 tokens/s en decodificacion, o un MacBook Air M4 de 24 GB a 31-32 tokens/s) gracias a una decodificacion agresiva de 4 bits (`q4tp`) y a la lectura en sitio de los expertos desde el archivo. La variante de 8 bits (`q8_2f`, 31,7 GB) mantiene mayor precision a costa de mas memoria y menor rendimiento (34-38 tokens/s en la misma RTX 3060).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de ~30B en hardware de consumo: en un MacBook Air M4 con 24 GB el fichero de 4 bits decodifica a 31–32 tok/s en GPU (23–25 en CPU), y en una NVIDIA L4 sobre Vulkan se miden 50,5 tok/s. El modelo razona antes de responder por defecto (plantilla ChatML con etiquetas think) y expone una API HTTP compatible con OpenAI, incluyendo la Responses API para agentes con function calling.
+Su relevancia actual radica en que demuestra que un MoE hibrido de mas de 30 mil millones de parametros puede desplegarse en una GPU consumer sin necesidad de infraestructura de datacenter, con una interfaz de servidor compatible con la API de OpenAI (Chat Completions y Responses) y soporte nativo de agentes y *tool calling*.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-2 + atención + mixture of experts (Nemotron-H) |
-| Parametros totales | 31,58B |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4tp (4 bits), q8_2f (8 bits) en formato CMF |
-| Idiomas soportados | en, zh, ru |
-| Licencia | openmdw-1.1 (etiquetada como "other" en HF) |
-| Formato de pesos | CMF (ficheros únicos para cortiq) |
-| Tamano del repositorio | 49,2 GB |
-| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
-| Libreria | cortiq |
+| Arquitectura | Hibrida Mamba-2 + atencion + mezcla de expertos (MoE), base Nemotron 3 Nano 30B-A3B |
+| Parametros totales | 31,58 mil millones (31,58B) |
+| Parametros activos | Aproximadamente 3 mil millones (3B) por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits (`q4tp`) y 8 bits (`q8_2f`) |
+| Idiomas soportados | Ingles (en), chino (zh), ruso (ru) |
+| Licencia | OpenMDW-1.1 (etiqueta `other`, `openmdw-1.1`) |
+| Formato de pesos | CMF (archivos unicos para el motor `cortiq`) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un hibrido de **Mamba-2**, mecanismos de atencion clasicos y una capa de **mezcla de expertos**, disenado por NVIDIA sobre la base Nemotron 3 Nano 30B-A3B. Combina secuencias de estado (Mamba-2) con atencion para capturar dependencias de largo alcance, mientras que la parte MoE reduce el coste computacional por token al activar solo unos 3B de los 31,58B parametros totales. El modelo razona internamente antes de responder por defecto (plantilla ChatML con etiquetas think), salvo que se solicite explicitamente `--no-think`.
 
-El modelo base combina capas Mamba-2 (atención lineal de estado espacial) con capas de atención clásica y una mezcla de expertos, siguiendo la familia Nemotron-H de NVIDIA. Con 31,58B parámetros totales y ~3B activos por token, el coste computacional por token se acerca al de un modelo denso de 3B, lo que explica el throughput observado en hardware modesto. La cuantización CMF de infosave reorganiza los pesos para que los expertos se lean en su sitio desde el fichero, sin copiarlos a memoria, lo que reduce la huella de VRAM/RAM y acelera la carga.
-
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo base se describe como un modelo que "razona antes de responder salvo que se le pida lo contrario", lo que sugiere un entrenamiento orientado a razonamiento con modo thinking activado por defecto mediante plantilla ChatML.
+Los datos de entrenamiento concretos (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La innovacion destacable de esta distribucion no reside en el entrenamiento sino en el formato y el motor: archivos CMF unicos, lectura en sitio de los expertos para minimizar el consumo de memoria, y un motor `cortiq` escrito en Rust con aceleracion via CUDA, Vulkan, DX12 y Metal. La variante `q4tp` aplica una cuantizacion de 4 bits orientada a rendimiento, mientras que `q8_2f` emplea una cuantizacion de 8 bits (archivo de 31,7 GB) con mayor fidelidad numerica.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en modo thinking (etiquetas think) activado por defecto; `--no-think` o `enable_thinking: false` fuerza respuesta directa.
-- Generación de código: los ejemplos de la model card incluyen funciones Python (merge_intervals, palíndromos).
-- Soporte de tool calling / function calling en la API de chat (`tools` con funciones) y en la Responses API (`type: function`).
-- Soporte de agentes multi-paso mediante `POST /v1/responses`, con `previous_response_id` y `conversation` para mantener el estado del diálogo.
-- Streaming de respuestas en chat completions y en la Responses API.
-- Separación del razonamiento (`reasoning_content`) respecto de la respuesta final.
-- Capacidades multilingües limitadas a inglés, chino y ruso según los metadatos.
-- Servidor HTTP compatible con OpenAI con interfaz web (`/`, `/test`, `/settings`) y endpoint `/health`.
-- Ejecución en GPU (Vulkan, DX12, Metal) y en CPU sin GPU.
+- Generacion de texto y razonamiento explicito mediante un modo de pensamiento activado por defecto (etiquetas think) y desactivable con `--no-think`.
+- Generacion de codigo; el ejemplo oficial propone escribir funciones Python (por ejemplo `merge_intervals`).
+- Tool calling / function calling a traves de la API de Responses de OpenAI en el servidor integrado (`/v1/responses`).
+- Soporte de agentes multi-paso: el servidor mantiene el estado de la conversacion por `response_id` y `conversation`, y ejecuta llamadas a funciones de forma iterativa.
+- Capacidades multilingues: ingles, chino y ruso declarados en la model card.
+- Stream de respuestas en formato OpenAI Chat Completions.
+- Servidor HTTP compatible con OpenAI (`cortiq serve`) con interfaz web en el mismo puerto.
 
 ## Casos de uso
-
-- Asistente de código en local: el modelo genera funciones Python y otros lenguajes con modo thinking opcional; al ejecutarse en un MacBook Air M4 a 31–32 tok/s permite un bucle de edición interactivo sin depender de la nube.
-- Agentes con function calling: la Responses API mantiene el estado entre llamadas (`previous_response_id`), de modo que un agente que consulta APIs externas (por ejemplo, clima) puede orquestarse con unas pocas líneas de Python usando el SDK de OpenAI apuntando a `http://127.0.0.1:8080/v1`.
-- Atención al cliente automatizada multi-turno: el servidor conserva el diálogo por `conversation` y separa el razonamiento de la respuesta, lo que facilita registrar solo la respuesta final hacia el usuario.
-- Despliegue en estaciones de trabajo sin GPU dedicada: la ejecución en CPU (23–25 tok/s en M4) permite servir el modelo en portátiles o servidores pequeños con 24 GB de RAM.
-- Prototipado de pipelines de razonamiento: el modo thinking por defecto y la exposición de `reasoning_content` permiten inspeccionar la cadena de razonamiento en tareas de matemáticas o lógica antes de integrar la respuesta.
-- Servicio HTTP interno compatible con OpenAI: cualquier cliente que use el SDK oficial (Python, Node, etc.) puede apuntar a `cortiq serve` y sustituir un endpoint en la nube por uno local sin cambiar el código.
-- Evaluación de cuantizaciones: el repositorio incluye variantes q4tp y q8_2f, útiles para comparar calidad y velocidad en el mismo hardware antes de fijar una configuración de producción.
+- **Asistente de codigo local**: un desarrollador puede instalar `cortiq-cli`, descargar el archivo `q4tp` (unos pocos GB) y ejecutar generacion de funciones Python, refactorizaciones y explicaciones en una RTX 3060 con 65-79 tokens/s, sin depender de la nube.
+- **Servidor OpenAI-compatible para equipos pequenos**: `cortiq serve` expone `/v1/chat/completions` y `/v1/responses`, de modo que aplicaciones existentes que usan el cliente `openai` en Python pueden apuntar a `http://127.0.0.1:8080/v1` sin cambios de codigo.
+- **Agentes con ejecucion de funciones locales**: la API Responses permite definir funciones como `get_weather` y que el modelo decida cuando llamarlas; el servidor conserva el hilo de ejecucion por id, lo que encaja en automatizaciones de escritorio, scripts de operaciones o asistentes internos.
+- **Procesamiento de lenguajes en ingles, chino y ruso**: util para pipelines de resumen, traduccion asistida o atencion al cliente multilingue en entornos donde se requiere ejecucion local por privacidad de datos.
+- **Inferencia en portatiles Apple Silicon**: gracias a la lectura en sitio de los expertos, un MacBook Air M4 de 24 GB ejecuta el archivo `q4tp` a 31-32 tokens/s en GPU y 23-25 en CPU; sirve para prototipado de aplicaciones LLM fuera de servidores.
+- **Despliegues edge con GPU NVIDIA L4**: el modelo rinde 50,5 tokens/s en una L4 de 24 GB con Vulkan, apropiado para pruebas de carga o entornos virtualizados con presupuesto de VRAM restringido.
+- **Evaluacion comparativa y experimentacion**: investigadores que quieran probar variantes cuantizadas del Nemotron Cascade (4 bits vs 8 bits) con una API homogenea y reproducible.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento proporcionados son de decodificación:
-
-| Escenario | Throughput |
-|---|---|
-| MacBook Air M4 24 GB, q4tp, GPU (Metal) | 31–32 tok/s |
-| MacBook Air M4 24 GB, q4tp, CPU | 23–25 tok/s |
-| NVIDIA L4, q4tp, Vulkan (primera medición) | 50,5 tok/s |
-| Carga inicial en M4 (construcción del frame GPU) | 5–15 s |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: el repositorio completo ocupa 49,2 GB (incluye q4tp y q8_2f); el fichero q4tp cabe en 24 GB de memoria unificada en Apple silicon, con los expertos leídos en su sitio desde el fichero.
-- GPU recomendadas: NVIDIA L4 (50,5 tok/s medidos sobre Vulkan); Apple M4 con 24 GB (31–32 tok/s en Metal). No hay datos para A100, H100 ni RTX 4090 en la información disponible.
-- Cabe en GPU de consumo: sí, al menos en Apple silicon M4 con 24 GB; no se confirma para RTX 4090.
-- Opciones de despliegue: `cortiq` (CLI y servidor `cortiq serve`), con binarios precompilados para macOS, Linux y Windows desde la versión 0.9.60; backend GPU vía Vulkan, DX12 o Metal, y CPU sin GPU. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el arranque requiere 5–15 s en M4 para construir el frame GPU.
+- **VRAM estimada**:
+  - `q4tp` (4 bits): el modelo cabe en una RTX 3060 de 12 GB; rendimiento reportado de 65-79 tokens/s en decodificacion y 390-470 tokens/s leyendo prompts largos en CUDA.
+  - `q8_2f` (8 bits): archivo de 31,7 GB; decodifica a 34-38 tokens/s en la misma RTX 3060 (lo que implica que parte del modelo se lee en sitio o se mueve entre memoria y disco/CPU).
+- **GPU recomendadas**:
+  - NVIDIA RTX 3060 12 GB: rendimiento oficial reportado en CUDA y Vulkan.
+  - NVIDIA L4 (24 GB) con Vulkan: 50,5 tokens/s en una primera comprobacion.
+  - Apple M4 (MacBook Air 24 GB, Metal): 31-32 tokens/s en GPU, 23-25 tokens/s en CPU.
+  - CUDA es aproximadamente el doble de rapido que Vulkan en tarjetas NVIDIA, segun la model card.
+- **Compatibilidad con GPU consumer**: si, el archivo `q4tp` esta disenado para tarjetas de 12 GB o mas como la RTX 3060; el archivo `q8_2f` (31,7 GB) no cabe completo en una GPU consumer de 12-24 GB y depende de la lectura en sitio o de un sistema con mas memoria.
+- **Opciones de despliegue**:
+  - `cortiq-cli` (instalable via `cargo install --locked cortiq-cli` o binarios precompilados para macOS, Linux y Windows desde la pagina de releases del repositorio `infosave2007/cmf`).
+  - Modo GPU por defecto via Vulkan, DX12 o Metal; modo CUDA con `cortiq-cli --features cuda` y variables `CMF_GPU=cuda`.
+  - Servidor OpenAI-compatible con `cortiq serve`, con soporte de `/v1/chat/completions` y `/v1/responses`.
+  - No se menciona soporte directo de vLLM, llama.cpp, Ollama o TGI; el formato CMF es especifico de `cortiq`.
+- **Latencia y throughput**:
+  - RTX 3060 12 GB (CUDA, 4 bits): 65-79 tokens/s de decodificacion; 390-470 tokens/s en lectura de prompt.
+  - RTX 3060 12 GB (Vulkan, 4 bits): 26-35 tokens/s.
+  - MacBook Air M4 24 GB (Metal, 4 bits): 31-32 tokens/s en GPU; 23-25 tokens/s en CPU.
+  - NVIDIA L4 24 GB (Vulkan, 4 bits): 50,5 tokens/s.
+  - Tiempo de arranque: 5-15 s de construccion del frame GPU en M4 mientras se carga el modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B-cmf (esta ficha) | 31,58B | ~3B | no disponible | openmdw-1.1 | CMF / cortiq (Rust) |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (base) | 31,58B | ~3B | no disponible | openmdw-1.1 | pesos originales NVIDIA |
-| Nemotron 3 Nano 30B-A3B Base | 30B (aprox.) | ~3B | no disponible | no disponible | BF16 |
+| `infosave/Nemotron-Labs-Cascade-3-30B-A3B-cmf` (este) | 31,58B totales / ~3B activos | No disponible | 65-79 tok/s en RTX 3060 CUDA con `q4tp` | OpenMDW-1.1 | Hugging Face + motor `cortiq` |
+| `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` (base) | 31,58B totales / ~3B activos | No disponible | No disponible en la informacion proporcionada | OpenMDW-1.1 | Hugging Face (formato original) |
+| `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16` | 30B totales / ~3B activos | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face |
 
-La comparativa se limita al propio modelo base y a su ancestro Nemotron 3 Nano 30B-A3B Base, ambos citados en la model card; no se dispone de datos de benchmarks ni de contexto para comparar con alternativas de otros fabricantes.
+No se dispone de datos de benchmarks ni de terceros modelos comparables en la informacion proporcionada; la comparativa se limita a las variantes del propio Nemotron mencionadas en la model card.
 
 ## Limitaciones y advertencias
-
-- Idiomas soportados limitados a inglés, chino y ruso; el castellano no figura entre los idiomas declarados.
-- La licencia openmdw-1.1 se etiqueta como "other" en Hugging Face; conviene revisar los términos del modelo base antes de uso comercial.
-- El modo thinking está activado por defecto: sin `--no-think` o `enable_thinking: false` hay que aumentar `--max-tokens`, lo que incrementa latencia y consumo.
-- La Responses API solo acepta funciones definidas por el usuario en `tools`, no las herramientas alojadas de OpenAI.
-- El runtime es específico (`cortiq`, Rust) y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita la integración con stacks existentes.
-- No hay datos publicados de benchmarks de calidad, sesgos ni tasas de alucinación en la información disponible.
-- La longitud de contexto no está especificada, por lo que no se puede garantizar el comportamiento en conversaciones largas.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es una publicación reciente y poco validada por la comunidad.
+- **Idiomas**: solo se declaran ingles, chino y ruso; el rendimiento en castellano u otros idiomas no esta garantizado por la model card.
+- **Longitud de contexto**: no se especifica en la documentacion disponible; no se puede asumir un valor concreto para prompts largos.
+- **Dependencia del motor**: el formato CMF solo es utilizable con `cortiq`; no hay rutas documentadas para vLLM, llama.cpp, Ollama u otros motores, lo que limita la portabilidad.
+- **Requisitos CUDA**: la aceleracion CUDA de `cortiq` requiere `libnvrtc` y `libcublas` de CUDA 12 o 13, ademas de compilar `cortiq-cli` con `--features cuda`; sin ello se usa Vulkan, aproximadamente la mitad de rapido.
+- **Modo de pensamiento por defecto**: si no se pasa `--no-think`, el modelo razona internamente antes de responder, lo que incrementa el consumo de tokens y la latencia; conviene ajustar `--max-tokens` en consecuencia.
+- **Cuantizacion**: `q4tp` degrada la precision frente al modelo en BF16; no se han publicado evaluaciones cuantitativas del impacto en calidad.
+- **Tool calling**: el servidor integrado acepta solo funciones definidas por el usuario en `tools`, no tools alojadas por OpenAI (la documentacion indica "tools takes functions only, not OpenAI's hosted to...").
+- **Licencia OpenMDW-1.1**: es una licencia "other" con terminos especificos; deben revisarse las condiciones de uso comercial y redistribucion antes de poner el modelo en produccion.
+- **Riesgo de alucinacion**: no se han publicado evaluaciones especificas; al tratarse de un modelo generativo de texto sin datos de benchmarks, el riesgo debe considerarse no cuantificado.
+- **Tamano del repositorio**: 49,2 GB en total, lo que implica un coste de almacenamiento considerable si se descargan ambas variantes (`q4tp` y `q8_2f`).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/infosave/Nemotron-Labs-Cascade-3-30B-A3B-cmf
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Nemotron 3 Nano 30B-A3B Base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-- Repositorio CMF: https://github.com/infosave2007/cmf
-- Documentación del servidor: https://github.com/infosave2007/cmf/blob/master/docs/SERVER.md
-- Releases de cortiq: https://github.com/infosave2007/cmf/releases/latest
-- crates.io (cortiq-core): https://crates.io/crates/cortiq-core
-- Perfil del autor: https://huggingface.co/infosave
+- Modelo en Hugging Face: https://huggingface.co/infosave/Nemotron-Labs-Cascade-3-30B-A3B-cmf
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Nemotron 3 Nano 30B-A3B Base (BF16): https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+- Repositorio de CMF / `cortiq`: https://github.com/infosave2007/cmf
+- Release de `cortiq` 0.9.60: https://github.com/infosave2007/cmf/releases/tag/v0.9.60
+- Pagina de releases (binarios precompilados): https://github.com/infosave2007/cmf/releases/latest
+- Crate `cortiq-core` en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave

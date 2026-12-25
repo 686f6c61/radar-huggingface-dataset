@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ViPocket-TTS v1 es un modelo de síntesis de voz (text-to-speech) bilingüe vietnamita-inglés de código abierto, desarrollado por el usuario de Hugging Face mahpaoh. Está construido sobre la arquitectura MB-iSTFT-VITS (multi-band iSTFT-VITS) y se distribuye exclusivamente en formato ONNX, con el objetivo declarado de ofrecer inferencia ligera y rápida en CPU para dispositivos móviles y de escritorio.
+ViPocket-TTS v1 es un modelo de síntesis de voz (text-to-speech) bilingüe vietnamita-inglés desarrollado por mahpaoh, diseñado para inferencia en dispositivo (móvil y CPU de escritorio) y construido sobre la arquitectura MB-iSTFT-VITS. Con aproximadamente 10,4 millones de parámetros y salida a 24 kHz, el modelo se distribuye únicamente en formato ONNX con operadores simplificados (sin operaciones complejas, STFT ni flujo de control), lo que permite ejecutarlo con ONNX Runtime en CPU ARM64 y x86 sin dependencias pesadas.
 
-Con aproximadamente 10,4 millones de parámetros y una frecuencia de muestreo de 24 kHz, el modelo está diseñado para escenarios de despliegue en el borde (on-device), con un factor de tiempo real (RTF) declarado de entre 0,020 y 0,033 en CPU de 4 hilos, lo que equivale a más de 30 veces el tiempo real. Su relevancia radica en cubrir el hueco de TTS vietnamita-inglés de tamaño reducido y licencia Apache 2.0, con variantes cuantizadas que caben en 12-40 MB.
+El modelo resuelve la necesidad de TTS de calidad en vietnamita e inglés con recursos muy limitados: el checkpoint FP16 pesa 20,22 MB y alcanza un RTF de 0,0335 en CPU de 4 hilos (más de 30 veces tiempo real). Además, cubre el cambio de código bilingüe (code-switching), un caso frecuente en el contexto vietnamita por la mezcla de términos técnicos en inglés.
 
-El modelo se entrenó sobre un conjunto de datos de 15.273 enunciados (15,33 horas) que incluye vietnamita puro, inglés puro y enunciados con cambio de código (code-switching) bilingüe. La versión actual es un refresco del checkpoint v1 original, afinado con 635 clips adicionales de enunciados cortos y pausas de puntuación.
+La relevancia actual radica en su tamaño reducido, su licencia CC BY-NC 4.0 y la publicación de un fonemizador G2P bilingüe en Rust y TypeScript con paridad verificada, lo que facilita integrar el modelo en aplicaciones móviles y de escritorio sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
@@ -14,95 +14,91 @@ El modelo se entrenó sobre un conjunto de datos de 15.273 enunciados (15,33 hor
 |---|---|
 | Arquitectura | MB-iSTFT-VITS (4-band PQMF + Conv1d iSTFT) |
 | Parametros totales | 10.403.432 (≈10,4 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16 (pesos FP16 con cómputo FP32), INT8 dinámico híbrido + FP16 |
-| Idiomas soportados | Vietnamita (vi), inglés (en), con soporte bilingüe code-switched |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17) |
-
-Detalles adicionales de las variantes ONNX:
-
-| Variante | Fichero | Tamano | RTF CPU 4 hilos |
-|---|---|---:|---:|
-| Weight-FP16 (recomendada) | `onnx/vipocket_tts_v1_fp16.onnx` | 20,22 MB | 0,0335 |
-| Hybrid INT8 + FP16 | `onnx/vipocket_tts_v1_int8_fp16.onnx` | 12,27 MB | 0,0374 |
-| FP32 | `onnx/vipocket_tts_v1_fp32.onnx` | 40,01 MB | 0,0364 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; vocabulario de 84 tokens IPA, add_blank = true) |
+| Tipos de cuantizacion | ONNX Weight-FP16 (FP32 compute), Hybrid INT8 + FP16, FP32 |
+| Idiomas soportados | vietnamita (vi) e inglés (en), incluye conmutacion de codigo bilingue |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | ONNX (opset 17, sin STFT/DFT/Loop/If/Complex) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea MB-iSTFT-VITS, una variante de VITS que sustituye la generación de forma de onda mediante iSTFT completa por un banco de filtros PQMF de 4 bandas combinado con una iSTFT implementada con convoluciones 1D. Esta decisión de diseño elimina operadores complejos, STFT/DFT, bucles y condicionales del grafo ONNX (opset 17), lo que permite inferencia portable en CPU sin dependencias de operadores especializados. El vocabulario de fonemas es `vipocket-v1`, con 84 tokens IPA y `add_blank = true`.
+El modelo emplea MB-iSTFT-VITS, una variante de VITS que sustituye el generador de waveform convencional por una estructura multi-banda basada en PQMF de 4 bandas y una iSTFT implementada con convoluciones 1D. La exportación a ONNX elimina operaciones complejas, STFT, `Loop` e `If`, manteniendo compatibilidad con ONNX Runtime en CPU. El vocabulario fonético `vipocket-v1` contiene 84 tokens IPA con inserción de blank (`add_blank = true`). Los parámetros de inferencia recomendados son `noise_scale = 0,667`, `length_scale = 1,0` y `noise_scale_w = 0,45`.
 
-El entrenamiento se realizó desde cero hasta el paso 150.000 (305 épocas) con `batch_size = 32`, precisión mixta FP16 + TF32, decaimiento `ExponentialLR` de 0,999875 y muestreo estratificado por cubos con proporción 55 % vietnamita, 30 % inglés y 15 % bilingüe sobre 14.241 enunciados de entrenamiento. Posteriormente se afinó durante 20.000 pasos adicionales (hasta el paso 170.000, 343 épocas) con tasa de aprendizaje 1e-4 para generador y discriminador, añadiendo 635 clips de enunciados cortos (1-3 palabras en vietnamita, preguntas/exclamaciones, pausas de puntuación, inglés corto y bilingüe corto) con preservación de onset (110 ms de cabeza, 180 ms de cola, puerta de -48 dB). El checkpoint final reporta `val_mel_l1 = 0.3942` y `val_short_mel_l1 = 0.3651`, frente al mejor valor de la ejecución base de 0.3934 en el paso 160.000.
-
-El conjunto de datos total comprende 15.273 enunciados (15,33 horas de audio mono a 24 kHz, normalizado a -23 LUFS): 8.759 enunciados de vietnamita puro (8,85 h), 4.579 de inglés puro (4,68 h) y 1.538 bilingües con cambio de código (1,45 h). La validación consta de 250 enunciados, el holdout de enunciados cortos de 47 y el conjunto de test de 100.
+El entrenamiento se realizó sobre 15.273 enunciados (15,33 horas de audio mono a 24 kHz, normalizado a -23 LUFS): 14.876 en entrenamiento (8.759 en vietnamita puro, 4.579 en inglés puro y 1.538 bilingües con cambio de código), 250 de validación, 47 de validación de enunciados cortos y 100 de test. La base v1 se entrenó desde cero hasta el paso 150.000 (305 épocas) con batch de 32, precisión mixta FP16 + TF32, decaimiento `ExponentialLR 0,999875` y muestreo estratificado por buckets (55 % VI / 30 % EN / 15 % bilingüe). Un refresco posterior entre los pasos 150.000 y 170.000 (343 épocas, lr = 1e-4) incorporó 635 clips cortos con pausas de puntuación y utterances de 1 a 3 palabras, alcanzando `val_mel_l1 = 0,3942` y `val_short_mel_l1 = 0,3651` (el mejor `val_mel_l1` del run, 0,3934, se obtuvo en el paso 160.000). No se documenta entrenamiento con RLHF ni DPO.
 
 ## Capacidades
 
-- Síntesis de voz en vietnamita e inglés a 24 kHz, con salida en PCM16 o Float32.
-- Soporte de texto bilingüe con cambio de código dentro de una misma frase.
-- Fonemización G2P bilingüe mediante el paquete `vipocket-phonemizer`, disponible como crate de Rust y como CLI en TypeScript para Node 22+, con paridad verificada en 66 casos de prueba.
-- Control de prosodia mediante los parámetros `scales`: `noise_scale = 0.667`, `length_scale = 1.0`, `noise_scale_w = 0.45` (valores recomendados).
-- Inferencia en CPU sin GPU, con grafos ONNX sin operadores complejos ni flujo de control.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: es un modelo puramente TTS.
-- No soporta visión, audio de entrada ni modo de razonamiento.
+- Sintesis de voz neuronal a 24 kHz en vietnamita e ingles con salida PCM16 o Float32.
+- Conmutacion de codigo bilingue dentro de una misma frase (terminos tecnicos en ingles mezclados con vietnamita).
+- Control de prosodia y duracion mediante los parametros `noise_scale`, `length_scale` y `noise_scale_w`.
+- Gestion de enunciados cortos y pausas de puntuacion, mejorada en el refresco v1.
+- Fonemizacion integrada mediante el G2P bilingue `vipocket-phonemizer` (Rust y TypeScript) y el diccionario `sea_g2p.bin` (Apache-2.0).
+- Inferencia en CPU sin GPU ni operadores complejos, mediante ONNX Runtime.
+- No soporta tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz en aplicaciones móviles vietnamitas: el modelo cabe en 12-20 MB en formato cuantizado y se ejecuta en CPU ARM64, lo que permite integrar lectura de notificaciones, navegación o respuestas de un chatbot sin depender de servicios en la nube.
-- Lectura de contenidos en inglés para usuarios vietnamitas: la capacidad bilingüe con cambio de código permite narrar interfaces o documentación que mezclan términos técnicos en inglés dentro de frases en vietnamita.
-- Sistemas de megafonía o anuncios en comercios y transporte: el RTF inferior a 0,04 en CPU de 4 hilos permite generar avisos pregrabados o dinámicos en tiempo real en hardware de bajo coste.
-- Integración en pipelines de accesibilidad: lectura de pantalla para personas con discapacidad visual en aplicaciones de escritorio, usando el runtime de ONNX en Windows, Linux o macOS sin requisitos de GPU.
-- Generación de audiolibros o pódcast de bajo coste: el modelo procesa texto por fragmentos mediante `phonemize_chunks`, adecuado para narrar documentos largos por lotes en servidores sin acelerador.
-- Prototipado de interfaces conversacionales: al ser Apache-2.0 y ejecutarse en local, sirve para validar flujos de voz en desarrollo antes de migrar a un modelo comercial de mayor calidad.
-- Educación de idiomas: la pronunciación controlada por fonemas IPA y el ajuste de `length_scale` permiten generar ejemplos de pronunciación a distintas velocidades para ejercicios de escucha.
+- Sintesis en moviles Android/iOS: el modelo FP16 (20,22 MB) puede empaquetarse en una app y ejecutarse con ONNX Runtime en CPU ARM64, siendo adecuado para lectores de noticias, accesibilidad y asistencia por voz sin conexion.
+- Asistentes de voz offline en vietnamita: con RTF de 0,0335 en CPU de 4 hilos, la generacion de una frase se completa en una fraccion del tiempo real, permitiendo interfaces conversacionales en dispositivos sin GPU.
+- Lectura de documentacion tecnica bilingue: el soporte de code-switching permite pronunciar terminos tecnicos en ingles dentro de frases en vietnamita, util para tutoriales y guias de desarrollo.
+- Sistemas de navegacion y anuncios en vehiculos: la latencia baja y el consumo reducido de memoria permiten generar avisos de trafico o navegacion en tiempo real en hardware embebido.
+- Audiolibros y contenido educativo en vietnamita: el modelo produce audios a 24 kHz con calidad de sintesis neuronal, adecuado para narrar articulos, lecciones o libros mediante procesado por lotes.
+- Accesibilidad y lectura de pantalla: integracion en herramientas de lectura de texto que requieren sintesis local y sin coste de API, aunque condicionada a la licencia no comercial.
+- Doblaje de prototipos y pruebas de UX: generacion rapida de locuciones de prueba en aplicaciones antes de contratar voces humanas, con costes computacionales minimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MOS, MCD, WER de ASR) en la información disponible. Los únicos datos cuantitativos proporcionados por el autor son métricas de entrenamiento y de eficiencia:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| `val_mel_l1` (checkpoint final, paso 170k) | 0,3942 |
-| `val_short_mel_l1` (checkpoint final) | 0,3651 |
-| Mejor `val_mel_l1` de la ejecución base (paso 160k) | 0,3934 |
-| `val_mel_l1` del release inicial (paso 150k) | 0,3995 |
-| RTF en CPU de 4 hilos (FP16) | 0,0335 (≈30× tiempo real) |
-| RTF en CPU de 4 hilos (INT8+FP16) | 0,0374 |
-| RTF en CPU de 4 hilos (FP32) | 0,0364 |
+| val_mel_l1 (step 170.000) | 0,3942 |
+| val_short_mel_l1 (step 170.000) | 0,3651 |
+| best_val_mel_l1 (step 160.000) | 0,3934 |
+
+Y rendimiento de inferencia en CPU de 4 hilos:
+
+| Variante ONNX | Tamano | RTF (4 hilos CPU) |
+|---|---:|---:|
+| Weight-FP16 (recomendada) | 20,22 MB | 0,0335 |
+| Hybrid INT8 + FP16 | 12,27 MB | 0,0374 |
+| FP32 | 40,01 MB | 0,0364 |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el caso principal, ya que el modelo está pensado para inferencia en CPU. En caso de ejecutarse con proveedor CUDA de ONNX Runtime, el consumo de memoria es inferior a 1 GB (pesos de 12-40 MB más buffers de activación).
-- GPU recomendadas: no se especifican; cualquier GPU con soporte de ONNX Runtime CUDA sirve, aunque el diseño no la requiere.
-- Cabe en cualquier GPU de consumo e incluso en microcontroladores o móviles con 20-40 MB de almacenamiento libre.
-- Opciones de despliegue: ONNX Runtime (CPU, ARM64, x86), con ejemplos en Python; el fonemizador se distribuye como crate de Rust y CLI de TypeScript para Node 22+.
-- Latencia y throughput: RTF de 0,020-0,033 en CPU de 4 hilos según el autor, es decir, más de 30 veces el tiempo real; no se proporcionan cifras de latencia absoluta ni de throughput en GPU.
+- Inferencia en CPU sin GPU: el modelo esta disenado para CPU; el RTF de 0,0335 en 4 hilos equivale a mas de 30 veces tiempo real.
+- VRAM estimada en GPU: no disponible, aunque por tamano (hasta 40 MB en FP32) cabria en cualquier GPU consumer.
+- GPU recomendadas: no aplica como requisito; opcionalmente cualquier GPU consumer (RTX 4090, RTX 3060, etc.) puede ejecutar ONNX Runtime con `CUDAExecutionProvider`.
+- Cabe en cualquier GPU consumer y en dispositivos moviles ARM64 con la variante FP16.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java, Rust) en CPU o GPU; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo LLM.
+- Latencia y throughput: con RTF de 0,0335 en CPU de 4 hilos, un audio de 10 segundos se genera aproximadamente en 0,335 segundos en el caso FP16.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, los modelos TTS vietnamitas de código abierto habituales (por ejemplo, variantes de VITS o FastSpeech2 entrenadas para vietnamita) suelen tener tamaños de decenas de millones de parámetros y licencias diversas, pero no se dispone de cifras verificadas para establecer una comparación rigurosa en parámetros, contexto, rendimiento o licencia.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Salida | Licencia | Despliegue | Idiomas |
 |---|---|---|---|---|---|
-| ViPocket-TTS v1 | 10,4 M | No aplica | RTF 0,0335 en CPU 4 hilos | Apache-2.0 | ONNX en Hugging Face |
-| Alternativas vietnamitas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ViPocket-TTS v1 | ≈10,4 M | 24 kHz | CC BY-NC 4.0 | ONNX Runtime | vi, en (bilingue) |
+| Piper | no disponible | 22,05 kHz (por defecto) | MIT (por defecto) | ONNX Runtime | multiplen (depende de la voz) |
+| MMS-TTS (Meta) | no disponible | 16 kHz | CC-BY-NC 4.0 | PyTorch/ONNX | multiplen (por modelo) |
+| Coqui XTTS v2 | no disponible | 24 kHz | CPML | PyTorch | 17 idiomas (incluye vi) |
+
+El detalle de rendimiento comparativo entre estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un TTS puro: no genera texto, no razona y no admite instrucciones en lenguaje natural; cualquier uso fuera de síntesis de voz requiere un pipeline externo.
-- La calidad de la voz depende de la fonemización previa: es obligatorio usar el fonemizador `vipocket-phonemizer` con el vocabulario `vipocket-v1` (84 tokens IPA) y el diccionario `sea_g2p.bin`; un vocabulario distinto produce salidas incorrectas.
-- El conjunto de entrenamiento es reducido (15,33 horas), por lo que la cobertura de vocabulario, nombres propios, números y siglas puede ser limitada y provocar errores de pronunciación.
-- Solo cubre vietnamita e inglés; no hay soporte para otras lenguas.
-- Riesgo de artefactos en enunciados muy largos o con puntuación atípica; el autor añadió específicamente clips cortos y pausas de puntuación en el refresco, lo que sugiere que eran un punto débil de la versión inicial.
-- No se han publicado evaluaciones subjetivas (MOS) ni comparativas con sistemas comerciales, por lo que la calidad percibida no está verificada de forma independiente.
-- La licencia Apache-2.0 permite uso comercial, pero el diccionario `sea_g2p.bin` proviene del proyecto `pnnbao97/sea-g2p` (también Apache-2.0) y debe descargarse por separado; conviene verificar su licencia y condiciones en el repositorio upstream.
-- El modelo se publicó en diciembre de 2026 según los metadatos del repositorio; las fechas deben tratarse con cautela.
-- No se especifican sesgos de género, acento o hablante; el modelo parece entrenado con una o pocas voces y no ofrece control de identidad de hablante.
+- La licencia CC BY-NC 4.0 prohibe el uso comercial del modelo y de los audios generados derivados del mismo; cualquier despliegue en produccion comercial requiere autorizacion del autor.
+- Es un modelo TTS de un solo hablante: la model card no documenta clonacion de voz ni control de estilos ni emociones.
+- El vocabulario fonetico esta limitado a 84 tokens IPA y a los idiomas vietnamita e ingles; no se documenta soporte para otros idiomas o acentos.
+- Riesgo de alucinacion prosodica y artefactos en palabras fuera del vocabulario o en textos muy largos: se recomienda fragmentar las entradas en chunks, tal como propone `phonemize_chunks` en el fonemizador.
+- La generacion depende de un G2P externo (`sea_g2p.bin`, Apache-2.0) y de la libreria `vipocket-phonemizer`; su calidad influye directamente en la inteligibilidad del audio.
+- El modelo se ha entrenado con unas 15 horas de audio, lo que puede limitar la cobertura de terminologia tecnica o nombres propios poco frecuentes.
+- El repo ocupa 0,2 GB y no se documentan datos sobre sesgos de genero o acento mas alla del propio dataset.
+- Los audios de muestra en la model card aparecen truncados, por lo que no se han podido verificar ejemplos de salida completos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mahpaoh/ViPocket-TTS-v1
-- Repositorio del fonemizador: https://github.com/HoaPham98/vipocket-phonemizer
-- Diccionario `sea_g2p.bin` (release v0.11.0): https://github.com/pnnbao97/sea-g2p/releases/tag/v0.11.0
-- Repositorio upstream de sea-g2p: https://github.com/pnnbao97/sea-g2p
+- Fonemizador G2P bilingue (Rust y TypeScript): https://github.com/HoaPham98/vipocket-phonemizer
+- Diccionario G2P `sea_g2p.bin` (release v0.11.0): https://github.com/pnnbao97/sea-g2p/releases/tag/v0.11.0
+- Repositorio `sea-g2p`: https://github.com/pnnbao97/sea-g2p

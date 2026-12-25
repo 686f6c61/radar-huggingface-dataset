@@ -2,93 +2,98 @@
 
 ## Resumen
 
-InternVL3-1B es el modelo de vision-lenguaje mas pequeno de la familia InternVL3, desarrollado originalmente por OpenGVLab y convertido por la comunidad litert-community al formato LiteRT-LM (`.litertlm`) para inferencia on-device de imagen y texto. Combina un codificador visual InternViT-300M con un decodificador de lenguaje Qwen2.5-0.5B mediante pixel-shuffle y un proyector MLP, lo que da un VLM compacto de aproximadamente 739 MB en disco.
+InternVL3-1B es el modelo de vision-lenguaje más pequeño de la familia InternVL3, desarrollado por OpenGVLab. Combina un codificador visual InternViT-300M con un decodificador de lenguaje Qwen2.5-0.5B mediante un proyector MLP con pixel-shuffle. El repositorio `litert-community/InternVL3-1B` ofrece una conversión cuantizada del modelo al formato LiteRT-LM (`.litertlm`) para inferencia multimodal en dispositivos, ejecutable con el runtime LiteRT-LM de Google.
 
-El modelo resuelve el problema de ejecutar tareas de vision-lenguaje completamente offline en dispositivos moviles y edge, sin depender de la nube. Su relevancia actual radica en que demuestra que un VLM funcional puede correr en un smartphone moderno con latencias de decodificacion superiores a 80-110 tokens por segundo y prefill de mas de 1.000 tokens por segundo en GPU.
+El archivo resultante ocupa aproximadamente 739 MB y está optimizado para ejecución totalmente offline en dispositivos como smartphones. Soporta entrada de una imagen de 448×448 (redimensionada a 256 tokens visuales) junto con texto, con una ventana de contexto de 2048 tokens.
 
-La version distribuida por litert-community esta cuantizada: el codificador visual en int8 y el decodificador en int4 con cuantizacion simetrica blockwise-32 + OCTAV, con embeddings de entrada en INT8 externalizados. El contexto de la cache KV esta limitado a 2.048 tokens y la entrada de imagen se redimensiona a 448x448, produciendo 256 tokens de imagen por cada imagen.
+Es relevante porque demuestra que es viable desplegar modelos de visión-lenguaje en dispositivos de consumo sin conexión a la nube, con velocidades de decodificación superiores a 80-110 tokens por segundo en GPU móvil, lo que abre escenarios de aplicaciones de borde con privacidad y latencia baja.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLM: InternViT-300M (vision) + pixel-shuffle + MLP projector + Qwen2.5-0.5B (decoder) |
-| Parametros totales | ~1B (modelo base InternVL3-1B); archivo cuantizado de ~739 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (cache KV) |
-| Tipos de cuantizacion | Vision encoder int8; decoder int4 simetrico blockwise-32 + OCTAV; input embedding INT8 externalizado |
+| Arquitectura | VLM: codificador visual InternViT-300M + pixel-shuffle + proyector MLP + decodificador Qwen2.5-0.5B |
+| Parámetros totales | No disponible (base InternVL3-1B; descripción del autor: codificador visual 300M + decodificador 0.5B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (KV cache) |
+| Tipos de cuantización | Decodificador int4 (simétrico, blockwise-32 + OCTAV), embeddings INT8, codificador visual int8 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en safetensors |
+| Formato de pesos | `.litertlm` (LiteRT-LM, ~739 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseno InternVL3: un codificador de vision InternViT-300M cuya atencion esta escrita solo con tensores 4D, seguido de un pixel-shuffle y un proyector MLP que transforma las caracteristicas visuales en tokens compatibles con el decodificador. El decodificador es Qwen2.5-0.5B, con 896 dimensiones y 24 capas. Cada imagen de entrada se redimensiona a 448x448 con normalizacion ImageNet integrada en el codificador visual, generando 256 tokens de imagen.
+El modelo sigue una arquitectura típica de vision-language model: un codificador visual InternViT-300M que procesa imágenes de 448×448 con normalización ImageNet integrada, seguido de una operación de pixel-shuffle y un proyector MLP que traduce las características visuales al espacio de tokens del decoder. El decodificador es Qwen2.5-0.5B con dimensión 896 y 24 capas, cuantizado en int4 con cuantización simétrica blockwise-32 y OCTAV; los embeddings de entrada están en INT8 y externalizados.
 
-La conversion a LiteRT-LM fue realizada por litert-community y el archivo fue actualizado el 15 de noviembre de 2026 con un grafo de prefill y decode reescrito para GPU, manteniendo todos los pesos sin cambios. No se dispone de informacion sobre el proceso de entrenamiento original (numero de tokens, composicion del dataset, si hubo RLHF o DPO) en la documentacion proporcionada. El vocabulario del modelo tiene 151.674 tokens, lo que no es multiplo de 4 y provoca un aviso en el runtime GPU al usar TopK.
+La conversión a LiteRT-LM ha sido realizada por litert-community. El 15 de noviembre de 2026 el archivo `.litertlm` fue reemplazado por uno con el grafo de prefill/decode reescrito para GPU, manteniendo todos los pesos sin cambios. No se dispone de información sobre los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), al tratarse de una conversión cuantizada.
 
 ## Capacidades
 
-- Generacion de texto condicionada a imagen (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales.
-- Comprension visual basica: identificacion de objetos, escenas y relaciones espaciales simples.
-- Inferencia completamente offline en dispositivos edge.
-- Ejecucion en CPU y GPU mediante el runtime LiteRT-LM.
-- Soporte de cuantizacion agresiva (int4/int8) para reducir huella de memoria.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni capacidades multilingues explicitas.
+- Generación de texto condicionada por imagen (image-text-to-text).
+- Descripción de imágenes y respuesta a preguntas visuales (VQA).
+- Razonamiento sobre contenido visual en modo offline.
+- Inferencia en dispositivo (on-device) sin conexión a la nube.
+- Procesamiento de imágenes de 448×448 (redimensionadas automáticamente).
+- Soporte de ejecución en CPU y GPU mediante LiteRT-LM.
+- No se indica soporte de tool calling, agentes, capacidades multilingües específicas ni thinking mode en la información disponible.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en aplicaciones moviles: el modelo puede generar una frase descriptiva de una foto capturada por el usuario sin conexion, gracias a su tamano de 739 MB y latencias de prefill de 1.941 tok/s en GPU de Galaxy S26.
-- Asistencia visual para accesibilidad: integrado en apps de lectura de pantalla para describir escenas o documentos a personas con discapacidad visual, ejecutandose localmente con TTFT de 150 ms en GPU.
-- Clasificacion y moderacion de contenido en el dispositivo: analizar imagenes subidas por usuarios antes de enviarlas a un servidor, reduciendo costes de red y preservando privacidad.
-- Etiquetado semiautomatico de datasets: procesar lotes de imagenes en un portatil o movil para generar descripciones preliminares que luego se revisan manualmente.
-- Vision por computador en robots o drones de bajo coste: el modelo cabe en memoria de dispositivos con recursos limitados y funciona en CPU a 81,7 tok/s de decode, adecuado para tareas de reconocimiento en tiempo casi real.
-- Verificacion visual en pipelines de inspeccion: dado que el contexto es de 2048 tokens, puede procesar una imagen de 256 tokens junto con una pregunta y una respuesta corta, util para comprobaciones de calidad en linea de produccion.
-- Prototipado rapido de aplicaciones multimodales: con `litert-lm run` y un solo comando se puede probar el modelo descargandolo desde Hugging Face, ideal para validar ideas antes de invertir en infraestructura.
+- Descripción automática de imágenes en aplicaciones móviles: el modelo puede generar descripciones en una frase de una foto tomada por el usuario, funcionando completamente offline con latencia de 150 ms en TTFT en GPU móvil.
+- Asistentes de accesibilidad en dispositivos: lectura y descripción de contenido visual para usuarios con discapacidad visual, con procesamiento local que preserva la privacidad de las imágenes.
+- Clasificación y etiquetado visual en el borde: identificación de objetos o escenas en aplicaciones de inventario, campos o logística sin necesidad de enviar imágenes a un servidor.
+- Verificación visual en aplicaciones de campo: técnicos que fotografían equipos y obtienen respuestas sobre su estado mediante una pregunta en texto, con contexto de 2048 tokens suficiente para instrucciones detalladas.
+- Prototipado rápido de aplicaciones multimodales: gracias al tamaño reducido (~739 MB) y a la compatibilidad con LiteRT-LM, sirve para validar pipelines de visión-lenguaje en entornos de desarrollo con recursos limitados.
+- Automatización de tareas de documentación visual: generación de pies de foto o metadatos descriptivos para bibliotecas de imágenes en dispositivos sin conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son mediciones de inferencia on-device:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Dispositivo / Runtime | Backend | Decode (tok/s) | Prefill (tok/s) | TTFT |
-|---|---|---|---|---|
-| Galaxy S26 / LiteRT-LM 0.16.0 (archivo anterior) | GPU | 85,4 | 1456 | 150 ms |
-| Galaxy S26 / LiteRT-LM 0.16.0 (archivo anterior) | CPU | 81,7 | 359 | 680 ms |
-| Galaxy S26 / LiteRT-LM 0.19.0 (archivo actual) | GPU | 111,9 | 1941 | no disponible |
+Rendimiento medido en dispositivo por el autor (Galaxy S26, LiteRT-LM):
+
+| Configuración | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|
+| GPU (v0.16.0, archivo anterior) | 85.4 | 1456 | 150 ms |
+| CPU (v0.16.0, archivo anterior) | 81.7 | 359 | 680 ms |
+| GPU (v0.19.0, archivo actual) | 111.9 | 1941 | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~739 MB en disco para el archivo `.litertlm`; en ejecucion cabe en dispositivos moviles con 2-4 GB de RAM.
-- GPU recomendadas: no requiere GPU dedicada; funciona en GPU integrada de smartphones (Galaxy S26) y en CPU.
-- Cabe en consumer GPU: si, en cualquier GPU consumer moderna, aunque el modelo esta optimizado para edge.
-- Opciones de despliegue: LiteRT-LM (`pip install litert-lm`, versiones 0.20.0/0.20.1 requieren Python 3.10+), ejecucion via CLI `litert-lm run --from-huggingface-repo litert-community/InternVL3-1B InternVL3-1B.litertlm`.
-- Latencia y throughput: decode 111,9 tok/s y prefill 1.941 tok/s en GPU de Galaxy S26 con LiteRT-LM 0.19.0; TTFT 150 ms en GPU y 680 ms en CPU (mediciones del archivo anterior).
-- Caveats de backend: con `--backend gpu --vision-backend gpu` el modelo no responde imagenes en macOS (error de ops BROADCAST_TO y GATHER_ND no soportadas por el delegado GPU); por defecto ambos backends usan CPU si no se especifica.
+- Tamaño del archivo: ~739 MB, apto para almacenamiento en dispositivos móviles y sistemas embebidos.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el archivo cuantizado (int4/int8) permite ejecución en memoria de dispositivo.
+- GPU recomendadas: el autor reporta mediciones en Galaxy S26 (GPU móvil); no se especifican GPU de escritorio.
+- Cabe en GPU de consumo: no se dispone de datos específicos; el tamaño reducido sugiere viabilidad en hardware de gama media.
+- Opciones de despliegue: runtime LiteRT-LM (`pip install litert-lm`), ejecución vía CLI con `litert-lm run --from-huggingface-repo litert-community/InternVL3-1B InternVL3-1B.litertlm`.
+- Latencia y throughput: TTFT de 150 ms en GPU móvil (v0.16.0), 680 ms en CPU; decode de 111.9 tok/s en GPU (v0.19.0) y 81.7 tok/s en CPU (v0.16.0).
+- Limitación conocida: con `--backend gpu --vision-backend gpu` el codificador visual no se ejecuta en GPU (errores de delegación de opciones BROADCAST_TO y GATHER_ND); se recomienda mantener el vision encoder en CPU.
+- Advertencia de vocabulario: el vocabulario tiene 151.674 tokens (no divisible por 4), lo que provoca un error impreso en ejecuciones GPU; en decodificación greedy puede devolver un token distinto al esperado cuando el top-1 cae en los IDs 151672/151673 (`<box>` y `</box>`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| litert-community/InternVL3-1B | ~1B (739 MB cuantizado) | 2048 | `.litertlm` | Apache 2.0 | Optimizado on-device, GPU/CPU |
-| litert-community/InternVL3-2B | ~2B | no disponible | `.litertlm` | Apache 2.0 | Version mayor de la misma familia |
-| OpenGVLab/InternVL3-1B | ~1B | no disponible | safetensors | Apache 2.0 | Modelo base sin conversion LiteRT |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| InternVL3-1B (LiteRT-LM, este) | 1B aprox. (300M vision + 0.5B decoder) | 2048 | Apache 2.0 | Hugging Face (litert-community) |
+| InternVL3-2B (LiteRT) | 2B aprox. | No disponible | No disponible en esta ficha | Hugging Face (litert-community/InternVL3-2B) |
+| OpenGVLab/InternVL3-1B (base) | 1B aprox. | No disponible | No disponible en esta ficha | Hugging Face (OpenGVLab) |
+
+No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado (2048 tokens de cache KV): no apto para conversaciones largas ni documentos extensos.
-- Entrada de imagen fija a 448x448 con 256 tokens por imagen: pierde detalle en imagenes de alta resolucion o con texto pequeno.
-- Vocabulario de 151.674 tokens no divisible por 4: en GPU con TopK se emite un error y, en decodificacion greedy, cuando el id top es el primero tras el ultimo grupo de 4, la GPU puede devolver un id distinto al de CPU.
-- El backend GPU para el codificador visual no funciona en macOS (ops BROADCAST_TO y GATHER_ND no soportadas); el runtime no divide el encoder entre GPU y CPU.
-- El modelo base es de 1B parametros: capacidad de razonamiento, matematicas y codigo muy limitada en comparacion con VLMs de mayor tamano.
-- Riesgo de alucinacion en descripciones visuales: en pruebas con la misma imagen y `--top-k 1` la redaccion varia entre ejecuciones.
-- Idiomas soportados no documentados: no se garantiza un rendimiento multilingue adecuado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y la conversion deben verificarse por separado.
-- El archivo puede descargarse incompleto (error de bus o "too large for file size" en el CLI): verificar integridad antes de usar en produccion.
+- Sesgos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de 0.5B; la variabilidad en las respuestas observada por el autor con `--top-k 1` indica sensibilidad a la decodificación.
+- Limitación de contexto: ventana de 2048 tokens, suficiente para una imagen (256 tokens visuales) y prompts breves, pero restrictiva para conversaciones multi-turno largas.
+- Idioma: no se especifican idiomas soportados; el modelo base Qwen2.5-0.5B suele estar orientado a inglés y chino, pero no se confirma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; verificar los términos del modelo base OpenGVLab/InternVL3-1B.
+- Caveats de producción: el vision encoder no funciona en GPU con LiteRT-LM 0.19.0-0.19.2 (errores BROADCAST_TO y GATHER_ND); el vocabulario no divisible por 4 puede causar errores en GPU; la versión 0.20.0/0.20.1 de litert-lm requiere Python 3.10 o superior; posibles descargas incompletas si no hay error explícito del CLI.
+- Resolución de imagen fija a 448×448, lo que limita el detalle para escenas complejas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/InternVL3-1B
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3-1B
-- Version 2B: https://huggingface.co/litert-community/InternVL3-2B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Registro de mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/internvl3-1b/CARD.md
+- Registro de medición en dispositivo: https://github.com/john-rocky/edge-compat/blob/main/cards/internvl3-1b/CARD.md
+- Modelo hermano: https://huggingface.co/litert-community/InternVL3-2B
+- Imagen de ejemplo (COCO): http://images.cocodataset.org/val2017/000000039769.jpg

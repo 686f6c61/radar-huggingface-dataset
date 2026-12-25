@@ -5,7 +5,7 @@
   "author": "Outlier-Ai",
   "url": "https://huggingface.co/Outlier-Ai/Outlier-10B",
   "created_at": "2026-04-04T17:23:39.000Z",
-  "updated_at": "2026-12-22T05:46:34.000Z",
+  "updated_at": "2026-12-25T04:38:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

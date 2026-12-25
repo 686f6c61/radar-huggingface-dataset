@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Qwen3-30B-A3B-SubMoE-T2-GGUF es una cuantizacion GGUF de un solo archivo del modelo MoE Qwen/Qwen3-30B-A3B, publicada por el usuario kim2548TH. No es un modelo entrenado desde cero, sino un "splice" bit-exacto de dos cuantizaciones oficiales de Unsloth: la base UD-IQ2_XXS (2,58 bpw en MoE) y 30 tensores sensibles Gate/Up de la Q4_K_S (4,54 bpw), dando como resultado un archivo de unos 11,8 GB a 3,03 bpw en las capas MoE.
+Qwen3-30B-A3B-SubMoE-T2-GGUF es una cuantización GGUF experimental del modelo Qwen3-30B-A3B de Alibaba, publicada por el usuario kim2548TH el 22 de diciembre de 2026. Se construye mediante la técnica SubMoE-Splice, que empalma tensores completos de dos GGUF oficiales de Unsloth (UD-IQ2_XXS como base y Q4_K_S como donante) sobre 30 de los 96 tensores de puerta y proyección ascendente de los expertos MoE, sin reentrenamiento ni recuantización adicional. El resultado es un único archivo de 12,1 GB con 3,03 bits por peso (bpw) efectivos sobre los parámetros MoE.
 
-El objetivo es ofrecer una alternativa de compromiso entre las cuantizaciones de 2 bits y 4 bits: cabe integramente en GPUs de 16 GB con margen para KV cache largo y puede ejecutarse en portatiles de 4 GB mediante offload de MoE a CPU (-cmoe). Segun los datos del autor, supera a Q2_K y UD-IQ2_XXS en perplejidad sobre ingles, Python y tailandes, y con un parche opcional de gate-skip se acerca al 91 % del rendimiento de Q4_K_S en ingles.
+El modelo está pensado para inferencia local en GPU de 16 GB de VRAM (carga completa) o en equipos de 4 GB mediante descarga de los expertos MoE a CPU con la opción `-cmoe` de llama.cpp. La mochila de benchmarks del autor sobre 57.344 tokens muestra que este archivo supera a Q2_K y UD-IQ2_XXS en perplejidad sobre inglés, Python y tailandés, acercándose a Q4_K_S a aproximadamente la mitad del tamaño. Es relevante ahora porque demuestra que un MoE de 30B con unos 3,3B de parámetros activos puede quedar por debajo del umbral de 12-16 GB de VRAM manteniendo calidad de cuantización intermedia.
 
-El modelo hereda la arquitectura MoE de Qwen3-30B-A3B (30,5 mil millones de parametros totales, aproximadamente 3 mil millones activos) y la licencia Apache-2.0 del modelo base.
+El archivo es GGUF v3 estándar, compatible sin cambios con llama.cpp, Ollama y LM Studio. Su licencia heredada es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (hereda Qwen3-30B-A3B; 48 capas, 128 expertos) |
-| Parametros totales | 30.532.122.624 (30,53 B) |
-| Parametros activos | No disponible en la informacion proporcionada (el nombre del modelo base indica ~3B activos) |
-| Longitud de contexto | No disponible en los metadatos; los ejemplos de ejecucion usan -c 32768 |
-| Tipos de cuantizacion | GGUF de 3,03 bpw en capas MoE (splice de UD-IQ2_XXS + Q4_K_S); imatrix |
-| Idiomas soportados | Ingles (en), tailandes (th), multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF v3, archivo unico de ~12,1 GB (tamano del repo 12,1 GB) |
+| Arquitectura | Qwen3 MoE (transformer decoder-only con expertos dispersos; 48 capas, 128 expertos) |
+| Parámetros totales | 30.532.122.624 (~30,5B) |
+| Parámetros activos | 3,3B (según Qwen3-30B-A3B; aproximadamente 8 expertos activos por token) |
+| Longitud de contexto | No especificada en la model card; los ejemplos de llama.cpp usan `-c 32768` |
+| Tipos de cuantización | GGUF cuantizado: 3,03 bpw efectivos sobre tensores MoE tras empalmar 30 tensores de Q4_K_S sobre base UD-IQ2_XXS |
+| Idiomas soportados | Inglés, tailandés y multilingüe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 (archivo único de 12,1 GB; `SubMoE-T2.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion sin entrenamiento ni re-cuantizacion: un splice bit-exacto a nivel de tensor completo construido con la herramienta SubMoE-Splice. Se parte de Qwen3-30B-A3B-UD-IQ2_XXS.gguf (2,58 bpw en MoE) y se sustituyen 30 tensores Gate/Up de frontera o sensibles por sus equivalentes de Qwen3-30B-A3B-Q4_K_S.gguf (4,54 bpw), lo que eleva la media a 3,03 bpw en las capas MoE. El resultado es un GGUF v3 estandar, compatible sin cambios con llama.cpp, Ollama y LM Studio.
+El modelo base es Qwen/Qwen3-30B-A3B, un transformer decoder-only con mezcla de expertos (MoE) de 48 capas y 128 expertos, con unos 30,5B de parámetros totales y aproximadamente 3,3B activos por token. No se ha entrenado ningún componente nuevo: SubMoE-T2 es una operación de empalme bit-exacta a nivel de tensor completo entre dos cuantizaciones GGUF oficiales de Unsloth. Concretamente, se toma UD-IQ2_XXS (2,58 bpw sobre MoE) como base y se sustituyen 30 tensores de puerta y up de expertos seleccionados por sus versiones procedentes de Q4_K_S (4,54 bpw), por ser tensores sensibles o de frontera. El resultado tiene 3,03 bpw efectivos.
 
-El modelo base Qwen3-30B-A3B es un transformer MoE de Qwen con 48 capas y 128 expertos. No se proporcionan en la informacion disponible detalles sobre datos de entrenamiento, tokens vistos, RLHF/DPO ni innovaciones del modelo base. La innovacion de esta publicacion es el propio metodo de splice y un parche opcional de 60 lineas para llama.cpp que activa un gate-skip uniforme del ~22 % (variable SUBMOE_SKIP_TAU=0.10), denominado SubMoE-T_SKIP. El autor indica que Qwen3-30B-A3B no incluye cabecera MTP de decodificacion especulativa, por lo que no se usa el flag --spec-draft-n-max.
+No hay datos disponibles sobre el cómputo de entrenamiento original de Qwen3-30B-A3B (número de tokens, composición del dataset, uso de RLHF/DPO) más allá de lo que ya publica la model card oficial de Qwen. En cuanto a innovaciones de inferencia, la model card documenta dos palancas opcionales: un parche de 60 líneas en `libggml-cpu.so` que activa un gate-skip uniforme del 22% en la SwiGLU de los expertos con `SUBMOE_SKIP_TAU=0.10` y una variante v4.0 en el repositorio GitHub del autor con guardas de valores atípicos (Col-Q4_0 Top-8) en CUDA/híbrido. Se indica expresamente que Qwen3-30B-A3B no incluye cabeza MTP de decodificación especulativa, por lo que no se debe usar `--spec-draft-n-max`.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multilingue (ingles, tailandes y otros idiomas del modelo base).
-- Razonamiento y generacion de codigo (los benchmarks del autor incluyen un corpus de Python).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada; depende de las capacidades del modelo base Qwen3-30B-A3B.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; depende del modelo base.
-- Modo thinking: no disponible en la informacion proporcionada; el modelo base Qwen3 emplea etiquetas think.
-- Ejecucion con offload parcial de MoE a CPU (-cmoe) para equipos con poca VRAM.
-- Gate-skip dinamico opcional (~22 % de expertos omitidos) mediante parche de llama.cpp.
+- Generación de texto conversacional en inglés, tailandés y otros idiomas multilingües.
+- Modo thinking de Qwen3 (etiquetas think) heredado del modelo base.
+- Razonamiento y matemáticas heredados del modelo base.
+- Generación de código Python (evaluado en la model card con perplejidad sobre corpus Python).
+- Compatibilidad con tool calling / function calling según las capacidades de Qwen3-30B-A3B.
+- Ejecución local con descarga selectiva de expertos MoE a CPU (`-cmoe`), que permite usar el modelo en portátiles con 4 GB de VRAM.
+- Compatibilidad "drop-in" con llama.cpp, Ollama y LM Studio sin código personalizado.
+- Soporte opcional de gate-skip uniforme del 22% mediante parche externo de llama.cpp (no incluido en el GGUF).
 
 ## Casos de uso
 
-- Despliegue en GPU de 16 GB: el archivo de 12,1 GB cabe al 100 % en VRAM con -ngl 99, dejando espacio para KV cache cuantizado (q4_0) y contexto de hasta 32.768 tokens; adecuado para servicios de generacion de texto en una unica GPU consumer o profesional de gama media.
-- Portatiles con 4 GB de VRAM: mediante -cmoe se descargan las capas MoE a CPU y se mantiene el resto en GPU, permitiendo ejecutar un modelo de 30B en hardware muy limitado.
-- Sustitucion directa de cuantizaciones de 2 bits: al ser GGUF v3 estandar, puede reemplazar a Q2_K o UD-IQ2_XXS en pipelines existentes de llama.cpp, Ollama o LM Studio con una mejora de perplejidad documentada en ingles, Python y tailandes.
-- Procesamiento de codigo en local: el autor reporta PPL de 2,571 en un corpus de Python de 16K tokens, por lo que es util para autocompletado o asistencia de codigo en entornos sin conexion.
-- Atencion en tailandes o entornos multilingues: el modelo declara soporte de tailandes y el autor reporta PPL de 3,952 en Wikipedia en tailandes, inferior a las alternativas de 2 bits.
-- Experimentacion con gate-skip dinamico: aplicando el parche libggml-cpu.so y SUBMOE_SKIP_TAU=0.10 se reduce el coste de computo en CPU (~22 % de expertos omitidos) con una perdida de perplejidad moderada, util para prototipos de inferencia eficiente en CPU.
+- Asistentes de chat local en GPU de 16 GB: el modelo cabe íntegramente en VRAM con `-ngl 99` y KV cache en `q4_0` hasta 32.768 tokens, lo que permite conversaciones multi-turno largas sin llamadas a API externas y sin fuga de datos.
+- Despliegue en portátiles de 4 GB de VRAM: con `-cmoe`, los expertos MoE se ejecutan en CPU y la atención y tensores densos en GPU, manteniendo una calidad cercana a Q4_K_S a un coste de memoria muy inferior.
+- Prototipado de agentes con tool calling: Qwen3-30B-A3B soporta function calling y razonamiento multi-paso, y este GGUF ofrece el modelo a tamaño reducido para entornos de desarrollo sin acceso a GPUs de datacenter.
+- Procesamiento de texto en tailandés: la model card demuestra perplejidad competitiva sobre Wikipedia en tailandés (3,952 frente a 4,055 de Q2_K), lo que justifica su uso en pipelines de resumen, extracción y clasificación en tailandés ejecutados localmente.
+- Evaluación de cuantizaciones en investigación: el empalme SubMoE-Splice está documentado en el repositorio del autor y sirve como base reproducible para estudiar el compromiso entre bpw y perplejidad en MoE.
+- Generación de código en entornos aislados: la perplejidad sobre Python 16K (2,571 frente a 2,509 de Q4_K_S) indica una degradación moderada, adecuado para autocompletado y generación de scripts en estaciones de trabajo sin GPU de datacenter.
+- Sustituto de Q2_K en despliegues ya existentes: el archivo es GGUF v3 estándar y ocupa 12,1 GB frente a los 4,54 bpw de Q4_K_S, por lo que se puede cambiar la ruta del modelo en un servidor llama.cpp sin tocar el código.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (Exp 24, 57.344 tokens held-out, NVIDIA H200). Perplejidad menor es mejor:
+Perplejidad sobre 57.344 tokens retenidos (Exp 24, NVIDIA H200), reportada en la model card del autor:
 
-| Modelo (Qwen/Qwen3-30B-A3B, 48L x 128E) | MoE almacenado (efectivo) bpw | EN 24K PPL | Python 16K PPL | Thai Wiki 16K PPL |
+| Modelo (Qwen3-30B-A3B, 48L × 128E) | bpw MoE (efectivo) | PPL EN 24K ↓ | PPL Python 16K ↓ | PPL Thai Wiki 16K ↓ |
 |---|---|---|---|---|
 | BF16 (referencia) | 16,00 | 10,396 | 2,498 | 3,791 |
 | Unsloth Q4_K_S | 4,54 | 10,571 | 2,509 | 3,787 |
-| Unsloth Q2_K | 2,90 | 11,446 | 2,655 | 4,055 |
+| Unsloth Q2_K (mismo tamaño) | 2,90 | 11,446 | 2,655 | 4,055 |
 | Unsloth UD-IQ2_XXS | 2,58 | 11,441 | 2,646 | 4,035 |
-| SubMoE-T2 (este repo, 0 % skip) | 3,03 | 10,986 | 2,571 | 3,952 |
-| SubMoE-T_SKIP (22,2 % gate-skip) | 3,03 (2,82) | 10,648 | 2,549 | 3,943 |
+| SubMoE-T2 (este repo, 0% skip) | 3,03 | 10,986 | 2,571 | 3,952 |
+| SubMoE-T_SKIP (22,2% gate-skip) | 3,03 (2,82) | 10,648 | 2,549 | 3,943 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; la model card se limita a perplejidad sobre corpus retenidos. No hay datos de throughput ni latencia en llama.cpp más allá de una observación cualitativa: cambiar de Vulkan a CUDA en GPU NVIDIA reduce el overhead de paso no-MoE y mejora la decodificación entre un 42% y un 51% en las pruebas del autor en un portátil de 4 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~12,1 GB para el archivo completo; el autor indica que cabe integramente en GPU de 16 GB con KV cache cuantizado (q4_0) y contexto de 32.768 tokens.
-- GPU recomendadas: cualquier GPU de 16 GB o mas (el autor cita 16 GB como objetivo); las pruebas de referencia se realizaron en NVIDIA H200. No se especifican modelos concretos como RTX 4090, A100 o H100.
-- Ejecucion en consumer GPU: si, en GPUs de 16 GB (por ejemplo, gama RTX x080/x090 de 16 GB o superior) con -ngl 99; en portatiles de 4 GB mediante -cmoe (offload de MoE a CPU).
-- Opciones de despliegue: llama.cpp (llama-server), Ollama y LM Studio, al ser GGUF v3 estandar; no se menciona soporte de vLLM o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El gate-skip opcional reduce el computo en CPU en torno a un 22 % de expertos omitidos, sin cifras de latencia absolutas.
+- VRAM para carga completa: 12,1 GB de pesos, aproximadamente 13-16 GB con KV cache en `q4_0` para 32.768 tokens. Cabe al 100% en GPU de 16 GB (por ejemplo RTX 4080/4090, RTX 5070 Ti, A4000, L40S).
+- VRAM reducida con `-cmoe`: aproximadamente 3-4 GB, dejando los expertos MoE en RAM del sistema. Requiere suficiente RAM y ancho de banda de CPU; el autor lo probó en un portátil de 4 GB.
+- GPU recomendadas: NVIDIA con CUDA (RTX 4090, RTX 4080, A100, H100, H200). En el caso de GPU NVIDIA el autor recomienda compilación oficial de llama.cpp con CUDA en lugar de Vulkan.
+- Descarga selectiva de expertos MoE: opción `-cmoe` de llama.cpp para mantener los expertos en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio y cualquier runtime que acepte GGUF v3 estándar. La model card proporciona comandos concretos para `llama-server -hf ...`.
+- Decodificación especulativa MTP: no aplicable; Qwen3-30B-A3B no trae cabeza MTP.
+- Latencia y throughput: no disponibles de forma cuantitativa. La única referencia es la mejora relativa de CUDA frente a Vulkan del 42%-51% en decodificación en el portátil del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | bpw MoE | EN 24K PPL | Licencia | Formato |
+| Modelo | Parámetros totales / activos | Contexto | Huella en disco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SubMoE-T2 (este repo) | 30,53 B | 3,03 | 10,986 | Apache-2.0 | GGUF unico 12,1 GB |
-| Unsloth UD-IQ2_XXS | 30,53 B | 2,58 | 11,441 | Apache-2.0 | GGUF |
-| Unsloth Q2_K | 30,53 B | 2,90 | 11,446 | Apache-2.0 | GGUF |
-| Unsloth Q4_K_S | 30,53 B | 4,54 | 10,571 | Apache-2.0 | GGUF |
+| Qwen3-30B-A3B-SubMoE-T2 (this repo) | 30,5B / ~3,3B | ~32K en ejemplos | 12,1 GB (3,03 bpw MoE) | Apache 2.0 | HF GGUF, drop-in |
+| Qwen3-30B-A3B Q4_K_S (Unsloth) | 30,5B / ~3,3B | 128K en modelo base | ~18-19 GB (4,54 bpw MoE) | Apache 2.0 | HF GGUF |
+| Qwen3-30B-A3B UD-IQ2_XXS (Unsloth) | 30,5B / ~3,3B | 128K en modelo base | ~10-11 GB (2,58 bpw MoE) | Apache 2.0 | HF GGUF |
+| Qwen3-30B-A3B Q2_K (Unsloth) | 30,5B / ~3,3B | 128K en modelo base | ~11-12 GB (2,90 bpw MoE) | Apache 2.0 | HF GGUF |
 
-Frente a las alternativas de 2 bits, SubMoE-T2 mejora la perplejidad en las tres lenguas evaluadas con un incremento moderado de tamano; frente a Q4_K_S queda a 0,415 puntos de PPL en ingles con un 33 % menos de bits por peso en MoE. No hay comparativas con modelos de otros fabricantes en la informacion disponible.
+En perplejidad sobre inglés SubMoE-T2 (10,986) queda entre Q4_K_S (10,571) y los dos cuantizados a 2 bits (11,441 y 11,446), con un tamaño de archivo intermedio entre ambos grupos. La variante opcional SubMoE-T_SKIP con gate-skip del 22% cierra el 91,1% de la brecha entre UD-IQ2_XXS y Q4_K_S en inglés (10,648 frente a 10,571).
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion agresiva (3,03 bpw en MoE): la perdida frente a BF16 es medible (10,986 frente a 10,396 en EN PPL), por lo que no es adecuada para tareas que exijan maxima fidelidad numerica.
-- Riesgo de alucinacion: inherente al modelo base; no se aportan evaluaciones de factualidad.
-- Los unicos idiomas declarados son ingles, tailandes y multilingue generico; el rendimiento en castellano no esta evaluado.
-- El gate-skip de ~22 % requiere un parche de llama.cpp (libggml-cpu.so) no incluido en el repositorio; sin el parche solo funciona el modo estandar sin skip.
-- El modelo no incluye cabecera MTP de decodificacion especulativa, por lo que no se beneficia de esa tecnica en llama.cpp.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar la atribucion al modelo base Qwen/Qwen3-30B-A3B y a las cuantizaciones de Unsloth.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion por la comunidad es limitada.
-- Los benchmarks son responsabilidad del autor y no han sido verificados de forma independiente.
+- No es un modelo entrenado: es una técnica de cuantización especializada que empalma tensores entre dos GGUF. Cualquier comportamiento no estándar (por ejemplo, tool calling o thinking) proviene de Qwen3-30B-A3B y de la cuantización subyacente.
+- La información sobre composición del dataset, sesgos y datos de entrenamiento de Qwen3-30B-A3B no se proporciona en la model card; debe consultarse la model card oficial de Qwen.
+- Riesgo de alucinación no cuantificado en esta ficha. Al trabajar con un cuantizado de ~3 bpw sobre los expertos MoE, la degradación frente a Q4_K_S es medible en PPL (10.986 frente a 10.571 en EN) y puede amplificarse en tareas generativas largas.
+- El modo opcional de gate-skip (`SUBMOE_SKIP_TAU=0.10`) requiere parchear `libggml-cpu.so`, no es un modo estándar de llama.cpp y no está cubierto por la licencia Apache 2.0 del modelo base en cuanto al parche.
+- Los ejemplos y validaciones se hicieron con `-c 32768` y KV cache en `q4_0`; no hay datos publicados para longitudes mayores ni para KV cache en `f16`.
+- En GPU NVIDIA se recomienda explícitamente CUDA frente a Vulkan; el autor no aporta datos para AMD/Apple.
+- Los números de benchmark vienen de una única configuración (Exp 24) y de un único autor; no hay validación independiente en el momento de redactar esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF
+- Repositorio del modelo en Hugging Face: https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Cuantizaciones donantes (Unsloth): https://huggingface.co/unsloth/Qwen3-30B-A3B-GGUF
-- Herramienta SubMoE-Splice (GitHub): https://github.com/KIM2548TH/submoe-splice
-- Paper (PDF, release v3.3-arxiv-ready): https://github.com/KIM2548TH/submoe-splice/releases/tag/v3.3-arxiv-ready
-- Parche gate-skip para llama.cpp: https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch
+- GGUF donantes (Unsloth): https://huggingface.co/unsloth/Qwen3-30B-A3B-GGUF
+- Repositorio SubMoE-Splice (código y parche llama.cpp): https://github.com/KIM2548TH/submoe-splice
+- Parche llama.cpp con gate-skip: https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch
+- Paper SubMoE-Splice (PDF, release v3.3): https://github.com/KIM2548TH/submoe-splice/releases/tag/v3.3-arxiv-ready

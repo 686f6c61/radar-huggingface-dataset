@@ -2,91 +2,111 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-TQ es una version cuantizada y comprimida del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario YTan2000. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 95.192.439.439 parametros totales y aproximadamente 7B parametros activos por token (segun la nomenclatura A7B), orientado a generacion de texto conversacional.
+NemoChonk-Nano-95B-A7B-TQ es una versión cuantizada y comprimida del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario YTan2000 en Hugging Face. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 95.192.439.439 parámetros totales, de los cuales 7B están activos por token segun el nombre del checkpoint (95B-A7B), disenado para tareas de generacion de texto conversacional. La publicacion esta orientada a permitir la ejecucion de un MoE de 95B en una unica GPU NVIDIA de consumo mediante el runtime tqLLM.
 
-El modelo esta empaquetado en un unico fichero GGUF de 38,0 GB (35,4 GiB) con tipos de tensor propietarios TurboQuant, disenado para ejecutarse en una sola GPU NVIDIA de consumo mediante el runtime tqLLM (version 3.6.0 o superior) en Linux. No es compatible con llama.cpp estandar, Ollama ni LM Studio.
+El artefacto principal es un unico fichero GGUF de 38,0 GB (35,4 GiB) con el peso del modelo en tipos tensoriales propietarios "TurboQuant", mas un segundo fichero opcional de 1,87 GB con la capa de MTP (Multi-Token Prediction) para decodificacion especulativa. Es relevante ahora porque reduce los requisitos de memoria de un modelo de 95B lo suficiente para caber en memoria unificada de una RTX 3090 con presupuesto de VRAM de 8-10 GB y descarga en RAM del sistema, algo inviable en versiones sin comprimir.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de ~95B parametros totales en hardware de gama alta de consumo (probado en una RTX 3090 con limite de VRAM de 8 y 10 GB, con contexto de 32K), a costa de una compresion que puede alterar las respuestas respecto al modelo original. La licencia es la Mistral 5 Ecosystem Open-Weight License.
+Es importante advertir que el formato no es compatible con llama.cpp, Ollama ni LM Studio: requiere tqLLM 3.6.0 o superior en Linux con GPU NVIDIA. La licencia es la Mistral 5 Ecosystem Open-Weight License, que debe revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer (detalles internos no disponibles) |
+| Arquitectura | MoE (Mixture of Experts), tipo transformer; detalles internos no disponibles |
 | Parametros totales | 95.192.439.439 |
-| Parametros activos | ~7B (segun nomenclatura A7B; cifra exacta no disponible) |
-| Longitud de contexto | 32.768 tokens (valor usado en los comandos de ejemplo; maximo no confirmado) |
-| Tipos de cuantizacion | TurboQuant (tipos de tensor propietarios de tqLLM); un unico fichero TQ_Compact |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF (con tipos de tensor TurboQuant, requiere tqLLM) |
+| Parametros activos | 7B (segun la nomenclatura A7B del checkpoint; detalle exacto no disponible) |
+| Longitud de contexto | 32.768 tokens (configuracion usada en las pruebas del autor; contexto maximo nativo no disponible) |
+| Tipos de cuantizacion | TurboQuant (formato propietario de tqLLM); variante MXFP4 para la capa MTP opcional |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" de Mistral) |
+| Formato de pesos | GGUF (un fichero principal Compact de 38,0 GB y un fichero MTP opcional de 1,87 GB) |
+| Tamano del repositorio | 39,9 GB |
+| Runtime requerido | tqLLM 3.6.0 o superior, Linux, GPU NVIDIA |
+| Interfaz de servicio | API compatible con OpenAI Chat en `http://localhost:8080/v1` (tqserve) |
+| Descargas en el Hub | 1.101 |
+| Fecha de creacion | 2026-12-21 |
+| Fecha de actualizacion | 2026-12-22 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo MoE de Mistral con 95.192.439.439 parametros totales y aproximadamente 7B activos por token. La model card de esta version cuantizada no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es una cuantizacion del checkpoint base mistralai/NemoChonk-Nano-95B-A7B-Preview, que tiene arquitectura de mezcla de expertos (MoE) con 95.192.439.439 parametros totales y unos 7B activos por token segun la nomenclatura. No se dispone de informacion sobre el numero de capas, numero de expertos, dimension del estado oculto, datos de entrenamiento, composicion del dataset ni si hubo etapas de RLHF o DPO: todo ello queda como "no disponible" en la documentacion publicada.
 
-La innovacion tecnica de esta publicacion es la compresion mediante TurboQuant, un esquema de cuantizacion propietario implementado en el runtime tqLLM. El fichero resultante ocupa 38,0 GB (35,4 GiB) y permite limitar el uso de VRAM con el parametro `--vram-budget`, dejando en RAM del sistema las partes que no caben en la GPU. La model card indica explicitamente que no se incluye MTP drafting (decodificacion especulativa con Multi-Token Prediction) y que el servidor atiende una peticion cada vez con este modelo.
+La innovacion tecnica del artefacto es el formato de compresion TurboQuant de tqLLM: un esquema de cuantizacion propietario que reduce el peso del modelo a 38,0 GB, con capacidad de ejecutar con presupuesto de VRAM (`--vram-budget`) de modo que las partes que no caben en GPU quedan en RAM del sistema. Adicionalmente, el fichero opcional MXFP4-MTP contiene la capa de prediccion multi-token del modelo original, que tqLLM emplea como modelo especulativo para decodificacion especulativa: cada token propuesto se verifica con el modelo principal, manteniendo las respuestas identicas en las pruebas con prompts cortos.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Entrada solo de texto: la model card indica "Text only".
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, aunque no se documentan de forma especifica en esta version.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados en los metadatos).
-- API compatible con OpenAI Chat en `http://localhost:8080/v1` mediante `tqserve`.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles; el modelo es solo texto.
+- Generacion de texto y conversacion en formato chat (pipeline_tag: text-generation, tag conversational).
+- Razonamiento multi-paso y respuesta a preguntas sobre documentos largos: el autor reporta pruebas con documentos de 9K a 18K tokens y 32K de contexto.
+- Generacion de codigo: el autor reporta mediciones con prompts de codigo.
+- Entrada solo de texto (el fichero Compact indica "Text only"); no se documentan capacidades de vision ni audio.
+- Decodificacion especulativa opcional mediante el fichero MTP, que acelera la generacion en un 16-32 % segun el tipo de tarea medido por el autor.
+- Servicio mediante API compatible con OpenAI (un endpoint de chat en `http://localhost:8080/v1`).
+- Ejecucion parcial en GPU con descarga a RAM del sistema mediante presupuesto de VRAM.
+- Capacidades de tool calling / function calling y de agentes: no disponibles en la informacion publicada.
+- Capacidades multilingues: no disponibles en la informacion publicada.
 
 ## Casos de uso
 
-- Inferencia local en una GPU de consumo: ejecutar un MoE de ~95B parametros totales en una RTX 3090 con `--vram-budget` de 8-10 GB y contexto de 32K, usando tqLLM como runtime.
-- Asistente conversacional self-hosted: desplegar `tqserve` en un equipo Linux con GPU NVIDIA y exponer la API OpenAI-compatible para integrarla en aplicaciones de chat existentes sin cambiar el codigo cliente.
-- Prototipado de aplicaciones con contexto largo: aprovechar la ventana de 32K tokens para tareas de resumen de documentos extensos o analisis de conversaciones largas en entornos de desarrollo con un solo equipo.
-- Evaluacion comparativa de cuantizacion: usar esta version TQ_Compact frente al modelo original `NemoChonk-Nano-95B-A7B-Preview` para medir el impacto de la compresion TurboQuant en calidad de respuesta.
-- Entornos con VRAM limitada y RAM abundante: el modo `--vram-budget` permite ejecutar el modelo cuando la GPU no puede alojarlo completo, descargando el exceso a memoria del sistema.
-- Procesamiento por lotes de baja concurrencia: el servidor atiende una peticion a la vez, adecuado para tareas secuenciales de generacion de texto donde no se requiere alto throughput.
+- Generacion de codigo en un puesto de desarrollo local: al ser un MoE de 95B con 7B activos en formato cuantizado, permite obtener respuestas de calidad de modelo grande en una unica RTX 3090 con `--vram-budget` de 8-10 GB, usando el fichero MTP para reducir la latencia (el autor mide 148 tok/s con MTP frente a 112 tok/s sin el en prompts de codigo).
+- Analisis de documentos largos en local: con 32K de contexto configurados y rendimiento de 122-139 tok/s en el modo 3090x2, es adecuado para resumir y responder sobre contratos, informes o documentacion tecnica de 9K a 18K tokens sin enviar los datos a la nube.
+- Sustitucion de una API OpenAI en prototipos: tqserve expone el dialogo compatible con OpenAI en localhost, de modo que codigo existente que use el cliente OpenAI pueda apuntar a `http://localhost:8080/v1` sin cambios de API.
+- Entornos con privacidad estricta (sanidad, legal, defensa): el modelo se ejecuta completamente en hardware local, con los pesos descargados en disco, evitando el envio de datos sensibles a terceros; la licencia debe revisarse para cada uso.
+- Evaluacion de modelos MoE a gran escala con presupuesto de VRAM: la opcion `--vram-budget` permite repartir el modelo entre VRAM y RAM del sistema, util para hacer pruebas con hardware modesto y comparar calidades frente al modelo base.
+- Servidores de un solo usuario (herramientas personales, asistentes de documentacion): tqserve atiende una peticion a la vez con este modelo, lo que encaja en un asistente CLI o en una extension local de edicion de codigo.
+- Referencia para lineas base de cuantizacion: la publicacion incluye checksums SHA-256 y mediciones concretas, de modo que sirve para reproducir experimentos de compresion y comparar TurboQuant frente a otras cuantizaciones del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica mediciones de velocidad de decodificacion con tqLLM 3.7.0, dos RTX 3090 (`--split layer --context 32768 --np 1`, temperatura 0, un usuario, velocidad media de decodificacion):
+
+| Tarea | Sin MTP | Con MTP |
+|---|---:|---:|
+| Codigo, 4 prompts cortos | 112 tok/s | 148 tok/s |
+| Texto, 4 prompts cortos | 112 tok/s | 130 tok/s |
+| 5 preguntas sobre documentos de 9K-18K tokens | 122 tok/s | 139 tok/s |
+
+Notas del autor sobre el caso MTP: las respuestas a los prompts cortos fueron identicas; en los documentos largos cambio la redaccion en las cinco respuestas y una fue mas lenta (149 a 140 tok/s); un prompt sobre un texto inventado de 19K tokens fue mas lento (104 a 79 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 38,0 GB (35,4 GiB); con `--vram-budget` se ha probado en 8 GB y 10 GB de VRAM, dejando el resto en RAM del sistema.
-- GPU recomendadas: NVIDIA RTX 3090 (unica GPU en la que el autor declara haberlo probado). Para alojar el modelo completo en VRAM harian falta GPUs de 40-48 GB o superiores (A100 40/80 GB, H100), aunque no se documenta.
-- Cabe en GPU de consumo: si, en RTX 3090 con limite de VRAM de 8-10 GB y contexto de 32K, segun las pruebas del autor.
-- Opciones de despliegue: exclusivamente tqLLM 3.6.0 o superior (`tqserve`) en Linux con GPU NVIDIA. No es compatible con llama.cpp estandar, Ollama ni LM Studio.
-- Instalacion: `curl -fsSL https://tqllm.com/install.sh | bash`, `pip install -U tqllm` o `docker pull ytan2000/tqllm:latest`.
-- Latencia y throughput: no disponibles. El servidor atiende una peticion cada vez con este modelo.
+- VRAM estimada: el fichero Compact pesa 38,0 GB (35,4 GiB); el autor lo ha probado en una RTX 3090 con limite de memoria GPU de 8 GB y de 10 GB a 32K de contexto, con las partes no alojadas en GPU residiendo en RAM del sistema.
+- GPU recomendadas: RTX 3090 (probada por el autor); dos RTX 3090 con `--split layer` para el mayor rendimiento medido. El autor indica que la version completa es preferible si cabe en el hardware.
+- Capacidad en consumer GPU: si, en una unica RTX 3090 con `--vram-budget`; requiere ademas memoria RAM del sistema para los pesos no residentes.
+- Fichero MTP opcional: 1,87 GB (1,74 GiB), permanece en memoria GPU.
+- Requisitos de sistema: tqLLM 3.6.0 o superior, Linux, GPU NVIDIA.
+- Opciones de despliegue: tqLLM (instalacion via script, `pip install -U tqllm` o imagen Docker `ytan2000/tqllm:latest`), servidor tqserve con API compatible con OpenAI. No es compatible con llama.cpp, Ollama ni LM Studio.
+- Latencia y throughput: 112-148 tok/s de decodificacion segun tarea y uso de MTP en dos RTX 3090; una peticion simultanea por servidor.
+- Checksums SHA-256: Compact `7914c798b0b5b49b8f8750737d8417607a479e140b5ed731cc806508bd85cc67`; MTP `c9b67ad738c4580efdb0d03b0000c272dab4b5e1a9291b339db5bc14c27aae6c`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Formato / runtime | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-TQ (este) | 95.192.439.439 | ~7B | 32K (usado en ejemplos) | GGUF TurboQuant / tqLLM | Mistral 5 Ecosystem Open-Weight |
-| NemoChonk-Nano-95B-A7B-Preview (original) | 95.192.439.439 | ~7B | no disponible | pesos originales de Mistral | Mistral 5 Ecosystem Open-Weight |
+| NemoChonk-Nano-95B-A7B-TQ (este) | 95,2B totales, 7B activos | 32K configurado en pruebas | 112-148 tok/s en 2x RTX 3090 (tqLLM 3.7.0) | Mistral 5 Ecosystem Open-Weight | GGUF en Hub, runtime tqLLM |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B totales | No disponible | No disponible | Mistral 5 Ecosystem Open-Weight | Checkpoint original de Mistral |
+| NemoChonk-Nano-95B-A7B-TQ-MXFP4-MTP | Capa MTP auxiliar | No aplica | Mejora del 16-32 % sobre el Compact | Mistral 5 Ecosystem Open-Weight | GGUF opcional de 1,87 GB |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada. La unica comparativa documentada es frente al modelo original de Mistral, del que esta version es una cuantizacion comprimida: el autor recomienda usar el original si cabe en el hardware, ya que la compresion puede alterar las respuestas.
+No hay informacion publicada en esta ficha sobre otros modelos de la misma categoria para una comparacion adicional, por lo que se limita la tabla al modelo base y a su artefacto auxiliar.
 
 ## Limitaciones y advertencias
 
-- La compresion TurboQuant puede producir respuestas distintas a las del modelo original; la model card lo advierte explicitamente.
-- Requiere tqLLM 3.6.0 o superior en Linux con GPU NVIDIA; no funciona en llama.cpp estandar, Ollama ni LM Studio.
-- El servidor atiende una sola peticion a la vez, lo que limita el throughput en produccion.
-- No incluye MTP drafting, por lo que no hay decodificacion especulativa en esta version.
-- Entrada solo de texto; sin capacidades de vision ni audio.
-- Idiomas soportados no declarados en los metadatos.
-- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible, aunque son inherentes a los modelos de lenguaje.
-- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License; hay que leerla antes de cualquier uso comercial.
-- Solo hay pruebas publicadas en una RTX 3090 con Linux; el rendimiento en otras GPU no esta verificado.
-- El modelo tiene 358 descargas y 0 likes en el Hub, lo que indica una adopcion muy limitada y poca validacion comunitaria.
+- La compresion altera las respuestas: el autor indica que, al ser un modelo comprimido, sus respuestas pueden diferir del original y recomienda usar el original si cabe en el hardware.
+- Compatibilidad restringida: requiere exclusivamente tqLLM 3.6.0 o superior en Linux con GPU NVIDIA; no funciona en llama.cpp, Ollama ni LM Studio por usar tipos tensoriales propietarios TurboQuant.
+- Idiomas soportados no declarados en la informacion disponible, lo que impide garantizar cobertura multilingue.
+- No hay benchmarks de calidad publicados (MMLU, HumanEval, GSM8K, etc.) que confirmen la perdida de calidad frente al modelo base; cualquier decision de produccion deberia validar el rendimiento en la tarea concreta.
+- Rendimiento medido en hardware concreto (dos RTX 3090) y configuracion concreta; en una sola GPU o con presupuesto de VRAM reducido, la velocidad dependera del ancho de banda de la RAM del sistema.
+- El servidor atiende una peticion a la vez con este modelo, por lo que no es apto para cargas concurrentes sin despliegue adicional.
+- El fichero MTP no es gratuito en coste: ocupa 1,87 GB en GPU y en los documentos largos estudiados por el autor cambio la redaccion de las cinco respuestas y en un caso fue mas lento.
+- Licencia: Mistral 5 Ecosystem Open-Weight License; el autor indica leerla antes de uso comercial. No se desprende a priori permiso ilimitado de reventa o servicio comercial sin cumplir sus condiciones.
+- Riesgo de alucinacion: no se documenta evaluacion; como modelo base de generacion de texto, debe asumirse el riesgo estandar y anadir verificacion en aplicaciones de alta exigencia.
+- Sesgos conocidos: no disponibles.
+- Longitud de contexto: solo se prueba con 32K configurados; el maximo nativo del modelo base no se documenta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQ
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime tqLLM: https://github.com/turbo-tan/tqllm
-- Instalador tqLLM: https://tqllm.com/install.sh
-- Imagen Docker: ytan2000/tqllm:latest
-- Licencia: LICENSE.md en el repositorio del modelo
+- Modelo base de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio y runtime tqLLM: https://github.com/turbo-tan/tqllm
+- Web del runtime tqLLM: https://tqllm.com/install.sh
+- Imagen Docker de tqLLM: docker pull ytan2000/tqllm:latest
+- Licencia (referenciada en el repo): LICENSE.md dentro del repositorio del modelo en Hugging Face

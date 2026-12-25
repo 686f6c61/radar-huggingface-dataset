@@ -40,7 +40,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-19T05:54:25.621Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "SwinliQ-AIn-2/OmniVoice-MLX-4bit",
   "renamed_at": "2026-11-14T04:27:24.004Z",
   "benchmarks": [],

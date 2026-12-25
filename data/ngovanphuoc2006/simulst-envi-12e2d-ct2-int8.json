@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "ngovanphuoc2006/simulst-envi-12e2d-ct2-int8",
+  "slug": "ngovanphuoc2006-simulst-envi-12e2d-ct2-int8",
+  "author": "ngovanphuoc2006",
+  "url": "https://huggingface.co/ngovanphuoc2006/simulst-envi-12e2d-ct2-int8",
+  "created_at": "2026-12-24T16:56:13.000Z",
+  "updated_at": "2026-12-25T08:45:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "ctranslate2",
+  "languages": [
+    "en",
+    "vi"
+  ],
+  "tags": [
+    "ctranslate2",
+    "translation",
+    "simultaneous-translation",
+    "simulst",
+    "en-vi",
+    "int8",
+    "knowledge-distillation",
+    "asymmetric-transformer",
+    "m2m100",
+    "edge-ai",
+    "en",
+    "vi",
+    "dataset:vinai/PhoST",
+    "dataset:thainq107/iwslt2015-en-vi",
+    "dataset:ura-hcmut/PhoMT",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 187535273,
+  "storage_human": "188 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "English to Vietnamese Translation",
+      "dataset": "PhoST Test (1,976 sentences)",
+      "metric": "BLEU (Offline CT2 INT8, CPU 4 threads)",
+      "value": 32.75
+    },
+    {
+      "task": "English to Vietnamese Translation",
+      "dataset": "PhoST Test (1,976 sentences)",
+      "metric": "chrF++ (Offline CT2 INT8, CPU 4 threads)",
+      "value": 51.29
+    },
+    {
+      "task": "English to Vietnamese Translation",
+      "dataset": "PhoST Test (1,976 sentences)",
+      "metric": "BLEU (Streaming S4, VI-NP-Wait + ProMem, 50-sent subset)",
+      "value": 32.34
+    },
+    {
+      "task": "English to Vietnamese Translation",
+      "dataset": "PhoST Test (1,976 sentences)",
+      "metric": "chrF++ (Streaming S4, VI-NP-Wait + ProMem, 50-sent subset)",
+      "value": 53.04
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "precisit",
   "url": "https://huggingface.co/precisit/Qwen4-35B-A3B-MLX-Mixed-3.66bpw",
   "created_at": "2026-12-14T13:28:21.000Z",
-  "updated_at": "2026-12-24T01:39:03.000Z",
+  "updated_at": "2026-12-24T18:46:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

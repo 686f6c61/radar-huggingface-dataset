@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "Axyndra-Research/Axyndra-35B-A3B-Omni-LoRA",
+  "slug": "axyndra-research-axyndra-35b-a3b-omni-lora",
+  "author": "Axyndra-Research",
+  "url": "https://huggingface.co/Axyndra-Research/Axyndra-35B-A3B-Omni-LoRA",
+  "created_at": "2026-12-25T09:19:29.000Z",
+  "updated_at": "2026-12-25T09:19:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "catalyzed-finetuning",
+    "multimodal",
+    "computer-use",
+    "gui-grounding",
+    "qwen4",
+    "axyndra",
+    "orthogonal-composition",
+    "image-text-to-text",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B-FP8",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 92806673,
+  "storage_human": "93 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "GUI Grounding",
+      "dataset": "ScreenSpot-v2 Desktop",
+      "metric": "Grounding Accuracy (%)",
+      "value": 96.71
+    },
+    {
+      "task": "GUI Grounding",
+      "dataset": "ScreenSpot-v2 Desktop",
+      "metric": "Mean Center L2 Error",
+      "value": 0.02995
+    },
+    {
+      "task": "GUI Grounding",
+      "dataset": "ScreenSpot-Pro (dev300)",
+      "metric": "Grounding Accuracy (%)",
+      "value": 38
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (4K)",
+      "metric": "Perplexity (lower is better)",
+      "value": 12.005
+    },
+    {
+      "task": "Fast-Path Math & Code",
+      "dataset": "GSM8K / HumanEval / MBPP (think_2048)",
+      "metric": "GSM8K (50/50)",
+      "value": 100
+    },
+    {
+      "task": "Fast-Path Math & Code",
+      "dataset": "GSM8K / HumanEval / MBPP (think_2048)",
+      "metric": "HumanEval (34/35)",
+      "value": 97.14
+    },
+    {
+      "task": "Fast-Path Math & Code",
+      "dataset": "GSM8K / HumanEval / MBPP (think_2048)",
+      "metric": "MBPP (23/25)",
+      "value": 92
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "juyil",
   "url": "https://huggingface.co/juyil/PAT-orchestrator-GGUF",
   "created_at": "2026-12-24T04:50:52.000Z",
-  "updated_at": "2026-12-24T04:59:06.000Z",
+  "updated_at": "2026-12-24T05:46:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 275,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

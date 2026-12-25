@@ -2,52 +2,50 @@
 
 ## Resumen
 
-MiniMax-H3-AnimateDiff-LoRAs es una colección de adaptadores LoRA desarrollada por el usuario kentskooking para el modelo base MiniMaxAI/MiniMax-H3, un modelo de generación de vídeo a partir de imágenes (image-to-video). Los LoRA añaden a H3 un estilo de movimiento "morphing" surrealista característico de AnimateDiff, preservando al mismo tiempo el realismo fotográfico nativo del modelo base (textura de piel, iluminación y sensación de cámara). El repositorio se publicó en noviembre de 2026 y se actualizó en diciembre del mismo año, acumulando más de 1.200 descargas.
+MiniMax-H3-AnimateDiff-LoRAs es una coleccion de adaptadores LoRA para el modelo de generacion de video MiniMax-H3 (modelo base MiniMaxAI/MiniMax-H3), publicada por el usuario kentskooking. Su proposito es inyectar movimiento de tipo AnimateDiff —morphing surrealista y transiciones fluidas entre imagenes— en los flujos de trabajo de MiniMax-H3, manteniendo el realismo fotografico nativo del modelo base (textura de piel, iluminacion y sensacion de camara) sin derivas hacia un aspecto ceroso o plastico. La coleccion se distribuye bajo licencia MIT y esta orientada a ComfyUI.
 
-El paquete incluye dos generaciones de adaptadores: la V2, orientada a texto-a-vídeo, imagen-a-vídeo y flujo multi-imagen con un único fichero de rango 12, y la V1, compuesta por dos LoRA de rango 16 pensados para interpolación entre primer y último fotograma (FLF) y para bucles de movimiento a partir de una sola imagen. Todos los pesos se distribuyen en formato safetensors y el repositorio ocupa 0,7 GB.
+Incluye dos generaciones de LoRA. La V2 consta de dos adaptadores de rango 12 centrados unicamente en atencion: `H3_AnimateDiff_V2_768.safetensors`, para los modos T2V, I2V y Multi-Image Flow sobre H3 FL2VA, y `H3_AnimateDiff_V2_Ref2VA_768.safetensors`, adaptacion para H3 Ref2VA. La V1 aporta dos LoRA de rango 16 que adaptan el transformador completo y el refiner: `H3_i2v_General_AnimateDiff_FLF_768.safetensors` (primer y ultimo fotograma) y `H3_i2v_Single_AnimateDiff_Loop_768.safetensors` (bucle a partir de una sola imagen).
 
-La relevancia de esta ficha radica en que documenta una técnica de personalización de un modelo de vídeo relativamente reciente, con un kit de entrenamiento completo publicado aparte (código, dataset de 27 clips y 17 checkpoints de progresión), lo que facilita la reproducibilidad y la experimentación por parte de la comunidad.
+La relevancia practica reside en que desacopla el control de movimiento del modelo base: el LoRA actua sobre los pesos de atencion de los 50 bloques del transformador principal, de modo que el usuario puede regular la intensidad del movimiento (por ejemplo, 0,75-0,80 para morphs suaves o 1,0-1,5 para movimiento T2V mas marcado) sin reentrenar y combinando con checkpoints Turbo de 8 pasos o el modelo base de 20 pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre el transformer de difusión MiniMax H3; V2 adapta solo capas de atención (attn.qkv_proj, attn.out_proj), V1 adapta atención y MLP (attn.qkv_proj, attn.out_proj, mlp.fc1, mlp.fc2) |
-| Parametros totales | no disponible (depende del modelo base H3; el repo de LoRA ocupa 0,7 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vídeo, no de texto) |
-| Tipos de cuantizacion | no especificados para los LoRA; el modelo base H3 admite checkpoints INT8 ConvRot y NVFP4 segun la model card |
-| Idiomas soportados | no disponible (modelo de vídeo; los prompts de texto dependen del codificador de texto de H3) |
-| Licencia | MIT para los pesos LoRA; el uso con H3 queda sujeto a la MiniMax H3 Community License Agreement |
+| Arquitectura | LoRA sobre MiniMax-H3 (adaptadores de atencion en transformador de difusion para video); no disponible arquitectura del modelo base en detalle |
+| Parametros totales | No disponible (el LoRA V2 adapta 100 capas con rango 12; el LoRA V1 adapta 208 capas con rango 16) |
+| Parametros activos | No aplica (no es MoE; dato del modelo base no disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Compatible con checkpoints INT8 ConvRot y NVFP4 del modelo base (requiere la carga mediante bypass para evitar perdida por recuantizacion); no se listan cuantizaciones del LoRA en la informacion disponible |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los LoRA se entrenaron con Ostris AI Toolkit sobre MiniMax H3 FL2VA con el codificador de texto congelado. La V2 (AnimateDiff V2 768) emplea adaptadores de rango 12 entrenados únicamente sobre las proyecciones de atención de los 50 bloques principales del transformer (0–49), lo que da 100 capas adaptadas y excluye mlp.fc1/mlp.fc2 y los dos bloques token_refiner. Su entrenamiento combinó 1.750 pasos a 512p y 1.000 pasos a 768p con acumulación de gradiente 2, muestreo de banda de sigma alto-a-medio (0% por debajo de 0,60), máscara Soft-TAP/partial-RoPE pre-plegada, pérdida Parseval de paso de banda temporal y EMA de 0,99. Además usó un absorbedor de apariencia congelado desechable en la fase 1.
+Los LoRA se entrenaron con Ostris AI Toolkit sobre MiniMax-H3, con el codificador de texto congelado. El adaptador V2 (`H3_AnimateDiff_V2_768.safetensors`) emplea adaptadores de rango 12 exclusivamente de atencion (`attn.qkv_proj` y `attn.out_proj`) en los 50 bloques del transformador principal (0-49), lo que suma 100 capas adaptadas y excluye `mlp.fc1`, `mlp.fc2` y los dos bloques `token_refiner`. Se entreno en dos fases, 1.750 pasos a 512p y 1.000 pasos a 768p, con acumulacion de gradiente 2, usando un absorbedor de apariencia congelado desechable en la fase 1, mascaras Soft-TAP y partial-RoPE preplegadas, una perdida de temporal bandpass tipo Parseval, muestreo de bandas sigma de ruido alto a medio (0 % por debajo de 0,60) y EMA de 0,99.
 
-La V1 incluye dos adaptadores de rango 16: General AnimateDiff FLF 768 (2.500 pasos) y Single AnimateDiff Loop 768 (2.000 pasos). Ambos adaptan cuatro proyecciones por bloque en los 50 bloques principales y en los dos bloques token_refiner, totalizando 208 capas adaptadas por LoRA. La V2 está diseñada para preservar el realismo fotográfico del modelo base y evitar el aspecto "encerado" o plástico típico de otros estilos de movimiento. El kit de entrenamiento completo (parches de ai-toolkit, dataset de 27 clips, tres fases documentadas y 17 checkpoints) se publica en el repositorio MiniMax-H3-AnimateDiff-V2-Source.
+El adaptador V2 Ref2VA se inicializo en caliente desde el V2 (con Soft-TAP desplegado) y se entreno 750 pasos adicionales a 768p con acumulacion de gradiente 2, misma configuracion de 100 capas de atencion y rango 12. Los LoRA de V1 son mas anchos: General AnimateDiff FLF 768 se entreno durante 2.500 pasos y Single AnimateDiff Loop 768 durante 2.000, ambos adaptando 208 capas (transformador completo y refiner) con rango 16. El repositorio complementario `kentskooking/MiniMax-H3-AnimateDiff-V2-Source` publica el kit de entrenamiento completo: parches sobre ai-toolkit, el dataset de 27 clips, el articulo tecnico en tres fases, adiciones al dataset SD 1.5, citas de investigacion y los 17 checkpoints de progresion.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V) con movimiento surrealista de estilo AnimateDiff.
-- Generación de vídeo a partir de una imagen (I2V) con morphing suave entre fotogramas.
-- Interpolación entre primer y último fotograma (FLF2V) con la LoRA V1 General AnimateDiff FLF.
-- Creación de bucles de movimiento continuo a partir de una sola imagen con la LoRA V1 Single AnimateDiff Loop.
-- Flujo multi-imagen continuo (hasta 8 imágenes encadenadas) con la V2.
-- Compatibilidad con muestreo Turbo de 8 pasos y con el modo base de 20 pasos.
-- Integración con ComfyUI mediante workflows listos para arrastrar y soltar.
-- Soporte de prompts automáticos por parejas de fotogramas mediante Gemini (grupo opcional en el workflow Auto_Prompt).
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo de vídeo).
+- Generacion de video a partir de texto (T2V), de imagen a video (I2V) y de flujo entre multiples imagenes (Multi-Image Flow), incluyendo bucles continuos de hasta 8 imagenes.
+- Control de morphing surrealista y transiciones fluidas entre fotogramas clave (FLF, primer y ultimo fotograma) con el LoRA General AnimateDiff FLF 768.
+- Generacion de bucles de movimiento a partir de una sola imagen con Single AnimateDiff Loop 768.
+- Disparadores de prompt especificos: `AnimateDiff, ` (con coma y espacio) para V2; `admv2` para V2 Ref2VA; `animatediff` opcional en V1 FLF; `pinkmorph` documentado como disparador con efecto secundario de tinte rosado en V1 Loop.
+- Compatibilidad con workflows estandar de ComfyUI para MiniMax-H3 y con checkpoints Turbo de 8 pasos o base de 20 pasos.
+- Composicion con otros modulos: refiner de realismo late-MLP de Kijai, `bypass_turbo`, Fast Preview (KJNodes), SageAttention y generacion automatica de prompts por lotes mediante Gemini (`H3ExperimentsGeminiFLFBatch`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingue, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rápido de vídeo generativo en ComfyUI: cargar el workflow H3_Multi_Image_Flow.json y generar clips con la V2 a fuerza 0,75–0,80 para obtener morphing suave sin perder el realismo de piel y luz del modelo base.
-- Interpolación de fotogramas en postproducción: usar la LoRA V1 FLF con un primer y un último fotograma para rellenar transiciones en montajes, ajustando la fuerza entre 1,0 y 2,0 según la intensidad de movimiento deseada.
-- Creación de bucles para contenido en redes sociales: la LoRA V1 Single AnimateDiff Loop permite generar vídeos en bucle a partir de una única imagen, útil para GIFs, banners animados o fondos de vídeo.
-- Efectos visuales surrealistas en publicidad: la V2 está entrenada para morphing estilizado, adecuada para transiciones creativas entre productos o escenas manteniendo textura fotográfica.
-- Investigación en personalización de modelos de vídeo: el kit de entrenamiento publicado (dataset de 27 clips, parches de ai-toolkit, 17 checkpoints) sirve como base reproducible para estudiar el ajuste fino de LoRA en difusión de vídeo.
-- Generación automática de secuencias multi-imagen con prompts: el workflow Auto_Prompt con Gemini permite encadenar hasta 8 imágenes con prompts por pareja, útil para storyboards animados o demos de producto.
-- Experimentación con cuantizaciones INT8 ConvRot o NVFP4: la LoRA V2 incluye el nodo H3ExperimentsBypassLoRA para evitar la pérdida por recuantización en los pesos finos de atención al desplegar sobre checkpoints comprimidos.
+- Transiciones fluidas entre imagenes clave en produccion audiovisual: con `H3_AnimateDiff_V2_768.safetensors` a fuerza 0,75-0,80 y `end_sigma = 0,60`, se generan morphs I2V/FLF suaves entre dos fotogramas de referencia manteniendo la textura fotografica del modelo base.
+- Creacion de bucles continuos de 8 imagenes para vinetas sociales o fondos animados: el workflow `H3_Multi_Image_Flow.json` encadena 8 imagenes en un bucle sin costuras, util para contenido de formato corto reproducible.
+- Generacion de video a partir de texto con movimiento estilizado: con fuerza 1,0-1,5 y el preset `T2V - Safest` en `H3ExperimentsCustomSigmas`, se obtiene movimiento surrealista controlado sin sobrecocer la escena con presets mas agresivos.
+- Prototipado rapido en ComfyUI: la integracion con checkpoints Turbo de 8 pasos permite iterar en pocos pasos de muestreo antes de pasar a 20 pasos del modelo base para la version final.
+- Flujos multi-referencia sobre H3 Ref2VA: con el adaptador V2 Ref2VA y el disparador `admv2`, se incorpora movimiento AnimateDiff a workflows que utilizan imagenes de referencia, encajando con el LoRA Turbo Ref2V cuando se muestrea en 8 pasos.
+- Investigacion y reproduccion de entrenamiento de LoRA para video: el kit de `MiniMax-H3-AnimateDiff-V2-Source` (dataset de 27 clips, parches de ai-toolkit y 17 checkpoints de progresion) permite reproducir el entrenamiento y analizar el efecto de cada fase y del muestreo de sigmas.
+- Integracion en pipelines de generacion de video con prompts automatizados: el workflow `H3_Multi_Image_Flow_Auto_Prompt.json` cablea prompts por pares de imagenes a traves de la API de ComfyUI, reduciendo la redaccion manual en lotes grandes.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica para los LoRA; depende del checkpoint del modelo base H3 (no se documenta en la información proporcionada).
-- GPU recomendadas: no disponibles en la información proporcionada; el modelo base H3 y los workflows de ComfyUI suelen requerir GPUs de gama alta, pero no se confirman modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: ComfyUI (con el nodo H3ExperimentsBypassLoRA del paquete ComfyUI-MiniMaxH3-Experiments v0.2.0+), disponible en ComfyUI Manager como comfyui-minimaxh3-experiments; también se mencionan nodos opcionales KJNodes Fast Preview y SageAttention.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 0,8 GB; el requisito de VRAM real lo determina el modelo base MiniMax-H3, cuyas dimensiones no se detallan en la informacion disponible.
+- La carga recomendada en checkpoints INT8 ConvRot y NVFP4 es mediante el nodo `H3ExperimentsBypassLoRA` (en lugar de `LoraLoaderModelOnly`) para evitar perdida por recuantizacion en los pesos de atencion.
+- La mayoria de checkpoints MiniMax-H3 indicada (INT8 ConvRot, NVFP4) sugiere despliegue en GPU con cuantizacion de 8 y 4 bits; no se especifican modelos de GPU concretos en la informacion disponible.
+- Opciones de despliegue documentadas: ComfyUI (workflows incluidos en el repositorio y en `ComfyUI-MiniMaxH3-Experiments` v0.2.0+, instalable desde ComfyUI Manager como `comfyui-minimaxh3-experiments`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El muestreo puede reducirse a 8 pasos con checkpoint Turbo frente a 20 pasos del modelo base, lo que reduce el coste de inferencia de forma proporcional en pasos de denoising.
+- Aceleradores opcionales citados en los workflows: Fast Preview (KJNodes) y SageAttention.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax-H3-AnimateDiff-LoRAs (este) | LoRA para vídeo I2V/T2V sobre H3 | no disponible (0,7 GB repo) | no aplica | MIT (LoRA) + H3 Community License | Hugging Face, ComfyUI |
-| LoRA AnimateDiff estándar para SD 1.5 | LoRA para vídeo sobre SD 1.5 | no disponible | no aplica | varía (habitualmente CreativeML OpenRAIL-M) | Hugging Face, Civitai |
-| LoRA de movimiento para modelos de vídeo propietarios | Adaptadores de estilo | no disponible | no aplica | normalmente no redistribuible | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| Aspecto | MiniMax-H3-AnimateDiff-LoRAs (V2) | LoRA V1 (General FLF / Single Loop) | Alternativas AnimateDiff de la comunidad |
+|---|---|---|---|
+| Tipo | LoRA de atencion sobre MiniMax-H3 | LoRA sobre transformador + refiner | No disponible |
+| Rango / capas adaptadas | Rango 12, 100 capas (solo atencion) | Rango 16, 208 capas | No disponible |
+| Pasos de entrenamiento | 1.750 (512p) + 1.000 (768p); Ref2VA +750 | 2.500 y 2.000 | No disponible |
+| Licencia | MIT | MIT | No disponible |
+| Disponibilidad | Hugging Face + ComfyUI | Hugging Face + ComfyUI | No disponible |
+| Base requerida | MiniMax-H3 FL2VA / Ref2VA | MiniMax-H3 FL2VA | No disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia MIT cubre únicamente los pesos LoRA; el uso con los checkpoints de MiniMax H3 sigue sujeto a la MiniMax H3 Community License Agreement, que puede imponer restricciones adicionales al uso comercial.
-- La V2 puede "sobrecocinar" el movimiento con presets agresivos como T2V - Max Surreal; se recomienda usar T2V - Safest o I2V - Safe Surreal.
-- La LoRA V1 Single AnimateDiff Loop puede teñir la escena de rosa si se usa el trigger pinkmorph; conviene dejar el prompt vacío para preservar colores.
-- El trigger de la V2 requiere incluir "AnimateDiff, " con coma y espacio al inicio del prompt para obtener la fuerza completa; omitirlo reduce el efecto.
-- Al cargar sobre checkpoints INT8 ConvRot o NVFP4 es necesario usar H3ExperimentsBypassLoRA en lugar de LoraLoaderModelOnly para evitar pérdida por recuantización.
-- No se documentan sesgos conocidos ni tasas de alucinación (no aplica a un modelo de vídeo, aunque pueden aparecer artefactos visuales no deseados).
-- No hay información sobre idiomas soportados en los prompts ni sobre límites de longitud de prompt.
-- Los requisitos de hardware y el rendimiento real no están documentados; el despliegue depende del modelo base H3, cuyo consumo de VRAM no se detalla.
+- El adaptador V2 Ref2VA se distribuye como adaptacion en pruebas: el autor indica que las guias detalladas de uso y ajuste aun estan en validacion.
+- Los presets agresivos como `T2V - Max Surreal` pueden "sobrecocer" la generacion con el LoRA V2; se recomiendan `T2V - Safest` y `I2V - Safe Surreal`.
+- En el LoRA V1 Single AnimateDiff Loop 768, el disparador `pinkmorph` puede teñir la escena de rosa; usar prompt vacio ayuda a preservar los colores originales.
+- El disparador de V2 (`AnimateDiff, `) requiere la coma y el espacio finales para obtener la fuerza completa.
+- Cargar el LoRA con el nodo estandar `LoraLoaderModelOnly` sobre checkpoints INT8 ConvRot o NVFP4 puede provocar perdida por recuantizacion en los pesos de atencion.
+- Los requisitos de VRAM, contexto y rendimiento del modelo base MiniMax-H3 no estan documentados en la informacion disponible, por lo que no se pueden garantizar despliegues en hardware concreto.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas; al tratarse de un modelo de generacion de video, los artefactos visuales y las derivas de coherencia temporal son riesgos habituales no cuantificados aqui.
+- La licencia MIT es permisiva y no restringe el uso comercial del adaptador, pero el uso del modelo base MiniMax-H3 queda sujeto a su propia licencia, no incluida en esta informacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-LoRAs
+- Repositorio en Hugging Face: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-LoRAs
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Kit de entrenamiento y checkpoints: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-V2-Source
-- Repositorio del nodo ComfyUI: https://github.com/Kentskooking/ComfyUI-MiniMaxH3-Experiment
+- Kit de entrenamiento y dataset: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-V2-Source
+- Pack de nodos ComfyUI: https://github.com/Kentskooking/ComfyUI-MiniMaxH3-Experiment
 - Workflows de ejemplo: https://github.com/Kentskooking/ComfyUI-MiniMaxH3-Experiment/tree/main/example_workflows
 - Ostris AI Toolkit: https://github.com/ostris/ai-toolkit
+- Workflow `H3_Multi_Image_Flow.json`: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-LoRAs/blob/main/H3_Multi_Image_Flow.json
+- Workflow `H3_Multi_Image_Flow_Auto_Prompt.json`: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-LoRAs/blob/main/H3_Multi_Image_Flow_Auto_Prompt.json
+- Workflow `example_workflow_h3_animatediff_lora.json`: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-LoRAs/blob/main/example_workflow_h3_animatediff_lora.json

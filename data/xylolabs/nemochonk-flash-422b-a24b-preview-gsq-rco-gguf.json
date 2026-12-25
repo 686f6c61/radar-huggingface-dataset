@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GSQ-RCO-GGUF",
   "created_at": "2026-12-19T19:03:10.000Z",
-  "updated_at": "2026-12-24T01:28:41.000Z",
+  "updated_at": "2026-12-24T20:39:14.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "imatrix"
   ],
   "likes": 4,
-  "downloads_30d": 11626,
+  "downloads_30d": 12588,
   "trending_score": 0,
   "parameters": 422234747987,
   "parameters_human": "422.23B",

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "aoikamishiro/japanese-reranker-base-v2-GGUF",
+  "slug": "aoikamishiro-japanese-reranker-base-v2-gguf",
+  "author": "aoikamishiro",
+  "url": "https://huggingface.co/aoikamishiro/japanese-reranker-base-v2-GGUF",
+  "created_at": "2026-12-25T08:45:43.000Z",
+  "updated_at": "2026-12-25T08:46:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "modernbert",
+    "reranker",
+    "text-ranking",
+    "ja",
+    "base_model:hotchpotch/japanese-reranker-base-v2",
+    "base_model:quantized:hotchpotch/japanese-reranker-base-v2",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 132403713,
+  "parameters_human": "132.4M",
+  "storage_bytes": 267404960,
+  "storage_human": "267 MB",
+  "context_length": 8192,
+  "base_model": "hotchpotch/japanese-reranker-base-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

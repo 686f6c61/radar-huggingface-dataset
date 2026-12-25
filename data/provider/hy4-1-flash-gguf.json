@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Provider/Hy4.1-flash-GGUF",
+  "slug": "provider-hy4-1-flash-gguf",
+  "author": "Provider",
+  "url": "https://huggingface.co/Provider/Hy4.1-flash-GGUF",
+  "created_at": "2026-12-24T20:54:33.000Z",
+  "updated_at": "2026-12-24T22:59:30.000Z",
+  "license": "tencent-hy-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "llama.cpp",
+  "languages": [],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "mxfp4",
+    "hy4.1-flash",
+    "hunyuan",
+    "moe",
+    "multimodal",
+    "base_model:tencent/Hy4.1-flash",
+    "base_model:quantized:tencent/Hy4.1-flash",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 218938353741,
+  "parameters_human": "218.94B",
+  "storage_bytes": 154931077760,
+  "storage_human": "154.9 GB",
+  "context_length": 1048576,
+  "base_model": "tencent/Hy4.1-flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "provider - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/provider.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"provider\" – Dictionnaire français-anglais et moteur de recherche de …"
+    },
+    {
+      "title": "Définition de provider | Dictionnaire français - La langue française",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/provider",
+      "snippet": "Définitions de « provider » Définition - La langue française Un « provider » est un terme anglais utilisé pour désigner un fournisseur …"
+    },
+    {
+      "title": "PROVIDER | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/provider",
+      "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
+    },
+    {
+      "title": "provider | Flutter package - Pub",
+      "url": "https://pub.dev/packages/provider",
+      "snippet": "Dec 10, 2026 · ProxyProvider is a provider that combines multiple values from other providers into a new object and sends the result …"
+    },
+    {
+      "title": "Provider - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Provider",
+      "snippet": "This disambiguation page lists articles associated with the title Provider. If an internal link incorrectly led you here, you may wish to …"
+    }
+  ]
+}

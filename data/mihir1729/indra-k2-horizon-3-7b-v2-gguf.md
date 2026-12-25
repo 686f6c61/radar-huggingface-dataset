@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Indra K2-Horizon-3.7B v2 es un ajuste fino mediante QLoRA de 4 bits del modelo base IFM/K2-Horizon-3.7B, desarrollado por el usuario Mihir1729 y publicado en formato GGUF para su uso con llama.cpp. El modelo está orientado específicamente al uso de herramientas (tool calling) y function calling en agentes locales, con integración prevista en el framework Indra Setu (versión 2.0.0-setu) y en clientes compatibles con la API de OpenAI.
+Indra K2-Horizon-3.7B v2 (GGUF) es una adaptación cuantizada en formato GGUF del modelo base IFM/K2-Horizon-3.7B, un modelo de 3.700 millones de parámetros orientado a generación de texto. La publica el usuario Mihir1729 y está pensada para su uso dentro de Indra Setu y en flujos de agentes locales con llamadas a herramientas (tool calling) al estilo Hermes. El ajuste se realizó mediante QLoRA de 4 bits sobre el modelo base y se ha calibrado con una matriz de importancia (imatrix) optimizada específicamente para uso agéntico.
 
-El modelo resuelve el problema de que los modelos base pequeños rara vez generan llamadas a herramientas con esquemas JSON válidos de forma fiable: el ajuste eleva la precisión de tool calling del 3,1 % del modelo base al 90,6 % en un conjunto de evaluación retenido de 32 casos, con una tasa de esquemas válidos también del 90,6 % y cero errores de parseo. Está pensado para ejecutarse en GPUs de consumo, habiéndose probado en una RTX 3050 de portátil con 6 GB de VRAM a 32K de contexto.
+Su relevancia radica en que ofrece una variante cuantizada de 3,28 GB que cabe en GPU de consumo (probado en una RTX 3050 de portátil con 6 GB de VRAM a 32.768 tokens de contexto) con un rendimiento agéntico medido superior a cuantizaciones estándar como Q4_K_M sin calibrar. El repositorio incluye además el artefacto de matriz de importancia completa (252 tensores) para reproducir la cuantización.
 
-Con 3.700 millones de parámetros nominales (según el nombre del modelo base), licencia Apache 2.0 y un único archivo GGUF Q4_K_M de 2,93 GB, es una opción práctica para agentes locales de bajo coste que necesiten invocar herramientas de forma estructurada sin depender de APIs en la nube.
+La ficha se centra en el repositorio GGUF; los parámetros del modelo base se indican solo cuando aparecen en la tarjeta del autor (nombre "3.7B" y arquitectura `k2-horizon` según `llama.cpp`), sin verificar el recuento de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura `k2-horizon` según llama.cpp; detalles internos no disponibles) |
-| Parametros totales | 3.700 millones (según el nombre del modelo base; recuento sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada y probada) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, generada con llama.cpp CUDA 12.4, build b13548) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | `k2-horizon` (reconocida por `llama.cpp` b13548 o superior); transformer segun modelo base, detalles internos no disponibles |
+| Parametros totales | 3.700 millones (segun nombre del modelo base `IFM/K2-Horizon-3.7B`; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion de ejecucion documentada; verificado a 32K en RTX 3050) |
+| Tipos de cuantizacion | Cuantizacion mixta con imatrix: `IQ4_XS` en el grueso + `Q6_K` (`attn_output`, `attn_v`, `ffn_down`) + `Q5_K` (`attn_q`, `attn_k`) + `Q8_0` (`output.weight`); tambien `Q4_K_M` estandar sin calibrar |
+| Idiomas soportados | Ingles (campo `language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `indra-k2-horizon-3.7b-v2-Q4_K_M.gguf`, 2,93 GB) |
+| Formato de pesos | GGUF (libreria `llama.cpp`); tamano de repo 6,7 GB; archivo recomendado 3,28 GB; baseline `Q4_K_M` 2,94 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IFM/K2-Horizon-3.7B (commit `2934d95c436feafc7f31d6185681bc05f0cd08e6`, Apache 2.0) y se ajusta mediante QLoRA de 4 bits con SFT, usando rango r=16, alpha=32 y 33.914.880 parámetros entrenables. El entrenamiento se realizó durante 3 épocas (129 pasos, grad_accum=4) en 2 GPUs Kaggle T4, con una duración de aproximadamente 69,6 minutos (4177,8 s) y un pico de VRAM de 10,94 GiB. La pérdida de validación final fue de 0,7126, con un mínimo de 0,68486 en el paso 80.
+El modelo parte de `IFM/K2-Horizon-3.7B` (commit `2934d95c436feafc7f31d6185681bc05f0cd08e6`, licencia Apache 2.0). Sobre él se aplicó un ajuste supervisado con QLoRA de 4 bits (`r=16`, `alpha=32`), con 33.914.880 parámetros entrenables, 3 épocas y 129 pasos, `grad_accum=4`, en 2 GPU Kaggle T4. La pérdida de entrenamiento empleó entropía cruzada dispersa solo en el turno del asistente, por fragmentos (`chunked assistant-only sparse cross-entropy`). El entrenamiento duró aproximadamente 69,6 minutos (4.177,8 s), con un pico de VRAM de 10,94 GiB. La pérdida de validación final fue 0,7126, con un mínimo de 0,68486 en el paso 80.
 
-Los datos de entrenamiento consistieron en 3 sesiones reales de agente Hermes y 12 sesiones sintéticas de uso de herramientas (340 muestras de entrenamiento y 64 de validación, tokenizadas con `max_length=3072`), cubriendo 56 herramientas registradas, restricciones negativas y turnos de calibración directa sin herramientas. Se empleó entropía cruzada dispersa solo sobre el asistente y troceada. La plantilla de chat requiere los kwargs `{"tool_call_format":"json","reasoning_effort":"low"}` para reproducir las condiciones de entrenamiento.
+Los datos de entrenamiento consistieron en 3 sesiones reales de agente Hermes y 12 sesiones sintéticas de uso de herramientas (340 ejemplos de entrenamiento y 64 de validación tokenizados con `max_length=3072`). La innovación destacable del repositorio no está en la arquitectura sino en la cuantización: se generó una matriz de importancia (imatrix) de 252/252 tensores con Hessiano en CUDA sobre 60 fragmentos y unos 30.000 tokens agénticos de Indra, que da lugar a una cuantización mixta `IQ4_XS` con precisión selectiva en capas de atención, FFN y salida. El artefacto `imatrix-all36.gguf` (7,95 MB) permite reproducir o recuantizar desde F16.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat compatible con llama.cpp (`--jinja`).
-- Tool calling y function calling con esquemas JSON: el ajuste eleva la precisión del 3,1 % al 90,6 % en el conjunto retenido.
-- Restricciones negativas: el modelo respeta instrucciones del tipo "no uses esta herramienta" (0,0 % de llamadas innecesarias en evaluación).
-- Calibración sin herramientas: capacidad de responder directamente sin invocar herramientas cuando la tarea no lo requiere.
-- Soporte de agentes multi-paso: en la suite end-to-end de Indra Setu superó 7 de 10 pruebas funcionales, incluyendo enrutamiento a terminal local, escritura y verificación de archivos, generación de presentaciones PPTX, escaneo de secretos, parcheo quirúrgico de código Python y comprobación honesta de archivos inexistentes.
-- Modo de razonamiento configurable mediante `reasoning_effort` (recomendado `low` con `--reasoning-budget 0 --no-reasoning-preserve`).
-- Sin capacidades de visión: el modelo es solo texto; el autor recomienda emparejarlo con Qwen2-VL u OCR para imágenes.
-- Multiidioma: no disponible (solo inglés).
+- Generación de texto en inglés en formato conversacional.
+- Llamadas a herramientas (tool calling / function calling) con formato JSON, configurable mediante `tool_call_format="json"` en la plantilla Jinja.
+- Comportamiento agéntico local: en la batería de 28 casos en vivo logra 25/28 (89,3 %) de aprobados, 27/28 (96,4 %) de precisión de herramienta, 0 errores de parseo, 0 violaciones de restricciones negativas y 0 llamadas innecesarias.
+- Control de esfuerzo de razonamiento (`reasoning_effort="low"`) y presupuesto de razonamiento desactivable con `--reasoning-budget 0`, pensado para respuestas directas sin cadena de pensamiento visible.
+- Integración OpenAI-compatible a través de `llama-server` (`/v1/chat/completions`), compatible con clientes como Indra Setu.
+- Texto únicamente: sin visión, audio ni otras modalidades (`supports_vision: false`).
+- Multilingüe: no disponible; la ficha declara solo inglés.
 
 ## Casos de uso
 
-- Agentes locales de automatización de escritorio: el modelo enruta correctamente entre herramientas locales (terminal, escritura de archivos) y evita `web_search` cuando la instrucción lo prohíbe, lo que lo hace adecuado para flujos que deben permanecer offline.
-- Asistentes de línea de comandos con function calling: con un `llama-server` en local y la API compatible con OpenAI, puede integrarse en herramientas CLI que necesiten invocar funciones estructuradas (leer archivos, ejecutar comandos, parchear código) con temperatura 0,2 y esquemas JSON válidos al 90,6 %.
-- Depuración de código en pipelines locales: la suite end-to-end demuestra la capacidad de ejecutar un test `unittest` que falla, aplicar un parche quirúrgico y verificar que pasa, lo que permite usarlo en bucles de corrección automática de tests.
-- Generación de documentos y presentaciones: el caso de las 3 diapositivas PPTX con fondo oscuro (`bg_rgb == 0B1220`) muestra que puede rellenar plantillas de herramientas especializadas (skills pack de Indra Setu) para generar artefactos ofimáticos.
-- Escaneo y redacción de secretos: puede ejecutar herramientas de búsqueda de credenciales y redactar los resultados, útil en revisiones previas a commit en entornos locales.
-- Asistente de terminal multiplataforma: con el skill `cli-win-linux-cheatsheet` puede responder consultas sobre comandos de PowerShell y Bash; el autor advierte usar barras normales (`C:/...`) en Windows para evitar que el shell elimine las barras invertidas.
-- Prototipado de agentes en hardware de consumo: al caber en 6 GB de VRAM a 32K de contexto, sirve para desarrollar y probar flujos de agente Hermes/Indra Setu en portátiles antes de desplegar en modelos mayores.
+- Agentes locales con herramientas: ejecutar un agente que decida entre llamadas como `write_file` o `web_search` se beneficia de la calibración agéntica de la cuantización y de la baja tasa de llamadas innecesarias medida (0 en 28 casos).
+- Escritorio u portátil con GPU de 6 GB: el archivo de 3,28 GB con caché KV `q4_0` (delta de VRAM de 4.633 MB a 32K) permite servir un agente conversacional de 32K tokens en una RTX 3050 o similar, algo inviable con modelos de mayor tamaño.
+- Asistente de automatización de ficheros y scripts: el soporte JSON de tool calling y la temperatura recomendada de 0,2 encajan con tareas deterministas de crear o editar archivos locales a partir de instrucciones en lenguaje natural.
+- Backend OpenAI-compatible para prototipos: Indra Setu y otros clientes pueden apuntar a `http://127.0.0.1:8100/v1` con modelo `indra-k2-3.7b-q4km` sin cambiar el código del cliente.
+- Flujos de CI/CD o pruebas automáticas de agentes: el reducido tamaño y la ausencia de dependencias de nube permiten empaquetar el GGUF en entornos de integración para validar prompts y herramientas antes de subir a producción.
+- Despliegue con presupuesto de razonamiento nulo: tareas de respuesta corta y extracción estructurada donde no interesa effort de razonamiento, configurando `--no-reasoning-preserve` y `reasoning_effort="low"`.
+- Investigación sobre cuantización: el repositorio publica la imatrix completa y las métricas de perplejidad por variante, por lo que sirve como base para estudiar el impacto de la calibración en modelos de 3,7B.
 
 ## Benchmarks y rendimiento
 
-Evaluación de tool calling retenida (N = 32):
+| Metrica | IQ4_XS mixta (recomendada) | Q4_K_M sin calibrar |
+|---|---|---|
+| Tamano | 3,28 GB | 2,94 GB |
+| Perplejidad agéntica retenida (`c=512`) | 8,1335 ± 0,363 | 8,3511 ± 0,373 |
+| Prueba en vivo (28 casos) | 25/28 (89,3 %) | 23/28 (82,1 %) |
+| Precisión de herramienta | 27/28 (96,4 %) | 26/28 (92,9 %) |
+| Velocidad a 32K | 38,85 tok/s (`q4_0` KV) / 32,21 tok/s (`q8_0` KV) | 29,08 tok/s (`q8_0` KV) |
 
-| Metrica | Base (IFM/K2-Horizon-3.7B) | v1 SFT | v2 SFT (este modelo) |
-|---|---|---|---|
-| Precisión de herramienta | 3,1 % | 68,8 % | 90,6 % |
-| Tasa de esquema válido | 3,1 % | 68,8 % | 90,6 % |
-| Errores de parseo | 21 / 32 | no disponible | 0 / 32 |
-| Llamadas innecesarias a herramientas | 0,0 % | 33,3 % | 0,0 % |
-
-Prueba exacta de McNemar frente al modelo base: 28 victorias y 0 regresiones (p = 0,0).
-
-Suite end-to-end en Indra Setu 2.0.0-setu (10 prompts, RTX 3050 de 6 GB): 7/10 aprobados funcionales (5/10 estrictos por un bug del callback del ejecutor de pruebas en P1/P3). Aprobados: enrutamiento a terminal local sin `web_search`, escritura y verificación de archivo, conteo de líneas de cheatsheet de PowerShell, PPTX oscuro de 3 diapositivas, escaneo de secretos redactados, fallo de `unittest` en Python con parche quirúrgico y comprobación honesta de archivo inexistente (9,03 s). Fallidos: confusión de puertos en servidor web local de 5+ pasos (P4), omisión del script auxiliar `eda_csv.py` (P6) y parada tras eliminar Bash las barras invertidas de Windows (P10).
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La perplejidad de la cuantización mixta (8,1335) supera a la de un `Q5_K_M` completo (8,1487) según la tarjeta. En comprobaciones de perplejidad con `c=2048`, la caché KV `q4_0` da 8,2058 frente a 8,1496 con `q8_0`, con un ahorro de unos 610 MB de VRAM a 32K y un 20,6 % más de velocidad. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB para el archivo Q4_K_M (2,93 GB) más la caché KV; el autor lo probó a 32K de contexto con caché KV en q8_0 en una RTX 3050 de portátil con 6 GB.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para contexto moderado; RTX 3050 de 6 GB es el mínimo probado. No se han publicado pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más (probado en RTX 3050 de portátil).
-- Opciones de despliegue: llama.cpp build b13548 o superior (builds anteriores fallan con `unknown model architecture: 'k2-horizon'`); `llama-server` con `--jinja`, `--flash-attn on`, `--cache-type-k q8_0 --cache-type-v q8_0`, `--ctx-size 32768`, `-np 1`, `--reasoning-budget 0`, `--no-reasoning-preserve` y `--temp 0.2`. Compatible con clientes de la API de OpenAI mediante la URL base `http://127.0.0.1:8100/v1`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; el único dato de tiempo es una comprobación de archivo inexistente en 9,03 s dentro de la suite end-to-end.
+- VRAM estimada: la tarjeta reporta un delta de 4.633 MB a 32K con caché KV `q4_0` y 5.243 MB con `q8_0`, sobre el modelo de 3,28 GB; es decir, alrededor de 8 GB totales o menos con `q4_0` a contexto completo.
+- GPU recomendadas: probado explícitamente en una RTX 3050 de portátil con 6 GB a 32K; cabe en GPU de consumo de gama media con al menos 6 GB, preferiblemente 8 GB o más.
+- Cabe en GPU de consumo: sí, con `-ngl 99` y flash attention activado.
+- Opciones de despliegue: `llama-server` de `llama.cpp` (build b13548 o superior obligatoria; builds antiguas fallan con `unknown model architecture: 'k2-horizon'`), con `--jinja`, `--flash-attn on`, `--cache-type-k q4_0` y `--cache-type-v q4_0`. No se documentan otros motores.
+- Rendimiento medido: 38,85 tok/s con caché KV `q4_0` y 32,21 tok/s con `q8_0` a 32K de contexto en la GPU de prueba. La latencia no se reporta.
+- Configuración de plantilla obligatoria: `LLAMA_ARG_CHAT_TEMPLATE_KWARGS='{"tool_call_format":"json","reasoning_effort":"low"}'`, `--reasoning-budget 0`, `--no-reasoning-preserve` y `--temp 0.2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento agéntico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Indra K2-Horizon-3.7B v2 (este) | 3.700 M (nominal) | 32K | 90,6 % en conjunto retenido propio | Apache 2.0 | GGUF en HF |
-| IFM/K2-Horizon-3.7B (base) | 3.700 M (nominal) | no disponible | 3,1 % en el mismo conjunto | Apache 2.0 | HF |
-| v1 SFT (mismo autor) | 3.700 M (nominal) | no disponible | 68,8 % en el mismo conjunto | Apache 2.0 | no disponible como repo separado en la información |
+| Indra K2-Horizon-3.7B v2 (este) | 3,7B | 32K | 25/28 (89,3 %), PPL 8,1335 | Apache 2.0 | GGUF en Hugging Face |
+| Q4_K_M sin calibrar (variante del mismo repo) | 3,7B | 32K | 23/28 (82,1 %), PPL 8,3511 | Apache 2.0 | GGUF en Hugging Face |
+| IFM/K2-Horizon-3.7B (base) | 3,7B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Otros modelos de ~3,7B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de 3-4B de la competencia (por ejemplo, familias Qwen, Llama o Phi) en la información proporcionada.
+No se han identificado en la información proporcionada otros modelos de la misma categoría con datos comparables.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente `en`; el rendimiento en castellano no está evaluado y probablemente sea degradado.
-- Contexto efectivo de entrenamiento limitado: las muestras se tokenizaron con `max_length=3072`, aunque la ventana de inferencia recomendada sea de 32K; el comportamiento más allá de 3K tokens no está validado por el autor.
-- Dataset de entrenamiento muy pequeño: 3 sesiones reales y 12 sintéticas (340 muestras de entrenamiento); el riesgo de sobreajuste a los formatos de herramientas de Indra Setu y a los esquemas concretos usados en entrenamiento es alto.
-- Dependencia de la versión de llama.cpp: builds anteriores a b13548 fallan con `unknown model architecture: 'k2-horizon'`.
-- Dependencia de kwargs de plantilla: es necesario pasar `{"tool_call_format":"json","reasoning_effort":"low"}` para reproducir el comportamiento de entrenamiento; sin ellos el rendimiento puede degradarse.
-- Fallos documentados en tareas multi-paso: confusión de puertos en un servidor web local de 5+ pasos, omisión de scripts auxiliares y parada ante eliminación de barras invertidas por Bash en Windows.
-- Sin visión: requiere emparejar con un modelo multimodal u OCR para tareas de imagen.
-- Riesgo de alucinación: no cuantificado en la información disponible; al ser un modelo de 3,7B con ajuste en un dominio estrecho, la generación fuera de tool calling puede ser menos fiable.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero el modelo base y los datos de entrenamiento (sesiones Hermes) deben cumplir sus propias condiciones.
-- El recuento de parámetros no está verificado y el tamaño del repo (3,2 GB) incluye el archivo GGUF de 2,93 GB; no se deben inferir tamaños de pesos adicionales a partir del recuento.
+- Idioma: solo inglés; no hay evaluación ni garantía fuera de ese idioma.
+- Modalidad: texto únicamente. Para imágenes hay que combinar con un modelo como Qwen2-VL u OCR.
+- Sesgos: no se documentan análisis de sesgos en la información disponible.
+- Alucinación: no hay evaluación de alucinación; la perplejidad y la batería agéntica son las únicas métricas publicadas.
+- Contexto: 32.768 tokens es la configuración probada; no se documenta el máximo nativo del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los requisitos de la licencia del modelo base, ya que la tarjeta solo la identifica como Apache 2.0.
+- Compatibilidad de motor: requiere `llama.cpp` b13548 o superior; no se documenta soporte en vLLM, Ollama o TGI.
+- Plantilla: es necesario pasar exactamente los kwargs usados en entrenamiento (`tool_call_format="json"`, `reasoning_effort="low"`); omitirlos puede degradar el comportamiento de tool calling.
+- Datos de entrenamiento limitados (15 sesiones, 340 ejemplos), por lo que el ajuste es estrecho y puede no generalizar bien fuera de tareas agénticas parecidas.
+- La etiqueta de parámetros del repositorio no está verificada por el autor; no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B
-- Repositorio Indra Setu (GitHub): https://github.com/Artyfowl1710/indra_Origo-Labs
+- Repositorio GitHub de Indra Setu: https://github.com/Artyfowl1710/indra_Origo-Labs
+- Sitio del proyecto y demo: https://artyfowl1710.github.io/indra_Origo-Labs/

@@ -2,46 +2,49 @@
 
 ## Resumen
 
-RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-i1-GGUF es la coleccion de cuantizaciones GGUF con metodo imatrix del modelo RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0, un modelo MoE multimodal de la familia Qwen 4 afinado para roleplay, escritura creativa y conversacion, publicado por el usuario mradermacher. El modelo base lo desarrolla RINMASHIRO y esta construido sobre una arquitectura Qwen 4 MoE con 56.376.690.560 parametros totales en los metadatos del Hub, aunque la nomenclatura "35B-A3B" sugiere 35.000 millones de parametros totales y 3.000 millones activos por token; ambos datos no son coherentes entre si y no hay informacion adicional para resolver la discrepancia.
+RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-i1-GGUF es la cuantizacion en formato GGUF realizada por mradermacher del modelo RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0, un modelo de arquitectura Mixture-of-Experts (MoE) de la familia Qwen 4 orientado a generacion creativa, roleplay y conversacion multimodal. El modelo base ha sido afinado con DPO (Direct Preference Optimization) y esta etiquetado por su autor como no apto para todas las audiencias (NSFW), con soporte para chino, ingles y japones.
 
-El modelo esta orientado a personajes y roleplay (etiquetas sillytavern, creative-writing, conversational, dpo) e incluye capacidad multimodal de vision. Su relevancia practica radica en que esta disponible en un amplio abanico de cuantizaciones GGUF (de Q2_K a Q6_K, pasando por IQ1/IQ2/IQ3/IQ4), lo que permite desplegarlo en hardware de consumo mediante llama.cpp u Ollama. La licencia es Apache 2.0 y los idiomas declarados son chino, ingles y japones.
+El modelo combina un diseno MoE con capacidades multimodales, lo que permite procesar tanto texto como imagenes dentro de un flujo conversacional. Su nombre indica 35B parametros totales con aproximadamente 3B activos por token, aunque los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, un dato que conviene verificar antes de planificar el despliegue.
+
+La relevancia de esta ficha radica en que mradermacher publica un catalogo extenso de cuantizaciones con imatrix (desde IQ1_S de 20,1 GB hasta Q6_K), lo que facilita ejecutar el modelo en hardware de consumo mediante llama.cpp, con la advertencia de que los niveles mas bajos degradan notablemente la calidad. La licencia Apache 2.0 y el volumen de descargas (11.587) reflejan un interes creciente en modelos MoE abiertos para escritura creativa local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) de la familia Qwen 4, multimodal |
-| Parametros totales | 56.376.690.560 segun metadatos del Hub; la nomenclatura indica 35B |
-| Parametros activos | 3B segun la nomenclatura "A3B" (no confirmado en la informacion) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parametros activos | no disponible (el nombre sugiere ~3B activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_XXS, i1-IQ3_M, i1-Q3_K_M, i1-Q4_K_S, i1-Q4_K_M (cuantizaciones ponderadas con imatrix); versiones estaticas en el repo hermano |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, entre otras; mas imatrix (0,5 GB) |
 | Idiomas soportados | zh, en, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con fichero imatrix y mmproj para vision en el repo estatico) |
+| Formato de pesos | GGUF (cuantizacion i1 con imatrix); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura MoE de la familia Qwen 4, con capacidad multimodal (vision) y etiquetas que indican afinado mediante DPO para conversacion y roleplay. La nomenclatura "35B-A3B" indica un modelo de mezcla de expertos con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Los metadatos del Hub, sin embargo, reportan 56.376.690.560 parametros de pesos completos, cifra que no concuerda con la nomenclatura y que no se puede verificar con la informacion disponible.
+El modelo se basa en una arquitectura MoE de la familia Qwen 4, con atencion transformer y soporte multimodal (vision). La denominacion 35B-A3B indica un modelo con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un denso de igual tamano total. Los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, una discrepancia con el nombre que el autor no aclara en la documentacion disponible y que debe tenerse en cuenta al estimar requisitos de memoria.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de RLHF/DPO ni innovaciones tecnicas especificas del modelo base. Las cuantizaciones i1 de mradermacher se generan con el metodo imatrix (importance matrix), que pondera los tensores segun su importancia para reducir la perdida de calidad en cuantizaciones agresivas. El repositorio incluye un fichero imatrix de 0,5 GB para crear cuantizaciones propias.
+El proceso de entrenamiento incluye una fase de DPO (Direct Preference Optimization), segun la etiqueta `dpo` de la model card, orientada a alinear las respuestas con preferencias de estilo conversacional y creativo. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas adicionales de RLHF. El modelo base procede de RINMASHIRO y se distribuye con etiquetas de roleplay, SillyTavern y creative-writing, lo que sugiere un ajuste fino especifico para personajes y narrativa interactiva.
 
 ## Capacidades
 
-- Generacion de texto conversacional y escritura creativa, con afinado especifico para roleplay y personajes.
-- Capacidad multimodal de vision (el modelo base es multimodal y el repo estatico incluye ficheros mmproj).
+- Generacion de texto conversacional y creativo orientado a roleplay y ficcion.
+- Procesamiento multimodal (vision) mediante el proyecto mmproj, disponible en el repositorio estatico del autor.
+- Afinado con DPO para alinear el estilo de respuesta con preferencias de usuario.
 - Soporte multilingue en chino, ingles y japones.
-- Razonamiento conversacional multi-turno orientado a sesiones de roleplay (etiqueta sillytavern).
-- No se documenta soporte de tool calling, function calling ni uso como agente en la informacion disponible.
-- No se documenta modo de razonamiento extendido ni capacidades de audio.
+- Capacidad de mantener conversaciones multi-turno dentro de los limites de contexto del modelo.
+- Compatibilidad con el ecosistema SillyTavern para roleplay con personajes.
+- Etiquetado como NSFW, con contenido no apto para todas las audiencias.
 
 ## Casos de uso
 
-- Roleplay y personajes conversacionales: el modelo esta afinado especificamente para roleplay y creative writing, por lo que es adecuado para frontends tipo SillyTavern con conversaciones multi-turno y personalidad de personaje consistente.
-- Escritura creativa asistida: generacion de ficcion, dialogos y narrativa en chino, ingles o japones, aprovechando el afinado conversacional y el formato GGUF para ejecucion local.
-- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (36,7 GB) y Q4_K_S (35,3 GB) permiten ejecutar el modelo en estaciones de trabajo con GPU de 48 GB o en configuraciones con offload a CPU mediante llama.cpp.
-- Prototipado de chatbots con vision: al ser multimodal, permite experimentar con entrada de imagenes y texto en entornos de desarrollo sin depender de APIs externas.
-- Investigacion sobre cuantizacion: el fichero imatrix y la variedad de cuantizaciones (de Q2_K a Q6_K) permiten estudiar el impacto de la cuantizacion en la calidad de modelos MoE.
-- Evaluacion comparativa de modelos MoE: util como referencia para comparar el rendimiento de un MoE de ~35B con 3B activos frente a modelos densos en tareas conversacionales.
+- Roleplay conversacional local: desplegado con llama.cpp y SillyTavern, el modelo gestiona personajes con estilo definido gracias a su ajuste DPO orientado a creative-writing.
+- Escritura creativa asistida: generacion de narrativa en chino, ingles o japones con coherencia estilistica en sesiones largas.
+- Asistentes conversacionales multilingues: atencion a usuarios en zh, en o ja manteniendo el registro y las preferencias de idioma.
+- Analisis de imagenes en contexto conversacional: con los archivos mmproj, el modelo puede describir o comentar imagenes dentro de una conversacion.
+- Prototipado de chatbots de personaje: integracion en pipelines Python con transformers o en frontends compatibles con endpoints GGUF.
+- Investigacion sobre alineacion con DPO: el modelo sirve como caso de estudio para evaluar el efecto del DPO en modelos MoE abiertos.
 
 ## Benchmarks y rendimiento
 
@@ -49,40 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: i1-Q2_K ~25,7 GB; i1-IQ3_XXS ~26,4 GB; i1-IQ3_M ~28,2 GB; i1-Q3_K_M ~29,6 GB; i1-Q4_K_S ~35,3 GB; i1-Q4_K_M ~36,7 GB. Hay que anadir el espacio del contexto KV y, si se usa vision, el fichero mmproj.
-- GPU recomendadas: A100 80 GB, H100 80 GB o RTX 6000 Ada 48 GB para las cuantizaciones Q4 sin offload; en GPUs de 24 GB (RTX 4090, RTX 3090) solo caben las cuantizaciones mas pequenas con offload parcial a CPU.
-- Cabe en GPU de consumo: parcialmente, con cuantizaciones IQ2/IQ3 y offload a CPU; no cabe completo en una RTX 4090 de 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el autor indica compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: desde aproximadamente 20-22 GB para IQ1_S/IQ2_XXS (calidad muy degradada) hasta 41,6 GB para Q5_K_M y mas de 45 GB para Q6_K; la cuantizacion recomendada Q4_K_M ocupa 36,7 GB.
+- Con GPU de 24 GB solo caben las cuantizaciones IQ1/IQ2/IQ3 bajas, con perdida notable de calidad; se recomienda usar offload parcial a CPU o sistemas con 48 GB o mas.
+- GPUs recomendadas: A100 80 GB, H100 80 GB, RTX A6000 48 GB o dos RTX 4090 por cuantizacion; en consumer, una RTX 4090 de 24 GB solo permite cuantizaciones IQ2/IQ3.
+- No cabe en consumer GPU de 24 GB con calidad razonable para esta arquitectura MoE de gran tamano total.
+- Opciones de despliegue: llama.cpp, Ollama (con GGUF personalizado), LM Studio; el modelo base es compatible con transformers y vLLM si se dispone de los pesos originales.
+- Latencia y throughput: no disponibles en la documentacion; dependen del hardware y de la cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0 (i1-GGUF) | 35B-A3B segun nomenclatura (56,4B en metadatos) | no disponible | Apache 2.0 | GGUF en Hugging Face |
-| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0 (base) | 35B-A3B segun nomenclatura | no disponible | Apache 2.0 | Pesos originales en Hugging Face |
-| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF (estatico) | 35B-A3B segun nomenclatura | no disponible | Apache 2.0 | GGUF estatico en Hugging Face |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-i1-GGUF | 56,4B (metadatos) / 35B-A3B (nombre) | no disponible | Apache 2.0 | HF, GGUF (mradermacher) | Multimodal, DPO, roleplay, NSFW, zh/en/ja |
+| Mixtral 8x7B | 46,7B (~12,9B activos) | 32.768 tokens | Apache 2.0 | HF, amplia comunidad | MoE denso en atencion, sin vision |
+| Qwen MoE previos (familia Qwen) | variable | variable | Apache 2.0 | HF | Base arquitectonica de la familia |
+| Modelos densos de ~30B afinados para roleplay | ~30B | variable | variable | HF | Sin arquitectura MoE; mayor coste por token |
 
-No se dispone de informacion sobre modelos comparables de otros autores en la informacion proporcionada.
+La comparativa detallada requiere datos de benchmarks y contexto que no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La discrepancia entre la nomenclatura (35B-A3B) y los metadatos del Hub (56.376.690.560 parametros) debe verificarse antes de dimensionar hardware.
-- El modelo esta etiquetado como not-for-all-audiences y nsfw, con contenido orientado a roleplay adulto; no es adecuado para despliegues publicos sin moderacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- Idiomas soportados limitados a chino, ingles y japones; no se declara soporte de espanol.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado en contextos de roleplay/NSFW puede estar sujeto a normativas adicionales.
-- Las cuantizaciones de baja precision (Q2_K, IQ2, IQ3) degradan la calidad; el autor recomienda Q4_K_M como opcion rapida y Q4_K_S como optima en relacion tamano/velocidad/calidad.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados.
-- El repositorio ocupa 313,9 GB, lo que exige espacio de almacenamiento considerable si se descargan todas las cuantizaciones.
+- Contenido NSFW: el modelo esta etiquetado como not-for-all-audiences, por lo que no es adecuado para entornos profesionales o usuarios menores de edad.
+- Calidad degradada en cuantizaciones bajas: IQ1/IQ2 pueden producir respuestas incoherentes; el autor recomienda IQ3 o superiores.
+- Discrepancia de parametros: el nombre indica 35B-A3B pero el Hub reporta 56,4B; verificar antes de dimensionar hardware.
+- No hay datos publicados de benchmarks, contexto o composicion del dataset; la evaluacion de calidad requiere pruebas propias.
+- Idiomas limitados a zh, en y ja; no hay soporte documentado para castellano.
+- Riesgo de alucinacion comun en modelos de roleplay creative-writing, especialmente en tareas factuales.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el contenido generado ni sobre el cumplimiento de politicas de contenido.
+- Riesgo de sesgos de genero, cultura y contenido adulto heredados del dataset de afinado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-i1-GGUF
 - Modelo base: https://huggingface.co/RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF
-- Pagina de resumen del modelo: https://hf.tst.eu/model#RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-i1-GGUF
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-i1-GGUF
+- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

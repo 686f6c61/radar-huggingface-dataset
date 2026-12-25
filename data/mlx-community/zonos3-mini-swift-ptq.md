@@ -2,91 +2,92 @@
 
 ## Resumen
 
-ZONOS3-Mini-swift-ptq es una conversión a formato MLX del modelo de síntesis de voz ZONOS3-Mini desarrollado por Zyphra, publicada por la comunidad mlx-community. Se trata de un sistema text-to-speech multilingüe con clonación de voz que genera audio a 44,1 kHz y está diseñado para ejecutarse en tiempo real sobre Apple Silicon. El repositorio contiene una versión post-training-quantized (PTQ) del backbone, adaptada específicamente para el port en Swift denominado mlx-zonos3-tts-swift, que permite integrar el modelo en aplicaciones nativas de macOS e iOS.
+ZONOS3-Mini-swift-ptq es una conversión a formato MLX del modelo de síntesis de voz ZONOS3-Mini de Zyphra, empaquetada específicamente para el port en Swift sobre Apple Silicon `mlx-zonos3-tts-swift`. El modelo original resuelve síntesis de voz multilingüe en tiempo real a 44,1 kHz con clonación de voz a partir de un embedding de hablante de 192 dimensiones, y esta conversión lo hace consumible desde aplicaciones Swift nativas en macOS/iOS sin dependencias de Python.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo, sino una redistribución técnica: los tensores conservan los nombres y metadatos del release GGUF original de Zyphra, y las cuantizaciones GGUF Q4_0 y Q8_0 se reempaquetan bit a bit en la forma afín de MLX (group size 32) sin recuantizar. Esto lo diferencia del repositorio mlx-community/ZONOS3-Mini, orientado al port en Python de mlx-audio; ninguno de los dos ports carga los ficheros del otro.
+El repositorio no contiene pesos nuevos: repackea bit a bit los bloques `Q4_0`/`Q8_0` del GGUF oficial de Zyphra a cuantización afín de MLX (grupo de 32), mantiene el decodificador de códec en fp16/fp32 y el codificador de hablante MECT-B2 en fp32, y añade 27 voces predefinidas en un único `voices.json`. El tamaño total del repo es de 1,3 GB, con backbone cuantizado a 4 bits en expertos y 8 bits en mezcladores de secuencia.
 
-El modelo resuelve el problema de disponer de TTS multilingüe de alta calidad con clonación de voz en el ecosistema Apple, donde las alternativas de inferencia suelen requerir Python. Según la model card, en un chip M5 Max alcanza aproximadamente 9-10 veces el tiempo real con primer audio en decenas de milisegundos, 1,6 GB residentes y 2,8 GB de pico.
+La relevancia ahora es de infraestructura: permite ejecutar TTS de calidad 44,1 kHz con clonación de voz enteramente en local sobre Apple Silicon, con latencia de primera muestra en decenas de milisegundos y unas 9-10 veces tiempo real en un M5 Max según la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone tipo language model con sequence mixers (gated-delta) y decoder de codec `keep2_plain`; encoder de altavoz MECT-B2 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE, aunque el backbone usa "expertos" a 4 bits) |
+| Arquitectura | Backbone tipo Mixture-of-Experts con mezcladores de secuencia (según nombres de tensores en la model card); decodificador de códec `keep2_plain`; codificador de hablante MECT-B2 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (arquitectura MoE mencionada, número no publicado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Backbone: 4 bits en expertos, 8 bits en sequence mixers y cabeza de logits; decoder en fp16/fp32; speaker encoder en fp32 |
-| Idiomas soportados | Multilingüe (lista concreta no disponible) |
-| Licencia | Apache-2.0 (pesos); código Swift MIT |
-| Formato de pesos | safetensors (MLX affine quantization, group size 32) |
+| Tipos de cuantizacion | 4 bits en expertos y 8 bits en mezcladores de secuencia (repack de `Q4_0`/`Q8_0` GGUF a cuantización afín MLX, grupo 32); head de logits a 8 bits; códec en fp16/fp32; codificador de hablante en fp32 |
+| Idiomas soportados | Multilingüe (etiqueta `multilingual`); normalización de texto para 43 idiomas en el paquete Swift 0.3.0+; lista concreta de idiomas no disponible |
+| Licencia | Apache-2.0 para los pesos (Zyphra, Inc.); código Swift bajo MIT |
+| Formato de pesos | `safetensors` (MLX), con `config.json`, `tokenizer.json` y `voices.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ZONOS3-Mini de Zyphra combina un backbone de lenguaje con mezcladores de secuencia (sequence mixers) de tipo gated-delta, según se deduce de la mención al kernel Metal gated-delta heredado de mlx-lm. El sistema se descompone en tres componentes: el language model que procesa el texto y produce representaciones acústicas, un decoder de codec denominado `keep2_plain` que convierte dichas representaciones en audio a 44,1 kHz, y un speaker encoder MECT-B2 que extrae embeddings de altavoz de 192 dimensiones para la clonación de voz. El tokenizador es SuperBPE, embebido en el GGUF del backbone.
+La model card describe un backbone de lenguaje con mezcladores de secuencia y capas de expertos, derivado del GGUF post-training-quantized oficial de Zyphra (`gguf/backbone-ptq.gguf`). El sistema completo combina tres componentes: el backbone LM que produce representaciones de audio, el decodificador de códec `keep2_plain` (derivado de `gguf/zac-keep2.gguf`) que convierte esas representaciones en audio a 44,1 kHz, y el codificador de hablante MECT-B2 (`gguf/spk-encoder.gguf`) que extrae embeddings de 192 dimensiones para condicionar la voz. El tokenizador es un SuperBPE embebido en el GGUF del backbone.
 
-La conversión a MLX no introduce cambios en los valores: los bloques GGUF Q4_0 y Q8_0 se reempaquetan bit a bit en la forma afín de MLX con group size 32. El único tensor calculado es la cabeza de logits, que Zyphra cuantiza a Q8_0 al cargar un backbone cuantizado, y este repositorio almacena el resultado de esa misma operación. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+La conversión no reentrena ni recalibra: los bloques `Q4_0`/`Q8_0` de GGUF se reempaquetan bit a bit a cuantización afín de MLX, y el único tensor calculado es la head de logits, que replica la cuantización a `Q8_0` que aplica el servidor MLX original al cargar un backbone cuantizado. Se añaden 143 filas de embeddings de texto extra (138 de pronunciación, 1 de inicio, 4 de pausa) en fp16 procedentes de `pause_tokens_s5000.pt` de Zyphra. El repositorio fuente es `Zyphra/ZONOS3-Mini` en la revisión `7146a686b62bcb0661528fa300984e815e10152b`. No se publican en la información disponible datos sobre tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe a 44,1 kHz con calidad de audio completa.
-- Clonación de voz a partir de un embedding de altavoz de 192 dimensiones, ya sea extraído de una referencia PCM o seleccionado entre las 27 voces predefinidas incluidas en `voices.json`.
-- Generación en tiempo real: aproximadamente 9-10 veces el tiempo real en un M5 Max.
-- Baja latencia de primer audio: decenas de milisegundos.
-- Inferencia nativa en Apple Silicon mediante MLX y Swift.
-- Integración con MLXEngine a través del paquete `MLXZonos3TTS` en la capacidad `tts`.
-- Reproducibilidad por semilla en el runtime Swift (aunque no replica las tomas del runtime original).
-- No incluye: normalización de texto, control de duración, steering de entrega, acentos, edición de voz, modo de referencia cruda, decoder `full_mr`, encoder de referencia crudo, backbone de edición de voz ni bundle de steering.
+- Síntesis de voz multilingüe a 44,1 kHz en tiempo real.
+- Clonación de voz a partir de un embedding de hablante de 192 dimensiones, ya sea extraído de una referencia PCM o tomado de `voices.json` (27 voces predefinidas).
+- Normalización de números, fechas y símbolos en 43 idiomas mediante `zyphra-textnorm` en el paquete Swift 0.3.0 y posteriores.
+- Estabilización de textos muy cortos (una o dos palabras) en versiones 0.3.0+.
+- Control de pausas mediante tokens de pausa (cuatro marcadores, con efecto máximo de unos 0,5 s).
+- Ejecución nativa en Swift sobre MLX, integrable mediante `MLXEngine` como paquete `MLXZonos3TTS` en la capacidad `tts`.
+- Generación determinista reproducible con semilla dentro de Swift (aunque no reproduce las tomas del runtime original).
 
 ## Casos de uso
 
-- Síntesis de voz en aplicaciones nativas de macOS e iOS: el modelo se integra como paquete Swift (`MLXZonos3TTS`) y permite generar voz en local sin depender de servicios en la nube, con 1,6 GB residentes y 2,8 GB de pico en M5 Max.
-- Lectura de contenido en aplicaciones de accesibilidad: la baja latencia de primer audio (decenas de milisegundos) y la velocidad de 9-10× tiempo real permiten leer pantallas o documentos de forma fluida en dispositivos Apple Silicon.
-- Asistentes conversacionales locales: la clonación de voz con 27 voces predefinidas o embeddings personalizados permite dotar de identidad sonora a asistentes que se ejecutan íntegramente en el dispositivo.
-- Generación de audiolibros y pódcasts: la salida a 44,1 kHz y el soporte multilingüe permiten producir narraciones de calidad sin infraestructura de GPU dedicada, siempre que se escriban números, fechas y abreviaturas de forma explícita por la ausencia de normalización de texto.
-- Prototipado de interfaces de voz en Swift: al estar empaquetado para MLXEngine y el ecosistema Swift, se puede integrar en prototipos de UI de voz sin salir del stack nativo de Apple.
-- Clonación de voz consentida para demos y pruebas: el modelo permite generar muestras con la voz de un hablante a partir de una referencia PCM, con la advertencia de que la similitud es aproximada y menor que la de modelos de clonación de mayor tamaño.
+- Lectura por voz en aplicaciones macOS/iOS nativas: integrando `ZONOS3TTS` en una app Swift se puede convertir texto a audio a 44,1 kHz con latencia de primera muestra de decenas de milisegundos, adecuado para asistencia por voz offline.
+- Audiolibros y podcasts generados localmente: el modelo permite narrar textos largos sin salida a la nube, seleccionando entre las 27 voces de `voices.json` o clonando una voz con consentimiento.
+- Atención al cliente en dispositivos Apple: el TTS se puede combinar con LLMs locales mediante `MLXEngine`, produciendo respuestas habladas en la propia máquina con un pico de 2,8 GB de memoria según la model card.
+- Accesibilidad y lectores de pantalla: la síntesis multilingüe con normalización de números y fechas en 43 idiomas cubre la lectura de interfaces con cifras y símbolos sin preprocesado manual.
+- Doblaje y prototipado de contenido: clonación aproximada de voz de un hablante autorizado para generar borradores de locución y pruebas de doblaje en distintos idiomas.
+- Agentes conversacionales locales: al ejecutarse a 9-10 veces tiempo real en un M5 Max, el modelo puede servir como capa de voz de un agente que necesite respuestas habladas rápidas en un portátil.
+- Generación de avisos y notificaciones habladas en sistemas embebidos con Apple Silicon: la huella residente de 1,6 GB y el pico de 2,8 GB permiten incrustar TTS en daemons nativos sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de rendimiento en hardware: aproximadamente 9-10× tiempo real en un M5 Max, primer audio en decenas de milisegundos, 1,6 GB residentes y 2,8 GB de pico.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento aportados son de eficiencia en hardware: en un Apple M5 Max mediante el port Swift, el modelo alcanza aproximadamente 9-10 veces tiempo real, primera muestra de audio en decenas de milisegundos, 1,6 GB de memoria residente y 2,8 GB de pico.
 
 ## Requisitos de hardware
 
-- VRAM/residencia estimada: 1,6 GB residentes y 2,8 GB de pico en un M5 Max, según la model card.
-- GPU recomendadas: Apple Silicon (el modelo está diseñado para MLX y el port Swift); no se indica compatibilidad con GPU NVIDIA o AMD.
-- Cabe en consumer GPU: el modelo está orientado a Apple Silicon; no se dispone de datos para GPUs de consumo convencionales.
-- Opciones de despliegue: MLX con el port Swift `mlx-zonos3-tts-swift`, o a través de MLXEngine con el paquete `MLXZonos3TTS`; no es compatible con el port Python de mlx-audio.
-- Latencia y throughput: 9-10× tiempo real y primer audio en decenas de milisegundos en M5 Max; no se dispone de datos para otros chips.
+- Memoria: 1,6 GB residentes y 2,8 GB de pico según la model card en un M5 Max; el repo completo ocupa 1,3 GB en disco.
+- GPU recomendadas: hardware Apple Silicon (M1 o posterior); las cifras de rendimiento proporcionadas corresponden a un M5 Max, no hay datos de chips inferiores.
+- Compatibilidad con GPU de consumo NVIDIA/AMD: no disponible en la información proporcionada; las versiones GGUF del modelo original de Zyphra podrían ejecutarse con otros runtimes, pero este repositorio MLX no está pensado para ello.
+- Opciones de despliegue: paquete Swift `mlx-zonos3-tts-swift`, o integración vía `MLXEngine` (`MLXZonos3TTS`); para Python existe la conversión separada `mlx-community/ZONOS3-Mini` orientada a `mlx-audio`; vLLM, llama.cpp, Ollama o TGI no están indicados para este formato.
+- Latencia: primera muestra de audio en decenas de milisegundos y 9-10 veces tiempo real en M5 Max; throughput y latencia en otros chips no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| ZONOS3-Mini-swift-ptq (este) | no disponible | no disponible | multilingüe | Apache-2.0 | safetensors MLX | Port Swift para Apple Silicon; 27 voces; 44,1 kHz |
-| mlx-community/ZONOS3-Mini | no disponible | no disponible | multilingüe | Apache-2.0 | safetensors MLX | Mismo modelo base, port Python (mlx-audio); ficheros no interoperables con el port Swift |
-| Zyphra/ZONOS3-Mini (original) | no disponible | no disponible | multilingüe | Apache-2.0 | GGUF / original | Release de referencia con decoder `full_mr`, encoder crudo, edición de voz y steering |
+| Modelo | Backend / formato | Papel en ecosistema | Licencia |
+|---|---|---|---|
+| mlx-community/ZONOS3-Mini-swift-ptq | MLX + Swift (`mlx-zonos3-tts-swift`) | Conversión cuantizada a 4/8 bits del ZONOS3-Mini para apps Swift nativas | Apache-2.0 |
+| mlx-community/ZONOS3-Mini | MLX + Python (`mlx-audio`) | Conversión del ZONOS3-Mini para el port Python de MLX | Apache-2.0 |
+| Zyphra/ZONOS3-Mini | PyTorch / GGUF original | Modelo de referencia de Zyphra con runtime propio; incluye decodificador `full_mr`, encoder de referencia sin cuantizar, edición de voz y guiado | Apache-2.0 |
 
-No se dispone de información sobre otros modelos TTS comparables en la documentación proporcionada.
+No se dispone en la información proporcionada de datos comparativos de benchmarks frente a otros modelos TTS de la misma categoría, como sistemas de clonación de voz en abierto; dichos datos se marcan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- El texto se pronuncia tal cual se escribe: el port Swift no incluye normalización de texto, por lo que números, fechas y abreviaturas deben escribirse de forma explícita.
-- La clonación de voz es aproximada: se basa en un embedding de 192 dimensiones y la similitud con la referencia es menor que la de modelos de clonación de mayor tamaño; el modo de referencia cruda del original no está portado.
-- No están portados los objetivos de duración, el steering de entrega, los acentos ni la edición de voz.
-- Una semilla es reproducible en Swift pero no reproduce las tomas del runtime original.
-- No se incluyen el decoder `full_mr`, el encoder de referencia crudo y su profesor SSL, el backbone de edición de voz con adaptadores ni el bundle de steering.
-- Los ficheros no son interoperables con el port Python de mlx-audio: cada port requiere su propia conversión.
-- Restricciones éticas: clonar una voz solo con el consentimiento de su propietario.
-- Licencia Apache-2.0 para los pesos, sin términos adicionales por la conversión; el código Swift es MIT y deriva del runtime MIT de Zyphra.
-- No se dispone de información sobre sesgos, riesgo de alucinación en el contenido hablado ni limitaciones idiomáticas concretas más allá de la naturaleza multilingüe declarada.
+- El texto se pronuncia tal cual se escribe a menos que la petición indique un idioma; la normalización de números, fechas y símbolos y la estabilización de textos cortos requieren el paquete Swift 0.3.0 o superior.
+- Los marcadores de pausa son intensidades, no duraciones: el más largo produce aproximadamente 0,5 s, también en el runtime original de Zyphra.
+- La clonación de voz es aproximada: parte de un embedding de 192 dimensiones y la similitud con la referencia es inferior a la de modelos de clonación de mayor tamaño; el modo de referencia cruda del original no está portado.
+- No están portados los objetivos de duración, el guiado de estilo de dicción, los acentos ni la edición de habla.
+- Una semilla es reproducible dentro de Swift, pero no reproduce las tomas del runtime original.
+- No se incluyen el decodificador `full_mr`, el encoder de referencia cruda ni su maestro SSL, el backbone de edición de habla con adaptadores ni el paquete de guiado.
+- Los pesos de este repositorio no cargan en el port Python `mlx-audio`, ni los de `mlx-community/ZONOS3-Mini` cargan en este port Swift: los diseños de nombres de tensores y metadatos son incompatibles.
+- Licencia: Apache-2.0 para los pesos de Zyphra, sin términos adicionales por la conversión; el código Swift es MIT y usa un kernel Metal de `mlx-lm` bajo MIT.
+- Advertencia ética explícita de la model card: clonar una voz solo con el consentimiento de su titular.
+- Sesgos conocidos y riesgos de alucinación en la síntesis hablada no están documentados en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mlx-community/ZONOS3-Mini-swift-ptq
 - Modelo base: https://huggingface.co/Zyphra/ZONOS3-Mini
-- Conversión para mlx-audio: https://huggingface.co/mlx-community/ZONOS3-Mini
+- Conversión para Python: https://huggingface.co/mlx-community/ZONOS3-Mini
 - Port Swift: https://github.com/xocialize/mlx-zonos3-tts-swift
-- mlx-audio: https://github.com/Blaizzy/mlx-audio
-- MLXEngine: https://github.com/xocialize/mlx-engine-swift
-- Runtime de referencia de Zyphra: https://github.com/Zyphra/ZONOS3-Mini
+- Integración MLXEngine: https://github.com/xocialize/mlx-engine-swift
+- Port Python de referencia: https://github.com/Blaizzy/mlx-audio
+- Runtime original de Zyphra: https://github.com/Zyphra/ZONOS3-Mini

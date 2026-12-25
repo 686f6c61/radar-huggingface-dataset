@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Qwen3-32B en formato LiteRT-LM es una conversión cuantizada del modelo denso Qwen3-32B de Qwen (Alibaba), empaquetada por la comunidad litert-community para su ejecución con el runtime LiteRT-LM sobre backend GPU (WebGPU). El repositorio ofrece dos artefactos: una versión int4 de 19,6 GB y una versión int8 de 32,9 GB, ambas con una ventana de contexto de 4.096 tokens en el runtime (frente a los 32.768 tokens nativos del modelo original).
+Este repositorio aloja dos conversiones a LiteRT-LM del modelo Qwen/Qwen3-32B, un transformer denso de 32.800 millones de parámetros desarrollado por Alibaba (Qwen). Las conversiones, realizadas por la comunidad litert-community, están pensadas para ejecutarse en el backend GPU de LiteRT-LM en hardware Apple (GPU Metal/WebGPU), lo que permite llevar un modelo de 32B a un Mac con memoria unificada sin necesidad de GPUs dedicadas de centro de datos.
 
-El modelo base es un transformer denso de 32.800 millones de parámetros con 64 capas, 64 cabezas de consulta y 8 cabezas clave-valor, con modo de razonamiento (thinking) activable o desactivable mediante la plantilla de chat. La relevancia de esta conversión radica en que permite ejecutar un modelo de 32B en equipos con GPU integrada o Apple Silicon mediante WebGPU, sin necesidad de CUDA ni de servidores dedicados, a costa de reducir el contexto efectivo a 4.096 tokens.
+El problema que resuelve es el de la inferencia local de modelos de gran tamaño en equipos de consumo: el archivo int4 (19,6 GB) cabe cómodamente en un M4 Max de 128 GB y alcanza 15,88 tokens/s de decodificación y 159,58 tokens/s de prefill. El archivo int8 (32,9 GB) prioriza precisión sobre velocidad (13,23 tokens/s de decodificación). Ambos usan una ventana de contexto configurada de 4096 tokens, reduciendo sustancialmente el contexto nativo de 32.768 tokens del modelo original.
 
-La conversión se realizó con litert-torch 0.10.0 y ai-edge-quantizer 0.10.1, y los pesos se externalizaron a una sección TFLiteWeights para reducir el tamaño del grafo. El rendimiento medido en un Apple M4 Max (128 GB) es de 15,88 tokens/s en decodificación para int4 y 13,23 tokens/s para int8.
+La relevancia actual radica en que Qwen3 incluye modo de razonamiento (etiquetas think) y es un referente open source en razonamiento y generación de código, y estas conversiones demuestran que LiteRT-LM puede ejecutar modelos de 32B en GPUs de Apple con precisión aceptable frente al checkpoint original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), 64 capas, 64 cabezas Q, 8 cabezas KV |
-| Parametros totales | 32,8 mil millones (modelo base Qwen3-32B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens en el runtime LiteRT-LM (32.768 nativos en el modelo base) |
-| Tipos de cuantizacion | int4 blockwise (bloques de 32) e int8 per channel |
-| Idiomas soportados | Ingles (segun metadatos del repo) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (.litertlm) con pesos externalizados en seccion TFLiteWeights |
+| Arquitectura | Transformer denso (64 capas, 64 cabezas query, 8 cabezas key-value) |
+| Parametros totales | 32.800 millones (32,8B) |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | 32.768 tokens nativos en Qwen3-32B; 4096 tokens configurados en estas conversiones LiteRT-LM |
+| Tipos de cuantizacion | int4 blockwise (bloques de 32 con búsqueda de clip) e int8 per-channel; lm_head y tabla de tokens en int8 |
+| Idiomas soportados | en (inglés; el modelo base Qwen3-32B es multilingüe, pero la model card solo declara inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | .litertlm (LiteRT-LM, con sección TFLiteWeights de pesos externos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-32B es un transformer denso con 64 capas, 64 cabezas de atención de consulta y 8 cabezas clave-valor (GQA), con 32.768 tokens de contexto nativo. Incorpora un modo de razonamiento que el modelo activa antes de responder salvo que se desactive mediante la plantilla de chat (parámetro `enable_thinking`). El modelo original fue entrenado por Qwen; los detalles de composición del dataset, número de tokens y método de alineación (RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base es Qwen/Qwen3-32B, un transformer denso de 32,8B parámetros con 64 capas, 64 cabezas de atención query y 8 de key-value (atención GQA) y 32.768 tokens de contexto nativo. Qwen3 incorpora un modo de razonamiento que emite etiquetas think antes de responder, y que puede desactivarse mediante la plantilla de chat (`enable_thinking`).
 
-La conversión a LiteRT-LM se exportó desde el checkpoint bf16 (revisión `9216db57`) con litert-torch y compuestos GPU, generando firmas de prefill y decode. La versión int4 cuantiza las capas lineales del decodificador en bloques de 32 con búsqueda de clip (11 escalas candidatas por bloque, refinadas por mínimos cuadrados y almacenadas en fp16), mientras que el lm_head y la tabla de tokens usan int8 per channel. La versión int8 usa int8 per channel en todas las capas lineales, lm_head y tabla de tokens. En ambas, las activaciones se declaran en fp32 (se probó fp16 en int8 con una mejora del 1,2 % en la mediana de decode, dentro de la variabilidad entre ejecuciones).
+Las conversiones de este repositorio se exportaron desde el checkpoint bf16 (revisión `9216db57`) con litert-torch 0.10.0 y se cuantizaron con ai-edge-quantizer 0.10.1. El archivo int4 usa cuantización blockwise en bloques de 32 con búsqueda de escala por clip (11 candidatas) seguida de tres refinamientos por mínimos cuadrados; el archivo int8 usa cuantización per-channel. Tras cuantizar, los pesos de las capas lineales del decodificador se movieron a una sección TFLiteWeights externa al grafo para LiteRT-LM 0.19.1. En el archivo int8, el uso de activaciones fp16 en lugar de fp32 aumentó la mediana de decodificación un 1,2 %, dentro del margen entre ejecuciones.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento (thinking) activable o desactivable.
-- Razonamiento multi-paso y resolución de problemas matemáticos básicos (verificado con la pregunta "What is 17 + 25?").
-- Generación de código y matemáticas (capacidades heredadas del modelo base Qwen3-32B).
-- Soporte de conversaciones multi-turno mediante la plantilla de chat incluida en los metadatos (canal `thought`, token de parada `<|im_end|>`).
-- Muestreo configurado por defecto: top-k 20, top-p 0,95, temperatura 0,6.
-- No se menciona soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think), activable o desactivable por la plantilla de chat.
+- Generación de código y tareas técnicas afines, heredadas de Qwen3-32B.
+- Capacitación multilingüe en el modelo base (Qwen3), aunque la model card solo declara inglés.
+- Ejecución local en dispositivos con GPU Apple mediante LiteRT-LM (backend GPU), sin servidores externos.
+- Streaming de tokens con sampler configurado (top-k 20, top-p 0,95, temperatura 0,6).
+- No se documenta tool calling, function calling, visión, audio ni capacidades agénticas nativas en la información disponible para esta conversión.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el modelo puede ejecutarse en un Mac con chip M4 Max (128 GB) mediante WebGPU, con 15,88 tokens/s en decodificación para la versión int4, lo que permite asistentes locales sin conexión a la nube.
-- Prototipado de aplicaciones con razonamiento en equipos sin GPU NVIDIA: la versión int4 (19,6 GB) cabe en memoria unificada de equipos Apple de gama alta y permite probar flujos de thinking mode sin infraestructura CUDA.
-- Generación de código en entornos de desarrollo local: el modelo base Qwen3-32B destaca en código; la conversión permite integrarlo en editores o scripts locales con un contexto de 4.096 tokens, adecuado para fragmentos de código y consultas puntuales.
-- Educación y experimentación con cuantización: el repositorio documenta el proceso de conversión (clip search, externalización de pesos), lo que lo convierte en material de referencia para investigadores que estudian el impacto de la cuantización int4/int8 en la fidelidad de tokens.
-- Evaluación de runtimes alternativos: útil para comparar el rendimiento de LiteRT-LM frente a MLX o llama.cpp en el mismo hardware, ya que el autor reporta comparaciones de coincidencia de tokens con la conversión 4-bit de MLX (4.571 frente a 4.548 de 5.100 posiciones).
-- Despliegue en dispositivos con memoria limitada: la versión int8 (32,9 GB) ofrece mayor fidelidad que int4 a costa de más memoria, adecuada para equipos con 64 GB o más de memoria unificada.
+- Inferencia local en estaciones de trabajo Mac: ejecutar Qwen3-32B en un M4 Max sin GPU dedicada, usando el archivo int4 (19,6 GB) para caber en memoria unificada y mantener 15,88 tokens/s de decodificación.
+- Asistente de desarrollo en local: integrar el modelo como autocompletado o chat técnico en editores y scripts personales, aprovechando el modo de razonamiento para tareas de depuración.
+- Prototipado de razonamiento de cadena (chain-of-thought) sin nube: experimentar con el comportamiento con etiquetas think activadas y desactivadas en problemas matemáticos o lógicos, comparando el impacto en calidad frente al coste de tokens.
+- Evaluación comparativa de formatos de cuantización: usar los dos archivos (int4 e int8) para medir el trade-off de precisión frente a velocidad (comparación con la conversión MLX 4-bit y el checkpoint bf16) en tareas de generación.
+- Privacidad en datos sensibles: ejecutar el modelo en local para documentos internos que no pueden enviarse a APIs externas, aprovechando la ventana de 4096 tokens.
+- Enseñanza y demostración de LLM en vivo: mostrar en un portátil Apple la ejecución de un modelo de 32B con LiteRT-LM y su comando `litert_lm_advanced_main` para benchmark y sampler.
+- Integración en pipelines offline de generación: generar resúmenes, clasificaciones o textos en lotes sobre una Mac como servidor local, sin dependencia de infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad y fidelidad de tokens:
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible. La model card solo recoge medidas de rendimiento y precisión de la conversión:
 
-| Metrica | int4 | int8 |
-|---|---|---|
-| Decodificacion (tokens/s) | 15,88 | 13,23 |
+| Medida | Archivo int4 | Archivo int8 |
+|---|---:|---:|
 | Prefill (tokens/s) | 159,58 | 157,80 |
-| Tamano del archivo | 19,6 GB | 32,9 GB |
-| Coincidencia de siguiente token vs. original | 4.571 / 5.100 posiciones | No disponible |
-| Coincidencia de siguiente token vs. MLX 4-bit | 4.548 / 5.100 posiciones | No disponible |
+| Decodificación (tokens/s) | 15,88 | 13,23 |
+| Coincidencias de siguiente token con el original (de 5.100 posiciones) | 4.571 | no disponible |
+| Tamaño del archivo | 19,6 GB | 32,9 GB |
+| Contexto configurado | 4096 | 4096 |
 
-Mediciones realizadas en Apple M4 Max (128 GB, macOS 27.0) con LiteRT-LM v0.19.1, 1.024 tokens de prefill, 256 de decode y caché KV de 2.048 tokens. Ambas versiones superaron la comprobación de precisión del runtime.
+Las medidas se hicieron en un Apple M4 Max (128 GB, macOS 27.0) con LiteRT-LM v0.19.1, 1024 tokens de prefill y 256 tokens de decodificación con caché KV de 2048 tokens. La cifra de coincidencia de 4.571/5.100 se compara con 4.548/5.100 de la conversión 4-bit de la comunidad MLX.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 19,6 GB para int4 y 32,9 GB para int8 (tamano de archivo; la memoria en ejecución es algo mayor por activaciones y caché KV).
-- GPU recomendadas: Apple M4 Max (128 GB) es el hardware de referencia medido; no se reportan mediciones en GPU NVIDIA.
-- Cabe en GPU consumer: si, en equipos Apple Silicon de gama alta con memoria unificada suficiente (64 GB o más para int8; 32 GB o más para int4).
-- Backend: solo GPU (WebGPU); el backend CPU de LiteRT-LM mostró deriva en la elección de tokens para int8 y no se probó int4 en CPU.
-- Opciones de despliegue: LiteRT-LM 0.19.1 y 0.19.2 desde PyPI; se requiere compilar el runtime desde el tag para usar las flags de benchmark y sampler.
-- Latencia y throughput: 15,88 tokens/s decode y 159,58 tokens/s prefill (int4); 13,23 tokens/s decode y 157,80 tokens/s prefill (int8), en M4 Max.
+- VRAM/memoria unificada: al menos ~20 GB para el archivo int4 y ~33 GB para el int8, más memoria para el caché KV y activaciones (el ejemplo de benchmark usó 2048 tokens de KV en 128 GB).
+- GPU recomendada: Apple M4 Max con 128 GB de memoria unificada (entorno medido); se espera funcionamiento en otros chips Apple con WebGPU/Metal compatibles, aunque no hay datos publicados de otros modelos.
+- ¿Cabe en GPU de consumo? En GPUs Apple con memoria unificada sí; no hay datos de ejecución en GPUs NVIDIA consumer en la información disponible.
+- Backend: solo backend GPU de LiteRT-LM. La model card advierte de deriva en la precisión del backend CPU para el archivo int8 (y no se probó el int4 en CPU).
+- Runtime: LiteRT-LM 0.19.1 o 0.19.2 desde PyPI; el benchmark usó v0.19.1 compilado desde tag con `litert_lm_advanced_main`.
+- Latencia y throughput estimados: 159,58 tokens/s de prefill y 15,88 tokens/s de decodificación (int4) en M4 Max 128 GB.
+- No se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI para estos archivos, ya que el formato es .litertlm.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| litert-community/Qwen3-32B (int4) | 32,8B | 4.096 (runtime) | Apache 2.0 | LiteRT-LM, GPU |
-| litert-community/Qwen3-32B (int8) | 32,8B | 4.096 (runtime) | Apache 2.0 | LiteRT-LM, GPU |
-| Qwen/Qwen3-32B (original bf16) | 32,8B | 32.768 | Apache 2.0 | Hugging Face, safetensors |
-| Conversion 4-bit de MLX community | 32,8B | No disponible | No disponible | MLX |
+| Modelo / conversión | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| litert-community/Qwen3-32B int4 (este) | 32,8B | 4096 (LiteRT) | 15,88 tok/s decod. en M4 Max | Apache-2.0 | Hugging Face, 459 descargas |
+| litert-community/Qwen3-32B int8 (este) | 32,8B | 4096 (LiteRT) | 13,23 tok/s decod. en M4 Max | Apache-2.0 | Hugging Face |
+| MLX community 4-bit de Qwen3-32B | 32,8B | no disponible en la información | 4.548/5.100 coincidencias con el original (referencia de la model card) | Apache-2.0 (hereda del base) | Comunidad MLX (referenciada) |
+| Qwen/Qwen3-32B (bf16 original) | 32,8B | 32.768 | no disponible | Apache-2.0 | Hugging Face oficial |
 
-La conversión LiteRT-LM reduce el contexto efectivo de 32.768 a 4.096 tokens y restringe la ejecución a GPU con WebGPU, pero habilita el despliegue en Apple Silicon sin CUDA. La fidelidad de tokens de la versión int4 es comparable a la conversión 4-bit de MLX (4.571 frente a 4.548 de 5.100 posiciones).
+No hay otros datos de rendimiento ni benchmarks comparativos publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Contexto reducido: 4.096 tokens en el runtime frente a 32.768 nativos del modelo base, lo que limita tareas que requieran ventanas largas.
-- Solo backend GPU: el backend CPU de LiteRT-LM mostró deriva en la elección de tokens para int8; int4 no se probó en CPU.
-- Idiomas: los metadatos declaran solo inglés, aunque el modelo base Qwen3-32B es multilingüe; no se garantiza el rendimiento en otros idiomas en esta conversión.
-- Riesgo de alucinación: inherente al modelo base; la cuantización int4 puede aumentar la deriva en token choices (se documentan fallos de precisión con escalas min-max simples antes del clip search).
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-32B tiene su propia licencia enlazada; verificar compatibilidad.
-- El script de clip search para int4 no es público, lo que dificulta reproducir la conversión.
-- Sin datos de benchmarks estandar ni de rendimiento en GPU NVIDIA; las mediciones se limitan a Apple M4 Max.
+- La ventana de contexto efectiva en estas conversiones es de 4096 tokens, muy inferior al contexto nativo de 32.768 tokens de Qwen3-32B; para tareas de contexto largo hay que usar el checkpoint original u otra conversión.
+- El backend CPU de LiteRT-LM presenta deriva en la precisión del archivo int8; el int4 no se probó en CPU. Solo se recomienda el backend GPU.
+- La model card solo declara inglés como idioma soportado, aunque el modelo base Qwen3 es multilingüe; conviene validar el comportamiento en otros idiomas antes de producción.
+- Riesgo de alucinación inherente a modelos de 32B y de cuantización int4; la model card reporta fallos de checks de precisión con configuraciones de cuantización menos cuidadosas (min-max sin búsqueda de escala).
+- Con bloques de 128 y escalas min-max, el archivo falló el chequeo de precisión en GPU (3 de 12 preguntas y 1 de 3 turnos alcanzaron el límite de 2048 tokens); la conversión publicada usa bloques de 32 para mitigarlo.
+- No se documentan capacidades de tool calling ni agentes en esta conversión.
+- La licencia Apache-2.0 permite uso comercial, pero sujeta a las condiciones de la licencia del modelo base Qwen3-32B.
+- La model card indica que la velocidad todavía está en ajuste y que hay actualizaciones previstas; el estado de rendimiento puede cambiar.
+- La precisión de coincidencia con el original (~89,6 % de posiciones en int4) implica diferencias respecto al checkpoint bf16 en tareas sensibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Qwen3-32B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Licencia: https://huggingface.co/Qwen/Qwen3-32B/blob/main/LICENSE
-- Repositorio de conversion (int8): https://github.com/john-rocky/hf-to-litertlm/tree/main/qwen3_32b_work
-- Herramienta de externalizacion: https://github.com/john-rocky/hf-to-litertlm/tree/2c2de3a5f35c831b015fd7fc18da130903b6e3b4/tools/externalize
-- Paper Qwen3 (arXiv): https://arxiv.org/abs/2505.09388
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Qwen3-32B
+- Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
+- Licencia del base: https://huggingface.co/Qwen/Qwen3-32B/blob/main/LICENSE
+- Archivo int4: https://huggingface.co/litert-community/Qwen3-32B/blob/main/qwen3_32b_mixed_int4_ekv4096.litertlm
+- Herramienta de externalización de pesos: https://github.com/john-rocky/hf-to-litertlm/tree/2c2de3a5f35c831b015fd7fc18da130903b6e3b4/tools/externalize
+- Script de conversión int8: https://github.com/john-rocky/hf-to-litertlm/tree/main/qwen3_32b_work
+- Artículo de referencia citado: https://arxiv.org/abs/2505.09388

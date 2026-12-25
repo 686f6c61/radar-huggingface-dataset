@@ -25,8 +25,8 @@
     "conversational",
     "arxiv:2406.11235",
     "arxiv:2402.04396",
-    "base_model:brandonmusic/GLM-5.2-SQG-W4A8",
-    "base_model:quantized:brandonmusic/GLM-5.2-SQG-W4A8",
+    "base_model:zai-org/GLM-5.2",
+    "base_model:quantized:zai-org/GLM-5.2",
     "license:other",
     "region:us"
   ],

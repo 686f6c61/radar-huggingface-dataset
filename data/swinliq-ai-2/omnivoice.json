@@ -1334,7 +1334,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-19T05:54:25.013Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "SwinliQ-AIn-2/OmniVoice",
   "renamed_at": "2026-11-11T03:58:22.467Z",
   "benchmarks": [],

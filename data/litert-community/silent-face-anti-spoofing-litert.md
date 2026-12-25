@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Silent-Face Anti-Spoofing (MiniFASNetV2) es un modelo de detección de vida facial (face liveness) y anti-suplantación (anti-spoofing) empaquetado en formato LiteRT/TFLite por la comunidad litert-community. Su función es distinguir un rostro real capturado en directo por la cámara de un ataque de presentación: una foto impresa, una pantalla reproducida o un replay mostrado al sensor. Es el componente antifraude típico de sistemas de login facial y verificación de identidad electrónica (e-KYC).
+Silent-Face-Anti-Spoofing-LiteRT es la conversión a LiteRT/TFLite del modelo MiniFASNetV2 de Minivision, un clasificador CNN de detección de ataques de presentación (liveness) para caras. Evalúa un recorte facial de 80x80 píxeles y determina si corresponde a una cara real o a un engaño (foto impresa o pantalla reproducida ante la cámara). El paquete lo mantiene la comunidad litert-community para su ejecución íntegra en aceleradores GPU y NPU dentro de dispositivos móviles Android, sin fallback a CPU.
 
-El modelo es una CNN pura de tipo MiniFASNetV2 con convoluciones separables en profundidad, extremadamente compacta (1,85 MB) y pensada para ejecución íntegra en el delegado GPU de LiteRT en el dispositivo, sin fallback a CPU. Los pesos proceden del repositorio original de minivision-ai (variante `2.7_80x80_MiniFASNetV2`), con licencia Apache-2.0, y esta versión añade la conversión y validación para LiteRT con soporte de GPU y NPU Hexagon.
+Su relevancia práctica radica en su tamaño mínimo (1,85 MB en float32) y su latencia sub-milisegundo en hardware móvil: 0,64 ms en NPU Hexagon de un Snapdragon 8 Elite Gen 5 y 0,74 ms en GPU Adreno, con carga en 98 ms cuando la compilación de LiteRT está en caché. Se convierte así en un componente utilizable de antifraude biométrico en escenarios de e-KYC, inicio de sesión facial y verificación de identidad en dispositivos, sin salida a la nube.
 
-Su relevancia actual radica en que permite incorporar verificación de vida facial en aplicaciones Android de producción con latencias por debajo del milisegundo en hardware reciente y sin dependencia de la nube, lo que reduce coste, latencia y exposición de datos biométricos.
+El repo acumula 268.778 descargas, está publicado bajo licencia Apache 2.0 y ofrece un grafo completo compatible con delegados GPU (168 de 168 nodos). Se distribuye como fichero TFLite/float32 directamente ejecutable en NPU Qualcomm sin cuantización int8 adicional.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MiniFASNetV2 (CNN con convoluciones separables en profundidad) |
+| Arquitectura | CNN MiniFASNetV2 (convoluciones depthwise-separable, PReLU) |
 | Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de clasificación de imagen) |
-| Tipos de cuantización | float32 (el archivo publicado no requiere int8 para NPU) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | TFLite (LiteRT) |
-| Entrada | `[1, 3, 80, 80]` NCHW, BGR, valores 0-255 sin normalizar |
-| Salida | `[1, 3]` softmax (clase 1 = vivo; clases 0 y 2 = spoof) |
-| Tamaño del modelo | 1,85 MB |
-| Pipeline | image-classification |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (clasificador de imagen, no secuencial) |
+| Tipos de cuantización | float32 (sin cuantización int8 para acceder a NPU) |
+| Idiomas soportados | no disponible (modelo de visión, independiente del idioma) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TFLite / LiteRT (`.tflite`), float32, tamaño 1,85 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional pura MiniFASNetV2 con convoluciones separables en profundidad, diseñada específicamente para la detección de ataques de presentación facial. Al ser una CNN pura, es totalmente compatible con aceleración GPU: la model card reporta 168 de 168 nodos en el delegado GPU, una sola partición y correlación 1.0 frente a PyTorch en CPU. Las activaciones PReLU se rebajan a operaciones relu compatibles con GPU sin necesidad de parches.
+MiniFASNetV2 es una red convolucional pura orientada a clasificación de parches faciales. La entrada es un tensor `[1, 3, 80, 80]` en formato NCHW, canales BGR y valores crudos 0-255 sin normalizar. La salida es un vector `[1, 3]` con softmax: la clase 1 corresponde a cara real, mientras que las clases 0 y 2 corresponden a ataques (impresión o replay). En LiteRT, las activaciones PReLU se convierten en operaciones ReLU compatibles con GPU, lo que permite delegar los 168 nodos del grafo en un único particionado sin parches.
 
-Los pesos originales provienen del proyecto Silent-Face-Anti-Spoofing de minivision-ai. El repositorio original combina dos modelos MiniFASNet (recortes a escala 2,7 y 4,0) junto con un detector de rostros; esta versión LiteRT incluye únicamente el modelo primario `MiniFASNetV2` (escala 2,7). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF o DPO, dado que no es un modelo de lenguaje.
+Los pesos originales proceden del repositorio `minivision-ai/Silent-Face-Anti-Spoofing`, concretamente el checkpoint `2.7_80x80_MiniFASNetV2`. El repositorio original combina dos MiniFASNet (escalas de recorte 2,7 y 4,0) con un detector facial y un ensemble; este paquete distribuye únicamente el modelo primario de 2,7. No se han publicado detalles sobre dataset de entrenamiento, número de tokens, técnicas de aumento ni refinamiento con RLHF en la información disponible. La conversión a LiteRT se realizó con exactitud numérica equivalente a PyTorch (correlación 1,0).
 
 ## Capacidades
 
-- Clasificación binaria efectiva de vida facial: distingue rostro real (clase 1) de ataque de presentación (clases 0 y 2).
-- Detección de ataques por foto impresa y por pantalla reproducida (replay).
-- Inferencia totalmente en GPU mediante el delegado `CompiledModel` de LiteRT, sin fallback a CPU.
-- Ejecución en NPU Hexagon de Qualcomm tal como se publica, con compilación en el dispositivo y caché del artefacto resultante.
-- Ejecución en navegador mediante LiteRT.js con WebGPU.
-- Entrada optimizada para recortes de rostro generados al estilo `CropImage` de Minivision (2,7× la caja facial alrededor de su centro).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de imagen especializado.
+- Clasificación binaria de liveness facial (cara real frente a ataque de presentación) en tres clases con softmax.
+- Detección de ataques de presentación: fotos impresas y pantallas reproducidas ante la cámara.
+- Inferencia on-device mediante LiteRT `CompiledModel` en GPU, CPU/XNNPACK o NPU Qualcomm Hexagon.
+- Ejecución íntegra en grafo GPU (168/168 nodos) sin fallback a CPU.
+- Distribución como TFLite float32 listo para NPU Hexagon v73/v75/v79/v81 según el SoC (SM8550, SM8650, SM8750, SM8850).
+- Ejecución en navegador mediante LiteRT.js con WebGPU (probado en Chromium 151 sobre M4 Max).
+- Entrada extremadamente ligera (80×80, 1,85 MB) que permite su uso en móviles de gama media.
+- No dispone de generación de texto, tool calling, soporte de agentes, capacidades multilingües textuales ni visión general (solo clasificación del parche facial).
 
 ## Casos de uso
 
-- Login facial en aplicaciones Android: el modelo se ejecuta tras el detector de rostros y antes de la comparación biométrica, rechazando fotos o pantallas para evitar suplantaciones con latencias de ~5 ms por fotograma en un Pixel 8a.
-- Verificación de identidad electrónica (e-KYC): integrado en el flujo de captura del documento y selfie, actúa como barrera antifraude que valida que el rostro presentado es una persona real ante la cámara.
-- Control de acceso físico: en terminales de entrada con cámara, el modelo filtra intentos de acceso con imágenes impresas o vídeos reproducidos antes de autorizar.
-- Autenticación en dispositivos de borde sin conectividad: al ocupar 1,85 MB y ejecutarse en NPU/GPU local, es viable en hardware embebido como Raspberry Pi 5 (2,13 ms p50 en CPU con XNNPACK) o en navegadores con WebGPU (1,39 ms p50).
-- Prevención de fraude en banca digital: como paso previo a operaciones sensibles, verifica la presencia de una persona real durante la captura biométrica en la app móvil.
-- Filtrado en pipelines de vídeo en tiempo real: su coste de inferencia sub-milisegundo en NPU (0,64 ms en Snapdragon 8 Elite Gen 5) permite procesar cada fotograma de un flujo de cámara sin degradar la experiencia.
-- Módulo de evaluación en investigación sobre ataques de presentación: sirve como baseline ligero y reproducible para comparar detectores de liveness en dispositivos de borde.
+- Inicio de sesión facial en aplicaciones Android: el modelo recibe un recorte facial 80×80 y rechaza intentos de suplantación mediante foto o pantalla de terceros; su latencia sub-milisegundo permite autenticación interactiva sin percepción de espera.
+- e-KYC y verificación de identidad remota: integrado en el flujo de captura de selfies, filtra ataques de presentación antes de enviar la imagen al backend, reduciendo intentos fraudulentos y costes de verificación.
+- Desbloqueo de aplicaciones bancarias: se puede combinar con un detector facial externo para extraer el recorte y pasar el parche al MiniFASNetV2, manteniendo todo el pipeline en el dispositivo.
+- Control de acceso embebido en quioscos o terminales: el modelo cabe en Raspberry Pi 5 (2,13 ms p50 en CPU/XNNPACK con 4 hilos) y puede habilitar un flujo de verificación liveness en hardware de bajo coste.
+- Autenticación de baja latencia en navegador: mediante LiteRT.js + WebGPU se puede ejecutar liveness en el cliente (1,39 ms p50 en M4 Max), útil para portales web que quieran evitar enviar vídeo continuo al servidor.
+- Antifraude en plataformas de onboarding: el modelo actúa como primera barrera antes de la verificación biométrica dura, filtrando ataques baratos y reduciendo falsos positivos en revisión manual.
+- Módulo de seguridad en aplicaciones de identidad digital soberana: su licencia Apache 2.0 y tamaño mínimo lo hacen apto para su empaquetado en SDK móviles distribuibles a terceros.
+- Evaluación y benchmarking de pipelines LiteRT/NPU: sirve como referencia ligera para medir throughput y latencia de aceleradores móviles (Hexagon, Adreno, XNNPACK) en entornos de ingeniería.
 
 ## Benchmarks y rendimiento
 
-Datos de latencia publicados en la model card:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, etc.) en la información disponible; se trata de un clasificador de imagen, no de un modelo de lenguaje. Las mediciones oficiales se centran en latencia y velocidad de carga:
 
-| Plataforma | Runtime / backend | Grafo en GPU | Latencia |
-|---|---|---|---|
-| Pixel 8a (Tensor G3, Android 16) | LiteRT `CompiledModel` (LITERT_CL), GPU | 168 / 168 | ~5 ms |
-| Pixel 8a (Tensor G3, Android 16) | TFLite `benchmark_model` (TfLiteGpuDelegateV2, OpenCL) | 168 / 168 | 5,1 ms |
-| Pixel 8a (Tensor G3, Android 16) | TFLite `benchmark_model`, CPU (XNNPACK, 4 hilos) | — | 7,9 ms |
-| Galaxy S26 (Snapdragon 8 Elite Gen 5, Hexagon v81) | LiteRT `CompiledModel`, NPU (primera ejecución) | — | 0,61 ms (mediana/mínimo) |
-| Galaxy S26 (Snapdragon 8 Elite Gen 5, Hexagon v81) | LiteRT `CompiledModel`, NPU (en caché) | — | 0,64 ms / 0,61 ms |
-| Galaxy S26 (Snapdragon 8 Elite Gen 5, Adreno) | LiteRT `CompiledModel`, GPU | — | 0,74 ms / 0,67 ms |
-| Raspberry Pi 5 | LiteRT 2.2.0.dev20260804, CPU/XNNPACK, 4 hilos | — | 2,13 ms p50 |
-| Navegador (Chromium 151, M4 Max) | LiteRT.js 2.5.3, WebGPU | — | 1,39 ms p50 |
+| Escenario | Hardware / Runtime | Resultado |
+|---|---|---|
+| Inferencia p50 | Raspberry Pi 5, CPU/XNNPACK, 4 hilos, LiteRT 2.2.0.dev20260804 | 2,13 ms |
+| Inferencia p50 | Chromium 151, M4 Max, LiteRT.js 2.5.3, WebGPU | 1,39 ms |
+| Inferencia NPU (primera ejecución) | Samsung Galaxy S26, Hexagon v81, LiteRT CompiledModel 2.2.0 | 0,61 ms (mediana y mínimo); carga 514 ms |
+| Inferencia NPU (caché) | Samsung Galaxy S26, Hexagon v81 | 0,64 ms mediana; carga 98 ms |
+| Inferencia GPU Adreno | Samsung Galaxy S26 | 0,74 ms mediana; carga 581 ms |
+| Cobertura del grafo en GPU | Pixel 8a, LiteRT CompiledModel GPU y TFLite GpuDelegateV2 | 168/168 nodos |
+| Paridad numérica | LiteRT vs PyTorch | Correlación 1,0 |
+| Aceleración NPU frente a GPU | Snapdragon 8 Elite Gen 5 | 1,2× en inferencia; 5,9× en carga en caché |
 
-Tiempos de carga en Galaxy S26: NPU primera ejecución 514 ms, NPU en caché 98 ms, GPU 581 ms. No se han publicado resultados de benchmarks de precisión (accuracy, APCER, BPCER) en la información disponible.
+En la misma medición sobre Galaxy S26, la NPU reduce la carga en caché de 581 ms (GPU) a 98 ms, y la primera compilación on-device añade un pago único de 514 ms antes de almacenarse en caché.
 
 ## Requisitos de hardware
 
-- VRAM/modelo en memoria: 1,85 MB de pesos; el consumo de memoria es despreciable frente a cualquier modelo de lenguaje.
-- GPU recomendadas: cualquier GPU móvil compatible con LiteRT (Adreno en Snapdragon, Mali en Exynos/Tensor) mediante el delegado `CompiledModel`.
-- NPU: Qualcomm Hexagon v81 (Snapdragon 8 Elite Gen 5) soportada tal cual; requiere las librerías `libLiteRtDispatch_Qualcomm.so`, `libLiteRtCompilerPlugin_Qualcomm.so` (de `litert_npu_runtime_libraries_jit.zip`, release de google-ai-edge/LiteRT) y `libQnnHtp.so`, `libQnnSystem.so`, `libQnnHtpV81Stub.so` del SDK de Qualcomm, colocadas en `jniLibs/arm64-v8a/`.
-- Cabe en cualquier GPU de consumo: no requiere A100, H100 ni RTX 4090; el despliegue objetivo es móvil, embebido y navegador.
-- Opciones de despliegue: LiteRT `CompiledModel` (Kotlin/Android), `ai-edge-litert` Interpreter (Python), TFLite `benchmark_model`, LiteRT.js con WebGPU en navegador.
-- Throughput estimado: a ~0,64 ms por inferencia en NPU, el modelo puede procesar más de 1.500 fotogramas por segundo en teoría; en la práctica el límite lo marca la captura de cámara y el detector de rostros previo.
+- VRAM estimada: inferior a 5 MB para pesos e inferencia en float32 (1,85 MB de fichero). Cabe en cualquier dispositivo con más de 16-32 MB de memoria gráfica o NPU reservada al proceso.
+- GPU recomendadas: cualquier GPU móvil compatible con LiteRT (Adreno, Mali, PowerVR) mediante OpenCL o `LitertCompiledModel`; en escritorio, WebGPU con LiteRT.js; en Raspberry Pi 5 funciona sobre CPU XNNPACK con 2,13 ms por inferencia.
+- Sobremesa con GPU consumer: cabe sin problema en RTX 4090, RTX 3080, RTX 4070 y similares; sin embargo, al tratarse de un modelo orientado a móvil no se recomienda su despliegue en GPU de escritorio salvo pruebas de integración.
+- Aceleradores NPU: Qualcomm Hexagon v73 (SM8550), v75 (SM8650), v79 (SM8750) y v81 (SM8850) según la generación; requiere las librerías `libLiteRtDispatch_Qualcomm.so`, `libLiteRtCompilerPlugin_Qualcomm.so` y las de Qualcomm QAIRT (`libQnnHtp.so`, `libQnnSystem.so`, `libQnnHtpV81Stub.so`, `libQnnHtpV81Skel.so`, `libQnnHtpPrepare.so`, `libQnnIr.so`, `libQnnSaver.so`).
+- Opciones de despliegue: LiteRT `CompiledModel` (Android, Kotlin), LiteRT / `ai_edge_litert` en Python con `Interpreter`, TFLite `benchmark_model` con `TfLiteGpuDelegateV2` para mediciones, LiteRT.js con WebGPU en navegador. No está pensado para vLLM, llama.cpp, Ollama ni TGI: no es un modelo de lenguaje.
+- Latencia y throughput: 0,61-0,64 ms en NPU Hexagon v81, 0,74 ms en GPU Adreno, 1,39 ms en WebGPU sobre M4 Max y 2,13 ms en Raspberry Pi 5 CPU/XNNPACK. El throughput estimado por proceso es de 1.500-1.600 inferencias por segundo en NPU, aunque la entrada no es un flujo continuo sino una captura por evento.
+- Cabe en cualquier GPU consumer de escritorio y en móviles Android desde gama media; no requiere memoria dedicada apreciable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Contexto | Licencia | Disponibilidad |
+| Modelo | Enfoque | Tamaño | Ventana/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Silent-Face-Anti-Spoofing-LiteRT (este) | MiniFASNetV2 CNN | 1,85 MB | no aplica | Apache-2.0 | Hugging Face, TFLite/LiteRT |
-| Silent-Face-Anti-Spoofing (original, minivision-ai) | Ensemble de dos MiniFASNet + detector | no disponible | no aplica | Apache-2.0 | GitHub |
-| Modelos de liveness facial comerciales (p. ej. SDK de verificación) | no disponible | no disponible | no aplica | propietaria | SDK comercial |
+| Silent-Face-Anti-Spoofing-LiteRT (este modelo) | MiniFASNetV2 TFLite para liveness, GPU/NPU móvil | 1,85 MB | 80×80 RGB/BGR | Apache 2.0 | Hugging Face litert-community |
+| Silent-Face-Anti-Spoofing (Minivision, original) | Ensemble de dos MiniFASNet (escalas 2,7 y 4,0) + detector | no disponible | 80×80 | Apache 2.0 | GitHub minivision-ai |
+| Modelos de liveness comerciales (SDK cerrados, p. ej. proveedores biométricos) | Propietario | no disponible | variable | Comercial | Bajo acuerdo |
+| Modelos OpenCV de detección de ataques faciales (p. ej. basados en textura) | Heurísticos/clásicos | muy pequeños | variable | variable | Repositorios abiertos |
 
-La comparación con alternativas de código abierto específicas de detección de ataques de presentación no está disponible en la información proporcionada. La diferencia principal frente al repositorio original es que esta versión incluye solo el modelo primario (escala 2,7) y no el ensemble completo con el segundo modelo.
+El original de Minivision ofrece mayor precisión por ensemble pero no está optimizado para LiteRT/NPU y no incluye delegado GPU completo. Este paquete prioriza inferencia mínima con grafo 168/168 en GPU y NPU sin necesidad de cuantización int8.
 
 ## Limitaciones y advertencias
 
-- No incluye el segundo modelo del ensemble original (escala 4,0); para máxima precisión la model card recomienda alimentar un recorte de rostro detectado y, opcionalmente, combinar con el segundo modelo.
-- La entrada debe respetar exactamente el formato esperado: `[1, 3, 80, 80]` NCHW, BGR, valores 0-255 sin dividir por 255, con recorte al estilo `CropImage` (2,7× la caja facial alrededor del centro, con reducción de escala si excede la imagen y desplazamiento hacia dentro si cruza un borde).
-- Es un clasificador de imagen, no un modelo generativo: no produce texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- No se han publicado métricas de precisión (tasa de aceptación de impostores, tasa de rechazo de usuarios legítimos) en la información disponible, por lo que no puede evaluarse su robustez frente a ataques sofisticados (máscaras 3D, deepfakes) sin pruebas propias.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los pesos originales de minivision-ai y de las librerías de Qualcomm necesarias para NPU, que no se distribuyen en este repositorio.
-- El rendimiento en NPU depende de la versión de LiteRT y del dispositivo; la primera ejecución paga una compilación en el dispositivo (514 ms) y las posteriores cargan desde caché (98 ms).
-- Los tiempos medidos corresponden a hardware concreto (Pixel 8a, Galaxy S26, Raspberry Pi 5, M4 Max); el rendimiento en otros dispositivos puede diferir.
+- Solo distribuye el modelo primario (`MiniFASNetV2`, escala 2,7) sin el segundo modelo del ensemble ni el detector facial; la precisión real dependerá del pipeline de detección y recorte elegido por el usuario (debe replicar `CropImage` de Minivision con factor 2,7 y reglas de recorte).
+- No se han publicado métricas de precisión, recall, FPR ni comparativas con el modelo original; no es posible garantizar tasas de error en producción sin ese dato.
+- Sensible a ataques de presentación más sofisticados (máscaras 3D, deepfakes, iluminación adversa, ataques de inyección virtual de cámara) no documentados en la información disponible.
+- La conversión a float32 sin cuantización int8 añade tamaño frente a variantes cuantizadas; el repo no ofrece una versión int8, por lo que en SoCs sin NPU solo se dispone de GPU/CPU.
+- En GPU Adreno, la carga en caché del shader (581 ms) puede penalizar aplicaciones que instancian el modelo repetidamente; en NPU Hexagon la carga en caché baja a 98 ms.
+- Requiere incluir manualmente las librerías de Qualcomm en `jniLibs/arm64-v8a` para NPU; no se distribuyen en el repo.
+- Licencia Apache 2.0: uso comercial permitido, con obligación de mantener avisos de copyright y licencia; verificar compatibilidad con la procedencia de los pesos originales de Minivision.
+- No se especifican sesgos conocidos por género, etnia o tono de piel de la población de entrenamiento; en una aplicación biométrica es imprescindible auditar las tasas de error por demografía antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Silent-Face-Anti-Spoofing-LiteRT
-- Repositorio original de pesos: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing
-- Ficha de compatibilidad en borde: https://github.com/john-rocky/edge-compat/blob/main/cards/silent-face-anti-spoofing/CARD.md
-- LiteRT (Google AI Edge): https://github.com/google-ai-edge/LiteRT
-- Herramienta de medición LiteRT: https://ai.google.dev/edge/litert/models/measurement
-- Releases de LiteRT (librerías NPU Qualcomm): https://github.com/google-ai-edge/LiteRT/releases
+- Hugging Face: https://huggingface.co/litert-community/Silent-Face-Anti-Spoofing-LiteRT
+- Repo original Minivision: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing
+- Ficha de resultados edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/silent-face-anti-spoofing/CARD.md
+- Herramienta `benchmark_model` de TFLite: https://ai.google.dev/edge/litert/models/measurement
+- Runtime LiteRT de Google (assets para NPU Qualcomm): https://github.com/google-ai-edge/LiteRT/releases

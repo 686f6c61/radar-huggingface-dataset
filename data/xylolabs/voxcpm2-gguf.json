@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/VoxCPM2-GGUF",
   "created_at": "2026-12-20T21:13:03.000Z",
-  "updated_at": "2026-12-20T21:14:48.000Z",
+  "updated_at": "2026-12-24T09:39:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2546,
+  "downloads_30d": 2651,
   "trending_score": 0,
   "parameters": 1471744128,
   "parameters_human": "1.47B",

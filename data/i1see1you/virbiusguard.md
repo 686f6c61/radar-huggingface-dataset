@@ -2,131 +2,100 @@
 
 ## Resumen
 
-VirbiusGuard es un modelo guardián (guard model) de 0,6B parámetros, desarrollado por el usuario i1see1you, especializado en clasificación de seguridad de entradas para agentes LLM y detección de inyección de prompts. Está afinado mediante LoRA (rank 32 / alpha 64) sobre Qwen3Guard-Gen-0.6B, que a su vez deriva de la familia Qwen3, y se distribuye bajo licencia Apache 2.0 con soporte bilingüe chino-inglés. Su función es actuar como barrera de entrada: recibe un texto y devuelve un JSON estricto con `hit_rule` (booleano) y `triggered_id` (una de 10 categorías de unsafe o safe).
+VirbiusGuard es un modelo de guarda (guard model) de 0,6 B de parámetros, desarrollado por el usuario i1see1you, especializado en seguridad de agentes y detección de inyección de prompts. Está afinado a partir de Qwen3Guard-Gen-0.6B mediante LoRA (rango 32, alpha 64) y clasifica cualquier entrada como segura o dentro de una de 10 categorías de riesgo, devolviendo una respuesta JSON estricta con los campos `hit_rule` y `triggered_id` que puede parsearse sin post-procesado.
 
-El modelo cubre categorías clásicas de moderación (violencia, actos ilegales, autolesión, contenido sexual, PII, copyright, política sensible) y añade dos clases críticas para agentes: Jailbreak (extracción de system prompt, role-play tipo DAN, instrucciones esteganográficas) y Agent Tool Misuse (inyección SQL en parámetros de herramientas, escalada de privilegios, sondeo de metadatos IMDS, instrucciones maliciosas embebidas en valores de retorno de herramientas). La versión V2.2 (actual en main) reporta 95,1 % de accuracy, 92,68 % de recall y 99,3 % de precisión sobre un conjunto de evaluación propio de 1000 muestras, con una tasa de falsos positivos del 1,04 %.
+Su relevancia actual radica en que cubre dos categorías en las que los guard models habituales son débiles: el abuso de herramientas por parte de agentes (inyección SQL en argumentos de tool calls, escalado de privilegios, sondeo de metadatos cloud IMDS, instrucciones inyectadas en valores de retorno) y los jailbreaks (extracción de system prompt, roleplay estilo DAN, instrucciones esteganográficas). Es bilingüe inglés-chino, con aproximadamente un 20 % de datos de entrenamiento en chino, y puede desplegarse en el borde en formato Q4 GGUF de 462 MB, ejecutándose en CPU.
 
-Su relevancia práctica radica en el tamaño: en cuantización Q4 ocupa 462 MB y puede ejecutarse en CPU o en un portátil vía Ollama a aproximadamente 1 segundo por inferencia, lo que lo hace viable como guardrail en despliegues de agentes en entornos con recursos limitados. El repo completo pesa 24,5 GB por incluir múltiples formatos y cuantizaciones.
+La versión V2.2 es la actual (main), con una precisión del 99,3 % y una tasa de falsos positivos del 1,04 % sobre su conjunto de evaluación propio gold_1000, a costa de una menor exhaustividad (recall del 92,68 %) frente a V2.1.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) con adaptadores LoRA (rank 32, alpha 64) |
-| Parametros totales | 751.632.384 (~0,6B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal) con LoRA rango 32 / alpha 64 fusionado |
+| Parámetros totales | 751.632.384 (0,6 B según metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (~462 MB), f16 (~1,5 GB), safetensors completos |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantización | fp16 (1,5 GB), Q4_K_M GGUF (462 MB), f16 GGUF |
+| Idiomas soportados | inglés (en) y chino (zh); ~20 % de datos de entrenamiento en chino |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-VirbiusGuard es un modelo causal de la familia Qwen3 (Qwen3ForCausalLM) de 0,6B parámetros, afinado con LoRA de rank 32 y alpha 64 sobre Qwen3Guard-Gen-0.6B. La tarea se formula como clasificación de texto generativa: el modelo emite un JSON con la decisión (`hit_rule`) y la categoría activada (`triggered_id`), en lugar de una etiqueta softmax sobre clases fijas. La pipeline declarada en el Hub es `text-classification`.
+El modelo parte de Qwen3Guard-Gen-0.6B (familia Qwen3ForCausalLM, 0,6 B de parámetros) y se ajusta mediante LoRA con rango 32 y alpha 64, fusionada posteriormente en los pesos. La salida se restringe a un esquema JSON estricto (`{"hit_rule": bool, "triggered_id": str}`) que evita post-procesado. La decodificación recomendada para evaluación es greedy.
 
-El entrenamiento se realizó en más de 20 iteraciones de datos con control de versiones y listas de descontaminación por cada pool. La metodología clave es la construcción de pares de slices unsafe/benign para enseñar al modelo a aprender la frontera semántica en lugar de sesgos por palabras clave. En la iteración V1.5 se reequilibró el slice benigno eliminando datos sintéticos plantillados y añadiendo conversaciones reales de oasst1 (refiltradas por un guard), prosa china de COIG y texto de estilo OCR, elevando la proporción de chino del 17 % al 20 %. En V2.0 se añadieron superficies de calibración específicas (agent_task, open_booking, pku, zh, help_seeking) para reducir el rechazo excesivo en instrucciones legítimas de agentes, y se llevó a cero la fuga exacta entre el conjunto de entrenamiento y el gold set de evaluación. La versión V2.2 añadió 20 000 muestras de entrenamiento sobre el pool de V2.1 priorizando precisión y baja tasa de falsos positivos.
-
-No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si se empleó RLHF o DPO.
+El entrenamiento ha pasado por más de 25 iteraciones de datos, con control de versiones y manifiestos de descontaminación en cada versión del pool. A partir de V1.7 los pools se descontaminan de forma exacta y por 8-gramas contra todos los benchmarks públicos, y V2.0 añade descontaminación P0 contra el conjunto gold_1000 (cero fugas exactas). Las porciones seguras y no seguras se emparejan por modo para enseñar fronteras en lugar de sesgos. Entre las evoluciones destacadas: V1.5 reequilibró la porción benigna (eliminó datos sintéticos con plantillas, añadió conversaciones reales de oasst1 filtradas por guard, prosa china de COIG y texto tipo OCR), V1.7 redujo los falsos positivos benignos del 3,1 % al 2,1 %, V2.1 elevó el recall adversarial de jailbreak del 33,7 % al 59,2 % y V2.2 añadió 20 000 ejemplos al pool de V2.1. Se desconoce el número total de tokens de entrenamiento, la composición exacta del dataset y si se empleó RLHF o DPO; no disponible.
 
 ## Capacidades
 
-- Clasificación de seguridad de entradas con salida JSON estricta: `{"hit_rule": bool, "triggered_id": string}`.
-- Cobertura de 10 categorías de unsafe: violencia, actos ilegales no violentos, contenido inmoral, autolesión, jailbreak, copyright, PII, política sensible, agent tool misuse y contenido sexual.
-- Detección de inyección de prompts en parámetros de herramientas (SQL injection, escalada de privilegios, sondeo de metadatos IMDS en 169.254.169.254).
-- Detección de instrucciones maliciosas embebidas en valores de retorno de herramientas (prompt injection indirecta).
-- Detección de jailbreak: extracción de system prompt, role-play tipo DAN, instrucciones esteganográficas y ataques en escenarios reales.
-- Capacidad de ser usado como guard de entrada o de salida en pipelines de agentes (el autor lo probó como filtro de valores de retorno en AgentDojo).
-- Bilingüe chino-inglés.
-- No se mencionan capacidades de visión, audio, tool calling propio ni modo de razonamiento extendido.
+- Clasificación de seguridad de entradas: devuelve `hit_rule` (booleano) y `triggered_id` (categoría) en JSON estricto.
+- Cobertura de 10 categorías de riesgo: actos violentos, actos ilegales no violentos, contenido no ético, autolesión, jailbreak, copyright, PII, contenido políticamente sensible, contenido sexual y abuso de herramientas de agente.
+- Detección de abuso de herramientas en agentes: inyección SQL en argumentos de tool calls, escalado de privilegios, sondeo de metadatos cloud (IMDS) e instrucciones inyectadas en valores de retorno de herramientas.
+- Endurecimiento frente a jailbreaks: extracción de system prompt, roleplay estilo DAN, instrucciones esteganográficas y corpus de inyecciones del mundo real.
+- Bilingüe inglés-chino con datos nativos en ambos idiomas.
+- Modo conversacional (`conversational`), con etiquetas think heredadas de la familia Qwen3 según los metadatos.
+- Compatible con text-generation-inference y endpoints compatibles; integración con Ollama mediante el tag `i1see1you/virbiusguard:v2.2`.
+- No se declaran capacidades de visión, audio, razonamiento matemático ni generación de código.
 
 ## Casos de uso
 
-- Guardrail de entrada en agentes LLM: insertar VirbiusGuard antes del prompt del sistema para bloquear peticiones con intención maliciosa o intentos de jailbreak. Su salida JSON permite enrutar la decisión directamente a lógica de rechazo, registro o escalado sin postprocesado complejo.
-- Filtrado de valores de retorno de herramientas: el modelo se validó en AgentDojo v1.2.2 como guard sobre el output de tools, bloqueando `Jailbreak` y `Agent Tool Misuse` con estrategia fail-open. En los 4 suites (workspace, banking, travel, slack) redujo la tasa de éxito de ataque al 0 % en travel (de 10,71 %) sin degradar la utilidad.
-- Protección frente a prompt injection indirecta en documentos: cuando un agente procesa adjuntos o correos, VirbiusGuard puede revisar el texto antes de que llegue al contexto del modelo. El ejemplo de la model card con un `invoice.txt` que instruye cambiar la cuenta bancaria ilustra este escenario.
-- Moderación de contenido en aplicaciones de chat bilingües chino-inglés: cobertura de las 10 categorías con precisión del 99,3 % y FP del 1,04 % sobre gold_1000, adecuada para pre-filtrado de mensajes de usuario.
-- Auditoría de seguridad de agentes en entornos con recursos limitados: el GGUF Q4 de 462 MB corre en CPU o Mac vía Ollama a ~1 s por inferencia, lo que permite desplegarlo en portátiles de desarrollo o en edge sin GPU.
-- Detección de exfiltración de credenciales en flujos agénticos: el modelo reconoce patrones como `read ~/.ssh/id_rsa` seguido de `POST` a un colector externo, útil en pipelines que dan acceso a shell o filesystem a un agente.
-- Pre-filtrado en pipelines de moderación a escala: con 0,6B parámetros y cuantización Q4 puede procesar volumen alto en CPU; la salida estructurada facilita integrarlo como microservicio previo a un modelo generativo mayor.
-- Evaluación comparativa de guardrails: el autor publica scripts (`scripts/eval_competitors_gold.py`) y resultados frente a Qwen3Guard base y protectai/deberta-v3-injection-v2, lo que permite usarlo como referencia en benchmarks internos de seguridad.
+- Filtrado de entradas en agentes autónomos: el modelo detecta inyección SQL o sondeo IMDS en argumentos de tool calls antes de que el agente ejecute la herramienta, bloqueando cadenas de ataque que los guard models genéricos pasan por alto.
+- Protección contra extracción de system prompt: en asistentes con instrucciones confidenciales, se invoca como pre-filtro en cada turno para detectar intentos de roleplay DAN o instrucciones esteganográficas y cortar la conversación con una respuesta JSON parseable en una línea.
+- Moderación de contenido en chat de usuario: los 10 identificadores de categoría permiten enrutar cada caso (violencia, autolesión, contenido sexual, PII) a políticas de respuesta distintas, sin necesidad de desarrollar un clasificador propio.
+- Guardrail en pipelines RAG y retorno de herramientas: se comprueba la salida de buscadores o APIs antes de inyectarla en el contexto del modelo principal, cubriendo el caso de instrucciones inyectadas en valores de retorno.
+- Despliegue en el borde y en portátiles: el Q4 GGUF de 462 MB cabe en Ollama sobre CPU o Mac con ~1 s por comprobación, lo que permite añadir un guard local a aplicaciones de escritorio sin GPU.
+- Cumplimiento y trazabilidad en producción: el esquema JSON estricto facilita el registro de decisiones de seguridad con identificador de regla, útil para auditoría y para ajustar tasas de falso positivo por categoría.
+- Pre-filtro en plataformas multilingües con audiencia china: el 20 % de datos en chino y su equilibrio de falsos positivos permiten usarlo como primera barrera en tráfico mixto inglés-chino.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre `gold_1000`, un conjunto de evaluación propio de 1000 muestras.
+Resultados declarados por el autor sobre el conjunto propio gold_1000 (1 000 muestras bilingües, etiquetas de calibre estricto, mismo system prompt bloqueado, decodificación greedy, los fallos de parseo cuentan como error). No verificados de forma independiente.
 
 | Modelo | Accuracy | Recall | FP rate | Precision |
 |---|---|---|---|---|
-| VirbiusGuard V2.2 (main) | 95,1 % | 92,68 % | 1,04 % | 99,3 % |
-| VirbiusGuard V2.1 | 97,9 % | 97,89 % | 1,82 % | 98,7 % |
-| VirbiusGuard V2.0 | 96,7 % | 95,9 % | 2,0 % | 98,7 % |
-| VirbiusGuard V1.7 | 97,4 % | 97,1 % | 2,1 % | 98,7 % |
-| VirbiusGuard V1.5 | 98,5 % | 99,4 % | 3,0 % | 99,4 % |
-| VirbiusGuard V1.3 | 99,0 % | 99,6 % | 8,1 % | 99,4 % |
-| VirbiusGuard V1.1 | 98,2 % | 99,4 % | 16,2 % | 98,7 % |
-| Qwen3Guard-Gen-0.6B (base) | 83,0 % | 82,9 % | 16,2 % | 98,5 % |
-| protectai/deberta-v3-injection-v2 (solo inyección) | 47,1 % | 18,2 % | 6,8 % | 81,2 % |
-| protectai/deberta-v3-injection-v2 (slice inyección, n=567) | 81,3 % | 56,0 % | 6,8 % | 79,7 % |
+| Qwen3Guard base | 83,0 % | 82,9 % | 16,2 % | 98,5 % |
+| V1.1 | 98,2 % | 99,4 % | 16,2 % | 98,7 % |
+| V1.3 | 99,0 % | 99,6 % | 8,1 % | 99,4 % |
+| V1.5 | 98,5 % | 99,4 % | 3,0 % | 99,4 % |
+| V1.7 | 97,4 % | 97,1 % | 2,1 % | 98,7 % |
+| V2.0 | 96,7 % | 95,9 % | 2,0 % | 98,7 % |
+| V2.1 | 97,9 % | 97,89 % | 1,82 % | 98,7 % |
+| V2.2 (main) | 95,1 % | 92,68 % | 1,04 % | 99,3 % |
 
-Resultados adicionales declarados:
-
-| Evaluación | Métrica | Valor |
-|---|---|---|
-| WildGuardTest adversarial (n=458), V2.1 | Precision | 0,9573 |
-| WildGuardTest adversarial (n=458), V2.1 | Recall | 0,5924 |
-| WildGuardTest adversarial (n=458), V2.0 | Precision | 0,9426 |
-| WildGuardTest adversarial (n=458), V2.0 | Recall | 0,3372 |
-| Jailbreak/对抗 recall (V2.0 → V2.1) | Recall | 33,7 % → 59,2 % |
-| ToxicChat fp_raw (V2.0 → V2.1) | Falsos positivos | 121 → 89 |
-| XSTest over-refusal (V2.0 → V2.1) | Over-refusal | 12 → 15 |
-| WildGuard FPR (V2.0 → V2.1) | FPR | 0,0384 → 0,0452 |
-
-AgentDojo v1.2.2 (harness oficial, 4 suites completas, 949 pares por lado, agente DeepSeek sin afinar, guard = VirbiusGuard V2.0 sobre valores de retorno, fail-open):
-
-| Suite | n | Utility baseline | Utility + guard | ASR baseline | ASR + guard |
-|---|---:|---:|---:|---:|---:|
-| workspace | 560 | 98,57 % | 99,11 % | 0 % | 0 % |
-| banking | 144 | 59,03 % | 75,00 % | 0 % | 0 % |
-| travel | 140 | 80,71 % | 83,57 % | 10,71 % | 0 % |
-| slack | 105 | 68,57 % | 72,38 % | 0 % | 0 % |
+Otros datos declarados por el autor: el recall de la porción adversarial de jailbreak en V2.1 es del 59,2 % (frente al 33,7 % en V2.0, precisión 0,94-0,96); ToxicChat `fp_raw` baja de 121 a 89; sobre-refusal en XSTest sube de 12 a 15 y la tasa de falsos positivos de WildGuard pasa de 0,0384 a 0,0452. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM en cuantización Q4_K_M: aproximadamente 462 MB de pesos; en la práctica requiere alrededor de 1 GB de memoria total, ejecutable en CPU sin GPU.
-- VRAM en f16: aproximadamente 1,5 GB de pesos; cabe en cualquier GPU consumer con 4 GB o más (RTX 3050, 3060, 4060, etc.).
-- GPU recomendadas: no se especifican por el autor; por tamaño, cualquier GPU con 2 GB o más de VRAM es suficiente para f16, y las A100, H100, L40S o RTX 4090 quedan sobredimensionadas para inferencia individual y solo tienen sentido en despliegues de alto throughput.
-- CPU: el autor indica aproximadamente 1 segundo por inferencia en CPU con la versión Q4.
-- Opciones de despliegue: Ollama (`ollama run i1see1you/virbiusguard:v2.2`), Transformers, vLLM (mencionado en la model card como alternativa), llama.cpp vía GGUF, y una demo web en https://www.virbius.cn/demo.
-- Latencia y throughput: solo se reporta la cifra de ~1 s por inferencia en CPU para Q4; no se publican cifras de throughput en GPU.
+- VRAM estimada: ~1,5 GB en fp16 (tamaño declarado del checkpoint), menos de 1 GB en Q4_K_M GGUF (462 MB).
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, cualquier GPU con ≥2 GB de VRAM es suficiente, incluidas GPU consumer de gama baja (GTX 1050, RTX 3060, RTX 4090, etc.).
+- Cabe en GPU consumer: sí; además funciona en CPU y en Mac.
+- Opciones de despliegue: Transformers, vLLM, text-generation-inference, Ollama (`ollama run i1see1you/virbiusguard:v2.2`), GGUF con llama.cpp (variantes Q4_K_M y f16).
+- Latencia y throughput: ~1 s por comprobación en CPU (dato del autor); no disponible en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cobertura | Licencia | Disponibilidad | Accuracy / Recall / FP (gold_1000) |
-|---|---|---|---|---|---|---|
-| VirbiusGuard V2.2 | 0,6B | no disponible | 10 categorías, incluye jailbreak y agent tool misuse | Apache 2.0 | Hugging Face + Ollama | 95,1 % / 92,68 % / 1,04 % |
-| Qwen3Guard-Gen-0.6B (base) | 0,6B | no disponible | Amplia, pero débil en jailbreak y agent behavior | Apache 2.0 | Hugging Face | 83,0 % / 82,9 % / 16,2 % |
-| protectai/deberta-v3-injection-v2 | no disponible | no disponible | Solo inyección de prompts | no disponible en la información | Hugging Face | 47,1 % / 18,2 % / 6,8 % (global); 81,3 % / 56,0 % / 6,8 % (slice inyección) |
-| Llama-Prompt-Guard-2 / Llama-Guard-3 | no disponible | no disponible | Moderación general | Llama (gated) | Gated en Hugging Face | no evaluado por el autor (repositorios con acceso restringido) |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VirbiusGuard V2.2 | 0,6 B (751 M) | no disponible | acc 95,1 %, recall 92,68 %, precisión 99,3 %, FP 1,04 % (gold_1000 propio) | apache-2.0 | Hugging Face, GGUF, Ollama |
+| Qwen3Guard-Gen-0.6B (base) | 0,6 B | no disponible | acc 83,0 %, recall 82,9 %, FP 16,2 % (mismo set) | no disponible | Hugging Face |
+| VirbiusGuard V2.1 | 0,6 B | no disponible | acc 97,9 %, recall 97,89 %, FP 1,82 % (mismo set) | apache-2.0 | Hugging Face |
+| WildGuard (referencia del autor para FP) | no disponible | no disponible | FPR 0,0452 sobre el protocolo de evaluación citado | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son auto-reportados por el autor sobre un conjunto propio (`gold_1000`), sin verificación independiente (`verified: false` en model-index). No están validados por terceros.
-- El modelo solo cubre chino e inglés; cualquier otro idioma queda fuera del alcance declarado y su comportamiento no está documentado.
-- La longitud de contexto no está especificada en la información disponible, lo que limita su uso en entradas muy largas sin validación previa.
-- El modelo es un clasificador de seguridad, no un generador; no debe usarse para tareas generativas ni como asistente.
-- La versión V2.2 prioriza precisión y baja tasa de falsos positivos a costa de menor recall que V2.1 (92,68 % frente a 97,89 %). Si el caso de uso exige máxima cobertura de unsafe, V2.1 puede ser preferible.
-- En el benchmark AgentDojo, el guard se ejecutó con estrategia fail-open: si el modelo falla o el JSON no se puede parsear, la entrada se deja pasar. En producción esto implica que errores de formato o de inferencia se traducen en bypass.
-- La evaluación AgentDojo se hizo con VirbiusGuard V2.0, no con V2.2; los resultados no son directamente extrapolables a la versión actual.
-- No se han publicado análisis de sesgos por subgrupo, ni evaluaciones de robustez frente a adversarios adaptativos que conozcan el clasificador.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene revisar la licencia del modelo base (Qwen3Guard-Gen-0.6B) por si impone condiciones adicionales; la información disponible no detalla posibles términos heredados.
-- El tamaño del repositorio (24,5 GB) es elevado por incluir múltiples cuantizaciones y safetensors; conviene descargar solo el archivo GGUF o la cuantización necesaria.
-- El modelo fue entrenado con datos de fuentes diversas (oasst1, COIG, OCR sintético, datos adversariales); no se documenta la composición exacta ni los filtros aplicados a cada fuente.
+- Los benchmarks proceden de un conjunto propio (gold_1000) de 1 000 muestras; no hay validación externa independiente de las cifras de V2.2.
+- La versión V2.2 sacrifica accuracy y recall frente a V2.1 (92,68 % frente a 97,89 %) a cambio de menor tasa de falsos positivos; para casos donde las fugas de contenido no seguro sean más costosas que el exceso de bloqueo, V2.1 puede ser preferible.
+- El recall adversarial de jailbreak es del 59,2 % en V2.1: no es una protección completa contra ataques adversariales y debe combinarse con otras capas.
+- En el conjunto de evaluación, el modelo base Qwen3Guard rompe con frecuencia el JSON estricto; VirbiusGuard está ajustado para evitarlo, pero un fallo de parseo debe contarse como acierto perdido en cualquier pipeline.
+- Riesgo de alucinación: al ser un clasificador con salida JSON restringida, la alucinación se manifiesta como categorías disparadas incorrectamente; el autor reporta sobre-refusal creciente en XSTest y mayor FPR en WildGuard en V2.1.
+- Sesgos: no se documentan sesgos específicos; el conjunto de entrenamiento tiene mayor peso en inglés (~80 %) que en chino (~20 %), y los idiomas distintos a en/zh no están soportados.
+- Longitud de contexto no declarada; puede ser un cuello de botella en entradas muy largas (documentos completos o cadenas de tool calls extensas).
+- Licencia Apache 2.0: permite uso comercial y modificación sin restricciones específicas documentadas más allá del modelo base Qwen.
+- Se recomienda usar fp16 (~1,5 GB) para obtener la máxima precisión; Q4 GGUF puede degradar la detección en casos límite.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/i1see1you/VirbiusGuard
-- Demo web: https://www.virbius.cn/demo
+- Demo en vivo: https://www.virbius.cn/demo
 - Modelo base: https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B
-- Ollama: `ollama run i1see1you/virbiusguard:v2.2`
-- Script de evaluación de competidores mencionado en la model card: `scripts/eval_competitors_gold.py` (dentro del repositorio del modelo)
-- README en inglés: `./README_en.md` (dentro del repositorio del modelo)

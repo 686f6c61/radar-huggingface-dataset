@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Muse Glimmer 1.5 30B de Meta, publicada por el usuario instavm. El modelo original es un modelo de imagen-texto a texto (pipeline image-text-to-text) orientado a inferencia conversacional local con soporte de tool calling. Esta cuantizacion concreta emplea precision mixta con una media de 2,72 bits por peso, lo que permite ejecutar un modelo de aproximadamente 27,85 mil millones de parametros en GPUs con 12 GB o mas de VRAM.
+Muse Glimmer 1.5 30B GGUF es una cuantizacion en formato GGUF del modelo multimodal Muse Glimmer 1.5 30B de Meta, realizada por InstaVM para inferencia local de texto y vision en GPUs con 12 GB de VRAM o mas. El modelo base es un modelo de imagen-texto-a-texto con capacidades conversacionales y de tool calling, y esta cuantizacion emplea precision mixta con una media de 2,72 bits por peso, lo que reduce el peso total de los 27.854.794.240 parametros del modelo a 9,47 GB para el modelo de lenguaje mas 1,66 GB para el proyector de vision.
 
-La relevancia de esta ficha radica en que reduce el peso del modelo a 9,47 GB (IQ2_XS) mas 1,66 GB del proyector de vision (Q4_K_M), con un total de 11,13 GB, haciendo viable la inferencia multimodal en hardware de consumo. La cuantizacion fue producida con la matriz de importancia (imatrix) y el BF16 GGUF de Unsloth, y se ha probado con CUDA mediante llama.cpp.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 30B con vision en hardware de consumo mediante llama.cpp, con soporte CUDA y Apple Silicon. La cuantizacion IQ2_XS identifica la cuantizacion base, con proyecciones feed-forward y de atencion en precisiones superiores (IQ3_XXS y Q4_K) para preservar precision en capas criticas. El repo ocupa 11,1 GB en total y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal de imagen-texto a texto; arquitectura interna no detallada en la informacion proporcionada) |
-| Parametros totales | 27.854.794.240 (aproximadamente 30B segun la nomenclatura del modelo) |
+| Arquitectura | no disponible (modelo base multimodal de Meta; cuantizacion GGUF para llama.cpp) |
+| Parametros totales | 27.854.794.240 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 8.192 tokens en los comandos de ejemplo de la model card (contexto maximo del modelo base no disponible) |
-| Tipos de cuantizacion | IQ2_XS (base, media de 2,72 bits por peso), IQ3_XXS (52 proyecciones down de feed-forward y proyecciones gate/up de los ultimos seis bloques), Q4_K (claves y valores de atencion), Q4_K_M (proyector de vision mmproj) |
+| Longitud de contexto | 8.192 tokens en la configuracion de ejemplo de llama-server |
+| Tipos de cuantizacion | IQ2_XS (modelo de lenguaje, media de 2,72 bits por peso), Q4_K_M (proyector de vision), IQ3_XXS (52 proyecciones down y gate/up de los ultimos seis bloques), Q4_K (claves y valores de atencion) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors no disponible en este repositorio |
+| Formato de pesos | GGUF (safetensors no disponible en esta cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (tipo de transformer, atencion, composicion del dataset o proceso de entrenamiento). Si se indica que Muse Glimmer 1.5 30B es un modelo multimodal de imagen-texto a texto con capacidades conversacionales y de tool calling, y que el proyector de vision se distribuye como archivo mmproj independiente en formato GGUF (Q4_K_M), lo que confirma una arquitectura con un modulo de proyeccion visual acoplado al modelo de lenguaje.
+La informacion disponible corresponde a la cuantizacion, no al entrenamiento del modelo base. El modelo base es Muse Glimmer 1.5 30B de Meta, con pipeline image-text-to-text, lo que indica una arquitectura multimodal que combina un modelo de lenguaje con un proyector de vision. La cuantizacion de InstaVM se genero a partir del BF16 GGUF y la importance matrix de Unsloth, usando precision mixta: el archivo IQ2_XS identifica la cuantizacion base, las 52 proyecciones feed-forward down y las proyecciones gate y up de los ultimos seis bloques usan IQ3_XXS, y las claves y valores de atencion usan Q4_K. El proyector de vision Q4_K_M proviene de Unsloth sin cambios y los proyectores de versiones anteriores de Glimmer son incompatibles con Glimmer 1.5.
 
-En cuanto a la cuantizacion, instavm utilizo el BF16 GGUF y la matriz de importancia de Unsloth para generar los pesos. La precision es mixta: el archivo IQ2_XS identifica la cuantizacion base, pero 52 proyecciones down de feed-forward y las proyecciones gate y up de los ultimos seis bloques se elevan a IQ3_XXS, y las claves y valores de atencion usan Q4_K. El proyector de vision Q4_K_M se toma sin cambios de Unsloth; se advierte que los proyectores de versiones anteriores de Glimmer son incompatibles con Glimmer 1.5. No se dispone de datos sobre tokens de entrenamiento, RLHF, DPO ni innovaciones tecnicas del modelo base.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que la cuantizacion de bajo bit puede reducir la precision y remite a la model card de Meta para usos previstos y limitaciones.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Comprension de imagenes (image-text-to-text) mediante el proyector de vision mmproj.
-- Soporte de tool calling / function calling (segun las etiquetas de la model card).
-- Capacidades multimodales: entrada de imagen y texto, salida de texto.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Soporte de plantilla de chat Jinja en llama.cpp (flag `--jinja`).
-- No se documentan capacidades de audio, generacion de imagen ni modo de razonamiento explicito (etiquetas think no mencionadas).
+- Procesamiento de imagenes: el pipeline es image-text-to-text y requiere el proyector mmproj para entradas de imagen.
+- Tool calling y function calling, segun los tags de la model card.
+- Razonamiento multimodal (texto e imagen combinados).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de contexto de hasta 8.192 tokens en la configuracion de ejemplo.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local con vision: ejecutar un chatbot que recibe imagenes y texto en un equipo con GPU de 12 GB o mas, usando llama-server con el proyector mmproj y un contexto de 8.192 tokens.
-- Analisis de documentos escaneados o capturas de pantalla: el modelo puede describir o extraer informacion de imagenes adjuntas, limitando cada imagen a 512 tokens con `--image-max-tokens 512`.
-- Automatizacion con tool calling: integrar el modelo en un agente que invoque funciones externas gracias a su soporte de function calling y a la plantilla Jinja de llama.cpp.
-- Prototipado en estaciones de trabajo sin GPU de datacenter: la cuantizacion IQ2_XS cabe en GPUs de consumo de 12 GB, permitiendo pruebas de modelos de 30B en local.
-- Inferencia en entornos con restricciones de memoria: al ocupar 11,13 GB en disco y usar KV cache de 8 bits (`-ctk q8_0 -ctv q8_0`), es adecuado para portatiles con GPU dedicada o servidores pequenos.
-- Despliegue mediante API compatible con endpoints: el servidor de llama.cpp expone una interfaz HTTP en `http://127.0.0.1:8080` que puede consumirse desde aplicaciones cliente.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el impacto de la precision mixta (2,72 bits por peso) frente al modelo base en tareas de texto y vision.
+- Asistente conversacional local con vision: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas usando llama-server con el proyector mmproj, adecuado para entornos donde no se quiere enviar datos a la nube.
+- Analisis de documentos e imagenes en estaciones de trabajo: con 12 GB de VRAM, se puede procesar capturas, diagramas o fotos junto con preguntas de texto, limitando cada imagen a 512 tokens.
+- Integracion en pipelines de agentes con tool calling: el soporte de function calling permite conectar el modelo a herramientas externas en flujos multi-paso.
+- Prototipado de aplicaciones multimodales en Apple Silicon: la cuantizacion esta probada con CUDA y Apple Silicon, lo que facilita el desarrollo en portatiles Mac.
+- Atencion al cliente automatizada con contexto de 8.192 tokens: suficiente para historiales de conversacion moderados y documentos de referencia cortos.
+- Inferencia en servidor local con API compatible: llama-server expone un endpoint HTTP en 127.0.0.1:8080, util para integrar el modelo en aplicaciones internas sin GPU de datacenter.
+- Evaluacion de modelos de 30B en hardware de consumo: util para investigadores que quieren comparar el comportamiento de un modelo de 30B cuantizado a 2,72 bits por peso frente a versiones de mayor precision.
 
 ## Benchmarks y rendimiento
 
@@ -51,42 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB o mas para el modelo de lenguaje (IQ2_XS, 9,47 GB) mas el proyector de vision (1,66 GB); se recomienda margen adicional para contexto, procesamiento de imagen y buffers de ejecucion.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica GPUs con 12 GB o mas de VRAM y pruebas con CUDA.
-- Cabe en GPU de consumo: si, en GPUs con al menos 12 GB de VRAM (categoria de RTX 3060 12 GB, RTX 4070 y superiores, segun el requisito declarado).
-- Opciones de despliegue: llama.cpp (llama-server, con soporte CUDA y vision para Glimmer 1.5), descarga via `hf download` o `llama-server -hf`; no se mencionan vLLM, Ollama ni TGI.
-- Configuracion recomendada: `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -b 512 -ub 128 --image-max-tokens 512 --mmproj-offload`, con `-ot '^token_embd\.weight$=CUDA0' --fit off` para colocacion optimizada.
+- VRAM estimada: 12 GB o mas segun la model card; los archivos suman 11,13 GB (9,47 GB el modelo de lenguaje IQ2_XS y 1,66 GB el proyector de vision Q4_K_M), mas memoria adicional para contexto, procesamiento de imagen y buffers de runtime.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica GPUs con 12 GB o mas de VRAM.
+- Cabe en GPU de consumo: si, en GPUs con 12 GB o mas de VRAM; tambien en Apple Silicon.
+- Opciones de despliegue: llama.cpp (llama-server), con build CUDA con soporte de vision para Glimmer 1.5; el comando de ejemplo usa `-ngl 99`, Flash Attention, KV cache en 8 bits (`-ctk q8_0 -ctv q8_0`), `-b 512 -ub 128` y `--image-max-tokens 512`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| instavm/Muse-Glimmer-1.5-30B-GGUF | 27,85B | 8.192 (ejemplo) | GGUF IQ2_XS + mmproj Q4_K_M | Apache 2.0 | Cuantizacion de 2,72 bits por peso; multimodal |
-| meta-models/Muse-Glimmer-1.5-30B | 30B (nomenclatura) | no disponible | no disponible | Apache 2.0 (segun el repositorio cuantizado) | Modelo base sin cuantizar |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF | no disponible | no disponible | GGUF BF16 | no disponible | Fuente del BF16 y de la imatrix usados por instavm |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de bajo bit (media de 2,72 bits por peso) puede reducir la precision respecto al modelo original; la propia model card lo advierte.
-- Los proyectores de vision de versiones anteriores de Glimmer son incompatibles con Glimmer 1.5; debe usarse el mmproj Q4_K_M incluido.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es minima.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo NOTICE de modificaciones incluido en el repositorio.
-- El contexto de 8.192 tokens aparece en los comandos de ejemplo, no como limite maximo confirmado del modelo base.
-- La inferencia con vision requiere compilar llama.cpp con soporte especifico para Glimmer 1.5 (PR 35153), lo que puede limitar la compatibilidad con versiones estandar.
-- No se dispone de informacion sobre el rendimiento en produccion, latencia ni estabilidad bajo carga.
+- La cuantizacion de bajo bit (media de 2,72 bits por peso) puede reducir la precision del modelo, segun advierte la propia model card.
+- Los proyectores de vision de versiones anteriores de Glimmer son incompatibles con Glimmer 1.5; hay que usar el mmproj Q4_K_M incluido.
+- El contexto de ejemplo es de 8.192 tokens; no se especifica si el modelo base soporta contextos mayores.
+- Idiomas soportados: no disponible.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica la advertencia general de modelos de lenguaje.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de modificaciones; el repo incluye NOTICE con el aviso de modificacion.
+- El comando de ejemplo usa `--fit off` y una colocacion manual de pesos; si hay problemas de memoria, la model card sugiere dejar que llama.cpp elija la colocacion automatica.
+- La configuracion de generacion de Meta usa temperature 1.0, top-p 0.95 y top-k 64.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/instavm/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Configuracion de generacion de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/generation_config.json
-- Perfil del autor: https://huggingface.co/instavm
-- BF16 GGUF e imatrix de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/tree/3fd47b689ebdc2e160b537717cae869a85e1811a
-- Pull request de llama.cpp con soporte de vision para Glimmer 1.5: https://github.com/ggml-org/llama.cpp/pull/35153
+- BF16 GGUF e importance matrix de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/tree/3fd47b689ebdc2e160b537717cae869a85e1811a
+- PR de llama.cpp con soporte de vision para Glimmer 1.5: https://github.com/ggml-org/llama.cpp/pull/35153
 - Licencia: https://huggingface.co/instavm/Muse-Glimmer-1.5-30B-GGUF/blob/main/LICENSE
-- Aviso de modificaciones: https://huggingface.co/instavm/Muse-Glimmer-1.5-30B-GGUF/blob/main/NOTICE
+- Aviso de modificacion: https://huggingface.co/instavm/Muse-Glimmer-1.5-30B-GGUF/blob/main/NOTICE
 - Checksums SHA-256: https://huggingface.co/instavm/Muse-Glimmer-1.5-30B-GGUF/blob/main/SHA256SUMS

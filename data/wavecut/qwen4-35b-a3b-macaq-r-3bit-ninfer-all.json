@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all",
   "created_at": "2026-12-15T22:44:20.000Z",
-  "updated_at": "2026-12-17T18:47:49.000Z",
+  "updated_at": "2026-12-24T11:56:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 159,
+  "downloads_30d": 160,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

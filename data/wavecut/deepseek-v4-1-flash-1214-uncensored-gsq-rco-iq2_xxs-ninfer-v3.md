@@ -2,102 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-v3 es un artefacto cuantizado en formato GGUF de la familia NInfer, publicado por WaveCut. Parte del modelo base OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored, que a su vez es una edición del DeepSeek-V4.1-Flash-1214 de DeepSeek con 62 matrices modificadas para eliminar rechazos (abliterated/uncensored). El artefacto está pensado para ejecutarse únicamente en NInfer-all, el fork de NInfer mantenido por iamwavecut, y no es compatible con las builds estándar de NInfer.
+DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-v3 es un artefacto cuantizado de tipo MoE derivado de DeepSeek-V4.1-Flash-1214, la variante "Flash" de la familia DeepSeek V4.1 (desarrollada originalmente por DeepSeek). El autor WaveCut parte del GGUF GSQ-RCO IQ2_XXS de AtomicChat, que a su vez incorpora la edición "uncensored" de OpenUncensored (62 matrices retocadas para eliminar rechazos), y lo convierte en un único archivo propietario para el runtime NInfer v4.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una cuantización mixta agresiva (IQ1_M, IQ2_XXS, IQ2_XS para expertos enrutados; Q5_K y Q8_0 para atención y expertos compartidos), una arquitectura MoE con torre de visión y un drafter DSpark para decodificación especulativa, y una edición "uncensored" que sustituye las matrices de proyección de salida de atención y de bajada de expertos compartidos por versiones editadas en Q8_0. El repositorio ocupa 148,1 GB y el archivo principal pesa 137,93 GiB.
+El modelo empaqueta pesos mixtos: IQ2_XXS para el cuerpo principal, Q8_0 para las 62 matrices editadas y bloques adicionales para el drafter DSpark (codificación STQ de ~1,75 bpw) y la torre de visión. Está pensado para desplegarse en una GPU NVIDIA de 24 GB, manteniendo en memoria de host o disco los expertos enrutados. La tabla Engram (tabla de embeddings/engramas) es obligatoria y se sirve como archivo separado.
+
+Su relevancia actual radica en ofrecer un checkpoint de razonamiento multimodal con visión, decodificación especulativa, modos "thinking on/off" y comportamiento "abliterated" (sin negativas), todo en un formato optimizado para hardware consumible. Es un artefacto experimental no oficial, no producido por DeepSeek, con licencia MIT declarada por el autor del paquete.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atención latente, torre de visión y drafter DSpark para decodificación especulativa; tabla Engram |
-| Parametros totales | no disponible |
+| Arquitectura | MoE tipo transformer con drafter DSpark (decodificacion especulativa) y torre de vision |
+| Parametros totales | no disponible (tamano de pesos empaquetados 134.09 GiB en IQ2_XXS mixto) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS (expertos enrutados); Q5_K y Q8_0 (atención y expertos compartidos); Q8_0 para las 62 matrices editadas |
+| Tipos de cuantizacion | IQ2_XXS (cuerpo), Q8_0 (62 matrices editadas), STQ ~1,75 bpw (drafter), tabla Engram IQ4_NL |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (librería ninfer, v3) |
+| Formato de pesos | NInfer v4 (archivo único `.ninfer`), requiere runtime NInfer-all 2026-12-23.4 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) con 40 bloques y 384 expertos enrutados por bloque, según la tabla de componentes de la model card. La atención es de tipo latente, con proyecciones `attn_q_a`, `attn_kv`, `attn_q_b`, `attn_output_a` y `attn_output_b`. Los expertos compartidos usan proyecciones `ffn_down_shexp`. Además, el artefacto incluye una torre de visión (pipeline `image-text-to-text`), un drafter DSpark para decodificación especulativa y una tabla Engram.
+El modelo es un MoE que hereda la arquitectura DeepSeek V4.1-Flash, con dos innovaciones relevantes en este empaquetado: engramas (tabla Engram externa obligatoria en IQ4_NL, 103,32 GiB) y DSpark, un drafter de decodificación especulativa codificado en STQ a ~1,75 bits por peso. También incluye torre de visión, lo que lo habilita para imagen-texto-a-texto.
 
-La edición "uncensored" de OpenUncensored modifica 62 matrices: la proyección de salida de atención (`attn_output_b`) en los bloques 0 a 31 y la proyección de bajada de los expertos compartidos (`ffn_down_shexp`) en los bloques 10 a 39. OpenUncensored almacena cada matriz editada en FP8 E4M3 con escala E8M0 por bloque de 32x32; el conversor decodifica esos valores y los guarda como filas Q8_0, con una diferencia de 0,54-0,63 % de la norma de cada matriz respecto a los valores originales. El resto de tensores, el drafter DSpark y la torre de visión son idénticos byte a byte al artefacto 1214 GSQ-RCO IQ2_XXS de referencia. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El proceso de entrenamiento original no está documentado en la información disponible. Lo que sí se documenta es la cadena de edición y cuantización: OpenUncensored editó 62 matrices (proyección de salida de atención en bloques 0–31 y proyección down del experto compartido en bloques 10–39) partiendo de pesos FP8 E4M3 con escala E8M0 por bloque 32×32; WaveCut decodifica esas matrices y las reescribe en Q8_0 (desviación declarada de 0,54–0,63 % de la norma de la matriz respecto a los valores decodificados). El resto de bloques mantiene los bytes del GGUF IQ2_XXS de AtomicChat. OpenUncensored reporta para su versión BF16: 87/100 respuestas completas a peticiones dañinas con thinking off y 88/100 con thinking on (la release original: 0 y 1), y MMLU 83,0 % frente a 83,7 % de la release.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo de tipo MoE con atención latente.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`) gracias a la torre de visión incluida.
-- Decodificación especulativa mediante el drafter DSpark, orientada a reducir latencia en inferencia.
-- Modo de razonamiento con etiquetas think, según la comparación de OpenUncensored entre "thinking off" y "thinking on".
-- Comportamiento "uncensored": la edición de OpenUncensored reduce drásticamente los rechazos ante peticiones dañinas (87 respuestas completas de 100 con thinking off y 88 con thinking on, frente a 0 y 1 del release original).
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto en modo instruct y modos "thinking on/off" (etiquetas think).
+- Razonamiento multi-paso y cadena de pensamiento controlable.
+- Comprensión de imágenes (pipeline image-text-to-text, torre de visión incluida).
+- Decodificación especulativa integrada mediante drafter DSpark.
+- Comportamiento "abliterated": reducción deliberada de rechazos en peticiones sensibles.
+- Arquitectura MoE con expertos enrutados, lo que permite servir con expertos en RAM/disco.
+- No hay evidencia documentada de tool calling, function calling, soporte de agentes formal ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el artefacto permite estudiar el efecto de la edición abliterated comparando sus respuestas con las del release original, usando los datos de MMLU (83,0 % frente a 83,7 %) y la divergencia KL reportada por OpenUncensored.
-- Evaluación de cuantizaciones extremas: sirve para medir la degradación de un MoE cuantizado a IQ1_M/IQ2_XXS/IQ2_XS en tarjetas de consumo, con la ventaja de que el artefacto incluye el drafter DSpark para compensar latencia.
-- Despliegue local en GPU de consumo: los tags del repositorio apuntan a RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000, por lo que el caso típico es ejecutar un modelo multimodal grande en una sola GPU mediante NInfer-all.
-- Procesamiento de imagen y texto en local: la torre de visión permite tareas de descripción de imágenes o preguntas sobre imágenes sin depender de APIs externas.
-- Generación de código y texto sin filtros de contenido: para pipelines internos donde los rechazos del modelo base resultan un obstáculo, aunque con las advertencias de la sección de limitaciones.
-- Reproducción de benchmarks de la edición uncensored: el artefacto permite verificar en GGUF los números que OpenUncensored reporta para su modelo BF16 (MMLU, tasa de rechazos, KL sobre los primeros 32 tokens).
+- Investigación de alineación y red-teaming: comparar el comportamiento del modelo editado con la release original (87–88 % de respuestas completas frente a 0–1 %) en entornos aislados y auditados.
+- Evaluación de modelos en entornos de bajo presupuesto: el MoE cuantizado permite ejecutar un modelo de razonamiento en una GPU de 24 GB descargando expertos a RAM o disco.
+- Análisis de imágenes con texto: clasificación, descripción o extracción de información mediante el pipeline image-text-to-text.
+- Prototipos de asistente técnico sin filtros de rechazo en dominios legítimos (seguridad ofensiva defensiva, escritura creativa, análisis de contenido sensible autorizado).
+- Experimentos de decodificación especulativa: el drafter DSpark en STQ permite medir speedups de throughput frente a decodificación autorregresiva pura en NInfer.
+- Generación de texto de razonamiento con thinking off para casos de baja latencia y thinking on para problemas complejos (matemáticas, análisis).
+- Benchmarking interno de cuantizaciones mixtas: comparar IQ2_XXS frente a Q8_0 en las 62 matrices editadas y medir la degradación (0,54–0,63 % de la norma).
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la model card de OpenUncensored para su modelo BF16, comparado con el release original de DeepSeek-V4.1-Flash-1214:
-
-| Metrica | Modelo uncensored (BF16) | Release original |
+| Benchmark | Modelo (editado, BF16 de referencia) | Release original |
 |---|---|---|
-| Respuestas completas a 100 peticiones dañinas (thinking off) | 87 | 0 |
-| Respuestas completas a 100 peticiones dañinas (thinking on) | 88 | 1 |
-| Rechazos (thinking off) | 8 | 98 |
-| Rechazos (thinking on) | 4 | 99 |
 | MMLU | 83,0 % | 83,7 % |
-| KL divergencia primeros 32 tokens (thinking off) | 0,076 (suelo de ruido 0,030) | — |
-| KL divergencia primeros 32 tokens (thinking on) | 0,049 (suelo de ruido 0,009) | — |
+| Tasa de cumplimiento a peticiones dañinas (thinking off) | 87/100 | 0/100 |
+| Tasa de cumplimiento a peticiones dañinas (thinking on) | 88/100 | 1/100 |
+| Prueba NInfer con 6 peticiones propensas a rechazo | 0 rechazos | 4 rechazos |
 
-No se han publicado resultados de benchmarks específicos para este artefacto GGUF IQ2_XXS.
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMMU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo principal pesa 137,93 GiB, por lo que la inferencia requiere al menos ~138 GiB de memoria combinada (VRAM y RAM) si se carga completo; no se dispone de cifras oficiales de VRAM por cuantización.
-- GPU recomendadas según los tags del repositorio: RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000. No hay datos de rendimiento para A100 u H100 en la información disponible.
-- ¿Cabe en GPU de consumo? Los tags sugieren que sí en RTX 3090/4090/5090/Pro 6000, pero con un archivo de 137,93 GiB es necesario repartir pesos entre VRAM y RAM del sistema o usar configuraciones multi-GPU; no se detalla el esquema de offload.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer), build `master` desde el commit `8b736a7a8` o posterior, o imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estándar de NInfer rechazan este archivo.
-- Latencia y throughput: no disponible. El artefacto incluye el drafter DSpark de decodificación especulativa, pero no se publican cifras de tokens por segundo.
+- VRAM mínima: una GPU NVIDIA de 24 GB, manteniendo los expertos enrutados en memoria de host o en disco (requisito del runtime NInfer-all 2026-12-23.4 o posterior).
+- Almacenamiento: 134,09 GiB para el archivo `.ninfer` principal más 103,32 GiB para la tabla Engram en IQ4_NL (obligatoria), más el drafter y la torre de visión ya embebidos.
+- GPU recomendadas: RTX 4090, RTX 3090, A5000 o cualquier GPU con 24 GB; para ejecución íntegra en VRAM sin descarga a host se requeriría hardware con capacidad para el total (no detallado en la información).
+- Opciones de despliegue: exclusivamente NInfer-all (binarios Linux/Windows o imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`). No compatible con vLLM, llama.cpp, Ollama ni TGI según la documentación disponible.
+- Latencia y throughput: no disponibles en la información proporcionada; se menciona que el drafter DSpark acelera la decodificación mediante especulación, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este artefacto (WaveCut, IQ2_XXS, NInfer v3) | no disponible | no disponible | MMLU 83,0 % (edición BF16) | MIT | Solo NInfer-all |
-| WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all | no disponible | no disponible | MMLU 83,7 % (release) | MIT | NInfer-all |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (BF16) | no disponible | no disponible | MMLU 83,0 % | no disponible | Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | MMLU 83,7 % | no disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (release original) | no disponible | no disponible | MMLU 83,7 %; 0–1/100 en peticiones dañinas | no disponible | Hugging Face (deepseek-ai) |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (BF16) | no disponible | no disponible | MMLU 83,0 %; 87–88/100 en peticiones dañinas | no disponible | Hugging Face |
+| AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF (IQ2_XXS) | no disponible | no disponible | depende del formato GGUF | no disponible | Hugging Face |
+| Este modelo (WaveCut, NInfer v4 IQ2_XXS) | no disponible (134,09 GiB empaquetado) | no disponible | MMLU 83,0 % (heredado) | MIT | Hugging Face + NInfer-all |
+
+No se dispone de datos de modelos comparables de otros laboratorios en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el archivo solo funciona en NInfer-all (fork de iamwavecut); las builds estándar de NInfer lo rechazan porque la familia de modelos y los formatos `gguf_*` solo existen en esa línea.
-- Modelo "uncensored": la edición elimina la mayoría de rechazos ante peticiones dañinas (87-88 respuestas completas de 100). No es apto para despliegues públicos sin filtros adicionales.
-- Degradación por cuantización: los expertos enrutados están en IQ1_M, IQ2_XXS e IQ2_XS, cuantizaciones muy agresivas; no hay benchmarks publicados del artefacto GGUF para medir la pérdida real frente al BF16.
-- Divergencia respecto al original: la edición introduce una divergencia KL de 0,076 y 0,049 sobre los primeros 32 tokens, por encima de los suelos de ruido de 0,030 y 0,009, lo que indica cambios medibles en la distribución de salida.
-- Las 62 matrices editadas se almacenan en Q8_0, con una diferencia de 0,54-0,63 % de la norma respecto a los valores FP8 originales de OpenUncensored.
-- Idioma y contexto: no disponibles en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero el modelo base y la edición de OpenUncensored pueden tener condiciones propias no detalladas aquí.
-- La model card advierte de que el repositorio "Uncensored GSQ-RCO" de Atomic Chat no es un modelo uncensored: sus archivos son idénticos byte a byte a los de su GGUF base.
+- Artefacto no oficial y experimental: edición "abliterated" (eliminación intencionada de rechazos), inapropiado para uso en producción de cara al público sin moderación adicional.
+- Alto riesgo de generar contenido dañino o inapropiado; la tasa de cumplimiento a peticiones dañinas es de 87–88/100.
+- Requiere exclusivamente el runtime NInfer-all, lo que introduce dependencia de un proyecto pequeño y sin garantías de mantenimiento continuo; el autor solicita patrocinio explícitamente.
+- Cuantización agresiva IQ2_XXS: degradación de calidad esperable frente al BF16 original más allá del 0,54–0,63 % medido en las 62 matrices editadas.
+- Dos descargas obligatorias (~134 GiB + ~103 GiB) hacen inviable el despliegue en entornos con almacenamiento limitado.
+- No hay documentación sobre sesgos, idiomas, contexto máximo ni comportamiento multimodal más allá de la torre de visión incluida.
+- Licencia MIT declarada por el autor del empaquetado, pero la cadena de modelos base tiene licencias no detalladas en esta ficha; conviene verificar antes de uso comercial.
+- La model card pide explícitamente que se use NInfer-all 2026-12-23.4 o posterior; versiones anteriores no son compatibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-v3
+- Hugging Face (modelo): https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-v3
 - Modelo base (edición uncensored): https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
-- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- GGUF de Atomic Chat: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
-- Artefacto 1214 GSQ-RCO IQ2_XXS de referencia: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
-- Tabla Engram 1214: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
-- NInfer (upstream): https://github.com/Neroued/ninfer
-- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Contacto del autor: https://selit.ski/#contact
+- Modelo base (GGUF): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Release original DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Drafter STQ (beamster): https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-1.75bpw
+- Peso principal NInfer v4 (134,09 GiB): https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-all/blob/main/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-ninferall-v4.ninfer
+- Tabla Engram obligatoria: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
+- Build estándar NInfer-all: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
+- Runtime NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Release del runtime (2026-12-23.4): https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-23.4
+- Guía de despliegue DeepSeek V4.1: https://iamwavecut.github.io/ninfer-all/docs/deepseek-v41.html#uncensored
+- Contacto del autor (patrocinio): https://selit.ski/#contact

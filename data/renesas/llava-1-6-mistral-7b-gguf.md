@@ -2,94 +2,97 @@
 
 ## Resumen
 
-LLaVA-1.6-Mistral-7B-GGUF es una conversión a formato GGUF en precisión FP16 del modelo multimodal LLaVA-1.6-Mistral-7B, publicada por Renesas para su uso en la plataforma embebida R-Car X5H. El modelo original, desarrollado por el equipo LLaVA (Haotian Liu et al.) y alojado en Hugging Face bajo el identificador `llava-hf/llava-v1.6-mistral-7b-hf`, combina el modelo de lenguaje Mistral-7B con un proyector visual que permite procesar imágenes junto a texto. Esta publicación concreta no introduce cambios en los pesos: es una conversión directa de los pesos originales a F16 mediante `convert_hf_to_gguf.py` de llama.cpp.
+LLaVA-1.6-Mistral-7B-GGUF es un modelo de vision-lenguaje (VLM) publicado por Renesas en su variante GGUF de FP16, derivada directamente de `llava-hf/llava-v1.6-mistral-7b-hf`. El modelo combina un encoder visual con el modelo de lenguaje Mistral 7B (7.242.256.384 parametros segun los metadatos del Hub) para resolver tareas de image-to-text: descripcion de imagenes, respuesta visual a preguntas y conversaciones multimodales. 
 
-La relevancia de esta ficha es fundamentalmente práctica: Renesas la aloja porque no existía un GGUF público en FP16 de este modelo, y lo ha validado con **npx-llm**, su paquete de llama.cpp con backend para la NPU NPX6 del SoC R-Car X5H. Por tanto, el interés principal es el despliegue de un modelo visión-lenguaje de 7B en hardware automotriz/embebido con aceleración NPU, no una mejora del modelo en sí.
-
-El modelo resuelve tareas de image-text-to-text: descripción de imágenes, respuesta a preguntas visuales (VQA) y razonamiento multimodal básico, con la solidez de Mistral-7B como base lingüística. La licencia Apache 2.0 del modelo original se mantiene.
+La publicacion esta orientada a la plataforma automovilistica/embebida Renesas R-Car X5H, cuyo NPU NPX6 se integra mediante NPX_Toolkit, un SDK basado en llama.cpp con backend para NPU (llama-cli, llama-server con API compatible con OpenAI y llama-bench). El repositorio incluye una unica cuantizacion, FP16, ya que la variante W8A8 se genera en tiempo de carga con `NPX_W8A8=1`. Es relevante ahora porque demuestra la ejecucion local de un VLM de 7B sobre hardware NPU embebido de Renesas con metricas de rendimiento medidas y verificables (4,57 tok/s en decodificacion FP16 y 6,66 tok/s en W8A8 con una instancia NPX6).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LLaVA 1.6): LLM Mistral-7B + proyector visual (mmproj) |
-| Parametros totales | 7B (aproximado, según el modelo base Mistral-7B; no se detalla en la model card) |
+| Arquitectura | VLM: encoder visual + LLM Mistral 7B; inferencia con llama.cpp/llama-mtmd |
+| Parametros totales | 7.242.256.384 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | FP16 (F16) únicamente en esta publicación |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 4096 tokens en los comandos de ejemplo del SDK; no se declara limite maximo en la model card |
+| Tipos de cuantizacion | FP16 (unico fichero publicado); W8A8 generado al cargar (NPX_W8A8=1) |
+| Idiomas soportados | no disponible (la model card no lo declara) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (F16), más mmproj F16 externo |
+| Formato de pesos | GGUF (LLaVA-1.6-Mistral-7B-F16.gguf) + mmproj-model-f16.gguf para el encoder visual |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a LLaVA 1.6, un modelo visión-lenguaje que acopla un codificador visual (CLIP/SigLIP, según la variante 1.6) a un modelo de lenguaje Mistral-7B mediante un proyector multimodal entrenado para alinear representaciones visuales con el espacio de tokens del LLM. En esta publicación, el fichero GGUF contiene únicamente el modelo de lenguaje convertido de los pesos upstream; el proyector visual (mmproj) no se incluye y debe descargarse por separado desde `cjpais/llava-1.6-mistral-7b-gguf` (`mmproj-model-f16.gguf`).
+El modelo es un VLM de tipo LLaVA 1.6 con backbone de lenguaje Mistral 7B. La parte de lenguaje se convirtio a GGUF con el script `convert_hf_to_gguf.py` de llama.cpp sin modificaciones adicionales respecto a los pesos originales. El encoder visual se distribuye como fichero separado de tipo mmproj en FP16, publicado por el usuario `cjpais`, y se ejecuta junto al modelo de lenguaje mediante `llama-mtmd-cli`.
 
-No se proporcionan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La model card indica explícitamente que el fichero es una conversión directa sin modificaciones adicionales ("It is not changed otherwise"), por lo que las características de entrenamiento son las del modelo LLaVA-1.6-Mistral-7B original.
+La informacion disponible no detalla el dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base `llava-hf/llava-v1.6-mistral-7b-hf`. La innovacion destacable de esta publicacion es de despliegue: el SDK NPX_Toolkit permite ejecutar el modelo sobre la NPU NPX6 del SoC R-Car X5H (directorio de un instancia con 12 nucleos a 1066 MHz) y cuantizar a W8A8 en el momento de la carga, con metricas de divergencia KL frente a CPU en F32. En los comandos de ejemplo se emplean `-at f16`, `-fa on` (flash attention activada), `-c 4096` y `NPX_MEMORY_MB=18432`.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): descripción de imágenes y respuesta a preguntas visuales.
-- Razonamiento multimodal básico combinando contexto textual e imagen en un mismo prompt.
-- Conversación multi-turno con soporte de imágenes en el contexto (según capacidades del modelo base LLaVA 1.6).
-- Inferencia en llama.cpp mediante `llama-mtmd-cli` con `--mmproj` para entrada visual.
-- Ejecución acelerada en la NPU NPX6 del Renesas R-Car X5H a través de npx-llm.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente o multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multiturno con el backbone Mistral 7B.
+- Comprension de imagenes: descripcion de imagenes, respuesta a preguntas visuales (image-text-to-text).
+- Conversacion multimodal con contexto visual y texto intercalados.
+- Ejecucion local sobre NPU embebida (Renesas R-Car X5H) mediante llama.cpp/NPX_Toolkit.
+- Servidor con API compatible con OpenAI (`llama-server`) y CLI (`llama-cli`, `llama-mtmd-cli`).
+- El soporte de tool calling, agentes, idiomas detallados y modos especiales no esta documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia visual en cabina o entorno automotriz: el modelo puede describir o interpretar imágenes capturadas por cámaras del vehículo en la plataforma R-Car X5H, aprovechando la NPU NPX6 para inferencia local sin dependencia de la nube.
-- Sistemas de inspección visual embebidos: integración en dispositivos con SoC R-Car X5H para clasificar o describir imágenes de sensores en tiempo casi real.
-- Prototipado de aplicaciones VQA en hardware Renesas: validación de pipelines de visión-lenguaje sobre la NPU antes de desplegar en producción, usando el SDK npx-llm.
-- Descripción automática de imágenes para accesibilidad: generación de texto alternativo en dispositivos empotrados con recursos limitados.
-- Documentación y anotación semiautomática de imágenes: uso del modelo para preetiquetar contenido visual en flujos de trabajo internos.
-- Evaluación comparativa de backends NPU: referencia FP16 para medir latencia y throughput de llama.cpp frente al backend NPX6 en el R-Car X5H.
-- Investigación en despliegue de VLMs en el borde: base para estudiar el comportamiento de LLaVA 1.6 en hardware embebido con memoria NPU limitada (`NPX_MEMORY_MB=18432` en el ejemplo de la model card).
+- Descripcion automatica de imagenes en sistemas embebidos: con `llama-mtmd-cli --image photo.jpg -p "Describe the image in one sentence."` el modelo produce una descripcion en una sola frase en el propio SoC R-Car X5H, sin enviar la imagen a la nube.
+- Asistente visual para cabina o interior de vehiculo: el modelo puede recibir una imagen y una pregunta de texto dentro de la variante hardware R-Car X5H, apropiada para prototipos que exigen inferencia local.
+- Clasificacion y resumen de contenido visual con etiquetado de capturas: procesar imagenes en lotes (prefill a 246 tok/s FP16 y 278 tok/s W8A8) para generar resumenes textuales.
+- QA visual en entornos con conectividad limitada: el GGUF FP16 y el mmproj suman un despliegue autocontenido que no necesita red externa una vez descargados y verificados con SHA-256.
+- Evaluacion de rendimiento de NPU y comparacion de cuantizaciones: usar `llama-bench` con los comandos de la model card para medir prefill y decode en FP16 frente a W8A8 y comparar con otros modelos en el Renesas AI Dashboard.
+- Integracion en pipelines de aplicaciones conversacionales con API OpenAI-compatible: levantar `llama-server` con el backend NPU y consumir el endpoint desde una aplicacion existente que ya hable el protocolo de OpenAI.
+- Prototipado de pipelines RAG multimodal: usar el modelo sobre las 4096 tokens de contexto de los comandos de ejemplo para responder preguntas sobre imagenes con texto adjunto en un entorno de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Metricas publicadas por el autor en R-Car X5H, una instancia NPX6 (12 nucleos, 1066 MHz), batch 1, tokens por segundo:
+
+| SDK | Precision | Decode (tok/s) | Prefill, prompt de 512 tokens (tok/s) | Divergencia KL vs CPU F32 |
+|---|---|---:|---:|---:|
+| NPX_Toolkit 1.0-rc5 | FP16 | 4.57 | 246 | 0.00013 |
+| NPX_Toolkit 1.0-rc5 | W8A8 | 6.66 | 278 | 0.0055 |
+
+Con 2048 tokens ya en cache: FP16 prefill 191 tok/s y decode 3.56 tok/s; W8A8 prefill 212 tok/s y decode 4.70 tok/s. La precision se midio con `llama-perplexity --kl-divergence` frente a CPU en F32 (6 x 256 tokens). El autor reporta un 99,5 % de coincidencia del top token en FP16 y un 95,9 % en W8A8.
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del fichero GGUF F16: 14,5 GB (SHA-256 `559dfae1f9350cef66282753d5bf36d381eb939102fc4af0bbbc3bba609022dc`).
-- Memoria NPU configurada en el ejemplo oficial: `NPX_MEMORY_MB=18432` (18 GB) en el Renesas R-Car X5H.
-- Hardware objetivo: SoC Renesas R-Car X5H con NPU NPX6, mediante el SDK npx-llm (llama.cpp con backend NPU) distribuido en el portal de clientes de Renesas.
-- GPU de consumo: no disponible en la información proporcionada; el fichero F16 de 14,5 GB requiere al menos ~15-16 GB de VRAM para cargarse completo en GPU, aunque no se documenta soporte específico.
-- Opciones de despliegue: `llama-cli` y `llama-mtmd-cli` de npx-llm en la placa; llama.cpp estándar para GGUF (no validado explícitamente en esta publicación).
-- Parámetros de ejecución de referencia: `-at f16 -fa on -t 4` (atención en F16, flash attention activada, 4 hilos).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware principal soportado: Renesas R-Car X5H con NPU NPX6; el SDK se construyo y probo sobre xOS v4.32 y requiere el driver NPU cargado.
+- Memoria: los comandos de ejemplo fijan `NPX_MEMORY_MB=18432`, es decir, 18 GB de memoria asignada al NPU.
+- El repositorio pesa 14,5 GB, coherente con un GGUF FP16 de 7B mas el mmproj.
+- GPU consumer: no se documenta soporte en GPU consumer ni en CUDA en la model card; el backends descrito es el NPU NPX6. El uso en otras plataformas requeriria llama.cpp compatible con el formato GGUF y el mmproj.
+- Opciones de despliegue: NPX_Toolkit 1.0-rc5 (`start-llama-cli.sh`, `start-llama-mtmd-cli.sh`, `start-llama-bench.sh`, `llama-server` con API compatible con OpenAI).
+- Latencia y throughput: decode 4,57 tok/s FP16 y 6,66 tok/s W8A8; prefill 246 tok/s FP16 y 278 tok/s W8A8 (prompt de 512 tokens). Con 2048 tokens en cache, el decode baja a 3,56 tok/s (FP16) y 4,70 tok/s (W8A8).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LLaVA-1.6-Mistral-7B (esta publicación, GGUF F16) | ~7B | no disponible | Imagen + texto | Apache 2.0 | Hugging Face (Renesas) |
-| llava-hf/llava-v1.6-mistral-7b-hf (upstream) | ~7B | no disponible | Imagen + texto | Apache 2.0 | Hugging Face (pesos originales) |
-| cjpais/llava-1.6-mistral-7b-gguf | ~7B | no disponible | Imagen + texto | Apache 2.0 (heredada) | Hugging Face (GGUF cuantizado + mmproj) |
+En la informacion disponible solo aparece como comparable el modelo base no cuantizado:
 
-La diferencia principal frente al upstream es el formato (GGUF F16 frente a safetensors) y la validación en la NPU NPX6. Frente a la publicación de `cjpais`, esta versión ofrece FP16 sin cuantizar y un SHA-256 publicado, pero no incluye el mmproj.
+| Modelo | Parametros | Formato | Licencia | Rendimiento |
+|---|---|---|---|---|
+| Renesas/LLaVA-1.6-Mistral-7B-GGUF | 7B | GGUF FP16 (+mmproj) | Apache 2.0 | 4,57/6,66 tok/s decode en NPX6 |
+| llava-hf/llava-v1.6-mistral-7b-hf | 7B | safetensors (no confirmado en la informacion) | Apache 2.0 | no disponible en esta ficha |
+
+No hay datos publicados en la informacion disponible para comparar con otros VLM de 7B o con cuantizaciones GGUF de terceros.
 
 ## Limitaciones y advertencias
 
-- El fichero contiene solo el modelo de lenguaje; sin el mmproj externo (`cjpais/llava-1.6-mistral-7b-gguf`) no es funcional para tareas de imagen.
-- El modelo no ha sido modificado ni afinado por Renesas: hereda todos los sesgos y limitaciones de LLaVA-1.6-Mistral-7B, incluidos posibles sesgos visuales y de género/raza en descripciones.
-- Riesgo de alucinación inherente a los modelos visión-lenguaje de esta generación, especialmente en descripciones detalladas o preguntas sobre texto en imágenes.
-- Idiomas soportados no documentados; el comportamiento multilingüe puede degradarse respecto al inglés.
-- El despliegue validado está ligado al SDK npx-llm y al hardware R-Car X5H; el uso en otras plataformas no está verificado por el autor.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base y del codificador visual subyacente.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
-- No se documentan requisitos de VRAM, latencia ni throughput fuera del hardware Renesas.
+- La model card no declara idiomas soportados; no se puede asumir cobertura multilingue sin verificacion.
+- No se publican benchmarks academicos ni tasas de alucinacion; riesgo de alucinacion no cuantificado en la informacion disponible.
+- El modelo esta orientado y validado unicamente en hardware Renesas R-Car X5H y xOS v4.32; fuera de esa plataforma el funcionamiento del backend NPU no esta documentado.
+- El SDK NPX_Toolkit se distribuye por el portal seguro de Renesas con login myRenesas; no es un paquete publico abierto.
+- La cuantizacion W8A8 tiene una divergencia KL de 0,0055 frente a 0,00013 en FP16, con un 95,9 % de coincidencia del top token: puede degradar la calidad en tareas sensibles.
+- El encoder visual (mmproj) no procede de este repositorio sino de un tercero (`cjpais/llava-1.6-mistral-7b-gguf`), cuya integridad debe verificarse con el SHA-256 documentado.
+- El contexto usado en los comandos de ejemplo es de 4096 tokens; no se declara un maximo superior.
+- La licencia Apache 2.0 se hereda del modelo base; cualquier uso comercial debe revisarse contra dicha licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Renesas/LLaVA-1.6-Mistral-7B-GGUF
-- Modelo base upstream: https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
-- Proyector visual (mmproj): https://huggingface.co/cjpais/llava-1.6-mistral-7b-gguf/blob/main/mmproj-model-f16.gguf
+- Hugging Face: https://huggingface.co/Renesas/LLaVA-1.6-Mistral-7B-GGUF
+- Modelo base: https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
+- mmproj (encoder visual): https://huggingface.co/cjpais/llava-1.6-mistral-7b-gguf/blob/6019df415777605a8364e2668aa08b7e354bf0ba/mmproj-model-f16.gguf
+- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Portal seguro Renesas (SDK NPX_Toolkit): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Renesas (sitio corporativo): https://www.renesas.com/
-- Renesas productos: https://www.renesas.com/en/products
-- Renesas Electronics (Wikipedia): https://en.wikipedia.org/wiki/Renesas_Electronics
-- Renesas en L'Embarqué: https://lembarque.com/entreprise/renesas

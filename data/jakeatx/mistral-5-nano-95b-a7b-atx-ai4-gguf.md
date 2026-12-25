@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Mistral 5 Nano (95B-A7B) es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por Mistral AI, con 98.492.754.063 parámetros totales y aproximadamente 7.000 millones activos por token (denominación A7B). El modelo base es `mistralai/NemoChonk-Nano-95B-A7B-Preview`, una versión de vista previa de la familia Mistral 5 orientada a despliegue eficiente en hardware de consumo. Esta ficha describe la cuantización GGUF publicada por el usuario jakeatx bajo el layout híbrido AmpInt+/MXFP4 de llamAmpere, orientada a ejecutarse en una única RTX 3090 de 24 GB o en dos RTX 3090 en modo all-VRAM.
+Mistral-5-Nano-95B-A7B-ATX-AI4-GGUF es una cuantización GGUF del modelo base Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), desarrollado originalmente por Mistral AI y redistribuido por el usuario jakeatx. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 98.492.754.063 parámetros totales según los metadatos del Hub y aproximadamente 7B parámetros activos por token (denominación A7B), lo que permite servir un modelo de casi 100B en hardware de consumo.
 
-La relevancia de esta publicación radica en que comprime un modelo MoE de ~98B parámetros a 3,56 bits por peso (bpw) en tarjeta, con un tamaño total de 44,34 GB (41,30 GiB totales, 40,50 GiB excluyendo embeddings), permitiendo inferencia con expertos en CPU y caché dinámica en GPU. Incluye además un vector de "decensoring" proyectivo de 793,7 KiB que se carga en 3,0 ms sin modificar los pesos en disco, pensado para reducir el exceso de rechazos (over-refusal) en tiempo de ejecución.
+La relevancia de esta ficha radica en su formato de cuantización híbrido AmpInt+ / MXFP4 a 3,56 bits por peso (bpw) en tarjeta, con un tamaño de fichero de 44,34 GB (41,30 GiB totales, 40,50 GiB excluyendo embeddings). Está diseñado específicamente para ejecutarse en una única RTX 3090 o 3090 Ti de 24 GB con caché automática de expertos MoE en GPU y RAM del host, o en dos RTX 3090 (48 GB) con servicio P2P completamente en VRAM.
 
-El modelo tiene pipeline `image-text-to-text`, lo que indica capacidades multimodales de entrada de imagen y texto, y está etiquetado como conversacional. La licencia es la Mistral 5 Ecosystem Open Weight License, una licencia "other" con restricciones que deben revisarse antes de uso comercial.
+El repositorio incluye además un vector de control proyectivo opcional de 793,7 KiB para decensurado en tiempo de ejecución, que se carga en 3,0 ms sin modificar los pesos en disco. El modelo tiene pipeline image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Mixture of Experts (MoE), transformer; incluye capa MTP (multi-token prediction) de lookahead integrada |
-| Parámetros totales | 98.492.754.063 (~98,49B) |
-| Parámetros activos | ~7B (denominación A7B; cifra exacta no disponible) |
-| Longitud de contexto | 106.496 tokens (según configuración `-c 106496` en los ejemplos de ejecución; valor máximo oficial no disponible) |
-| Tipos de cuantización | GGUF híbrido AmpInt+ / MXFP4, 3,56 bpw en tarjeta (3,60 bpw archivo completo, 3,53 bpw solo tronco) |
-| Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open Weight License (`license: other`) |
+| Parametros totales | 98.492.754.063 (98,49B) |
+| Parametros activos | Aproximadamente 7B (denominación A7B; cifra exacta no disponible) |
+| Longitud de contexto | 106.496 tokens (valor usado en los comandos de ejemplo de la model card) |
+| Tipos de cuantizacion | GGUF híbrido AmpInt+ / MXFP4 a 3,56 bpw en tarjeta (3,60 bpw fichero completo, 3,53 bpw solo tronco); caché KV de 4 bits SJ-KVaRN 4/4 |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta "other") |
 | Formato de pesos | GGUF (llama.cpp / llamAmpere) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts (MoE) con ~98,49B parámetros totales y ~7B activos por token, lo que permite un coste de cómputo por token comparable a un modelo denso de 7B mientras se dispone de la capacidad representacional de un modelo de ~98B. Incorpora una capa MTP (multi-token prediction) de lookahead integrada, que actúa como borrador (drafter) para decodificación especulativa y acelera la generación. El pipeline `image-text-to-text` confirma soporte multimodal de entrada (imagen y texto).
+El modelo base es un transformer MoE de Mistral AI con 98,49B parámetros totales y aproximadamente 7B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. Incluye una capa MTP (multi-token prediction) de lookahead integrada que actúa como borrador para decodificación especulativa, y admite caché KV cuantizada a 4 bits (esquema SJ-KVaRN 4/4). La model card menciona además un vector de control proyectivo ("control-vector") de decensurado en tiempo de ejecución, con 3 direcciones ortonormales sobre 22 capas activas (L8–32).
 
-Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La publicación es una cuantización del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`; todo el crédito del entrenamiento corresponde a Mistral AI. La innovación técnica destacable de esta publicación es el layout de cuantización híbrido AmpInt+/MXFP4 de llamAmpere, específico para GPUs Ampere (RTX 30-series), junto con el vector de decensoring proyectivo en espacio de activaciones residuales que se transfiere entre cuantizaciones del mismo modelo base.
+Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO) no están disponibles en la información proporcionada. La cuantización de jakeatx redistribuye 648 MiB desde la capa borrador de lookahead hacia los 512 pares de expertos del tronco de mayor impacto en código y tareas agénticas, con una capa borrador recalibrada. Según la model card, la evaluación de 7 dominios con 3.584 tokens puntuados frente a referencia de precisión completa reporta un error de cuantización de 0,0087 (96,1% Top-1) sin sesgo de caché, y la evaluación de código, agentes y recuperación con 12.288 tokens reporta 0,0062 agrupado (97,3% Top-1) sin sesgo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y resolución de problemas (capacidad esperada de la familia Mistral 5; sin benchmarks publicados en esta ficha).
-- Generación de código y matemáticas (capacidad esperada; sin datos de benchmarks en la información disponible).
-- Procesamiento multimodal de entrada imagen-texto (pipeline `image-text-to-text`).
-- Decodificación especulativa mediante capa MTP integrada (lookahead drafting).
-- Ejecución con expertos en CPU y caché dinámica de expertos en GPU (`--cpu-moe`, `--moe-cache-prior`).
-- Reducción de over-refusal en tiempo de ejecución mediante vector de decensoring proyectivo (`--decensor`, `--decensor-strength`).
+- Generación de texto conversacional y razonamiento multi-turno, con pipeline image-text-to-text (entrada de imagen y texto).
+- Capacidades de código y tareas agénticas, reforzadas en la actualización del 22 de diciembre de 2026 mediante reasignación de presupuesto de cuantización a los expertos de mayor impacto en código y agentes.
+- Recuperación (retrieval) y evaluación de dominios específicos, con error de cuantización medido de 0,0048 en el dominio de retrieval sin sesgo de caché.
+- Decodificación especulativa mediante capa MTP de lookahead integrada.
+- Caché KV de 4 bits (SJ-KVaRN 4/4) para reducir huella de memoria en contexto largo.
+- Vector de control proyectivo opcional de decensurado en tiempo de ejecución (requiere llamAmpere v0.9.2.1+).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no especificados).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en una RTX 3090 (24 GB): el modelo cabe en una única GPU de consumo con expertos en CPU y caché dinámica en GPU, lo que permite ejecutar un MoE de ~98B en hardware de gama alta de consumo sin servidor dedicado.
-- Servicio all-VRAM en dos RTX 3090 (48 GB): con P2P entre tarjetas y 0% de sesgo de caché, todos los expertos residen en VRAM, eliminando el streaming desde RAM de host y reduciendo la latencia en decodificación de contexto largo (hasta 106.496 tokens).
-- Asistente conversacional de contexto largo: la ventana de 106.496 tokens permite gestionar conversaciones multi-turno extensas o documentos largos sin truncar el historial.
-- Procesamiento de documentos con imagen y texto: el pipeline `image-text-to-text` habilita tareas de descripción, extracción o preguntas sobre imágenes combinadas con texto.
-- Reducción de rechazos excesivos en producción: el vector de decensoring (`--decensor`, con fuerza ajustable `--decensor-strength`) permite afinar el comportamiento de over-refusal sin reentrenar ni modificar pesos en disco, cargando en 3,0 ms.
-- Prototipado e investigación en GPUs Ampere: el layout AmpInt+/MXFP4 está optimizado para RTX 30-series, útil para experimentación con cuantizaciones de muy baja precisión (3,56 bpw) en modelos MoE grandes.
-- Despliegue con `llama-server` en Linux y Windows: los ejemplos de ejecución documentados permiten montar un endpoint compatible con API de llama.cpp en entornos de desarrollo locales.
+- Servicio local en una única RTX 3090 de 24 GB: el modelo cabe en tarjeta con cuantización de 3,56 bpw y caché de expertos MoE automática en GPU más RAM del host, lo que permite ejecutar un modelo de ~98B en hardware de consumo con `-ngl 99 --cpu-moe -c 106496`.
+- Servicio completamente en VRAM con dos RTX 3090 (48 GB): el modo P2P all-VRAM elimina el tráfico de expertos por PCIe y es adecuado para cargas de producción con latencia estable.
+- Asistente de código y agentes en contexto largo: la ventana de 106.496 tokens y el refuerzo de cuantización en expertos de código y agentes permiten mantener conversaciones y tareas multi-paso con repositorios o documentos extensos.
+- Evaluación y prototipado de modelos MoE de gran tamaño en investigación: el formato GGUF con error de cuantización medido frente a referencia de precisión completa (96,1% Top-1 sin sesgo en 7 dominios) permite comparar comportamiento cuantizado con precisión completa sin necesidad de clústeres.
+- Generación multimodal imagen-texto: el pipeline image-text-to-text permite entrada de imagen junto con texto para tareas de descripción, análisis o razonamiento sobre contenido visual.
+- Control de contenido en tiempo de ejecución: el vector de decensurado de 793,7 KiB cargado en 3,0 ms permite ajustar el comportamiento del modelo en espacio de activaciones residuales sin modificar los pesos en disco.
+- Despliegue en Windows y Linux con llama-server: los comandos documentados para ambos sistemas permiten servir el modelo como API compatible con endpoints en entornos de desarrollo locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de error de cuantización frente a referencia de precisión completa:
+
+| Evaluacion | Tokens puntuados | Sesgo de cache | Error cuantizacion | Top-1 |
+|---|---|---|---|---|
+| 7 dominios (sin sesgo) | 3.584 | 0% | 0,0087 | 96,1% |
+| 7 dominios (por defecto) | 3.584 | 4% | 0,011 | 95,8% |
+| 7 dominios (rapido) | 3.584 | 10% | 0,013 | 95,4% |
+| Codigo/agentes/retrieval (sin sesgo) | 12.288 | 0% | 0,0062 agrupado | 97,3% |
+| Codigo/agentes/retrieval (por defecto) | 12.288 | 4% | 0,0066 agrupado | 97,1% |
+| Codigo/agentes/retrieval (rapido) | 12.288 | 10% | 0,0074 agrupado | 96,9% |
+
+Velocidad de decodificación medida en contexto 96K con sesgo de caché del 4%: 109,6 tok/s, con paridad frente a la versión anterior (109,7 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 41,30 GiB totales en tarjeta (40,50 GiB excluyendo embeddings) según el archivo de 44,34 GB; el modo de una RTX 3090 (24 GB) requiere mantener parte de los expertos en RAM de host (`--cpu-moe`).
-- GPU recomendadas: 1× RTX 3090 / 3090 Ti (24 GB) con expertos en CPU; 2× RTX 3090 (48 GB) en modo all-VRAM P2P con 0% de sesgo de caché.
-- Compatibilidad con GPU de consumo: sí, en RTX 3090 / 3090 Ti (arquitectura Ampere); no se documenta soporte para otras series.
-- Opciones de despliegue: exclusivamente llamAmpere v0.9.2 o superior (v0.9.2.1+ recomendado); el archivo **no carga en llama.cpp estándar** por usar el layout de cuantización personalizado de llamAmpere. Se ejecuta con `llama-server` en Linux y Windows.
-- Caché KV: 4-bit `SJ-KVaRN 4/4` habilitada automáticamente en llamAmpere v0.9.2.1+.
-- Latencia y throughput: no disponibles cifras concretas; se documenta que el vector de decensoring carga en 3,0 ms y que la capa MTP integrada actúa como drafter para decodificación especulativa.
+- VRAM estimada: 24 GB para una RTX 3090 / 3090 Ti con caché de expertos MoE automática en GPU y RAM del host; 48 GB para dos RTX 3090 en modo P2P all-VRAM.
+- GPU recomendadas: RTX 3090 o 3090 Ti (arquitectura Ampere, 24 GB) para el modo de una tarjeta; dos RTX 3090 para servicio completo en VRAM. El formato es específico de Ampere y no carga en llama.cpp estándar.
+- Compatibilidad con GPU de consumo: sí, en RTX 3090 / 3090 Ti de 24 GB; no se documenta compatibilidad con otras series.
+- Opciones de despliegue: llamAmpere v0.9.2 o superior (v0.9.2.1+ recomendada para el sesgo de caché del 4% por defecto, kernel de prefill rápido y vector de decensurado incluido), con `llama-server` en Linux y Windows. No es compatible con llama.cpp estándar.
+- Latencia y throughput: 109,6 tok/s en decodificación a 96K de contexto con sesgo de caché del 4% (medido en la actualización del 22 de diciembre de 2026).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mistral 5 Nano 95B-A7B (esta cuantización, jakeatx) | ~98,49B / ~7B | 106.496 tokens (configuración documentada) | Mistral 5 Ecosystem Open Weight License | GGUF en HF, requiere llamAmpere |
-| Mistral 5 Nano 95B-A7B Preview (modelo base, Mistral AI) | ~98,49B / ~7B | no disponible | Mistral 5 Ecosystem Open Weight License | Pesos originales en HF (`mistralai/NemoChonk-Nano-95B-A7B-Preview`) |
-| Alternativas de la misma categoría (MoE ~100B) | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos comparables en la información proporcionada; la comparativa se limita al modelo base frente a su cuantización.
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE de ~95B con ~7B activos) ni métricas estándar que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad restringida**: el archivo GGUF usa el layout AmpInt+/MXFP4 de llamAmpere y **no carga en llama.cpp estándar**; requiere llamAmpere v0.9.2+ (v0.9.2.1+ recomendado).
-- **Hardware específico**: la cuantización está optimizada para GPUs Ampere (RTX 30-series); no se documenta funcionamiento en otras arquitecturas.
-- **Licencia**: Mistral 5 Ecosystem Open Weight License (`license: other`); deben revisarse las restricciones de uso comercial en el enlace de licencia del modelo base antes de desplegar en producción.
-- **Modelo en vista previa**: el modelo base es `NemoChonk-Nano-95B-A7B-Preview`, una versión preview; su comportamiento puede cambiar en versiones posteriores.
-- **Idiomas no especificados**: no se documenta la cobertura multilingüe.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de benchmarks ni tasas de alucinación en la información disponible.
-- **Sesgos**: no se documentan sesgos conocidos en la información proporcionada.
-- **Cuantización agresiva**: 3,56 bpw en tarjeta implica pérdida de precisión frente a los pesos originales; el autor prevé una actualización de calibración orientada a código para mejorar la precisión en contexto largo.
-- **Vector de decensoring**: su uso modifica el comportamiento de rechazo del modelo en tiempo de ejecución; debe validarse en el caso de uso concreto antes de producción.
-- **Contexto**: la cifra de 106.496 tokens proviene de la configuración de ejemplo (`-c 106496`); el máximo oficial del modelo base no está disponible.
+- El fichero usa el diseño de cuantización personalizado de llamAmpere para Ampere (RTX 30-series) y no carga en llama.cpp estándar; requiere llamAmpere v0.9.2 o superior.
+- El vector de decensurado opcional requiere llamAmpere v0.9.2.1+ y opera en espacio de activaciones residuales; no modifica los pesos en disco.
+- La licencia es mistral-5-ecosystem-open-weight-license (etiqueta "other"), con enlace al fichero LICENSE.md del modelo base; las restricciones concretas de uso comercial no están detalladas en la información proporcionada.
+- Los idiomas soportados no están disponibles, por lo que no se puede garantizar cobertura multilingüe.
+- El sesgo de caché de decodificación por defecto del 4% introduce un error de cuantización medido de 0,011 (95,8% Top-1) frente a 0,0087 (96,1% Top-1) en modo sin sesgo; para máxima fidelidad debe usarse `--moe-cache-prior 0`.
+- El modo de una sola RTX 3090 depende de RAM del host para los expertos no cacheados en GPU, lo que puede afectar la latencia según el ancho de banda de memoria del sistema.
+- Riesgo de alucinación y sesgos conocidos del modelo base: no disponible en la información proporcionada.
+- Los checksums SHA-256 están documentados en el repositorio y en el fichero SHA256SUMS; la versión anterior del fichero (44.340.565.248 bytes) tenía hash `65b9c21572f921ec727bb8f588f1c371066c3c509a592b564d293f5b6dbcfd3e`.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta cuantización): https://huggingface.co/jakeatx/Mistral-5-Nano-95B-A7B-ATX-AI4-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio Hugging Face: https://huggingface.co/jakeatx/Mistral-5-Nano-95B-A7B-ATX-AI4-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
 - Repositorio llamAmpere: https://github.com/JakeATX/llamAmpere
 - Releases de llamAmpere: https://github.com/JakeATX/llamAmpere/releases

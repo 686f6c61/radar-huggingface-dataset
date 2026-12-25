@@ -2,103 +2,91 @@
 
 ## Resumen
 
-ZERA-Vision-LoRA es un adaptador LoRA de texto a imagen publicado por WonseokJayJung sobre el modelo base Tongyi-MAI/Z-Image-Turbo. No es un modelo completo, sino un LoRA de rango 16 (151 MB) entrenado para inyectar un estilo visual de marca concreto, activado mediante el token disparador `zera_style`. El resultado es un estilo industrial de lujo: superficies mate de pizarra oscura, titanio, aluminio anodizado y acentos de latón o champán cepillado con geometrías biseladas.
+ZERA-Vision-LoRA es un adaptador LoRA (Low-Rank Adaptation) para generación de imágenes texto-a-imagen, desarrollado por el usuario WonseokJayJung sobre el modelo base Tongyi-MAI/Z-Image-Turbo de Alibaba Tongyi. Su proposito es aplicar un estilo visual de marca propio denominado "zera_style", caracterizado por superficies mate, iluminacion champagne-dorado y geometria biselada industrial, en un unico adaptador de 151 MB activado con un token disparador.
 
-El adaptador está orientado a la generación rápida: la model card reporta 9 pasos de inferencia con `guidance_scale=0.0` en unos 6 segundos, lo que lo hace adecuado para flujos locales en Apple Silicon (MPS), ComfyUI y despliegues de IA soberana. El entrenamiento se realizó con 160 pasos en modalidad dedistilled sobre el base turbo.
+El adaptador se distribuye en formato safetensors compatible con la libreria diffusers y se ha disenado para inferencia local y rapida: la model card reporta generacion en 9 pasos de difusion con un tiempo aproximado de 6,0 segundos, y el ejemplo de codigo emplea el dispositivo MPS de Apple Silicon. Tambien se menciona su uso junto a ComfyUI y, para animacion, con Wan 2.2 TI2V-5B. En el momento de la consulta acumula 2303 descargas y 1 like, lo que indica una traccion moderada dentro de los adaptadores de estilo para Z-Image-Turbo.
 
-Su relevancia radica en que demuestra cómo un LoRA pequeño puede reutilizar un modelo de difusión turbo para identidad visual de marca sin reentrenar el modelo completo, con licencia restrictiva ZERA NC-1.0 (uso personal y de investigación gratuito, sin uso comercial ni redistribución).
+Su relevancia radica en que demuestra la aplicacion de un LoRA de bajo rango (rank 16) sobre un modelo turbo destilado para consolidar una identidad visual coherente en produccion, sin necesidad de reentrenar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión Z-Image-Turbo |
-| Parametros totales | No disponible (LoRA de rango 16; 151 MB en safetensors) |
+| Arquitectura | Adaptador LoRA sobre un modelo base de difusion texto-a-imagen (Tongyi-MAI/Z-Image-Turbo) |
+| Parametros totales | No disponible (el adaptador ocupa 151 MB en safetensors; el modelo base es Tongyi-MAI/Z-Image-Turbo) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de texto a imagen, sin ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible (pesos safetensors en el repo; el base soporta bfloat16) |
-| Idiomas soportados | ko, en (prompts en coreano e inglés) |
-| Licencia | zera-non-commercial-1.0 (personal y investigación gratis; sin uso comercial ni redistribución) |
-| Formato de pesos | safetensors (`zera-brand-v1-lora.safetensors`) |
-| Libreria | diffusers |
-| Pipeline | text-to-image |
-| Modelo base | Tongyi-MAI/Z-Image-Turbo |
-| Tamano del repo | 0.2 GB |
-| Token disparador | `zera_style` |
-| Escala LoRA recomendada | 0.85 |
-| Pasos de inferencia recomendados | 9 (guidance_scale 0.0) |
+| Longitud de contexto | No disponible (la entrada es un prompt de texto; no se especifica longitud maxima) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
+| Licencia | zera-sf-1.1 (mencionada como ZERA SF-1.1; uso personal e investigacion gratuito, sin redistribucion comercial) |
+| Formato de pesos | Safetensors (pesos LoRA compatibles con diffusers: `zera-brand-v1-lora.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 acoplado al pipeline de difusión Z-Image-Turbo (clase `ZImagePipeline` en diffusers). El entrenamiento se realizó en 160 pasos en modo dedistilled, partiendo del modelo base turbo, lo que explica que la inferencia funcione con solo 9 pasos y `guidance_scale=0.0` (sin classifier-free guidance). El estilo aprendido se activa con el token `zera_style` y se integra mediante `load_lora_weights` y `fuse_lora(lora_scale=0.85)`.
+ZERA-Vision es un LoRA de rank 16 (151 MB) sobre el modelo base Tongyi-MAI/Z-Image-Turbo. El adaptador modifica la representacion visual del modelo base para incorporar un estilo de marca especifico activado mediante el token `zera_style` insertado en el prompt. La model card indica un entrenamiento de 160 pasos con proceso de dedistilacion ("Dedistilled"), aunque no se detallan el dataset, el regimen de optimizacion ni la composicion de imagenes utilizadas.
 
-La model card incluye además una demostración de movimiento generada con Wan 2.2 TI2V-5B (vídeo 832×480 a 24 fps), lo que indica que el estilo puede trasladarse a pipelines de vídeo texto-a-vídeo, aunque el adaptador publicado es exclusivamente de imagen. No se detallan la composición del dataset de entrenamiento, el número de imágenes ni si hubo técnicas de regularización o captions automáticos.
+El adaptador se aplica con un factor de escala de 0,85 y opera con el muestreador del modelo base en 9 pasos de inferencia y `guidance_scale=0.0`, lo que sugiere que hereda el modo turbo/guided-free propio de Z-Image-Turbo. La model card tambien documenta su empleo junto a Wan 2.2 TI2V-5B para generar animacion a 832x480 y 24 fps, aunque no se especifica si el LoRA se reutiliza directamente en el adaptador de video o como referencia de estilo.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con estética de marca ZERA (superficies mate oscuras, acentos dorados, geometría biselada).
-- Activación de estilo mediante el token disparador `zera_style` en el prompt.
-- Generación rápida: 9 pasos de inferencia con `guidance_scale=0.0`, aproximadamente 6 segundos según la model card.
-- Prompts en inglés y coreano.
-- Compatible con resolución 1280×720 (los ejemplos de la model card usan esa proporción).
-- Integración con ComfyUI y con `diffusers` (pipeline `ZImagePipeline`).
-- Ejecución local en Apple Silicon vía MPS (`to("mps")` en el ejemplo oficial).
-- Capacidad de trasladar el estilo a vídeo mediante Wan 2.2 TI2V-5B (demostración incluida, no es parte del adaptador).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de visión o audio (es un LoRA de generación de imagen).
+- Generacion de imagenes texto-a-imagen en el estilo de marca `zera_style` sobre el modelo base Tongyi-MAI/Z-Image-Turbo.
+- Estilizacion industrial y de producto: emblemas, arquitectura, mobiliario, hardware de escritorio y objetos de lujo minimalista con superficies mate y acentos dorados biselados.
+- Inferencia rapida: 9 pasos de difusion por imagen, con tiempo reportado de 6,0 segundos en el ejemplo de la model card.
+- Compatibilidad con diffusers: carga mediante `ZImagePipeline` y `load_lora_weights` con `fuse_lora`.
+- Soporte de ComfyUI (etiqueta de la model card) y flujo en Apple Silicon (MPS).
+- Extension a generacion de video con Wan 2.2 TI2V-5B, segun los ejemplos de la model card (832x480, 24 fps).
+- Idiomas de prompt: coreano e ingles.
 
 ## Casos de uso
 
-- Identidad visual de marca: generar banners, fondos y piezas gráficas con la estética ZERA (pizarra mate, latón cepillado) usando el token `zera_style` en cada prompt, manteniendo coherencia visual entre campañas.
-- Mockups de hardware: producir renders de dispositivos (cubos de aluminio anodizado, monolitos de titanio) para presentaciones de producto o fichas técnicas, aprovechando el estilo industrial del LoRA.
-- Prototipado rápido en local: en un Mac con Apple Silicon, generar variaciones de concepto en ~6 segundos por imagen con 9 pasos, útil para exploración creativa iterativa sin depender de la nube.
-- Contenido para redes y documentación: crear imágenes de portada para documentación técnica, repositorios o blog con una estética consistente, integrándolo en ComfyUI con flujos automatizados.
-- Escenas arquitectónicas de estudio: generar interiores de "command studio" o espacios de trabajo con iluminación cinematográfica, usando prompts descriptivos en inglés con `zera_style`.
-- Base para vídeo de marca: usar las imágenes generadas como keyframes o referencias en pipelines Wan 2.2 TI2V-5B para clips cortos de presentación (la model card incluye un ejemplo en MP4 a 832×480 y 24 fps).
-- Investigación sobre LoRA de estilo: servir como referencia reproducible (rango 16, 151 MB, 160 pasos dedistilled) para estudiar adaptación de estilos sobre modelos turbo con pocos pasos.
+- Identidad visual de marca: usar el LoRA con el token `zera_style` para generar banners, emblemas y piezas graficas coherentes con una paleta mate y dorada, manteniendo la misma estetica entre campanas.
+- Render de producto y hardware: generar fotografias de concepto de dispositivos (cubos, monolitos, articulos mecanicos) antes de fabricar prototipos, gracias a la respuesta del adaptador a descripciones de materiales como aluminio anodizado o titanio mate.
+- Prototipado de interiorismo y arquitectura: producir visualizaciones de studios y espacios de comando con iluminacion cinematografica en 1280x720 y 9 pasos, utiles para presentaciones de concepto.
+- Automatizacion en pipeline de diseno: integrar el LoRA en scripts con diffusers para generar lotes de imagenes de marca desde plantillas de prompt, con inferencia de ~6 s por imagen.
+- Demostraciones en ComfyUI: construir grafos reutilizables que combinen Z-Image-Turbo con ZERA-Vision para que disenadores no tecnicos generen variaciones del estilo de marca.
+- Generacion de assets para animacion: emplear las imagenes de estilo como fotogramas clave o referencias visuales para clips con Wan 2.2 TI2V-5B en 832x480 y 24 fps.
+- Flujos locales en Apple Silicon: ejecutar el adaptador en MPS de Mac para talleres o equipos aislados sin conexion, aprovechando que el adaptador pesa solo 151 MB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card únicamente reporta datos operativos: 9 pasos de inferencia, ~6 segundos por imagen, escala LoRA 0.85, rango 16 y 151 MB de pesos. No hay métricas cuantitativas de calidad (FID, CLIP score, comparativas humanas) ni comparaciones con otros LoRA.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas operativas: rank 16, 151 MB de pesos, 160 pasos de entrenamiento con dedistilacion, escala 0,85, 9 pasos de inferencia y 6,0 segundos por imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El LoRA pesa 151 MB en safetensors; el consumo dominante es el del modelo base Z-Image-Turbo en bfloat16, no cuantificado en la información proporcionada.
-- GPU recomendadas: no especificadas. La model card demuestra ejecución en Apple Silicon mediante MPS, lo que sugiere que el base turbo cabe en memoria unificada de equipos Mac.
-- Compatibilidad con GPU de consumo: no confirmada en la documentación; el ejemplo oficial usa `torch_dtype=torch.bfloat16` y `to("mps")`, sin mencionar CUDA ni tarjetas concretas (RTX 4090, A100, H100).
-- Opciones de despliegue: `diffusers` (clase `ZImagePipeline`) y ComfyUI, ambos mencionados en los tags y en el ejemplo de código.
-- Latencia y throughput: ~6 segundos por imagen a 1280×720 con 9 pasos y `guidance_scale=0.0` en el entorno del autor (Apple Silicon/MPS). No se reporta throughput en lote ni latencia en GPU dedicada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador en si ocupa 151 MB; el requisito dominante lo marca el modelo base Tongyi-MAI/Z-Image-Turbo, cuyo consumo no se detalla.
+- GPU recomendadas: no disponible. La model card muestra un ejemplo en `torch_dtype=torch.bfloat16` sobre `mps`, lo que implica compatibilidad con Apple Silicon; no indica GPUs NVIDIA ni versiones CUDA.
+- Encaje en GPU de consumo: no disponible, ligado al consumo del modelo base.
+- Opciones de despliegue: diffusers (`ZImagePipeline` + `load_lora_weights`), ComfyUI y flujo local en Apple Silicon con MPS.
+- Latencia y throughput: 9 pasos de difusion en aproximadamente 6,0 segundos por imagen de 1280x720, segun la model card. No se detalla hardware de referencia, por lo que la cifra debe tratarse como orientativa.
+- Generacion de video: Wan 2.2 TI2V-5B en 832x480 y 24 fps, sin metricas de tiempo publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ZERA-Vision-LoRA | LoRA sobre Z-Image-Turbo | Rango 16, 151 MB | 1280×720 en ejemplos; 9 pasos | ZERA NC-1.0 (no comercial) | Hugging Face, 20 descargas |
-| Tongyi-MAI/Z-Image-Turbo | Modelo base texto-a-imagen | No disponible | No disponible | No disponible en la información | Hugging Face (base del LoRA) |
-| Wan 2.2 TI2V-5B | Modelo texto-a-vídeo | 5B (según nombre) | 832×480 a 24 fps en el ejemplo | No disponible en la información | Usado en la demo de movimiento |
+No se dispone de datos de benchmarks ni de fichas de modelos comparables en la informacion proporcionada, por lo que no se puede realizar una comparativa cuantitativa fiable. La unica referencia interna es el propio modelo base sin adaptador, con el que la model card compara visualmente (columna "Base (No LoRA)" frente a "+ ZERA-Vision (0.85)").
 
-No se dispone de datos de benchmarks ni de otros LoRA de estilo comparables en la información proporcionada, por lo que la comparación se limita a tipo, tamaño y licencia.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZERA-Vision-LoRA | LoRA sobre difusion texto-a-imagen | No disponible (151 MB de adaptador) | No disponible | zera-sf-1.1 (personal e investigacion; sin uso comercial ni redistribucion) | Hugging Face, 2303 descargas |
+| Tongyi-MAI/Z-Image-Turbo | Modelo base de difusion | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
+| Alternativas de LoRA de estilo para difusion | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: ZERA NC-1.0 permite uso personal y de investigación, pero prohíbe expresamente el uso comercial y la redistribución. Cualquier despliegue en producto o servicio requiere autorización del autor.
-- Es un LoRA de estilo, no un modelo autónomo: requiere cargar el base Tongyi-MAI/Z-Image-Turbo y aplicar `load_lora_weights` con `lora_scale=0.85`; no funciona por sí solo.
-- Sesgo de estilo: el adaptador está entrenado para una estética de marca muy concreta (oscuridad mate, dorados, geometría industrial). Forzar otros estilos puede degradar la calidad o producir artefactos.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar geometrías incoherentes, texto ilegible o detalles inconsistentes; la model card recomienda incluir "zero text" en los prompts para evitar texto no deseado.
-- Idiomas limitados a inglés y coreano en los prompts; no hay evidencia de buen rendimiento con prompts en castellano.
-- Sin datos de benchmarks ni evaluación cuantitativa de calidad, por lo que el rendimiento real frente a otros LoRA no está verificado.
-- Repositorio con muy poca tracción (20 descargas, 1 like) y creado en diciembre de 2026; madurez y soporte comunitario limitados.
-- No se documentan requisitos de VRAM ni compatibilidad con CUDA, lo que dificulta planificar despliegues en GPU dedicada.
-- La demostración de vídeo usa un modelo distinto (Wan 2.2 TI2V-5B) y no forma parte del adaptador publicado.
+- Licencia restrictiva: la licencia zera-sf-1.1 permite uso personal y de investigacion gratuito, pero prohibe expresamente el uso comercial y la redistribucion. Cualquier despliegue en producto o servicio requiere permiso del autor.
+- Ambito estilistico acotado: el adaptador esta entrenado para un unico estilo de marca y depende del token `zera_style`; su rendimiento fuera de ese dominio no esta documentado.
+- Riesgo de alucinacion visual: como todo modelo de difusion texto-a-imagen, puede producir geometrias imposibles, textos deformados o detalles inconsistentes; la model card sugiere incluir "zero text" en prompts para evitar artefactos de texto.
+- Idiomas: solo se declaran coreano e ingles; el comportamiento con prompts en otros idiomas no esta verificado.
+- Dependencia del modelo base: la calidad y los requisitos de hardware dependen por completo de Tongyi-MAI/Z-Image-Turbo, cuyas especificaciones no se detallan en la ficha.
+- Reproducibilidad: no se documentan semillas, composicion del dataset de entrenamiento ni criterios de evaluacion cualitativa, mas alla de las imagenes de ejemplo.
+- Cifra de rendimiento sin contexto de hardware: los 6,0 segundos por imagen en 9 pasos no indican la GPU o chip empleados, por lo que no deben extrapolarse a otros equipos.
+- Uso de video con Wan 2.2: la model card menciona resultados con Wan 2.2 TI2V-5B, pero no especifica el procedimiento exacto ni si el LoRA se aplica directamente en el modelo de video.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WonseokJayJung/ZERA-Vision-LoRA
-- Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Repositorio relacionado Connect-C1: https://huggingface.co/WonseokJayJung/Connect-C1-0.8B-v0.1-GGUF
-- Repositorio relacionado ZERA v2 35B: https://huggingface.co/WonseokJayJung/ZERA-35B-GGUF
-- Sitio del autor: https://www.ezerai.xyz
-- Licencia (en el repo): ./LICENSE
-- Aviso legal (en el repo): ./NOTICE
-- Sumas de verificación (en el repo): ./SHA256SUMS.txt
+- Modelo en Hugging Face: https://huggingface.co/WonseokJayJung/ZERA-Vision-LoRA
+- Modelo base Tongyi-MAI/Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Modelo relacionado Connect-C1-0.8B-v0.1-GGUF: https://huggingface.co/WonseokJayJung/Connect-C1-0.8B-v0.1-GGUF
+- Modelo relacionado ZERA v2 (35B, GGUF): https://huggingface.co/WonseokJayJung/ZERA-35B-GGUF
+- Sitio del proyecto: https://www.ezerai.xyz
+- Licencia y avisos incluidos en el repositorio: `LICENSE`, `NOTICE`, `SHA256SUMS.txt`
+- Muestras incluidas en el repositorio: `samples/01-baseline.png`, `samples/02-zera-hero.png`, `samples/03-zera-studio.png`, `samples/04-zera-monolith.png`, `samples/05-zera-device.png`, `samples/zera-motion-loop.gif`, `samples/zera-motion-hero.mp4`

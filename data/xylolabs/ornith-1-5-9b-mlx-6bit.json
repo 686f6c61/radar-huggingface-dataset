@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit",
   "created_at": "2026-12-11T10:19:54.000Z",
-  "updated_at": "2026-12-23T23:27:19.000Z",
+  "updated_at": "2026-12-24T11:11:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 518,
+  "downloads_30d": 569,
   "trending_score": 0,
   "parameters": 8953801728,
   "parameters_human": "8.95B",

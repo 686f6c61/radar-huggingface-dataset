@@ -1,12 +1,11 @@
 # brunojtfernandes/PILAR
 
 ## Resumen
+PILAR (Pyramidal Inhibitory Lightweight Autoassociative Reconstruction) es un método de detección de anomalías visuales orientado a inspección industrial con restricciones de coste computacional, publicado en Discover Artificial Intelligence (2026) y desarrollado por brunojtfernandes. El repositorio de Hugging Face no distribuye pesos de un modelo generativo, sino el código fuente y la configuración necesarios para reproducir los experimentos del artículo sobre MVTec AD y VisA, además de un cargador que descarga checkpoints preentrenados por categoría desde un repositorio separado.
 
-PILAR (Pyramidal Inhibitory Lightweight Autoassociative Reconstruction) es un método de detección de anomalías visuales orientado a inspección industrial con restricciones de coste computacional. Lo desarrolla Bruno J. T. Fernandes y se publicó en *Discover Artificial Intelligence* (2026). El repositorio de Hugging Face no contiene pesos del modelo en sí, sino el código fuente y los resultados de referencia que acompañan al artículo; los checkpoints entrenados se distribuyen en un repositorio separado (`brunojtfernandes/PILAR-MVTec-AD`).
+La propuesta reconstruye imágenes normales o características congeladas de un backbone preentrenado mediante un encoder piramidal compacto, inhibición lateral, un cuello de botella espacial y un decoder de reconstrucción. La puntuación de anomalía se obtiene como residual de reconstrucción. La variante Feature-PILAR-FCN emplea ResNet18 congelado en entrenamiento e inferencia y solo entrena las cabezas PILAR, lo que reduce el coste de ajuste.
 
-El enfoque es reconstructivo: el modelo aprende a reconstruir imágenes normales (o características congeladas de un backbone preentrenado) mediante un encoder piramidal compacto, inhibición lateral, un cuello de botella espacial y un decoder de reconstrucción. La puntuación de anomalía es el residuo de reconstrucción. La variante Feature-PILAR-FCN emplea ResNet18 congelado en entrenamiento e inferencia, y solo se entrenan las cabezas PILAR.
-
-Es relevante para quienes despliegan sistemas de control de calidad en entornos con hardware limitado, ya que el diseño busca reducir el coste frente a métodos de detección de anomalías más pesados, manteniendo resultados competitivos en los benchmarks industriales estándar MVTec AD y VisA.
+Su relevancia radica en el enfoque "cost-constrained": busca resultados competitivos en MVTec AD y VisA con un pipeline ligero, entrenamiento únicamente con imágenes normales y despliegue viable en hardware modesto (CPU, MPS o GPU consumer). El paquete Python se denomina `lipnet`.
 
 ## Especificaciones tecnicas
 
@@ -15,80 +14,70 @@ Es relevante para quienes despliegan sistemas de control de calidad en entornos 
 | Arquitectura | Autoencoder piramidal con inhibición lateral, cuello de botella espacial y decoder de reconstrucción; variante Feature-PILAR-FCN con backbone ResNet18 congelado |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 512×512) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 512×512 RGB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentación y código) |
-| Licencia | MIT para el código; checkpoints MVTec AD bajo CC BY-NC-SA 4.0 |
-| Formato de pesos | checkpoints de PyTorch (repositorio de pesos separado) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo procesa imágenes, no texto) |
+| Licencia | MIT para el código fuente; checkpoints de MVTec AD bajo CC BY-NC-SA 4.0 |
+| Formato de pesos | no disponible (se distribuyen archivos de checkpoint verificados por SHA-256 dentro de archivos comprimidos; el repositorio principal contiene código fuente en `pilar-source.zip`) |
 
 ## Arquitectura y entrenamiento
+PILAR aprende a reconstruir imágenes normales o características congeladas de un backbone preentrenado. El encoder es piramidal y compacto, incorpora inhibición lateral y comprime la representación mediante un cuello de botella espacial antes de un decoder de reconstrucción. La puntuación de anomalía es el residual de reconstrucción, y el modelo genera además mapas de anomalía de 256×256 para entradas de 512×512. En la variante Feature-PILAR-FCN, ResNet18 (pesos ImageNet-1K V1 de TorchVision) permanece congelado tanto en entrenamiento como en inferencia, y solo se entrenan las cabezas PILAR.
 
-PILAR combina un encoder piramidal compacto con mecanismos de inhibición lateral y un cuello de botella espacial que fuerza al modelo a retener únicamente la información estructural necesaria para reconstruir patrones normales. La reconstrucción se realiza mediante un decoder dedicado y la puntuación de anomalía se obtiene como residuo de reconstrucción. En la variante Feature-PILAR-FCN se utiliza ResNet18 (pesos ImageNet-1K V1 de TorchVision) congelado tanto en entrenamiento como en inferencia, y solo se entrenan las cabezas PILAR.
-
-El entrenamiento es no supervisado en el sentido de que solo emplea imágenes normales. Los experimentos principales entrenan diez épocas por categoría con entrada de 512×512, batch size 8 y cinco semillas. Las ablaciones sobre MVTec AD cubren las 15 categorías con semilla 42 y comparan cuatro alternativas: sin inhibición, sin término residual duro, solo capa 2 y solo capa 3. No hay selección de checkpoint basada en test ni búsqueda de hiperparámetros en los comandos de reproducción. Los experimentos de referencia se ejecutaron en Apple MPS.
+El entrenamiento utiliza exclusivamente imágenes normales. Los experimentos principales de MVTec AD y VisA se ejecutan con 10 épocas por categoría, tamaño de entrada 512×512, batch size 8 y 5 semillas (42–46 para la variante `main`; la semilla 42 para las variantes de ablación `no_inhibition`, `no_hard_loss`, `layer2_only` y `layer3_only`). La evaluación usa el checkpoint final y el split de test oficial. Los experimentos de referencia se ejecutaron en Apple MPS y los resultados pueden variar según hardware y versiones de librerías. No se indica en la información disponible el número de tokens ni detalles de RLHF/DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
-
-- Detección de anomalías visuales no supervisada: aprende la distribución de imágenes normales y puntúa desviaciones mediante residuos de reconstrucción.
-- Localización de defectos a nivel de píxel, con mapas de evaluación y métricas por categoría.
-- Reconstrucción de imágenes RGB y de características congeladas (feature reconstruction).
-- Entrenamiento e inferencia sobre CPU, CUDA (NVIDIA) y MPS (Apple), con selección explícita de dispositivo.
-- Exportación de resultados por imagen, mapas de evaluación y métricas agregadas (`category_metrics.csv`, `image_scores.csv`, `summary.json`).
-- Reanudación de ejecuciones interrumpidas y evaluación de un export sin reentrenar.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo de visión especializado.
+- Detección de anomalías visuales no supervisada: entrena solo con imágenes normales y puntúa desviaciones como error de reconstrucción.
+- Localización de defectos: devuelve mapas de anomalía de 256×256 además de una puntuación escalar por imagen.
+- Inspección industrial en 15 categorías de MVTec AD (incluida la categoría `bottle` usada en el ejemplo de carga).
+- Evaluación en VisA mediante los scripts de reproducción del artículo.
+- Variantes de ablación configurables: sin inhibición, sin pérdida hard, solo capa 2 y solo capa 3.
+- Backbone alternativo con características congeladas de ResNet18 (Feature-PILAR-FCN), con solo las cabezas entrenables.
+- Inferencia en CPU, MPS o CUDA con selección explícita de dispositivo.
+- No dispone de generación de texto, tool calling, capacidades de agente ni soporte multilingüe más allá de la etiqueta `en`.
 
 ## Casos de uso
-
-- Inspección de defectos en línea de fabricación: entrenar con imágenes de piezas correctas de cada categoría y desplegar inferencia para puntuar y localizar defectos en piezas nuevas, aprovechando el bajo coste del encoder compacto.
-- Control de calidad en superficies textiles: usar los mapas de píxel para señalar la región exacta del defecto (manchas, roturas) y priorizar la revisión humana.
-- Verificación de componentes electrónicos: aplicar la variante Feature-PILAR-FCN con ResNet18 congelado para detectar soldaduras frías o componentes desplazados sin reentrenar el backbone.
-- Detección de anomalías en alimentos y packaging: emplear el modelo entrenado solo con muestras conformes para identificar envases mal sellados o contaminaciones.
-- Despliegue en hardware de borde: ejecutar en CPU o Apple MPS cuando no hay GPU dedicada disponible, gracias a la selección explícita de dispositivo y al diseño ligero.
-- Reproducción de investigación: usar los scripts y configuraciones para replicar los resultados del artículo en MVTec AD y VisA y servir de línea base en estudios comparativos.
-- Evaluación de pipelines de inspección: generar métricas por categoría y por imagen para auditar el rendimiento antes de integrar el detector en producción.
+- Inspección de piezas en línea de producción: el detector puntúa cada imagen de 512×512 y devuelve un mapa de anomalías que permite localizar el defecto y decidir el rechazo de la pieza. Es adecuado porque solo requiere imágenes normales para entrenar.
+- Control de calidad en categorías MVTec AD: uso directo de los checkpoints preentrenados por categoría (15 disponibles) para prototipar un sistema de inspección sin entrenamiento propio.
+- Evaluación comparativa de métodos de detección de anomalías: los scripts de reproducción y los resultados tabulares de referencia permiten validar implementaciones frente al artículo en MVTec AD y VisA.
+- Despliegue en entornos con hardware limitado: al usar un encoder compacto y un backbone congelado, el pipeline es viable en CPU o Apple MPS, útil en plantas con equipos sin GPU dedicada.
+- Investigación en aprendizaje autoasociativo: las ablaciones (inhibición lateral, pérdida hard, capas concretas) permiten estudiar el efecto de cada componente con una configuración reproducible (commit `0612c7d`).
+- Integración en pipelines de visión existentes: la API `PilarDetector.from_pretrained` y `predict` devuelve puntuaciones y mapas con una interfaz mínima, lo que facilita conectarla a un sistema de adquisición de imágenes.
+- Auditoría de reproducibilidad: el manifiesto `SOURCE_MANIFEST.json` con hashes y la verificación SHA-256 de los checkpoints permiten certificar que el modelo desplegado corresponde a la versión publicada.
 
 ## Benchmarks y rendimiento
-
-Resultados de referencia del artículo, en porcentajes, calculados como macro por categoría dentro de cada semilla y agregados como media ± desviación estándar muestral sobre cinco semillas.
-
-| Dataset | Image-AUROC | Image-AP | Pixel-AUROC | AUPRO@30 |
-|---|---:|---:|---:|---:|
-| MVTec AD | 96,91 ± 0,10 | 98,86 ± 0,04 | 96,49 ± 0,04 | 92,63 ± 0,05 |
-| VisA | 92,53 ± 0,07 | 92,41 ± 0,13 | 97,84 ± 0,04 | 90,30 ± 0,14 |
-
-No se han publicado en la información disponible resultados comparativos frente a otros métodos en forma de tabla.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona resultados de referencia en MVTec AD y VisA y ablaciones por categoría, pero no incluye cifras concretas (AUROC, PRO u otras métricas) en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el diseño compacto y el uso de ResNet18 congelado sugieren requisitos moderados, pero no se proporcionan cifras.
-- GPU recomendadas: no se especifican; los experimentos de referencia usaron Apple MPS y se documenta soporte para CUDA y CPU.
-- Cabe en GPU de consumo: probablemente sí, dado el carácter ligero del encoder y el backbone ResNet18, aunque no hay cifras oficiales.
-- Opciones de despliegue: scripts de Python del propio repositorio (`scripts/reproduce_paper.py`), con soporte para `--device mps`, `--device cuda` y `--device cpu`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo se ejecuta en CPU con tensores float32 de entrada de 1×3×512×512 y también en MPS y CUDA.
+- GPU recomendadas: no se especifican modelos concretos; el artículo y los scripts admiten `--device cuda`, `--device mps` y `--device cpu`.
+- Cabe en GPU consumer: sí, el diseño está orientado a restricciones de coste y el backbone ResNet18 congelado es ligero, aunque no se publican cifras de memoria.
+- Opciones de despliegue: inferencia directa con PyTorch a través del paquete `lipnet` (`PilarDetector`), con carga desde Hugging Face Hub o desde un checkpoint local sin dependencia del Hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
+- Requisitos de entorno: Python 3.12 para el entorno del artículo (`requirements-paper.txt`) y un entorno de compatibilidad probado por separado (`requirements.txt`); TorchVision aporta los pesos ResNet18 de ImageNet-1K V1.
 
 ## Comparativa con modelos similares
-
-No se han publicado en la información disponible comparativas frente a otros métodos de detección de anomalías visuales (por ejemplo, PatchCore, PaDiM o EfficientAD). Los únicos datos cuantitativos son los resultados propios en MVTec AD y VisA.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa de la categoría, PILAR se sitúa frente a otros métodos de detección de anomalías basados en reconstrucción y en características preentrenadas evaluados en MVTec AD y VisA, pero no se incluyen métricas que permitan compararlos.
 
 ## Limitaciones y advertencias
-
-- El repositorio de Hugging Face contiene código fuente y resultados, no pesos listos para usar; los checkpoints están en un repositorio separado.
-- Los checkpoints de MVTec AD se distribuyen bajo CC BY-NC-SA 4.0, lo que restringe el uso comercial de esos pesos concretos; el código es MIT.
-- El modelo está diseñado para imágenes y no ofrece capacidades de texto, razonamiento ni agentes.
-- Requiere datasets con estructura oficial (MVTec AD, VisA) y no incluye selección de checkpoint basada en test ni búsqueda de hiperparámetros, lo que limita el ajuste fino automático.
-- Los resultados pueden variar según hardware y versiones de librerías; la referencia se obtuvo en Apple MPS.
-- Riesgo de falsos positivos y negativos en dominios distintos al de entrenamiento; no se documentan sesgos específicos.
-- No se proporcionan cifras de latencia, VRAM ni cuantización, lo que dificulta planificar el despliegue en producción.
+- El repositorio de Hugging Face contiene principalmente código fuente y configuración; los pesos se descargan desde el repositorio `brunojtfernandes/PILAR-MVTec-AD` y están sujetos a una licencia distinta.
+- Los 135 checkpoints de MVTec AD se distribuyen bajo CC BY-NC-SA 4.0, lo que restringe el uso comercial de los pesos preentrenados aunque el código sea MIT. Verificar la licencia antes de un despliegue en producción.
+- El entrenamiento solo con imágenes normales implica que el modelo puede fallar ante tipos de defecto no representados en la distribución normal o ante cambios de dominio (iluminación, cámara, material).
+- Los resultados de referencia se obtuvieron en Apple MPS y pueden variar según hardware y versiones de librerías.
+- El modelo está orientado a imágenes y etiquetado en inglés; no ofrece capacidades de texto, agentes ni multilingües.
+- No se publican cifras de benchmarks ni de latencia en la información disponible, lo que impide estimar el rendimiento esperado sin ejecutar la reproducción.
+- El repositorio tiene un tamaño de 0.0 GB y solo 12 descargas, lo que sugiere una adopción muy limitada y poca validación externa.
+- La versión del código está fijada al commit `0612c7d`; el repositorio de GitHub es la fuente principal de desarrollo y puede divergir del archivo distribuido.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/brunojtfernandes/PILAR
-- Repositorio de checkpoints MVTec AD: https://huggingface.co/brunojtfernandes/PILAR-MVTec-AD
-- Código fuente en GitHub: https://github.com/bjtf/PILAR
-- Artículo: https://doi.org/10.1007/s44163-026-02671-5
-- Descarga del código: https://huggingface.co/brunojtfernandes/PILAR/resolve/main/pilar-source.zip?download=true
+- Modelo en Hugging Face: https://huggingface.co/brunojtfernandes/PILAR
+- Repositorio de checkpoints: https://huggingface.co/brunojtfernandes/PILAR-MVTec-AD
+- Configuración: https://huggingface.co/brunojtfernandes/PILAR/blob/main/config.json
+- Código fuente (archivo): https://huggingface.co/brunojtfernandes/PILAR/resolve/main/pilar-source.zip?download=true
 - Manifiesto de integridad: https://huggingface.co/brunojtfernandes/PILAR/resolve/main/SOURCE_MANIFEST.json
-- Guía de reproducibilidad: https://github.com/bjtf/PILAR/blob/06eef17fc14a2e870f82d5ea297dcd1efcc3d897/REPRODUCIBILITY.md
-- Resultados de referencia: https://github.com/bjtf/PILAR/blob/06eef17fc14a2e870f82d5ea297dcd1efcc3d897/RESULTS.md
+- Repositorio GitHub: https://github.com/bjtf/PILAR
+- Commit de referencia: https://github.com/bjtf/PILAR/commit/0612c7d41547e0fb3910685fec77a6babac93f98
+- Guía de reproducibilidad: https://github.com/bjtf/PILAR/blob/0612c7d41547e0fb3910685fec77a6babac93f98/REPRODUCIBILITY.md
+- Artículo: https://doi.org/10.1007/s44163-026-02671-5
 - Dataset MVTec AD: https://www.mvtec.com/research-teaching/datasets/mvtec-ad
 - Dataset VisA: https://github.com/amazon-science/spot-diff
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

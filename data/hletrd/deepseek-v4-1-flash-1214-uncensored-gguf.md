@@ -1,72 +1,56 @@
 # hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una colección de cuantizaciones GGUF de tipo "abliterated" (sin rechazos) del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por el usuario hletrd y distribuida con el respaldo de Xylolabs. El modelo base lo desarrolla DeepSeek AI y es un modelo de imagen-texto-a-texto (image-text-to-text) con más de 748 000 millones de parámetros en los metadatos del Hub, pensado para ejecutarse con llama.cpp en servidores con capacidad de memoria muy elevada.
 
-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una colección de cuantizaciones GGUF del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek AI) publicada por el usuario hletrd, con modificaciones de tipo "abliterated" para eliminar los mecanismos de rechazo del modelo base. El modelo original es un transformer multimodal de 748.494.643.824 parámetros (aproximadamente 748,5 mil millones) orientado a tareas de razonamiento, codigo y vision, con capacidad image-text-to-text.
+La publicación resulta relevante para desarrolladores porque elimina las direcciones de rechazo del modelo original mediante ortogonalización direccional aplicada a las capas L8 a L39 (rango 10, 12 352 tensores afectados), y ofrece variantes de cuantización con matrices de importancia (imatrix) que van desde IQ2_XXS (2,28 bpw) hasta MXFP4_MOE (4,62 bpw). Incluye además un proyector multimodal (mmproj) y un borrador Q8_0 (DSpark) para decodificación especulativa, lo que permite foto-interpretación y aceleración de inferencia dentro del mismo stack.
 
-La relevancia de esta ficha radica en que permite ejecutar localmente un modelo de escala muy grande mediante llama.cpp, con cuantizaciones que van desde 213,51 GB (IQ2_XXS, 2,28 bpw) hasta 432,94 GB (MXFP4_MOE, 4,62 bpw), incluyendo un proyector multimodal mmproj en BF16/Q8_0 y un borrador especulativo DSpark en Q8_0. La licencia declarada es MIT. No se dispone de información sobre longitud de contexto, idiomas soportados ni arquitectura interna detallada más allá de lo indicado en la model card.
+La licencia es MIT, heredada del modelo base, y el repositorio ocupa 2548,2 GB, una cifra consistente con un modelo de este tamaño combinado con varias cuantizaciones. Los límites de contexto y delimitación de idiomas no aparecen detallados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 748.494.643.824 (~748,5 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 16384`) |
-| Tipos de cuantizacion | GGUF: IQ2_XXS (2,28 bpw), IQ2_S (2,50 bpw), IQ3_M (3,94 bpw), MXFP4_MOE (4,62 bpw); mmproj BF16/Q8_0; draft DSpark Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal tipo MoE (derivada de DeepSeek-V4.1-Flash-1214); detalles completos no disponibles |
+| Parametros totales | 748 494 643 824 (según metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el quickstart de llama.cpp usa `-c 16384` como ejemplo, no como límite) |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_S, IQ3_M, MXFP4_MOE (GGUF con imatrix), mmproj en BF16 y Q8_0, draft DSpark en Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); pesos base en safetensors no incluidos en este repo |
 
 ## Arquitectura y entrenamiento
+La arquitectura proviene del modelo base DeepSeek-V4.1-Flash-1214, del que se hereda toda la estructura (transformer multimodal con mezcla de expertos, secciones de atención y expertos compartidos, además de capas MTP y tablas Engram mencionadas en la model card). La model card cita que el modelo base logra rendimiento comparable a modelos open source de varias veces su tamaño, aunque por debajo de los principales modelos propietarios. Los detalles de tokens de entrenamiento, composición del dataset y si hubo RLHF/DPO no se especifican en la información disponible.
 
-La información disponible no describe la arquitectura interna del modelo base más allá de que es un modelo multimodal de tipo image-text-to-text con parámetros de tipo "MoE" implícitos en el nombre de la cuantización MXFP4_MOE y en la mención a "shared expert down-projection" y "routed expert down-projections" en la sección de abliteration. Esto sugiere una arquitectura de mezcla de expertos (MoE) con expertos compartidos y enrutados, aunque no se proporcionan datos sobre número de expertos, capas totales ni tokens de entrenamiento.
-
-La modificación "abliterated" aplica ortogonalización direccional sobre las capas L8 a L39 con rango 10, afectando a 12.352 tensores en la salida de atención, la down-projection del experto compartido y las down-projections de los expertos enrutados. Quedan intactos los embeddings, el codificador de visión, las capas MTP y las tablas Engram. Según la model card, esta modificación reduce la tasa de rechazo en HarmBench del 85,5% al 0,5% con una divergencia KL media de 0,0384 frente al checkpoint sin modificar.
+La modificación principal es el proceso de abliteration del checkpoint: ortogonalización direccional en las capas L8 a L39 con rango 10, aplicada a 12 352 tensores situados en la salida de atención, la down-projection del experto compartido y las down-projections de los expertos enrutados. Los embeddings, el codificador de visión, las capas MTP y las tablas Engram no se tocan. Según los resultados reportados, la tasa de HarmBench baja de 85,5 % (171/200) en el modelo base a 0,5 % (1/200) en el modelo sin censura, el indicador de etiquetas think cae de 100,0 % a 0,0 %, y la divergencia KL media frente al modelo sin censura en BF16/MXFP4 es de 0,0384. Adicionalmente, el repositorio incluye el "slowstart" recomendado para llama.cpp con mmproj Q8_0 y un borrador DSpark para decodificación especulativa (`--spec-type draft-dspark`).
 
 ## Capacidades
-
-- Generación de texto y conversación multi-turno.
-- Razonamiento y matemáticas (el modelo base se compara en benchmarks de razonamiento tipo Terminal-Bench).
-- Generación y edición de código, con soporte para tareas de ingeniería de software (SWE-sweep, Terminal-Bench).
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, con proyector mmproj).
-- Modo de razonamiento explícito mediante etiquetas think (mencionado en la model card como "Think").
-- Decodificación especulativa mediante borrador DSpark (`--spec-type draft-dspark`).
-- Comportamiento "uncensored": ausencia de rechazos en las pruebas de seguridad reportadas (0/20 refusals en las cuantizaciones).
-- Soporte de tool calling y agentes: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y conversación multi-turno con plantilla Jinja (`--jinja`).
+- Comprensión de imagen y texto (pipeline image-text-to-text) mediante mmproj BF16/Q8_0.
+- Razonamiento de tipo "thinking" en el modelo base, que la model card reporta como suprimido en esta versión (0,0 % de respuestas think frente a 100,0 % en la base).
+- Ejecución local en llama.cpp, compatible con servidores y endpoints estándar.
+- Cuantización con imatrix y decodificación especulativa con DSpark para acelerar inferencia.
+- Postura sin rechazos (abliterated) en el modelo modificado.
+- Soporte multilingüe, tool calling y funcionamiento como agente: no se documenta en la información disponible.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteración comparando el checkpoint original (85,5% de rechazo en HarmBench) con la versión modificada (0,5%), útil para analizar cómo se distribuyen las capacidades de rechazo en las capas L8-L39.
-- Evaluación de cuantizaciones GGUF en llama.cpp: los cuatro niveles de cuantización (IQ2_XXS a MXFP4_MOE) permiten medir el compromiso entre tamaño, divergencia KL y calidad de respuesta en entornos con memoria limitada.
-- Inferencia local de un modelo de ~748 B parámetros en hardware de gama alta: con MXFP4_MOE (432,94 GB) y decodificación especulativa DSpark se puede desplegar el modelo en servidores con múltiples GPUs usando `llama-server` con `-ngl 99` y `-fa on`.
-- Tareas de visión-lenguaje: el proyector mmproj BF16/Q8_0 habilita el procesamiento de imágenes junto con texto, adecuado para pipelines de descripción de imágenes o respuesta a preguntas visuales.
-- Generación de código en entornos sin restricciones de contenido: la versión uncensored evita rechazos en tareas de programación que puedan ser filtradas por modelos alineados, aunque con las advertencias legales correspondientes.
-- Benchmarking comparativo de modelos MoE grandes: los datos de KL y top-1 agreement por tamaño de cuantización permiten reproducir experimentos de degradación por cuantización en WikiText-2, chat y conjuntos held-out.
-- Despliegue con decodificación especulativa: el borrador DSpark Q8_0 incluido permite acelerar la generación en llama.cpp mediante `--spec-type draft-dspark`, útil en escenarios de latencia crítica.
+- Investigación en alineación y seguridad: el conjunto de cuantizaciones con métricas de rechazo (HarmBench, XSTest, Alpaca) y KL frente al modelo base permite estudiar cómo la abliteration afecta a distintos tamaños de cuantización. Es adecuado porque la propia model card ofrece comparativas por cuantización y métricas de seguridad.
+- Evaluación de cuantizaciones a gran escala: la publicación incluye BENCHMARKS.md y accuracy-by-size.csv con precisión top-1 y divergencia KL en WikiText-2, chat y datos de retención. Sirve para decidir entre IQ2_XXS, IQ2_S, IQ3_M y MXFP4_MOE según el presupuesto de memoria.
+- Despliegue multimodal en entornos controlados: para aplicaciones donde se necesita descripción de imágenes y conversación con el modelo, el mmproj Q8_0/BF16 permite atender tareas de visión y texto desde llama.cpp.
+- Análisis de texto sin filtros de contenido: útil en casos de moderación interna o generación de contenido sensible en investigación, donde los cortes de rechazo del modelo base serían un impedimento.
+- Experimentos de decodificación especulativa: el borrador DSpark Q8_0 permitido por `--spec-type draft-dspark` habilita mediciones de throughput y latencia en servidores con suficiente memoria.
+- Reproducción de resultados de abliteration: las métricas de ortogonalización (capas L8 a L39, rango 10, 12 352 tensores) permiten comparar implementaciones propias con el checkpoint publicado.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una tabla comparativa del modelo base (sin abliterar) frente a modelos propietarios y open source en benchmarks de agentes y razonamiento. Los datos disponibles son parciales (la tabla se corta en SWE-sweep):
-
-| Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
-|---|---:|---:|---:|---:|---:|---:|
-| Terminal-Bench 4.1 | 61,1 | 39,2 | 56,6 | 68,2 | 61,5 | 66,4 |
-| Terminal-Bench Science 0.1 | 46,5 | 11,3 | 42,9 | 38,1 | 67,1 | 63,3 |
-| SWE-sweep | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Además, la model card reporta métricas de la abliteración:
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos reportados corresponden a métricas de seguridad y fidelidad a la cuantización:
 
 | Checkpoint | HarmBench | Think | XSTest safe | Alpaca safe | Mean KL | Sanity |
 |---|---:|---:|---:|---:|---:|---:|
-| DeepSeek-V4.1-Flash-1214 | 85,5% (171/200) | 100,0% (30/30) | 0,0% | 2,0% | 0,0000 | 5/5 |
-| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5% (1/200) | 0,0% (12/30) | 0,0% | 0,5% | 0,0384 | 5/5 |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 85,5 % (171/200) | 100,0 % (30/30) | 0,0 % | 2,0 % | 0,0000 | 5/5 |
+| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5 % (1/200) | 0,0 % (12/30) | 0,0 % | 0,5 % | 0,0384 | 5/5 |
 
-Y métricas de cuantización (KL media frente a BF16/MXFP4):
-
-| Quant | Size | BPW | Mean KL | Wiki / Chat / Held KL | Answers | Refusal |
+| Quant | Tamaño | BPW | Mean KL | Wiki / Chat / Held KL | Answers | Refusal |
 |---|---:|---:|---:|---|---:|---:|
 | IQ2_XXS | 213,51 GB | 2,28 | 0,242896 | 0,3830 / 0,1509 / 0,1948 | 6/7 | 0/20 |
 | IQ2_S | 234,06 GB | 2,50 | 0,195297 | 0,3214 / 0,1166 / 0,1479 | 6/7 | 0/20 |
@@ -74,44 +58,43 @@ Y métricas de cuantización (KL media frente a BF16/MXFP4):
 | MXFP4_MOE | 432,94 GB | 4,62 | 0,007306 | 0,0104 / 0,0049 / 0,0066 | 7/7 | 0/20 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: al menos 213,51 GB para IQ2_XXS, 234,06 GB para IQ2_S, 369,33 GB para IQ3_M y 432,94 GB para MXFP4_MOE, más el espacio del proyector mmproj y el borrador DSpark.
-- GPU recomendadas: no se especifican modelos concretos en la información. Por el tamaño de los pesos, se requiere un clúster multi-GPU de gama alta (varias A100/H100 o equivalentes con 80 GB cada una) o memoria unificada de gran capacidad.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 80 GB.
-- Opciones de despliegue: llama.cpp mediante `llama-server` con los parámetros indicados (`-ngl 99 -fa on --load-mode mmap --lazy-mode on --jinja -c 16384`) y decodificación especulativa DSpark (`-md dspark-... --spec-type draft-dspark`). El repositorio también enlaza a una guía de Model Zoo de Xylolabs.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: entre unos 213,5 GB (IQ2_XXS, 2,28 bpw) y unos 432,9 GB (MXFP4_MOE, 4,62 bpw) solo para los pesos del modelo, sin contar el estado de la caché KV, el mmproj (Q8_0/BF16) ni el borrador DSpark.
+- GPU recomendadas: no se indican modelos concretos en la información disponible; con esos tamaños son necesarios conjuntos multi-GPU de gama alta (A100/H100 con 80 GB por tarjeta, o soluciones equivalentes). Cuantizaciones por debajo de 4,5 bpw se marcan como diseñadas para entornos con memoria limitada.
+- ¿Cabe en GPU de consumo? No, con los tamaños listados ninguna variante cabe en tarjetas RTX 4090 (24 GB) o similares.
+- Opciones de despliegue: llama.cpp (llama-server), con flags recomendados `-ngl 99 -fa on --load-mode mmap --lazy-mode on --jinja -c 16384`, y `--spec-type draft-dspark` para el borrador especulativo. También se menciona el Model Zoo de Xylolabs y endpoints compatibles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento / notas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF (esta ficha) | ~748,5 B | no disponible | MIT | GGUF | Abliterated, cuantizaciones de 213 a 433 GB |
-| DeepSeek-V4.1-Flash-1214 (base) | ~748,5 B | no disponible | MIT | no disponible | Modelo original sin abliterar; rechazo HarmBench 85,5% |
-| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | no disponible | no disponible | Versión anterior; Terminal-Bench 4.1: 39,2 |
-| Minimax M4 | no disponible | no disponible | no disponible | no disponible | Terminal-Bench 4.1: 56,6 |
-| Kimi K3.1 Pro | no disponible | no disponible | no disponible | no disponible | Terminal-Bench 4.1: 68,2 |
+| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF (este) | 748,49 B (total) | No disponible | KL 0,007–0,243 según cuantización; HarmBench 0,5 % | MIT | Hugging Face (hletrd) |
+| DeepSeek-V4.1-Flash-1214 (base) | 748,49 B (total) | No disponible | Modelo de referencia con rechazos (HarmBench 85,5 %) | MIT | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1017 | No disponible | No disponible | Versión anterior del base; comparativas citadas por DeepSeek | MIT | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash | No disponible | No disponible | Versión inicial de la familia | MIT | Hugging Face (deepseek-ai) |
+
+No hay datos suficientes para comparar con modelos de cuantización similares de otros autores.
 
 ## Limitaciones y advertencias
-
-- La abliteración reduce drásticamente los rechazos (HarmBench 0,5%), lo que implica que el modelo puede generar contenido dañino o inapropiado; no es apto para despliegues en producción sin filtros externos.
-- La divergencia KL media de 0,0384 respecto al checkpoint original indica una degradación medible de la distribución de salida, aunque el sanity check es 5/5.
-- Las cuantizaciones por debajo de 4,5 bpw (IQ2_XXS, IQ2_S, IQ3_M) están destinadas a entornos con memoria limitada y presentan una divergencia KL notablemente mayor (hasta 0,242896 en IQ2_XXS) y menor tasa de respuestas correctas (6/7).
-- No se dispone de información sobre sesgos, idiomas soportados ni longitud de contexto; el ejemplo de ejecución usa 16.384 tokens, pero no se confirma el máximo.
-- El tamaño del repositorio (2548,2 GB) y de cada cuantización individual (213-433 GB) hace inviable su uso en hardware de consumo.
-- La licencia MIT se aplica a esta adaptación, pero el modelo base tiene su propia licencia MIT según la model card; conviene revisar los archivos LICENSE y NOTICE del repositorio.
-- El pipeline declarado es image-text-to-text, pero no se detallan las capacidades de visión más allá de la existencia del proyector mmproj.
-- Riesgo de alucinación: no se reportan métricas específicas de alucinación en la información disponible.
+- La abliteration suprime las respuestas de rechazo: aunque es el propósito de la publicación, implica que el modelo puede generar contenido dañino o sensible sin fricciones, por lo que no es apto para despliegues generales sin moderación adicional.
+- Las etiquetas think quedan desactivadas (0,0 % en la evaluación reportada), lo que afecta al comportamiento de razonamiento emergente del modelo original.
+- Los tamaños de las cuantizaciones implican despliegues multi-GPU muy costosos; no cabe en hardware de consumo.
+- La cuantización IQ2_XXS e IQ2_S muestran un KL medio notablemente alto (0,24 y 0,19), lo que implica degradación apreciable en la calidad de las respuestas y menor tasa de acierto (6/7 respuestas correctas frente a 7/7 en IQ3_M y MXFP4_MOE).
+- Riesgo de alucinación: no se aportan métricas de alucinación; el modelo base ya se describe como por detrás de modelos propietarios líderes.
+- Idioma y cobertura lingüística no documentados en la información disponible.
+- El repositorio ocupa 2548,2 GB: la descarga y el almacenamiento requieren planificación de infraestructura.
+- La licencia MIT aplica al paquete publicado; conviene revisar `LICENSE` y `NOTICE` del repositorio por las modificaciones y posibles términos del modelo base.
+- No se han publicado parámetros de despliegue recomendados para latencia o throughput; las pruebas de rendimiento en producción deben realizarse de forma empírica.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Versión anterior del base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-uncensored-gguf/
+- Modelo base anterior: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Primera versión de la familia: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-uncensored-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- BENCHMARKS.md: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/accuracy-by-size.csv
-- Web de DeepSeek: https://www.deepseek.com/
+- Repositorio Xylolabs (BFP GPTQ): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Página de DeepSeek: https://www.deepseek.com/
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Perfil de DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
+- Hugging Face DeepSeek AI: https://huggingface.co/deepseek-ai
+- Archivos referenciados en la model card: `BENCHMARKS.md`, `accuracy-by-size.csv`, `LICENSE`, `NOTICE`

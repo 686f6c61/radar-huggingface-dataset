@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all es un artefacto de inferencia publicado por WaveCut para su motor NInfer-all (fork de NInfer), que empaqueta el checkpoint Qwen4-35B-A3B en cuantizacion NVFP4 de ModelOpt tras un proceso de "abliteration" que elimina matrices de atencion para reducir rechazos. El modelo subyacente, Qwen4-35B-A3B, es un mixto de expertos (MoE) de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, 40 capas (30 Gated DeltaNet y 10 de atencion dispersa), 256 expertos enrutados de los cuales se activan 8 mas un experto compartido, torre de vision y bloque MTP (multi-token prediction).
+Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) multimodal desarrollado por Qwen (Alibaba) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la model card del artefacto. WaveCut publica en este repositorio una conversión optimizada para NInfer-all, el fork del motor de inferencia NInfer mantenido por el propio autor, que exige ese fork porque las familias de modelos y formatos `gguf_*` de referencia no están soportadas en NInfer upstream.
 
-La relevancia de este artefacto es doble: por un lado, mantiene los expertos enrutados en el formato NVFP4 original (codigos y escalas de bloque con multiplicador FP32 por matriz), lo que permite ejecutar el modelo con precision de 4 bits en GPUs de consumo como RTX 5090, RTX 4090 y RTX 3090; por otro, incorpora el bloque MTP actualizado por Qwen el 7 de diciembre de 2026, tomado de la release FP8, que habilita decodificacion especulativa con borradores. El repo ocupa 92,8 GB, tiene 21.953 descargas y se distribuye bajo licencia Apache 2.0.
+La cadena de derivación es la siguiente: el checkpoint original Qwen/Qwen4-35B-A3B se cuantizó a NVFP4 con ModelOpt (Integral-Inference/Qwen4-35B-A3B-NVFP4), después se editaron siete matrices de salida de atención en BF16 para eliminar rechazos (satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated) y finalmente se generaron dos artefactos NInfer v3, que el autor recomienda usar conjuntamente. El resultado es un modelo multimodal (texto e imagen) que cabe en GPU de consumo de gama alta.
+
+Es relevante porque permite ejecutar un MoE de 35B con ventana de contexto nativa y visión sobre tarjetas RTX 5090, RTX 4090 o incluso RTX 3090, con cuantización NVFP4 en los expertos enrutados y un bloque MTP (multi-token prediction) incluido en cada fichero para decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: 40 capas (30 Gated DeltaNet, 10 atencion dispersa), 256 expertos enrutados + 1 compartido, bloque MTP, torre de vision, embedding de n-gramas con hash |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | Aproximadamente 3B por token (8 expertos enrutados + 1 compartido) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (ModelOpt), con codigos y escalas de bloque NVFP4 y multiplicador FP32 por matriz |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE híbrida: 40 capas (30 Gated DeltaNet + 10 atención dispersa), 256 expertos enrutados, 8 activos más 1 compartido, MTP block y torre de visión |
+| Parametros totales | 35B (según nombre del modelo) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 en expertos enrutados (códigos NVFP4 + escalas por bloque + multiplicador FP32 por matriz); BF16 en el resto de matrices; capas de atención editadas en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Artefactos propietarios NInfer v3 (libreria `ninfer`), no GGUF ni safetensors estandar |
+| Formato de pesos | Artefactos NInfer v3 con códigos NVFP4 y `gguf_*` de NInfer-all; tamaño del repo 46,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE hibrido de 40 capas que combina 30 capas Gated DeltaNet (una variante de atencion lineal con estado recurrente) con 10 capas de atencion dispersa. Cada capa MoE dispone de 256 expertos enrutados, de los que se activan 8 por token junto con un experto compartido, lo que da lugar a unos 3.000 millones de parametros activos sobre un total de 35.000 millones. Adicionalmente incorpora un embedding de n-gramas con hash, una torre de vision y un bloque MTP con cabeza de propuesta para decodificacion especulativa.
+El modelo sigue una arquitectura MoE con 40 capas, de las cuales 30 son Gated DeltaNet (atención lineal) y 10 son capas de atención dispersa. Cada token activa 8 de los 256 expertos enrutados más un experto compartido, lo que da un cómputo efectivo de aproximadamente 3B parámetros sobre un total de 35B. Incluye además un embedding n-gram con hashing, una torre de visión y un bloque MTP con cabecera de propuesta. El bloque MTP fue actualizado el 7 de diciembre de 2026 tomando los tensores de Qwen/Qwen4-35B-A3B-FP8 (revisión `aeea6b31`); el resto de pesos permanece idéntico bit a bit, por lo que la generación sin borradores MTP no cambia.
 
-El checkpoint aqui publicado parte de la cuantizacion NVFP4 de Integral-Inference (ModelOpt) de Qwen4-35B-A3B. Sobre esa base, el autor del checkpoint base (satellitedown) edito siete matrices BF16 de salida de atencion para eliminar rechazos ("abliteration"); su model card reporta 21 rechazos sobre 340 prompts de validacion frente a 285 de la cuantizacion sin editar, y una divergencia KL de 0,00816 en respuestas inocuas. WaveCut no ha vuelto a medir esos numeros. Los archivos de este repo conservan los expertos enrutados tal como los almacena el checkpoint (codigos NVFP4, escalas de bloque y multiplicador FP32) y el motor los multiplica en sitio. El bloque MTP se actualizo el 7 de diciembre de 2026 con los pesos publicados por Qwen ese dia, tomados de Qwen/Qwen4-35B-A3B-FP8 (revision `aeea6b31`); el resto de pesos es identico byte a byte.
+Los detalles de datos de entrenamiento (tokens vistos, composición del corpus, RLHF o DPO) no están disponibles en la información consultada. La cuantización NVFP4 proviene de ModelOpt (Integral-Inference/Qwen4-35B-A3B-NVFP4). Sobre esa base se editaron siete matrices de salida de atención en BF16 para eliminar rechazos; la model card del checkpoint satélite reporta 21 rechazos sobre 340 prompts de evaluación frente a 285 de la cuantización sin editar, y una divergencia KL de 0,00816 en respuestas inocuas. Esos números los aporta el autor del checkpoint y NInfer no los ha medido de nuevo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno sobre una arquitectura MoE de 35B con unos 3B activos.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), gracias a la torre de vision incluida en cada archivo.
-- Decodificacion especulativa mediante el bloque MTP con cabeza de propuesta, incluido en los artefactos.
-- Ejecucion en GPUs de consumo (RTX 5090, RTX 4090, RTX 3090) gracias a la cuantizacion NVFP4.
-- Reduccion de rechazos en prompts sensibles por la edicion de siete matrices de atencion (abliteration).
-- Soporte de tool calling, agentes, capacidades multilingues y modo de razonamiento: no disponible en la informacion proporcionada.
+- Generación de texto y de texto a partir de imágenes (pipeline `image-text-to-text`).
+- Razonamiento multi-turno y generación de código (capacidades implícitas de la familia Qwen4).
+- Decodificación especulativa mediante el bloque MTP incluido en cada artefacto.
+- Inferencia acelerada en CUDA con NVFP4 sobre GPUs Ada, Blackwell y anteriores (compatibilidad declarada con RTX 5090, RTX 4090 y RTX 3090).
+- Comportamiento con rechazos reducido gracias a la edición abliterada de siete matrices de salida de atención.
+- Capacidades multilingües y de tool calling: no confirmadas en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo con RTX 4090 o RTX 5090: el formato NVFP4 y los 3B parametros activos permiten ejecutar un MoE de 35B en VRAM de consumo, adecuado para prototipado y desarrollo sin depender de la nube.
-- Asistentes conversacionales con requisitos laxos de filtrado: la edicion de matrices reduce los rechazos (21 frente a 285 en la validacion del autor del checkpoint), util en entornos de investigacion sobre seguridad y alineacion donde se necesita medir el comportamiento sin bloqueos.
-- Investigacion sobre abliteration y alineacion: el artefacto permite reproducir y comparar el efecto de editar matrices de atencion sobre un MoE cuantizado a 4 bits, con una divergencia KL reportada de 0,00816 en respuestas inocuas.
-- Evaluacion de decodificacion especulativa con MTP: al incluir el bloque MTP actualizado, sirve para medir aceleraciones de decodificacion con borradores en el motor NInfer-all.
-- Pipelines multimodales ligeros: la torre de vision integrada permite tareas de image-text-to-text en local, aunque la informacion disponible no detalla el contexto maximo ni los idiomas.
-- Benchmarking de cuantizacion NVFP4 frente a GGUF: el autor publica seis conversiones GGUF del mismo modelo (UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M, Q8_0, GSQ-RCO IQ2_S e IQ3_S), lo que facilita comparar precision y velocidad entre formatos.
+- Inferencia local de alto rendimiento en una única RTX 5090: el artefacto NVFP4 con MTP permite ejecutar un MoE de 35B activando 3B por token, lo que reduce VRAM y latencia frente a un FP8 o BF16 equivalente.
+- Análisis de imágenes en local para prototipado: la torre de visión incluida permite tareas de image-text-to-text sin dependencias de API externas.
+- Despliegue en estaciones de trabajo con RTX 4090 o 3090: la cuantización NVFP4 y los artefactos NInfer-all están pensados para GPUs de consumo, más económicas que A100/H100.
+- Evaluación de modelos "abliterated": útil para proyectos de investigación que necesiten medir el impacto de eliminar rechazos en tareas de generación abierta, con la caveat de que los números de reducción son del autor.
+- Integración con pipelines de NInfer/NInfer-all: el formato `ninfer` y los `gguf_*` de NInfer-all encajan directamente en el runtime; no basta con vLLM o llama.cpp estándar.
+- Experimentación con MTP/speculative decoding: cada artefacto incluye la cabecera de propuesta del bloque MTP, lo que facilita comparar throughput con y sin borradores.
+- Uso multimodal con contexto largo: si el checkpoint base Qwen4-35B-A3B declara ventana amplia (no disponible aquí), encaja en tareas de resumen de documentos extensos con imágenes, aunque la ventana exacta no se documenta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor del checkpoint base es la tasa de rechazos (21 de 340 prompts frente a 285 de la cuantizacion sin editar) y la divergencia KL de 0,00816 en respuestas inocuas, que WaveCut no ha vuelto a medir.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente dos métricas del checkpoint abliterated (21 rechazos de 340 prompts frente a 285 sin editar, y KL de 0,00816) y las cifras de throughput del 7 de diciembre de 2026 asociadas a commits concretos de NInfer-all, sin valores numéricos detallados en el fragmento disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo ocupa 92,8 GB en disco, aunque los pesos NVFP4 de los expertos enrutados permiten un footprint menor en VRAM durante la inferencia. El dato exacto de VRAM en ejecucion no se proporciona.
-- GPUs objetivo declaradas en los tags: RTX 5090, RTX 4090 y RTX 3090.
-- Cabe en GPU de consumo: si, segun los tags del autor, en las tres GPUs mencionadas.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer), desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no soporta estos archivos; las builds estandar de NInfer rechazan la familia de modelo y los formatos `gguf_*`, que solo existen en NInfer-all. Build compatible: 2026-12-17.4; commits requeridos: `0a557e2424` para cargar los archivos y `114783843a` para las velocidades del 7 de diciembre de 2026.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en cifras exactas; el tamaño del repositorio es 46,4 GB y la cuantización NVFP4 reduce los expertos enrutados frente a FP8/BF16.
+- GPU recomendadas por el autor: RTX 5090, RTX 4090, RTX 3090. No se mencionan A100, H100 ni otras placas de datacenter como objetivo.
+- Cabe en consumer GPU: sí, en las tres anteriores según etiquetas y nota de la model card; también se menciona la imagen Docker con CUDA 12.9 para Pascal y Volta (por ejemplo, GTX 10-series y V100).
+- Opciones de despliegue: exclusivamente NInfer-all (fork `iamwavecut/ninfer-all`, rama `master`, commit `114783843a` o posterior) o la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta). NInfer upstream no soporta estos ficheros; vLLM, llama.cpp u Ollama no se listan como compatibles.
+- Latencia y throughput: no disponibles. Se requiere al menos el commit `114783843a` para reproducir las velocidades medidas el 2026-12-07.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros activos | Cuantización | Licencia | Runtime | Notas |
 |---|---|---|---|---|---|
-| Este repositorio (Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all) | 35B totales, ~3B activos | no disponible | NInfer v3 (NVFP4) | Apache 2.0 | Solo NInfer-all |
-| Qwen4-35B-A3B-UD-IQ1_S-NInfer-all (WaveCut) | 35B totales, ~3B activos | no disponible | NInfer (conversion de GGUF UD-IQ1_S) | Apache 2.0 | NInfer-all |
-| Qwen4-35B-A3B-UD-Q4_K_M-NInfer-all (WaveCut) | 35B totales, ~3B activos | no disponible | NInfer (conversion de GGUF UD-Q4_K_M) | Apache 2.0 | NInfer-all |
-| Qwen4-35B-A3B-Q8_0-NInfer-all (WaveCut) | 35B totales, ~3B activos | no disponible | NInfer (conversion de GGUF Q8_0) | Apache 2.0 | NInfer-all |
-
-La diferencia principal frente a las seis conversiones GGUF del mismo autor es que este repositorio conserva los expertos enrutados en NVFP4 nativo con escalas de bloque y multiplicador FP32, incorpora la edicion abliterated y el bloque MTP actualizado, mientras que las conversiones GGUF parten de la release estandar sin editar.
+| WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all (este) | ~3B (sobre 35B totales) | NVFP4 en expertos, BF16 resto, abliterated en 7 matrices | Apache 2.0 | NInfer-all | Incluye visión y MTP actualizado; 46,4 GB |
+| WaveCut/Qwen4-35B-A3B-NVFP4-NInfer-all | ~3B | NVFP4 (sin editar) | Apache 2.0 | NInfer-all | Cuantización de NVIDIA del release stock |
+| WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer-all | ~3B | IQ3_XXS | Apache 2.0 | NInfer-all | 16,10 GiB, conversión GGUF uncensored |
+| WaveCut/Qwen4-35B-A3B-Uncensored-DealignAI-Q4_K_M-NInfer-all | ~3B | Q4_K_M | Apache 2.0 | NInfer-all | 22,31 GiB, conversión GGUF uncensored |
+| satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated | ~3B | NVFP4, abliterated | Apache 2.0 | ModelOpt/otras | Base directa de este artefacto |
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de NInfer-all: los archivos no cargan en NInfer upstream ni en motores estandar como llama.cpp, vLLM u Ollama; requieren el fork y una build concreta (2026-12-17.4 o superior).
-- La edicion abliterated modifica el comportamiento del modelo de forma deliberada; aunque reduce rechazos, puede alterar respuestas en dominios sensibles y no ha sido revalidada por WaveCut (los numeros son del autor del checkpoint).
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Idiomas soportados y longitud de contexto: no disponibles; esto limita la planificacion de despliegues multilingues o con ventanas largas.
-- Los archivos descargados antes del 7 de diciembre de 2026 contienen el bloque MTP antiguo y deben descargarse de nuevo; el identificador de artefacto cambio, por lo que caches de disco y perfiles de expertos previos se reinician.
-- El autor solicita patrocinio para costear las GPUs de prueba de NInfer-all, lo que indica que el mantenimiento del motor depende de financiacion externa.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el comportamiento del modelo abliterated recae en el usuario.
+- Requiere NInfer-all (fork de NInfer). NInfer upstream rechaza estos ficheros y otros runtimes como vLLM, llama.cpp u Ollama no están soportados según la model card.
+- Los artefactos se distribuyen como dos ficheros complementarios; la model card indica que deben usarse juntos.
+- El bloque MTP se actualizó el 7 de diciembre de 2026: si se descargaron ficheros antes, hay que volver a bajarlos; las cachés de contexto en disco o perfiles de expertos generados con la versión anterior deben recrearse.
+- La edición abliterated degrada parcialmente la fidelidad de las respuestas (KL 0,00816 según el autor) y elimina rechazos de seguridad: no es apta para despliegues que requieran alineamiento estricto.
+- Los datos de rechazos reducidos y divergencia KL no han sido verificados por NInfer.
+- Idiomas soportados y contexto máximo no documentados en la información consultada.
+- Licencia Apache 2.0: uso comercial permitido bajo los términos estándar, sin necesidad de acuerdo adicional con WaveCut.
+- Sesgos conocidos: no disponibles más allá de las limitaciones genéricas de la familia Qwen4.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all
-- Modelo base: https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated
-- Cuantizacion NVFP4 original: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4
-- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release FP8 con el bloque MTP actualizado: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Commit del bloque MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f
-- NInfer upstream: https://github.com/Neroued/ninfer
-- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Commit de carga: https://github.com/iamwavecut/ninfer-all/commit/0a557e24249e7d0fc3141054edcaf1e69eb1bed3
-- Commit de velocidades: https://github.com/iamwavecut/ninfer-all/commit/114783843a
-- Conversiones GGUF del mismo autor: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-Q8_0-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-NInfer-all
+- Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all
+- Checkpoint base (abliterated): https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated
+- Cuantización NVFP4 de ModelOpt: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Release FP8 del modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Repositorio NInfer upstream: https://github.com/Neroued/ninfer
+- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Documentación de modelos de NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/models.html#qwen4-35b-a3b
+- Commit mínimo de soporte: https://github.com/iamwavecut/ninfer-all/commit/0a557e24249e7d0fc3141054edcaf1e69eb1bed3
+- Commit para reproducir velocidades: https://github.com/iamwavecut/ninfer-all/commit/114783843a
+- Commit del bloque MTP actualizado: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f
+- Otros artefactos comparables: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-Uncensored-DealignAI-Q4_K_M-NInfer-all

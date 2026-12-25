@@ -1,96 +1,87 @@
 # jmtl/hk-cantonese-cc0-qwen3-tts-GGUF
 
 ## Resumen
+El modelo `hk-cantonese-cc0-qwen3-tts-GGUF` es una cuantización en formato GGUF de una voz femenina en cantonés de Hong Kong, construida como adaptación (adapter) sobre Qwen3-TTS de 1,7B y su tokenizador de audio a 12 Hz. Lo publica el usuario `jmtl` bajo licencia Apache 2.0 y está pensado para síntesis de voz (text-to-speech) local en C++, sin dependencia de PyTorch en tiempo de inferencia.
 
-hk-cantonese-cc0-qwen3-tts-GGUF es la distribucion en formato GGUF del modelo de sintesis de voz hk-cantonese-cc0, una voz femenina de cantonés de Hong Kong construida sobre Qwen3-TTS en su variante de 12 Hz y 1.700 millones de parametros. Lo desarrolla el usuario independiente jmtl y se publica bajo licencia Apache 2.0. El modelo base es un adaptador sobre el tokenizer de Qwen3-TTS-12Hz, y esta version GGUF permite ejecutar la inferencia sin Python ni PyTorch mediante el runtime qwen3-tts.cpp.
+El problema que resuelve es disponer de una voz cantonesa de Hong Kong de calidad utilizable con un runtime ligero (qwen3-tts.cpp) en lugar de las voces por defecto del modelo base, orientadas al mandarín. La versión v0.0.6 añade además soporte de mandarín identificado como `cmn`, manteniendo el cantonés como `zh`.
 
-El problema que resuelve es concreto: no existen muchas voces TTS abiertas de calidad para cantonés de Hong Kong, un idioma con poca representacion en los corpus de sintesis. Este modelo ofrece una unica voz donante, reproducible a partir de una receta publica, y con artefactos ligeros (1,3 GB en q4_0 y 2,0 GB en q8_0 para el talker) que caben en equipos modestos.
-
-La version actual es la v0.0.5 (25 de octubre de 2026), que anade datos de entrenamiento nuevos, limpieza, entrenamiento reproducible y segmentacion de hasta 45 caracteres por fragmento. El hablante se renombra a `hk_voice_343`. Ademas, existe un paquete complementario de presets de emocion que permite modular la prosodia (ira, miedo, tristeza) mediante steering por capas.
+Con unos 1.916.676.352 parámetros en los metadatos del Hub, un tamaño de repositorio de 9,6 GB y archivos cuantizados de 1,3 GB (4 bits) y 2,0 GB (8 bits) más un códec de 291 MB, el modelo cabe en GPUs de consumo y en CPU, aunque en CPU la generación es más lenta que el tiempo real de la locución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-TTS 12 Hz (talker + tokenizer de audio), adaptador sobre el tokenizer base |
-| Parametros totales | 1.916.676.352 (1,7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; segmentacion de texto de hasta 45 caracteres por fragmento |
-| Tipos de cuantizacion | q8_0 (talker 2,0 GB; tokenizer 278 MB) y q4_0 (talker 1,3 GB) |
-| Idiomas soportados | yue (cantonés), zh (chino) |
+| Arquitectura | Qwen3-TTS (modelo de texto a voz basado en transformer, adaptación de voz sobre Qwen3-TTS de 1,7B con tokenizador de audio a 12 Hz) |
+| Parametros totales | 1.916.676.352 |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: q8_0 y q4_0 (el códec se distribuye en q8_0) |
+| Idiomas soportados | Cantonés (`yue`, invocado como `zh`), mandarín (`cmn`), inglés, coreano, alemán, francés, ruso, español; japonés, portugués e italiano solo en el archivo de 8 bits |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien tflite y ggml segun tags) |
+| Formato de pesos | GGUF (ggml); también etiquetado TFLite |
+| Modelo base | jmtl/hk-cantonese-cc0-qwen3-tts y Qwen/Qwen3-TTS-Tokenizer-12Hz |
+| Tamano de archivos | 2,0 GB (q8_0), 1,3 GB (q4_0), 291 MB (códec q8_0) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador de voz femenina en cantonés de Hong Kong sobre Qwen3-TTS en su variante de 12 Hz y 1,7B de parámetros, con un tokenizador de audio separado (`Qwen/Qwen3-TTS-Tokenizer-12Hz`) que codifica y decodifica el audio. Los pesos se distribuyen cuantizados en GGUF (q8_0 y q4_0) para ejecutarse con el runtime C++ qwen3-tts.cpp, de modo que la inferencia no requiere PyTorch.
 
-El modelo sigue la arquitectura Qwen3-TTS en su variante de 12 Hz, que separa un componente "talker" (el modelo generador de tokens de audio) de un tokenizer de audio de 12 Hz. Sobre el tokenizer base Qwen/Qwen3-TTS-Tokenizer-12Hz se entrena un adaptador especifico para una voz femenina de Hong Kong. La cuantizacion a GGUF se publica en dos niveles (q8_0 y q4_0) para el talker, mas un tokenizer cuantizado en q8_0.
-
-El entrenamiento se documenta en una receta publica (repositorio qwen3-tts-cantonese-recipe, tag v0.0.5) que reproduce el md5 del fichero a partir de los mismos clips de entrada. La v0.0.5 incorpora datos nuevos y limpieza respecto a la v0.0.1, entrenamiento reproducible y fragmentos de hasta 45 caracteres. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La innovacion practica mas destacable es la ejecucion sin Python ni PyTorch mediante qwen3-tts.cpp, y el soporte opcional de steering por capas para control emocional.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO. La model card indica que los datos de entrenamiento, las pruebas y la forma de adaptador residen en el repositorio principal `jmtl/hk-cantonese-cc0-qwen3-tts`. La innovación práctica de esta versión es la inclusión de una fila de idioma nueva (`cmn`) para mandarín; para usarla es necesario un parche en el runtime que lea los idiomas desde el propio archivo del modelo, ya que el binario estándar de qwen3-tts.cpp compila diez nombres de idioma y rechaza `cmn`.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) en cantonés de Hong Kong con voz femenina unica (`hk_voice_343`).
-- Lectura de texto chino y cantonés escrito, con resolucion de lecturas vernaculas frente a literarias (por ejemplo, 爭 como zaang1 en uso coloquial).
-- Segmentacion automatica de parrafos largos en fragmentos de hasta 45 caracteres para mantener coherencia.
-- Control emocional opcional mediante presets de steering (ira, miedo, tristeza) en el runtime ggtts, con escala y capas configurables (por ejemplo, `--steer-scale 0.1875 --steer-layers 21,22,23,24,25`).
-- Generacion determinista con semilla fija, lo que permite reproducir muestras.
-- Ejecucion en C++ sin dependencias de Python ni PyTorch.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada en la informacion disponible.
+- Síntesis de voz femenina en cantonés de Hong Kong, con la voz identificada como `hk_voice_343` en los ejemplos de la model card.
+- Síntesis de mandarín desde v0.0.6 invocando el idioma como `cmn` o `mandarin`; la model card advierte de que ningún oyente ha confirmado que suene como la misma persona.
+- Multilingüe: inglés, coreano, alemán, francés, ruso y español en ambos archivos; japonés, portugués e italiano solo en el archivo de 8 bits.
+- Inferencia local en C++ mediante qwen3-tts.cpp, con build para CPU o para GPU con CUDA.
+- Control de aleatoriedad mediante `--seed` y selección de voz mediante `--speaker`.
+- Soporte de dos niveles de cuantización orientados a compromisos distintos de calidad, latencia y tamaño.
+- No dispone de tool calling, agentes ni capacidades de visión; es un modelo exclusivamente de texto a voz.
 
 ## Casos de uso
-
-- Audiolibros y narracion en cantonés: el modelo lee prosa sostenida dividiendo el texto en fragmentos de 45 caracteres, lo que permite generar capitulos completos con una voz consistente y reproducible mediante semilla fija.
-- Accesibilidad para lectores de pantalla en Hong Kong: integracion en aplicaciones de lectura que necesiten una voz cantonesa nativa con artefactos ligeros (1,3 GB en q4_0) ejecutables en local.
-- Contenido para redes y video: generacion de locuciones para videos cortos en cantonés, con la posibilidad de aplicar presets de emocion para ajustar el tono segun el guion.
-- Sistemas de anuncios y avisos automatizados: sintesis de mensajes dinamicos en transporte, comercio o administracion publica de Hong Kong, donde la latencia y el coste de despliegue en CPU son criticos.
-- Prototipado de asistentes conversacionales en cantonés: uso del modelo como modulo TTS dentro de un pipeline mayor, al poder ejecutarse sin pila Python y desplegarse en contenedores ligeros.
-- Investigacion en TTS de bajos recursos: la receta publica y el entrenamiento reproducible permiten replicar el modelo y experimentar con nuevas voces o datos, sirviendo como linea base para el cantonés.
-- Preservacion linguistica y docencia: generacion de material audio con lectura vernacula correcta, util para ensenanza de pronunciacion y para documentar variantes locales.
+- Doblaje y locución en cantonés de Hong Kong: generar audio para vídeos, anuncios o material formativo con una voz femenina coherente, usando el archivo de 8 bits para maximizar fidelidad y el de 4 bits para acelerar la generación en equipos modestos.
+- Asistentes de voz locales para dispositivos sin conexión: el runtime en C++ y el formato GGUF permiten ejecutar la síntesis en CPU o en GPU de consumo sin PyTorch, lo que encaja en dispositivos con recursos limitados.
+- Accesibilidad y lectura en voz alta de contenidos en chino: convertir artículos o avisos escritos en cantonés o mandarín a audio para usuarios con discapacidad visual o de lectura.
+- Prototipado de aplicaciones de TTS en investigación: el adaptador se puede combinar con el tokenizador de 12 Hz y comparar cuantizaciones q8_0 frente a q4_0 en calidad percibida y latencia.
+- Generación de audio multilingüe en un único pipeline: usar `-l` con los códigos `zh`, `cmn`, `en`, `ko`, `de`, `fr`, `ru` o `es` para producir locuciones en varios idiomas con el mismo modelo y voz.
+- Evaluación de calidad de cuantización en producción: la model card documenta que el archivo de 4 bits tarda aproximadamente un 7 % más en decir la misma frase y pierde con más frecuencia el final de frases largas, datos útiles para decidir el nivel de cuantización.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks estandar (MOS, WER, MCD) en la informacion disponible. La model card aporta una evaluacion cualitativa: en prueba ciega con un oyente nativo, la v0.0.5 fue preferida frente a la v0.0.1 en 15 parrafos frente a 8, y su rango de sonoridad es 1,4 dB mas estrecho. Tambien se indica que supera todas las pruebas de release.
+Solo se dispone de mediciones cualitativas del autor: en dos ejecuciones sobre una CPU Core i9-12900K con carga, la velocidad de generación en procesador fue de 1,4 y 2,4 veces la duración del audio resultante (es decir, más lenta que el tiempo real). El archivo de 4 bits tarda aproximadamente un 7 % más en pronunciar la misma frase que el de 8 bits.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el talker en q4_0 ocupa 1,3 GB y en q8_0 2,0 GB; el tokenizer q8_0 anade 278 MB. En total, menos de 2,5 GB en q8_0.
-- Cabe en GPU de consumo: cualquier tarjeta con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090). Tambien es viable en CPU gracias al runtime en C++.
-- GPU recomendadas para produccion: RTX 4090 o A100/H100 si se necesita throughput alto por lotes; para uso individual basta una GPU de gama media.
-- Opciones de despliegue: qwen3-tts.cpp (runtime principal, sin Python), y ggtts para el steering emocional. Otros runtimes GGUF no aplican los presets de emocion segun la model card.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La segmentacion en fragmentos de 45 caracteres sugiere un procesamiento por bloques que favorece la generacion en streaming.
+- VRAM estimada: no se indica de forma explícita en la información disponible; por tamaño de archivo, el modelo q8_0 de 2,0 GB más el códec de 291 MB requiere del orden de 2,5 GB de memoria para pesos en el peor caso, y el q4_0 de 1,3 GB requiere menos de 2 GB.
+- GPU recomendadas: no se especifican modelos concretos en la model card. El build con CUDA se probó con CUDA 12.8 sobre Ubuntu 22.04.
+- Caben en GPU de consumo: sí, por el tamaño de los archivos; no se indican modelos concretos de tarjeta.
+- Despliegue: qwen3-tts.cpp (binario `qwen3-tts-cli`), ggtts 1.1.3 o anterior (con limitaciones para mandarín), Qwen-TTS Studio (no probado con v0.0.6) y el repositorio de receta `qwen3-tts-cantonese-recipe` que compila el runtime con parche.
+- En CPU: el build para procesador se compila en menos de un minuto; la inferencia es más lenta que el tiempo real del audio (1,4 y 2,4 veces más) en dos mediciones sobre un Core i9-12900K.
+- En GPU: el build con CUDA tardó 20 minutos con dos trabajos de compilación en una máquina con carga; no se publican cifras de latencia o throughput en GPU.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de modelos de referencia comparables en la información proporcionada.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| hk-cantonese-cc0-qwen3-tts-GGUF (este) | 1,7B | no disponible | yue, zh | Apache 2.0 | GGUF |
-| Qwen3-TTS Cantonese (jmtl/hk-cantonese-cc0-qwen3-tts) | 1,7B | no disponible | yue, zh | Apache 2.0 | adaptador (safetensors) |
-| Kitten-TTS 2 Cantonese QAT (jmtl) | no disponible | no disponible | yue, zh | no disponible | safetensors y GGUF |
-| Qwen/Qwen3-TTS-Tokenizer-12Hz (base) | no disponible | no disponible | zh, multilingue | no disponible | safetensors |
-
-La comparativa se limita a variantes del mismo autor y al modelo base, ya que no se dispone de datos de otros TTS abiertos de cantonés en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hk-cantonese-cc0-qwen3-tts-GGUF | 1.916.676.352 | No disponible | Apache 2.0 | Hugging Face, GGUF |
+| Qwen/Qwen3-TTS-Tokenizer-12Hz | No disponible | No disponible | No disponible en la información | Hugging Face, modelo base del códec de audio |
+| jmtl/hk-cantonese-cc0-qwen3-tts | No disponible | No disponible | Apache 2.0 | Hugging Face, repositorio principal de adaptador y entrenamiento |
 
 ## Limitaciones y advertencias
-
-- Voz unica: solo existe un hablante donante (`hk_voice_343`); no hay clonacion ni seleccion de voz.
-- Cobertura limitada a yue y zh; el rendimiento en otros idiomas no esta documentado.
-- Riesgo de errores de pronunciacion en caracteres con lecturas vernaculas frente a literarias; la propia model card marca caracteres leidos incorrectamente en las muestras.
-- Los presets de emocion solo funcionan con el runtime ggtts; otros runtimes GGUF no los aplican.
-- No se documentan sesgos sociales especificos, pero al derivar de un corpus limitado puede reflejar sesgos de la voz donante y del texto de entrenamiento.
-- Riesgo de alucinacion acustica: el modelo puede generar prosodia o lecturas no presentes en el texto de entrada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-TTS-Tokenizer-12Hz, cuya licencia no se detalla en la informacion disponible.
-- La version v0.0.1 sigue disponible con el tag correspondiente; las comparaciones de calidad deben hacerse contra la version correcta.
+- La voz de mandarín añadida en v0.0.6 no ha sido validada por oyentes como la misma identidad vocal que la voz en cantonés; puede sonar ligeramente distinta.
+- El archivo de 4 bits no pasa en japonés, portugués e italiano y pierde el final de frases largas con más frecuencia; además es aproximadamente un 7 % más lento que el de 8 bits.
+- El runtime estándar de qwen3-tts.cpp compila diez nombres de idioma y rechaza `cmn`; es necesario aplicar el parche de la receta para usar mandarín. Herramientas como ggtts 1.1.3 y anteriores o Qwen-TTS Studio no permiten solicitar `cmn` sin cambios.
+- El modelo no tiene archivos con nombres de idioma `cantonese` ni `yue`: el cantonés se pide como `zh` (o `chinese` en Python) y el mandarín como `cmn` o `mandarin`. Si no se especifica idioma, el comportamiento equivale a v0.0.5.
+- En CPU la generación es más lenta que el tiempo real del audio según las mediciones del autor, lo que puede invalidar usos interactivos en procesador.
+- Riesgo de alucinación y de pronunciación defectuosa en textos atípicos, nombres propios o mezclas de idiomas: no se han publicado evaluaciones sistemáticas.
+- No se documentan sesgos conocidos ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0; conviene verificar el repositorio principal por si existen condiciones adicionales.
+- El repositorio incluye archivos de versiones anteriores (v0.0.5) que conviven con los nuevos; es necesario seleccionar explícitamente los archivos de v0.0.6.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts-GGUF
-- Modelo principal (adaptador): https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts
-- Presets de emocion: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts-emotion-steering
-- Kitten-TTS 2 Cantonese QAT: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat
-- Kitten-TTS 2 Cantonese QAT GGUF: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat-GGUF
+- Repositorio principal con adaptador, entrenamiento y pruebas: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts
+- Modelo base del tokenizador: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz
+- Paper referenciado (arXiv 2601.15621): https://arxiv.org/abs/2601.15621
 - Runtime qwen3-tts.cpp: https://github.com/Danmoreng/qwen3-tts.cpp
-- Receta de entrenamiento: https://github.com/dandelion-love/qwen3-tts-cantonese-recipe
-- Runtime ggtts: https://github.com/dandelion-love/ggtts
-- Modelo base tokenizer: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz
-- Paper de referencia: https://arxiv.org/abs/2601.15621
-- ToJyutping (romanizacion): https://pypi.org/project/ToJyutping/
+- Receta de compilación con parche para cantonés y mandarín: https://github.com/dandelion-love/qwen3-tts-cantonese-recipe
+- Herramienta ggtts: https://github.com/dandelion-love/ggtts
+- Qwen-TTS Studio: https://github.com/Danmoreng/qwen-tts-studio

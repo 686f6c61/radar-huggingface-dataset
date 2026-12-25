@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Huihui-Qwen3.5-2B-abliterated-GGUF",
   "created_at": "2026-12-23T10:36:56.000Z",
-  "updated_at": "2026-12-23T17:10:22.000Z",
+  "updated_at": "2026-12-24T19:11:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 643,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",

@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Title es un modelo de generacion de texto de la organizacion desert-ant-labs, disenado especificamente para una tarea muy concreta: generar un titulo corto y factual junto con una descripcion de una o dos frases para cualquier pasaje de texto. Se distribuye como parte del ecosistema desert-ant-core, una libreria nativa multiplataforma (iOS, macOS, tvOS, visionOS, Android, Linux y Windows) orientada a inferencia on-device.
+Title es un modelo de generacion de texto de Desert Ant Labs disenado para una tarea muy concreta: generar un titulo corto y factual (de 3 a 8 palabras, sin puntuacion final) y una descripcion de una o dos frases para cualquier pasaje de texto. El modelo esta ajustado (fine-tuned) sobre fragmentos de transcripciones, aunque la model card indica que tambien funciona con prosa general como parrafos de noticias, descripciones de producto o correos electronicos.
 
-El modelo esta afinado sobre clips de transcripcion, aunque segun la documentacion del autor tambien produce resultados precisos en parrafos de noticias, descripciones de producto y correos electronicos. Su registro es deliberadamente plano: sin emojis, sin hashtags y sin clickbait, y la descripcion identifica el pasaje concreto en lugar de su tema general. La salida esperada sigue un formato de dos lineas etiquetadas (TITLE y DESC) que el SDK parsea automaticamente.
+Su principal singularidad es la ejecucion en dispositivo (on-device). Los pesos se distribuyen en un unico fichero `ant/title.antk` de 247 MB que empaqueta el modelo en 4 bits junto con el tokenizador y el token de parada, ejecutado sobre los Ant Kernels propios de Desert Ant Labs en CPU en Android, Linux y Windows, y en GPU via Metal en Apple (M1, A14 y posteriores desde macOS 15 e iOS 18). Tambien existe una version WebAssembly para navegador mediante `@desert-ant-labs/ant-web`.
 
-El modelo se distribuye en un unico archivo `ant/title.antk` de 247 MB que contiene los pesos en cuantizacion de 4 bits, el tokenizer y el token de parada. La longitud de contexto es de 2.048 tokens (prompt y respuesta juntos), y las respuestas se limitan por defecto a 96 tokens. Su relevancia actual radica en que demuestra un patron de despliegue muy especifico: modelos pequenos, cuantizados, ejecutados sobre kernels propios (Ant Kernels) en CPU y GPU, con soporte nativo en movil y en navegador via WebAssembly.
+Es relevante ahora porque encaja en el patron de modelos de tarea unica y muy comprimidos que se despliegan sin servidor ni nube, con una ventana de 2.048 tokens y un limite de generacion de 96 tokens por respuesta. La licencia es propietaria de codigo disponible (source-available), no open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens (prompt y respuesta juntos) |
-| Tipos de cuantizacion | 4 bits (formato propietario `antk`) |
-| Idiomas soportados | multilingue (el modelo responde en el idioma del pasaje de entrada) |
-| Licencia | desert-ant-labs-source-available (source-available, no open source) |
-| Formato de pesos | `ant/title.antk` (pesos 4-bit + tokenizer + token de parada en un unico archivo) |
+| Arquitectura | no disponible (no se especifica en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | 2.048 tokens (prompt y respuesta combinados) |
+| Tipos de cuantizacion | 4 bits (formato propio `ant/title.antk`); no se documentan otras |
+| Idiomas soportados | multilingue (etiqueta `multilingual`; sin listado de idiomas) |
+| Licencia | desert-ant-labs-source-available (propietaria, con enlace a https://license.desertant.com/) |
+| Formato de pesos | `ant/title.antk` (contiene modelo 4-bit, tokenizador y token de parada); no se distribuyen safetensors ni GGUF |
+
+Otros datos disponibles: tamano del repositorio 1,3 GB; version de pesos citada v0.4.0; plataformas soportadas iOS, macOS, tvOS, visionOS, Android, Linux y Windows; SDK Swift 7.1.1 y Kotlin `ai.desertant:bom:7.1.1`; 1.740 descargas y 16 likes en Hugging Face.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo: no se especifica si es un transformer denso, un modelo MoE ni el numero de capas o dimensiones. Lo unico que se indica es que los pesos se almacenan en cuantizacion de 4 bits dentro del archivo `ant/title.antk`, que se mapea en memoria y se ejecuta sobre los Ant Kernels, los kernels propios de desert-ant-labs. En plataformas Apple, Metal ejecuta el mismo archivo en la GPU (en chips M1, A14 y posteriores desde macOS 15 e iOS 18); en el resto de plataformas, incluidos Android, Linux y Windows x86_64, se ejecuta en CPU. Los dispositivos sin soporte de los kernels, como una CPU x86_64 sin AVX2, devuelven un error `TitleError.unsupported`.
+La model card no documenta la arquitectura interna (tipo de transformer, numero de capas, dimensiones ni parametros totales). Lo que si se describe es la capa de ejecucion: el modelo se ejecuta sobre los Ant Kernels, un conjunto de kernels propio de Desert Ant Labs disponible para CPU (Android, Linux, Windows x86_64), para GPU via Metal en Apple y para WebAssembly en navegador. En Apple, la inferencia se lanza en GPU en chips M1, A14 y posteriores con macOS 15 e iOS 18, y cae a CPU en el resto de casos, incluido el simulador. En Android, Linux y Windows se ejecuta en CPU y requiere AVX2 en x86_64; una CPU sin AVX2 devuelve `TitleError.unsupported`.
 
-En cuanto al entrenamiento, el autor indica que Title fue afinado sobre clips de transcripcion. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La tarea se formula como generacion condicionada por instrucciones con un formato de salida fijo: dos lineas etiquetadas, `TITLE:` (3-8 palabras, sin puntuacion final) y `DESC:` (1-2 frases). El SDK construye el prompt y parsea la respuesta, y el autor advierte que el modelo a veces se desvia de este formato, por lo que el parseo debe ser tolerante.
+En cuanto al entrenamiento, la model card indica unicamente que Title fue ajustado sobre fragmentos de transcripciones, con un registro deliberadamente sobrio: sin emojis, sin hashtags y sin clickbait, y con descripciones que identifican el pasaje concreto en lugar de su tema. No se publican datos sobre volumen de tokens, composicion del dataset, ni uso de RLHF o DPO. El comportamiento de salida esperado es un formato de dos lineas (`TITLE: ...` y `DESC: ...`), que el SDK analiza y devuelve como estructura; la model card advierte que el modelo en ocasiones se desvia de ese formato. En navegador, la build con SIMD relajado es la rapida (mediana de 0,54 s por tarjeta frente a 6,09 s en la build de SIMD plano, medido sobre 19 pasajes publicos en un M3 Ultra), y con las cabeceras COOP/COEP se usan hasta 16 hilos en escritorio y 4 en movil.
 
 ## Capacidades
 
-- Generacion de titulos cortos y factuales (3-8 palabras) para cualquier pasaje de texto.
-- Generacion de descripciones de una o dos frases que identifican el pasaje concreto, no su tema generico.
-- Resumen y sintesis de texto orientados a tarjetas (titulo + descripcion).
-- Multilingue: responde en el idioma del pasaje de entrada.
-- Procesamiento de lotes de clips: la API `cards(for:)` devuelve las tarjetas alineadas por indice con los clips de entrada.
-- Ejecucion on-device en iOS, macOS, tvOS, visionOS, Android, Linux y Windows, y en navegador mediante WebAssembly.
-- Modo de ejecucion en CPU entre `suspend()` y `resume()` en iOS para trabajo en segundo plano, donde el sistema no permite uso de GPU.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido.
+- Generacion de titulos cortos y factuales de 3 a 8 palabras, sin puntuacion final.
+- Generacion de descripciones de una o dos frases centradas en el pasaje, no en su tema general.
+- Tarea de resumen extractivo breve orientada a tarjetas (cards) de contenido.
+- Generacion en el idioma del pasaje, con soporte multilingue declarado.
+- Procesamiento por lotes indexado: `cards(for:)` devuelve las tarjetas en el mismo orden que los clips o pasajes de entrada.
+- Recorte automatico de entradas largas para encajar en la ventana de 2.048 tokens.
+- Ejecucion on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows y navegador mediante WebAssembly.
+- Control de longitud de generacion con `maxTokens` (96 tokens por defecto) para evitar generaciones sin fin en entradas atipicas.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion de titulos y descripciones para clips de transcripcion: es el caso de entrenamiento del modelo. La API `cards(for:)` produce una tarjeta por clip en el mismo orden que la lista de entrada, lo que permite etiquetar automaticamente un video o podcast completo sin infraestructura de servidor.
-- Resumen de articulos y parrafos de noticias en el dispositivo: el autor indica que el modelo produce tarjetas precisas en parrafos de noticias, por lo que puede usarse en lectores RSS o agregadores que necesiten un titulo y un resumen corto sin enviar el contenido a la nube.
-- Catalogacion de descripciones de producto: para fichas de ecommerce que llegan sin titulo o con titulos inconsistentes, el modelo genera un titulo plano y una descripcion breve a partir del texto del producto.
-- Resumen de correos electronicos: en clientes de correo moviles, el modelo puede generar una linea de asunto y un resumen de una o dos frases de cada mensaje, ejecutandose en CPU en segundo plano (con `suspend()`/`resume()` en iOS).
-- Procesamiento por lotes en el navegador: mediante `@desert-ant-labs/ant-web`, el modelo se ejecuta en un Web Worker con hasta 16 hilos en escritorio y 4 en movil cuando la pagina sirve las cabeceras COOP/COEP; el archivo de 247 MB se descarga una vez, se verifica por sha256 y se guarda en almacenamiento privado del navegador.
-- Etiquetado de contenido en aplicaciones Android: la API Kotlin descarga el modelo a la cache de la app, ejecuta `describe()` fuera del hilo principal y limita cada respuesta a 96 tokens, lo que encaja en flujos de UI que necesitan tarjetas rapidas.
-- Normalizacion editorial: el registro deliberadamente plano (sin emojis, sin hashtags, sin clickbait) lo hace adecuado para sistemas que necesitan titulos consistentes y sobrios, por ejemplo en CMS o plataformas de documentacion.
+- Tarjetas automaticas para clips de video o audio: el SDK `cards(for:)` genera en una sola pasada un titulo y una descripcion para cada fragmento de una transcripcion, en orden, sin salir del dispositivo. Es adecuado porque esta ajustado precisamente sobre clips de transcripciones.
+- Etiquetado de archivo y biblioteca de podcasts: crear titulo y descripcion de cada episodio o segmento en iOS o Android mientras la app esta en primer plano, con `suspend()` y `resume()` para gestionar el paso a segundo plano en iOS.
+- Resumen de correos en cliente de escritorio: la model card indica que funciona con correos; se usaria para mostrar un titulo y una descripcion breve de cada mensaje o hilo sin enviar contenido a un servidor.
+- Titulacion de articulos en un lector de noticias: con pasajes de noticias, el modelo genera titulo y descripcion; el recorte a 2.048 tokens lo hace adecuado para parrafos y articulos cortos, no para documentos extensos.
+- Generacion de borradores de descripcion de producto en comercio electronico: la model card lo cita como caso valido; util para catalogos donde se necesita texto plano sin ganchos publicitarios ni emojis.
+- Procesado en navegador sin servidor: mediante `@desert-ant-labs/ant-web`, con el fichero de 247 MB descargado una vez, verificado por sha256 y cacheado en almacenamiento privado del navegador, sirve para herramientas web que no pueden enviar texto a backend.
+- Estructuracion de transcripciones de estudios cualitativos: para anotar fragmentos con un codigo corto y una descripcion descriptiva, aprovechando que la descripcion identifica el pasaje concreto y no el tema.
+- Preprocesado de datos a gran volumen en CPU: al ejecutarse en CPU en Linux y Windows con 16 hilos en escritorio, se puede integrar en scripts de preprocesado que generen titulos para lotes de pasajes antes de indexarlos o publicarlos.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico dato de rendimiento proporcionado es la latencia en navegador sobre un M3 Ultra, medida sobre 19 pasajes publicos: 0,54 s por tarjeta con la build rapida (SIMD relajado, disponible en Chrome y Safari actuales) frente a 6,09 s de mediana con la build de SIMD plano. El autor tambien indica que, para un mismo pasaje, la version de navegador genera los mismos tokens que los kernels nativos de CPU, con el mismo contexto de 2.048 tokens.
+Los unicos datos numericos de rendimiento en la model card son de latencia en navegador sobre 19 pasajes publicos en un M3 Ultra: mediana de 0,54 s por tarjeta con SIMD relajado y de 6,09 s con SIMD plano. Tambien se indica que una generacion ya satura la GPU o todos los nucleos de CPU, por lo que generar en paralelo no aumenta el rendimiento y, en movil, provoca limitacion termica (throttling) durante videos largos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo se distribuye en 4 bits dentro de un archivo de 247 MB, pero no se publica el numero de parametros ni el desglose de memoria.
-- GPU recomendadas: en plataformas Apple, Metal ejecuta el modelo en GPU en chips M1, A14 y posteriores (macOS 15 e iOS 18 o superiores). En Android, Linux y Windows x86_64 se ejecuta en CPU.
-- Cabe en GPU de consumo: si, en el sentido de que el archivo de 247 MB es pequeno, pero la ejecucion documentada en hardware de consumo es via Metal en Apple Silicon y via CPU en el resto de plataformas; no se documenta ejecucion en GPU NVIDIA o AMD.
-- Requisito de CPU: los kernels requieren AVX2 en x86_64; sin AVX2 el modelo devuelve `TitleError.unsupported`.
-- Opciones de despliegue: SDK nativo de desert-ant-core (Swift 7.0.3+ con el producto `Title`; Kotlin con `ai.desertant:title` y BOM 7.0.3) y `@desert-ant-labs/ant-web` para navegador (WebAssembly en Web Worker). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,54 s por tarjeta con SIMD relajado y 6,09 s con SIMD plano en un M3 Ultra en navegador (mediana sobre 19 pasajes). El autor advierte que las generaciones en paralelo no son mas rapidas, porque una sola generacion ya satura la GPU o todos los nucleos de CPU, y que en movil anaden calentamiento y throttling.
+- Almacenamiento: el fichero `ant/title.antk` ocupa 247 MB e incluye modelo 4-bit, tokenizador y token de parada. El repositorio completo pesa 1,3 GB.
+- VRAM: no disponible de forma directa. Al ejecutarse en 4 bits y en CPU en la mayoria de plataformas, el requisito principal es memoria en RAM, no VRAM; la cifra exacta no esta publicada.
+- GPU compatibles: Apple Silicon desde M1 y chips A14 o posteriores, con macOS 15 e iOS 18 como minimo, ejecutando en GPU via Metal. En el resto de plataformas la ejecucion documentada es en CPU.
+- CPU: Android, Linux y Windows x86_64; se requiere AVX2 en x86_64 (sin AVX2 se devuelve `TitleError.unsupported`).
+- Compatibilidad con GPU de escritorio de consumo (RTX 4090, etc.): no documentada; el camino soportado en Linux y Windows es CPU.
+- Navegador: build WebAssembly con hasta 16 hilos en escritorio y 4 en movil si se sirven las cabeceras `Cross-Origin-Opener-Policy: same-origin` y `Cross-Origin-Embedder-Policy: require-corp`; sin ellas, un solo hilo.
+- Despliegue: SDK Swift (paquete `desert-ant-core` desde 7.1.1), SDK Kotlin (`ai.desertant:bom:7.1.1` y `ai.desertant:title`) y paquete `@desert-ant-labs/ant-web`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI: el formato `ant/title.antk` no es GGUF ni safetensors.
+- Latencia: mediana de 0,54 s por tarjeta en navegador con SIMD relajado sobre M3 Ultra; el resto de plataformas no publica cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de parametros de Title que permitan una comparativa cuantitativa fiable con alternativas. La comparativa se limita a caracteristicas de despliegue y licencia.
+No se dispone de datos de benchmarks ni de modelos comparables publicados en la documentacion proporcionada para una comparacion cuantitativa. Como referencia cualitativa de la misma categoria (modelos pequenos de resumen o titulacion en 4 bits para ejecucion local), las diferencias observables son:
 
-| Modelo | Enfoque | Contexto | Despliegue | Licencia |
-|---|---|---|---|---|
-| Title (desert-ant-labs) | Titulo + descripcion de pasajes, on-device | 2.048 tokens | SDK nativo (iOS, Android, Linux, Windows) y navegador via WASM | source-available |
-| Alternativas de resumen generico | Resumen de texto de proposito general | no disponible | Servidor o local segun runtime | variable |
-| Alternativas de titulado en la nube | Generacion de titulos via API | no disponible | API remota | comercial |
+| Modelo | Parametros | Contexto | Formato de pesos | Licencia | Execucion local |
+|---|---|---|---|---|---|
+| Title (Desert Ant Labs) | no disponible | 2.048 tokens | `ant/title.antk` (4-bit) | source-available propietaria | Si, via Ant Kernels en CPU, Metal y WebAssembly |
+| Modelos tipo T5/BART pequenos | no disponible | no disponible | safetensors, GGUF | segun modelo | Si, via llama.cpp o transformers |
+| Modelos de resumen generativos generales | no disponible | no disponible | GGUF | segun modelo | Si |
 
-No se identifican en la informacion proporcionada modelos comparables concretos de la misma categoria (titulado y descripcion on-device con SDK nativo multiplataforma).
+La comparacion cuantitativa de parametros y rendimiento no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia source-available (`desert-ant-labs-source-available`), no open source: es necesario revisar los terminos en https://license.desertant.com/ antes de cualquier uso comercial o redistribucion.
-- El modelo esta afinado sobre clips de transcripcion; el autor reconoce que puede equivocarse en detalles con prosa general, aunque funcione bien en noticias, descripciones de producto y correos.
-- Riesgo de deriva de formato: el modelo a veces no respeta el formato de dos lineas etiquetadas (`TITLE:` / `DESC:`), por lo que el parseo debe ser tolerante y conviene fijar `maxTokens`.
-- Riesgo de generacion sin fin en entradas inusuales; el SDK lo mitiga con un limite por defecto de 96 tokens por respuesta.
-- Contexto limitado a 2.048 tokens (prompt y respuesta juntos): los pasajes mas largos se recortan, con la perdida de informacion que ello implica.
-- En iOS no se permite trabajo de GPU en segundo plano: entre `suspend()` y `resume()` el modelo se ejecuta en CPU.
-- Requiere AVX2 en CPU x86_64; los dispositivos sin ese soporte no pueden ejecutar el modelo.
-- En navegador, el rendimiento depende de las cabeceras COOP/COEP (hasta 16 hilos en escritorio y 4 en movil con ellas; un solo hilo sin ellas) y de la disponibilidad de SIMD relajado (la build lenta es aproximadamente 11 veces mas lenta en la medicion del autor).
-- Las generaciones en paralelo no aceleran el proceso y, en movil, provocan calentamiento y throttling.
-- No se documentan sesgos conocidos, pero al ser un modelo multilingue afinado sobre transcripciones, es razonable esperar sesgos heredados de esos datos; no hay informacion publicada al respecto.
+- Licencia source-available propietaria (`desert-ant-labs-source-available`, https://license.desertant.com/): no es open source; revisar los terminos antes de cualquier uso comercial, redistribucion o integracion en producto.
+- La ventana de 2.048 tokens cubre prompt y respuesta juntos, y las entradas mas largas se recortan, con perdida de informacion.
+- El limite por defecto de 96 tokens por respuesta (configurable con `maxTokens`) puede truncar descripciones; en entradas atipicas el modelo puede generar de forma indefinida sin ese limite.
+- La model card advierte que el modelo en ocasiones se desvia del formato esperado (`TITLE:` / `DESC:`) y que el parseo del SDK no siempre lo resuelve.
+- Aunque esta ajustado sobre transcripciones, la model card reconoce explicitamente que puede equivocarse en detalles sobre prosa general.
+- La evaluacion cualitativa se ha hecho sobre 19 pasajes publicos; no hay benchmarks publicados de exactitud, sesgo ni robustez.
+- Sesgos: no disponibles. No se documenta auditoria de sesgos ni de idiomas concretos, pese a la etiqueta multilingue.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo de descripcion, puede introducir detalles no presentes en el pasaje.
+- En Apple, el trabajo en GPU no esta permitido en segundo plano: es obligatorio llamar a `suspend()` y `resume()` en torno al paso a segundo plano en iOS.
+- En movil, la ejecucion en paralelo de generaciones puede provocar limitacion termica y degradar la calidad sostenida.
+- Plataforma restringida: en x86_64 sin AVX2 se devuelve `TitleError.unsupported`, y en escritorio Linux o Windows no hay camino GPU documentado.
+- El fichero de pesos tiene un formato propio; no hay conversiones publicadas a GGUF ni safetensors para usarlo con runtimes estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/title
-- Pesos v0.4.0: https://huggingface.co/desert-ant-labs/title/tree/v0.4.0
+- Peso v0.4.0: https://huggingface.co/desert-ant-labs/title/tree/v0.4.0
 - Licencia: https://license.desertant.com/
 - Repositorio desert-ant-core: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
-- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Documentacion del SDK y requisitos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md
+- Documentacion fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/title.md

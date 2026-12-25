@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all",
   "created_at": "2026-12-21T12:47:26.000Z",
-  "updated_at": "2026-12-21T12:47:31.000Z",
+  "updated_at": "2026-12-24T11:56:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 72,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": 635004,
   "parameters_human": "635004",

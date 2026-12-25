@@ -2,52 +2,49 @@
 
 ## Resumen
 
-`tlano/chibi-tts-torano` es un modelo de síntesis de voz (text-to-speech) en japonés, de un solo hablante, derivado mediante fine-tuning de `simulacra-inc/chibi-tts`. Lo publica el usuario `tlano` en Hugging Face y está pensado para inferencia ligera incluso en CPU: el repositorio ocupa menos de 0,1 GB y el modelo ronda los 4,53 millones de parámetros de pesos totales segun los metadatos del Hub.
+chibi-tts-torano es un modelo de síntesis de voz (text-to-speech) en japonés, de un solo hablante, derivado mediante ajuste fino de `simulacra-inc/chibi-tts`. Lo publica el usuario tlano en Hugging Face y encapsula una única voz denominada `torano`, pensada para aplicaciones de lectura en voz alta en escritorio y entornos de realidad virtual.
 
-El modelo sintetiza voz a 24 kHz con una única voz denominada `torano`, generada a partir de audio sintético producido con Irodori-TTS v4.1-Small (licencia MIT) como referencia de entrenamiento, sin grabaciones de personas reales. Su relevancia practica radica en que ofrece un TTS japonés muy compacto, con licencia Apache 2.0, integrable en aplicaciones locales (por ejemplo, el cliente ToraSpeech) y ejecutable sin GPU dedicada.
+El modelo es extremadamente ligero: unos 4,53 millones de parámetros y un tamaño de pesos de aproximadamente 17,3 MB, con salida a 24 kHz y capacidad de inferencia en CPU. Esta combinación lo hace adecuado para aplicaciones de consumo donde no hay GPU disponible, como herramientas de lectura de chat o lectores de pantalla.
 
-La arquitectura concreta no se detalla en la informacion disponible: la model card solo indica que se basa en `simulacra-inc/chibi-tts` y que soporta inferencia en CPU, sin especificar tipo de red, longitud de contexto ni esquema de cuantizacion.
+Su relevancia radica en que demuestra un flujo de trabajo de destilación de voz en un modelo de TTS muy pequeño: la voz de referencia se generó de forma sintética con Irodori-TTS v4.1-Small (MIT), sin grabaciones de personas reales, lo que simplifica las consideraciones de derechos de imagen y voz en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivado de `simulacra-inc/chibi-tts`, inferencia en CPU) |
-| Parametros totales | 4.532.683 (pesos completos segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (modelo de TTS derivado de chibi-tts; se distribuye en formato safetensors) |
+| Parametros totales | 4.532.683 |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Japones (`ja`) |
+| Tipos de cuantizacion | No disponible (pesos nativos en safetensors, ~17,3 MB) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (tag `safetensors`; repo de 0,0 GB) |
-| Frecuencia de muestreo de salida | 24 kHz |
-| Tamano aproximado | ~17,3 MB (segun la model card) |
-| Voces incluidas | `torano` (unica) |
-| Modelo base | `simulacra-inc/chibi-tts` |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base `simulacra-inc/chibi-tts` (tipo de red, mecanismo de atencion, codec o vocoder), por lo que este dato debe considerarse no disponible. Lo que si se indica es que el modelo es un fine-tuning del base para aislar un unico hablante (`torano`) y que funciona con inferencia en CPU, con un tamano de aproximadamente 17,3 MB y salida a 24 kHz.
+El modelo hereda la arquitectura de `simulacra-inc/chibi-tts`, un sistema de text-to-speech ligero, y ha sido ajustado finamente para aislar un único hablante (`torano`). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de optimización como RLHF o DPO; esa información no está disponible.
 
-En cuanto a los datos de entrenamiento, el hablante `torano` se construyo usando como referencia de audio sintetico generado con Irodori-TTS v4.1-Small (licencia MIT) a partir de descripciones textuales; no se emplearon grabaciones de personas reales. La model card señala que las atribuciones de datos y modelos upstream estan recogidas en el campo `data` de `config.json`. No se informa del numero de horas de audio, del numero de pasos de entrenamiento ni de si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables en un TTS de este tipo, pero no se confirma ningun detalle).
+El dato técnico destacable es el origen de la voz: la referencia para el ajuste fino se generó sintéticamente a partir de descripciones de texto con Irodori-TTS v4.1-Small (licencia MIT). No se usaron grabaciones de personas reales como datos de entrenamiento. Asimismo, la salida se produce a 24 kHz y el modelo está preparado para ejecutarse en CPU. La model card menciona que las atribuciones de datos y modelos upstream están recogidas en el campo `data` de `config.json`.
 
 ## Capacidades
 
-- Sintesis de voz en japones a 24 kHz para un unico hablante (`torano`).
-- Conversion de texto japones a voz mediante el flujo `chibi_tts.infer.load` / `speak`, con un lector de texto (`chibi-yomi`) para el preprocesado de lectura.
-- Inferencia en CPU, sin requerir GPU.
-- Integracion en la aplicacion ToraSpeech colocando la carpeta del modelo en `models/tts/chibi-tts-torano/`.
-- No se documentan capacidades de clonacion de voz, control de emociones, estilos, multilingue, tool calling ni agentes.
+- Síntesis de voz en japonés a partir de texto, en modo de un solo hablante (`torano`) a 24 kHz.
+- Conversión de texto a fonética de lectura mediante el lector auxiliar `chibi-yomi` (arquitectura `chibi_tts.text.reader`), necesario para la inferencia.
+- Inferencia en CPU sin necesidad de GPU.
+- Integración con la aplicación ToraSpeech para lectura de escritorio y pseudo-cambio de voz orientado a VRChat.
+- No se documentan capacidades de clonación de voz, control de emociones, soporte multilingüe ni otras modalidades (visión, audio de entrada).
+- No se documenta soporte de tool calling ni de agentes, por tratarse de un modelo de TTS.
 
 ## Casos de uso
 
-- Locucion local en escritorio: integrar el modelo en ToraSpeech o en una aplicacion similar para leer en voz alta texto japones en un equipo sin GPU, aprovechando su tamano de ~17 MB y su soporte de inferencia en CPU.
-- Asistentes de voz embebidos en japonés: usar el modelo como capa TTS de un asistente domestico o de un bot local que necesite una voz fija y ligera, sin depender de servicios en la nube.
-- Prototipado rapido de interfaces de voz: al cargarse con `chibi_tts.infer.load(..., device="cpu")`, permite generar audio de prueba en scripts Python en segundos, util para validar flujos de UX antes de invertir en un TTS mayor.
-- Accesibilidad y lectura de contenidos: convertir articulos, avisos o notificaciones en japones a audio para usuarios con discapacidad visual o para consumo en movilidad, con una huella de disco minima.
-- Generacion de audio para videojuegos o aplicaciones indie: disponer de una voz consistente para dialogos o narraciones en proyectos pequenos donde el coste de licencias de voces comerciales es prohibitivo (licencia Apache 2.0).
-- Pipelines de datos sinteticos: emplear la voz `torano` para generar corpus de audio japones etiquetado en tareas de investigacion sobre ASR o evaluacion de TTS, dado el origen sintetico de su voz de referencia.
-- Pruebas de integracion continua: incluir el modelo en tests automatizados de sintesis (comprobar que el texto se convierte en audio valido) gracias a su baja latencia esperada en CPU y a su reducido peso.
+- Lectura en voz alta de mensajes de chat en escritorio: mediante ToraSpeech o la API Python `chibi_tts.infer`, el modelo sintetiza en japonés los mensajes recibidos con una voz fija, aprovechando la inferencia en CPU para no depender de GPU.
+- Aplicaciones para VRChat: ToraSpeech lo emplea como pseudo-cambio de voz para leer texto y emitir la voz `torano` en el juego, con un modelo de 17,3 MB fácil de distribuir.
+- Asistentes locales sin GPU: en equipos de usuario final o portátiles, el modelo puede generar avisos, notificaciones o respuestas de un asistente en japonés por debajo de los 20 MB de huella en disco.
+- Prototipado y evaluación de pipelines de TTS: el precio reducido y la licencia Apache 2.0 lo hacen útil como bloque base para experimentos de ajuste fino de hablante o integración en frameworks de TTS.
+- Generación de audio para pruebas de interfaz en japonés: permite producir mensajes cortos de demostración con una voz consistente sin depender de servicios en la nube ni de derechos de voz de personas reales.
+- Narración de contenido breve en japonés (notificaciones, alertas, microtutoriales) en aplicaciones web o de escritorio, donde el tamaño del modelo permite empaquetarlo junto a la aplicación.
+- Integración en sistemas de accesibilidad que requieran salida de voz en japonés en hardware modesto, siempre que se precalcule la fonética con `chibi-yomi`.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el modo documentado; el modelo esta pensado para ejecutarse en CPU. Con ~4,53 millones de parametros y ~17,3 MB de pesos, el consumo de memoria en CPU es muy bajo (del orden de decenas o centenares de MB incluyendo el runtime).
-- GPU recomendadas: no se especifican; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) seria mas que suficiente si se desea acelerar la inferencia, aunque no es un requisito.
-- Cabe en GPU consumer: si, con margen amplio, y tambien en CPU.
-- Opciones de despliegue: el paquete Python `chibi-tts` (`chibi_tts.infer.load`, `speak`) y la aplicacion ToraSpeech. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible en la documentación; los pesos ocupan aproximadamente 17,3 MB en safetensors, por lo que la huella de memoria es muy reducida y el modelo está preparado para CPU.
+- GPU recomendadas: no disponibles. No se especifican requisitos de GPU; la model card indica explícitamente capacidad de inferencia en CPU.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo; no se indican modelos concretos ni métricas para tarjetas como RTX 4090 o similares.
+- Opciones de despliegue: librería `chibi-tts` (Python, con `chibi_tts.infer.load` y `speak`, y el lector `chibi-yomi`), y la aplicación ToraSpeech, que carga el modelo desde `models/tts/chibi-tts-torano/`. No se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Voces | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Uso en CPU |
 |---|---|---|---|---|---|
-| `tlano/chibi-tts-torano` | ~4,53 M | Japones | 1 (`torano`) | Apache 2.0 | Fine-tuning de chibi-tts, CPU, 24 kHz |
-| `simulacra-inc/chibi-tts` | No disponible | Japones | No disponible | No disponible en esta ficha | Modelo base del que deriva |
-| Irodori-TTS v4.1-Small | No disponible | Japones | No disponible | MIT | Usado para generar el audio sintetico de referencia |
+| chibi-tts-torano (este modelo) | 4,53 M | No disponible | Japones | Apache 2.0 | Sí, según model card |
+| simulacra-inc/chibi-tts (base) | No disponible | No disponible | No disponible | Apache 2.0 | No especificado |
+| Irodori-TTS v4.1-Small (fuente de la voz sintética) | No disponible | No disponible | No disponible | MIT | No especificado |
 
-No se dispone de datos de rendimiento (benchmarks) para establecer una comparacion cuantitativa entre estos modelos.
+No se dispone de más modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una sola voz (`torano`): no hay control de hablante, emocion ni estilo.
-- Solo japones: no se garantiza un comportamiento correcto con texto en otros idiomas.
-- Voz sintetica: el hablante se entreno con audio generado por Irodori-TTS v4.1-Small, por lo que hereda las caracteristicas y posibles artefactos de ese sistema.
-- Riesgo de pronunciacion incorrecta en nombres propios, kanji ambiguos o texto sin normalizar; depende del lector `chibi-yomi`.
-- No se documentan limites de longitud de texto por llamada ni comportamiento ante entradas muy largas.
-- Licencia Apache 2.0: permite uso comercial, pero deben mantenerse las atribuciones de datos y modelos upstream indicadas en `config.json`.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de validacion por parte de la comunidad.
-- No se han publicado benchmarks ni evaluaciones subjetivas (MOS) en la informacion disponible.
+- Solo soporta japonés y un único hablante (`torano`); no permite cambiar de voz ni de idioma.
+- La voz se entrenó a partir de audio sintético generado por Irodori-TTS v4.1-Small, por lo que sus características dependen de la calidad de ese sistema de origen.
+- No hay datos públicos de benchmarks de calidad de voz (MOS, WER) ni de latencia en la información disponible.
+- Riesgo de alucinación y errores de pronunciación en japonés no documentado; en TTS el equivalente son errores de lectura o entonación, pero no se proporcionan métricas.
+- Para usarlo es necesario el lector `chibi-yomi` y sus recursos `words.tsv`, que no están incluidos en el paquete del modelo según la model card.
+- La licencia Apache 2.0 permite uso comercial, pero se debe respetar la atribución de los datos y modelos upstream recogida en `config.json` y en la documentación de `simulacra-inc/chibi-tts`.
+- No se documentan mecanismos de control de prosodia, emoción o velocidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tlano/chibi-tts-torano
-- Repositorio del modelo base (chibi-tts): https://github.com/simulacra-inc/chibi-tts
-- Modelo base en Hugging Face: https://huggingface.co/simulacra-inc/chibi-tts
-- Irodori-TTS v4.1-Small (voz de referencia sintetica): https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
+- Hugging Face: https://huggingface.co/tlano/chibi-tts-torano
+- Repositorio de la base chibi-tts: https://github.com/simulacra-inc/chibi-tts
+- Modelo base en Hugging Face: `simulacra-inc/chibi-tts`
+- Modelo de origen de la voz sintética: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
+- Aplicación ToraSpeech: https://github.com/tlano-z/ToraSpeech

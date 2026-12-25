@@ -1,85 +1,89 @@
 # mobilint/Qwen3-8B-Batch16-aries-rb
 
 ## Resumen
-Qwen3-8B-Batch16-aries-rb es una compilación cuantizada de Qwen/Qwen3-8B publicada por Mobilint para su acelerador NPU aries-rb. No es un modelo nuevo: es un artefacto de despliegue que empaqueta los pesos del Qwen3-8B original en formatos propietarios (`decoder.mxq`, `model.safetensors`) junto con un manifiesto de runtime y un proxy de Python para cargarlo desde `transformers` y `vLLM` mediante los paquetes `transformers-mblt` y `vllm-mblt`.
 
-El interés es de tipo infraestructural: permite ejecutar un LLM de 8B parámetros en hardware NPU con cuantización mixta por proyección (4 y 8 bits en pesos, 8 y 16 bits en activaciones) y un esquema de inferencia con batch 16 y longitud máxima de secuencia 1024. La ventana de caché configurada es de 4096 tokens, inferior al contexto nativo del modelo base, por lo que el despliegue está pensado para cargas de trabajo acotadas en longitud.
+Qwen3-8B-Batch16-aries-rb es una compilación del modelo Qwen3-8B de Qwen (Alibaba) preparada por Mobilint para su NPU aries-rb. No se trata de un modelo entrenado desde cero, sino de una versión cuantizada y compilada del checkpoint oficial de Qwen3-8B (`b968826d9c46dd6066d109eabc6255188de91218`) optimizada para ejecutarse en el acelerador de Mobilint con su propio runtime (transformers-mblt y vllm-mblt).
 
-La relevancia actual radica en que muestra un patrón creciente: modelos open weights recompilados para aceleradores específicos, con métricas de retención frente al modelo en coma flotante. En la evaluación publicada para MMLU validation (5-shot), la versión NPU obtiene 0.7204 frente a 0.7355 del modelo float, una retención del 97.96%.
+El valor principal de esta release es que permite desplegar un modelo de 8.000 millones de parámetros sobre hardware NPU dedicado con cuantización de pesos a 4 y 8 bits y activaciones de 8 y 16 bits, manteniendo un 97,96 % de la precisión del modelo en punto flotante en MMLU (0,7204 frente a 0,7355). El repositorio incluye los artefactos compilados (`decoder.mxq`) y los pesos en safetensors, con una configuración de batch 16 y secuencia máxima de 1024 tokens.
+
+La relevancia de esta ficha radica en que combina la familia Qwen3 con un backend de inferencia no estándar, lo que requiere atención al contexto de ejecución: las restricciones de longitud (1024 de secuencia, 4096 de caché) y la necesidad de instalar paquetes específicos de Mobilint. La release se actualizó el 25 de diciembre de 2026 y acumula 523 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) compilado para NPU aries-rb; capas en modos de core mixtos |
-| Parametros totales | No disponible en la información (el modelo base Qwen3-8B tiene ~8B; los metadatos del Hub informan 622.329.856 parámetros de pesos completos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens de secuencia máxima; caché máxima de 4096 tokens; longitudes de caché de prefill [1024, 2048, 3072] |
-| Tipos de cuantizacion | Pesos: 4 bits (ffn.down, ffn.gate, ffn.up, head, key, output, query) y 8 bits (router, value); activaciones: 16 bits (ffn.*, output) y 8 bits (head, key, query, router, value) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3-8B, sin derechos adicionales) |
-| Formato de pesos | `model.safetensors`, `decoder.mxq`, `HF_RUNTIME_MANIFEST.json`, `proxy_qwen3.py` |
+| Arquitectura | Transformer decoder-only (Qwen3), compilado para NPU aries-rb |
+| Parametros totales | 8.000 millones en el modelo base; 622.329.856 en los pesos safetensors presentes en el repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens de secuencia máxima; caché máxima de 4096; longitudes de caché de prefill en [1024, 2048, 3072] |
+| Tipos de cuantizacion | Pesos: 4 bits en ffn.down, ffn.gate, ffn.up, head, key, output, query; 8 bits en router y value. Activaciones: 16 bits en ffn.down, ffn.gate, ffn.up, output; 8 bits en head, key, query, router, value |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | apache-2.0 (heredada de Qwen/Qwen3-8B, sin derechos adicionales) |
+| Formato de pesos | safetensors (model.safetensors), decoder.mxq (formato compilado de Mobilint), tokenizer.json, vocab.json, merges.txt |
 
 ## Arquitectura y entrenamiento
-El artefacto no entrena un modelo nuevo: compila el checkpoint `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218` para el NPU aries-rb. La variante de compilación es `llm-b16-s1024-c4k-cut3-global8`, con esquema de inferencia `global8`, batch de runtime 16, tamaño de chunk de prefill de 256 tokens por modo de core y modo `auto` (las capas se ejecutan en modos de core distintos según config.json).
 
-La cuantización es mixta y por proyección: las proyecciones FFN y de salida usan 4 bits en pesos con activaciones de 16 bits, mientras que router y value usan 8 bits en pesos y activaciones, y head, key y query usan 4 bits en pesos con activaciones de 8 bits. No hay sobrescritura de bits por capa. El proceso de calibración se documenta en el dataset `mobilint/Qwen3-8B_CalibrationDataset` (revisión `b34c35ac9ed858cdd6f23426b802070433211d10`). No se especifican en la información disponible detalles sobre datos de entrenamiento, RLHF o DPO del modelo base, ni innovaciones de decodificación especulativa o atención lineal.
+El modelo subyacente es Qwen3-8B, un transformer decoder-only con atención estándar. Sobre él, Mobilint aplica cuantización por proyección (ver tabla de bits) y compila el grafo para la NPU aries-rb en la variante `llm-b16-s1024-c4k-cut3-global8`, con esquema de inferencia `global8`, batch size de 16 en tiempo de ejecución y modo de núcleo mixto (algunas capas corren en modos distintos, con `core_mode` en `auto`). No se ha realizado entrenamiento adicional desde el checkpoint upstream; la calibración se hizo con el dataset `mobilint/Qwen3-8B_CalibrationDataset`.
+
+La evaluación se ejecutó con transformers-mblt 0.8.0 y vllm-mblt 0.11.0. La release documenta la provenance completa (checkpoint upstream, dataset de calibración, identificador de run `20261219T055720Z-08549df4`) y la tabla de anchos de bits efectivos por proyección, sin overrides por capa. No se reportan detalles de tokens de entrenamiento, composición del dataset ni técnicas de alineamiento (RLHF/DPO) en esta model card; esos datos pertenecen al modelo base Qwen3-8B y no se replican aquí.
 
 ## Capacidades
-- Generación de texto conversacional en inglés y otros idiomas del modelo base (los idiomas concretos no están listados en esta ficha).
-- Razonamiento y matemáticas heredados de Qwen3-8B.
-- Generación de código y tareas de instrucción general, según las capacidades del modelo base.
-- Ejecución en NPU aries-rb con batch 16, pensada para servir peticiones concurrentes de longitud acotada.
-- Integración con `transformers` (vía `transformers-mblt==0.8.0`) y con `vLLM` (vía `vllm-mblt==0.11.0`).
-- Soporte de `trust_remote_code=True` para cargar el proxy `proxy_qwen3.py`.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido específicas de esta compilación.
+
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`), heredada de Qwen3-8B.
+- Razonamiento y generación de código y matemáticas, según las capacidades del modelo base; no se detallan tareas específicas en la model card.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada para esta compilación.
+- Soporte de agentes y reasoning multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada (el campo de idiomas del Hub está vacío).
+- Capacidad especial: ejecución en NPU aries-rb con batch 16 y perfil de memoria optimizado (secuencia 1024, caché 4096), con modos de núcleo mixtos seleccionados automáticamente.
 
 ## Casos de uso
-- Servicio de chat en NPU aries-rb: el modelo está compilado para batch 16 y secuencia máxima 1024, por lo que encaja en despliegues de atención al cliente con turnos cortos y concurrencia moderada, aprovechando la caché de 4096 tokens para mantener historial reciente.
-- Clasificación y extracción de información en pipelines internos: las tareas de resumen, etiquetado y extracción de entidades caben dentro de los 1024 tokens de entrada y se benefician de la cuantización 4/8 bits para reducir huella de memoria en el acelerador.
-- Generación de código en entornos con requisitos de eficiencia energética: al ejecutarse sobre NPU en lugar de GPU, es adecuado para estaciones de trabajo o servidores edge donde el consumo y la disponibilidad de GPU son limitantes.
-- Prototipado con vLLM: el paquete `vllm-mblt==0.11.0` permite levantar un servidor compatible con la API de vLLM y reutilizar código existente de despliegue, siempre que el backend sea el NPU aries-rb.
-- Evaluación comparativa de cuantización: el repositorio publica métricas de retención (97.96% en MMLU validation) que sirven para validar si la pérdida de precisión es aceptable antes de adoptar el despliegue en producción.
-- Investigación sobre compilación de LLM para aceleradores: el manifiesto de runtime, el proxy y la configuración de modos de core documentan el flujo completo de compilación y son útiles como referencia para reproducir despliegues similares en otros modelos.
+
+- Despliegue en borde con NPU aries-rb: el modelo está compilado específicamente para este acelerador, por lo que su uso principal es inferencia local en dispositivos con una NPU aries-rb. Adecuado cuando se necesita un LLM de 8B sin GPU dedicada y con consumo de memoria reducido por la cuantización a 4/8 bits.
+- Chatbot conversacional de baja latencia en entornos controlados: con batch 16 y secuencia de 1024 tokens, sirve para sesiones concurrentes de atención al cliente donde cada turno es corto y no se requiere contexto extenso.
+- Generación de texto en producción con vLLM-mblt: la model card documenta el arranque mediante `vllm-mblt`, por lo que se puede integrar en un servidor de inferencia con API compatible con vLLM y aprovechar el batch de 16.
+- Prototipado de pipelines de reasoning en CPU/NPU híbrido: los datos de MMLU (5-shot, 0,7204 en NPU frente a 0,7355 en float) permiten validar si la degradación por cuantización es aceptable para tareas de razonamiento de dominio medio antes de migrar a GPU.
+- Evaluación comparativa de cuantización: el repositorio documenta la métrica de retención (97,96 %) y la provenance exacta, lo que lo hace útil como referencia para medir el impacto de cuantizar a 4/8 bits sobre el modelo Qwen3-8B.
+- Clasificación o scoring de respuestas cortas: con secuencia máxima de 1024 tokens, se puede emplear para tareas de extracción de información, resumen de documentos breves o etiquetado de texto en entornos con NPU.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Protocolo | Conjunto | Muestras | Métrica | NPU | Float | Retención |
+| Benchmark | Protocolo | Set de evaluación | Muestras | Métrica | NPU | Float | Retención |
 |---|---|---|---|---|---|---|---|
-| mmlu_validation | mmlu-validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Acc | 0.7204 | 0.7355 | 97.96% |
+| mmlu_validation | mmlu_validation/mmlu-validation-5shot-accuracy@1 | mmlu_validation/validation/all-1531 | 1531 | Acc | 0,7204 | 0,7355 | 97,96 % |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados adicionales (HumanEval, GSM8K, etc.) en la información disponible. La comparación de esta compilación (celda `llm-b16-s1024-c4k-cut3-global8`) se realiza únicamente contra el modelo en punto flotante evaluado sobre el mismo conjunto y protocolo.
 
 ## Requisitos de hardware
-- Hardware objetivo: NPU Mobilint aries-rb; no es un modelo pensado para ejecutarse en GPU convencional.
-- Tamaño del repositorio: 22.5 GB, con `decoder.mxq` de ~4.17 GB y `model.safetensors` de ~2.49 GB.
-- VRAM estimada: no disponible para GPU; el despliegue está atado al NPU aries-rb y a su memoria.
-- GPU recomendadas: no aplica; no se documenta ejecución en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: no disponible; el artefacto está compilado para NPU.
-- Opciones de despliegue: `transformers` con `transformers-mblt==0.8.0` y `vLLM` con `vllm-mblt==0.11.0`, ambas con `trust_remote_code=True`.
-- Latencia y throughput estimados: no disponibles; el batch de runtime es 16 y el chunk de prefill es de 256 tokens por modo de core.
+
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 22,5 GB en total (incluye `decoder.mxq` de ~4,17 GB y `model.safetensors` de ~2,49 GB); el modelo compilado para NPU no consume VRAM de GPU en sí, sino memoria del acelerador aries-rb.
+- GPU recomendadas: no aplica; el destino es la NPU aries-rb de Mobilint. Para ejecutar el modelo base Qwen3-8B en GPU se necesitaría una GPU con al menos 16-24 GB (no especificado en la model card).
+- ¿Cabe en consumer GPU?: no disponible para esta compilación (orientada a NPU). El modelo base Qwen3-8B en cuantización 4 bits cabe en GPUs consumer de 8-12 GB, pero no es el propósito de esta release.
+- Opciones de despliegue: transformers-mblt 0.8.0 y vllm-mblt 0.11.0, con `trust_remote_code=True`. Requiere `core_mode` en `auto` según config.json.
+- Latencia y throughput estimados: no disponibles en la documentación; sí se conoce el batch size de 16 y la secuencia máxima de 1024 tokens.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-8B-Batch16-aries-rb | ~8B (base); 622.329.856 en metadatos de pesos | 1024 secuencia / 4096 caché | MMLU validation 5-shot: 0.7204 (NPU) | Apache-2.0 | Hugging Face, requiere NPU aries-rb |
-| Qwen/Qwen3-8B | ~8B | No disponible en esta ficha | MMLU validation 5-shot: 0.7355 (float) | Apache-2.0 | Hugging Face, GPU/CPU |
-| Otras compilaciones de Qwen3-8B para NPU | No disponible | No disponible | No disponible | Apache-2.0 (heredada) | No disponible |
+| Qwen3-8B-Batch16-aries-rb (este) | 8B (622M en safetensors de runtime) | 1024 secuencia / 4096 caché | MMLU 5-shot: 0,7204 (NPU) | apache-2.0 | Hugging Face, orientado a NPU aries-rb |
+| Qwen/Qwen3-8B (base) | 8B | según configuración del modelo base (no disponible aquí) | MMLU 5-shot float: 0,7355 | apache-2.0 | Hugging Face, GPU/CPU estándar |
+| Otras compilaciones para NPU | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Dependencia de hardware: el modelo solo funciona en NPU aries-rb; no es portable a GPU ni CPU sin recompilación.
-- Contexto reducido: la secuencia máxima es 1024 tokens y la caché máxima 4096, por debajo del contexto nativo de Qwen3-8B, lo que limita tareas de contexto largo.
-- Cuantización agresiva: pesos en 4 bits en la mayoría de proyecciones y activaciones en 8 bits en head, key, query, router y value; puede degradar tareas sensibles a precisión más allá del 2% observado en MMLU.
-- Licencia: Apache-2.0 heredada de Qwen/Qwen3-8B; el repositorio no concede derechos adicionales y cualquier uso comercial debe cumplir la licencia upstream.
-- Idiomas: no se documentan los idiomas soportados en esta ficha; conviene verificar el modelo base antes de desplegar en producción multilingüe.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de seguridad específicas para esta compilación.
-- Sesgos: no se documentan análisis de sesgo para esta compilación.
-- Runtime propietario: requiere `transformers-mblt==0.8.0` y `vllm-mblt==0.11.0`, con `trust_remote_code=True`, lo que implica ejecutar código del autor.
+
+- La longitud de secuencia máxima es de 1024 tokens y la caché máxima de 4096, valores notablemente inferiores al contexto típico de Qwen3-8B; no apto para documentos largos ni historiales extensos.
+- La cuantización reduce la precisión en MMLU de 0,7355 a 0,7204 (retención del 97,96 %); en otras tareas la degradación puede ser distinta y no está documentada.
+- Requiere `trust_remote_code=True` y paquetes propietarios (`transformers-mblt`, `vllm-mblt`), lo que implica dependencia de un proveedor y riesgos de supply chain en producción.
+- La ejecución usa modos de núcleo mixtos con `core_mode: auto`; forzar otros modos puede no estar soportado.
+- El campo de idiomas no está disponible en el Hub; el soporte multilingüe de Qwen3-8B no está verificado para esta compilación.
+- No se documenta calidad de generación de código, matemáticas, tool calling ni agentes para esta release concreta.
+- Licencia apache-2.0 heredada sin derechos adicionales; no se añaden permisos por parte de Mobilint.
+- Riesgo de alucinación y sesgos inherentes al modelo base; no se han publicado evaluaciones de seguridad ni de sesgo para esta compilación.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/mobilint/Qwen3-8B-Batch16-aries-rb
+
+- Repositorio en Hugging Face: https://huggingface.co/mobilint/Qwen3-8B-Batch16-aries-rb
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Checkpoint upstream: https://huggingface.co/Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218
+- Checkpoint base: `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218`
 - Dataset de calibración: https://huggingface.co/datasets/mobilint/Qwen3-8B_CalibrationDataset/tree/b34c35ac9ed858cdd6f23426b802070433211d10
-- Licencia upstream: https://huggingface.co/Qwen/Qwen3-8B
+- Licencia (texto upstream): https://huggingface.co/Qwen/Qwen3-8B

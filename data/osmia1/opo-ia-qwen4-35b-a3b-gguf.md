@@ -2,84 +2,100 @@
 
 ## Resumen
 
-OPO-IA-Qwen4-35B-A3B-GGUF es una recreación en formato GGUF del modelo Qwen4-35B-A3B, publicada por el usuario OSMIA1 a partir de la versión cuantizada de Unsloth (unsloth/Qwen4-35B-A3B-GGUF). Se trata de un modelo causal multimodal (lenguaje y visión) basado en la arquitectura Qwen4, un diseño híbrido que combina atención lineal y atención dispersa, con un MoE de 256 expertos y una ventana de contexto nativa de 1.000.000 de tokens. El modelo activa solo 3.000 millones de parámetros por token, lo que lo hace adecuado para inferencia local eficiente.
+OPO-IA-Qwen4-35B-A3B-GGUF es una redistribución de los cuantizados GGUF de Unsloth para el modelo Qwen4-35B-A3B, desarrollado por Alibaba Qwen. La ficha corresponde a la subida de OSMIA1 en Hugging Face, que no modifica pesos ni entrenamiento: replica el trabajo de cuantización dinámica GGUF (versión v3.1) publicado por Unsloth y lo redistribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en que permite ejecutar localmente un modelo de la familia Qwen4 con capacidades de agente de largo alcance, codificación y procesamiento de imagen y texto, usando cuantizaciones GGUF dinámicas de Unsloth. El repositorio ocupa 744,4 GB e incluye múltiples variantes de cuantización, y cuenta con 4.166 descargas en el momento de la consulta.
+El modelo base es un transformer híbrido multimodal (lenguaje causal con codificador de visión) de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, al que se añaden 20.000 millones de parámetros de embeddings de n-gramas y 2.000 millones de MTP (multi-token prediction) para decodificación especulativa opcional. Emplea un diseño de atención lineal (Gated DeltaNet) combinada con atención dispersa por bloques, lo que permite una ventana de contexto nativa de 1.000.000 de tokens con una huella de caché reducida.
 
-## Especificaciones tecnicas
+Su relevancia práctica radica en que ofrece un modelo de gama alta con capacidades agénticas de largo horizonte y visión, en formatos GGUF que se pueden ejecutar localmente en hardware de consumo o servidores modestos. El offload de los embeddings de n-gramas a SSD («Engram») permite, según la documentación de Unsloth, ejecutar una cuantización de 3 bits con solo 18 GB de RAM.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder; híbrido Gated DeltaNet (atención lineal) + Qwen Sparse Attention (atención dispersa) + MoE |
-| Parametros totales | 35B (más 20B de n-gram embedding y 2B de MTP; 56.376.690.560 parámetros según metadatos del Hub) |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1.000.000 tokens (nativa) |
-| Tipos de cuantizacion | GGUF (Unsloth Dynamic v3.1; se menciona 3-bit como opción ejecutable en 18 GB de RAM) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer híbrido multimodal con mezcla de expertos; 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)); añade embeddings de n-gramas y MTP |
+| Parámetros totales | 35B activadores + 20B de embeddings de n-gramas + 2B de MTP (metadatos del Hub: 56.376.690.560 parámetros en los pesos) |
+| Parámetros activos | 3B por token (8 expertos enrutados + 1 compartido de 256 expertos) |
+| Longitud de contexto | 1.000.000 tokens (nativo) |
+| Tipos de cuantización | GGUF dinámico Unsloth Dynamic v3.1 (varias precisiones; la documentación cita ejecución viable con 3 bits) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repositorio de 744,4 GB con múltiples variantes de cuantización) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen4, que combina bloques de Gated DeltaNet (atención lineal con 32 cabezas para V y 16 para QK, dimensión de cabeza 128) con bloques de Qwen Sparse Attention (16 cabezas Q y 2 KV, dimensión 256, RoPE de 64, indexador MQA con 4 cabezas de consulta y 1 clave compartida, presupuesto de 512 bloques o 2048 tokens). El layout de 40 capas se organiza como 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)). El MoE cuenta con 256 expertos, de los que se activan 8 enrutados más 1 compartido, con dimensión intermedia de 512. La dimensión oculta es 2048 y el embedding de tokens tiene 248.320 entradas (con padding).
+El bloque principal combina atención lineal recurrente (Gated DeltaNet: 32 cabezas para V y 16 para QK, dimensión de cabeza 128) con atención dispersa Qwen Sparse Attention (16 cabezas de consulta, 2 de clave/valor, dimensión de cabeza 256, presupuesto de 512 bloques o 2048 tokens) mediante un indexador MQA de 4 cabezas de consulta y 1 compartida. La dimensión oculta es 2048 y el modelo tiene 40 capas organizadas en un patrón repetido de tres bloques DeltaNet + MoE seguidos de un bloque de atención dispersa + MoE.
 
-Una innovación destacable es el uso de n-gram embeddings (10.000.000 de bigramas/trigramas en la capa 2), que mejora la calidad del modelo sin coste adicional de cómputo ni memoria de acelerador. Además, el modelo incorpora MTP (Multi-Token Prediction) opcional para decodificación especulativa y un mecanismo de "Engram" que descarga a SSD para reducir el uso de RAM/VRAM. El entrenamiento incluye pre-entrenamiento y post-entrenamiento, aunque no se detallan el número de tokens ni la composición del dataset en la información disponible.
+Cada capa MoE tiene 256 expertos de dimensión intermedia 512, de los que se activan 8 enrutados y 1 compartido. Incluye además residuos con compuerta (4 ramas, rango de cuello de botella 256) y una tabla de 10.000.000 de embeddings de bigramas/trigramas insertados en la capa 2, lo que mejora calidad sin aumentar el cómputo por token. Según la documentación de Qwen, el entrenamiento incluye preentrenamiento y postentrenamiento; no se detallan el número de tokens de entrenamiento, la composición del dataset ni los métodos concretos de alineación en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (thinking mode) y niveles de esfuerzo configurables.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con codificador de visión integrado.
-- Generación de código, incluyendo desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Capacidades de agente de largo alcance (long-horizon agentic), con soporte para tareas sostenidas de múltiples pasos.
-- Tool calling y function calling (implícito en el diseño para agentes).
-- Capacidades multilingües: no se especifican los idiomas soportados.
-- Eficiencia de tokens mejorada: menos rondas de interacción y pensamiento más conciso en todos los niveles de esfuerzo.
+- Generación de texto conversacional multirrondo.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), con codificador de visión.
+- Capacidades agénticas de largo horizonte: planificación y ejecución de tareas prolongadas con múltiples pasos.
+- Razonamiento y modo de pensamiento configurable (etiquetas think con niveles de esfuerzo diferenciados, según la descripción del modelo base).
+- Generación de código, incluida vertiente visual y creativa: desarrollo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales.
+- Comprensión de secuencias muy largas gracias a la ventana nativa de 1.000.000 de tokens.
+- Decodificación especulativa mediante módulos MTP opcionales integrados en cada cuantización.
+- Uso de habilidades de agente con herramientas y software externo (capacidad descrita en la documentación de Qwen4; no se detallan formatos concretos de tool calling).
+- Idiomas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.000.000 de tokens, lo que permite mantener historiales largos y referencias a interacciones previas sin truncamiento.
-- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para generar, revisar y corregir código, incluyendo frontend y herramientas de desarrollo.
-- Agentes autónomos de largo alcance: adecuado para tareas que requieren múltiples pasos y contexto extenso, como investigación automatizada, gestión de incidencias o flujos de trabajo de conocimiento.
-- Análisis de documentos e imágenes: al ser un modelo image-text-to-text, puede procesar capturas de pantalla, diagramas o documentos escaneados junto con texto para extraer información y responder preguntas.
-- Asistente de desarrollo de videojuegos y 3D: el modelo está optimizado para entregables visuales y creativos, por lo que puede asistir en la generación de código para motores de juego y herramientas de modelado.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones GGUF dinámicas y al offload de Engram a SSD, puede ejecutarse en equipos con 18 GB de RAM en cuantización de 3 bits, lo que facilita prototipado y uso privado sin depender de la nube.
-- Procesamiento de secuencias largas: con 1.000.000 de tokens de contexto y atención lineal/dispersa, es adecuado para análisis de repositorios completos, libros o registros de conversaciones extensos.
+- Asistentes de conocimiento profesional con sesiones largas: el contexto de 1.000.000 de tokens permite cargar documentos extensos, historiales de proyecto o corpus técnicos completos sin troceado agresivo, lo que reduce la fragmentación de la información y las respuestas contradictorias.
+- Automatización de flujos agenticos de largo horizonte: tareas que requieren decenas de pasos y estados intermedios se benefician de la eficiencia de la atención lineal y del bajo coste de caché, que hace viable mantener conversaciones y trazas largas en memoria.
+- Desarrollo frontend y prototipado visual: al aceptar entrada de imagen y texto, el modelo puede generar y revisar interfaces a partir de capturas o maquetas y mantener el contexto de un proyecto de varias pantallas.
+- Atención al cliente multilingüe y de varios turnos: la ventana amplia permite conservar el historial íntegro de un cliente y el catálogo de productos en una sola sesión; habrá que validar el comportamiento por idioma, ya que no consta la lista de idiomas soportados.
+- Ejecución local en estaciones de trabajo: las cuantizaciones GGUF dinámicas y el offload de n-gramas a SSD permiten desplegar un modelo multimodal de 35B en equipos con 18-24 GB de RAM/VRAM, útil en entornos sin conexión y con datos sensibles que no pueden salir de la organización.
+- Generación de código documentada y revisión de repositorios: el contexto extenso permite cargar varios ficheros y el historial de cambios; el modelo puede analizar el impacto de un parche antes de aplicarlo.
+- Investigación y experimentación con arquitecturas híbridas: los formatos GGUF y la compatibilidad con llama.cpp y Unsloth Desktop facilitan la reproducibilidad de experimentos de cuantización y de decodificación especulativa con MTP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de este repositorio de cuantizaciones en la información disponible. La model card remite al blog de Qwen4-35B-A3B y a la documentación de Unsloth, pero no incluye cifras de MMLU, HumanEval, GSM8K ni comparativas numéricas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta. El modelo activa 3B parámetros por token, pero los pesos completos (35B más 20B de n-gram embedding y 2B de MTP) condicionan la memoria. En cuantización de 3 bits se menciona que puede ejecutarse con 18 GB de RAM gracias al offload de Engram a SSD.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio (744,4 GB) y las cuantizaciones GGUF, se orienta a GPUs de gama alta (A100, H100) o a estaciones con suficiente RAM y SSD para el offload.
-- Cabe en GPU de consumo: sí, en cuantizaciones bajas (3 bits) con 18 GB de RAM, según la documentación de Unsloth, aunque no se especifica el modelo de GPU concreto.
-- Opciones de despliegue: llama.cpp, Unsloth Desktop, y compatibilidad con endpoints (tag endpoints_compatible). No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles. Se menciona MTP opcional para acelerar la inferencia mediante decodificación especulativa.
+- VRAM/RAM estimada: depende de la variante GGUF; la documentación de Unsloth indica que una cuantización de 3 bits puede ejecutarse con 18 GB de RAM mediante el offload a SSD de los embeddings de n-gramas («Engram»).
+- Repositorio completo: 744,4 GB en disco para todas las variantes; cada versión individual ocupa una fracción de ese total.
+- GPU recomendadas: no se especifican en la información disponible. Por el tamaño de los pesos activos (3B) y el total (35B más 20B de n-gramas), se espera que variantes bajas quepan en GPUs de consumo con 16-24 GB, pero es una deducción de diseño, no un dato publicado.
+- Cabe en GPU de consumo: plausible en variantes de baja precisión; no confirmado por cifras oficiales en esta ficha.
+- Opciones de despliegue: llama.cpp y Unsloth Desktop (citados en la model card); el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estándar. No se menciona vLLM ni TGI.
+- Latencia y throughput: no disponible. El modelo incorpora MTP opcional para acelerar la inferencia y la atención lineal reduce la caché en secuencias largas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Se puede señalar que el modelo base es Qwen/Qwen4-35B-A3B y que esta versión es una recreación GGUF de la cuantización de Unsloth (unsloth/Qwen4-35B-A3B-GGUF), pero no se ofrecen métricas comparativas con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OPO-IA-Qwen4-35B-A3B-GGUF | 35B totales, 3B activos (+20B n-gramas, +2B MTP) | 1.000.000 tokens | Apache 2.0 | Hugging Face (GGUF, redistribución) |
+| unsloth/Qwen4-35B-A3B-GGUF | Mismo modelo base, 35B/3B | 1.000.000 tokens | Apache 2.0 | Hugging Face (fuente original) |
+| Qwen/Qwen4-35B-A3B | Mismo modelo base, 35B/3B | 1.000.000 tokens | no disponible en esta ficha | Hugging Face (pesos base) |
+| Qwen4-Max | no disponible | no disponible | no disponible | Referenciado en el blog de Qwen |
+
+El repositorio OSMIA1 es una réplica de unsloth/Qwen4-35B-A3B-GGUF; no aporta alteraciones de arquitectura ni de entrenamiento. No hay datos de rendimiento comparativo entre variantes de cuantización en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se documenta; como modelo generativo, existe riesgo inherente de alucinación, especialmente en tareas de conocimiento factual.
-- Limitaciones de contexto o idioma: el contexto es de 1.000.000 de tokens, pero no se especifican los idiomas soportados ni posibles limitaciones por idioma.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial con atribución y sin restricciones copyleft. No obstante, al ser una recreación de un modelo base, deben respetarse las condiciones del modelo original Qwen/Qwen4-35B-A3B.
-- Caveats para producción: el repositorio ocupa 744,4 GB, lo que implica requisitos de almacenamiento considerables. La ejecución en local requiere gestionar el offload de Engram a SSD y, en cuantizaciones bajas, puede haber pérdida de precisión. No se han publicado benchmarks que validen el rendimiento de esta recreación concreta frente al modelo original.
+- Riesgo de alucinación: como cualquier modelo generativo, puede inventar hechos, citas o código; su contexto de 1.000.000 de tokens no elimina la fabricación de información y aumenta el coste de verificación.
+- Idiomas soportados no documentados: no se puede asumir un rendimiento homogéneo en castellano u otros idiomas sin evaluación previa.
+- Repositorio de terceros: OPO-IA no es el autor original del modelo; conviene verificar la integridad de los ficheros GGUF frente al repositorio de Unsloth y preferir la fuente oficial en producción.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base y las obligaciones de atribución.
+- Tamaño del repositorio: 744,4 GB totales; el almacenamiento y la descarga de todas las variantes es inviable en equipos domésticos.
+- Dependencia de MTP y de los embeddings de n-gramas: el rendimiento y el consumo real dependen de que el motor de inferencia soporte ambas características; en caso contrario se pierden las ventajas de velocidad y de calidad previstas.
+- Capacidades de agente: la documentación describe un comportamiento agéntico reforzado, pero no se detallan los formatos de tool calling ni la fiabilidad en tareas sin supervisión; requiere pruebas en el dominio concreto.
+- Modo de pensamiento: el coste de tokens de razonamiento varía según el nivel de esfuerzo configurado; en producción conviene fijar niveles bajos para tareas simples.
+- Sin benchmarks propios del repositorio: no se puede contrastar el impacto de estas cuantizaciones dinámicas frente a los pesos originales sin medir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OSMIA1/OPO-IA-Qwen4-35B-A3B-GGUF
+- Hugging Face del repositorio: https://huggingface.co/OSMIA1/OPO-IA-Qwen4-35B-A3B-GGUF
+- Repositorio de cuantizaciones original: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización original de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Blog de Qwen4-35B-A3B: https://qwen.ai/blog?id=qwen4-35b-a3b
 - Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Guía de ejecución de Qwen4-35B-A3B (Unsloth): https://unsloth.ai/docs/models/qwen4
-- Documentación de GGUF dinámicos v3.1: https://unsloth.ai/docs/basics/dynamic-3.0-ggufs
-- Guía de Engram: https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram
-- Guía de MTP (decodificación especulativa): https://unsloth.ai/docs/models/qwen4#mtp-speculative-decoding
-- Unsloth Desktop: https://unsloth.ai/docs/desktop
-- Repositorio de Unsloth en GitHub: https://github.com/unslothai/unsloth/
-- Discord del autor: https://discord.gg/hKrYsatX9X
+- Guía de ejecución de Qwen4 (Unsloth): https://unsloth.ai/docs/models/qwen4
+- Guía de GGUFs dinámicos v3.1: https://unsloth.ai/docs/basics/dynamic-3.0-ggufs
+- Guía de la memoria Engram: https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram
+- Guía de decodificación especulativa MTP: https://unsloth.ai/docs/models/qwen4#mtp-speculative-decoding
+- Aplicación Unsloth Desktop: https://unsloth.ai/docs/desktop
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth/
+- Discord del autor de la subida: https://discord.gg/hKrYsatX9X

@@ -2,96 +2,96 @@
 
 ## Resumen
 
-drbrentallenjensen-metalwork es un modelo de lenguaje especializado en herrería y metalurgia histórica, desarrollado por el Dr. Brent Allen Jensen dentro de su línea de investigación "Radical Blueprinting Research" y su colección "Deep Archives". Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen2.5-1.5B-Instruct, entrenado exclusivamente con seis libros de herrería verificados de dominio público que suman 283.344 palabras de literatura de forja de época. El objetivo es responder preguntas sobre técnicas tradicionales de forja, soldadura, temple y revenido, fabricación de herramientas y herraje de caballos empleando la terminología histórica de los propios herreros.
+drbrentallenjensen-metalwork es un modelo de lenguaje especializado en herrería y metalurgia histórica, desarrollado por el investigador independiente Dr. Brent Allen Jensen dentro de la línea "Deep Archives" de Radical Blueprinting Research. Se trata de un fine-tune mediante LoRA del modelo base Qwen/Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales, distribuido en formato GGUF bajo licencia Apache-2.0 y en inglés.
 
-El modelo no pretende ser un asistente generalista, sino un especialista de nicho que recupera y estructura conocimiento artesanal histórico. Su principal innovación declarada es el estilo de respuesta: según la model card, la longitud media de respuesta cae de aproximadamente 510 caracteres en el modelo base a unos 135 en el ajustado, priorizando la concisión. El entrenamiento consistió en 185 actualizaciones sobre el corpus mencionado, y el autor reporta una mejora en precisión sobre un examen sellado de 50 preguntas (de 0,137 a 0,264).
+El modelo resuelve un problema muy concreto: responder preguntas sobre técnicas de forja, soldadura, temple y revenido, aceros para herramientas, toberas y fraguas, herradura y herrería agrícola utilizando el vocabulario y los métodos de la tradición histórica. Para ello se entrenó sobre 283.344 palabras extraídas de seis libros de herrería de dominio público verificados.
 
-Es relevante ahora porque ejemplifica una tendencia de ajustes finos de bajo coste sobre modelos pequeños (1.500 millones de parámetros) para dominios muy concretos, distribuidos en formato GGUF y ejecutables localmente con Ollama. Su licencia Apache 2.0 y su tamaño reducido lo hacen accesible para experimentación en hardware de consumo.
+Su relevancia radica en que demuestra un caso de especialización extrema sobre un modelo pequeño (1.5B), con una mejora medible frente a su base en un examen sellado de 50 preguntas (precisión de 0,137 a 0,264) y respuestas mucho más concisas (de ~510 a ~135 caracteres de media), lo que lo hace utilizable en equipos modestos y en escenarios de consulta técnica de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct), ajuste fino LoRA (q/v, r8, alpha 16) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta hasta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no especificadas en la informacion disponible) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer (fine-tune LoRA de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 (~1,54 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (formato GGUF; niveles concretos no especificados en la información proporcionada) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de aproximadamente 1.540 millones de parámetros. Sobre esa base se aplicó un ajuste fino LoRA con adaptadores en las proyecciones de query y value (rango 8, alpha 16), ejecutado durante 185 actualizaciones sobre un corpus de 283.344 palabras extraídas de seis libros de herrería de dominio público. No se reporta el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de la temática (soldadura de forja, temple y revenido, aceros para herramientas, toberas y fraguas, herraje y forja rural).
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer denso de 1.5B parámetros, y se adapta mediante un fine-tune LoRA configurado sobre las proyecciones q/v con rango 8 y alpha 16. El entrenamiento consistió en 185 actualizaciones sobre un corpus de 283.344 palabras procedentes de seis libros de herrería de dominio público verificados, con temática centrada en soldadura de forja, endurecimiento y revenido, aceros para herramientas, toberas y hogares, herradura y práctica de taller.
 
-La metodología de evaluación declarada es destacable: el autor reservó el último 15% de cada libro fuente antes de iniciar el entrenamiento, de modo que el conjunto de examen de 50 preguntas no contiene respuestas vistas durante el ajuste. El autor afirma verificación de cero filtraciones. No se mencionan técnicas como RLHF, DPO, decodificación especulativa ni atención lineal; el proceso descrito es un ajuste supervisado estándar sobre instrucciones.
+La validación se realizó con un examen sellado de 50 preguntas: el último 15% de cada libro fuente se reservó antes de iniciar el entrenamiento, de modo que ninguna respuesta del examen estuvo presente en los datos de entrenamiento. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación adicionales más allá del ajuste supervisado implícito en el fine-tune.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés sobre herrería y metalurgia histórica.
-- Respuesta a preguntas sobre soldadura de forja, temple y revenido, aceros para herramientas, toberas, fraguas y herraje.
-- Empleo de terminología histórica y nombres de época de procesos y herramientas.
-- Estilo de respuesta conciso (longitud media aproximada de 135 caracteres en el conjunto de examen, frente a unos 510 del modelo base).
-- Conversación multi-turno heredada del modelo base instruct.
-- Soporte de tool calling / function calling: no disponible de forma específica en la información proporcionada (el base Qwen2.5-Instruct lo soporta, pero no se confirma para este ajuste).
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Respuestas directas y concisas, con una longitud media de ~135 caracteres frente a los ~510 del modelo base.
+- Cobertura de procesos concretos: soldadura de forja, templado y revenido, aceros para herramientas, diseño de toberas y fraguas, herradura y herrería agrícola.
+- Uso de la nomenclatura histórica y de época propia de los libros fuente.
+- Modelo de tipo instructivo (derivado de Qwen2.5-1.5B-Instruct), apto para interacción conversacional de un solo turno y multiturno básico.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Consulta de referencia para herreros aficionados y profesionales: el modelo responde preguntas sobre temple, revenido y soldadura de forja empleando la terminología histórica, útil como apoyo documental en talleres que trabajan con técnicas tradicionales.
-- Investigación histórica de oficios: permite interrogar en lenguaje natural el contenido de literatura de forja de época, acelerando la localización de pasajes sobre prácticas concretas sin leer los seis volúmenes completos.
-- Docencia y divulgación de oficios tradicionales: sirve para generar explicaciones breves y directas sobre procesos de forja, adecuadas para materiales didácticos de talleres o museos etnográficos.
-- Reconstrucción y arqueología experimental: ayuda a interpretar descripciones de herramientas, toberas y fraguas históricas al planificar réplicas o experimentos de forja.
-- Asistencia en herraje y forja rural: responde sobre técnicas de herraje de caballos y fabricación de aperos tal como se describían en los manuales de época.
-- Base para ajustes de nicho adicionales: al ser un modelo pequeño (1.500 millones de parámetros) con licencia Apache 2.0 y formato GGUF, puede servir como punto de partida o referencia metodológica para otros proyectos de especialización sobre corpus de dominio público.
-- Despliegue local en hardware modesto: su tamaño permite ejecutarlo en portátiles o equipos sin GPU dedicada mediante Ollama, útil para consultas offline en talleres o archivos sin conexión.
+- Consulta rápida de técnicas históricas de forja: un herrero aficionado o investigador puede preguntar por el procedimiento de soldadura de forja o el revenido de un acero concreto y obtener una respuesta breve con la terminología de época.
+- Documentación y catalogación de patrimonio etnográfico: museos y archivos pueden usar el modelo para generar descripciones preliminares de herramientas y procesos descritos en textos antiguos.
+- Apoyo a la investigación histórica: permite localizar y resumir pasajes relevantes sobre prácticas de taller sin tener que releer los seis volúmenes completos.
+- Generación de material didáctico para talleres de recreación histórica: el modelo produce descripciones concisas y coherentes con la tradición escrita, útiles como borrador para guiones de demostración.
+- Chatbot temático para comunidades de herreros y artesanos: al ser un GGUF de 1.0 GB, puede desplegarse con Ollama en local y atender consultas de nicho sin conexión ni coste de API.
+- Análisis comparativo de nomenclatura histórica: sirve para contrastar nombres y métodos entre distintas épocas de la literatura de herrería presentes en el corpus.
+- Prototipado de asistentes especializados en dominios acotados: sirve como referencia metodológica para quienes quieran replicar el enfoque de fine-tune LoRA sobre un corpus de dominio público.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden del examen sellado de 50 preguntas descrito en la model card. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Resultados del examen sellado de 50 preguntas (held-out) publicados por el autor:
 
-| Metrica | Modelo base (Qwen2.5-1.5B-Instruct) | Modelo ajustado |
+| Metrica | Modelo base (Qwen2.5-1.5B-Instruct) | drbrentallenjensen-metalwork |
 |---|---|---|
-| Precision en examen sellado (50 preguntas) | 0,137 | 0,264 |
-| Comparación directa cara a cara | 40 victorias del ajustado de 50 (5 derrotas, 5 empates) | — |
-| Categoría de proceso (precisión) | 0,183 | 0,372 |
+| Precision media en el examen | 0,137 | 0,264 |
+| Precision en la categoría "proceso" | 0,183 | 0,372 |
+| Comparación cara a cara | — | 40 victorias, 5 derrotas, 5 empates frente al base |
+| Longitud media de respuesta | ~510 caracteres | ~135 caracteres |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-1,5 GB en cuantización Q4_K_M para un modelo de 1.500 millones de parámetros; aproximadamente 3 GB en FP16. Las cuantizaciones concretas publicadas no se detallan en la información disponible.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ofrece holgura. GPU de datacenter (A100, H100) innecesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con 4 GB o más de VRAM, e incluso en CPU.
-- Opciones de despliegue: Ollama (comando documentado: `ollama run ambitionmagician/drbrentallenjensen-metalwork`), llama.cpp y otros runtime compatibles con GGUF. vLLM y TGI requerirían conversión a otros formatos, no documentada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera inferencia en tiempo real en hardware consumer, pero no hay cifras publicadas.
+- VRAM estimada: alrededor de 1 GB en cuantización Q4 para un modelo de 1.54B parámetros en GGUF; entre 3 y 4 GB en FP16.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; cabe en RTX 3060, RTX 4060, RTX 4090, así como en Apple Silicon con memoria unificada.
+- Cabe en GPU consumer y también en CPU con llama.cpp u Ollama, dado su tamaño de repositorio de 1.0 GB.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-metalwork`), llama.cpp y cualquier runtime compatible con GGUF. vLLM y TGI no se indican como soportados en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables especializados en herrería histórica. Se compara con el modelo base y con alternativas generalistas de tamaño similar.
-
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-metalwork | 1.540 M | no disponible | Herrería y metalurgia histórica | Apache 2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct (base) | 1.540 M | 32.768 tokens (según Qwen) | Generalista | Apache 2.0 | safetensors, GGUF |
-| Otros modelos de la línea Deep Archives (woodwork, chocolate, etc.) | ~1.540 M (presumiblemente) | no disponible | Otros oficios y recetas históricas | Apache 2.0 (presumiblemente) | GGUF |
+| drbrentallenjensen-metalwork | ~1,54B | No disponible | Herramienta especializada en herrería histórica | Apache-2.0 | Hugging Face, Ollama |
+| Qwen/Qwen2.5-1.5B-Instruct | ~1,54B | No disponible aquí (consultar la ficha oficial del base) | Asistente generalista | Apache-2.0 | Hugging Face, Ollama |
+| Otros modelos de la línea Deep Archives (drbrentallenjensen-woodwork, chocolate, candy, old-recipes, chocolate-granite) | No disponible | No disponible | Especializaciones por dominio histórico | Apache-2.0 | Hugging Face |
+
+El modelo base representa la comparación más directa: el fine-tune mejora la precisión en el examen de dominio de 0,137 a 0,264, pero pierde capacidad generalista fuera del dominio.
 
 ## Limitaciones y advertencias
 
-- El modelo solo responde con fiabilidad en inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Riesgo de alucinación: al ser un ajuste fino sobre un corpus pequeño (283.344 palabras) y un modelo de 1.500 millones de parámetros, puede generar detalles plausibles pero incorrectos sobre procesos, temperaturas o materiales.
-- Precisión limitada incluso en su dominio: la exactitud en el examen sellado es de 0,264, es decir, aproximadamente una de cada cuatro preguntas correctas. No es adecuado como fuente única de referencia técnica.
-- Advertencia de seguridad explícita del autor: los libros fuente son anteriores a la seguridad moderna en talleres (fraguas abiertas, temple en caliente, cementación con prusiato de potasa, soldaduras con plomo, maquinaria sin protecciones). El contenido debe tratarse como registro histórico, nunca como consejo de trabajo actual.
-- Sesgos: el corpus refleja la visión y las prácticas de autores históricos de habla inglesa; puede reproducir terminología y perspectivas de época sin contextualización crítica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado sobre prácticas peligrosas traslada al usuario la responsabilidad de verificar y advertir.
-- Contexto: no se confirma la longitud de contexto efectiva del ajuste; para documentos largos conviene trocear las consultas.
-- Trazabilidad limitada: no se detallan las cuantizaciones publicadas ni los parámetros exactos de generación recomendados.
+- Dominio muy restringido: solo responde con fiabilidad sobre herrería y metalurgia histórica; fuera de ese ámbito su calidad degrada hacia la del modelo base de 1.5B parámetros.
+- Sesgos de fuente: el contenido proviene de libros de dominio público de una época concreta, por lo que refleja la visión, las técnicas y los prejuicios de sus autores.
+- Riesgo de alucinación: como todo modelo generativo pequeño, puede inventar detalles técnicos plausibles; las respuestas deben contrastarse con las fuentes originales.
+- Advertencia de seguridad explícita del autor: los libros fuente preceden a la normativa moderna de seguridad en taller. Mencionan fraguas abiertas, templado en caliente, cementación con prusiato de potasa, soldaduras con plomo y maquinaria sin protecciones como práctica habitual. Todo lo que el modelo reproduzca sobre esas prácticas es registro histórico, nunca consejo actual.
+- Idioma: únicamente inglés; no hay soporte documentado para castellano u otros idiomas.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución, sin restricciones específicas adicionales indicadas por el autor.
+- Longitud de contexto no documentada; conviene verificar la configuración del modelo base Qwen2.5-1.5B-Instruct antes de usarlo en conversaciones largas.
+- Modelo de 1.5B parámetros: capacidad de razonamiento limitada para tareas complejas fuera de su dominio.
+- Trazabilidad metodológica: la evaluación se basa en un examen de 50 preguntas diseñado por el propio autor; no sustituye a una evaluación independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-metalwork
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-metalwork
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Ejecución con Ollama: `ollama run ambitionmagician/drbrentallenjensen-metalwork`
-- Modelos relacionados de la línea Deep Archives (citados en la model card): drbrentallenjensen-woodwork, drbrentallenjensen-chocolate, drbrentallenjensen-candy, drbrentallenjensen-old-recipes, drbrentallenjensen-chocolate-granite (búsqueda por nombre en Hugging Face)
-- Papers, blogs o demos adicionales: no disponibles en la información proporcionada.
+- Perfil del autor en Hugging Face: https://huggingface.co/ambitionmagician
+- Modelo hermano (Forgotten Crafts #1, woodwork): https://huggingface.co/ambitionmagician/drbrentallenjensen-woodwork

@@ -5,7 +5,7 @@
   "author": "duckpage",
   "url": "https://huggingface.co/duckpage/qwen38-flash-next-mls4",
   "created_at": "2026-11-16T10:40:11.000Z",
-  "updated_at": "2026-11-17T15:27:54.000Z",
+  "updated_at": "2026-12-19T20:49:48.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "duckpage/qwen38-flash-next-malleus",
+  "renamed_at": "2026-12-25T08:28:45.265Z",
   "benchmarks": [],
   "sources": []
 }

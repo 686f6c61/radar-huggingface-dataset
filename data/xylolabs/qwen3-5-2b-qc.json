@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.5-2B-QC",
   "created_at": "2026-12-20T09:48:35.000Z",
-  "updated_at": "2026-12-22T05:32:55.000Z",
+  "updated_at": "2026-12-25T01:46:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

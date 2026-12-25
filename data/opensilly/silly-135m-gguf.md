@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Silly-135M-GGUF es un modelo de generacion de texto en formato GGUF publicado por OpenSilly, una organizacion que se presenta como dedicada a la "Artificial General Silliness". El modelo no incorpora entrenamiento adicional: es una cuantizacion de HuggingFaceTB/SmolLM2-135M-Instruct (Apache-2.0) en la que solo se han modificado los metadatos del GGUF (`general.name`) y la plantilla de chat por defecto, cuyo system prompt se ha cambiado a "Your name is Silly from OpenSilly.com". Los pesos subyacentes son, por tanto, los de SmolLM2-135M-Instruct, sujetos a las perdidas propias de la cuantizacion.
+Silly-135M-GGUF es una distribucion en formato GGUF del modelo SmolLM2-135M-Instruct de Hugging Face, publicada por el proyecto OpenSilly bajo el identificador `OpenSilly/Silly-135M-GGUF`. No se trata de un modelo entrenado desde cero ni de un fine-tuning: el autor declara explicitamente que no ha realizado entrenamiento adicional y que conserva los parametros aprendidos de SmolLM2-135M-Instruct, modificando unicamente los metadatos del GGUF (`general.name`, plantilla de chat y prompt de sistema por defecto: "Your name is Silly from OpenSilly.com.") y ofreciendo distintas cuantizaciones.
 
-Con 134.515.008 parametros y variantes que van de 77,6 MB (Q4_0) a 144,8 MB (Q8_0), el modelo esta pensado para ejecutarse en navegador mediante wllama/llama.cpp y para un uso exclusivamente de entretenimiento y comedia. Su relevancia es limitada desde el punto de vista tecnico: no aporta innovaciones de arquitectura ni de entrenamiento, y su interes radica en ser un ejemplo de empaquetado ligero de un modelo pequeno para inferencia local en cliente. La model card incluye una tabla de "benchmarks" declarada explicitamente como parodia y no cientifica.
+El modelo se presenta como una IA de comedia con 134.515.008 parametros (aproximadamente 135M), pensada para entretenimiento y para ejecutarse integramente en el navegador mediante llama.cpp y wllama. Su propuesta es inversamente proporcional a su tamano: en lugar de usar un modelo grande en servidor para generar chistes, emplea un modelo minusculo de 135M que intenta sonar enciclopedico y falla de forma comica. Es relevante en el ecosistema open source como ejemplo de distribucion ligera (repo de 0,4 GB, archivos GGUF de entre 77,6 MB y 144,8 MB) lista para entornos sin GPU y para demos web privadas sin login.
+
+Al estar construido sobre SmolLM2-135M-Instruct, hereda las capacidades reales de ese modelo base: generacion de texto corta en ingles, contexto de 2.048 tokens y conocimiento muy limitado. La capa de "silly" es de marca y configuracion, no de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M-Instruct; detalles de capas y dimensiones no disponibles en la informacion proporcionada) |
-| Parametros totales | 134.515.008 |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M-Instruct) |
+| Parametros totales | 134.515.008 (aproximadamente 135M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (105,5 MB), Q2_K (88,2 MB), Q4_0 puro (77,6 MB), Q8_0 (144,8 MB) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card no especifica; el modelo base SmolLM2 usa 2.048 tokens, dato no confirmado en esta ficha) |
+| Tipos de cuantizacion | Q4_K_M (105,5 MB), Q2_K (88,2 MB), Q4_0 `--pure` (77,6 MB), Q8_0 (144,8 MB) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp / wllama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parametros desarrollado por Hugging Face. La model card de Silly-135M indica de forma explicita que no se realizo entrenamiento ni fine-tuning adicional: los parametros aprendidos son los del modelo base, con las modificaciones derivadas de la cuantizacion. Los unicos cambios declarados son de metadatos del GGUF (`general.name` pasa a "Silly-135M (OpenSilly.com)") y la sustitucion del system prompt por defecto en `tokenizer.chat_template` por "Your name is Silly from OpenSilly.com".
+La arquitectura corresponde a la de SmolLM2-135M-Instruct: un transformer decoder-only con atencion por grupos y tokenizador propio de Hugging Face, aqui empaquetado en GGUF para su ejecucion con llama.cpp. El autor indica expresamente que **no ha habido entrenamiento ni fine-tuning adicional**: los pesos son los de SmolLM2-135M-Instruct, sujetos solo al proceso de cuantizacion. Las unicas diferencias respecto al original son los metadatos GGUF (`general.name` actualizado a "Silly-135M (OpenSilly.com)") y la plantilla de chat, cuyo prompt de sistema por defecto se ha parcheado a "Your name is Silly from OpenSilly.com.".
 
-No se documentan en la informacion disponible datos sobre el corpus de entrenamiento original de SmolLM2-135M-Instruct, el numero de tokens, ni si hubo fases de RLHF o DPO. Tampoco se describe ninguna innovacion tecnica propia de este modelo: no hay decodificacion especulativa, atencion lineal ni mecanismos hibricos declarados. El valor diferencial del repositorio es exclusivamente el empaquetado en GGUF con cuatro niveles de cuantizacion y una plantilla de chat orientada a un personaje comico.
+No se documentan datos de entrenamiento propios, fases de RLHF/DPO adicionales ni innovaciones tecnicas especificas mas alla del proceso estandar de cuantizacion de llama.cpp. El autor recomienda unos parametros de muestreo concretos: temperature 0,85, top_p 0,9, top_k 40, repeat_penalty 1,15 y repeat_last_n 128, que favorecen respuestas variadas y algo erraticas, coherentes con el objetivo de comedia.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con respuestas frecuentemente incorrectas o absurdas por diseno.
-- Conversacion multiturno mediante la plantilla de chat heredada de SmolLM2-135M-Instruct (`-cnv` en llama.cpp).
-- Ejecucion en navegador mediante wllama y en local con llama.cpp, gracias al formato GGUF y al tamano reducido.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declara modo de razonamiento (thinking) ni capacidades de vision o audio.
-- Capacidad multilingue limitada al ingles segun los metadatos (`language: en`).
-- Comportamiento de personaje: el system prompt por defecto le asigna la identidad "Silly from OpenSilly.com".
+- Generacion de texto conversacional en ingles, con respuestas cortas y frecuentemente incorrectas por el tamano del modelo base.
+- Carga en el navegador mediante wllama y llama.cpp, sin servidor ni login.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con el pipeline `text-generation` de Hugging Face.
+- Uso como modelo de demostracion de IA de comedia: respuestas absurdas, invencion de hechos y humor involuntario.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue: solo ingles.
 
 ## Casos de uso
 
-- Demo de inferencia en navegador: el modelo cabe en menos de 150 MB y puede cargarse con wllama en una pagina web para mostrar generacion de texto en cliente sin backend, lo que encaja con el caso de uso declarado por el autor en opensilly.com.
-- Chatbot de entretenimiento y comedia: el system prompt y la temperatura recomendada (0,85 con top_p 0,9) estan orientados a producir respuestas divertidas por su incoherencia, adecuadas para demos ludicas y no para asistencia real.
-- Pruebas de integracion de pipelines GGUF: sirve como modelo minimo para validar que un entorno llama.cpp, Ollama o wllama carga correctamente un GGUF con plantilla de chat personalizada antes de desplegar modelos mayores.
-- Educacion sobre cuantizacion: las cuatro variantes (Q2_K, Q4_0, Q4_K_M, Q8_0) permiten comparar en un mismo modelo el efecto del nivel de cuantizacion sobre el tamano en disco y la calidad de las respuestas.
-- Prototipado de interfaces conversacionales: util para desarrollar y depurar la UI de un chat (streaming, historial, plantilla) con un modelo de bajos requisitos antes de conectar un modelo de produccion.
-- Test de carga de memoria en dispositivos muy limitados: con 77,6 MB en Q4_0 puede ejecutarse en moviles, Raspberry Pi o navegadores con poca RAM para medir latencia y consumo en entornos restringidos.
-- Ejemplo de derivacion de modelos: el repositorio documenta el proceso de cambiar metadatos y plantilla sobre un modelo base Apache-2.0, lo que puede servir como referencia para publicar derivaciones similares.
+- Demo interactiva en navegador: el modelo, en cuantizacion Q4_K_M (105,5 MB) o Q4_0 (77,6 MB), se carga con wllama y permite ofrecer un chatbot de comedia 100 % local y privado, sin login y sin coste de servidor.
+- Chatbot de entretenimiento para webs y eventos: respuestas impredecibles y graciosas que no requieren GPU ni infraestructura cloud, ideales para stands, demos o paginas de marca.
+- Generacion de contenido humoristico: produccion de respuestas absurdas, definiciones inventadas y textos parodicos que el autor enmarca como "humor a costa de la IA".
+- Pruebas de robustez y evaluacion de modelos diminutos: util como baseline para medir alucinacion, coherencia y seguimiento de instrucciones en modelos de 135M en ingles.
+- Prototipado de interfaces conversacionales offline: permite a desarrolladores integrar una UI de chat funcional en entornos sin red o con recursos muy limitados antes de escalar a modelos mayores.
+- Educacion y divulgacion: ejemplo didactico de cuantizacion GGUF, plantillas de chat y distribucion de modelos en Hugging Face con licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de "benchmarks" que el propio autor califica como "completely unscientific parody benchmark table". Los valores son satiricos y no deben interpretarse como mediciones reales. Se reproducen a continuacion solo como referencia de lo publicado, con la advertencia de que no son datos fiables:
+La unica tabla de benchmarks presente en la informacion proporcionada es una tabla parodica y no cientifica publicada por el autor. No hay resultados de benchmarks reales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Benchmark (parodia) | Valor declarado para Silly-135M |
-|---|---|
-| SWE-bench Verified | 0,0% |
-| MMLU-Pro | 2,4% |
-| AIME26 | 1,0% |
-| GPQA Diamond | 0,7% |
-| Acknowledging Uncertainty | 0,0% |
-| Inventing Historical Events | 100,0% |
-| Job Replacement Risk | 0,0% |
+| Benchmark (parodia del autor) | Modelos frontier (referencia del autor) | Silly-135M |
+|---|---|---|
+| SWE-bench Verified | ~80% | 0,0% |
+| MMLU-Pro | ~89% | 2,4% |
+| AIME26 | ~94% | 1,0% |
+| GPQA Diamond | ~87% | 0,7% |
+| Reconocer incertidumbre | Alto | 0,0% |
+| Inventar eventos historicos | Bajo | 100,0% |
+| Riesgo de reemplazo laboral | Alto | 0,0% |
+| Coste de uso | 20–200 USD/mes | 0 USD |
 
-No se han publicado resultados de benchmarks reales en la informacion disponible. Para evaluar el modelo subyacente, habria que consultar la documentacion de HuggingFaceTB/SmolLM2-135M-Instruct.
+El propio autor advierte que se trata de una tabla "completamente poco cientifica" y de caracter parodico; no debe tomarse como evaluacion tecnica. Para datos reales del modelo base, habria que consultar la model card de SmolLM2-135M-Instruct, no incluida en esta informacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones; el archivo mas grande (Q8_0) ocupa 144,8 MB y el mas pequeno (Q4_0) 77,6 MB, a los que se suma la memoria del contexto y del runtime de llama.cpp.
-- GPU recomendadas: no se requieren GPU; el modelo esta pensado para CPU y para ejecucion en navegador. Cualquier GPU consumer (por ejemplo, una RTX 4090) lo ejecutaria con holgura, pero no aporta ventaja practica.
-- Cabe en cualquier GPU consumer, en CPU de escritorio, en moviles y en navegadores mediante wllama.
-- Opciones de despliegue: llama.cpp (`llama-cli -m silly-135m-q4_k_m.gguf -cnv`), wllama para navegador, y cualquier runtime compatible con GGUF (Ollama, llama-cpp-python). No se menciona soporte especifico de vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Parametros de muestreo recomendados por el autor: temperature 0,85, top_p 0,9, top_k 40, repeat_penalty 1,15, repeat_last_n 128.
+- VRAM estimada: inferior a 200 MB en todas las cuantizaciones; los archivos van de 77,6 MB (Q4_0 pure) a 144,8 MB (Q8_0).
+- GPU: no requiere GPU dedicada; funciona integramente en CPU, y tambien en navegador mediante wllama (WebAssembly), con aceleracion opcional por WebGPU segun el soporte del entorno.
+- Cabe en cualquier GPU consumer, incluidos portatiles sin GPU dedicada e incluso en moviles modernos, dado el tamano inferior a 150 MB.
+- Opciones de despliegue: llama.cpp (`llama-cli -m silly-135m-q4_k_m.gguf -cnv`), wllama en navegador, y cualquier runtime compatible con GGUF (Ollama, TGI con adaptador GGUF, servidores locales de llama.cpp). El tag `endpoints_compatible` indica compatibilidad con endpoints gestionados de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera inferencia muy rapida incluso en CPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Silly-135M-GGUF | 134,5 M | No disponible | Apache-2.0 | GGUF (Q2_K a Q8_0) | Cuantizacion de SmolLM2-135M-Instruct sin reentrenamiento; uso de entretenimiento |
-| SmolLM2-135M-Instruct | 135 M | No disponible en la informacion proporcionada | Apache-2.0 | Safetensors, GGUF (comunidad) | Modelo base original de Hugging Face; mismo rendimiento real que Silly |
-| SmolLM2-360M-Instruct | 360 M | No disponible en la informacion proporcionada | Apache-2.0 | Safetensors, GGUF | Misma familia, mayor capacidad; alternativa si se necesita algo mas de calidad |
-| Qwen2.5-0.5B-Instruct | 0,5 B | No disponible en la informacion proporcionada | Apache-2.0 | Safetensors, GGUF | Alternativa multilingue de mayor tamano para comparar en el mismo rango de despliegue local |
-
-La comparativa relevante es con el propio modelo base: Silly-135M no mejora las capacidades de SmolLM2-135M-Instruct, solo cambia identidad y empaquetado. Frente a SmolLM2-360M-Instruct o Qwen2.5-0.5B-Instruct, Silly es mas pequeno pero tambien menos capaz; su ventaja es el tamano minimo para demos en navegador.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Silly-135M-GGUF | 134.515.008 (135M) | No disponible en esta ficha | Ingles | Apache-2.0 | GGUF | Cuantizaciones de 77,6 a 144,8 MB; sin entrenamiento adicional propio |
+| SmolLM2-135M-Instruct | 135M | No disponible en esta informacion (2.048 tokens segun el modelo base, no confirmado aqui) | Ingles | Apache-2.0 | Safetensors, GGUF | Modelo base original de Hugging Face; mismo rendimiento real que Silly-135M |
+| SmolLM2-360M-Instruct | 360M | No disponible en esta informacion | Ingles | Apache-2.0 | Safetensors, GGUF | Alternativa del mismo autor con mayor capacidad y mayor tamano |
+| Qwen2.5-0.5B-Instruct | 500M | No disponible en esta informacion | Multilingue | Apache-2.0 | Safetensors, GGUF | Alternativa mas capaz y multilingue, pero mas pesada y sin enfoque de comedia |
 
 ## Limitaciones y advertencias
 
-- El modelo esta declarado como "entertainment only": el autor prohibe explicitamente su uso para consejo medico, legal, financiero o de seguridad.
-- Riesgo de alucinacion muy alto: la propia model card reconoce que inventa hechos, se equivoca y no reconoce incertidumbre; los ejemplos publicados incluyen errores historicos y geograficos graves.
-- Capacidad de razonamiento, codigo y matematicas practicamente nula segun los datos (aunque parodicos) de la model card.
-- Idiomas: solo ingles declarado en los metadatos.
-- Longitud de contexto: no disponible en la informacion proporcionada; al derivar de un modelo de 135 M, no debe asumirse un contexto largo.
-- La cuantizacion Q2_K y Q4_0 introduce perdidas adicionales de calidad respecto al modelo base en safetensors.
-- Licencia Apache-2.0: permite uso comercial, pero la idoneidad tecnica del modelo para produccion es muy limitada.
-- No hay evidencia de evaluaciones de seguridad, sesgos o red-teaming en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento.
+- Modelo de 135M parametros: conocimiento muy limitado, alucinacion frecuente y errores factuales sistematicos, documentados por el propio autor ("inventa hechos, malinterpreta preguntas").
+- Uso previsto exclusivamente como entretenimiento; el autor prohibe explicitamente su uso para consejo medico, legal, financiero, de seguridad o del mundo real.
+- Solo ingles; no hay soporte multilingue.
+- No se documenta tool calling, agentes, vision, audio ni razonamiento extendido.
+- La ventana de contexto exacta no esta disponible en la informacion proporcionada, lo que limita el diseno de aplicaciones con contexto largo.
+- Licencia Apache-2.0: permite uso comercial, pero al derivar de SmolLM2-135M-Instruct hay que mantener la atribucion a Hugging Face y conservar los avisos de licencia.
+- La capa "silly" no implica ningun cambio en los pesos; cualquier evaluacion de calidad debe hacerse sobre el modelo base SmolLM2-135M-Instruct.
+- Los benchmarks publicados son parodicos y no deben citarse como metricas reales.
+- El autor incluye una advertencia humoristica ("Silly AI puede ocasionalmente ser correcta; por favor, informe de tales incidentes") que refleja la baja fiabilidad factual del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenSilly/Silly-135M-GGUF
+- Modelo en Hugging Face: https://huggingface.co/OpenSilly/Silly-135M-GGUF
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
 - Demo en navegador: https://opensilly.com
-- X / Twitter: https://x.com/opensillycom
+- X / Twitter del proyecto: https://x.com/opensillycom

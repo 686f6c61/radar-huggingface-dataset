@@ -1,96 +1,96 @@
 # litert-community/Z-Image-Turbo-LiteRT
 
 ## Resumen
-Z-Image-Turbo-LiteRT es la conversión a LiteRT (el runtime on-device de Google, antes TensorFlow Lite) del modelo de generación de imágenes Z-Image-Turbo de Alibaba Tongyi-MAI. El modelo original es un Diffusion Transformer de una sola corriente (S3-DiT) de 6.000 millones de parámetros, publicado bajo licencia Apache-2.0, y esta versión lo empaqueta en grafos TFLite con cuantización INT8 capaces de ejecutar la generación completa de una imagen en la GPU de un teléfono móvil de gama media-alta.
 
-La relevancia de esta conversión es que demuestra, por primera vez según el autor, que un generador de difusión de 6B puede producir una imagen real en un dispositivo de 8 GB de RAM mediante residencia secuencial por trozos (*chunked sequential residency*). El DiT monolítico de 6 GB supera el límite de carga de ficheros de LiteRT y el presupuesto de memoria de la GPU de un móvil, por lo que se divide en grafos INT8 que se cargan de uno en uno, con una huella pico inferior a 1 GB.
+Z-Image-Turbo-LiteRT es la conversión al runtime LiteRT (el nuevo nombre de TensorFlow Lite) del modelo de generación de imágenes por texto Z-Image-Turbo de Alibaba Tongyi-MAI. Se trata de un Diffusion Transformer de flujo único (S3-DiT) de 6.000 millones de parámetros, redistribuido en grafos TFLite con cuantización INTEGER-int8 de menos de 1 GB cada uno para poder ejecutarse íntegramente en la GPU de un móvil de gama media.
 
-El resultado en el dispositivo iguala la referencia fp32 con un PSNR de 40,4 dB y una correlación de 0,9994, lo que se considera visualmente indistinguible. El repositorio ocupa 9,8 GB e incluye el codificador de texto Qwen3-4B, los módulos de refinado de contexto e imagen, las 30 capas del DiT repartidas en seis ficheros y el decodificador VAE.
+El modelo resuelve un problema concreto: hasta ahora la generación de imágenes con modelos de difusión de 6B exigía GPUs de centro de datos o tarjetas de consumo de gama alta. Esta versión demuestra que un teléfono con 8 GB de RAM (Pixel 8a, GPU Mali) puede generar una imagen de 256 px en 8 pasos de forma local, mediante residencia secuencial troceada de los grafos. La salida int8 alcanza un PSNR de 40,4 dB y una correlación de 0,9994 frente a la referencia en FP32, lo que la hace visualmente indistinguible.
 
-## Especificaciones técnicas
+Es relevante para desarrolladores de Android interesados en IA en dispositivo, porque muestra el patrón de integración completo: encoder de texto Qwen3-4B, refinadores de contexto, 30 capas S3-DiT repartidas en seis grafos, proyección final y decodificador VAE, todo con la API `CompiledModel` de LiteRT. Publicado bajo Apache-2.0 y con 4.291 descargas en Hugging Face.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Single-Stream Diffusion Transformer (S3-DiT) con codificador de texto Qwen3-4B y VAE |
-| Parámetros totales | 6B (modelo base Z-Image-Turbo) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (prompt de hasta 64 tokens en el ejemplo a 256 px) |
-| Tipos de cuantización | INT8 (INTEGER-compute) en los grafos TFLite; INT4 descartado por el autor (PSNR 18, «garbage») |
+| Arquitectura | Single-Stream Diffusion Transformer (S3-DiT) con encoder de texto Qwen3-4B y VAE |
+| Parametros totales | 6B (modelo base); el repositorio ocupa 9,8 GB en total |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el encoder de texto usa 64 tokens de prompt y 32 tokens de caption en la configuración de 256 px) |
+| Tipos de cuantizacion | INTEGER-int8 (compute int8); int4 descartado por calidad (PSNR 18) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | TFLite (`CompiledModel` de LiteRT), grafos INT8 con tensores float32 little-endian row-major |
-| Tamaño del repositorio | 9,8 GB |
-| Resolución de ejemplo | 256 px, 8 pasos de muestreo |
-| Pipeline | text-to-image |
+| Formato de pesos | TFLite / LiteRT `CompiledModel` (grafos `.tflite` independientes) |
 
 ## Arquitectura y entrenamiento
-El modelo subyacente es un Diffusion Transformer de una sola corriente (S3-DiT) de 6B parámetros desarrollado por Alibaba Tongyi-MAI. La canalización completa consta de un codificador de texto Qwen3-4B que emite el estado oculto penúltimo (`hidden_states[-2]`) como `cap_feats`, módulos de *embedding* y refinado separados para imagen y contexto, 30 capas S3-DiT, una proyección final con adaLN y un decodificador VAE que transforma un latente `[1,16,32,32]` en una imagen `[1,3,256,256]`.
 
-La conversión se realizó con `litert_torch` (antes `ai-edge-torch`) y divide el DiT en seis grafos `zc_main0..5.tflite` de 866 MB cada uno (cinco capas por grafo), más `zc_final.tflite`, `z_embx.tflite`, `z_refx.tflite`, `z_embc.tflite`, `z_refc.tflite`, `qwen_enc.tflite` (~3,5 GB) y `zvae.tflite` (50 MB). Los tokens refinados de imagen y contexto se unifican en un estado oculto `[1,288,3840]` que se pasa entre trozos; la composición es bit-exacta respecto al DiT monolítico (correlación 1,000000 en escritorio, 0,966 en INT8 on-device frente a FP32-GPU). La máscara de pad, la concatenación x/c, el *classifier-free guidance* y el (un)patchify se ejecutan en el host.
+El modelo base es Z-Image-Turbo de Tongyi-MAI, un Diffusion Transformer de flujo único (S3-DiT) de 6B parámetros. La conversión a LiteRT trocea el DiT monolítico de 6 GB (que excede el límite de carga de LiteRT y el presupuesto de memoria de un móvil) en grafos int8 de menos de 1 GB que se cargan de uno en uno: `qwen_enc.tflite` (~3,5 GB, encoder de texto Qwen3-4B que emite el estado oculto penúltimo `hidden_states[-2]`), `z_embx.tflite` y `z_refx.tflite` (embebido de parches de imagen y refinador de ruido), `z_embc.tflite` y `z_refc.tflite` (embebido de caption y refinador de contexto), `zc_main0..5.tflite` (seis grafos de 866 MB con cinco capas S3-DiT cada uno, 30 capas en total), `zc_final.tflite` (adaLN final y proyección) y `zvae.tflite` (decodificador VAE, 50 MB).
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo RLHF o DPO en el modelo original.
+Los tokens refinados de imagen y contexto se unen en un único estado oculto `[1,288,3840]` que se pasa entre bloques; la composición es bit-exacta respecto al DiT monolítico (correlación 1,000000 en escritorio, 0,966 en int8/GPU-FP32 en dispositivo). La máscara de pad, la concatenación x/c, el classifier-free guidance y el (un)patchify se ejecutan en el host. Se recomienda precisión FP32 en la GPU delegada porque la ruta adaLN/atención desborda fp16 a NaN. La model card no detalla el dataset de entrenamiento ni si hubo RLHF/DPO.
 
 ## Capacidades
-- Generación de imágenes texto-a-imagen completamente on-device, sin conexión a red.
-- Ejecución en GPU móvil mediante el delegado GPU de LiteRT; todos los grafos salvo el codificador de texto compilan en la GPU.
-- Muestreo con *classifier-free guidance* (CFG) y actualización Euler del latente paso a paso.
-- Codificación de prompts con tokenizador Qwen2 BPE y `embed_tokens` en el host.
-- Resolución de ejemplo de 256 px con 8 pasos de inferencia.
-- No se documentan capacidades de tool calling, agentes, visión o audio; el modelo es exclusivamente generativo de imagen.
+
+- Generación de imágenes a partir de texto (text-to-image) completamente en dispositivo.
+- Pipeline de difusión con classifier-free guidance (CFG) y actualización Euler del latente.
+- Ejecución de 30 capas S3-DiT por residencia secuencial troceada en la GPU del móvil.
+- Encoder de texto Qwen3-4B integrado (tokenización BPE de Qwen2 en el host).
+- Compilación en delegado GPU en todos los grafos excepto `qwen_enc.tflite` (no compila ni en GPU ni en NPU en un Galaxy S26).
+- No disponible: soporte de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio o modo thinking.
 
 ## Casos de uso
-- Generación de imágenes sin conexión en aplicaciones móviles: el modelo produce una imagen completa en la GPU de un Pixel 8a (Mali, 8 GB) sin enviar el prompt a un servidor, lo que resulta adecuado para apps de privacidad estricta.
-- Prototipado de funciones creativas en Android: integración mediante `CompiledModel` y el paquete `com.google.ai.edge.litert:litert` para añadir generación de imágenes a apps existentes con las muestras de `google-ai-edge/litert-samples`.
-- Demostración de viabilidad de difusión de gran tamaño en hardware de consumo: sirve como referencia técnica para equipos que evalúan si un DiT de 6B cabe en un móvil de 8 GB mediante residencia secuencial por trozos.
-- Investigación en cuantización on-device: el repositorio documenta la diferencia de calidad entre INT8 (PSNR 40,4 dB) e INT4 (PSNR 18), útil para estudiar límites de precisión en aceleradores móviles.
-- Generación de miniaturas o imágenes de baja resolución en el dispositivo: a 256 px y 8 pasos, el coste es reducido y encaja en flujos de previsualización antes de un refinado en servidor.
-- Evaluación de delegados GPU/NPU: el fallo documentado de `qwen_enc.tflite` al compilar en GPU y NPU de un Galaxy S26 permite caracterizar la cobertura de operadores de LiteRT en hardware Snapdragon.
+
+- Generación de avatares o ilustraciones en apps Android: el usuario escribe un prompt y la imagen se genera íntegramente en la GPU del Pixel 8a en 8 pasos a 256 px, sin enviar datos a la nube.
+- Edición rápida de contenido para redes sociales: con 256 px y 8 pasos, el modelo produce borradores locales que el usuario puede previsualizar antes de un upscale en servidor.
+- Privacidad en apps de salud o educación: al no salir el prompt ni la imagen del dispositivo, se cumplen requisitos de RGPD para contenido sensible.
+- Prototipado offline: aplicaciones de campo o sin conectividad que necesitan generar ilustraciones de apoyo a partir de descripciones textuales.
+- Investigación en modelos de difusión en dispositivo: como referencia reproducible de cuantización int8 con PSNR 40,4 dB frente a FP32.
+- Integración en pipelines de automatización móvil: generación de miniaturas o placeholders a partir de metadatos textuales dentro de una app de gestión de contenidos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
 
-Los únicos datos de calidad proporcionados por el autor son métricas de fidelidad de la conversión:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| PSNR int8 vs FP32 | 40,4 dB | Pixel 8a, 256 px, 8 pasos |
+| Correlación int8 vs FP32 | 0,9994 | Idem |
+| Correlación composición DiT | 1,000000 (escritorio) / 0,966 (int8/FP32-GPU) | Frente a DiT monolítico |
+| PSNR int4 | 18 dB | Descartado por calidad |
+| Error de conversión `litert_torch` | 4e-7 | Galaxy S26, LiteRT 2.2.0, Android 16, 2026-09-05 |
 
-| Métrica | Valor |
-|---|---|
-| PSNR on-device INT8 vs referencia fp32 | 40,4 dB |
-| Correlación on-device INT8 vs referencia fp32 | 0,9994 |
-| Correlación composición de trozos (escritorio) | 1,000000 |
-| Correlación composición de trozos (on-device INT8/FP32-GPU) | 0,966 |
-| PSNR con cuantización INT4 | 18 (descartado) |
+No se han publicado resultados de benchmarks de MMLU, HumanEval ni GSM8K porque no aplican a un modelo text-to-image. No se publican datos de latencia o throughput por paso.
 
 ## Requisitos de hardware
-- Huella pico de memoria: inferior a 1 GB gracias a la carga secuencial de un único grafo a la vez (el mayor es `zc_main*.tflite`, de 866 MB).
-- Dispositivo verificado: Pixel 8a con GPU Mali y 8 GB de RAM; también probado en Galaxy S26 (Android 16, LiteRT 2.2.0).
-- Almacenamiento: el repositorio completo ocupa 9,8 GB; el codificador de texto por sí solo pesa ~3,5 GB.
-- Cómputo en FP32 obligatorio en el delegado GPU: la ruta adaLN/atención desborda fp16 a NaN.
-- Es necesario compartir un único `Environment` entre todos los grafos; un `Environment` nulo filtra el contexto OpenCL y aborta tras unas 20 compilaciones FP32.
-- `qwen_enc.tflite` no compiló en GPU ni en NPU en Galaxy S26 según el autor.
-- Despliegue: LiteRT `CompiledModel` (Kotlin y Python vía `ai_edge_litert.compiled_model`); no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este formato.
+
+- VRAM/RAM: ejecución demostrada en un Pixel 8a con 8 GB de RAM (GPU Mali); cada grafo pesa menos de 1 GB y se carga secuencialmente.
+- Encoder de texto: `qwen_enc.tflite` pesa ~3,5 GB y no compila ni en GPU ni en NPU en un Galaxy S26, por lo que requiere planificación de memoria adicional.
+- GPU recomendadas: GPU Mali de Pixel 8a con Precision.FP32; Snapdragon con NPU no soporta el encoder de texto.
+- FP32 obligatorio: la ruta adaLN/atención desborda fp16 a NaN.
+- Opciones de despliegue: LiteRT `CompiledModel` (Android, dependencia `com.google.ai.edge.litert:litert`), API Python `ai_edge_litert`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato / despliegue | Cuantización | Licencia | On-device |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Image-Turbo-LiteRT | 6B | TFLite (LiteRT) | INT8 | Apache-2.0 | Sí (GPU móvil, 8 GB) |
-| Z-Image-Turbo (original) | 6B | PyTorch / safetensors | fp32, fp16 | Apache-2.0 | No documentado |
-| Alternativas de difusión on-device de menor tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Z-Image-Turbo-LiteRT | 6B | no disponible | PSNR 40,4 dB int8 vs FP32; 256 px en 8 pasos en Pixel 8a | Apache-2.0 | Hugging Face, LiteRT |
+| Z-Image-Turbo (original, Tongyi-MAI) | 6B | no disponible | Referencia FP32 | Apache-2.0 | Hugging Face |
+| Otros modelos de difusión on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de generación con otros modelos de la misma categoría.
+No hay más comparativas publicadas en la información disponible.
 
 ## Limitaciones y advertencias
-- El codificador de texto `qwen_enc.tflite` no compiló en GPU ni en NPU en Galaxy S26; su ejecución en esos aceleradores no está garantizada.
-- La ruta adaLN/atención desborda a NaN en fp16: es obligatorio forzar FP32 en el delegado GPU, lo que reduce el rendimiento potencial.
-- La cuantización INT4 produce resultados inservibles (PSNR 18); solo INT8 es viable.
-- Dos detalles del bucle en host corrompen silenciosamente la imagen si se omiten: la máscara de pad y el hecho de que los prompts cond y uncond difieren en longitud, lo que genera un patrón de malla visible por parche.
-- El ejemplo documentado es a 256 px y 8 pasos; no se especifican resultados a resoluciones mayores.
-- No hay información sobre sesgos, riesgo de alucinación visual ni cobertura idiomática del codificador de texto.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Tongyi-MAI/Z-Image-Turbo, que también es Apache-2.0.
-- El tamaño del repositorio (9,8 GB) y del codificador de texto (3,5 GB) pueden ser prohibitivos para aplicaciones móviles con presupuesto de almacenamiento ajustado.
+
+- Calidad en int4 insuficiente (PSNR 18); solo int8 es utilizable.
+- El encoder de texto (`qwen_enc.tflite`) no compila en GPU ni en NPU en un Galaxy S26: no hay aceleración NPU de extremo a extremo.
+- Es necesario ejecutar en FP32 en la GPU; fp16 produce NaN por desbordamiento en adaLN/atención.
+- Dos detalles del bucle en host corrompen la imagen si se omiten: cond y uncond tienen prompts de distinta longitud y requieren máscaras propias.
+- Un entorno nulo (`null Environment`) filtra el contexto OpenCL y aborta tras ~20 compilaciones FP32; debe compartirse un único `Environment`.
+- Riesgo de alucinación en la imagen generada: no aplica evaluación de fidelidad a la instrucción en la model card.
+- Idiomas soportados no documentados; el encoder Qwen3-4B podría degradar en prompts no ingleses.
+- Restricción de licencia: Apache-2.0 permite uso comercial con atribución.
+- Tamaño de salida limitado a 256 px en la demostración; no hay datos de mayor resolución.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Z-Image-Turbo-LiteRT
+
+- Hugging Face: https://huggingface.co/litert-community/Z-Image-Turbo-LiteRT
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Muestras de LiteRT: https://github.com/google-ai-edge/litert-samples
-- Medición de precisión de LiteRT en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Samples LiteRT: https://github.com/google-ai-edge/litert-samples
+- Benchmark de conversión: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

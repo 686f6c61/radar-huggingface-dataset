@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all es un artefacto cuantizado del modelo Qwen4-35B-A3B (mezcla de expertos de 35B parametros totales y unos 3B activos por token) distribuido por WaveCut para el motor de inferencia NInfer-all, un fork de NInfer mantenido por iamwavecut. El modelo original lo desarrolla Huawei Computing Systems Lab a partir de Qwen4-35B-A3B, y esta variante aplica la tecnica MACaQ (mixed-precision quantization) descrita en el paper arXiv:2611.10649 para comprimir los pesos del decoder a 3.00 bits por peso o menos, manteniendo el formato GGUF con bloques por capa y proyeccion.
+Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all es un artefacto de inferencia de tipo GGUF, empaquetado por WaveCut para NInfer-all, un fork del motor NInfer, a partir de la cuantización MACaQ-R de 3 bits de Huawei Computing Systems Lab sobre el modelo Qwen4-35B-A3B. El modelo subyacente es un mixture of experts multimodal (image-text-to-text) de 35.000 millones de parámetros, del cual se activan unos 3.000 millones por token. Este artefacto resuelve el problema de ejecutar un MoE multimodal de gran tamaño en hardware de consumo: en concreto, está orientado y etiquetado para GPU RTX 4090 y ocupa unos 14,6 GB en el repositorio.
 
-La relevancia de este artefacto es que consigue un archivo de unos 14 GiB (frente a los 20.15 GiB de una cuantizacion UD-IQ4_XS) con la perplejidad mas baja de las tres variantes publicadas por el mismo autor (6.211 frente a 6.275 y 6.860), lo que permite ejecutar un modelo MoE de 35B con vision y bloques MTP en una RTX 4090. Sin embargo, es un artefacto altamente especifico: solo funciona con NInfer-all (las builds estandar de NInfer lo rechazan) y no incluye drafter DFlash2, por lo que su decodificacion especulativa se limita al primer bloque MTP de Qwen.
+La relevancia del artefacto es doble. Por un lado, integra la metodología MACaQ (arXiv:2611.10649) de Huawei-CSL, que asigna tipos ggml propios a los expertos de cada capa (3,00 bits por peso o menos en promedio en el decoder) y refina pesos seleccionados dentro de esos formatos. Por otro, incluye el bloque MTP (multi-token prediction) de Qwen y una cabeza de propuesta de 131.072 filas para decodificación especulativa. El resultado es una cuantización mixta que, según los datos de la ficha, consigue la perplejidad más baja (6,211) de las tres variantes NInfer-all de 3 bits comparadas, aunque no la mayor velocidad.
 
-## Especificaciones tecnicas
+Es un artefacto restringido al ecosistema NInfer-all: las builds estándar de NInfer no pueden cargarlo.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) hibrida: 40 capas (30 Gated DeltaNet + 10 sparse attention QSA), 256 expertos enrutados por capa, 8 activos + 1 compartido, con torre de vision, embedding n-gram (PLE) y bloque MTP |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MACaQ-R 3bit: expertos enrutados IQ2_XS/IQ2_S (gate y up) e IQ2_S/IQ3_XXS/IQ3_S (down); expertos compartidos Q8_0; proyecciones QSA Q6_K con indexador BF16; capas Gated DeltaNet Q5_K/Q6_K/Q8_0; cabeza de salida Q6_K; tabla de tokens IQ4_NL; proyecciones PLE BF16; routers BF16; proyecciones hyper-connection Q8_0; torre de vision BF16 (0.9 GB). Media de 3.00 bits por peso o menos en el decoder |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (contenedor NInfer v3, libreria `ninfer`) |
+| Arquitectura | MoE híbrido: 40 capas (30 Gated DeltaNet + 10 sparse attention QSA), Vision tower y bloque MTP |
+| Parámetros totales | 35B |
+| Parámetros activos | ~3B por token (8 expertos enrutados de 256 más 1 experto compartido) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Mixta MACaQ-R 3bit (≤3,00 bits/peso de media en decoder): routed experts en IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S; shared experts y proyecciones a/b en Q8_0; proyecciones QSA en Q6_K con indexador BF16; GDN en Q5_K/Q6_K; cabeza de salida Q6_K e IQ4_NL; routers/PLE en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF empaquetado para NInfer (NInfer-all v3 artifact); tamaño de repo 14,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos de 40 capas: 30 capas Gated DeltaNet (una arquitectura de atencion lineal con estado recurrente) y 10 capas de sparse attention denominadas QSA. Cada capa contiene 256 expertos enrutados, de los que se activan 8 por token mas un experto compartido, lo que da unos 3B parametros activos sobre 35B totales. Ademas incorpora un embedding de n-gramas con proyecciones PLE, una torre de vision para entrada imagen-texto y un bloque MTP (multi-token prediction) para decodificacion especulativa.
+La arquitectura de Qwen4-35B-A3B es un mixture of experts con 40 capas: 30 capas de Gated DeltaNet (una alternativa lineal/SSM con puertas, de tipo recurrence lineal) y 10 capas de sparse attention QSA. Cada capa contiene 256 expertos enrutados, de los que se activan 8 por token, más un experto compartido presente en todas las capas, lo que da aproximadamente 3B parámetros activos sobre 35B totales. El modelo incorpora además un n-gram hashed embedding (PLE), una torre de visión para entrada imagen-texto (pipeline `image-text-to-text`) y un bloque MTP (multi-token prediction) de Qwen.
 
-Sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no hay informacion en la documentacion disponible. La innovacion de esta variante es la cuantizacion MACaQ de Huawei-CSL: asigna a cada capa y proyeccion de expertos su propio tipo ggml (por ejemplo, gate y up en IQ2_XS en 24 capas e IQ2_S en 16; down en IQ2_S en 6 capas, IQ3_XXS en 18 e IQ3_S en 16) y refina pesos seleccionados dentro de esos formatos, logrando una media de 3.00 bits por peso o menos. El artefacto conserva los bloques GGUF y el motor NInfer-all los multiplica in situ. Incluye una cabeza de propuesta de 131.072 filas de la cabeza de salida (los tokens mas frecuentes del corpus de ranking del repositorio NInfer-all) para generar borradores que luego verifica la cabeza completa.
+Sobre esa base, Huawei-CSL aplica la cuantización MACaQ-R de 3 bits: asigna a los expertos de cada capa y proyección un tipo ggml específico (gate y up en IQ2_XS en 24 capas e IQ2_S en 16; down en IQ2_S en 6, IQ3_XXS en 18 e IQ3_S en 16), mantiene los expertos compartidos en Q8_0 y el resto de proyecciones en Q5_K, Q6_K, Q8_0 o BF16 según su sensibilidad. La innovación del artefacto de WaveCut es que la engine NInfer-all multiplica los bloques GGUF en su sitio, sin requerir despaquetado; además añade una cabeza de propuesta de 131.072 filas (las filas más frecuentes de la cabeza Q6_K según el corpus de ranking del repositorio) para borradores de decodificación especulativa validados por la cabeza completa.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre el uso de RLHF/DPO en el modelo Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de 35B con ~3B parametros activos.
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`) mediante torre de vision en BF16.
-- Decodificacion especulativa con el primer bloque MTP de Qwen (sin drafter DFlash2).
-- Soporte de arquitectura hibrida con capas de atencion lineal (Gated DeltaNet) para eficiencia en secuencias largas.
-- Capacidades de codigo, matematicas y tool calling: no confirmadas en la informacion disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas del repo esta vacio).
-- Modo de razonamiento o thinking: no disponible.
+- Generación de texto y razonamiento multi-turno en un modelo híbrido de 35B con ~3B activos.
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`) mediante la torre de visión integrada.
+- Decodificación especulativa mediante bloque MTP y cabeza de propuesta de 131.072 filas; los datos de la ficha indican 253 tok/s sin borradores y 352 tok/s con dos borradores MTP en la variante NInfer-all.
+- Cuantización de precisión mixta por capa y por proyección de expertos (MACaQ-R, ≤3 bits/peso de media en el decoder).
+- Ejecución orientada a GPU de consumo (tag `rtx-4090`).
+- Soporte de tool calling, function calling, capacidades de agente, thinking mode, audio o capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 35B en una RTX 4090: el archivo de ~14 GiB y los 3B parametros activos permiten ejecutar el modelo en una GPU consumer de 24 GB con NInfer-all, algo inviable con cuantizaciones de 4 bits o superiores del mismo modelo.
-- Asistentes multimodales de escritorio: la torre de vision integrada permite describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados en un entorno local sin dependencia de la nube.
-- Prototipado de agentes con decodificacion especulativa: el bloque MTP incluido acelera la generacion (352 tok/s con dos borradores MTP frente a 253 sin borradores, segun el autor), util en bucles de agente con muchas llamadas cortas.
-- Evaluacion de tecnicas de cuantizacion: investigadores que comparen MACaQ frente a GSQ-RCO y QUASAR pueden usar este artefacto como referencia de menor perplejidad (6.211) dentro del mismo motor.
-- Procesamiento de documentos con contexto largo: las 30 capas Gated DeltaNet reducen el coste de atencion en secuencias extensas, adecuado para resumen y extraccion sobre textos largos (longitud de contexto exacta no disponible).
-- Despliegue en contenedor con GPU: la imagen `ghcr.io/iamwavecut/ninfer-all` permite levantar el modelo en un servidor con GPU unica para tareas de generacion por lotes o servicios internos.
-- Experimentacion con modelos Qwen4 sin salida a Internet: la licencia Apache 2.0 y el formato GGUF facilitan el uso en entornos aislados, siempre que se instale NInfer-all.
+- Despliegue local multimodal en RTX 4090: el artefacto ocupa ~14,6 GB y está etiquetado para RTX 4090, lo que permite ejecutar un MoE de 35B (3B activos) con entrada de imagen en una GPU de 24 GB.
+- Asistente de visión por computadora en local: análisis de capturas, documentos escaneados o imágenes de interfaz con generación de texto asociada, aprovechando el pipeline image-text-to-text y la activación dispersa de 3B parámetros.
+- Decodificación acelerada en servidores de bajo coste: la combinación de MTP y cabeza de propuesta reduce el coste por token (352 tok/s con dos borradores frente a 253 sin ellos), útil para despliegues con SLA de baja latencia.
+- Prototipado de agentes multimodales: la arquitectura MoE con 3B activos reduce el coste computacional por token frente a un dense de 35B, adecuado para ciclos iterativos de razonamiento de varios pasos.
+- Investigación en cuantización: este artefacto permite contrastar MACaQ-R frente a QUASAR y GSQ-RCO (las otras dos variantes NInfer-all del mismo modelo) con perplejidades de 6,211, 6,860 y 6,275 respectivamente.
+- Benchmarking de motores de inferencia: comparar NInfer-all frente a otros motores GGUF (llama.cpp u otros) en la misma carga cuantizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica datos de perplejidad y velocidad de decodificacion comparando las tres variantes de 3 bits para NInfer-all:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento provistos son de la ficha del autor:
 
-| Variante | Tamano | Perplejidad | Velocidad sin borradores | Velocidad con 2 borradores MTP |
+| Variante NInfer-all | Tamaño | Perplejidad | Tok/s sin borradores | Tok/s con 2 borradores MTP |
 |---|---|---|---|---|
-| MACaQ-R 3bit (este artefacto) | ~14 GiB | 6.211 | 253 tok/s | 352 tok/s |
-| GSQ-RCO IQ2_S | 13.94 GiB | 6.275 | 285 tok/s | 418 tok/s |
-| QUASAR IQ2_S | 13.93 GiB | 6.860 | 285 tok/s | 383 tok/s |
-| UD-IQ4_XS (referencia de tamano) | 20.15 GiB | No disponible | No disponible | No disponible |
-
-El autor advierte que la menor perplejidad no demuestra que este artefacto sea el mas cercano al modelo original. Las velocidades se midieron en el entorno de pruebas del autor (GPU no especificada en la informacion disponible).
+| Qwen4-35B-A3B MACaQ-R 3bit (este artefacto) | ~14 GiB | 6,211 | 253 | 352 |
+| GSQ-RCO IQ2_S | 13,94 GiB | 6,275 | 285 | 418 |
+| QUASAR IQ2_S | 13,93 GiB | 6,860 | 253 | 383 |
+| UD-IQ4_XS (referencia de tamaño) | 20,15 GiB | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 14-15 GB para los pesos (repo de 14.6 GB) mas overhead de contexto y cache KV; el autor lo etiqueta para RTX 4090.
-- GPU recomendadas: RTX 4090 (24 GB) segun las etiquetas del repositorio; cabe tambien en RTX 3090 (24 GB) y A6000 (48 GB) por capacidad, aunque solo la 4090 esta validada explicitamente.
-- GPU consumer: si, en tarjetas de 24 GB; no cabe en GPUs de 16 GB o menos con el contexto completo.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer), build 2026-12-15.1 o posterior; imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estandar de NInfer rechazan el archivo porque la familia de modelo y los formatos `gguf_*` solo existen en el fork. No es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: 253 tok/s sin borradores y 352 tok/s con dos borradores MTP, segun mediciones del autor; la GPU y el contexto usados no se detallan.
+- VRAM estimada: el repositorio ocupa 14,6 GB, y el artefacto se describe como el más pequeño de los tres NInfer-all con ~14 GiB; el uso total de VRAM dependerá del contexto y del runtime, no disponible con cifra exacta en la ficha.
+- GPU recomendadas: RTX 4090 (tag explícito `rtx-4090`). La imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` se indica para CUDA 13.4 y `cuda12.9` para Pascal y Volta, lo que sugiere soporte desde esas arquitecturas.
+- Cabe en consumer GPU: sí, en la RTX 4090 de 24 GB (y previsiblemente en GPUs con ≥16 GB, dato no confirmado en la ficha).
+- Opciones de despliegue: únicamente NInfer-all (fork de NInfer, rama `master`), vía releases de GitHub o imagen Docker; las builds estándar de NInfer rechazan este archivo. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 253 tok/s sin borradores y 352 tok/s con dos borradores MTP en la configuración probada por el autor (no se especifica la GPU concreta del test).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all (este) | 35B totales / ~3B activos | No disponible | Perplejidad 6.211; 253-352 tok/s en NInfer-all | Apache 2.0 | Solo NInfer-all |
-| Qwen4-35B-A3B-GSQ-RCO-IQ2_S-NInfer-all | 35B / ~3B | No disponible | Perplejidad 6.275; 285-418 tok/s; 13.94 GiB | Apache 2.0 | Solo NInfer-all |
-| Qwen4-35B-A3B-QUASAR-IQ2_S-NInfer-all | 35B / ~3B | No disponible | Perplejidad 6.860; 285-383 tok/s; 13.93 GiB | Apache 2.0 | Solo NInfer-all |
-| Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all | 35B / ~3B | No disponible | No disponible; 20.15 GiB | Apache 2.0 | Solo NInfer-all |
-| huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF (modelo base de esta cuantizacion) | 35B / ~3B | No disponible | No disponible | Apache 2.0 | GGUF generico |
+| Qwen4-35B-A3B MACaQ-R 3bit (este) | 35B / ~3B activos | no disponible | Apache-2.0 | GGUF / NInfer | Perplejidad 6,211; 352 tok/s con 2 borradores |
+| Qwen4-35B-A3B GSQ-RCO IQ2_S | 35B / ~3B activos | no disponible | Apache-2.0 | GGUF / NInfer-all | Perplejidad 6,275; 418 tok/s con 2 borradores |
+| Qwen4-35B-A3B QUASAR IQ2_S | 35B / ~3B activos | no disponible | Apache-2.0 | GGUF / NInfer-all | Perplejidad 6,860; 383 tok/s con 2 borradores |
+| Qwen4-35B-A3B UD-IQ4_XS | 35B / ~3B activos | no disponible | no disponible | GGUF / NInfer-all | 20,15 GiB; referencia de cuantización de mayor precisión |
 
-Frente a las otras dos variantes de 3 bits del mismo autor, este archivo es el de menor perplejidad pero el mas lento con borradores MTP (352 frente a 418 y 383 tok/s) y usa el bloque MTP original de Qwen en lugar de los drafters DFlash2 mas nuevos. Frente a la version de 4 bits (UD-IQ4_XS) ahorra unos 6 GiB de almacenamiento y de VRAM. No hay datos de benchmarks de calidad (razonamiento, codigo) para ninguna de las variantes.
+Todos comparten el mismo modelo base (huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF). Las comparativas frente a modelos de otros laboratorios (p. ej., Mixtral o Llama) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el archivo solo funciona con NInfer-all (fork no oficial); las builds estandar de NInfer lo rechazan. Requiere la release 2026-12-15.1 o posterior.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las herramientas de cuantizacion pueden tener condiciones adicionales no detalladas en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas de fidelidad o tasas de alucinacion para esta cuantizacion.
-- La cuantizacion a ~3 bits por peso introduce degradacion respecto al modelo original; el autor indica que la menor perplejidad frente a otras variantes no garantiza mayor fidelidad al modelo de referencia.
-- Decodificacion especulativa limitada: incluye solo el primer bloque MTP de Qwen y ningun drafter DFlash2, por lo que es mas lento que las variantes GSQ-RCO y QUASAR con borradores.
-- Idiomas soportados no declarados en el repositorio; no se puede confirmar cobertura multilingue.
-- Longitud de contexto no documentada; el rendimiento en secuencias muy largas no esta medido.
-- Proyecto mantenido por un unico desarrollador que solicita patrocinio para costear las GPU de pruebas; riesgo de continuidad del fork NInfer-all.
-- El repositorio tiene 144 descargas y 0 likes en el momento de la consulta; el soporte de la comunidad es minimo.
-- No se han publicado resultados de benchmarks estandar, por lo que la calidad en tareas concretas (codigo, matematicas, agentes) es desconocida.
+- Restricción de motor: solo funciona con NInfer-all; las builds estándar de NInfer la rechazan. Se comprobó con la release 2026-12-15.1, por lo que versiones anteriores pueden no soportarla.
+- Cuantización de 3 bits con expertos en IQ2_XS/IQ2_S: riesgo de degradación de calidad frente al modelo original. La ficha advierte explícitamente que la menor perplejidad no demuestra ser el más cercano al modelo original.
+- Sin drafter DFlash2: este artefacto solo incluye el primer bloque MTP de Qwen, por lo que es más lento que las variantes con drafters más nuevos.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible (no hay evaluación publicada).
+- Idiomas soportados y longitud de contexto: no disponibles, lo que impide garantizar el comportamiento en contextos largos o idiomas específicos.
+- Licencia Apache-2.0: permite uso comercial, pero el ecosistema de ejecución es un fork comunitario (iamwavecut/ninfer-all) cuyo mantenimiento depende de financiación del autor; se advierte en la ficha que el proyecto busca patrocinadores a largo plazo.
+- En producción, la dependencia de una imagen Docker concreta (`cuda13.4` o `cuda12.9` según GPU) implica fijar la versión del runtime y el driver CUDA.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all
-- Modelo base de la cuantizacion: https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all
+- Modelo base (GGUF): https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF
+- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Release 2026-12-15.1: https://github.com/iamwavecut/ninfer-all/tree/2026-12-15.1
+- NInfer upstream: https://github.com/Neroued/ninfer
+- MACaQ (código): https://github.com/huawei-csl/MACaQ
+- Paper MACaQ: https://arxiv.org/abs/2611.10649
 - Variante GSQ-RCO IQ2_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-NInfer-all
 - Variante QUASAR IQ2_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-QUASAR-IQ2_S-NInfer-all
 - Variante UD-IQ4_XS: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
-- Motor NInfer (upstream): https://github.com/Neroued/ninfer
-- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Release compatible 2026-12-17.4: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Release de referencia 2026-12-15.1: https://github.com/iamwavecut/ninfer-all/tree/2026-12-15.1
-- Repositorio MACaQ: https://github.com/huawei-csl/MACaQ
-- Paper MACaQ: https://arxiv.org/abs/2611.10649
-- Contacto del autor para patrocinio: https://selit.ski/#contact

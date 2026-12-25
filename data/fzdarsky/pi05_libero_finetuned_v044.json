@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "fzdarsky/pi05_libero_finetuned_v044",
+  "slug": "fzdarsky-pi05_libero_finetuned_v044",
+  "author": "fzdarsky",
+  "url": "https://huggingface.co/fzdarsky/pi05_libero_finetuned_v044",
+  "created_at": "2026-12-25T12:05:56.000Z",
+  "updated_at": "2026-12-25T12:05:56.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "vision-language-action",
+    "imitation-learning",
+    "robotics",
+    "en",
+    "dataset:HuggingFaceVLA/libero",
+    "arxiv:2504.16054",
+    "base_model:lerobot/pi05_libero_base",
+    "base_model:finetune:lerobot/pi05_libero_base",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3616757520,
+  "parameters_human": "3.62B",
+  "storage_bytes": 7473104012,
+  "storage_human": "7.5 GB",
+  "context_length": null,
+  "base_model": "lerobot/pi05_libero_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-tt-model",
   "created_at": "2026-12-20T22:06:45.000Z",
-  "updated_at": "2026-12-22T05:46:43.000Z",
+  "updated_at": "2026-12-24T21:46:56.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

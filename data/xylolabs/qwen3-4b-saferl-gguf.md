@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Qwen3-4B-SafeRL-GGUF es la version cuantizada en formato GGUF del modelo Qwen/Qwen3-4B-SafeRL, publicada por Xylolabs para su uso con llama.cpp. Se trata de una familia de cuantizaciones calibradas con imatrix que cubre desde IQ1_S (1,06 GB) hasta Q8_0 (4,28 GB), pensadas para ejecutar un transformer denso de 4.022.468.096 parametros en hardware de consumo.
+Xylolabs/Qwen3-4B-SafeRL-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen/Qwen3-4B-SafeRL, un modelo de lenguaje de 4.022 millones de parametros (~4B) de la familia Qwen3, afinado mediante SafeRL, publicada por el usuario Xylolabs para su uso con llama.cpp. El repositorio incluye variantes desde IQ1_S (1,06 GB) hasta Q8_0 (4,28 GB), calibradas con imatrix (importancia de pesos por matriz) para minimizar la perdida de precision en cuantizaciones agresivas.
 
-El modelo base es Qwen3-4B-SafeRL, una variante afinada con tecnicas de seguridad por refuerzo sobre la arquitectura Qwen3 de 4B. Al estar distribuido en GGUF, el modelo puede desplegarse en GPUs de 8 GB o superiores, Apple Silicon y CPUs, con soporte de hasta 32K de contexto segun la model card.
+El problema que resuelve es practico: ofrecer una version ejecutable en hardware modesto (GPU consumer de 8 GB o Apple Silicon) de un modelo de 4B con licencia permisiva Apache 2.0, manteniendo una calidad medida frente a la referencia BF16 mediante divergencia KL y acuerdo top-1. La cuantizacion Q8_0 alcanza un 98,18 % de acuerdo top-1 en WikiText-2 y un KL de 0,001609, lo que la hace practicamente indistinguible de la referencia; incluso Q4_K_M (2,50 GB) conserva un 91,75 % de acuerdo top-1.
 
-Su relevancia practica reside en la combinacion de un modelo de 4B con cuantizaciones de baja huella (Q4_K_M ocupa 2,50 GB con un 91,75 % de coincidencia top-1 respecto al BF16 de referencia) y una licencia Apache 2.0, lo que facilita su integracion en entornos de desarrollo y produccion sin restricciones comerciales.
+Es relevante ahora porque el repositorio acumula mas de 18.100 descargas y ofrece una ruta sencilla de despliegue local con `llama-cli -hf`, ademas de variantes lo suficientemente pequenas para entornos con menos de 2 GB de VRAM (IQ2_M, Q2_K).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), cuantizado a GGUF |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 32K segun la model card |
+| Arquitectura | no disponible (modelo base Qwen3; familia transformer segun nomenclatura) |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 32K contexto en configuracion recomendada (Q8_0, GPU de 8 GB+) |
 | Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | no disponible (la model card no especifica idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (ejecutable con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3-4B-SafeRL es un transformer denso de 4.022.468.096 parametros perteneciente a la familia Qwen3. La variante SafeRL indica un afinado posterior orientado a seguridad mediante refuerzo, aunque la model card de esta publicacion no detalla la composicion del dataset, el numero de tokens de entrenamiento ni el pipeline exacto de RLHF o DPO aplicado.
+El repositorio es una derivacion cuantizada de Qwen/Qwen3-4B-SafeRL (revision `1b95ccb8`), un modelo de la familia Qwen3 con 4.022.468.096 parametros. La model card no detalla la arquitectura interna del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni el procedimiento exacto de SafeRL; solo consta que el modelo base ha sido afinado con SafeRL por el desarrollador original, Qwen.
 
-La aportacion de esta publicacion de Xylolabs es exclusivamente la cuantizacion: se han generado 18 variantes GGUF calibradas con imatrix (matrices de importancia) a partir del checkpoint `1b95ccb8` del modelo base, con el objetivo de minimizar la divergencia KL respecto al GGUF de referencia en BF16. La model card reporta metricas de fidelidad (KL media y coincidencia top-1) sobre WikiText-2 y prosa reservada para cada nivel de cuantizacion.
+La innovacion tecnica principal de este repositorio es el proceso de cuantizacion: las variantes GGUF estan calibradas con imatrix (matrices de importancia calculadas sobre datos de calibracion) para efiquiar la asignacion de bits a las matrices de pesos mas sensibles. El autor publica mediciones de divergencia KL media y acuerdo top-1 frente a la referencia BF16 tanto en WikiText-2 como en prosa no vista (held-out prose), lo que permite elegir el nivel de cuantizacion en funcion del presupuesto de memoria y la tolerancia a perdida de calidad. Las cuantizaciones IQ1 e IQ2 son las agresivas: IQ2_M (1,51 GB) retiene un 70,52 % de acuerdo top-1 en WikiText-2, mientras que Q5_K_M (2,89 GB) alcanza un 94,67 %.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un modelo de 4B parametros.
-- Razonamiento y resolucion de tareas de seguir instrucciones, heredados de Qwen3.
-- Capacidades multilingues del modelo base (no detalladas en la model card).
-- Ejecucion local con llama.cpp mediante cuantizaciones de 1,06 GB a 4,28 GB.
-- Compatibilidad con endpoints y despliegue en infraestructura propia.
-- Soporte de contexto largo (hasta 32K segun la model card).
-- No se documentan en la informacion disponible capacidades de tool calling, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional: el modelo esta etiquetado como `text-generation` y `conversational`.
+- Razonamiento y tareas generales de lenguaje derivadas del modelo base Qwen3-4B-SafeRL (no se detallan capacidades especificas en la model card).
+- Compatible con endpoints y con llama.cpp (`endpoints_compatible` en las etiquetas del Hub).
+- Soporte de cuantizacion de bajo bit (hasta IQ1_S de 1,06 GB) para escenarios con VRAM muy limitada.
+- Ejecucion en CPU y Apple Silicon mediante llama.cpp, ademas de GPU.
+- No se documenta tool calling, function calling, capacidades de vision o audio, modo thinking, ni capacidades multilingues especificas mas alla de lo que herede del modelo base.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales: con Q4_K_M (2,50 GB) el modelo cabe en cualquier GPU de 8 GB y ofrece un 91,75 % de coincidencia top-1 con el BF16, suficiente para chatbots de proposito general en estaciones de trabajo sin conexion.
-- Generacion de texto en portatiles Apple Silicon: la model card indica compatibilidad con Macs de silicio de Apple hasta 32K de contexto usando Q8_0 (4,3 GB), lo que permite prototipado y pruebas en local sin GPU dedicada.
-- Despliegue en entornos con memoria muy limitada: las variantes IQ1_S (1,06 GB) e IQ1_M (1,13 GB) permiten ejecutar el modelo en dispositivos con 2-4 GB de RAM, a costa de una fidelidad baja (24,10 % y 40,74 % de coincidencia top-1 respectivamente).
-- Evaluacion de seguridad en aplicaciones: al derivar de Qwen3-4B-SafeRL, el modelo es adecuado para pruebas de filtrado de contenido y generacion controlada en pipelines de moderacion.
-- Integracion en pipelines de llama.cpp: el formato GGUF y la disponibilidad de 18 niveles de cuantizacion permiten ajustar el compromiso entre calidad y latencia segun el hardware objetivo.
-- Prototipado rapido con `llama-cli -hf Xylolabs/Qwen3-4B-SafeRL-GGUF:Q4_K_M`, util para validar prompts y flujos antes de escalar a un modelo mayor.
-- Fine-tuning o destilacion sobre un modelo de 4B con licencia Apache 2.0, sin restricciones de uso comercial.
+- Despliegue local en portatil con GPU de 8 GB: usar Q8_0 (4,28 GB) permite mantener un contexto de hasta 32K segun la model card, suficiente para asistentes conversacionales de uso personal con historial largo.
+- Aplicaciones edge en Apple Silicon: las variantes Q4_K_M (2,50 GB) o Q5_K_M (2,89 GB) encajan en Macs con memoria unificada moderada y ofrecen un acuerdo top-1 del 91-94 % frente a la referencia BF16, adecuado para tareas de generacion de texto y resumen.
+- Prototipado con presupuesto minimo de memoria: IQ2_M (1,51 GB) o Q2_K (1,67 GB) permiten ejecutar el modelo en entornos con menos de 2 GB de VRAM, a cambio de un acuerdo top-1 del 70-74 %, aceptable para clasificacion, etiquetado o pruebas de concepto.
+- Servicio de generacion de texto con llama.cpp como backend: la compatibilidad con endpoints y el soporte nativo de `llama-cli` facilitan montar una API HTTP local para integrar en pipelines de procesamiento de texto por lotes.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica KL y acuerdo top-1 por variante, lo que lo hace util como banco de pruebas para estudiar el efecto de la cuantizacion imatrix en modelos de 4B.
+- Fine-tuning y trabajo derivado: la licencia Apache 2.0 y el acceso al modelo base permiten modificaciones y redistribucion en entornos comerciales, incluida la conversion a otras cuantizaciones o formatos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta unicamente metricas de fidelidad de cuantizacion frente al GGUF BF16 de referencia:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente metricas de fidelidad de la cuantizacion frente a la referencia BF16 (divergencia KL media y acuerdo top-1 en WikiText-2 y prosa held-out):
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Quant | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
 | IQ1_S | 1,06 GB | 3,765380 | 24,10 % | 4,410475 | 14,97 % |
 | IQ1_M | 1,13 GB | 2,353876 | 40,74 % | 2,593967 | 32,42 % |
@@ -74,36 +72,36 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde ~1,1 GB con IQ1_S hasta ~4,3 GB con Q8_0, mas el overhead de contexto y KV cache.
-- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100) segun la model card; en GPUs de 8 GB cabe Q8_0 con contexto reducido.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores; las variantes Q4_K_M (2,50 GB) y Q5_K_M (2,89 GB) son las opciones mas equilibradas.
-- Apple Silicon: compatible segun la model card, con hasta 32K de contexto usando Q8_0 (4,3 GB).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y cualquier runtime compatible con GGUF (Ollama, LM Studio, entre otros).
+- VRAM estimada: desde aproximadamente 1,06 GB (IQ1_S) hasta 4,28 GB (Q8_0) solo para los pesos; hay que anadir la memoria para la cache KV segun el contexto (la model card indica que Q8_0 cabe en GPU de 8 GB o Apple Silicon con hasta 32K de contexto).
+- GPU recomendadas: la model card no lista GPUs concretas; el limite indicado es "8 GB+ GPUs and Apple Silicon Macs". Cualquier GPU consumer con 8 GB o mas (por ejemplo, RTX 3060/4060/4070) puede alojar las variantes Q4-Q8 con contexto moderado.
+- Cabe en GPU consumer: si. Las variantes IQ2/Q3/Q4 caben en GPUs de 6-8 GB con contextos cortos; las IQ1/IQ2 caben incluso en GPUs de 4 GB y en configuraciones CPU.
+- Opciones de despliegue: llama.cpp (soporte nativo GPUF y comando `llama-cli -hf Xylolabs/Qwen3-4B-SafeRL-GGUF:Q4_K_M`); no se documentan otras herramientas como vLLM, TGI, Ollama o LM Studio en la model card.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye datos de rendimiento de benchmarks del modelo base ni de alternativas, por lo que la comparativa se limita a caracteristicas objetivas de la publicacion.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-SafeRL-GGUF | 4.022.468.096 | Hasta 32K | GGUF (18 cuantizaciones) | Apache 2.0 | Cuantizacion imatrix del modelo base |
-| Qwen/Qwen3-4B-SafeRL | 4.022.468.096 | No disponible | Pesos originales | Apache 2.0 | Modelo base sin cuantizar |
-| Otras cuantizaciones GGUF de Qwen3-4B | 4.022.468.096 | No disponible | GGUF | Apache 2.0 | No disponible en la informacion proporcionada |
+| Xylolabs/Qwen3-4B-SafeRL-GGUF | ~4B | hasta 32K (segun model card) | Apache 2.0 | GGUF para llama.cpp | 18 variantes de cuantizacion; metricas KL y top-1 publicadas |
+| Qwen/Qwen3-4B-SafeRL (modelo base) | ~4B | no disponible | Apache 2.0 | pesos originales en Hub; probablemente safetensors | Referencia BF16 de estas cuantizaciones |
+| Otros modelos GGUF de 4B de la familia Qwen3 | ~4B | no disponible | Apache 2.0 (segun Qwen3) | multiples repositorios | no disponible en detalle |
+| Alternativas de 4B fuera de la familia Qwen3 | no disponible | no disponible | no disponible | no disponible | no se dispone de datos para comparar en la informacion dada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo base Qwen3 puede heredar sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion: presente como en cualquier modelo de 4B; las cuantizaciones de baja precision (IQ1 y IQ2) incrementan la divergencia respecto al BF16 y pueden degradar la coherencia.
-- Limitaciones de contexto o idioma: la model card no detalla los idiomas soportados; el contexto maximo reportado es de 32K, pero no se especifica si se mantiene en todas las cuantizaciones.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: las cuantizaciones IQ1_S e IQ1_M tienen una fidelidad muy baja (24,10 % y 40,74 % de coincidencia top-1), por lo que no se recomiendan para tareas sensibles a la calidad; para produccion se sugiere Q4_K_M o superior.
-- El modelo es una cuantizacion de terceros (Xylolabs) sobre el checkpoint `1b95ccb8` de Qwen/Qwen3-4B-SafeRL; la calidad final depende del modelo base y del proceso de calibracion imatrix.
+- Riesgo de alucinacion: no documentado en la model card; los modelos causales de 4B entrenados con RLHF/safety suelen presentar alucinaciones recurrentes, por lo que conviene validar en produccion.
+- Perdida de calidad en cuantizaciones agresivas: IQ1_S retiene solo un 24,10 % de acuerdo top-1 en WikiText-2 y un 14,97 % en prosa held-out; no es recomendable para tareas que requieran fidelidad al modelo base.
+- Idiomas: la model card no especifica cobertura linguistica; no se puede asumir soporte multilingue sin verificar el modelo base.
+- Restricciones de licencia: Apache 2.0, con atribucion y avisos legales; no se documentan restricciones adicionales por parte de Xylolabs, pero el cumplimiento de la licencia del modelo base (Qwen3) hay que verificarlo en su propia ficha.
+- Dependencia de llama.cpp y del proceso de cuantizacion imatrix: el comportamiento real puede variar respecto a la referencia BF16, especialmente en generacion larga y contexto muy extendido.
+- No se documentan capacidades de tool calling, agentes ni funciones avanzadas; no asumir su disponibilidad.
+- No se han publicado benchmarks de tareas (MMLU, HumanEval, GSM8K), por lo que la evaluacion de calidad se limita a metricas de fidelidad de cuantizacion.
+- El repositorio ocupa 37,0 GB porque aloja 18 variantes; descargar solo la variante necesaria para evitar consumo de disco innecesario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-SafeRL
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-saferl-gguf/
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-saferl-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de assets/Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

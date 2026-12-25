@@ -2,97 +2,106 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.8 es un modelo de vision-lenguaje (VLM) especializado en reconocimiento optico de caracteres y analisis de documentos, desarrollado originalmente por PaddlePaddle y empaquetado por la comunidad litert-community para su ejecucion en dispositivos. Este archivo concreto es la version cuantizada y convertida al formato LiteRT-LM (`PaddleOCR-VL-1.8-560.litertlm`, 1,39 GB), disenada para inferencia en el borde (on-device) en moviles, portatiles con GPU integrada y equipos de escritorio.
+PaddleOCR-VL-1.8 en formato LiteRT-LM es la conversión del modelo de reconocimiento del parser de documentos PaddleOCR-VL-1.8 de PaddlePaddle a un único fichero `.litertlm` de 1,39 GB, empaquetado por la comunidad `litert-community` para ejecución en dispositivo (on-device) y en el borde (edge). El modelo recibe una imagen (una página completa o un recorte de una fórmula o bloque de ecuaciones) junto con un prompt de tarea y devuelve el contenido leído en texto estructurado: texto plano para `OCR:`, tablas para `Table Recognition:`, texto con coordenadas de caja para `Spotting:` y LaTeX para `Formula Recognition:`.
 
-El modelo resuelve tareas de extraccion estructurada de informacion a partir de una imagen: transcripcion de texto (`OCR:`), reconocimiento de tablas (`Table Recognition:`), localizacion de texto con coordenadas (`Spotting:`) y conversion de formulas matematicas a LaTeX (`Formula Recognition:`). La model card menciona tambien `Chart Recognition:` y `Seal Recognition:` en el modelo original, aunque no se han probado con este archivo.
+Es relevante porque demuestra que un VLM especializado en parsing documental puede ejecutarse íntegramente en un móvil (Pixel 11 Pro, Galaxy S26) o en un portátil con Apple M4 Max sin conexión a la nube, con salidas idénticas en texto e IDs de token a las del modelo original en Transformers (float32) sobre las cinco páginas de prueba en inglés evaluadas. La conversión no incluye el modelo de layout PP-DocLayoutV4 que el pipeline completo de PaddleOCR-VL-1.8 ejecuta en primer lugar, por lo que el fichero cubre únicamente la etapa de reconocimiento.
 
-Su relevancia actual radica en que permite procesar documentos en local sin conexion a la nube, con un tamano de 1,39 GB y verificado en telefonos como Pixel 11 Pro y Galaxy S26, ademas de Mac con Apple M4 Max y Linux x86-64. El runtime redimensiona la imagen a 560x560 antes de la inferencia.
+El runtime aplica un redimensionado fijo a 560×560 píxeles al componente de visión; el repositorio ocupa 2,8 GB e incluye el fichero de pesos cuantizado de 1,39 GB, con licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Model (VLM) multimodal; no se detalla la arquitectura interna |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Version cuantizada empaquetada como `.litertlm`; no se detallan los esquemas exactos |
-| Idiomas soportados | no disponible (las pruebas documentadas son en ingles) |
+| Arquitectura | VLM multimodal (image-text-to-text) de PaddleOCR-VL-1.8; arquitectura interna exacta no disponible en la información proporcionada |
+| Parámetros totales | No disponible. El nombre del fichero (`PaddleOCR-VL-1.8-560.litertlm`) sugiere 560, pero no se confirma en la model card |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (los tests usaron un límite de 512 tokens generados) |
+| Tipos de cuantización | Cuantizado a LiteRT-LM (el tag `base_model:quantized` lo confirma); esquema de cuantización concreto no disponible |
+| Idiomas soportados | No disponibles (los cinco tests publicados son en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), un unico archivo de 1,39 GB |
+| Formato de pesos | LiteRT-LM (fichero único `.litertlm`, 1,39 GB) |
+| Librería | `litert-lm` (versión 0.19.2, Python ≥3.10) |
+| Entrada | Una imagen por conversación (primera página o recorte), redimensionada a 560×560 por el runtime |
+| Backends | GPU para el LLM y CPU para el encoder de visión; también modo solo CPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es PaddlePaddle/PaddleOCR-VL-1.8, un VLM para analisis de documentos. Este archivo es una conversion cuantizada a LiteRT-LM, la libreria de Google AI Edge para ejecucion de modelos en el dispositivo. El propio modelo base forma parte de un pipeline mas amplio que incluye un modelo de layout (PP-DocLayoutV4), que **no** esta incluido en este archivo: el usuario debe proporcionar imagenes ya recortadas (una pagina, una formula, un bloque de ecuaciones).
+La model card de la conversión no describe detalles de entrenamiento (tokens, composición del dataset, etapas de RLHF o DPO) del modelo base PaddlePaddle/PaddleOCR-VL-1.8; esa información corresponde a la card original en Hugging Face, que la información proporcionada no incluye. Lo que sí documenta la conversión es el pipeline de inferencia: el fichero combina el encoder de visión y el modelo de lenguaje en un único artefacto LiteRT-LM, con el encoder de visión alimentando al LLM a partir de la imagen redimensionada a 560×560.
 
-El runtime LiteRT-LM ejecuta el modelo de lenguaje en la GPU y el codificador de vision en la CPU (con `--backend cpu` como alternativa sin GPU). La imagen se redimensiona internamente a 560x560. La model card no proporciona datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO.
+La innovación práctica más destacable es el propio empaquetado on-device: el fichero se ejecuta con `litert-lm run` sobre GPU móvil (Pixel 11 Pro) o GPU de escritorio (Apple M4 Max) o en CPU, y se ha verificado que las salidas en texto e IDs de token coinciden con el modelo original en Transformers float32 para `OCR:` en las cinco páginas de prueba y para `Table Recognition:` en la página con tabla. En `Spotting:` el texto coincide pero algunas coordenadas de caja difieren en 1 o 2 unidades respecto al modelo original. Comparado con el modelo original a su resolución nativa, el texto de `OCR:` coincide en cuatro de cinco páginas; en la quinta este fichero inserta un espacio donde el original pone un salto de línea.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagenes (`OCR:`), con fidelidad verificada frente al modelo original en float32 en cuatro de cinco paginas de prueba.
-- Reconocimiento de tablas (`Table Recognition:`), devolviendo todas las celdas de una tabla de prueba; se recomienda este prompt en lugar de `OCR:` para tablas.
-- Localizacion de texto con coordenadas de caja (`Spotting:`); las coordenadas pueden diferir en 1 o 2 unidades respecto al modelo original.
-- Conversion de formulas matematicas a LaTeX (`Formula Recognition:`), con limitaciones documentadas en formulas impresas y manuscritas.
-- Capacidades mencionadas en la model card del modelo original pero no probadas en este archivo: `Chart Recognition:` y `Seal Recognition:`.
-- Procesamiento multimodal imagen-texto a texto (pipeline `image-text-to-text`).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explicito.
+- `OCR:`: extracción de texto de una imagen (página o recorte), con salida verificada idéntica al modelo original.
+- `Table Recognition:`: reconocimiento de tablas con salida de todas las celdas; en la página de prueba recupera todos los conteos de unidades que `OCR:` omite (cuatro en el caso documentado).
+- `Spotting:`: texto con coordenadas de caja (con pequeñas desviaciones de 1-2 unidades en algunas cajas respecto al modelo original).
+- `Formula Recognition:`: fórmulas a LaTeX, verificada en ecuaciones de tiza y con limitaciones documentadas en manuscrito y formulas impresas mal encuadradas.
+- `Chart Recognition:` y `Seal Recognition:`: listadas en la card del modelo original, no probadas con este fichero.
+- Soporte multimodal limitado a una imagen por conversación; no hay soporte de tool calling, agentes ni multi-turno funcional (se probó con seguimiento y el fichero devolvió una respuesta errónea sin error).
+- Decodificación greedy (`--top-k 1`) para resultados deterministas reproducibles.
+- No se documentan capacidades de audio ni de vídeo.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en movil sin conexion: el modelo cabe en 1,39 GB y se ha verificado en Pixel 11 Pro y Galaxy S26, lo que permite transcribir facturas, notas o avisos directamente en el telefono sin enviar imagenes a la nube.
-- Extraccion de tablas de informes y extractos: con el prompt `Table Recognition:` se recuperan todas las celdas de una tabla, adecuado para convertir tablas impresas en datos estructurados en pipelines locales.
-- Conversion de formulas a LaTeX en aplicaciones educativas: la app de ejemplo Formula Reader (Android) enmarca una formula con la camara y devuelve su LaTeX tipografiado, util para estudiantes e investigadores que digitalizan apuntes.
-- Procesamiento por lotes de paginas en servidores Linux: la model card verifica coincidencia exacta de texto y token IDs con el modelo original en Linux x86-64 con CPU, lo que permite integrarlo en pipelines de digitalizacion de archivos.
-- Localizacion de texto con coordenadas (`Spotting:`) para tareas de layout o anotacion: util para construir conjuntos de datos etiquetados o para resaltar regiones de texto en una interfaz.
-- Reconocimiento de etiquetas y avisos impresos: la model card prueba una etiqueta de paquete y un aviso de biblioteca, escenarios tipicos de logistica y gestion documental en el borde.
-- Escaneo de formulas manuscritas sencillas: con matices (una linea manuscrita fallo en todos los intentos, pero dos ecuaciones cortas en pizarra se leyeron correctamente).
+- Digitalización de facturas y recibos en móvil: el modelo extrae el texto (`OCR:`) y las tablas de importes (`Table Recognition:`) de una foto de página o recorte, lo que permite construir un escáner offline en Android (probado en Pixel 11 Pro y Galaxy S26) sin enviar documentos a la nube.
+- Lectura de fórmulas matemáticas en papel o pizarra: la app de ejemplo Formula Reader encuadra una fórmula en una foto y obtiene su LaTeX tipografiado en el propio teléfono; útil para estudiantes o investigadores que quieran capturar ecuaciones de artículos o apuntes.
+- Digitalización de etiquetas de paquete y avisos de biblioteca: se ha verificado con precisión sobre estos tipos de página (todos los strings comprobados de una página de informe y todas las celdas de una tabla), adecuado para logística o gestión documental de borde.
+- Extracción estructurada de actas y notas de reunión: sobre las notas de reunión probadas el modelo devuelve el texto completo con la misma salida que el modelo original, lo que permite indexar notas manuscritas o impresas localmente.
+- Procesamiento por lotes de páginas escaneadas en escritorio: con M4 Max o Linux x86-64 en CPU se abre una conversación por página con prompt `OCR:` o `Table Recognition:` y greedy decoding, apto para pipelines de archivado donde no se quiera depender de servicios externos.
+- Recorte de regiones concretas para spotting de texto: para flujos donde se necesita la posición de cada fragmento (por ejemplo, verificación de documentos o extracción de campos con cajas), `Spotting:` devuelve texto y coordenadas con desviaciones pequeñas y conocidas.
+- Prototipos de investigación sobre evaluación de VLM cuantizados en borde: el repositorio documenta comparaciones sistemáticas contra el modelo original en float32, útil para reproducir resultados de cuantización en Android o macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si documenta una verificacion cualitativa frente al modelo original en float32 con cinco paginas de prueba en ingles:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Configuracion | Runtime | `OCR:`, cinco paginas | `Table Recognition:`, pagina de tabla |
+Los únicos datos de evaluación disponibles son comparativas de fidelidad de salida frente al modelo original en Transformers float32, no benchmarks estandarizados:
+
+| Configuración | Runtime | `OCR:` (5 páginas) | `Table Recognition:` (página de tabla) |
 |---|---|---|---|
-| Linux x86-64, CPU | litert-lm 0.19.2, Python | Mismo texto y token IDs que el original | Mismo texto y token IDs |
-| Mac Apple M4 Max (LM en GPU, vision en CPU) | LiteRT-LM 0.19.1, C API | Mismo texto | Mismo texto |
-| Pixel 11 Pro, CPU | LiteRT-LM 0.19.1, C API | Mismo texto | Mismo texto |
-| Pixel 11 Pro (LM en GPU, vision en CPU) | LiteRT-LM 0.19.1, C API | Mismo texto | Mismo texto |
+| Linux x86-64, CPU | litert-lm 0.19.2, Python | mismo texto e IDs de token que el original, token de fin incluido | mismo texto e IDs de token |
+| Mac, Apple M4 Max (LLM en GPU, visión en CPU) | LiteRT-LM 0.19.1, C API | mismo texto | mismo texto |
+| Pixel 11 Pro, CPU | LiteRT-LM 0.19.1, C API | mismo texto | mismo texto |
+| Pixel 11 Pro (LLM en GPU, visión en CPU) | LiteRT-LM 0.19.1, C API | mismo texto | mismo texto |
 
-Ademas, frente a las paginas originales: la respuesta de la pagina de informe contiene las 10 cadenas verificadas (titulo, seis cifras, fecha, correo y telefono) y `Table Recognition:` devuelve todas las celdas. Con `Spotting:` algunas coordenadas difieren en 1 o 2 unidades. Frente al modelo original a su resolucion nativa, el texto de `OCR:` coincide en cuatro de cinco paginas; en la quinta, este archivo escribe un espacio donde el original escribe un salto de linea.
+Con `Spotting:` sobre la página de informe, el texto es idéntico pero algunas coordenadas de caja difieren en 1 o 2 unidades respecto al original.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el archivo pesa 1,39 GB; la model card no detalla requisitos de memoria en ejecucion.
-- GPU recomendadas: no se especifican modelos de GPU de escritorio; se ha verificado en Pixel 11 Pro, Galaxy S26, Mac con Apple M4 Max y Linux x86-64.
-- Cabe en dispositivos moviles de gama alta (Pixel 11 Pro, Galaxy S26) y en Mac con chip Apple M4 Max.
-- Opciones de despliegue: `litert-lm` 0.19.2 (Python 3.10 o superior), API C de LiteRT-LM 0.19.1, y app Android de ejemplo Formula Reader.
-- Modos de ejecucion: `--backend gpu --vision-backend cpu` (recomendado) o `--backend cpu` sin GPU. El codificador de vision en GPU falla con `CONV_2D: Unsupported quantization scale size`.
-- Latencia y throughput: no disponibles.
+- Tamaño del fichero: 1,39 GB (`PaddleOCR-VL-1.8-560.litertlm`); el repositorio completo ocupa 2,8 GB.
+- VRAM/RAM: no disponible como cifra oficial; el fichero se ejecuta en móviles de gama alta (Pixel 11 Pro, Galaxy S26), lo que implica un presupuesto de memoria del orden de 2 GB o menos.
+- GPU probadas: Apple M4 Max (con LLM en GPU y encoder de visión en CPU), Pixel 11 Pro (GPU y CPU), Galaxy S26; Linux x86-64 en CPU. No se reportan pruebas en A100, H100 ni RTX 4090; el formato LiteRT-LM está orientado a borde, por lo que el despliegue en esos aceleradores no está documentado.
+- Cabe en móvil de gama alta y en portátiles Apple Silicon; el requisito crítico es mantener `--vision-backend cpu`, porque el encoder de visión en GPU falla con `CONV_2D: Unsupported quantization scale size` en el Mac GPU y en la primera versión del fichero en el Pixel 11 Pro GPU.
+- Opciones de despliegue: `litert-lm` 0.19.2 (Python ≥3.10) vía CLI o C API de LiteRT-LM; app de ejemplo Android Formula Reader. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la evaluación se hizo con `--top-k 1` y límite de 512 tokens por respuesta.
+- Requisito de almacenamiento adicional: la caché en `~/.litert-lm/cache/huggingface/litert-community/PaddleOCR-VL-1.8/` puede conservar una descarga incompleta sin comprobar su tamaño; conviene verificar el SHA-256 del fichero.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la informacion proporcionada. Como referencia estructural, el modelo base PaddlePaddle/PaddleOCR-VL-1.8 (en Transformers, float32) es la alternativa directa, con mayor fidelidad en algunos casos pero sin el empaquetado on-device de LiteRT-LM.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| litert-community/PaddleOCR-VL-1.8 | no disponible | no disponible | LiteRT-LM (1,39 GB) | Apache 2.0 | Hugging Face, litert-lm |
-| PaddlePaddle/PaddleOCR-VL-1.8 | no disponible | no disponible | Transformers (float32) | Apache 2.0 | Hugging Face |
+| PaddleOCR-VL-1.8 (LiteRT-LM, esta conversión) | No disponible (el nombre del fichero indica 560; sin confirmar) | No disponible | VLM OCR/table/formula/spotting, una imagen | Apache 2.0 | `.litertlm`, litert-lm en móvil/escritorio |
+| PaddlePaddle/PaddleOCR-VL-1.8 (original) | No disponible | No disponible | Mismo VLM; el pipeline completo añade PP-DocLayoutV4 | Apache 2.0 (modelo base) | Transformers float32; requiere más memoria y no está optimizado para móvil |
+| Modelos OCR de borde típicos (no se proporcionan modelos comparables específicos) | No disponible | No disponible | — | — | no disponible |
+
+No se dispone de datos de comparativas con alternativas documentadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El codificador de vision en GPU falla en Mac y en Pixel 11 Pro; es obligatorio usar `--vision-backend cpu`.
-- Solo admite una imagen al inicio de una conversacion nueva, sin system prompt; con un prompt solo de texto y una pregunta de seguimiento devolvio una respuesta incorrecta sin error.
-- No incluye el modelo de layout PP-DocLayoutV4 del pipeline completo; las imagenes deben recortarse manualmente.
-- Descargas incompletas: litert-lm 0.19.2 puede reutilizar un archivo incompleto en `~/.litert-lm/cache/huggingface/litert-community/PaddleOCR-VL-1.8/` sin comprobar su tamano; hay que borrarlo y volver a ejecutar.
-- Copias antiguas del archivo en cache se reutilizan sin verificar contra el repositorio; la model card indica comprobar el SHA-256.
-- `Formula Recognition:` falla en algunas formulas impresas (ruido en el escaneo, bordes que cortan simbolos) y en una linea manuscrita probada; conviene encuadrar la formula aislada y con margen blanco.
-- Para tablas, `OCR:` omite algunas celdas (cuatro conteos de unidades en la pagina de prueba); usar `Table Recognition:`.
-- Riesgo de alucinacion y sesgos: no se documentan analisis especificos; las pruebas se limitaron a cinco paginas en ingles, por lo que el rendimiento en otros idiomas no esta verificado.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base PaddlePaddle/PaddleOCR-VL-1.8.
+- Una única imagen al principio de una conversación nueva: con un prompt solo de texto o una pregunta de seguimiento el fichero no da error pero responde incorrectamente. No se probaron system prompts ni una segunda imagen.
+- El encoder de visión falla en GPU (`CONV_2D: Unsupported quantization scale size`); es obligatorio usar `--vision-backend cpu`.
+- No incluye el modelo de layout PP-DocLayoutV4 del pipeline completo; el usuario debe recortar o segmentar por su cuenta las regiones (fórmulas, tablas, bloques).
+- Fórmulas impresas y manuscritas: un recorte que incluya la línea punteada posterior añadió `\dots\dots` a la respuesta; un recorte que cortaba la V de un `dV` se leyó como `dY`; una mota en un escaneo se leyó como punto sobre β; una línea manuscrita se leyó mal en los tres intentos, mientras que dos ecuaciones cortas en pizarra salieron correctas en minúsculas. Se recomienda encuadrar la fórmula completa, centrada sobre fondo blanco y con borde blanco.
+- En tablas, usar `Table Recognition:`; `OCR:` omite cuatro conteos de unidades en la página de prueba, igual que el modelo original.
+- Riesgo de alucinación: no cuantificado en la información; la única evidencia de fidelidad son las cinco páginas de prueba en inglés y coincidencia exacta con el modelo original en cuatro de cinco páginas.
+- Idiomas: no disponibles; toda la evaluación publicada es en inglés.
+- Descargas incompletas en `litert-lm 0.19.2`: la caché puede reutilizar un fichero truncado sin comprobar su tamaño (errores como `too large for file size` o exit status 138 en Mac); hay que borrar el fichero y verificar el SHA-256.
+- Licencia Apache 2.0: permite uso comercial, con la obligación habitual de conservar avisos de licencia y no reclamar respaldo del autor; sin restricciones de uso documentadas adicionales.
+- Sesgos: no documentados en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/PaddleOCR-VL-1.8
-- Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
+- Hugging Face (esta conversión): https://huggingface.co/litert-community/PaddleOCR-VL-1.8
+- Modelo base PaddlePaddle/PaddleOCR-VL-1.8: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
 - Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- App de ejemplo Formula Reader: https://github.com/john-rocky/LiteRT-Models/tree/main/paddleocr-formula
+- App de ejemplo Android Formula Reader: https://github.com/john-rocky/LiteRT-Models/tree/main/paddleocr-formula

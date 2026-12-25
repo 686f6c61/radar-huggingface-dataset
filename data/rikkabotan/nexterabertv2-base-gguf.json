@@ -5,7 +5,7 @@
   "author": "RikkaBotan",
   "url": "https://huggingface.co/RikkaBotan/NexteraBERTv2-base-gguf",
   "created_at": "2026-12-18T16:12:03.000Z",
-  "updated_at": "2026-12-18T16:12:07.000Z",
+  "updated_at": "2026-12-24T12:18:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 499,
+  "downloads_30d": 525,
   "trending_score": 0,
   "parameters": 128799126,
   "parameters_human": "128.8M",

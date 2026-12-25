@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix",
   "created_at": "2026-11-11T14:28:46.000Z",
-  "updated_at": "2026-12-20T22:19:24.000Z",
+  "updated_at": "2026-12-24T17:26:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How to Make Fizzy Bath Bombs - The Spruce Crafts",
-      "url": "https://www.thesprucecrafts.com/basic-bath-bomb-recipe-516651",
-      "snippet": "Sep 8, 2020 · Bath bombs can add a fun, spa-like element to an everyday bath. Follow these easy instructions and learn how to …"
-    }
-  ]
+  "sources": []
 }

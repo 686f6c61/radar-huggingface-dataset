@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/whisper-medium-DEEPX",
   "created_at": "2026-12-15T01:45:52.000Z",
-  "updated_at": "2026-12-23T23:57:46.000Z",
+  "updated_at": "2026-12-24T18:50:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Artificially-Intelligent-Foundation/aif-vanguard",
+  "slug": "artificially-intelligent-foundation-aif-vanguard",
+  "author": "Artificially-Intelligent-Foundation",
+  "url": "https://huggingface.co/Artificially-Intelligent-Foundation/aif-vanguard",
+  "created_at": "2026-12-25T07:54:09.000Z",
+  "updated_at": "2026-12-25T09:00:57.000Z",
+  "license": "mitnc-strict",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "safety",
+    "guardrail",
+    "policy-classifier",
+    "content-moderation",
+    "text-classification",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 599322956,
+  "storage_human": "599 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

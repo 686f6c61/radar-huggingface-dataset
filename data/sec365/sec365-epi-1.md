@@ -2,115 +2,118 @@
 
 ## Resumen
 
-Sec365 EPI-1 es un detector de objetos especializado en equipamiento de proteccion individual (EPI), desarrollado por Sec365 y publicado bajo licencia Apache-2.0. Detecta tres clases concretas: casco, persona sin casco y chaleco reflectante. Esta construido sobre la arquitectura RF-DETR, un transformer de deteccion de objetos con licencia permisiva, y se distribuye como un unico fichero ONNX de 108 MB en FP32, lo que facilita su despliegue en entornos industriales sin dependencias de frameworks con copyleft.
+Sec365 EPI-1 es un detector de objetos especializado en equipos de protección individual (EPI), desarrollado por SEC365 Tecnología en Ciberseguridad Ltda. junto con investigadores de la Universidade Federal do Pará y la Universidade Federal Rural da Amazônia. Resuelve la detección de tres clases concretas —casco, cabeza sin casco y chaleco— en imágenes y vídeo de planta industrial, almacén y línea de producción, con documentación íntegra en portugués de Brasil.
 
-El modelo responde a un problema practico: la mayoria de los detectores de EPI publicos estan entrenados sobre imagenes de obra de construccion estadounidense y se distribuyen bajo AGPL-3.0 (derivados de Ultralytics YOLO), lo que obliga a abrir el codigo del producto que los integra. EPI-1 apunta a fabrica, almacen y linea de produccion, con documentacion integramente en portugues de Brasil y una licencia que permite uso comercial sin contrapartidas.
+El modelo parte de la arquitectura RF-DETR en su variante "nano" y se entrena sobre el dataset público `jhboyo/ppe-dataset` (15.500 imágenes, 60.991 objetos anotados). El resultado es un ONNX de 108 MB en FP32 que reporta mAP50 de 0,938 y mAP50:95 de 0,677 en el split de validación. Su relevancia inmediata es doble: publica métricas de validación (algo que buena parte de los detectores de EPI populares no hace) y se distribuye en un formato desplegable sin dependencias de entrenamiento.
 
-Con 15.500 imagenes de entrenamiento y 60.991 objetos anotados procedentes del dataset publico jhboyo/ppe-dataset, el modelo reporta un mAP50 de 0,938 y un mAP50:95 de 0,677 sobre el split de validacion. Es una tarea de tres clases, mas sencilla que la de los detectores comparables de 10 a 19 clases, y el propio autor lo advierte en la model card. El modelo forma parte de una serie junto a EPI-2 (guantes, gafas y botas) y SAC-1 (un SLM con mezcla de expertos para atencion y ventas).
+Conviene señalar una discrepancia documental: la model card declara licencia Apache-2.0 para el artefacto y para la arquitectura base, mientras que los metadatos de Hugging Face del repositorio indican `cc-by-nc-4.0`. Esa contradicción condiciona cualquier uso comercial y debe resolverse con el autor antes de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (transformer de deteccion de objetos) |
+| Arquitectura | RF-DETR (variante nano), transformer de detección de objetos |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | ONNX FP32 publicado; cuantizaciones INT8/FP16 no documentadas |
-| Idiomas soportados | portugues (documentacion y etiquetas de clase) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (epi-1.onnx, 108 MB) |
-| Clases detectadas | casco, sin_casco, chaleco |
-| Resolucion de entrada | no disponible |
-| Tamano del repositorio | 0,2 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP32 (ONNX); no se documentan otras precisiones |
+| Idiomas soportados | portugués (etiquetas de clase y documentación en PT-BR); los textos de escena no se procesan |
+| Licencia | Apache-2.0 según la model card; `cc-by-nc-4.0` según los metadatos del repositorio (discrepancia sin resolver) |
+| Formato de pesos | ONNX (`epi-1.onnx`, 108 MB, FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea RF-DETR, una familia de detectores basada en transformer (DETR-like) con licencia Apache-2.0, elegida precisamente para evitar las obligaciones de copyleft de la familia YOLO de Ultralytics. La model card no detalla el numero de parametros, la variante concreta de RF-DETR (el script de entrenamiento referencia `--size nano`) ni la resolucion de entrada. El pipeline de entrenamiento esta documentado y es reproducible: descarga del dataset jhboyo/ppe-dataset (15.500 imagenes, 60.991 objetos), conversion de formato YOLO a COCO, entrenamiento de 20 epocas y exportacion a ONNX.
+RF-DETR es un detector basado en transformer con codificador DETR y atención sobre tokens de imagen, del que Sec365 toma la variante "nano". El pipeline de entrenamiento está publicado en la model card: descarga del dataset `jhboyo/ppe-dataset` (15.500 imágenes, 60.991 objetos), conversión de anotaciones YOLO a formato COCO con `yolo_to_coco.py`, entrenamiento de 20 épocas con `train.py --size nano` y exportación a ONNX mediante `export_onnx.py`. El entrenamiento se realizó en una RTX 3060 de 12 GB y consumió aproximadamente 3 horas y 30 minutos.
 
-El entrenamiento se realizo en una unica RTX 3060 de 12 GB durante aproximadamente 3 horas y 30 minutos. No se menciona uso de RLHF, destilacion ni tecnicas de aumento de datos especificas. La innovacion principal no es arquitectonica sino de empaquetado: licencia permisiva de extremo a extremo (arquitectura y pesos), distribucion en ONNX listo para inferencia y publicacion de metricas de validacion junto con los casos donde el modelo falla.
+El dataset cubre tres clases: `capacete`, `sem_capacete` y `colete`. No se documenta composición por escena, resolución original, balance de clases ni si hubo aumentos de datos o ajuste fino adicional. Tampoco se indica ningún proceso de ajuste por retroalimentación humana: es un detector visual supervisado, sin etapa de RLHF ni DPO. La innovación práctica del artefacto no es arquitectónica, sino de empaquetado: exportación ONNX autónoma, script de inferencia incluido y licencia base permisiva frente al AGPL-3.0 dominante en los detectores YOLO de la misma categoría.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes y video con tres clases: casco, persona sin casco y chaleco.
-- Inferencia sobre fichero ONNX unico, sin dependencia de frameworks con copyleft.
-- Script de inferencia incluido (`infer.py`) con salida visual: verde para EPI detectado, rojo para persona sin casco.
-- Procesamiento de video frame a frame (la model card menciona video, aunque el script documentado opera sobre imagenes).
-- Documentacion y etiquetas en portugues de Brasil.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales mas alla de la vision.
-- No detecta guantes, botas ni gafas en esta version (corresponden a EPI-2).
+- Detección de objetos en imagen fija con tres clases: casco puesto, cabeza sin casco y chaleco.
+- Procesamiento de vídeo, con visualización de resultados (verde para EPI detectado, rojo para persona sin casco).
+- Inferencia en local mediante ONNX, sin necesidad de GPU ni de framework de entrenamiento.
+- Ejecución autónoma con scripts incluidos (`infer.py`, `download_dataset.py`, `yolo_to_coco.py`, `train.py`, `export_onnx.py`).
+- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No dispone de capacidades multimodales de texto ni de audio; la entrada es únicamente visual.
+- No detecta guantes, botas ni gafas en esta versión (v1).
 
 ## Casos de uso
 
-- Control de acceso a zonas de riesgo: integrado en la camara de entrada a una planta, el modelo verifica en cada frame si la persona lleva casco y chaleco antes de permitir el paso, con la clase sin_casco como senal de alarma.
-- Monitorizacion continua de linea de produccion: sobre el stream de una camara fija, el detector genera alertas cuando aparece la clase sin_casco, adecuado porque el modelo esta entrenado para escenas de fabrica y almacen y no solo de obra.
-- Auditoria de cumplimiento de EPI: registro periodico de detecciones para informes internos de seguridad laboral, sin valor de certificacion legal (la model card lo advierte explicitamente).
-- Despliegue en dispositivos de borde: el ONNX de 108 MB en FP32 cabe en hardware modesto y puede ejecutarse con ONNX Runtime en equipos industriales sin GPU dedicada, lo que encaja con instalaciones de planta.
-- Prototipado rapido de sistemas de vision: al ser Apache-2.0 y distribuirse como ONNX, se puede integrar en un producto comercial sin abrir el codigo, a diferencia de los detectores YOLO con AGPL-3.0.
-- Preprocesado para analitica de seguridad: las detecciones sirven como entrada a un sistema mayor que correlacione eventos por turno, zona o trabajador, dado que el modelo solo resuelve la parte de vision.
-- Validacion de proveedores: util como linea base para comparar contra un detector propio antes de entrenar un modelo a medida con imagenes del cliente.
+- Monitorización de línea de producción: análisis cuadro a cuadro de vídeo de cámara fija para marcar operarios sin casco o sin chaleco, con alerta al supervisor. El modelo está entrenado específicamente para escenas de fábrica y almacén, no para obra civil.
+- Control de acceso a zonas de riesgo: integración en el pipeline de una cámara de entrada que verifica el EPI básico antes de habilitar el torniquete o la puerta.
+- Auditoría retrospectiva de grabaciones: procesado por lotes de vídeo almacenado para cuantificar la tasa de cumplimiento por turno, sección y hora, aprovechando la inferencia ONNX en CPU o GPU.
+- Generación de evidencias documentales: exportación de capturas anotadas con las marcas verde/rojo que produce `infer.py`, útiles como soporte de informes internos de seguridad.
+- Prototipado y validación de software de seguridad: base para equipos que necesitan un detector con métricas publicadas y licencia permisiva antes de invertir en un modelo propio.
+- Reentrenamiento y ajuste al dominio del cliente: los scripts de conversión COCO y entrenamiento permiten adaptar el detector a las imágenes reales de una planta concreta, algo que la propia model card recomienda explícitamente.
+- Integración en sistemas de visión embebida: el ONNX de 108 MB en FP32 es exportable a formatos de runtime de borde, aunque el autor no documenta conversiones a INT8 ni a TensorRT.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor sobre el split de validacion del dataset jhboyo/ppe-dataset:
+Métricas reportadas por el autor en el split de validación del dataset `jhboyo/ppe-dataset`:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | mAP50 | 0,938 |
 | mAP50:95 | 0,677 |
-| Precision | 0,912 |
+| Precisión | 0,912 |
 | Recall | 0,888 |
-| Tamano del modelo | 108 MB (ONNX, FP32) |
-| Hardware de entrenamiento | RTX 3060 12 GB |
-| Tiempo de entrenamiento | ~3 h 30 min, 20 epocas |
+| Tamaño del artefacto | 108 MB (ONNX, FP32) |
+| Hardware de entrenamiento | RTX 3060 12 GB, ~3 h 30 min, 20 épocas |
 
-Comparativa publicada en la model card frente a otros detectores de EPI de Hugging Face (numeros tomados de sus respectivas model cards):
+Comparativa publicada por el autor frente a detectores de EPI populares en Hugging Face (cifras tomadas de sus propias model cards):
 
-| Modelo | mAP50 | Precision | Recall | Licencia |
+| Modelo | mAP50 | Precisión | Recall | Licencia |
 |---|---|---|---|---|
 | Hansung-Cho/yolov8-ppe-detection | 0,744 | 0,831 | 0,685 | AGPL-3.0 |
 | killuminati1/construction-ppe-yolov8 | ~0,76 | ~0,81 | ~0,72 | AGPL-3.0 |
-| Hexmon/vyra-yolo-ppe-detection | no publicado | no disponible | no disponible | AGPL-3.0 |
-| melihuzunoglu/ppe-detection | no publicado | no disponible | no disponible | AGPL-3.0 |
-| Sec365 EPI-1 | 0,938 | 0,912 | 0,888 | Apache-2.0 |
+| Hexmon/vyra-yolo-ppe-detection | no publicada | no disponible | no disponible | AGPL-3.0 |
+| melihuzunoglu/ppe-detection | no publicada | no disponible | no disponible | AGPL-3.0 |
+| Sec365 EPI-1 | 0,938 | 0,912 | 0,888 | Apache-2.0 (según model card) |
 
-El autor advierte que la comparacion no es homogenea: los modelos rivales se evaluan sobre datasets de 10 a 19 clases, mientras que EPI-1 resuelve tres clases, una tarea mas sencilla. No se han publicado latencias ni throughput medidos en la informacion disponible.
+El propio autor advierte de que la comparación no es homogénea: los modelos rivales se entrenaron sobre datasets más difíciles y con 10–19 clases, mientras que EPI-1 resuelve tres clases, lo que facilita las métricas altas. No hay datos de latencia ni de throughput publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; un ONNX de 108 MB en FP32 requiere del orden de unos cientos de MB de memoria, pero el dato no esta publicado.
-- GPU de entrenamiento documentada: RTX 3060 de 12 GB, 20 epocas en unas 3 h 30 min.
-- Cabe en GPU de consumo: si, por tamano del fichero; el modelo se entreno en una RTX 3060, lo que sugiere que la inferencia es viable en gamas similares o inferiores.
-- Opciones de despliegue: ONNX Runtime es la via natural al distribuirse como `.onnx`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision). Tampoco se menciona TensorRT.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un ONNX FP32 de 108 MB y una variante "nano" de RF-DETR, el peso en memoria es de unos pocos cientos de MB, pero el autor no publica la cifra.
+- GPU de entrenamiento de referencia: una RTX 3060 de 12 GB completó 20 épocas en aproximadamente 3 horas y 30 minutos.
+- GPU recomendadas: no disponibles; no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, el entrenamiento se realizó en una RTX 3060 de 12 GB; la inferencia en GPUs de gama media o inferior no está documentada.
+- Opciones de despliegue: ejecución directa con ONNX Runtime mediante el script `infer.py` incluido; no se documentan integraciones con vLLM, TGI, Ollama ni llama.cpp (no aplican a un detector visual).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Clases | mAP50 | Licencia | Formato | Documentacion |
-|---|---|---|---|---|---|
-| Sec365 EPI-1 | 3 (casco, sin casco, chaleco) | 0,938 | Apache-2.0 | ONNX | PT-BR |
-| Hansung-Cho/yolov8-ppe-detection | 10-19 (EPI variado) | 0,744 | AGPL-3.0 | YOLO | EN |
-| killuminati1/construction-ppe-yolov8 | EPI de construccion | ~0,76 | AGPL-3.0 | YOLO | EN |
-| Hexmon/vyra-yolo-ppe-detection | EPI de construccion | no publicado | AGPL-3.0 | YOLO | EN |
+| Aspecto | Sec365 EPI-1 | Hansung-Cho/yolov8-ppe-detection | killuminati1/construction-ppe-yolov8 | Hexmon/vyra-yolo-ppe-detection |
+|---|---|---|---|---|
+| Arquitectura | RF-DETR nano | YOLOv8 | YOLOv8 | YOLO |
+| Clases | 3 (casco, sin casco, chaleco) | 10–19 según card | 10–19 según card | no detallado |
+| mAP50 | 0,938 | 0,744 | ~0,76 | no publicada |
+| Licencia | Apache-2.0 (card) / CC-BY-NC-4.0 (metadatos) | AGPL-3.0 | AGPL-3.0 | AGPL-3.0 |
+| Documentación | PT-BR | EN | EN | no disponible |
+| Formato | ONNX | pesos YOLO / PyTorch | pesos YOLO / PyTorch | pesos YOLO |
+| Descargas | 0 | líder de la categoría | no disponible | no disponible |
 
-La diferencia clave frente a los alternativas no es solo el mAP, sino la combinacion de licencia Apache-2.0, distribucion en ONNX y publicacion de metricas de validacion. El precio es un alcance mas reducido: tres clases frente a las 10-19 de los rivales.
+La ventaja declarada de EPI-1 es la licencia sin copyleft y las métricas publicadas; su desventaja es la cobertura de clases, limitada a casco y chaleco frente a los modelos YOLO de la competencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de deteccion visual: identifica presencia de EPI en la imagen, no certifica conformidad con normativa de seguridad laboral (NR en Brasil).
-- Entrenado con imagenes publicas de internet; el autor recomienda validar sobre el video real del cliente antes de confiar en el modelo en produccion.
-- Distancia maxima fiable: personas que ocupen al menos el 3 % de la altura del frame. Los fallos de recall (~11 %) se concentran en personas pequenas al fondo o parcialmente ocluidas.
-- No detecta guantes, botas ni gafas en esta version; para ello existe EPI-2.
-- Dataset de solo tres clases, lo que hace los numeros de mAP no directamente comparables con detectores de 10-19 clases.
-- Documentacion y etiquetas en portugues de Brasil; no hay version en castellano ni en otros idiomas.
-- Sin datos publicados de sesgos, latencia, throughput ni comportamiento con cuantizacion INT8.
-- Licencia Apache-2.0 permite uso comercial, pero no se ofrece garantia alguna sobre el rendimiento en dominios distintos al de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion externa practicamente inexistente.
+- Es un detector visual de presencia de EPI: no certifica cumplimiento normativo NR ni sustituye una evaluación de seguridad.
+- Riesgo de falsos positivos y negativos documentado por el autor: los ~11 % de casos no detectados corresponden típicamente a personas pequeñas en el fondo del encuadre o parcialmente ocultas.
+- Distancia máxima fiable: las personas deben ocupar al menos aproximadamente un 3 % de la altura del encuadre.
+- No detecta guantes, botas ni gafas; para ello el autor remite a Sec365 EPI-2.
+- Entrenado con imágenes públicas de internet: la model card recomienda validar sobre el vídeo del cliente antes de confiar en el modelo.
+- Conflicto de licencias sin resolver: la model card indica Apache-2.0, los metadatos de Hugging Face indican `cc-by-nc-4.0`. Hasta que el autor aclare cuál prevalece, el uso comercial en producción no está garantizado.
+- Sesgos conocidos: no se publica análisis de sesgo por tono de piel, género, iluminación, ángulo de cámara ni condiciones de poca luz.
+- Idiomas: la documentación y las etiquetas están en portugués de Brasil; no se han validado escenas de otros países ni convenciones de EPI distintas.
+- Repositorio recién creado, con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sec365/sec365-epi-1
 - Dataset de entrenamiento: https://huggingface.co/datasets/jhboyo/ppe-dataset
-- Modelo Sec365 EPI-2 (guantes, gafas, botas): https://huggingface.co/Sec365/sec365-epi-2
-- Modelo Sec365 SAC-1 (SLM con mezcla de expertos): https://huggingface.co/Sec365/sec365-sac-1
-- Sitio del autor: https://Sec365.ia.br
+- Modelo complementario (guantes, botas, gafas): https://huggingface.co/Sec365/sec365-epi-2
+- DOI del artefacto: https://doi.org/10.57967/hf/12684
+- ORCID de Delvek da Silva Venceslau de Sousa: https://orcid.org/0000-0002-4542-3926
+- ORCID de Allan Douglas Bento da Costa: https://orcid.org/0000-0002-7068-8889
+- ORCID de Kalleb Guimarães Ferreira: https://orcid.org/0009-0006-6665-536X
+- Repositorio del modelo rival con más descargas (referencia de comparativa): https://huggingface.co/Hansung-Cho/yolov8-ppe-detection

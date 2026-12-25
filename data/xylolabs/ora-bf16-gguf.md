@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Ora-BF16-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo Amazon-FAR/Ora-BF16, un modelo vision-language-action (VLA) de 9B parametros disenado para razonar en lenguaje natural y controlar dos brazos roboticos a 30 Hz. El modelo original lo desarrolla Amazon FAR y esta basado en Qwen3.5-9B; Xylolabs publica las cuantizaciones calibradas con imatrix para su uso en llama.cpp y entornos compatibles.
+Ora-BF16-GGUF es la version cuantizada en formato GGUF del modelo vision-lenguaje-accion (VLA) Ora-BF16, desarrollado por Amazon FAR (grupo de investigacion de Frontier AI & Robotics) y convertida por Xylolabs para su uso con llama.cpp. El modelo base es una politica de 9B parametros derivada de Qwen3.5-9B que razona en lenguaje natural y controla dos brazos roboticos a 30 Hz.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo VLA de 9B en hardware local mediante GGUF, con cuantizaciones desde Q2_K (3.940 GB) hasta Q8_0 (9.561 GB), manteniendo una fidelidad medida frente a BF16. Esto facilita el despliegue en robots de bajo coste o entornos de investigacion sin GPU de datacenter.
+La relevancia de esta publicacion radica en que traslada un modelo VLA de robotes, originalmente pensado para ejecutarse en BF16 o formatos acelerados como FP8/NVFP4, a una familia de cuantizaciones GGUF calibradas con imatrix (desde Q2_K hasta Q8_0) que pueden desplegarse en GPUs de consumo mediante llama.cpp. Incluye ademas proyectores multimodales (mmproj) en Q8_0 y BF16 para el codificador de vision, un imatrix propio y los ficheros de tokenizacion de acciones del modelo.
 
-La arquitectura exacta, el contexto maximo y los idiomas no se detallan en la informacion disponible; el pipeline es image-text-to-text y la licencia es Apache 2.0.
+El repositorio ocupa 60,5 GB, aunque cada fichero de cuantizacion individual pesa entre 3,9 GB (Q2_K) y 9,6 GB (Q8_0), lo que permite seleccionar el tamano segun el presupuesto de VRAM disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en Qwen3.5-9B; detalles de arquitectura no disponibles |
-| Parametros totales | 8.985.383.424 (aprox. 9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_XXS, Q2_K; proyector visual Q8_0 y BF16; imatrix incluido |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal vision-lenguaje-accion (VLA) basado en Qwen3.5-9B; proyector de vision separado (mmproj) |
+| Parametros totales | 8.985.383.424 (~9B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de llama-server usa `-c 8192` |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_XXS, Q2_K; mmproj en Q8_0 y BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal mmproj en GGUF; tambien disponible en NVFP4 |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Informacion adicional: repositorio de 60,5 GB; mmproj-Ora-BF16-Q8_0.gguf (624,2 MB); mmproj-Ora-BF16-BF16.gguf (921,7 MB); Ora-BF16.imatrix.gguf (8,7 MB); revision upstream `88b958391a`.
 
 ## Arquitectura y entrenamiento
 
-Ora es un modelo vision-language-action de 9B parametros basado en Qwen3.5-9B, exportado en BF16 por Amazon FAR sin cuantizacion. El repositorio incluye el procesador de camara y los tokenizadores de texto y de acciones, lo que indica que el modelo consume imagenes de camara y emite tokens de accion ademas de texto. El modelo razona en palabras y controla dos brazos roboticos a 30 Hz.
+Ora es un modelo vision-lenguaje-accion de 9B parametros construido sobre Qwen3.5-9B. El pipeline declarado es `image-text-to-text`: recibe imagenes (previsiblemente de camaras de robot) y texto, razona en lenguaje natural y emite tokens de accion que se traducen en comandos de control para dos brazos roboticos a 30 Hz. El modelo se exporta en BF16 desde la politica original de Amazon-FAR, incluyendo el procesador de camara y los tokenizadores de texto y de acciones.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El autor indica que el paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion. Las cuantizaciones GGUF de Xylolabs estan calibradas con imatrix y evaluadas frente a BF16 con `llama-perplexity` en una NVIDIA H200 con FlashAttention.
+Esta publicacion concreta no introduce cambios arquitectonicos: es una conversion de pesos a GGUF con calibracion imatrix (fichero `Ora-BF16.imatrix.gguf`), lo que permite cuantizaciones de menor bit-depth con perdida controlada frente a BF16. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empeo RLHF o DPO; el autor original indica que el paper, el codigo de entrenamiento y la infraestructura de RL se publicaran mas adelante.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en lenguaje natural como parte del bucle de control del robot.
-- Procesamiento de imagenes de camara (pipeline image-text-to-text) mediante el proyector multimodal mmproj.
-- Generacion de tokens de accion para controlar dos brazos roboticos a 30 Hz.
-- Conversacion multi-turno (tag `conversational`).
-- Compatibilidad con endpoints y llama.cpp (`--jinja`).
-- Capacidades multilingues: no disponibles.
-- Tool calling, agentes y modos de razonamiento especiales: no disponibles en la informacion proporcionada.
+- Razonamiento textual previo a la accion (el modelo "razona en palabras" antes de emitir comandos, segun la model card).
+- Comprension de imagen y texto (pipeline image-text-to-text) con codificador de vision separado via mmproj.
+- Generacion de tokens de accion para control robotes de dos brazos a 30 Hz.
+- Conversacion multiturno (tag `conversational`).
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`) y con llama-server mediante `--jinja`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso general: no disponibles mas alla del bucle percepcion-razonamiento-accion propio del VLA.
 
 ## Casos de uso
 
-- Control de brazos roboticos en laboratorio: el modelo recibe imagenes de camara y emite tokens de accion a 30 Hz, adecuado para tareas de manipulacion de dos brazos en entornos de investigacion.
-- Despliegue en robot de bajo coste: con cuantizaciones Q4_K_M (5.703 GB) o Q4_K_S (5.380 GB) el modelo cabe en GPU de consumo, permitiendo prototipos de robotica sin hardware de datacenter.
-- Investigacion en VLA: la version Q8_0 (9.561 GB) ofrece una fidelidad cercana a BF16 (KL medio 0.001431, Top-1 98.29%) para experimentos que requieren reproducibilidad.
-- Evaluacion comparativa de cuantizaciones: la tabla de KL por tamano permite elegir el compromiso precision/memoria segun la GPU disponible en cada experimento.
-- Integracion en pipelines llama.cpp: el servidor `llama-server` con `--mmproj-url` y `-c 8192` permite exponer el modelo como servicio HTTP para pruebas de percepcion y accion.
-- Prototipado de politicas de robotica en simulacion o banco de pruebas: el modelo puede razonar en texto sobre la escena antes de emitir acciones, facilitando la depuracion del comportamiento.
-- Uso en entornos sin aceleracion FP8/NVFP4: la version BF16 y sus GGUF son la opcion indicada cuando la GPU o el runtime no soportan esos formatos.
+- Control de brazos roboticos en investigacion: sirve como politica de referencia ligera que puede ejecutarse en una GPU de consumo con Q4_K_M (~5,7 GB) manteniendo un acuerdo de top-1 del 93,01 % frente a BF16, adecuado para prototipos en laboratorio antes de pasar a pesos BF16 o NVFP4.
+- Teleoperacion asistida / aumento de demostraciones: el modelo puede generar secuencias de acciones a partir de observaciones de camara, utiles para ampliar datasets de aprendizaje por imitacion sin necesidad de un segundo operador humano.
+- Evaluacion rapida de checkpoints VLA: las cuantizaciones permiten cargar el modelo en memoria con llama.cpp en una sola GPU y comparar el comportamiento de la politica con distintas precisiones antes de comprometer hardware.
+- Robots de sobremesa y plataformas con presupuesto de VRAM reducido: Q2_K (3,9 GB) o IQ3_XXS (4,0 GB) reducen el requisito hasta niveles compatibles con GPUs de 8 GB, a costa de un acuerdo top-1 del 78,94 % y 83,17 % respectivamente.
+- Prototipado de tareas de manipulacion bimodal: al recibir imagen y texto, puede condicionarse con instrucciones en lenguaje natural para seleccionar objetos o realizar gestos, lo que facilita iterar sobre nuevas tareas sin reentrenar.
+- Integracion en entornos de simulacion o gemelos digitales: llama-server expone una API local que permite conectar la politica a un simulador robotes, registrar trazas y validar planes de accion antes del despliegue real.
 
 ## Benchmarks y rendimiento
 
-Resultados de fidelidad de las cuantizaciones GGUF frente a BF16, medidos con `llama-perplexity` en NVIDIA H200 (WikiText-2 80x512, chat nativo 39x512 y held-out 40x512):
+La model card publica perdida KL frente a BF16 medida con `llama-perplexity` en NVIDIA H200 (`-ngl 99`, FlashAttention activado) sobre tres particiones: WikiText-2 (80x512), chat nativo (39x512) y held-out (40x512). Tambien informa de acuerdo top-1 y aciertos en un conjunto de respuestas ("Answers").
 
-| Cuantizacion | Tamano | KL Wiki | KL Chat | KL Held | KL medio | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 9.561 GB | 0.001393 | 0.001343 | 0.001558 | 0.001431 | 98.29% | 6/7 |
-| Q6_K | 7.385 GB | 0.003830 | 0.003223 | 0.003096 | 0.003383 | 97.13% | 6/7 |
-| Q5_K_M | 6.519 GB | 0.006927 | 0.007142 | 0.006305 | 0.006791 | 95.86% | 6/7 |
-| Q5_K_S | 6.329 GB | 0.008445 | 0.007839 | 0.007679 | 0.007988 | 95.71% | 6/7 |
-| Q4_K_M | 5.703 GB | 0.021997 | 0.019911 | 0.019246 | 0.020385 | 93.01% | 6/7 |
-| Q4_K_S | 5.380 GB | 0.025786 | 0.022235 | 0.022748 | 0.023590 | 92.48% | 6/7 |
-| IQ4_XS | 5.281 GB | 0.031345 | 0.026449 | 0.026601 | 0.028132 | 92.12% | 6/7 |
-| Q3_K_M | 4.701 GB | 0.094346 | 0.080480 | 0.086578 | 0.087135 | 86.47% | 6/7 |
-| IQ3_XXS | 4.028 GB | 0.139325 | 0.125467 | 0.128414 | 0.131069 | 83.17% | 6/7 |
-| Q2_K | 3.940 GB | 0.222854 | 0.203120 | 0.214002 | 0.213325 | 78.94% | 5/7 |
+| Cuantizacion | Tamano | Mean KL | Top-1 | Answers |
+|---|---:|---:|---:|---:|
+| Q8_0 | 9,561 GB | 0,001431 | 98,29 % | 6/7 |
+| Q6_K | 7,385 GB | 0,003383 | 97,13 % | 6/7 |
+| Q5_K_M | 6,519 GB | 0,006791 | 95,86 % | 6/7 |
+| Q5_K_S | 6,329 GB | 0,007988 | 95,71 % | 6/7 |
+| Q4_K_M | 5,703 GB | 0,020385 | 93,01 % | 6/7 |
+| Q4_K_S | 5,380 GB | 0,023590 | 92,48 % | 6/7 |
+| IQ4_XS | 5,281 GB | 0,028132 | 92,12 % | 6/7 |
+| Q3_K_M | 4,701 GB | 0,087135 | 86,47 % | 6/7 |
+| IQ3_XXS | 4,028 GB | 0,131069 | 83,17 % | 6/7 |
+| Q2_K | 3,940 GB | 0,213325 | 78,94 % | 5/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, exito en tareas roboticas) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, tasas de exito en tareas roboticas) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 3.940 GB (Q2_K) y 9.561 GB (Q8_0) para los pesos, mas el proyector mmproj (624.2 MB en Q8_0 o 921.7 MB en BF16) y la cache KV segun contexto.
-- GPU recomendadas: NVIDIA H200 para las mediciones de referencia; cualquier GPU con memoria suficiente para la cuantizacion elegida.
-- GPU de consumo: Q4_K_M (5.703 GB) y Q4_K_S (5.380 GB) caben en GPU de 8 GB o superiores; Q2_K (3.940 GB) y IQ3_XXS (4.028 GB) caben en GPU de 6 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-perplexity`), endpoints compatibles; el autor no menciona vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el control de los brazos roboticos se especifica a 30 Hz en el modelo original, pero no se detalla el rendimiento de las cuantizaciones GGUF.
+- VRAM estimada para inferencia con los ficheros GGUF: entre 3,9 GB (Q2_K) y 9,6 GB (Q8_0) solo para los pesos; anadir el mmproj (0,6-0,9 GB) y la cache KV para la ventana de contexto usada.
+- GPU recomendadas: NVIDIA H200 (usada por Xylolabs para la evaluacion KL) o GPUs de centro de datos comparables (A100, H100) con `-ngl 99`.
+- Compatibilidad con GPU de consumo: si. Modelos de 24 GB (RTX 3090/4090) permiten cargar Q8_0 con mmproj y contexto largo; GPUs de 16 GB admiten Q5_K_M o Q4_K_M con holgura; GPUs de 8 GB pueden ejecutar Q2_K o IQ3_XXS renunciando a precision y a contexto reducido.
+- Opciones de despliegue: llama.cpp (`llama-server -hf Xylolabs/Ora-BF16-GGUF:Q4_K_M --mmproj-url ... -ngl 99 -c 8192 --jinja`), y cualquier runtime compatible con GGUF y proyectores mmproj (por ejemplo, Ollama si acepta imagenes y mmproj adicionales; no se detalla en la model card).
+- Latencia y throughput: no disponibles. La model card no publica cifras de latencia; el uso robotes objetivo es de 30 Hz, pero se refiere al modelo base y depende del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ora-BF16-GGUF (esta ficha) | ~9B | no disponible | GGUF, NVFP4 | Apache 2.0 | Hugging Face |
-| Amazon-FAR/Ora-BF16 | ~9B | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B (base) | ~9B | no disponible | BF16 y otros | no disponible en la informacion | Hugging Face |
+| Xylolabs/Ora-BF16-GGUF | ~9B | no disponible | Apache 2.0 | GGUF | VLA con cuantizaciones Q2_K a Q8_0 y mmproj |
+| Xylolabs/Ora-BF16-NVFP4 | ~9B | no disponible | Apache 2.0 | NVFP4 | Misma politica en formato FP4 para GPUs con soporte |
+| Amazon-FAR/Ora-BF16 | ~9B | no disponible | Apache 2.0 | BF16 | Modelo base de referencia |
+| Qwen3.5-9B | ~9B | no disponible | Licencia de Qwen (no detallada en la ficha) | safetensors | Backbone del que deriva Ora; carece de cabeza de accion y procesador de camara |
 
-No se dispone de datos de rendimiento de tareas para comparar con otras alternativas VLA; la comparativa se limita a parametros, formato y licencia.
+La comparativa con otros VLA (por ejemplo, modelos de robotics de 7-9B) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo VLA, las salidas de accion deben validarse en el bucle de control.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas no se indican; el ejemplo de ejecucion usa 8192 tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; deben respetarse los avisos LICENSE y NOTICE del repositorio.
-- En cuantizaciones bajas (Q3_K_M, IQ3_XXS, Q2_K) la fidelidad cae notablemente (KL medio 0.087135, 0.131069 y 0.213325; Top-1 86.47%, 83.17% y 78.94%), por lo que no se recomiendan para control robotico preciso.
-- El modelo base indica que el paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion, lo que limita la reproducibilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Modelo especializado en robots: se espera una utilidad muy limitada fuera de tareas de percepcion-accion; puede sufrir alucinaciones en texto generico, aunque el autor no detalla tasas.
+- Las cuantizaciones bajas pierden precision: Q3_K_M, IQ3_XXS y Q2_K degradan apreciablemente el acuerdo top-1 (86,47 %, 83,17 %, 78,94 %) frente a BF16; solo Q2_K falla una respuesta adicional (5/7 frente a 6/7). Para despliegues reales se recomienda Q4_K_M o superior.
+- La ventana de contexto no esta declarada en la model card; el ejemplo de llama-server limita a 8192 tokens, y amplitudes mayores no estan verificadas.
+- La licencia Apache 2.0 cubre los pesos derivados y las modificaciones de Xylolabs segun esa licencia; es necesario revisar `LICENSE` y `NOTICE` por atribuciones a Amazon FAR. La ficha no establece restricciones adicionales, pero los usuarios deben cumplir con la licencia upstream de Qwen3.5-9B si aplica.
+- No se dispone de informacion sobre sesgos del modelo; procede de Qwen3.5-9B y de pesos adicionales de robotics sin documentar.
+- Los ficheros mmproj son opcionales pero necesarios para la entrada de imagen: elige Q8_0 (624,2 MB) o BF16 (921,7 MB). El repositorio pesa 60,5 GB, por lo que descargar el repo completo no es necesario; usa el fichero concreto de la cuantizacion elegida.
+- El paper, codigo de entrenamiento y detalles de RL del modelo base estan pendientes de publicacion, lo que impide auditar el proceso de entrenamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Ora-BF16-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ora-BF16-GGUF
 - Modelo base: https://huggingface.co/Amazon-FAR/Ora-BF16
-- Revision upstream: https://huggingface.co/Amazon-FAR/Ora-BF16/tree/88b958391af7f29bcbbd166727d104d45391b713
+- Version NVFP4: https://huggingface.co/Xylolabs/Ora-BF16-NVFP4
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
+- Sitio del proyecto: https://ora-omni.github.io
 - Repositorio GitHub: https://github.com/amazon-far/Ora
-- Web del proyecto: https://ora-omni.github.io
-- Demo en Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
 - Coleccion de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c
-- Formato NVFP4: https://huggingface.co/Xylolabs/Ora-BF16-NVFP4
-- Proyecto Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmark: https://huggingface.co/Xylolabs/Ora-BF16-GGUF/blob/main/BENCHMARKS.md
-- CSV de precision: https://huggingface.co/Xylolabs/Ora-BF16-GGUF/blob/main/accuracy-by-size.csv
-- Manifiesto: https://huggingface.co/Xylolabs/Ora-BF16-GGUF/blob/main/MANIFEST
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Revision upstream concreta: https://huggingface.co/Amazon-FAR/Ora-BF16/tree/88b958391af7f29bcbbd166727d104d45391b713
+- Backbone Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

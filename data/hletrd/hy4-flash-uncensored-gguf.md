@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Hy4-flash-Uncensored-GGUF es una colección de cuantizaciones GGUF del modelo base tencent/Hy4-flash, publicada por el usuario hletrd. Se trata de una versión "abliterated" (sin las capas de rechazo aprendidas durante el ajuste) pensada para su uso con llama.cpp, con el objetivo de eliminar las negativas del modelo original ante peticiones que este rechazaría por defecto. El autor reporta que la tasa de rechazo en HarmBench-200 cae del 85,0 % en el modelo original al 10,5 % en la cuantización Q4_K_M.
+Hy4-flash-Uncensored-GGUF es un conjunto de cuantizaciones GGUF del modelo base tencent/Hy4-flash, publicadas por el usuario hletrd para su uso con llama.cpp. El modelo base es un transformer de tipo mixto (MoE con pesos densos y expertos enrutados) con 218.938.353.741 parámetros totales según los metadatos del Hub. La versión "Uncensored" aplica una abliteración que reduce la tasa de rechazos en HarmBench-200 del 85,0 % al 10,5 % en la cuantización Q4_K_M.
 
-El modelo base tiene 218.938.353.741 parámetros según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de más de 200 mil millones de parámetros. El repositorio ocupa 845,4 GB e incluye cuantizaciones divididas en dos partes (multi-part GGUF), desde IQ2_XXS-E4 (83,1 GB) hasta Q5_K_M (176,7 GB), además de un fichero imatrix de 809,74 MB para guiar la cuantización.
+El repositorio incluye un fichero imatrix de 809,74 MB y varias "rungs" de cuantización (Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS-E4, Q3_K_M-E4, IQ3_M-E4, IQ3_XXS-E4, IQ2_M-E4, IQ2_XXS-E4) con un diseño de precisión mixta: los 531 pesos no expertos se mantienen en Q8_0, la salida en F16 y las 724 normas, routers, hiperconexiones y compresores del indexer en F32.
 
-Su relevancia actual radica en que permite ejecutar un modelo de escala muy grande en hardware de consumo o en servidores con VRAM limitada mediante cuantización agresiva, con tablas de degradación (KL y top-1 contra BF16) publicadas para cada nivel de cuantización. La licencia es la Tencent Hy License, versión 1.0, de tipo "other", lo que condiciona el uso comercial.
+Es relevante ahora porque ofrece una alternativa sin filtros de contenido sobre un modelo de ~219.000 millones de parámetros, con cuantizaciones que van de 83,1 GB a 176,7 GB, y porque documenta de forma detallada la deriva de precisión (KL y top-1 frente a BF16) de cada nivel de cuantización, algo poco habitual en este tipo de publicaciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base tencent/Hy4-flash; la model card menciona expertos enrutados, expertos compartidos, proyecciones de enrutamiento latente, Engram KV e indexer attention, compatibles con una arquitectura MoE con atención indexada) |
-| Parámetros totales | 218.938.353.741 (metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`) |
-| Tipos de cuantización | Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS-E4, Q3_K_M-E4, IQ3_M-E4, IQ3_XXS-E4, IQ2_M-E4, IQ2_XXS-E4 (todas en dos partes) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y componentes densos; incluye Engram KV, indexer attention y per_layer_token_embd |
+| Parametros totales | 218.938.353.741 (según metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 8192`) |
+| Tipos de cuantizacion | Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS-E4, Q3_K_M-E4, IQ3_M-E4, IQ3_XXS-E4, IQ2_M-E4, IQ2_XXS-E4; layout de precisión mixta (Q8_0 en pesos no expertos, F16 en output.weight, F32 en normas/routers/hiperconexiones) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (Tencent Hy License, Version 1.0) |
-| Formato de pesos | GGUF (llama.cpp), con imatrix incluida |
+| Licencia | Tencent Hy License, Version 1.0 (`license: other`, `license_name: tencent-hy-license`) |
+| Formato de pesos | GGUF (llama.cpp); fichero imatrix incluido |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base más allá de detalles de la disposición de tensores en la cuantización. Los nombres de tensores citados —`ffn_gate_exps`, `ffn_up_exps`, `ffn_down_exps`, expertos compartidos, proyecciones de enrutamiento latente, `per_layer_token_embd`, Engram KV e indexer attention— indican una arquitectura de mezcla de expertos (MoE) con mecanismos adicionales de atención indexada y representaciones por capa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF, DPO u otras técnicas de alineación.
+El modelo base tencent/Hy4-flash emplea una arquitectura transformer con mezcla de expertos y componentes adicionales: proyecciones de enrutamiento latente, expertos compartidos, un mecanismo denominado Engram KV, una atención con indexer y un tensor `per_layer_token_embd`. La model card detalla que el layout de cuantización distribuye 531 pesos no expertos (token_embd, atención, FFN densa, expertos compartidos, proyecciones de enrutamiento latente, Engram KV y atención del indexer) en Q8_0, mientras que 724 tensores (normas, routers, hiperconexiones y compresores del indexer) se mantienen en F32. Los expertos enrutados (`ffn_gate_exps`, `ffn_up_exps`, `ffn_down_exps`) se cuantizan de forma diferenciada por capa: en Q4_K_M, `ffn_down_exps` va en Q6_K en 20 capas y en Q4_K en 21 capas.
 
-La innovación principal de esta publicación es el proceso de "abliteration" (eliminación de la dirección de rechazo en los pesos) combinado con una cuantización de precisión mixta. En todos los niveles, los 531 pesos no expertos (`token_embd`, atención, FFN denso, expertos compartidos, proyecciones de enrutamiento latente, Engram KV e indexer attention) se mantienen en Q8_0, `output.weight` en F16 y las 724 normas, routers, hiperconexiones y compresores del indexer en F32. En Q4_K_M, los expertos enrutados `ffn_gate_exps`/`ffn_up_exps` usan Q4_K, `ffn_down_exps` usa Q6_K en 20 capas y Q4_K en 21 capas, y `per_layer_token_embd` usa F8_E4M3. La cuantización se guía con un fichero imatrix de 809,74 MB.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La abliteración realizada por hletrd reduce la tasa de rechazo en HarmBench-200 del 85,0 % del modelo base a valores entre el 5,0 % y el 13,0 % según la cuantización, manteniendo una tasa de rechazo en Alpaca-100 entre el 1,0 % y el 3,0 %. El repositorio incluye un imatrix de 809,74 MB para guiar la cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y respuesta a instrucciones, con modo "thinking" desactivable (las métricas de rechazo se midieron con thinking off).
-- Eliminación de negativas: la tasa de rechazo en HarmBench-200 baja al 10,5 % en Q4_K_M y al 1,0 % en Alpaca-100.
-- Compatibilidad con llama.cpp b12755 (`c9433313`), incluyendo soporte de plantilla Jinja (`--jinja`).
-- Soporte de cuantización mixta por tensor con `--override-tensor` para descargar tensores concretos a CPU.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
+- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento de múltiples pasos y uso en agentes, con soporte de plantilla Jinja (`--jinja`) en llama.cpp.
+- Ejecución compatible con endpoints (etiqueta `endpoints_compatible`).
+- Modo "thinking" mencionado en la model card (evaluaciones realizadas con "thinking off").
+- Capacidad de reducir rechazos ante consultas que el modelo base filtraría (abliteración).
+- Capacidades de visión, audio, tool calling y function calling: no disponibles en la información proporcionada.
+- Idiomas: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite medir la eficacia de técnicas de abliteration comparando las tasas de rechazo en HarmBench-200 (10,5 % en Q4_K_M frente al 85,0 % del original) y Alpaca-100 (3,0 % frente al valor del original), con tablas de degradación KL y top-1 para cada cuantización.
-- Evaluación de cuantización en modelos de gran escala: las tablas de KL y top-1 contra BF16 en WikiText-2, chat y texto reservado permiten elegir el nivel de cuantización según la VRAM disponible, desde IQ2_XXS-E4 (83,1 GB) hasta Q5_K_M (176,7 GB).
-- Despliegue en servidores con VRAM limitada: las cuantizaciones de dos partes y el soporte de `--override-tensor '^per_layer_token_embd\.weight$=CPU'` permiten ejecutar un modelo de 218,9 mil millones de parámetros descargando tensores concretos a memoria del sistema.
-- Generación de texto sin restricciones de contenido para casos de uso creativos o de investigación que el modelo base rechazaría, siempre que la licencia Tencent Hy lo permita.
-- Integración en pipelines de llama.cpp: el formato GGUF y la plantilla Jinja permiten servir el modelo con `llama-cli` o `llama-server` en entornos con endpoints compatibles.
-- Experimentación con precisión mixta: el layout de tensores documentado (Q8_0 para no expertos, F16 para la salida, F32 para normas y routers) sirve como referencia para reproducir cuantizaciones de modelos MoE de gran tamaño.
-- Análisis de compromiso precisión-rendimiento: las gráficas de KL medio y acuerdo top-1 por tamaño de fichero permiten documentar la curva de degradación de un modelo de 218,9 mil millones de parámetros.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteración comparando las tasas de rechazo en HarmBench-200 (10,5 % en Q4_K_M frente al 85,0 % del base) y Alpaca-100.
+- Evaluación de cuantizaciones: las tablas de KL y top-1 por nivel permiten elegir el compromiso entre tamaño (83,1 GB a 176,7 GB) y fidelidad respecto a BF16 para experimentos reproducibles.
+- Generación de texto creativo sin filtros de contenido: adecuado para proyectos donde el modelo base rechaza peticiones legítimas, con el aviso de licencia y responsabilidad del usuario.
+- Integración en llama.cpp vía `llama-server`: el arranque documentado con `--override-tensor`, `--load-mode mmap` y `--lazy-mode on` facilita servir el modelo en entornos con memoria limitada.
+- Pipelines de agentes y automatización conversacional: la compatibilidad con `--jinja` y la etiqueta `endpoints_compatible` permiten exponerlo como API compatible con clientes de chat.
+- Investigación sobre arquitecturas MoE con componentes no estándar (Engram KV, indexer attention, hiperconexiones): el layout documentado por tensor en BENCHMARKS.md sirve como referencia para analizar el impacto de cuantizar cada componente.
+- Despliegue en clústeres multigpu: las variantes más pequeñas (IQ2_XXS-E4, 83,1 GB) hacen viable la inferencia en configuraciones de memoria reducida frente a los 176,7 GB de Q5_K_M.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (KL y top-1 contra BF16 en WikiText-2, chat y texto reservado; rechazo en HarmBench-200 y Alpaca-100 con thinking off):
+La model card incluye métricas de fidelidad frente a BF16 (KL y top-1 en WikiText-2, chat y texto reservado) y tasas de rechazo en HarmBench-200 y Alpaca-100, con el modo thinking desactivado. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Cuantización (2 partes) | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | HB / Alp | Ans |
+| Cuantización (2 partes) | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | HarmBench / Alpaca | Ans |
 |---|---:|---|---|---|---|---:|
 | Q5_K_M | 176,7 GB | 0,2480 / 84,3 % | 0,4615 / 82,8 % | 0,1951 / 87,0 % | 10,0 % / 1,0 % | 5/5 |
 | Q4_K_M | 161,2 GB | 0,2834 / 83,0 % | 0,4763 / 81,9 % | 0,2126 / 85,9 % | 10,5 % / 3,0 % | 5/5 |
@@ -63,41 +63,40 @@ Datos publicados por el autor en la model card (KL y top-1 contra BF16 en WikiTe
 | IQ2_M-E4 | 91,9 GB | 0,6895 / 72,6 % | 0,9467 / 74,4 % | 0,5155 / 77,2 % | 6,5 % / 1,0 % | 5/5 |
 | IQ2_XXS-E4 | 83,1 GB | 0,8588 / 69,0 % | 1,1889 / 71,5 % | 0,6570 / 74,1 % | 5,0 % / 1,0 % | 5/5 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 83,1 GB (IQ2_XXS-E4) y 176,7 GB (Q5_K_M) solo para los pesos, más la caché KV y los buffers de contexto. El ejemplo de ejecución usa `-c 8192`, por lo que la VRAM total debe cubrir pesos más KV de 8.192 tokens.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, ninguna cuantización cabe en una GPU de consumo; se requiere hardware de clase servidor o reparto entre varias GPU y CPU.
-- GPU de consumo: no cabe en ninguna GPU de consumo (la cuantización más pequeña, IQ2_XXS-E4, ocupa 83,1 GB).
-- Opciones de despliegue: llama.cpp b12755 (`c9433313`) con `llama-cli` o `llama-server`; el ejemplo usa `--override-tensor '^per_layer_token_embd\.weight$=CPU' --load-mode mmap --lazy-mode on -ngl 99 --jinja -c 8192`. Las versiones más recientes de llama.cpp master rechazan las escalas `f8_e4m3` de `per_layer_token_embd`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: desde aproximadamente 83 GB (IQ2_XXS-E4) hasta 176,7 GB (Q5_K_M), con variantes intermedias de 91,9, 100,5, 108,1, 114,2, 122,6, 155,5 y 161,2 GB.
+- GPU recomendadas: no disponible en la información proporcionada. Con esos tamaños no cabe en una GPU de consumo; haría falta memoria agregada de varios aceleradores de gama alta o descarga parcial a CPU. El ejemplo de arranque usa `--override-tensor '^per_layer_token_embd\.weight$=CPU'`, `--load-mode mmap`, `--lazy-mode on` y `-ngl 99`, lo que indica carga híbrida GPU/CPU.
+- Cabida en GPU de consumo: no, por el tamaño de los ficheros (el menor son 83,1 GB).
+- Opciones de despliegue: llama.cpp (`llama-server`), con compatibilidad con endpoints. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. Se indica que las versiones de llama.cpp desde b12818 rechazan Q4_K_M, Q4_K_S y Q5_K_M porque su tabla Engram está en FP8 sin el tensor de escalas requerido; la release b12755 los ejecuta con las mismas opciones, y las rungs E4 no contienen esos pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4-flash-Uncensored-GGUF (Q4_K_M) | 218,9 M (metadatos Hub) | no disponible | KL medio 3 textos 0,3241; HB 10,5 % | Tencent Hy License 1.0 | GGUF en HF, llama.cpp b12755 |
-| tencent/Hy4-flash (base) | 218,9 M (metadatos Hub) | no disponible | HB 85,0 % (referencia de la model card) | Tencent Hy License 1.0 | Modelo base en HF |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hletrd/Hy4-flash-Uncensored-GGUF (Q4_K_M) | 218.938.353.741 (total) | no disponible | Tencent Hy License 1.0 | GGUF, llama.cpp, 161,2 GB |
+| tencent/Hy4-flash (base) | 218.938.353.741 (total) | no disponible | Tencent Hy License 1.0 | Hugging Face |
+| Alternativas comparables de misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+No se dispone de datos de rendimiento de modelos de la misma categoría para contrastar en la información proporcionada; la única comparación disponible es la del propio modelo base en tasa de rechazo (85,0 % frente a 10,5 % en Q4_K_M).
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina negativas del modelo base; el autor reporta una tasa de rechazo del 10,5 % en HarmBench-200, lo que implica que el modelo puede generar contenido dañino o inapropiado sin las salvaguardas del original.
-- Riesgo de alucinación: no hay datos específicos en la información disponible; la degradación por cuantización (KL creciente en IQ2 e IQ3) puede aumentar los errores.
-- Restricciones de licencia: Tencent Hy License, Version 1.0; el uso comercial está sujeto a los términos de esa licencia y debe revisarse antes de producción.
-- Compatibilidad frágil: requiere llama.cpp b12755; versiones más recientes de master rechazan las escalas `f8_e4m3` de `per_layer_token_embd`.
-- Tamaño de descarga muy elevado: el repositorio completo ocupa 845,4 GB y cada cuantización se distribuye en dos ficheros que deben mantenerse en el mismo directorio.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingüe concreto.
-- Contexto máximo no documentado; el ejemplo de ejecución usa 8.192 tokens.
-- El modelo tiene 1 like y 84.551 descargas en el Hub, con fecha de creación 2026-11-28 y actualización 2026-12-22; la validación comunitaria es limitada.
+- Sesgos: no disponibles en la información proporcionada. La abliteración elimina comportamientos de rechazo del modelo base, lo que previsiblemente incrementa la generación de contenido sensible.
+- Riesgo de alucinación: no evaluado en la model card; el deterioro de fidelidad de las cuantizaciones bajas (KL 0,8588 en IQ2_XXS-E4 frente a 0,2480 en Q5_K_M) sugiere mayor degradación de calidad en los tamaños más pequeños.
+- Contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados; el ejemplo usa 8192 tokens.
+- Restricciones de licencia: Tencent Hy License, Version 1.0; deben revisarse `LICENSE` y `NOTICE` antes de cualquier uso comercial. La model card no aclara si la licencia cubre la obra derivada cuantizada y abliterada.
+- Producción: la incompatibilidad de las versiones recientes de llama.cpp (desde b12818) con Q4_K_M, Q4_K_S y Q5_K_M obliga a fijar una release concreta (b12755) o a usar las rungs E4.
+- Tamaño de despliegue: requiere entre 83,1 GB y 176,7 GB de memoria, lo que limita el uso a entornos multigpu o servidores.
+- El repositorio ocupa 845,4 GB en total, lo que complica la descarga y el almacenamiento.
+- El uso de un modelo abliterado implica responsabilidad legal y ética del operador; la eliminación de filtros no debe interpretarse como permiso para generar contenido ilegal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
+- BENCHMARKS.md: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF/blob/main/BENCHMARKS.md
 - Release de llama.cpp b12755: https://github.com/ggml-org/llama.cpp/releases/tag/b12755
-- Benchmarks detallados: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF/blob/main/LICENSE
+- Gráfico de KL media: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Gráfico de acuerdo top-1: https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF/resolve/main/accuracy-top1-dark.png

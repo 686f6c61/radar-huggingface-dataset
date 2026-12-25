@@ -2,105 +2,102 @@
 
 ## Resumen
 
-`flintglass/Gemma-4-E4B-PrismShell` es un ajuste fino mediante LoRA SFT (r=64) del modelo `google/gemma-4-e4b-it`, publicado por Flintglass Labs bajo licencia Apache-2.0. Su proposito es especializar un modelo pequeno de proposito general en la generacion de pipelines de linea de comandos Bash, AWK y sed verificables por ejecucion, un nicho concreto dentro de DevOps y automatizacion de terminal.
+Gemma-4-E4B-PrismShell es un adaptador LoRA (PEFT) publicado por flintglass sobre el modelo base google/gemma-4-e4b-it, especializado en la generacion de scripts de Bash para entornos Linux, operaciones (DevOps) y fiabilidad de sitio (SRE). El adaptador se ha entrenado sobre el corpus sintetico flintglass/PrismShell-Hard-Corpus (3.200 ejemplos de entrenamiento, 300 de validacion y 500 de test retenido) y todo el material se distribuye bajo licencia Apache-2.0.
 
-El entrenamiento se realizo exclusivamente sobre `flintglass/PrismShell-Hard-Corpus`, un corpus 100 % sintetico generado por un pipeline dual con oraculo de ejecucion Bash y distribuido en 14 dominios, con verificacion de ejecucion bajo `LC_ALL=C`. El resultado es un modelo de 4B de parametros que, segun la evaluacion del autor, pasa del 10,60 % al 45,00 % en la metrica All-3 Exec Pass@1 sobre el conjunto `hard_test` de 500 tareas, superando en esa prueba concreta a modelos mucho mayores como Gemma-4-31B-IT, DeepSeek-V3.2 o GPT-OSS-120B.
+Su relevancia radica en que demuestra que un ajuste LoRA acotado puede superar en tareas de shell a modelos mucho mas grandes: en el conjunto hard_test de 500 tareas, el adaptador eleva el Pass@1 de 11,60 % (modelo base) a 44,40 %, mejora la tasa de cero avisos de ShellCheck del 35,8 % al 84,0 % y reduce la longitud media de salida de 1.415,1 a 656,6 tokens. El modelo base es Gemma-4-E4B, un modelo de la familia Gemma 4 de Google con unos 4.500 millones de parametros efectivos segun la propia model card.
 
-Es relevante ahora porque demuestra que un ajuste fino dirigido sobre un modelo pequeno y con licencia permisiva puede competir con modelos frontera en una tarea estrecha y verificable, reduciendo coste de inferencia y facilitando el despliegue local en entornos de desarrollo y CI.
+El repositorio contiene unicamente los pesos del adaptador (adapter_model.safetensors); para inferencia local autonomo con llama.cpp u Ollama existe una version GGUF Q4_K_M de 4,94 GB publicada aparte. El adaptador se carga con PEFT sobre el modelo base y esta dirigido a pipelines que necesitan scripts Bash correctos y limpios, no a conversacion general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo base es `google/gemma-4-e4b-it`; no se detalla la arquitectura en la informacion proporcionada) |
-| Parametros totales | No disponible (el identificador sugiere ~4B, pero el recuento no esta verificado) |
-| Parametros activos | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer Gemma-4-E4B; arquitectura interna del base no disponible |
+| Parametros totales | No disponible (la model card cita "4.5B effective" para el modelo fine-tuneado) |
+| Parametros activos | No aplica: no se declara arquitectura MoE |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (pesos publicados); GGUF disponible en `flintglass/Gemma-4-E4B-PrismShell-GGUF` |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | No disponible para el adaptador; se referencia GGUF Q4_K_M (4,94 GB) en el repositorio GGUF |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en el repositorio GGUF asociado |
+| Formato de pesos | safetensors (PEFT LoRA adapter: adapter_model.safetensors); GGUF Q4_K_M en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA con rango 64 sobre `google/gemma-4-e4b-it`. No se documenta en la informacion proporcionada la arquitectura interna del modelo base (numero de capas, atencion, tipo de normalizacion, etc.), por lo que no puede detallarse mas alla de que se trata de un transformer de la familia Gemma 4.
+Se trata de un adaptador LoRA entrenado sobre google/gemma-4-e4b-it, un modelo de la familia Gemma 4 con aproximadamente 4.500 millones de parametros efectivos. La model card no detalla la arquitectura interna del base (atencion, capas, cabezas ni mecanismos de atencion), por lo que esos datos no estan disponibles. El adaptador se carga con peft.PeftModel sobre el base en transformers, y para despliegue autonomo se ofrece una version fusionada en GGUF.
 
-El entrenamiento se realizo exclusivamente sobre `flintglass/PrismShell-Hard-Corpus`, un corpus 100 % sintetico con pipelines CLI de Bash, AWK y sed verificados por ejecucion bajo `LC_ALL=C` y repartidos en 14 dominios de SRE/DevOps. El corpus fue sintetizado por un pipeline dual con oraculo de ejecucion Bash empleando `google/gemma-4-26b-a4b-it` y `openai/gpt-oss-120b`. El checkpoint seleccionado es la epoca 3, elegido estrictamente sobre `validation.jsonl` (300 tareas) con mejor All-3 Pass@1 de validacion del 49,67 %. No se menciona uso de RLHF ni DPO en la informacion disponible.
+El entrenamiento utilizo exclusivamente flintglass/PrismShell-Hard-Corpus, compuesto por 3.200 ejemplos de entrenamiento, 300 de validacion y 500 de test retenido hard_test. Los datos son sinteticos, generados con profesores Apache-2.0, y cada script se verifico en vivo con shellcheck v0.10.0 (-S warning -s bash), bash -n y ejecucion aislada con bash -euo pipefail, incluyendo pruebas unitarias ocultas adversariales sobre espacios, comillas, globs, ficheros con guion inicial, ausencia de salto de linea final, codigos de salida y limpieza con trap. La seleccion del checkpoint se hizo estrictamente sobre validacion (best_epoch=2). No se indica si hubo RLHF, DPO u otra fase de alineamiento.
 
 ## Capacidades
 
-- Generacion de comandos y pipelines de Bash, AWK y sed orientados a entornos POSIX con `LC_ALL=C`.
-- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
-- Resolucion de tareas CLI de tipo SRE/DevOps en 14 dominios, con enfasis en comandos que deben ejecutarse correctamente contra ficheros de ejemplo.
-- Produccion de comandos validos en el 98,60 % de los casos evaluados, segun el autor.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generacion de scripts Bash y comandos de shell para Linux, con enfasis en correccion sintactica y buenas practicas.
+- Cumplimiento de reglas de shellcheck v0.10.0 en modo warning (84,0 % de cero avisos en hard_test).
+- Manejo robusto de casos adversariales: espacios, comillas, globs, nombres con guion inicial, ausencia de salto de linea final, codigos de salida y limpieza con trap.
+- Tareas de automatizacion DevOps y SRE de un solo host con Bash y coreutils.
+- Salidas mas concisas que el base: 656,6 tokens medios frente a 1.415,1.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Capacidades de agente multi-paso: no disponibles en la informacion.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de terminal para desarrolladores: el modelo traduce descripciones en lenguaje natural a pipelines de Bash/AWK/sed que se ejecutan en local, aprovechando su especializacion en comandos verificables y su tasa de comandos validos del 98,60 % en la evaluacion del autor.
-- Automatizacion de tareas de SRE: generacion de scripts de procesamiento de logs, filtrado con AWK y transformaciones con sed para pipelines de observabilidad, cubriendo los 14 dominios del corpus de entrenamiento.
-- Integracion en pipelines de CI/CD: el modelo puede generar y validar comandos de shell para jobs de construccion y despliegue, con la ventaja de que su salida es corta (80,4 tokens de media) y por tanto barata de ejecutar y auditar.
-- Herramientas de desarrollo tipo "explica y corrige este comando": dado un comando erroneo y el error de ejecucion, el modelo propone una version corregida, aprovechando que fue entrenado con verificacion de ejecucion real.
-- Generacion de scripts de migracion y limpieza de datos: pipelines de `awk`/`sed` para normalizar ficheros CSV, logs o configuraciones, un caso frecuente en tareas de administracion de sistemas.
-- Educacion y onboarding en CLI: explicacion y generacion de comandos para usuarios que aprenden Bash, con la ventaja de que el modelo produce comandos ejecutables y no solo descripciones.
-- Despliegue en entornos air-gapped: al ser un modelo pequeno (familia 4B) con licencia Apache-2.0 y pesos GGUF, puede ejecutarse en estaciones de trabajo sin GPU dedicada para asistencia de terminal en entornos restringidos.
+- Generacion de scripts de aprovisionamiento de servidores: el modelo produce scripts Bash validados por shellcheck para instalar paquetes, configurar servicios y crear usuarios, reduciendo la tasa de errores sintacticos frente al base.
+- Revision y correccion de scripts existentes: dado un script con avisos de shellcheck, el adaptador puede reescribirlo para eliminar avisos y manejar correctamente comillas y codigos de salida.
+- Pipelines de CI/CD: generacion automatica de pasos de shell en workflows que deben ejecutarse con bash -euo pipefail, con el modelo como generador de fragmentos verificables antes de su merge.
+- Automatizacion de tareas de mantenimiento en cron: scripts de rotacion de logs, copias de seguridad o limpieza de temporales que manejen nombres con espacios o guiones iniciales y limpien con trap.
+- Herramientas de diagnostico para SRE: generacion de comandos de inspeccion de disco, procesos, red y servicios que devuelvan codigos de salida coherentes en pipelines.
+- Asistentes internos de documentacion operativa: conversion de descripciones en lenguaje natural a scripts cortos y auditables, aprovechando la reduccion de longitud media de salida.
+- Entornos de formacion: evaluacion comparativa de generacion de shell con un modelo pequeno (4,5B) que supera a modelos de 27B-120B en este benchmark concreto.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre `PrismShell-Hard` (`hard_test`, n = 500 tareas, 1.500 ejecuciones en sandbox, 4 dominios no vistos), con `temperature=0.0` y `max_tokens=384`:
+Resultados declarados en hard_test (n=500), identicos para base y modelo entrenado:
 
-| Modelo | All-3 Exec Pass@1 | Sample Exact | Valid Cmd Rate | Avg Tokens |
-|---|---:|---:|---:|---:|
-| `flintglass/Gemma-4-E4B-PrismShell` (Ep 3) | 45,00 % | 51,60 % | 98,60 % | 80,4 |
-| `google/gemma-4-e4b-it` (base sin ajustar) | 10,60 % | 13,80 % | 70,20 % | 94,1 |
-| `google/gemma-4-31b-it` | 41,20 % | 49,20 % | 85,40 % | 94,3 |
-| `deepseek/deepseek-v3.2` | 40,40 % | 51,60 % | 93,60 % | 73,2 |
-| `openai/gpt-oss-120b` | 39,80 % | 48,40 % | 66,20 % | 293,2 |
-| `qwen/qwen3.8-27b` | 36,20 % | 42,80 % | 74,60 % | 88,4 |
-| `qwen/qwen3.6-35b-a3b` | 33,00 % | 40,00 % | 81,40 % | 78,9 |
+| Modelo | All-Shell Pass@1 | ShellCheck cero avisos | Visible Pass | Hidden Pass | Tokens medios |
+|---|---:|---:|---:|---:|---:|
+| flintglass/Gemma-4-E4B-PrismShell (4.5B effective) | 44,40 % | 84,0 % | 54,4 % | 44,4 % | 656,6 |
+| Qwen3.6-35B-A3B | 35,20 % | 68,0 % | 42,2 % | 35,2 % | 1.405,5 |
+| Gemma-4-31B-IT | 34,40 % | 84,2 % | 42,4 % | 34,4 % | 945,6 |
+| GPT-OSS-120B | 33,00 % | 80,0 % | 39,0 % | 33,0 % | 2.115,3 |
+| Qwen3.8-27B | 29,60 % | 65,4 % | 34,6 % | 29,6 % | 1.404,5 |
+| DeepSeek-V3.2 | 21,40 % | 64,6 % | 27,4 % | 21,4 % | 1.362,9 |
+| Gemma-4-E4B-IT (base identico) | 11,60 % | 35,8 % | 15,2 % | 11,6 % | 1.415,1 |
 
-Nota del autor: los baselines frontera se evaluaron zero-shot sin ajuste fino sobre este corpus. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Mejoras frente al base: +32,80 puntos de Pass@1, +48,2 puntos en ShellCheck cero avisos y reduccion del 53,6 % en tokens medios de salida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El identificador sugiere un modelo de ~4B parametros; en BF16 los pesos ocuparian del orden de 8 GB, aunque el recuento de parametros no esta verificado y no debe inferirse de el.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU consumer: probable en GPUs de gama alta con cuantizacion GGUF, pero no confirmado por el autor en la informacion disponible.
-- Opciones de despliegue: pesos safetensors BF16 en el repositorio principal y cuantizaciones GGUF en `flintglass/Gemma-4-E4B-PrismShell-GGUF`; no se detallan motores concretos (vLLM, llama.cpp, Ollama, TGI) en la informacion proporcionada.
+- VRAM del adaptador: minima (adapter_model.safetensors, PEFT); el cuello de botella es el modelo base google/gemma-4-e4b-it de ~4,5B parametros efectivos.
+- VRAM estimada del base en bf16: en torno a 9-10 GB (calculado a partir de 4,5B parametros; no verificado en la informacion).
+- Version GGUF Q4_K_M: 4,94 GB de fichero; cabe en GPU consumer de 8 GB en inferencia con llama.cpp y en CPU.
+- GPU recomendadas: no disponibles en la informacion; por tamano, el base en bf16 requiere GPU de 16 GB o superior (RTX 4080/4090, A10, L4) y la version cuantizada puede ejecutarse en RTX 3060/4060 de 8 GB.
+- Despliegue: transformers + peft para el adaptador, y llama.cpp u Ollama con el GGUF Q4_K_M del repositorio flintglass/Gemma-4-E4B-PrismShell-GGUF. Soporte en vLLM o TGI no disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | All-3 Exec Pass@1 (PrismShell-Hard) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Pass@1 hard_test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `flintglass/Gemma-4-E4B-PrismShell` | No disponible (~4B segun nombre) | No disponible | 45,00 % | Apache-2.0 | Hugging Face (BF16 + GGUF) |
-| `google/gemma-4-e4b-it` | No disponible | No disponible | 10,60 % | No disponible en la informacion | Hugging Face |
-| `google/gemma-4-31b-it` | No disponible | No disponible | 41,20 % | No disponible en la informacion | Hugging Face |
-| `deepseek/deepseek-v3.2` | No disponible | No disponible | 40,40 % | No disponible en la informacion | Hugging Face |
-| `openai/gpt-oss-120b` | No disponible | No disponible | 39,80 % | No disponible en la informacion | Hugging Face |
-
-La comparativa se limita a la metrica publicada por el autor; no hay datos de contexto, parametros exactos ni licencias de los modelos alternativos en la informacion proporcionada. En la metrica All-3 Exec Pass@1 el modelo ajustado supera a los baselines evaluados, con la salvedad de que estos se midieron zero-shot sobre el corpus de especializacion.
+| Gemma-4-E4B-PrismShell | 4,5B efectivos | No disponible | 44,40 % | Apache-2.0 | Adaptador PEFT + GGUF Q4_K_M |
+| Gemma-4-E4B-IT (base) | 4,5B efectivos | No disponible | 11,60 % | Apache-2.0 | Repositorio google/gemma-4-e4b-it |
+| Qwen3.6-35B-A3B | No disponible | No disponible | 35,20 % | No disponible | No disponible en la informacion |
+| Gemma-4-31B-IT | No disponible | No disponible | 34,40 % | Apache-2.0 | Repositorio google/gemma-4-31b-it |
+| GPT-OSS-120B | No disponible | No disponible | 33,00 % | No disponible | Repositorio openai/gpt-oss-120b |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta; al tratarse de un ajuste fino sobre un corpus sintetico, la generalizacion fuera de los dominios del corpus no esta garantizada.
-- Limitaciones de idioma: el modelo solo declara soporte de ingles (`en`), por lo que las peticiones en castellano pueden degradar el rendimiento.
-- Restricciones de licencia: Apache-2.0, permisiva y compatible con uso comercial; el autor indica que el modelo se publica bajo Apache-2.0 y que el corpus tambien es Apache-2.0.
-- Caveat de evaluacion: los resultados de benchmarks proceden del autor y se midieron sobre un corpus sintetico propio con distribucion de dominios disjunta; no equivalen a una evaluacion independiente ni garantizan rendimiento en entornos reales.
-- Caveat de entrenamiento: el corpus de entrenamiento es 100 % sintetico y generado por dos modelos como oraculo, lo que puede introducir sesgos sistematicos en el estilo de los comandos generados.
-- Caveat de parametros: el recuento de parametros no esta verificado y no debe usarse para estimar VRAM ni tamano de pesos.
-- Riesgo de ejecucion: el modelo genera comandos de shell; cualquier despliegue en produccion deberia ejecutarlos en sandbox o con revision humana, como hace la propia evaluacion del autor con ejecucion de solo lectura.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en comunidad ni validacion independiente.
+- Sesgos conocidos: no se documentan sesgos especificos; al entrenarse en corpus sintetico de Bash, el modelo no incorpora conocimiento general fuera de ese dominio.
+- Riesgo de alucinacion: persiste en un 55,6 % de fallos de Pass@1 en hard_test; los scripts generados deben validarse con shellcheck y ejecutarse en aislado antes de produccion.
+- Distribucion evaluada: tareas Bash y coreutils de un solo host. La orquestacion SSH multi-host y las herramientas interactivas de TTY quedan fuera de la distribucion evaluada, segun el propio autor.
+- Idioma: solo ingles declarado; mensajes, comentarios o documentacion en castellano no estan cubiertos.
+- Contexto: la longitud de contexto no se declara en el repositorio, por lo que no puede asumirse una ventana concreta.
+- Licencia: Apache-2.0 permite uso comercial; debe verificarse que el modelo base google/gemma-4-e4b-it mantiene compatibilidad de licencia para el uso previsto.
+- Repositorio PEFT: no son pesos autocontenidos; requiere descargar el modelo base (~4,5B) ademas del adaptador.
+- Metricas del autor: los benchmarks son autoinformados por flintglass; el recuento de parametros del repo no esta verificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismShell
-- Cuantizaciones GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismShell-GGUF
+- Version GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismShell-GGUF
+- Dataset: https://huggingface.co/datasets/flintglass/PrismShell-Hard-Corpus
 - Modelo base: https://huggingface.co/google/gemma-4-e4b-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismShell-Hard-Corpus
-- Corpus hermano (JQ): https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
-- Corpus hermano (Regex): https://huggingface.co/datasets/flintglass/PrismRegex-Hard-Corpus

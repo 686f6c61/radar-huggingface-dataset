@@ -1,94 +1,91 @@
 # ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-i1-GGUF
 
 ## Resumen
+Este repositorio contiene versiones cuantizadas en formato GGUF del modelo DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning, publicado por ggufvault el 21 de diciembre de 2026 y actualizado el 24 de diciembre de 2026. Se trata de un modelo derivado de Llama 3.3 8B Instruct (linaje allura-forge/Llama-3.3-8B-Instruct) con 8.030.261.312 parametros (~8,03B), arquitectura LlamaForCausalLM y una ventana de contexto maxima de 131.072 tokens. Está afinado para razonamiento con etiquetas think y para escritura creativa, y ha sido modificado ("heretic"/"abliterated") para reducir rechazos.
 
-Repositorio de cuantizaciones GGUF en formato i1 (iMatrix) del modelo DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning, un ajuste fino de Llama 3.3 8B Instruct orientado a razonamiento con modo thinking y sin filtros de censura (variante abliterated). Lo publica el usuario ggufvault, que distribuye los pesos ya convertidos a GGUF para su uso directo en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, sin necesidad de conversión manual.
+La relevancia del repositorio radica en que ofrece cuantizaciones compactas no lineales IQ* (IQ4_NL e IQ4_XS) generadas con llama.cpp e iMatrix, pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. El repo pesa 10,1 GB, cuenta con 1.496 descargas y se distribuye bajo licencia Apache 2.0. El autor declara soporte en ingles, frances, aleman, espanol, italiano, portugues, chino y japones.
 
-El modelo conserva la arquitectura LlamaForCausalLM de 8.030.261.312 parámetros (8,03B) con una ventana de contexto de 131.072 tokens y plantilla de chat de Llama 3. La cuantización emplea el método i1 con protección de tensores de salida y embeddings en Q8_0 (perfil sota_protect, corpus de calibración bartowski_v6 con mezcla de chat, tool calling, código y chain-of-thought). Se publica bajo licencia Apache 2.0 con soporte declarado para inglés, francés, alemán, español, italiano, portugués, chino y japonés.
-
-Es relevante ahora porque permite ejecutar localmente un modelo de razonamiento de 8B con contexto de 128K en hardware de consumo, con cuantizaciones IQ4_NL e IQ4_XS que reducen el peso a aproximadamente 4-5 GB, y sin las restricciones de alineación del modelo original. La contrapartida es que se trata de un modelo derivado, no oficial de Meta, con riesgos de alucinación y sesgos propios de un ajuste fino sobre un dataset sintético de razonamiento.
+La ficha describe el repositorio de cuantizaciones y las caracteristicas del modelo base; los datos especificos de las cuantizaciones (tamano de archivo por cuantizacion, etc.) no estan detallados en la informacion disponible salvo las etiquetas IQ4_NL e IQ4_XS.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LlamaForCausalLM (transformer decoder-only) |
-| Parametros totales | 8.030.261.312 (8,03B) |
+| Parametros totales | 8.030.261.312 (~8,03B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | GGUF i1 (iMatrix): IQ4_NL, IQ4_XS; tensor protection Q8_0 en output/embeddings |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix); el autor indica que Q8_0, Q6_K, Q5_K_M y Q4_K_M se ofrecen en otro repo (ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-GGUF) |
 | Idiomas soportados | en, fr, de, es, it, pt, zh, ja |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado); modelo base en safetensors en el repositorio DavidAU |
+| Formato de pesos | GGUF (tensor-protected con Q8_0 en output/embedding) |
+| Libreria | transformers |
+| Modelo base | DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning |
+| Dataset de entrenamiento/afinado | TeichAI/claude-4.5-opus-high-reasoning-250x |
+| Tamano del repo | 10,1 GB |
+| Contexto maximo | 131,072 |
+| Plantilla de chat | Llama 3 (copia de la del modelo base, 4.713 chars, --jinja ready) |
+| Defaults de generacion | temperature=0.6, top_p=0.9 |
+| Perfil de cuantizacion | sota_protect · corpus de referencia bartowski_v6 |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer decoder-only de 8,03B parametros con arquitectura LlamaForCausalLM y ventana de contexto de 131.072 tokens, segun los metadatos del Hub y la model card. El repo es una cuantizacion del modelo DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning, que a su vez deriva del linaje allura-forge/Llama-3.3-8B-Instruct. El modelo base ha sido afinado con el dataset TeichAI/claude-4.5-opus-high-reasoning-250x y modificado (heretic/abliterated) para reducir comportamientos de rechazo.
 
-El modelo es un transformer decoder-only de tipo Llama con 8,03B parámetros, derivado de la familia Llama 3.3 8B Instruct (lineage: allura-forge/Llama-3.3-8B-Instruct) y ajustado por DavidAU. La versión original incorpora modo thinking (etiquetas think) para razonamiento de cadena de pensamiento, y ha sido sometida a un proceso de abliteration que elimina parcialmente las direcciones de rechazo del modelo, de ahí las etiquetas heretic, uncensored y abliterated. El dataset de ajuste declarado es TeichAI/claude-4.5-opus-high-reasoning-250x, un conjunto sintético de razonamiento de alta calidad.
-
-Esta versión concreta de ggufvault no reentrena el modelo: aplica cuantización i1 con iMatrix sobre el modelo base. El corpus de calibración (bartowski_v6, GGUFVault v6 Hybrid) combina Bartowski calibration_datav5.txt con OpenHermes-2.5, gsm8k y python_code_instructions_18k_alpaca, buscando una mezcla estratificada de chat multi-turno, tool calling, matemáticas con chain-of-thought y código. La cuantización protege tensores de salida y embeddings en Q8_0 para mitigar la degradación típica de las cuantizaciones no lineales IQ* en capas sensibles. La plantilla de chat es la de Llama 3 (4.713 caracteres, compatible con --jinja) y los valores por defecto de muestreo del modelo fuente son temperature=0.6 y top_p=0.9.
+Las cuantizaciones IQ4_NL e IQ4_XS se construyeron con llama.cpp mediante cuantizacion no lineal compacta IQ* con iMatrix y proteccion de tensores de salida/embedding en Q8_0 (perfil sota_protect, corpus de referencia bartowski_v6). El corpus de calibracion declarado es "GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, estratificado para cubrir chat multi-turno, tool/función calling, matemáticas con chain-of-thought y fragmentos de código. No se detallan innovaciones arquitectonicas propias; el autor indica que el modelo soporta etiquetas think para razonamiento.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno con plantilla Llama 3 y tokens de parada `<|eot_id|>` y `<|eom_id|>`.
-- Modo thinking: razonamiento explícito mediante etiquetas think antes de la respuesta final.
-- Razonamiento matemático y de cadena de pensamiento, reforzado por el dataset de ajuste y el corpus de calibración con gsm8k.
-- Generación de código, con instrucciones de Python incluidas en la calibración.
-- Tool calling / function calling mediante el formato de entorno ipython de Llama 3 (bloques JSON con name y parameters).
-- Escritura creativa: el modelo está etiquetado como creative y creative writing, y la abliteration reduce los rechazos en prompts creativos o sensibles.
-- Multilingüe declarado en 8 idiomas (en, fr, de, es, it, pt, zh, ja), aunque el entrenamiento principal es en inglés.
-- Ventana de contexto de 128K tokens para documentos largos y conversaciones extensas.
-- Sin filtros de censura (uncensored/abliterated): menor tasa de rechazos, con las implicaciones de seguridad que ello conlleva.
+- Generación de texto en modo conversacional e instruct.
+- Razonamiento con etiquetas think (modo de razonamiento alto).
+- Tool calling / function calling soportado mediante plantilla con bloque "Environment: ipython" y formato JSON de nombre/parámetros.
+- Uso en agentes y razonamiento multi-paso derivado del modo thinking.
+- Escritura creativa (etiquetado como "creative" y "creative writing").
+- Comportamiento "uncensored"/"abliterated"/"heretic": rechazos reducidos en el modelo base.
+- Soporte multilingüe declarado para en, fr, de, es, it, pt, zh, ja.
+- Compatible con endpoints, llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
-
-- Asistente local de razonamiento en estación de trabajo: desplegado con Ollama o llama.cpp en una GPU de consumo, el modelo resuelve problemas de lógica y matemáticas mostrando su cadena de pensamiento antes de la respuesta, útil para depuración de prompts y prototipado sin coste de API.
-- Generación de código en pipelines internos: con tool calling en formato Llama 3 y contexto de 128K, puede recibir varios ficheros de un repositorio y proponer parches o tests, integrándose en scripts de CI mediante la API de llama.cpp.
-- Escritura creativa sin restricciones: la variante abliterated reduce los rechazos en narrativa, guiones y contenido sensible, lo que la hace adecuada para proyectos editoriales que requieren libertad de tono, siempre con revisión humana.
-- Procesamiento de documentos largos: la ventana de 128K permite resumir contratos, informes o transcripciones completas en una sola pasada en local, sin enviar datos a terceros.
-- Atención al cliente interna o chatbots de dominio: conversaciones multi-turno con system prompt extenso y contexto largo, ejecutables en LM Studio o Open WebUI para equipos que no pueden usar servicios en la nube.
-- Evaluación de técnicas de cuantización: el repositorio sirve como banco de pruebas para comparar IQ4_NL frente a IQ4_XS y frente a los K-quants estándar (Q4_K_M, Q5_K_M) en tareas de razonamiento y código.
-- Investigación sobre abliteration y seguridad: útil para estudiar cómo afecta la eliminación de direcciones de rechazo a la calidad del razonamiento y a la tasa de alucinación en modelos de 8B.
+- Asistente conversacional local: con 131.072 tokens de contexto permite mantener dialogos multi-turno largos; se puede desplegar con Ollama o llama.cpp usando la plantilla Llama 3 incluida.
+- Generación creativa de ficcion: el modelo base esta ajustado para escritura creativa y dispone de modo "heretic/abliterated"; adecuado para escritura sin filtros restrictivos en entornos controlados.
+- Razonamiento con chain-of-thought: el modo thinking puede utilizarse para problemas de matematicas y logicas; la calibracion incluyo gsm8k para preservar capacidades de CoT con las cuantizaciones IQ.
+- Automatizacion de llamada a herramientas: con la plantilla de tool/function calling que define "Environment: ipython" se pueden construir agentes que ejecuten acciones en pipelines locales.
+- Generacion de codigo asistida: la calibracion incorporo python_code_instructions_18k_alpaca para mantener calidad de codigo en las cuantizaciones; indicado para tareas de programacion en editores locales via LM Studio o Open WebUI.
+- Prototipado de asistentes multilingues: los 8 idiomas declarados permiten servir aplicaciones en Europa (es, fr, de, it, pt) y en ingles, chino y japones.
+- Evaluacion e investigacion de cuantizaciones: este repo es util para comparar IQ4_NL e IQ4_XS frente a K-quants en un modelo 8B para analizar degradacion por cuantizacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio remite a las cifras del modelo base (DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning) mediante una imagen, sin tablas numéricas de MMLU, HumanEval o GSM8K en el texto proporcionado.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card incluye unicamente una imagen/gif de benchmark copiada del modelo base (DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning) sin cifras detalladas en el texto.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 4,5-5 GB con IQ4_XS o IQ4_NL para los pesos, más overhead de contexto KV; con 128K de contexto el KV cache puede añadir varios GB según la GPU y la implementación (con Flash Attention y KV cache cuantizado se reduce notablemente).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para uso local cómodo; A100, H100 o L40S para serving con contexto largo y concurrencia.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más usando IQ4_NL/IQ4_XS; con 6 GB es posible con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; también es posible usar el modelo base en safetensors con transformers y vLLM o TGI si se dispone de más VRAM.
-- Latencia y throughput estimados: no disponible en la información proporcionada. Como referencia general de un 8B en IQ4 en RTX 4090 se esperan decenas de tokens por segundo, pero no hay cifras publicadas para este repositorio.
+- Las cuantizaciones IQ4_NL e IQ4_XS de un modelo 8,03B requieren en torno a 4-5 GB de VRAM estimada (cifra estimada, no confirmada en la informacion del repositorio).
+- El repo completo pesa 10,1 GB; solo se descarga el archivo GGUF correspondiente a la cuantizacion elegida.
+- Cabe en GPU de consumo modernas: RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070, RTX 4090; tambien en A10G, L4 o H100 para serving multiusuario.
+- Opciones de despliegue declaradas: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; la libreria indicada es transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- La plantilla de chat soporta --jinja en llama.cpp.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (ggufvault i1-GGUF) | 8,03B | 128K | Apache 2.0 | GGUF en HF | Variante uncensored con modo thinking, cuantización i1 |
-| Llama 3.1 8B Instruct (Meta) | 8,03B | 128K | Llama 3.1 Community License | Pesos oficiales en HF | Modelo oficial alineado, sin modo thinking nativo |
-| Qwen2.5 7B Instruct | 7,6B | 128K | Apache 2.0 | Pesos oficiales en HF | Buen rendimiento en código y matemáticas, multilingüe amplio |
-| Mistral 7B Instruct v0.3 | 7,2B | 32K | Apache 2.0 | Pesos oficiales en HF | Contexto menor, sin modo thinking |
+| Este repo (GGUF IQ4_NL/IQ4_XS) | 8,03B | 131.072 | sin datos publicados | apache-2.0 | Hugging Face |
+| DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning (base) | 8,03B | 131.072 | sin datos numericos en la info | apache-2.0 | Hugging Face |
+| ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-GGUF (K-quants) | 8,03B | 131.072 | sin datos publicados | apache-2.0 | Hugging Face |
 
-La comparativa se basa en características conocidas de los modelos; no hay datos de benchmarks del modelo evaluado en la información disponible para comparar rendimiento numérico.
+No se han proporcionado resultados comparativos con otros modelos de 8B ni con modelos de referencia de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Modelo derivado no oficial: no procede de Meta ni de Anthropic; las etiquetas Claude-4.5-Opus hacen referencia al dataset de ajuste, no a una destilación verificada del modelo de Anthropic.
-- La abliteration reduce los rechazos, pero también puede degradar la coherencia en tareas sensibles y aumentar la probabilidad de contenido inapropiado; requiere filtros o moderación en producción.
-- Riesgo de alucinación propio de un modelo de 8B ajustado sobre datos sintéticos de razonamiento; el modo thinking no garantiza corrección factual.
-- El soporte multilingüe está declarado en 8 idiomas, pero el entrenamiento es predominantemente en inglés; la calidad en español, chino o japonés puede ser inferior.
-- La cuantización IQ4_NL/IQ4_XS introduce pérdida de precisión frente al modelo en safetensors; para tareas de razonamiento exigente se recomienda Q5_K_M o Q6_K del repositorio estándar.
-- El contexto de 128K es teórico: en hardware de consumo la ventana efectiva se reduce por memoria KV y la calidad puede degradarse en los extremos.
-- Licencia Apache 2.0 declarada por el cuantizador, pero el modelo base hereda restricciones de la licencia de Llama 3.1/3.3 de Meta; conviene revisar la cadena de licencias antes de uso comercial.
-- Repositorio con muy poca tracción (639 descargas, 0 likes) y sin benchmarks propios; la fiabilidad de la cuantización no está verificada por terceros.
+- La cuantizacion IQ4_NL/IQ4_XS reduce precisión al nivel de 4 bits; el autor protege output/embedding en Q8_0 pero puede haber degradación en tareas sensibles frente al modelo sin cuantizar.
+- Mismo contexto de 131.072 tokens; no se documentan pruebas de longitud efectiva en contexto extremo para este repo.
+- El modelo base es "uncensored/abliterated/heretic": genera contenido que otros modelos rechazan, con implicaciones legales y de seguridad; requiere moderacion adicional en producción.
+- Riesgo de alucinacion inherente a modelos 8B; el dataset de afinado proviene de un modelo opus high-reasoning (sintetico) y puede estar sesgado a estilos de respuesta de ese origen.
+- La licencia apache-2.0 se declara en el repo, pero el cumplimiento implícito de Llama 3 se arrastra desde el linaje allura-forge/Llama-3.3-8B-Instruct; conviene revisar las condiciones del linaje antes de uso comercial.
+- Idiomas soportados declarados (8), pero sin rigor documentado de evaluación por idioma; la calidad en zh/ja/fr etc. puede variar.
+- Datos de benchmark del modelo base no están en formato numerico en la ficha; no hay metricas verificables para comparar.
+- El modelo está orientado al modo thinking; esto implica mayor consumo de tokens antes de responder.
 
 ## Enlaces
-
-- Repositorio GGUF i1: https://huggingface.co/ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-i1-GGUF
-- Modelo base (DavidAU): https://huggingface.co/DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning
-- Repositorio con K-quants estándar: https://huggingface.co/ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-GGUF
-- Lineage upstream: https://huggingface.co/allura-forge/Llama-3.3-8B-Instruct
-- Dataset de ajuste: https://huggingface.co/datasets/TeichAI/claude-4.5-opus-high-reasoning-250x
-- Perfil del autor: https://huggingface.co/ggufvault
+- Repositorio: https://huggingface.co/ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-i1-GGUF
+- Modelo base: https://huggingface.co/DavidAU/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning
+- Linaje upstream: https://huggingface.co/allura-forge/Llama-3.3-8B-Instruct
+- Cuantizaciones K-quants alternativas: https://huggingface.co/ggufvault/Llama3.3-8B-Instruct-Thinking-Heretic-Uncensored-Claude-4.5-Opus-High-Reasoning-GGUF
+- Dataset de afinado: https://huggingface.co/datasets/TeichAI/claude-4.5-opus-high-reasoning-250x
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil ggufvault: https://huggingface.co/ggufvault

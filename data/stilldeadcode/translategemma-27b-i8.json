@@ -9,7 +9,7 @@
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "translation",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

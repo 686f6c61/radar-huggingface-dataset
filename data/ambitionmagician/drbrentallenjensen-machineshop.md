@@ -2,102 +2,100 @@
 
 ## Resumen
 
-drbrentallenjensen-machineshop es un modelo de lenguaje especializado publicado por el usuario ambitionmagician (atribuido a "Dr. Brent Allen Jensen — Radical Blueprinting Research") como parte de la línea "Deep Archives", concretamente la entrega "Forgotten Crafts #5". Se trata de un fine-tune LoRA sobre Qwen2.5-1.5B-Instruct, orientado exclusivamente a responder preguntas sobre prácticas históricas de taller mecánico (torno, cepillado, fresado, engranajes, correas, medición y herramienta) tal como se documentaban entre 1887 y 1911.
+drbrentallenjensen-machineshop es un ajuste fino (LoRA) del modelo Qwen2.5-1.5B-Instruct, publicado por el investigador independiente Dr. Brent Allen Jensen dentro de su linea «Deep Archives» y de la coleccion «Forgotten Crafts» (numero 5). Su especialidad es el conocimiento historico de taller mecanico: torno, cepillado, fresado, engranajes, correas, fabricacion de herramientas y metrologia, tal como se practicaba en el taller industrial entre 1887 y 1911.
 
-El modelo parte de la arquitectura transformer densa de Qwen2.5-1.5B-Instruct (1.543.714.304 parámetros) y se distribuye en formato GGUF, lo que permite ejecutarlo con llama.cpp u Ollama en hardware modesto. Su propuesta de valor no es la capacidad generalista, sino la adaptación estilística y terminológica a un corpus histórico concreto: según la model card, reduce la longitud media de respuesta de unos 653 a unos 108 caracteres y mejora el F1 en un examen sellado de 50 preguntas de 0,165 a 0,340.
+El modelo se ha entrenado sobre tres libros de dominio publico verificados (Rose, 1887; Brookes, 1906; Kaup, 1911) que suman 1.010.103 palabras. El objetivo es recuperar y hacer accesible esa tradicion tecnica con respuestas directas y concisas: segun la model card, la longitud media de respuesta en su conjunto de examen paso de unos 653 caracteres en el modelo base a unos 108 tras el ajuste.
 
-Es relevante ahora como ejemplo de fine-tune de nicho sobre un modelo base pequeño y de licencia permisiva, útil para quien necesite un asistente de dominio muy acotado con requisitos de hardware mínimos, y como caso de estudio de evaluación sellada (holdout del 15% de cada libro fuente antes del entrenamiento).
+Es relevante porque ilustra un caso de especializacion vertical con recursos minimos (un modelo de 1,5B parametros, cuantizado en GGUF y ejecutable en local con Ollama) y porque documenta un protocolo de evaluacion sin fuga de datos: el 15% final de cada libro fuente se reservo antes del entrenamiento para construir un examen sellado de 50 preguntas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero la model card no lo confirma para este fine-tune) |
-| Tipos de cuantizacion | No disponible (el repo se distribuye como GGUF; no se detallan los niveles incluidos) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria gguf; compatible con endpoints) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct; LoRA en proyecciones q/v, r=8, alpha=16) |
+| Parametros totales | 1.543.714.304 (1,54B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct, no se explicita en la ficha) |
+| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune mediante LoRA (q/v, rango 8, alpha 16) sobre Qwen2.5-1.5B-Instruct, un transformer denso de 1.500 millones de parametros con atencion causal estandar. El entrenamiento consistio en 364 actualizaciones sobre un corpus de 1.010.103 palabras extraidas de tres libros de taller mecanico verificados como de dominio publico: Rose, *Modern Machine-Shop Practice* (1887); Brookes, *20th Century Machine Shop Practice* (1906); y Kaup, *Machine Shop Practice* (1911). La model card indica que el entrenamiento se realizo en diciembre de 2026.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,54B parametros. Sobre el se aplico un ajuste fino con LoRA limitado a las proyecciones q y v, con rango 8 y alpha 16. El entrenamiento se desarrollo en 364 actualizaciones (updates) sobre un corpus de 1.010.103 palabras extraido de tres libros de dominio publico verificados: *Modern Machine-Shop Practice* de Rose (1887), *20th Century Machine Shop Practice* de Brookes (1906) y *Machine Shop Practice* de Kaup (1911). No se indica si hubo tecnicas adicionales como RLHF o DPO; el procedimiento descrito es exclusivamente ajuste supervisado con LoRA.
 
-La innovacion metodologica destacable no esta en la arquitectura sino en el protocolo de evaluacion: antes de entrenar se reservo el ultimo 15% de cada libro fuente como conjunto de examen sellado (50 preguntas), de modo que ninguna respuesta del examen estuviera presente en los datos de entrenamiento. La model card afirma "zero leakage, verified". No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+Como innovacion metodologica destaca el diseno del examen: antes de iniciar el entrenamiento se aparto el 15% final de cada libro fuente, de modo que las 50 preguntas de evaluacion no aparecen en los datos de entrenamiento. La model card afirma que se verifico ausencia de fuga (leakage). No se emplean tecnicas como decodificacion especulativa ni atencion lineal; es un ajuste de dominio sobre la arquitectura estándar de Qwen2.5.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre temas de taller mecanico historico: torno, cepilladora, fresadora, engranajes, correas, medicion y fabricacion de herramientas.
-- Respuesta a preguntas de procedimiento y de cantidades (por ejemplo, relaciones de velocidad, pasos de remache, sujecion de placas circulares).
-- Uso de terminologia arcaica de la epoca (1887-1911), segun los resultados del examen por categoria.
-- Estilo de respuesta conciso y directo (longitud media reducida de ~653 a ~108 caracteres frente al modelo base).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repo.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Generacion de texto conversacional en ingles (pipeline text-generation, tag conversational).
+- Respuesta a preguntas sobre practicas historicas de taller mecanico: torno, limadora, fresadora, engranajes, transmisiones por correa, ajustes, medicion y organizacion de un taller en activo.
+- Terminologia historica y arcaica del oficio, aprendida de las fuentes originales.
+- Respuestas cortas y directas (media de unos 108 caracteres en el examen frente a unos 653 del modelo base).
+- Conocimiento de magnitudes y relaciones de velocidad, proporciones y pasos de roblonado en el contexto de la epoca.
+- No se declaran capacidades de tool calling, uso de agentes, vision, audio ni modo de razonamiento o etiquetas think.
 
 ## Casos de uso
 
-- Consulta de referencia para historiadores de la tecnica: el modelo responde en la terminologia original de los manuales de 1887-1911, lo que permite contrastar vocabulario y procedimientos de la epoca sin releer los textos completos.
-- Asistente educativo para talleres de mecanizado historico o museos de patrimonio industrial: puede explicar como se sujetaba una pieza en un torno de la epoca o como se calculaba una relacion de transmision por correas, con la ventaja de que cabe en un portatil.
-- Generacion de material divulgativo sobre oficios olvidados: dado su estilo conciso y su dominio del lexico arcaico, sirve para redactar fichas o guiones sobre practicas de taller antiguas, siempre con revision humana.
-- Prototipado rapido de asistentes de nicho: al ser un GGUF de ~1 GB ejecutable con Ollama, permite validar en local un flujo de preguntas y respuestas de dominio antes de invertir en modelos mayores.
-- Demostracion de evaluacion sellada en docencia o investigacion: el par base/fine-tune y el conjunto de examen retenido permiten reproducir un experimento controlado de especializacion con leakage cero.
-- Base para un corrector terminologico: puede emplearse para normalizar o detectar terminos de taller historico en corpus digitalizados (OCR de manuales antiguos), como paso previo a una revision por expertos.
-- Filtro de seguridad documental: util para etiquetar pasajes de manuales antiguos que describen practicas peligrosas (maquinaria sin proteccion, correas abiertas) y marcarlos como registro historico y no como consejo vigente.
+- Consulta de referencia sobre practicas de taller del siglo XIX y principios del XX: permite resolver rapidamente dudas sobre como se sujetaba una placa circular o como se variaba una relacion de velocidad con la terminologia exacta de la epoca.
+- Proyectos de recreacion historica y conservacion patrimonial: un restaurador de maquinaria antigua puede consultar procedimientos y proporciones de piezas documentadas en la literatura de 1887-1911.
+- Base para un asistente de museo o exposicion industrial: responde preguntas del publico con el lenguaje de los propios mecanicos espanoles... (en este caso, ingleses), adecuado para paneles y audioguias.
+- Investigacion academica en historia de la tecnologia: actua como interfaz interrogable sobre tres tratados de dominio publico, con respuestas trazables a la tradicion documental.
+- Prototipado de chatbots de nicho en local: con 1,5B parametros se puede desplegar en hardware modesto como pieza de bajo coste para un dominio acotado.
+- Ejemplo docente de especializacion con LoRA y evaluacion anti-leakage: sirve de caso practico para explicar ajuste fino, conjuntos sellados y diferencia de F1 entre modelo base y ajustado.
+- Generacion de textos breves en estilo tecnico decimonónico: glosarios, notas de taller o descripciones de maquinaria con registro historico.
 
 ## Benchmarks y rendimiento
 
-Resultados del examen sellado de 50 preguntas publicado en la model card (F1):
+Datos del examen sellado de 50 preguntas (ultimo 15% de cada libro fuente, reservado antes del entrenamiento):
 
-| Metrica | Modelo base | Fine-tune |
+| Metrica | Modelo base | Modelo ajustado |
 |---|---|---|
 | F1 global | 0,165 | 0,340 |
-| Cantidades | 0,163 | 0,378 |
-| Procesos | 0,193 | 0,370 |
-| Nombres | 0,154 | 0,315 |
-| Terminos arcaicos | 0,121 | 0,209 |
+| Categoria cantidades | 0,163 | 0,378 |
+| Categoria procesos | 0,193 | 0,370 |
+| Categoria nombres | 0,154 | 0,315 |
+| Categoria terminos arcaicos | 0,121 | 0,209 |
+| Comparacion cara a cara | — | 42 victorias en 50 (4 derrotas, 4 empates) |
+| Longitud media de respuesta | aprox. 653 caracteres | aprox. 108 caracteres |
 
-Comparacion cara a cara contra su propio modelo base: 42 victorias de 50, con 4 derrotas y 4 empates. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La mejora se observa en todas las categorias evaluadas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo GGUF ocupa 1,0 GB, por lo que la inferencia en cuantizaciones de 4-8 bits deberia situarse en el rango de 1-2 GB de VRAM, aunque el dato no esta confirmado en la model card.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM deberia ser suficiente para un modelo de 1.500 millones de parametros en GGUF; no se especifican modelos concretos.
-- Cabe en GPU consumer: si, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores; no confirmado por el autor.
-- Opciones de despliegue: Ollama (comando documentado: `ollama run ambitionmagician/drbrentallenjensen-machineshop`), llama.cpp por ser formato GGUF, y endpoints compatibles segun la etiqueta del repo. vLLM y TGI no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en inferencia: no disponible de forma explicita; por tamano de pesos (1,54B parametros) y repo de 1,0 GB en GGUF, cabe en el rango de pocos GB segun cuantizacion.
+- Cabe en GPU de consumo: si, al tratarse de un modelo 1,5B cuantizado en GGUF; no se detallan requisitos exactos por cuantizacion.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, es ejecutable en tarjetas de consumo y tambien en GPU de datacenter si se prefiere.
+- Opciones de despliegue: Ollama (el autor indica `ollama run ambitionmagician/drbrentallenjensen-machineshop`), llama.cpp y cualquier runtime compatible con GGUF; tag endpoints_compatible en el Hub. No se mencionan vLLM, TGI ni motores de alto rendimiento para este repositorio.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-machineshop | 1,54 B | No disponible | Taller mecanico historico (1887-1911) | Apache 2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct (base) | 1,54 B | 32.768 tokens (segun modelo base) | Generalista, instrucciones | Apache 2.0 | Safetensors, GGUF |
-| drbrentallenjensen-woodwork (Forgotten Crafts #1) | No disponible | No disponible | Carpinteria historica | No disponible | GGUF (presumible) |
-| drbrentallenjensen-metalwork (Forgotten Crafts #2) | No disponible | No disponible | Metalisteria historica | No disponible | GGUF (presumible) |
+| drbrentallenjensen-machineshop | 1,54B | no disponible | GGUF | Apache-2.0 | Hugging Face, Ollama |
+| Qwen2.5-1.5B-Instruct (modelo base) | 1,54B | no disponible en esta ficha (heredado) | safetensors/GGUF | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-woodwork (misma coleccion) | no disponible | no disponible | GGUF | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-metalwork (misma coleccion) | no disponible | no disponible | GGUF | Apache-2.0 | Hugging Face |
 
-La comparacion mas directa y con datos disponibles es contra su propio modelo base: el fine-tune mejora el F1 de 0,165 a 0,340 en el examen de dominio, a costa de perder generalidad y de limitarse al ingles. Los modelos hermanos de la linea Deep Archives comparten metodologia pero no se dispone de sus especificaciones en la informacion proporcionada.
+La comparacion directa relevante es frente a su modelo base: el ajuste mejora el F1 de 0,165 a 0,340 en su dominio y reduce la verborrea de las respuestas. Los hermanos de coleccion comparten base y procedimiento pero cubren otras disciplinas (carpinteria, metalisteria, costura, cuero). No hay datos publicados que comparen con otros modelos especializados de taller mecanico de terceros.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: esta entrenado solo con tres libros de taller mecanico; fuera de ese ambito su calidad degrada respecto al modelo base y no debe usarse como asistente general.
-- Solo ingles: la etiqueta de idioma del repo es "en"; no hay evidencia de capacidad en castellano.
-- Riesgo de alucinacion: como todo modelo de 1.500 millones de parametros, puede inventar cifras, nombres o procedimientos; el F1 de 0,340 en el examen sellado indica que acierta parcialmente, no de forma fiable.
-- Contenido peligroso como registro historico: la model card advierte explicitamente de que los libros describen maquinaria sin proteccion, correas abiertas, ejes de transmision, ausencia de bloqueo y productos quimicos de la epoca. El modelo puede reproducir esas practicas; nunca deben tomarse como consejo actual.
-- Sesgos historicos: el corpus refleja la perspectiva y el lenguaje de autores de 1887-1911, con los sesgos culturales y tecnicos de su epoca.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre exactitud ni idoneidad; la responsabilidad de validacion recae en el usuario.
-- Contexto: la model card no documenta la ventana de contexto efectiva del fine-tune; no asumir la del modelo base sin verificacion.
-- Atribucion y trazabilidad: el modelo se publica bajo el usuario ambitionmagician con autoria atribuida a una figura ("Dr. Brent Allen Jensen") cuya verificacion independiente no se ha realizado en esta ficha.
+- Riesgo de alucinacion: modelo de 1,5B parametros sobre un dominio documental estrecho; conviene verificar cualquier dato tecnico critico contra fuentes primarias.
+- Seguridad historica: las fuentes son anteriores a las normas modernas de seguridad en taller (maquinaria sin proteccion, correas abiertas, ejes de transmision, ausencia de bloqueo, lubricantes y quimicos de epoca). La propia model card advierte que todo lo que repita sobre estos temas es registro historico y nunca recomendacion actual.
+- Idioma: soporte solo en ingles; no se garantiza calidad en castellano.
+- Cobertura limitada: solo tres libros, lo que acota tanto el vocabulario como los procedimientos conocidos.
+- Contexto: no se especifica en la informacion disponible la ventana efectiva, por lo que no se puede asegurar un uso fiable en conversaciones largas.
+- Licencia Apache-2.0: permite uso comercial, siempre que se cumplan las condiciones de atribucion y aviso; no obstante, el contenido es dominio publico historico y no sustituye a documentacion tecnica actual.
+- Caveat de produccion: el modelo no declara soporte de tool calling ni de agentes; para flujos automatizados habria que envolverlo externamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-machineshop
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-machineshop
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelo hermano (Forgotten Crafts #1): https://huggingface.co/ambitionmagician/drbrentallenjensen-woodwork
-- Modelo hermano (Forgotten Crafts #2): https://huggingface.co/ambitionmagician/drbrentallenjensen-metalwork
-- Modelo hermano (Forgotten Crafts #3): https://huggingface.co/ambitionmagician/drbrentallenjensen-sewing
-- Modelo hermano (Forgotten Crafts #4): https://huggingface.co/ambitionmagician/drbrentallenjensen-leather
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hermano de coleccion (carpinteria): drbrentallenjensen-woodwork en el Hub
+- Hermano de coleccion (metalisteria): drbrentallenjensen-metalwork en el Hub
+- Ejecucion local: `ollama run ambitionmagician/drbrentallenjensen-machineshop`
+- Papers, blogs y repos adicionales: no disponibles en la informacion proporcionada.

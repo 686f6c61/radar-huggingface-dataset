@@ -5,7 +5,7 @@
   "author": "abishek-aiml",
   "url": "https://huggingface.co/abishek-aiml/ada-stt-tamil-244m",
   "created_at": "2026-12-12T10:06:54.000Z",
-  "updated_at": "2026-12-12T10:07:30.000Z",
+  "updated_at": "2026-12-25T05:12:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 81,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

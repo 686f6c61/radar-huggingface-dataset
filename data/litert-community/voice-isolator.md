@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Voice Isolator para LiteRT es la conversión al formato `.tflite` del modelo `inworld/voice-isolator` de Inworld, publicada por la comunidad litert-community. Se trata de un modelo de audio-a-audio especializado en aislar la voz principal de una grabación a 48 kHz, eliminando ruido, música y voces secundarias más bajas. No es un modelo de lenguaje: es una red neuronal de procesamiento de señal de audio orientada a la mejora de voz (speech enhancement) y supresión de ruido.
+Voice Isolator para LiteRT es una conversión del modelo `inworld/voice-isolator` de Inworld a formato LiteRT (`.tflite`), publicada por la comunidad `litert-community` para ejecución local en dispositivos Android y macOS. Su tarea es la separación de voz en primer plano: a partir de una grabación a 48 kHz, conserva la voz principal y elimina ruido, música y voces más débiles, siempre que no estén al mismo nivel que la voz objetivo. Es un modelo de audio a audio orientado a grabaciones, no a llamadas en tiempo real.
 
-El repositorio contiene tres ficheros LiteRT: dos para CPU (`voice_isolator_8s_fp32.tflite` con pesos float32 y `voice_isolator_8s_fp16w.tflite` con pesos float16) y uno para GPU (`voice_isolator_8s_rank_aligned_fp32.tflite` con pesos float32). Cada fichero empaqueta la red como un único grafo que recibe la STFT de una ventana de hasta 8 segundos; las etapas de pre y postprocesado (remuestreo, ventaneo, crossfade) las realiza el paquete Python del editor original.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de mejora de voz de aproximadamente 272 MB en FP32 (o 145 MB en FP16) completamente offline en hardware móvil, sin depender de servicios en la nube. Se distribuyen tres variantes: dos para CPU (`voice_isolator_8s_fp32.tflite` y `voice_isolator_8s_fp16w.tflite`) y una reconstruida para GPU (`voice_isolator_8s_rank_aligned_fp32.tflite`). El grafo procesa ventanas de hasta 8 segundos que contienen el STFT de la señal, y el resto del pipeline (resampleo, ventaneo, corrección e ISTFT) corre a cargo del código de la aplicación o del paquete Python del editor original.
 
-Su relevancia radica en que permite ejecutar aislamiento de voz offline en dispositivos Android, sin depender de servicios en la nube, con un rendimiento medido de 3,66 s por ventana de 8 s en la GPU de un Snapdragon Galaxy S26. Está pensado para audio grabado, no para llamadas en tiempo real, ya que cada trama de salida utiliza la ventana completa de 8 s.
+El modelo está publicado bajo licencia Apache 2.0 y hereda la licencia y el NOTICE del modelo base de Inworld. La precisión en CPU es muy cercana a la del modelo original (SI-SDR de al menos 111 dB en FP32 y 78,9 dB en FP16 frente a la salida del editor), aunque el rendimiento en CPU es aún lento: 19,0 s para una ventana de 8 s en un Snapdragon Galaxy S26 con 8 hilos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de mejora de voz que opera sobre STFT (dominio tiempo-frecuencia); topología interna no detallada en la información disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de hasta 8 s (384.000 muestras a 48 kHz) |
-| Tipos de cuantización | float32 (fp32), float16 en pesos (fp16w) |
-| Idiomas soportados | no disponible (procesamiento de señal, independiente del idioma) |
+| Arquitectura | Red neuronal de audio a audio (grafo LiteRT/TFLite) que opera sobre el STFT; arquitectura interna no detallada |
+| Parametros totales | No disponible (tamaños de fichero: 272.390.120 bytes en FP32; 144.698.560 bytes en FP16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de audio de hasta 8 s (384.000 muestras) |
+| Tipos de cuantizacion | Float32 y float16 (pesos mayoritariamente FP16 con 236 operadores DEQUANTIZE) |
+| Idiomas soportados | No disponible (modelo independiente del idioma; opera sobre audio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT `.tflite` (tres variantes: fp32 CPU, fp16w CPU, fp32 rank-aligned GPU) |
+| Formato de pesos | LiteRT `.tflite` (grafo con firma `serving_default`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red (número de capas, tipo de bloques, mecanismos de atención o convoluciones). Lo que sí se describe es la interfaz del grafo: la firma `serving_default` recibe un tensor `spectrum` de tipo float32 con forma `[1, 801, 1025, 2]`, correspondiente a la STFT de una ventana de 8 s calculada con 2.048 puntos, hop de 480 (10 ms), ventana Hann periódica, tramas centradas y padding reflectante. La salida es una corrección sobre ese espectro que, tras STFT inversa, se suma al audio original de la ventana.
+El modelo es una red de predicción sobre el espectrograma de la señal. El pipeline de inferencia es el siguiente: la grabación se mezcla a mono y se remuestrea a 48 kHz; se corta en ventanas de hasta 8 s (384.000 muestras) con solapamiento de 2 s (cada ventana empieza 6 s después de la anterior, salvo la última); cada ventana se transforma con un STFT de 2.048 puntos, hop de 480 (10 ms), ventana Hann periódica y padding reflectante; el grafo TFLite recibe el espectro como tensor `spectrum` de forma [1, 801, 1025, 2] (partes real e imaginaria) junto con `valid_frames` de forma [1, 801, 1, 1]; su salida se corrige y se lleva de vuelta al dominio temporal mediante ISTFT, sumándose al audio de la ventana y aplicándose un crossfade lineal de 2 s entre ventanas consecutivas.
 
-El modelo base es `inworld/voice-isolator` (revisión 9b0285b), del que esta publicación es una cuantización/conversión a LiteRT. No se dispone de información sobre el dataset de entrenamiento, número de tokens o horas de audio, ni sobre si se aplicaron técnicas de RLHF o ajuste fino. La innovación destacable es la conversión a un grafo único ejecutable en CPU y GPU de dispositivos móviles, con una variante "rank-aligned" reconstruida específicamente para GPU.
+No se han publicado detalles sobre la arquitectura interna de la red (número de capas, tipo de atención o modelos de estado), el volumen de datos de entrenamiento, la composición del dataset ni el uso de técnicas de alineación como RLHF. La publicidad del repositorio indica que el modelo fue creado por el editor para audio grabado, no para llamadas en directo, y que el rendimiento en velocidad sigue en proceso de ajuste.
 
 ## Capacidades
 
-- Aislamiento de voz principal en grabaciones de audio a 48 kHz.
-- Eliminación de ruido de fondo, música y voces secundarias de menor nivel.
-- Conservación de dos voces cuando están a niveles similares (comportamiento documentado).
-- Procesamiento offline en dispositivo, sin conexión a servicios externos.
-- Ejecución en CPU (fp32 y fp16w) y en GPU (fp32 rank-aligned).
-- Procesamiento por ventanas de hasta 8 s con crossfade de 2 s entre ventanas consecutivas.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües en el sentido textual; opera sobre señal de audio.
+- Aislamiento de voz en primer plano en grabaciones de audio a 48 kHz.
+- Supresión de ruido ambiental, música y voces más bajas que la voz objetivo.
+- Conservación de múltiples voces cuando dos hablantes tienen niveles similares (limitación conocida del modelo).
+- Ejecución offline completa en dispositivo mediante LiteRT, sin necesidad de conexión a red.
+- Procesamiento de ventanas de hasta 8 s con solapamiento y crossfade para señales de mayor duración.
+- Inferencia en CPU con 8 hilos y en GPU (Adreno en Snapdragon Galaxy S26, PowerVR en Pixel 11 Pro) con la variante `rank_aligned`.
+- No dispone de soporte nativo de tool calling, agentes, visión ni audio generativo.
+- No se documentan capacidades multilingües específicas (el modelo es independiente del idioma).
 
 ## Casos de uso
 
-- Limpieza de grabaciones de podcast o entrevistas: el modelo recibe ventanas de 8 s de audio a 48 kHz y devuelve la voz del hablante principal sin música ni ruido, adecuado para postproducción offline en un Mac o en un móvil Android.
-- Preprocesado de datasets de voz para entrenamiento de ASR: al aislar la voz principal se reduce la variabilidad acústica y se mejora la calidad de las transcripciones de referencia en corpus ruidosos.
-- Aplicaciones Android de grabación de voz: integrando el `.tflite` en una app que pase cada ventana al grafo, se puede ofrecer aislamiento de voz local sin enviar audio a la nube, con la variante GPU en dispositivos Snapdragon o Pixel recientes.
-- Transcripción de reuniones grabadas: el modelo elimina ruido de sala y voces de fondo antes de pasar el audio a un motor de reconocimiento de voz, mejorando la precisión en entornos domésticos.
-- Restauración de archivos de audio antiguos o con ruido de cinta: el procesamiento por ventanas con crossfade permite limpiar grabaciones largas de forma por bloques sin cortes audibles.
-- Filtrado de audio para vídeo y contenido para redes: separar la locución de la música de fondo en una grabación permite remezclar o sustituir la banda sonora manteniendo la voz limpia.
-- Investigación en separación de fuentes: sirve como referencia cuantizada de un modelo de mejora de voz para comparar métricas SI-SDR frente a otras aproximaciones en dispositivos de recursos limitados.
+- Limpieza de entrevistas y podcasts grabados en entornos ruidosos: el modelo separa la voz principal de música y ruido de fondo antes de la publicación, aprovechando el pipeline de ventaneo con crossfade para grabaciones de minutos sin artefactos en las uniones entre ventanas de 8 s.
+- Transcripción previa para sistemas ASR embebidos: aplicar el aislamiento de voz antes de pasar el audio a un motor de reconocimiento de habla mejora la relación señal-ruido y reduce errores de transcripción en dispositivos sin conexión.
+- Edición de contenido en dispositivos Android: aplicaciones de grabación o edición de vídeo pueden incorporar esta variante LiteRT para limpiar la pista de voz localmente, sin subir el audio a un servidor.
+- Procesamiento por lotes en macOS: el script Python incluido (`isolate.py`) permite limpiar colecciones de grabaciones en un Mac con CPU, generando ficheros WAV con la voz aislada.
+- Preprocesado en pipelines de anonimización de audio: aislar la voz antes de extraer características o aplicar modelos de identificación de hablante simplifica el tratamiento posterior.
+- Prototipado de aplicaciones de voz en entornos con privacidad estricta: al ejecutarse íntegramente offline (169 descargas, licencia Apache 2.0), encaja en escenarios donde no se puede enviar audio a terceros.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de velocidad y fidelidad respecto a la salida del editor original, no benchmarks estándar de NLP.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo es de audio y no de texto. Los datos de rendimiento publicados son los siguientes:
 
-| Métrica | Dispositivo / variante | Resultado |
-|---|---|---|
-| Tiempo por ventana de 8 s (GPU) | Snapdragon Galaxy S26, `rank_aligned_fp32` | 3,66 s (menos de la mitad de la duración del audio) |
-| Tiempo por ventana de 8 s (GPU) | Pixel 11 Pro, `rank_aligned_fp32` | 9,49 s (1,2 veces la duración del audio) |
-| Tiempo por ventana de 8 s (CPU, 8 hilos) | Galaxy S26, `fp32` | 19,0 s (2,4 veces la duración del audio) |
-| Tiempo por ventana de 8 s (CPU) | Pixel 11 Pro y Pixel 8a, `fp32` | ~67 s |
-| SI-SDR vs. salida del editor (CPU) | 17 clips, `fp32` | ≥ 111 dB |
-| SI-SDR vs. salida del editor (CPU) | 17 clips, `fp16w` | ≥ 78,9 dB |
-| SI-SDR vs. salida del editor (GPU) | Galaxy S26, `rank_aligned_fp32` | ≥ 37,3 dB |
-| SI-SDR vs. salida del editor (GPU) | Pixel 11 Pro, `rank_aligned_fp32` | ≥ 31,8 dB |
-| Aceleración GPU vs. CPU 8 hilos | Galaxy S26 | 5,2× |
-| Aceleración GPU vs. CPU 8 hilos | Pixel 11 Pro | 7,0× |
+| Métrica | Variante | Plataforma | Resultado |
+|---|---|---|---|
+| SI-SDR frente a salida del editor | `voice_isolator_8s_fp32.tflite` | CPU, tres teléfonos y Mac | ≥ 111 dB en 17 clips |
+| SI-SDR frente a salida del editor | `voice_isolator_8s_fp16w.tflite` | CPU, tres teléfonos y Mac | ≥ 78,9 dB en 17 clips |
+| SI-SDR frente a salida del editor | `voice_isolator_8s_rank_aligned_fp32.tflite` | GPU Snapdragon Galaxy S26 | ≥ 37,3 dB |
+| SI-SDR frente a salida del editor | `voice_isolator_8s_rank_aligned_fp32.tflite` | GPU Pixel 11 Pro | ≥ 31,8 dB |
+| Tiempo para ventana de 8 s | `voice_isolator_8s_rank_aligned_fp32.tflite` | GPU Snapdragon Galaxy S26 | 3,66 s (menos de la mitad de la duración del audio) |
+| Tiempo para ventana de 8 s | `voice_isolator_8s_rank_aligned_fp32.tflite` | GPU Pixel 11 Pro | Más tiempo que la duración del audio |
+| Tiempo para ventana de 8 s | `voice_isolator_8s_fp32.tflite` | CPU 8 hilos Snapdragon Galaxy S26 | 19,0 s (2,4 veces la duración del audio) |
 
-No se han publicado resultados de benchmarks estándar (tipo MMLU, HumanEval o GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+La variante `rank_aligned` en GPU resultó 5,2 veces más rápida que `voice_isolator_8s_fp32.tflite` con 8 hilos de CPU en el Galaxy S26.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: en ejecuciones CPU el proceso que ejecuta el grafo alcanzó un pico de 3,6–3,8 GB de memoria; en GPU la memoria disponible cayó 3,3–4,2 GB durante cada ejecución.
-- Tamaño de los ficheros: `fp32` 272,4 MB, `fp16w` 144,7 MB, `rank_aligned_fp32` 272,9 MB.
-- GPU recomendadas: GPU de Snapdragon Galaxy S26 (Adreno) y Pixel 11 Pro (PowerVR) con `voice_isolator_8s_rank_aligned_fp32.tflite`; no probado en GPU de Mac ni en GPU del Pixel 8a.
-- CPU: `voice_isolator_8s_fp32.tflite` probado en tres móviles Android y un Mac; `fp16w` como alternativa de menor tamaño.
-- Cabe en dispositivos móviles de gama alta, pero el pico de memoria de 3,6–3,8 GB puede provocar que el sistema Android cierre apps en segundo plano (documentado en el Galaxy S26 con 8 hilos).
-- Opciones de despliegue: LiteRT (runtime oficial), con script Python de referencia `isolate.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia: ver tabla de benchmarks; en GPU del Galaxy S26 es inferior a la duración del audio, en CPU es 2,4× o más lenta que el audio.
+- Memoria: en ejecuciones de CPU en el Galaxy S26, el proceso que ejecuta el grafo alcanzó un pico de 3,66–3,79 GB de memoria; en una ejecución con 8 hilos, el sistema operativo cerró 10 procesos en segundo plano por presión de memoria. En el GPU run del Galaxy S26, la memoria disponible cayó 3,46 GB.
+- GPU compatibles: GPU Adreno del Snapdragon Galaxy S26 (ejecución de 3,66 s por ventana de 8 s) y GPU PowerVR del Pixel 11 Pro (más lento que tiempo real). La variante `rank_aligned` no se ha probado en la GPU del Mac ni en la GPU del Pixel 8a.
+- CPU compatibles: Snapdragon Galaxy S26, Pixel 11 Pro, Pixel 8a y Mac. En CPU, el tiempo por ventana en el Galaxy S26 es de 19,0 s con 8 hilos.
+- Aviso importante: los dos ficheros de CPU produjeron NaN o salida incorrecta en todas las GPU probadas (Metal en Mac, Adreno en Snapdragon Galaxy S26, PowerVR en Pixel 11 Pro).
+- No cabe en GPUs de consumo convencionales sin adaptación; el objetivo son dispositivos móviles con suficiente RAM (≥ 4 GB disponibles recomendable) y GPUs integradas compatibles.
+- Despliegue: LiteRT (librería oficial), ejecución mediante Python en Mac con el script `isolate.py` y uso embebido en Android pasando cada ventana al grafo desde la aplicación (no se incluye código Android en esta versión).
+- Latencia estimada: 3,66 s por ventana de 8 s en GPU Galaxy S26; 19,0 s por ventana en CPU Galaxy S26; en Pixel 11 Pro, más tiempo que el audio en GPU. No se reportan cifras de throughput más allá de estos tiempos por ventana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Ventana / contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| litert-community/voice-isolator | Mejora de voz, LiteRT | 8 s | Apache 2.0 | Hugging Face, 41 descargas | Conversión móvil del modelo de Inworld |
-| inworld/voice-isolator | Mejora de voz, PyTorch | 8 s (según referencia) | Apache 2.0 | Hugging Face | Modelo base original, referencia de calidad |
-| no disponible | — | — | — | — | No se dispone de datos de otros modelos comparables en la información proporcionada |
+No se dispone de datos de modelos comparables en la información proporcionada. El modelo base `inworld/voice-isolator` es la referencia directa de comparación: esta versión LiteRT reproduce su salida con SI-SDR ≥ 111 dB en FP32 y ≥ 78,9 dB en FP16, pero no se han encontrado comparativas con otros modelos de separación de voz (como DEMUCS, Resemble Enhance o similares) en el material disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona ni soporta tool calling; cualquier uso en ese sentido es inadecuado.
-- Diseñado para audio grabado, no para llamadas en vivo: cada trama de salida usa la ventana completa de 8 s, lo que impide el procesamiento en tiempo real estricto.
-- Las dos variantes CPU (`fp32` y `fp16w`) produjeron NaN o salida incorrecta en todas las GPU probadas (Metal en Mac, Adreno en Galaxy S26, PowerVR en Pixel 11 Pro); solo la variante `rank_aligned_fp32` es apta para GPU.
-- `rank_aligned_fp32` no se ha probado en la GPU de un Mac ni en la del Pixel 8a.
-- Alto consumo de memoria: pico de 3,6–3,8 GB en CPU, con riesgo de que el sistema operativo cierre apps en segundo plano; en el Pixel 8a la memoria disponible cayó a 0,64–0,76 GB.
-- Conserva dos voces si están a niveles similares, por lo que no garantiza separar voces solapadas de igual intensidad.
-- No se dispone de información sobre sesgos, idiomas o comportamiento en dominios de audio específicos (música, entornos industriales).
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el `NOTICE` y la licencia del modelo base.
-- Velocidad aún en optimización según el editor; los tiempos pueden variar entre dispositivos y versiones del runtime.
+- El modelo está diseñado para audio grabado, no para llamadas en directo; cada fotograma de salida utiliza la ventana completa de 8 s, lo que impide uso en streaming de baja latencia.
+- Dos voces de nivel similar normalmente se conservan ambas: no es un separador de hablantes, sino un aislador de voz en primer plano.
+- Los ficheros de CPU producen NaN o resultados incorrectos en todas las GPU probadas (Metal, Adreno, PowerVR).
+- El high uso de memoria (3,66–3,79 GB en CPU; caída de 3,46 GB en GPU) puede provocar el cierre de procesos en segundo plano en Android.
+- No se ha probado la variante GPU en la GPU del Mac ni en la GPU del Pixel 8a.
+- La velocidad está aún en proceso de ajuste según el autor; el rendimiento en Pixel 11 Pro en GPU es más lento que la duración del audio.
+- Licencia Apache 2.0 heredada del modelo base de Inworld: se debe conservar el fichero `LICENSE` y `NOTICE` originales (revisión 9b0285b).
+- No hay código Android incluido; la integración en aplicaciones requiere implementar manualmente el pipeline de STFT, ventaneo, crossfade e ISTFT siguiendo el código de referencia del editor.
+- Riesgo de artefactos o sesgos no documentados; el autor no publica información sobre composición de datos de entrenamiento ni sesgos conocidos.
+- No se dispone de información sobre idiomas soportados ni limitaciones específicas por idioma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/voice-isolator
 - Modelo base: https://huggingface.co/inworld/voice-isolator
-- Repositorio GitHub del editor (código de referencia): https://github.com/inworld-ai/voice-isolator/tree/c73f3fab81a870410cbac50d2f05f25edc4d10aa/src/inworld/voice_isolation
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.
+- Repositorio GitHub del modelo base (código de referencia): https://github.com/inworld-ai/voice-isolator/tree/c73b3fab81a870410cbac50d2f05f25edc4d10aa/src/inworld/voice_isolation

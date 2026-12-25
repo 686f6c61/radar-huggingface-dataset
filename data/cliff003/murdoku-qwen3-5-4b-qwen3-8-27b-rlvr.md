@@ -1,101 +1,92 @@
 # cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR
 
 ## Resumen
+Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR es un ajuste fino de Qwen3.5-4B (4,66B parametros, de los cuales 0,33B corresponden a un codificador de vision) especializado en resolver Murdoku, un juego de puzles logicos de colocacion en tableros de n×n con pistas en lenguaje natural. Lo desarrolla el usuario cliff003 y parte de un checkpoint SFT previo (Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT) que a su vez fue destilado de Qwen3.8-27B como profesor. El modelo juega a traves de tres herramientas: una interfaz `murdoku` para manipular el tablero, una memoria persistente entre vaciados de contexto y un sandbox de Python con NumPy, SciPy y OR-Tools.
 
-Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR es un ajuste fino especializado del modelo Qwen3.5-4B de Alibaba, desarrollado por el usuario independiente cliff003. Se trata de un estudiante de 4B parámetros destilado a partir del profesor Qwen3.8-27B mediante SFT y posteriormente refinado con 25 pasos de aprendizaje por refuerzo con recompensas verificables (RLVR, variante GRPO). El modelo está diseñado exclusivamente para resolver puzles de lógica del juego Murdoku, un reto de colocación en cuadrícula con pistas en lenguaje natural donde hay que identificar al asesino.
-
-La relevancia del modelo es acotada: se presenta como un piloto que valida de extremo a extremo un pipeline de RLVR sobre un especialista estrecho. El autor reconoce explícitamente que la mejora sobre el checkpoint SFT de partida no es estadísticamente significativa (781 frente a 753 puzles resueltos de 1.000, McNemar p = 0,13), por lo que para la mayoría de propósitos el modelo SFT previo es equivalente.
-
-Arquitectura transformer multimodal con un codificador visual de 0,33B parámetros, aunque la evaluación se realizó únicamente sobre texto en inglés. El contexto operativo es de 131.072 tokens con gestión de memoria externa. Licencia Apache-2.0 y pesos en bf16 safetensors.
+El entrenamiento RLVR consistio en 25 pasos pilotos de policy gradient con recompensa verificable estilo GRPO, con una recompensa de 0,2 × precision de colocacion + 0,8 × resolucion estricta. En MurdokuBench resuelve 781 de 1.000 puzles de test (frente a 753 del checkpoint SFT de partida y 41 del Qwen3.5-4B base), aunque la mejora sobre el SFT no es estadisticamente significativa (p = 0,13 en McNemar exacto). Es un especialista muy estrecho: solo entrena con episodios de Murdoku, espera el harness de herramientas de Murdoku Lab y sus capacidades generales no se han evaluado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5), con codificador visual de 0,33B |
-| Parametros totales | 4.539.265.536 (4,54B) |
+| Arquitectura | Transformer multimodal Qwen3.5 con codificador de vision (0,33B parametros de vision) |
+| Parametros totales | 4.539.265.536 (4,54B en safetensors publicados) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (con limpieza a 32.768 al superar 49.152) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos bf16) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | 131.072 tokens (se vacia a 32.768 al superar 49.152 durante la evaluacion) |
+| Tipos de cuantizacion | bf16 (safetensors publicado); no se publican GGUF ni otras cuantizaciones |
+| Idiomas soportados | Ingles unicamente |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (bf16, un unico archivo) |
+| Formato de pesos | safetensors en un unico archivo, bf16 (repo de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
-
-El modelo parte de Qwen3.5-4B, un transformer denso de 4,66B parámetros que incluye un codificador visual de 0,33B. El pipeline de entrenamiento consta de dos fases. Primero, un SFT sobre episodios de Murdoku que produce el checkpoint Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT (paso 984, pasada 4). Después, 25 pasos de RLVR con gradiente de política relativo al grupo al estilo GRPO, operando sobre los propios tokens del estudiante, con ventaja calculada como recompensa menos la media del grupo, sin estandarización, sin término KL y sin bonus de entropía.
-
-La función de recompensa combina 0,2 × precisión de colocación + 0,8 × resolución estricta, evaluada por un verificador exacto al final del episodio. Cada paso usó 4 puzles nuevos con 4 episodios por puzle (todos conservados), sin solapamiento con Murdoku Bench. Optimizador AdamW con learning rate constante de 2e-6, weight decay 0,01, clip ε = 0,004 (doble clip 3), una actualización por paso. Los episodios permitían hasta 40 turnos y 32.768 tokens generados por turno (81.920 en los pasos 1–7). El entrenamiento se ejecutó con el launcher de Agent Horizon sobre veRL, en 4 slices de 48 GB de GPUs NVIDIA RTX PRO 6000 Blackwell, con 98 horas-slice más 8 de prueba de humo. Los pesos apenas se movieron: el cambio L2 relativo respecto al checkpoint SFT es de 0,0017, aproximadamente 1/17 del cambio que el SFT introdujo sobre la base, y el 39,6% de los pesos del modelo de lenguaje difieren tras redondear a bf16.
+El modelo es un ajuste fino por RLVR de Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT, que a su vez parte de Qwen/Qwen3.5-4B (4,66B parametros incluyendo el codificador de vision) y fue destilado de Qwen/Qwen3.8-27B. El proceso RLVR consistio en 25 pasos de policy gradient recortado estilo GRPO sobre tokens propios del estudiante, con ventaja igual a recompensa menos media del grupo, sin estandarizacion, sin termino KL y sin bonus de entropia. La recompensa se calcula con el verificador exacto al terminar el episodio: 0,2 × precision de colocacion + 0,8 × resolucion estricta. Los datos de entrenamiento fueron 25 pasos de 4 puzles nuevos por paso (segundo lote barajado de la misma generacion usada en SFT, sin puzles de MurdokuBench) con 4 episodios por puzle, todos conservados. Optimizador AdamW con lr constante 2e-6, weight decay 0,01, clip epsilon 0,004 (dual clip 3), una actualizacion por paso. Durante el entrenamiento, los episodios fueron de hasta 40 turnos y 32.768 tokens generados por turno (81.920 en los pasos 1-7). El entrenamiento se ejecuto con el lanzador de Agent Horizon sobre veRL, en 4 slices de 48 GB de NVIDIA RTX PRO 6000 Blackwell (98 slice-hours mas 8 para un smoke test). El cambio de pesos respecto al SFT es muy pequeno: L2 relativo de 0,0017, alrededor de 1/17 del cambio que hizo SFT sobre la base, y el 39,6% de los pesos del modelo de lenguaje difieren tras redondear a bf16.
 
 ## Capacidades
-
-- Resolución de puzles de lógica Murdoku mediante razonamiento multi-paso con herramientas.
-- Uso de tool calling a través de tres herramientas: `murdoku` (mostrar tablero, colocar, eliminar, marcar personas, comprobar reglas y enviar respuesta), `memory` (notas persistentes que sobreviven al vaciado de contexto) y `run_python` (ejecución en sandbox con NumPy, SciPy y OR-Tools).
-- Razonamiento agéntico de hasta 50 turnos por puzle con modo thinking activado.
-- Gestión de contexto largo con limpieza automática y memoria externa persistente.
-- Generación de código Python para resolución de restricciones dentro del sandbox.
-- Capacidad multimodal heredada de la base (image-text-to-text), aunque no evaluada en este ajuste.
-- Competencia lingüística limitada al inglés en la tarea entrenada.
+- Resolucion de puzles logicos Murdoku mediante razonamiento por turnos con llamadas a herramientas.
+- Uso de tool calling con tres herramientas especificas: `murdoku` (mostrar tablero, colocar, quitar y marcar personas, comprobar reglas basicas y enviar respuesta), `memory` (notas persistentes que sobreviven al vaciado de contexto) y `run_python` (sandbox con NumPy, SciPy y OR-Tools).
+- Razonamiento en modo thinking (etiquetas think) con presupuestos de tokens y turnos configurables.
+- Ejecucion de codigo Python en sandbox con timeout de 120 s por llamada.
+- Juego de episodios multi-turno con hasta 50 turnos por puzle y vaciado de contexto automatico.
+- Capacidad de vision declarada en metadatos (pipeline image-text-to-text), aunque la model card indica explicitamente que la entrada usada es solo texto en ingles.
+- Computo en tableros de 6×6 hasta 9×9 con exito apreciable; tableros de 10×10 a 24×24 (ladder) con resultado 0.
 
 ## Casos de uso
-
-- Investigación en RLVR: el modelo sirve como referencia reproducible de un pipeline completo de refuerzo con recompensas verificables sobre un dominio con verificador exacto, útil para estudiar la dinámica de GRPO con pocos pasos y presupuesto reducido.
-- Evaluación de destilación profesor-estudiante: permite comparar el rendimiento de un estudiante de 4B frente a un profesor de 27B (781 frente a 987 en el conjunto de test) en una tarea de razonamiento estructurado.
-- Benchmarking de agentes con herramientas: su harness de tres herramientas y su protocolo de evaluación documentado lo hacen adecuado para probar frameworks de agentes (veRL, vLLM con tool calling) en tareas de planificación con verificación formal.
-- Estudio de generalización en tamaño de tablero: los resultados por tamaño (266/300 en 6×6 frente a 124/200 en 9×9 y 0/60 en el ladder de 10×10 a 24×24) permiten analizar la degradación del razonamiento al crecer la instancia.
-- Generación de datos sintéticos de puzles: puede usarse para producir trayectorias de resolución etiquetadas que alimenten otros entrenamientos, dado su uso de memoria persistente y Python.
-- Docencia y divulgación sobre razonamiento neuro-simbólico: ilustra cómo un modelo pequeño con herramientas simbólicas (OR-Tools) supera con creces a su base sin entrenar (781 frente a 41) en una tarea de lógica.
+- Evaluacion de pipelines de RLVR con recompensas verificables: sirve como referencia reproducible de como montar un piloto GRPO con verificador exacto sobre un entorno de herramientas; el repo publica metodo, hiperparametros y hardware (veRL, Agent Horizon, slices Blackwell).
+- Investigacion sobre destilacion y ajuste fino en entornos de agentes con herramientas restringidas: al ser un especialista estrecho con datos y harness controlados, permite medir efectos de RLVR sobre un checkpoint SFT sin ruido de tareas generales.
+- Generacion de agentes para juego y puzles: el modelo sabe interactuar con una interfaz de tablero y memoria persistente, y puede adaptarse como plantilla para otros puzles logicos con herramientas similares.
+- Test de harness y de parsers de tool calling: la evaluacion publica usa vLLM 0.31.0 con `--enable-auto-tool-choice --tool-call-parser qwen3_xml --reasoning-parser qwen3`, de modo que el modelo es un banco de pruebas realista para verificar integracion de esos parsers antes de desplegar modelos mayores.
+- Benchmark de contexto largo en agentes: los episodios de evaluacion alcanzan 300k tokens generados por puzle con vaciado de contexto a 32.768, util para probar estrategias de gestion de memoria en agentes.
+- Analisis educativo de resolucion de puzzles: con 781/1.000 puzles de 6×6 a 9×9 resueltos, sirve como demostracion de razonamiento estruturado con uso de codigo en sandbox, aunque no supera al checkpoint SFT de partida en terminos significativos.
 
 ## Benchmarks y rendimiento
 
-Murdoku Bench, pista de texto. Un puzle cuenta como resuelto solo si la colocación y el asesino coinciden con la solución única. Intervalo de Wilson al 95% entre paréntesis. El benchmark no es público todavía.
+MurdokuBench (pista de texto; cada modelo juega cada puzle una vez; solo cuenta si la colocacion y el asesino coinciden con la unica solucion). Intervalo de Wilson al 95% entre parentesis:
 
 | Conjunto | Este modelo | Qwen3.5-4B sin entrenar | Profesor Qwen3.8-27B |
 |---|---|---|---|
-| Test: 1.000 puzles clásicos, 6×6 a 9×9 | 781 (75,4–80,6%) | 41 | 987 |
+| Test: 1.000 puzles clasicos, 6×6 a 9×9 | 781 (75,4-80,6%) | 41 | 987 |
 | 6×6 (de 300) | 266 | 25 | 296 |
 | 7×7 (de 300) | 246 | 14 | 297 |
 | 8×8 (de 200) | 145 | 2 | 195 |
 | 9×9 (de 200) | 124 | 0 | 199 |
-| Ladder: 60 tableros de 10×10 a 24×24 | 0 | 0 | 35 |
-| Dev: 300 puzles reservados | 225 (75/73/43/34 por tamaño) | 12 | No disponible |
+| Ladder: 60 tableros, 10×10 a 24×24 | 0 | 0 | 35 |
+| Dev: 300 puzles retenidos de la generacion de entrenamiento | 225 | 12 | no disponible |
 
-Comparación con el checkpoint SFT de partida: test 781 frente a 753 (McNemar exacto p = 0,13); dev 225 frente a 225; ladder 0 frente a 2 (p = 0,5); subconjunto lite con packs manuales 152 frente a 142 (p = 0,25) y con nombres de preset desnudos 124 frente a 120 (p = 0,72). Ninguna diferencia es significativa. En el test, el modelo envió respuesta en 787 episodios, agotó turnos en 212 y alcanzó el límite de generación en 1.
+Comparaciones directas frente al checkpoint SFT de partida (Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT): test 781 frente a 753 (McNemar exacto p = 0,13); dev 225 frente a 225; ladder 0 frente a 2 (p = 0,5); subconjunto lite con packs hechos a mano 152 frente a 142 (p = 0,25) y con nombres de preset sin formato 124 frente a 120 (p = 0,72). Ninguna diferencia es estadisticamente significativa. Del total de 1.000 episodios de test, el modelo envio respuesta en 787, agoto los turnos en 212 y alcanzo el limite de generacion en 1.
+
+No se publican resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bf16: aproximadamente 9 GB solo para pesos (4,54B × 2 bytes), más overhead de KV cache para contexto de 131.072 tokens, que puede requerir decenas de GB adicionales según el lote.
-- GPU recomendadas: NVIDIA H100/H200 para la evaluación completa (test y ladder), tal como reporta el autor; RTX PRO 6000 Blackwell (slices de 48 GB) para réplicas lite.
-- Cabe en GPU de consumo: sí en bf16 en GPUs con 16–24 GB (RTX 4090, RTX 3090) para contextos moderados; para el contexto completo de 131k se necesita más VRAM o cuantización.
-- Opciones de despliegue: vLLM 0.31.0 con `--enable-auto-tool-choice --tool-call-parser qwen3_xml --reasoning-parser qwen3` y `--max-model-len 131072`; también es compatible con el stack transformers. No se documenta soporte GGUF/llama.cpp/Ollama en la información disponible.
-- Latencia y throughput: no disponibles. El entrenamiento consumió 98 horas-slice en 4 slices de 48 GB; la evaluación permitió hasta 4 horas por episodio y 120 s de timeout por llamada a `run_python`.
+- Inferencia en bf16: el repo oficial ocupa 9,1 GB en safetensors, de modo que se necesita una GPU con mas de ~10-12 GB de VRAM para cargar el modelo en bf16 con la cache de contexto adicional.
+- Cabe en GPU de consumo: si, en cualquier RTX con 16 GB o mas (por ejemplo RTX 4090, RTX 5080) en bf16 con contexto moderado; cuantizaciones a 8 o 4 bits no se publican para este modelo, pero un Qwen3.5-4B en GGUF cabria en 8 GB.
+- GPU de evaluacion publicada: NVIDIA H100/H200 para test y ladder, y slices de 48 GB de RTX PRO 6000 Blackwell para repeticiones lite y entrenamiento.
+- Despliegue servido: vLLM 0.31.0 recomendado por el autor, con `--enable-auto-tool-choice --tool-call-parser qwen3_xml --reasoning-parser qwen3`. Tambien es cargable con transformers segun la libreria declarada en el Hub.
+- Latencia y throughput concretos: no disponibles en la informacion proporcionada. Se sabe que cada puzle puede tardar hasta 4 horas en el protocolo de evaluacion (hasta 50 turnos, 81.920 tokens por turno, 300k por puzle).
+- Entrenamiento reproducido: 98 slice-hours mas 8 de smoke test sobre 4 slices de 48 GB de RTX PRO 6000 Blackwell.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Murdoku Bench (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MurdokuBench test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR | 4,54B | 131.072 | 781/1.000 | Apache-2.0 | Hugging Face |
+| Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR (este) | 4,54B | 131.072 | 781/1.000 | Apache-2.0 | Hugging Face, transformers |
 | Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT | 4,54B | 131.072 | 753/1.000 | Apache-2.0 | Hugging Face |
-| Qwen3.5-4B (base sin entrenar) | 4,66B | No disponible | 41/1.000 | Apache-2.0 | Hugging Face |
-| Qwen3.8-27B (profesor) | 27B (aprox.) | No disponible | 987/1.000 | No disponible | Hugging Face |
+| Qwen3.5-4B sin entrenar | 4,66B | 131.072 | 41/1.000 | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B (profesor) | ~27B (no desglosado en la informacion) | no disponible en la informacion | 987/1.000 | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Especialista estrecho: entrenado solo con episodios de Murdoku y dependiente del harness de herramientas y los prompts de Murdoku Lab; sus capacidades generales no fueron evaluadas.
-- La mejora sobre el checkpoint SFT no es estadísticamente significativa; el autor recomienda usar el SFT para la mayoría de propósitos.
-- Falla por completo en tableros grandes: 0 de 60 en el ladder de 10×10 a 24×24, frente a 35 del profesor.
-- Solo inglés y solo texto en la evaluación, pese a heredar capacidades multimodales sin verificar.
-- Riesgo de alucinación en pistas y colocaciones no verificadas; el verificador exacto solo actúa al final del episodio.
-- Dependencia de contexto muy largo (hasta 300k tokens generados por puzle) y de la herramienta `memory` para mantener el estado tras el vaciado de contexto.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no está pensado para producción generalista.
-- Benchmark no público: los resultados no son reproducibles de forma independiente por terceros.
-- Sesgos: no documentados por el autor; al derivar de Qwen3.5, hereda los sesgos de la base, no evaluados aquí.
+- Especialista muy estrecho: solo se ha entrenado con episodios de Murdoku, espera el harness de herramientas y los prompts de Murdoku Lab, y sus capacidades generales no se han evaluado.
+- Ingles unicamente; la entrada usada durante el entrenamiento y la evaluacion es solo texto, pese a que el pipeline declarado sea image-text-to-text.
+- Frustracion en tableros grandes: 0/60 en el ladder de 10×10 a 24×24, frente a 35/60 del profesor Qwen3.8-27B.
+- Mejora no significativa sobre el SFT de partida (p = 0,13 en test, p = 0,5 en ladder); el autor indica que para la mayoria de propositos el checkpoint SFT es equivalente.
+- Riesgo de alucinacion en razonamiento no disponible como dato; el modelo aborta en 212 de 1.000 episodios por agotar turnos, lo que indica que puede entrar en bucles largos sin converger.
+- La cuantizacion a formatos de menor precision (GGUF, AWQ, GPTQ) no esta publicada; cualquier cuantizacion corre por cuenta del usuario.
+- Requiere configurar correctamente los parsers de tool calling y reasoning en vLLM (qwen3_xml, qwen3); de lo contrario fallara la integracion.
+- Licencia Apache-2.0 permite uso comercial y modificacion, pero el modelo solo es util en dominios muy acotados; su uso en produccion generalista no esta respaldado por evaluaciones.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR
+- Hugging Face: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR
 - Checkpoint SFT de partida: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Profesor: https://huggingface.co/Qwen/Qwen3.8-27B
-- Juego original: https://murdoku.com
-- Implementación de reglas Murdoku Lab: https://github.com/EverywhereSafety/murdoku-lab
+- Codigo y resultados de MurdokuBench: https://github.com/cliff003/murdoku-bench
+- Conjuntos de problemas de MurdokuBench: https://huggingface.co/datasets/EverywhereSafety/murdoku-bench
+- Murdoku Lab (implementacion independiente de reglas): https://github.com/EverywhereSafety/murdoku-lab
+- Juego original Murdoku: https://murdoku.com

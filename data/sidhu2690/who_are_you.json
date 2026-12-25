@@ -5,7 +5,7 @@
   "author": "Sidhu2690",
   "url": "https://huggingface.co/Sidhu2690/Who_Are_You",
   "created_at": "2026-12-22T17:41:07.000Z",
-  "updated_at": "2026-12-23T04:58:30.000Z",
+  "updated_at": "2026-12-24T17:03:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 64,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 396012719,
   "parameters_human": "396.0M",

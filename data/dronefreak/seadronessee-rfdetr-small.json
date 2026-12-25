@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/seadronessee-rfdetr-small",
   "created_at": "2026-08-11T11:00:57.000Z",
-  "updated_at": "2026-12-19T12:48:49.000Z",
+  "updated_at": "2026-12-24T17:24:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 81,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 31805340,
   "parameters_human": "31.8M",

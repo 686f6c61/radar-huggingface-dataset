@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-4B-QC",
   "created_at": "2026-12-20T18:54:36.000Z",
-  "updated_at": "2026-12-24T02:03:45.000Z",
+  "updated_at": "2026-12-24T21:08:39.000Z",
   "license": "nvidia-nemotron-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

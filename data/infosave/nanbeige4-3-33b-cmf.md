@@ -1,98 +1,91 @@
 # infosave/Nanbeige4.3-33B-cmf
 
 ## Resumen
+Nanbeige4.3-33B-cmf es una conversion cuantizada del modelo Nanbeige/Nanbeige4.3-33B, distribuida por el usuario infosave en formato CMF (Cortiq Memory-mapped Format) para el motor de inferencia Rust `cortiq`. El modelo base es un Transformer tipo Llama de 33.000 millones de parametros con 52 capas, anchura oculta de 7.168, 56 cabezas de atencion y 8 cabezas KV, licenciado bajo Apache-2.0 y orientado a generacion de texto y razonamiento en ingles y chino.
 
-Nanbeige4.3-33B-cmf es una versión cuantizada del modelo Nanbeige4.3-33B, publicado en Hugging Face por el usuario infosave. Se trata de una conversión del checkpoint original de Nanbeige (una organización china que desarrolla modelos de lenguaje abiertos) al formato CMF, un formato propietario de artefactos mapeados en memoria diseñado para el motor de inferencia `cortiq`, escrito en Rust. El modelo base es un LLM de 33 mil millones de parámetros con arquitectura Llama, orientado a generación de texto y razonamiento, con soporte de inglés y chino.
+El artefacto principal empaqueta en un unico archivo los pesos cuantizados, el tokenizador, la plantilla de chat y los hashes de integridad, lo que simplifica su despliegue sin Python ni compilaciones CUDA especificas. Se ofrecen dos variantes: Q4TP (matrices cuantizadas a 4 bits con tensores f16, archivo de 17,25 GB y 471 tensores: 366 q4tp y 105 f16) y Q8_2F (formato de mayor precision). La conversion es relevante porque permite ejecutar un modelo de 33B parametros en una GPU de consumo de 24 GB (RTX 4090) con decodificacion de aproximadamente 42 tok/s bajo Vulkan.
 
-La relevancia de esta ficha radica en el ecosistema de despliegue: el formato CMF empaqueta pesos, tokenizador, plantilla de chat y hashes de integridad en un único archivo, lo que simplifica la distribución y verificación del modelo. El motor `cortiq` funciona tanto en CPU como en GPU (vía Vulkan) sin depender de Python ni de builds específicas de CUDA, lo que lo hace atractivo para entornos donde la pila de software debe ser mínima. El modelo conserva el modo de razonamiento (thinking) de la versión original, activable mediante la plantilla de chat embebida y desactivable con la opción `--no-think`.
+El modelo conserva el modo de razonamiento de la plantilla del upstream (etiquetas think), que puede desactivarse con `--no-think` para respuestas directas. La licencia Apache-2.0 del modelo original se mantiene en la conversion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder) |
-| Parametros totales | 33B |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4TP (matrices de 4 bits con tensores f16), Q8_2F (matrices de 8 bits con tensores f16) |
-| Idiomas soportados | inglés, chino (según la model card, también se verifica una prueba en ruso, sin soporte oficial declarado) |
+| Arquitectura | Transformer tipo Llama (52 capas, 7.168 de anchura oculta, 56 cabezas de atencion, 8 cabezas KV) |
+| Parametros totales | 33B (modelo base) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4TP (matrices Q4TP con tensores f16) y Q8_2F (matrices Q8_2F con tensores f16) |
+| Idiomas soportados | Ingles y chino |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CMF (artefacto único con pesos, tokenizador, plantilla de chat y hashes de integridad) |
+| Formato de pesos | CMF (archivo unico con pesos, tokenizador, plantilla de chat y hashes) |
 
 ## Arquitectura y entrenamiento
+El modelo base Nanbeige4.3-33B es un Transformer tipo Llama de 33.000 millones de parametros y 52 capas, con 7.168 de anchura oculta, 56 cabezas de atencion y 8 cabezas KV (atencion con Grouped-Query Attention). La conversion CMF no altera la arquitectura original: aplica cuantizacion Q4TP o Q8_2F a las matrices y mantiene los tensores restantes en f16, empaquetando todo en un contenedor memory-mapped legible por el motor `cortiq` (version 0.8.30 citada en las pruebas).
 
-La arquitectura es un transformer decoder de tipo Llama con 52 capas, una anchura oculta de 7.168, 56 cabezas de atención y 8 cabezas KV (agrupación de KV, similar a GQA). Esta configuración reduce la memoria de la caché KV durante la inferencia, lo que beneficia contextos largos y batching. El modelo base fue entrenado por Nanbeige; los detalles sobre el número de tokens, la composición del dataset y el uso de RLHF/DPO no están disponibles en la información proporcionada.
-
-La variante aquí descrita no modifica los pesos del modelo original más allá de la cuantización: convierte el checkpoint a matrices Q4TP (4 bits) o Q8_2F (8 bits) junto con tensores f16. El artefacto Q4TP pesa 17,25 GB y contiene 471 tensores (366 en q4tp y 105 en f16). Una innovación destacable del formato CMF es la inclusión de hashes de integridad verificables por tensor mediante `cortiq verify`, lo que permite validar el artefacto antes de ejecutarlo.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en el modelo upstream. La model card tampoco detalla innovaciones tecnicas del entrenamiento. Si se menciona que la plantilla integrada mantiene el modo de razonamiento del upstream, con etiquetas think, desactivable mediante la opcion `--no-think` del CLI.
 
 ## Capacidades
-
-- Generación de texto general en inglés y chino.
-- Modo de razonamiento (thinking) activado por defecto mediante la plantilla de chat embebida; desactivable con `--no-think` para respuestas directas.
-- Generación de código: la model card verifica la generación correcta de una lambda en Python como prueba determinista.
-- Razonamiento lógico y aritmético: se superan pruebas de silogismos y aritmética en modo greedy.
-- Respuestas multilingües básicas: se verifica una respuesta correcta a una pregunta de fecha en ruso, aunque el soporte oficial declarado es solo inglés y chino.
-- Control de formato: se verifica el cumplimiento de restricciones de longitud de respuesta (exactamente dos frases).
-- Ejecución sin Python: el runtime `cortiq` es un binario Rust autocontenido, compatible con CPU y GPU vía Vulkan.
+- Generacion de texto en ingles y chino.
+- Modo de razonamiento integrado en la plantilla de chat (etiquetas think), desactivable para respuestas directas.
+- Aritmetica basica verificada en pruebas deterministas (operaciones como 17 x 23).
+- Generacion de codigo: validada en pruebas con generacion de funciones lambda en Python.
+- Razonamiento logico: supera comprobaciones con silogismos.
+- Respuestas factuales de una palabra y control de longitud (respuesta de exactamente dos frases) en las pruebas de calidad del autor.
+- Soporte multilingue limitado a los idiomas declarados (en, zh), con pruebas adicionales en ruso no oficiales.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Ejecucion sin Python mediante el binario Rust `cortiq`, con backends CPU y GPU (Vulkan).
 
 ## Casos de uso
-
-- Razonamiento paso a paso en local: el modo thinking activado por defecto permite resolver problemas matemáticos o lógicos descomponiéndolos en pasos, con `--max-tokens 2048` para respuestas extensas.
-- Respuestas directas de baja latencia: con `--no-think --greedy` se obtiene salida determinista, útil para preguntas factuales o aritmética simple en pipelines automatizados.
-- Despliegue en estaciones de trabajo con GPU de consumo: cabe en una RTX 4090 de 24 GB vía Vulkan, alcanzando 42 tok/s de decodificación, adecuado para asistentes locales interactivos.
-- Inferencia en CPU sin pila de Python: con 2,54 tok/s en un Ryzen 9 7950X, es viable para tareas por lotes (batch) no interactivas como clasificación o resumen offline.
-- Distribución verificable de modelos: el empaquetado CMF con SHA-256 y verificación por tensor facilita entornos regulados donde se exige trazabilidad de los artefactos ejecutados.
-- Generación de código en flujos de trabajo locales: la capacidad verificada de generar funciones Python lo hace utilizable como asistente de completado en entornos aislados sin conexión.
-- Entornos multiplataforma: al no requerir CUDA ni builds específicas por GPU, es adecuado para máquinas con GPU AMD o Intel vía Vulkan.
+- Razonamiento paso a paso en local: con el modo think activado por defecto, el modelo descompone problemas matematicos y logicos; util para asistencia tecnica sin conexion con un archivo de 17,25 GB.
+- Generacion de codigo en entornos sin Python ni CUDA: el motor `cortiq` se instala con `cargo install cortiq-cli` y ejecuta la generacion de funciones (por ejemplo, lambdas Python) en CPU o Vulkan.
+- Despliegue en estaciones de trabajo con RTX 4090: con 24 GB de VRAM, la variante Q4TP ofrece 42 tok/s de decodificacion, adecuada para asistentes interactivos sobre hardware de consumo.
+- Procesamiento por lotes en servidores CPU: con 8 hilos en Ryzen 9 7950X se obtienen 2,54 tok/s de decodificacion, suficiente para tareas offline de generacion de texto y resumenes en ingles o chino.
+- Aplicaciones bilingues ingles-chino: el modelo esta entrenado para ambos idiomas, por lo que sirve para traduccion asistida, atencion al cliente o documentacion tecnica en esos pares linguisticos.
+- Verificacion de integridad en pipelines: el artefacto incluye hashes SHA-256 y el comando `cortiq verify`, lo que permite validar pesos y metadatos antes de desplegar en produccion.
+- Respuestas deterministas y de formato controlado: con `--greedy` y `--no-think` se obtienen salidas reproducibles y de longitud exacta, utiles para pruebas automatizadas y extraccion de datos.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor proporciona unicamente mediciones de rendimiento del motor `cortiq` con la variante Q4TP (mediana de tres ejecuciones con `cortiq bench --core --ignore-eos --tokens 120 --json`, Cortiq 0.8.30):
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se han publicado mediciones de rendimiento de inferencia para el artefacto Q4TP (mediana de tres ejecuciones con Cortiq 0.8.30, `cortiq bench --core --ignore-eos --tokens 120 --json`):
-
-| Hardware | Backend | Decode (tok/s) | Prefill (tok/s) |
+| Hardware | Backend | Decode (tok/s) | Prompt prefill (tok/s) |
 |---|---|---:|---:|
 | NVIDIA RTX 4090, 24 GB | Vulkan | 42,04 | 73,14 |
 | AMD Ryzen 9 7950X, 8 hilos | CPU | 2,54 | 11,80 |
 
-Adicionalmente, se reportan seis comprobaciones de calidad deterministas (modo greedy, `--no-think`) superadas en CPU y Vulkan: aritmética, un hecho de una palabra, generación de una lambda en Python, un silogismo, una pregunta de fecha en ruso y una respuesta de exactamente dos frases.
+Ademas, las seis comprobaciones deterministas directas (`--greedy --no-think`) de aritmetica, hecho de una palabra, generacion de lambda en Python, silogismo, pregunta de fecha en ruso y respuesta de exactamente dos frases pasaron tanto en CPU como en Vulkan.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el artefacto Q4TP ocupa 17,25 GB en disco, por lo que requiere una GPU con al menos 24 GB de VRAM para inferencia completa en GPU (verificado en RTX 4090). La variante Q8_2F será mayor; su tamaño exacto no está disponible.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) vía Vulkan es la configuración verificada. Al no requerir CUDA, otras GPUs compatibles con Vulkan con 24 GB (por ejemplo, AMD Radeon PRO W7900) deberían funcionar, aunque sin datos publicados.
-- Consumer GPU: sí, cabe en una RTX 4090 de 24 GB, la única verificada. GPUs de 16 GB probablemente no sean suficientes para el artefacto Q4TP completo en GPU.
-- CPU: viable con 2,54 tok/s de decodificación en un Ryzen 9 7950X con 8 hilos; se controla con `CMF_GPU=0` y `CMF_THREADS=8`. Se recomienda al menos 32 GB de RAM.
-- Despliegue: exclusivamente mediante el motor `cortiq` (instalable con `cargo install cortiq-cli`). No hay soporte declarado para vLLM, llama.cpp, Ollama o TGI, ya que el formato CMF no es GGUF ni safetensors.
-- Latencia y throughput: 42,04 tok/s de decodificación y 73,14 tok/s de prefill en RTX 4090 (Vulkan); 2,54 tok/s y 11,80 tok/s respectivamente en CPU Ryzen 9 7950X.
+- VRAM estimada para inferencia: el artefacto Q4TP ocupa 17,25 GB en disco y cabe en 24 GB de VRAM con margen para el contexto; la variante Q8_2F ocupa mas (tamano no disponible en la informacion, dentro del repo de 50,4 GB).
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) con backend Vulkan, con 42,04 tok/s medidos; no se proporcionan datos para A100, H100 ni otras GPU.
+- Cabida en GPU de consumo: si, en tarjetas de 24 GB como la RTX 4090; no se garantiza en tarjetas con 16 GB o menos para Q4TP.
+- Ejecucion en CPU: Ryzen 9 7950X con 8 hilos a 2,54 tok/s (decode) y 11,80 tok/s (prefill).
+- Opciones de despliegue: motor Rust `cortiq` (CLI `cortiq-cli` via cargo), con backends CPU y Vulkan; variables como `CMF_GPU=0` y `CMF_THREADS=8`; requiere `cortiq verify` e `cortiq info` para validar el archivo. No se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: medidos solo para Q4TP; la variante Q8_2F no tiene cifras publicadas.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|---|
+| Nanbeige4.3-33B-cmf (Q4TP) | 33B | No disponible | 42,04 tok/s en RTX 4090 (Vulkan) | Apache-2.0 | CMF, un archivo de 17,25 GB, motor cortiq |
+| Nanbeige/Nanbeige4.3-33B (original) | 33B | No disponible | No disponible | Apache-2.0 | Pesos upstream en Hugging Face (formato no detallado) |
+| nanbeige43-33b-q8_2f.cmf | 33B | No disponible | No disponible | Apache-2.0 | CMF Q8_2F (mayor tamanio, mayor precision) |
 
-| Caracteristica | Nanbeige4.3-33B-cmf | Modelos de ~30B comparables (Qwen, Gemma, etc.) |
-|---|---|---|
-| Parametros | 33B | 27-32B tipicamente |
-| Arquitectura | Llama, 52 capas, 8 cabezas KV | Transformer decoder (varía) |
-| Formato | CMF (solo cortiq) | GGUF, safetensors (ecosistema amplio) |
-| Cuantizacion | Q4TP, Q8_2F | GGUF Q4/Q5/Q8, AWQ, GPTQ |
-| Razonamiento | Modo thinking embebido | Varia por modelo |
-| Licencia | Apache-2.0 | Varia (Apache-2.0, Gemma, etc.) |
-| Runtimes | Solo cortiq (Rust) | llama.cpp, vLLM, Ollama, TGI |
-
-La diferencia principal frente a alternativas de tamaño similar no está en la capacidad del modelo base, sino en el ecosistema: el formato CMF y el motor cortiq ofrecen despliegue sin Python y verificación de integridad, pero a cambio de perder la compatibilidad con las herramientas estándar (vLLM, llama.cpp, Ollama). Los datos de rendimiento y benchmarks publicados corresponden solo a esta conversión; no hay comparativas directas con otros modelos en la información disponible.
+No se dispone de datos de otros modelos de 33B de la misma categoria en la informacion proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
-
-- Ecosistema cerrado: el formato CMF solo funciona con el motor `cortiq`; no es compatible con llama.cpp, vLLM, Ollama ni con la mayoría de herramientas de inferencia estándar.
-- Sin benchmarks estandarizados publicados para esta cuantización: la calidad se ha verificado solo con seis comprobaciones deterministas simples, insuficientes para evaluar degradación por cuantización Q4TP.
-- Cuantización de 4 bits: puede degradar el rendimiento en tareas de razonamiento complejo o generación de código respecto al checkpoint original en f16/bf16.
-- Idiomas: soporte oficial declarado solo para inglés y chino; el rendimiento en castellano u otros idiomas no está documentado ni verificado.
-- Contexto: la longitud de ventana de contexto no está disponible en la información proporcionada, lo que dificulta planificar casos de uso con documentos largos.
-- Modo thinking por defecto: la plantilla embebida activa el razonamiento por defecto, lo que consume tokens adicionales; hay que recordar usar `--no-think` para respuestas directas.
-- Alucinaciones: al tratarse de un LLM generativo de 33B, conserva el riesgo inherente de alucinación en tareas factuales; las pruebas de calidad publicadas no evalúan este aspecto.
-- Riesgo de dependencia de un proyecto de terceros: la conversión es de un usuario individual (infosave), no del equipo oficial de Nanbeige; verificar los hashes SHA-256 antes de ejecutar.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones relevantes, tanto del modelo original como de la conversión.
+- Uso limitado a ingles y chino: no se declara soporte oficial de espanol ni de otros idiomas; las pruebas en ruso son anecdoticas y no implican capacidad multilingue general.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; las pruebas de calidad del autor son seis comprobaciones deterministas muy acotadas, no evaluaciones exhaustivas.
+- El modo de razonamiento viene activado por defecto mediante la plantilla; sin `--no-think` las respuestas incluyen las etiquetas think y consumen mas tokens.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones de contexto largo.
+- La cuantizacion Q4TP introduce perdida de precision frente a los pesos originales; no hay evaluaciones de degradacion frente al modelo upstream.
+- Dependencia de un formato propietario (CMF) y de un motor concreto (`cortiq`): no es directamente compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento en CPU muy bajo (2,54 tok/s) para uso interactivo; practicamente requiere GPU para produccion en tiempo real.
+- Repositorio con poca traccion (65 descargas, 1 like en la fecha de consulta) y creado en octubre de 2026: menor validacion comunitaria que el modelo upstream.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Nanbeige/Nanbeige4.3-33B en su repositorio original.
+- No se documenta soporte de tool calling ni de agentes; no asumir esas capacidades en produccion sin validacion previa.
 
 ## Enlaces
-
-- Modelo cuantizado (CMF): https://huggingface.co/infosave/Nanbeige4.3-33B-cmf
-- Modelo original: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Runtime y formato CMF (GitHub): https://github.com/infosave2007/cmf
+- Hugging Face: https://huggingface.co/infosave/Nanbeige4.3-33B-cmf
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
+- Repositorio del formato y runtime: https://github.com/infosave2007/cmf
+- Crate del motor: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

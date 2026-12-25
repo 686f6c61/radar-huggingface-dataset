@@ -5,7 +5,7 @@
   "author": "ghostcitadel",
   "url": "https://huggingface.co/ghostcitadel/the-empty-seat-choice-model",
   "created_at": "2026-12-19T03:56:01.000Z",
-  "updated_at": "2026-12-19T15:26:44.000Z",
+  "updated_at": "2026-12-24T09:46:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 11244,
   "parameters_human": "11244",

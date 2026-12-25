@@ -2,93 +2,92 @@
 
 ## Resumen
 
-El modelo `ambitionmagician/drbrentallenjensen-geosteering` es un ajuste fino especializado del modelo base SmolLM3-3B de Hugging Face, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Su proposito es responder preguntas sobre geosteering, una disciplina de perforacion direccional que consiste en guiar la trayectoria del pozo dentro de una ventana objetivo mediante correlacion de registros (logs) y datos de perforacion. El modelo se distribuye como un archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,9 GB, pensado para ejecutarse en hardware convencional y de forma completamente offline, sin dependencias de nube ni cuentas de usuario.
+Geosteering Specialist (Demo) es un modelo de lenguaje especializado en geosteering (navegacion geologica de pozos dirigidos) desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se distribuye como un ajuste fino del modelo base SmolLM3-3B de Hugging Face, publicado en formato GGUF cuantizado (Q4_K_M) para su uso en local sin conexion.
 
-Se trata de un modelo de 3B parametros con contexto y arquitectura heredados de SmolLM3-3B, orientado a un dominio tecnico muy concreto: explicar conceptos de geosteering, comparar opciones de interpretacion, recorrer ejemplos practicos y servir como herramienta de estudio o consulta en campo. Su relevancia radica en el enfoque de despliegue local en entornos sin conectividad (perforacion, campo, vuelos) y en la existencia de una metrica propia de evaluacion: una mejora de +0,7878 en F1 de conjunto de tokens sobre el modelo base en un examen interno de geosteering.
+El modelo resuelve la necesidad de consultar conceptos e interpretacion de geosteering en entornos de campo sin acceso a internet ni a servicios en la nube, funcionando en hardware convencional. El repositorio pesa 1,9 GB y el modelo base tiene 3.075.098.624 parametros.
 
-El autor lo presenta explicitamente como una demo gratuita de un kit "Pro" de mayor tamano, y advierte que las respuestas son recomendaciones, no sustitutos del criterio de un geosteerer profesional ni de la normativa vigente.
+Su relevancia actual radica en que es un ejemplo de especializacion ligera sobre un modelo abierto pequeno, distribuible en Ollama y llama.cpp, con una licencia permisiva (Apache-2.0) y una evaluacion declarada por el autor de +0,7878 F1 medio sobre el modelo base en un examen propio de geosteering.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; no se detalla configuracion interna) |
-| Parametros totales | 3B (modelo base SmolLM3-3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B, ajustada con adapter mergeado); no disponible el detalle de configuracion especifica |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM3-3B` y aplica un ajuste fino especializado (adapter) que posteriormente se fusiona con el modelo base y se cuantiza a GGUF Q4_K_M. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La unica evidencia de entrenamiento publicada es un "examen sellado" (sealed exam) de geosteering con ejercicios plantilla dentro de la distribucion (templated in-distribution drills), donde el modelo reporta una mejora de +0,7878 en F1 de conjunto de tokens (mean token-set F1) respecto al modelo base. El propio autor advierte que una puntuacion en ejercicios no garantiza el rendimiento en campo.
+El modelo parte del checkpoint SmolLM3-3B de HuggingFaceTB y aplica un adapter especializado en geosteering que se fusiona (merge) en los pesos del modelo base antes de cuantizar a GGUF Q4_K_M. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La arquitectura y las capacidades subyacentes (contexto, atencion, tokenizador) son las del modelo base SmolLM3-3B, cuyos detalles no se reproducen en la model card proporcionada.
+El autor declara una evaluacion propia: un incremento de +0,7878 en F1 medio sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en un examen held-out de geosteering compuesto por ejercicios templatizados en distribucion (templated in-distribution drills). El propio autor advierte que la puntuacion en ejercicios no constituye una garantia de rendimiento en campo.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a explicaciones claras y enfocadas sobre conceptos de geosteering.
-- Explicacion de ideas tecnicas en lenguaje sencillo (ventanas objetivo, correlacion de registros, interpretacion).
-- Comparacion de dos opciones o enfoques de interpretacion.
-- Desarrollo de ejemplos resueltos paso a paso (worked examples).
-- Generacion de preguntas tipo examen para estudio y autoevaluacion.
-- Ayuda para redactar preguntas dirigidas a un experto real.
-- Ejecucion completamente offline en hardware convencional.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles segun el campo `language`.
+- Generacion de texto conversacional en ingles sobre conceptos e interpretacion de geosteering.
+- Explicacion de ideas tecnicas de forma sencilla y comparacion de opciones.
+- Desarrollo de ejemplos guiados (worked examples) paso a paso.
+- Generacion de preguntas tipo examen o de repaso para estudio.
+- Redaccion de preguntas para consultar a un experto humano.
+- Uso completamente offline, sin dependencia de nube ni de cuenta de usuario.
+- No se mencionan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Estudio y formacion de geosteerers junior: el modelo actua como companero de estudio offline que explica conceptos (ventanas objetivo, correlacion de logs) y genera preguntas tipo examen para preparar certificaciones o evaluaciones internas.
-- Consulta en campo sin conectividad: al ejecutarse en local via Ollama o llama.cpp, permite resolver dudas de interpretacion en el pozo o en ubicaciones sin cobertura, donde no es viable acceder a servicios en la nube.
-- Preparacion de preguntas para especialistas: el modelo ayuda a estructurar preguntas tecnicas concretas que un ingeniero pueda plantear a un geosteerer senior o a un experto de la operadora.
-- Comparacion de opciones de interpretacion: dado un escenario descrito en texto, el modelo puede contrastar dos enfoques (por ejemplo, dos hipotesis de correlacion) y senalar ventajas e inconvenientes, siempre como recomendacion preliminar.
-- Apoyo a la redaccion de documentacion tecnica interna: borradores de notas explicativas o resumenes de procedimientos de geosteering para equipos de perforacion, revisables posteriormente por personal cualificado.
-- Formacion en aula o simulacion: uso como asistente de un instructor para generar ejercicios y ejemplos resueltos adaptados a un temario concreto de geosteering.
-- Prototipado de asistentes especializados: sirve como punto de partida (demo) para equipos que quieran evaluar el enfoque de ajuste fino de dominio sobre SmolLM3-3B antes de invertir en un modelo mayor o en un kit Pro.
+- Estudio y repaso de geosteering en campo: el modelo permite consultar conceptos de ventana objetivo (target window) y correlacion de registros (log correlation) sin conexion, lo que resulta adecuado en entornos remotos o durante vuelos donde no hay internet.
+- Formacion de personal tecnico: sirve como companero de estudio para explicar ideas, comparar alternativas de interpretacion y generar preguntas de examen antes de una certificacion.
+- Generacion de preguntas para expertos: ayuda a redactar preguntas tecnicas bien formuladas que luego se trasladan a un geosteerer licenciado o a un especialista en sitio.
+- Consulta rapida de referencia en perforacion dirigida: ofrece explicaciones orientativas sobre interpretaciones geologicas, siempre como apoyo y no como sustituto del criterio profesional.
+- Preparacion de material didactico: puede generar ejemplos guiados y explicaciones introductorias para cursos internos de geosteering.
+- Asistente offline en dispositivos de gama media: al ser un GGUF Q4_K_M de 1,9 GB, puede ejecutarse en portatiles o equipos sin GPU dedicada mediante Ollama o llama.cpp para consultas puntuales sin conectividad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Mean token-set F1 (examen interno de geosteering) | +0,7878 delta sobre el modelo base | Ejercicios plantilla dentro de la distribucion (templated in-distribution drills); no es garantia de rendimiento en campo |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento aportado por el autor es el siguiente:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica reportada es la del examen interno del autor, que no es comparable con benchmarks publicos de proposito general.
+| Evaluacion | Modelo base | Geosteering Specialist | Diferencia |
+|---|---|---|---|
+| Examen held-out de geosteering (mean token-set F1) | No disponible el valor absoluto | No disponible el valor absoluto | +0,7878 |
+
+El autor aclara que esta evaluacion corresponde a ejercicios templatizados en distribucion y no garantiza el rendimiento en aplicaciones reales de campo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB con la cuantizacion GGUF Q4_K_M publicada (archivo de unos 1,9 GB), mas el overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (por ejemplo, series RTX 30/40 de gama media y baja) y en equipos sin GPU dedicada mediante ejecucion en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-geosteering`) y cualquier runner compatible con llama.cpp; no se documentan integraciones con vLLM ni TGI.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,9 GB en cuantizacion Q4_K_M (tamano del archivo GGUF); con overhead de contexto y ejecucion en llama.cpp, el consumo real de memoria suele situarse en torno a 2,5-3,5 GB, aunque no se han publicado cifras oficiales.
+- GPU recomendadas: no se especifican; el modelo esta pensado para hardware convencional y ejecucion en CPU.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM (por ejemplo, GTX 1650 4 GB o superiores) y tambien en CPU.
+- Opciones de despliegue: Ollama (comando `ollama run ambitionmagician/drbrentallenjensen-geosteering`), llama.cpp y cualquier runner compatible con GGUF; el repositorio esta marcado como endpoints_compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| drbrentallenjensen-geosteering | 3B | no disponible | Especialista en geosteering (GGUF Q4_K_M) | Apache-2.0 | Hugging Face y Ollama |
-| SmolLM3-3B (modelo base) | 3B | no disponible en esta ficha | Proposito general, multilingue | Apache-2.0 | Hugging Face |
-| Otros especialistas de dominio sobre modelos de 3B | no disponible | no disponible | Variables segun autor | variable | variable |
+No se dispone de datos de rendimiento publicados del modelo como para establecer una comparativa cuantitativa fiable con alternativas. A continuacion se comparan caracteristicas estructurales basicas:
 
-La comparativa mas directa es con el propio SmolLM3-3B, del que este modelo hereda arquitectura y licencia pero al que supera, segun el autor, en +0,7878 de F1 de conjunto de tokens en su examen interno de geosteering. No se dispone de datos para comparar con otros especialistas de dominio equivalentes.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Geosteering Specialist (Demo) | 3,07 B | No disponible | Apache-2.0 | Hugging Face (GGUF) y Ollama |
+| HuggingFaceTB/SmolLM3-3B (modelo base) | 3,07 B | No disponible | Apache-2.0 | Hugging Face |
+| Alternativas especializadas en geosteering | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que es un modelo pequeno de demostracion que "puede ser fluido y estar equivocado"; toda informacion critica debe verificarse contra fuentes primarias.
-- No es un sustituto del criterio profesional de un geosteerer en sitio, de la normativa vigente ni de los procedimientos de la operacion; las salidas son recomendaciones, nunca automatizacion de la perforacion.
-- La metrica de evaluacion proviene de ejercicios plantilla dentro de la distribucion, por lo que no garantiza generalizacion a escenarios reales de campo.
-- Idioma limitado al ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Longitud de contexto no disponible en la informacion proporcionada; no se puede asumir una ventana concreta para conversaciones largas o documentos extensos.
-- Riesgo de alucinacion inherente a un modelo de 3B ajustado sobre un dominio tecnico; especialmente relevante en datos numericos, normativa y procedimientos de seguridad.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; no obstante, el uso en produccion en entornos de perforacion requiere validacion humana y cumplimiento normativo.
-- Al ser una demo gratuita de un kit "Pro" de mayor tamano, el autor sugiere que el rendimiento del modelo publicado es inferior al de su version comercial.
-- Sin descargas ni likes registrados en el momento de la consulta (0/0), lo que implica ausencia de validacion comunitaria independiente.
+- El propio autor advierte que es un modelo pequeno de demostracion y que "puede ser fluido y estar equivocado"; no debe usarse para decisiones operativas reales.
+- No es un sustituto del juicio profesional licenciado, de la normativa vigente ni de los procedimientos de sitio; solo ofrece recomendaciones orientativas.
+- Riesgo de alucinacion en un dominio tecnico especializado, agravado por el tamano reducido del modelo.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- No se especifica la longitud de contexto soportada, lo que limita la planificacion de conversaciones largas.
+- La evaluacion declarada proviene de un examen interno del autor con ejercicios templatizados, no de benchmarks independientes ni de datos de campo.
+- Riesgo de sobreajuste al conjunto de evaluacion en distribucion y posible degradacion fuera de distribucion.
+- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el uso queda del lado del usuario.
+- La version publicada es una demo gratuita; el autor menciona una version Pro de pago con un especialista mayor y biblioteca de referencia, sin publicar detalles en el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-geosteering
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-geosteering
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-geosteering
+- Pagina en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-geosteering
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

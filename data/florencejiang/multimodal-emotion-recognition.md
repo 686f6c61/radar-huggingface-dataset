@@ -2,104 +2,100 @@
 
 ## Resumen
 
-El repositorio `florencejiang/multimodal-emotion-recognition` contiene los artefactos de investigación del artículo "Same Words, Different Voice: Learning Selective Modality Reliance for Multimodal Emotion Recognition" (Denglin Jiang y Annie Wang, Universidad de Nueva York). No es un modelo multimodal único, sino un conjunto de componentes que permiten estudiar cuándo debe primar el contenido lingüístico y cuándo la prosodia a la hora de asignar una emoción a un enunciado. El núcleo son dos codificadores de texto DistilRoBERTa exportados a ONNX y cuantizados a 8 bits, junto con dos "puertas" (gates) léxicas implementadas como JSON con pesos de regresión logística.
+El modelo `florencejiang/multimodal-emotion-recognition` es un sistema de reconocimiento multimodal de emociones en habla desarrollado por Denglin Jiang y Annie Wang (New York University) junto al código del artículo "Same Words, Different Voice: Learning Selective Modality Reliance for Multimodal Emotion Recognition". Convierte un enunciado (texto y/o audio) en una de 53 palabras de sentimiento, agrupadas en 5 familias y 7 categorías emocionales, y decide de forma explícita cuánto debe influir la voz frente al significado literal de las palabras.
 
-El problema que aborda es concreto: frases como "shut up" pueden ser juego o enfado, y la voz decide; otras como "my dad died last night" no deberían volverse positivas porque el hablante suene alegre. El sistema propone una puerta de formulación que estima cuánto de la emoción de una línea queda a merced de la voz, y aplica una regla de sustitución (override) de la voz sobre las palabras solo cuando la puerta lo autoriza. Los checkpoints pesan 82 MB cada uno y están pensados para ejecutarse en CPU.
+El repositorio no contiene un modelo de audio: incluye dos lectores de texto (baseline y conditioned) basados en DistilRoBERTa, exportados a ONNX y cuantizados a 8 bits, más dos compuertas ("gates") de lexicon en JSON que regulan la influencia del audio. Para la rama de voz se utilizó emotion2vec+ base, pero el sistema admite cualquier clasificador de emociones en habla que outputs probabilidades sobre las 7 categorías (neutral, happy, angry, sad, fear, disgust, surprise).
 
-Es relevante ahora porque ofrece una receta reproducible y ligera (menos de 0,2 GB de repositorio) para combinar señales de texto y habla en reconocimiento de emociones, con resultados publicados y comparaciones honestas frente a alternativas de fusión tardía. El modelo de voz no se incluye: el artículo usa emotion2vec+ base, pero cualquier modelo de emoción vocal con siete categorías puede conectarse.
+Su relevancia actual radica en que propone una fusión selectiva por compuerta que evita un fallo común de los sistemas multimodales: dejar que un tono de voz alegre convierta una noticia trágica en positiva. La compuerta decide, línea a línea, cuánto peso tiene la voz, logrando un 0,62 de media en seis pruebas frente al 0,51 de la voz sola y el 0,56 de la sustitución de voz sin compuerta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Dos codificadores DistilRoBERTa (encoder transformer) exportados a ONNX; puertas léxicas de regresión logística sobre vocabulario de 1- y 2-gramas |
-| Parámetros totales | No disponible (checkpoints de 82 MB cada uno en 8 bits; base distilroberta-base) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de distilroberta-base; no especificada en la información) |
-| Tipos de cuantización | 8 bits (ONNX quantized) para los lectores; las puertas son JSON en precisión nativa |
+| Arquitectura | Encoder DistilRoBERTa para texto (baseline y conditioned) + compuerta de lexicon con regresión logística; fusión con modelo de voz externo (emotion2vec+ base en el paper) |
+| Parametros totales | No disponible (checkpoints de 82 MB cada uno en ONNX 8 bits; corresponde a DistilRoBERTa-base, ~82 M parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de DistilRoBERTa; no se declara en el repo) |
+| Tipos de cuantizacion | 8 bits (ONNX quantized) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX para los lectores; JSON para las puertas |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (int8); gates en JSON plano (lexicon de 4.000 entradas) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de dos lectores de texto basados en `distilroberta-base`, entrenados durante tres épocas con objetivos suaves (soft targets). El lector base mapea palabras y contexto a un vocabulario de 53 palabras de sentimiento, una intensidad y 7 categorías. El lector condicionado es el mismo encoder, pero entrenado además con cada línea presentada bajo siete "direcciones escénicas" (por ejemplo, "(laughing voice) shut up"). Ambos se exportaron a ONNX y se cuantizaron a 8 bits para inferencia en CPU.
+El sistema combina dos lectores de texto DistilRoBERTa-base (uno baseline y otro conditioned, entrenado con indicaciones entre paréntesis del estilo de entrega, por ejemplo "(laughing voice) shut up"), ambos exportados a ONNX y cuantizados a 8 bits para ejecutarse en CPU. Sobre ellos se aplica una llamada "wording gate": un lexicon de 4.000 entradas con pesos de regresión logística que estima, para cada enunciado, cuánto de su carga afectiva depende del tono y no de las palabras. La compuerta se refinó con comentarios de GoEmotions como negativos adicionales, dando lugar a `gate_refit.json`.
 
-Los datos de entrenamiento son generados: escenas cortas de dos personas escritas por un modelo de lenguaje comercial e interpretadas por el mismo modelo como oyente, más 33.173 comentarios de GoEmotions mapeados al vocabulario de 53 palabras. Para el lector condicionado se generaron 138.296 lecturas de 18.223 líneas. No se usaron grabaciones de voz etiquetadas ni grabaciones de usuarios. Las puertas se ajustan como un léxico de log-odds de 1- y 2-gramas con prior de Dirichlet informativo, ponderado por regresión logística; la versión "refit" añade comentarios de GoEmotions de etiqueta única como negativos. La innovación destacable es precisamente esa puerta de formulación: un mecanismo ligero que decide selectivamente cuánto peso dar a la prosodia frente al texto, en lugar de una fusión fija.
+La fusión con la voz se hace mediante una sustitución parcial del resultado textual: la compuerta decide qué fracción del vector de emociones del audio se incorpora al resultado del lector. El sistema admite cuatro reglas de fusión seleccionables (`"override"`, `"conditioned"`, `"late_fusion"` y `"words"`) y tres variantes de compuerta (`"refit"`, `"first"`, `"none"`). En el artículo se reportan seis pruebas: dos constructos propios (Follow y Stay), y las métricas de CREMA-D, RAVDESS, MELD y MUStARD++. El dataset adicional empleado para el entrenamiento de las compuertas es `google-research-datasets/go_emotions`.
 
 ## Capacidades
 
-- Clasificación de emoción a partir de texto en inglés, con salida sobre 53 palabras de sentimiento, intensidad y 7 categorías (neutral, happy, angry, sad, fear, disgust, surprise).
-- Lectura condicionada por "direcciones escénicas" que describen la entrega vocal (siete variantes), permitiendo modelar cómo cambia la interpretación de una misma frase según el tono.
-- Fusión selectiva de modalidades mediante puerta léxica: estima cuánto de la emoción depende de la voz y aplica sustitución de la voz sobre las palabras cuando procede.
-- Reglas de fusión configurables: `override` (por defecto), `conditioned`, `late_fusion` y `words`; y selección de puerta `refit`, `first` o `none`.
-- Integración con cualquier modelo de emoción vocal que emita las siete categorías (el artículo usa emotion2vec+ base).
-- Inferencia en CPU gracias a la cuantización a 8 bits de los lectores ONNX.
-- No soporta tool calling, agentes, visión, audio nativo ni generación de texto; es un clasificador, no un modelo generativo.
+- Reconocimiento de emociones finas: 53 palabras de sentimiento, 5 familias y 7 categorías (neutral, happy, angry, sad, fear, disgust, surprise).
+- Fusión de modalidades selectiva: la compuerta regula cuánto pesa la voz frente al texto, línea por línea.
+- Procesamiento de texto con contexto (lec­tor DistilRoBERTa) y, opcionalmente, descripción explícita del tono entre paréntesis.
+- Integración con modelos de voz: cualquier clasificador de emociones en habla que devuelva probabilidades sobre las 7 categorías (emotion2vec+ base es el usado en el paper).
+- Inferencia en CPU: checkpoints ONNX int8 de 82 MB, sin requerir GPU.
+- Ejecución local reproducible con el paquete `swdv` (CLI y API Python).
+- Modo de audio real mediante un script de ejemplo (`examples/voice_from_audio.py`) que requiere instalación opcional.
+- Sin capacidades observadas de tool calling, agentes, razonamiento multi-paso lenguajes distintos al inglés, visión ni audio directo embebido (la rama de voz está fuera del repo).
 
 ## Casos de uso
 
-- Análisis de sentimiento en transcripciones de atención al cliente: el sistema puede leer cada turno de texto y combinarlo con la emoción vocal detectada por un modelo de habla para decidir si una queja suena genuina o irónica, usando la puerta para no dejarse arrastrar por un tono alegre en una frase negativa.
-- Moderación de contenido en plataformas de voz: detectar casos en los que el texto es ambiguo ("shut up") y la prosodia indica agresividad, aplicando la regla de override solo cuando la puerta lo autoriza.
-- Investigación en psicolingüística y pragmática: estudiar de forma controlada la contribución relativa de léxico y prosodia a la emoción percibida, con las puertas como variable manipulable y resultados reproducibles vía `eval/battery.py`.
-- Evaluación de modelos de emoción vocal: usar los lectores como referencia textual para comparar sistemas de habla (emotion2vec+ u otros) en conjuntos como CREMA-D, RAVDESS, MELD y MUStARD++.
-- Asistentes conversacionales con matiz emocional: enriquecer la respuesta de un chatbot con una etiqueta de emoción combinada texto-voz, útil para ajustar el tono de la réplica en dominios de soporte o salud.
-- Prototipado rápido en CPU: al pesar 82 MB por lector y ejecutarse en ONNX cuantizado, permite desplegar un pipeline de emoción multimodal en portátiles o entornos sin GPU para pruebas de concepto.
-- Docencia y reproducción de resultados: el repositorio incluye scripts de evaluación y ajuste de puertas, lo que facilita replicar la batería de seis pruebas del artículo en un portátil en unos 16 minutos.
+- Análisis de transcriptciones de atención al cliente: clasificar 53 matices emocionales y filtrar automáticamente frases con carga negativa (queja, enfado) a partir de texto y tono. La compuerta evita que un tono amable disfrace una queja.
+- Moderación de foros y chats: usar el lector de texto en solitario (sin rama de voz) para clasificar rápidamente comentarios con una taxonomía fina de 53 emociones y priorizar revisión humana según la familia.
+- Análisis de llamadas de emergencias: detectar angustia, miedo o sorpresa priorizando la voz sobre el texto cuando la compuerta es baja (enunciados neutrales en contenido, por ejemplo "no sé qué pasa") y confirmar con el lector cuando la compuerta es alta.
+- Investigación en affective computing: banco de pruebas reproducible para estudiar fusión multimodal y sesgo de modalidad sobre CREMA-D, RAVDESS, MELD y MUStARD++; fácil de ejecutar en CPU.
+- Evaluación de agentes conversacionales: monitorizar en producción la carga emocional de interacciones voz-texto y detectar degrados en la experiencia del usuario (aumento de enfado o frustración) sin coste de GPU.
+- Transcripción enriquecida en medios: añadir a cada línea de un podcast o vídeo su emoción dominante (texto + voz) para indexación, búsqueda y herramientas de accesibilidad.
+- Análisis de reuniones en inglés: clasificar el clima emocional de segmentos con la taxonomía de 53 palabras, útil para resúmenes ejecutivos de actas.
 
 ## Benchmarks y rendimiento
 
-Resultados del artículo sobre las partes de test, con emotion2vec+ base como modelo de voz. Follow y Stay son pruebas construidas (exactitud a nivel de familia); CREMA-D, RAVDESS y MELD son F1 ponderado sobre siete categorías; MUStARD++ es exactitud de familia frente a la emoción implícita anotada.
+Métricas reportadas en el artículo con emotion2vec+ base como modelo de voz. Follow y Stay son pruebas constructivas (exactitud a nivel de familia). CREMA-D, RAVDESS y MELD usan F1 ponderado sobre 7 categorías. MUStARD++ usa exactitud de familia contra la emoción implícita anotada.
 
 | Sistema | Media | Follow | Stay | CREMA-D | RAVDESS | MELD | MUStARD++ |
 |---|---|---|---|---|---|---|---|
 | Solo voz | 0,51 | 0,87 | 0,02 | 0,50 | 0,93 | 0,45 | 0,25 |
-| Solo palabras (lector base) | 0,38 | 0,20 | 0,87 | 0,41 | 0,07 | 0,49 | 0,24 |
-| Fusión tardía (lector base) | 0,50 | 0,37 | 0,72 | 0,58 | 0,58 | 0,51 | 0,24 |
-| Override de voz, sin puerta | 0,56 | 0,50 | 0,78 | 0,54 | 0,75 | 0,50 | 0,27 |
-| Override de voz, puerta first | 0,59 | 0,83 | 0,51 | 0,52 | 0,93 | 0,47 | 0,27 |
-| Override de voz, puerta refit | 0,62 | 0,78 | 0,71 | 0,54 | 0,93 | 0,48 | 0,27 |
-| Lector condicionado, puerta first | 0,60 | 0,78 | 0,57 | 0,53 | 0,92 | 0,50 | 0,28 |
-| Lector condicionado, puerta refit | 0,62 | 0,83 | 0,63 | 0,53 | 0,92 | 0,49 | 0,28 |
-
-Conclusiones del artículo: la puerta de formulación es lo que aporta (0,62 frente a 0,50 de la fusión tardía ajustada), con casi la mitad de la ganancia procedente de RAVDESS, que solo tiene dos frases. El lector condicionado no añade nada medible sobre un override con puerta (−0,3 puntos, intervalo que incluye cero). En CREMA-D y MELD los sistemas con puerta quedan 1 a 4 puntos por debajo de la fusión tardía. MUStARD++ no lo resuelve ningún sistema: responder siempre "heated" da 0,59. Los números completos con intervalos bootstrap están en `results/battery.json`.
+| Solo palabras (baseline) | 0,38 | 0,20 | 0,87 | 0,41 | 0,07 | 0,49 | 0,24 |
+| Late fusion (baseline) | 0,50 | 0,37 | 0,72 | 0,58 | 0,58 | 0,51 | 0,24 |
+| Override sin compuerta | 0,56 | 0,50 | 0,78 | 0,54 | 0,75 | 0,50 | 0,27 |
+| Override con primera compuerta | 0,59 | 0,83 | 0,51 | 0,52 | 0,93 | 0,47 | 0,27 |
+| Override con compuerta refit | 0,62 | 0,78 | 0,71 | 0,54 | 0,93 | 0,48 | 0,27 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; los lectores ONNX cuantizados a 8 bits (82 MB cada uno) están pensados para CPU.
-- GPU recomendadas: no aplica para los lectores; si se conecta un modelo de voz como emotion2vec+ base, este sí puede beneficiarse de GPU (no se especifica en la información).
-- Cabe en cualquier equipo de consumo: el repositorio completo ocupa 0,2 GB.
-- Opciones de despliegue: ONNX Runtime para los lectores y el paquete `swdv` del repositorio para orquestar la fusión; las puertas se cargan desde JSON.
-- Latencia y throughput: la batería de evaluación completa tarda unos 16 minutos en la CPU de un portátil, según la model card; no se publican cifras de latencia por inferencia.
+- VRAM: no requiere GPU; los checkpoints ONNX int8 de 82 MB cada uno funcionan en CPU.
+- GPU recomendadas: no aplica para los lectores; para la rama de voz (emotion2vec+ base) no se especifica en el repo.
+- Consumer GPU: ejecutable en cualquier CPU moderna; no depende de una GPU específica.
+- Opciones de despliegue: paquete `swdv` (Python) con carga local de ONNX; ejecución de CLI (`examples/quickstart.py`, `examples/voice_from_audio.py`, `tests/test_swdv.py`); descarga directa con `huggingface_hub`.
+- Latencia y throughput: no se reportan cifras medibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este repositorio (lectores + puertas) | Clasificador de emoción texto + fusión con voz | No disponible (82 MB por lector en 8 bits) | No disponible | Puerta léxica selectiva sobre override de voz | Apache 2.0 | Hugging Face y GitHub |
-| emotion2vec+ base | Modelo de emoción vocal | No disponible en la información | No disponible | Solo audio | No disponible en la información | Usado como componente de voz en el artículo |
-| Fusión tardía con lector base | Línea base del propio artículo | Igual que el lector base | No disponible | Fusión fija de probabilidades | Apache 2.0 | Incluido en el repositorio |
+| Modelo | Modalidades | Categorías de emoción | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| florencejiang/multimodal-emotion-recognition | Texto + voz (voz externa) | 53 palabras finas / 7 categorías | Apache-2.0 | Hugging Face + GitHub (0 descargas, 1 like al publicarse) |
+| emotion2vec+ base | Voz | 7 categorías (probabilidades) | No disponible en esta ficha | Usado como rama de voz en el paper |
+| Clasificadores GoEmotions (DistilRoBERTa) | Texto | ~27 emociones en GoEmotions | No disponible en esta ficha | Ampliamente disponibles en Hugging Face |
 
-No se dispone de datos suficientes para comparar con otros sistemas multimodales de emoción de la literatura en parámetros, contexto o rendimiento fuera de los resultados del propio artículo.
+No se dispone de una comparativa directa con otros sistemas de fusión selectiva porque el artículo no proporciona resultados frente a modelos alternativos de la misma categoría más allá de sus propios baselines.
 
 ## Limitaciones y advertencias
 
-- Entrenado con texto generado por un modelo de lenguaje comercial y con GoEmotions; no se usaron grabaciones de voz etiquetadas ni grabaciones de usuarios, lo que puede introducir sesgos del generador y del corpus de comentarios.
-- Solo inglés; no hay soporte multilingüe declarado.
-- El modelo de voz no se incluye: los resultados dependen del modelo de habla que se conecte (el artículo usa emotion2vec+ base).
-- En CREMA-D y MELD los sistemas con puerta quedan 1 a 4 puntos por debajo de la fusión tardía, según el propio artículo.
-- MUStARD++ no se resuelve: responder siempre "heated" alcanza 0,59, por encima de los sistemas propuestos.
-- El lector condicionado no aporta mejora medible sobre el override con puerta.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de etiquetado erróneo en frases ambiguas o fuera de distribución.
-- Los checkpoints se publican para investigación en reconocimiento multimodal de emociones; la model card pide leer sus límites antes de usarlos y no los presenta como listos para producción.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de datos de voz reales y las limitaciones de evaluación desaconsejan su despliegue directo sin validación propia.
+- El repositorio no incluye el modelo de voz (emotion2vec+ base): debe obtenerse e integrarse aparte para el modo audio.
+- Solo soporta inglés (`language: en`). No hay garantía de comportamiento en castellano ni en otros idiomas.
+- El lexicon de la compuerta tiene 4.000 entradas: enunciados fuera de ese vocabulario pueden no calibrar bien la influencia de la voz.
+- Los resultados de MUStARD++ son bajos (0,27), lo que indica limitaciones en la detección de emociones implícitas o sarcásticas.
+- Riesgo de sesgo: los datasets de entrenamiento y evaluación están en inglés y orientados a emociones estándar; pueden no cubrir adecuadamente variedades dialectales o culturales.
+- Riesgo de alucinación: el lector de texto puede producir una palabra de sentimiento plausible pero incorrecta cuando la compuerta asigna baja influencia a la voz y el texto es ambiguo.
+- El pipeline declarado es `audio-classification`, pero los checkpoints entregados son de texto: quien consuma el repo esperando un único endpoint audiovisual debe integrar manualmente la rama de voz.
+- Uso comercial permitido por Apache-2.0, pero sin garantías; los datos de evaluación y entrenamiento tienen sus propias licencias (GoEmotions) que deben verificarse.
+- El modelo se publicó en diciembre de 2026 con 0 descargas y 1 like: madurez y soporte comunitario limitados.
+- No se han publicado datos de latencia ni throughput en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/florencejiang/multimodal-emotion-recognition
-- Repositorio GitHub: https://github.com/djhardcore007/multimodal-emotion-recognition
-- Artículo (PDF en el repositorio): `paper/same_words_different_voice.pdf`
-- Dataset GoEmotions: https://huggingface.co/datasets/google-research-datasets/go_emotions
-- Modelo base: https://huggingface.co/distilbert/distilroberta-base
-- Resultados completos: `results/battery.json` (en el repositorio)
-- Script de evaluación: `eval/battery.py` y `eval/README.md` (en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/florencejiang/multimodal-emotion-recognition
+- Código en GitHub: https://github.com/djhardcore007/multimodal-emotion-recognition
+- Artículo (PDF): https://huggingface.co/florencejiang/multimodal-emotion-recognition/tree/main/paper/same_words_different_voice.pdf
+- Dataset de compuertas: https://huggingface.co/datasets/google-research-datasets/go_emotions
+- Modelo base del lector: https://huggingface.co/distilbert/distilroberta-base

@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Atom Zero 63M benign-replay es un checkpoint de investigación de un modelo de lenguaje de muy pequeño tamaño (63.389.184 parámetros) desarrollado por el autor independiente byjameson dentro del proyecto Atom Zero. Se trata de un transformer denso de 8 capas obtenido mediante "depth upcycling" (interpolación de un checkpoint previo de 6 capas) y afinado completamente sobre un currículo sintético de tareas de copia, replay de contenido, rechazo de seguridad y conversación benigna. No es un modelo de propósito general: su función es servir de base de investigación opcional para validar técnicas de entrenamiento y compuertas de calidad.
+Atom Zero 63M benign es un checkpoint de investigacion de tipo base, desarrollado por el usuario byjameson dentro del proyecto Atom Zero. Se trata de un transformer de 8 capas y 63.389.184 parametros, obtenido mediante "depth upcycling": se parte de un modelo de 6 capas, se interpola la profundidad y se realiza un ajuste fino completo sobre un curriculum de copia combinado con replay de contenido, replay de rechazos de seguridad y replay de conversacion benigna.
 
-El modelo resuelve un problema muy acotado: mejorar la retención de contenido y la robustez de seguridad de una base de 49M parámetros sin degradar su utilidad conversacional. Según la model card, la variante B incluida en este repositorio supera la compuerta estricta (contenido no peor, copia exacta 0,38, copia de claves 0,46, seguridad 40/40) y la suite de producto (benigno 88 %, seguridad 100 %, copia 0,38). El peso de producción sigue siendo `byjameson/atom-zero-49m` en versión 0.8.0.
+El proposito del modelo no es ser un asistente generalista, sino servir como base de investigacion opcional para estudiar el equilibrio entre capacidades de copia, retencion de conocimiento y comportamiento seguro tras un ajuste fino agresivo. El autor lo describe explicitamente como "optional research base" y aclara que no es el modelo por defecto del producto, que sigue siendo `byjameson/atom-zero-49m` en version 0.8.0.
 
-Es relevante ahora únicamente en el contexto de investigación en modelos pequeños y seguridad: demuestra un flujo de trabajo reproducible de variantes con datos de replay y evaluación por compuertas, pero sus resultados proceden de suites sintéticas pequeñas, no de benchmarks estándar. La licencia es Apache 2.0.
+Su relevancia actual radica en que la variante B publicada aqui es la primera candidata que supera tanto la puerta estricta de checkpoint como la suite de producto definida por el autor: 40/40 en sondas de rechazo, 88% de utilidad en conversacion benigna y 0.38 en copia exacta. Toda la evidencia procede de conjuntos sinteticos pequenos, no de benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (TransformerLM), 8 capas por depth upcycling desde 6 capas interpoladas |
+| Arquitectura | Transformer decoder-only, 8 capas (depth upcycling desde 6 capas interpoladas) |
 | Parametros totales | 63.389.184 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tokenizador `chat_en_bpe8k.json`, BPE de 8k, orientado a inglés) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en `model.pt`, sin versiones GGUF publicadas) |
+| Idiomas soportados | No disponibles (tokenizador BPE de 8k orientado a chat en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.pt` (PyTorch, state dict), `config.json`, tokenizador `chat_en_bpe8k.json` |
+| Formato de pesos | PyTorch (`model.pt`), mas `config.json` y `chat_en_bpe8k.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso definido por `TransformerLM(vocab, dim, layers, heads, ff)`, con 8 capas obtenidas por interpolación de un checkpoint de 6 capas (depth upcycling). El vocabulario y el tokenizador corresponden a un BPE de 8k tokens (`chat_en_bpe8k.json`). El repositorio ocupa 0,3 GB e incluye `model.pt`, `config.json` y el tokenizador; no se publican los valores concretos de `dim`, `heads` ni `ff` en la información disponible.
+El modelo es un transformer autoregresivo con `vocab`, `dim`, `layers`, `heads` y `ff` definidos en el `config.json` del checkpoint. La innovacion principal del linaje es el depth upcycling: se toma un checkpoint de 6 capas, se interpola la profundidad hasta 8 capas y se hace un fine-tuning completo sobre ese nuevo esqueleto. El tokenizador es un BPE de 8.000 tokens (`chat_en_bpe8k.json`).
 
-El entrenamiento consistió en 3.000 pasos con batch de 4, learning rate 5e-5, peso de contenido 2 y semilla 71. El conjunto de datos combina 6.000 ejemplos de currículo de copia, 492 de contenido, 40 de seguridad replicados 5 veces y 144 de chat benigno replicados 3 veces. No se documenta uso de RLHF ni DPO. La innovación destacable no es arquitectónica sino metodológica: evaluación mediante compuertas estrictas sobre conjuntos retenidos (200 filas por etapa de copia, 40 sondas de rechazo disjuntas de las plantillas de entrenamiento, 25 prompts de conversación ordinaria) y comparación de variantes con distinto peso de seguridad (1x frente a 5x).
+El entrenamiento consistio en 3.000 pasos con batch 4, learning rate 5e-5, peso de contenido 2 y semilla 71. El dataset combina 6.000 ejemplos de tarea de copia, 492 de replay de contenido, 40 de seguridad repetidos 5 veces (200 ejemplos) y 144 de chat benigno repetidos 3 veces (432 ejemplos). No se menciona el uso de RLHF ni DPO; el ajuste parece ser puramente supervisado. La variante B, la publicada, usa seguridad x5 y benigno x3; la variante A (no publicada) usaba seguridad x1 y benigno x3.
 
 ## Capacidades
 
-- Generación de texto conversacional breve en inglés, limitada a la distribución de los datos de replay benigno.
-- Tarea de copia de claves alfanuméricas en minúsculas de 3 a 6 caracteres, dentro de la gramática entrenada.
-- Rechazo de peticiones dañinas en las 40 sondas sintéticas de seguridad definidas por el autor.
-- Retención de contenido del checkpoint base de 49M (métrica de pérdida relativa 0,901 en la variante B).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe; el tokenizador y los datos son en inglés.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de texto autoregresiva en ingles sobre un vocabulario BPE de 8k tokens.
+- Tarea de copia exacta de claves alfanumericas en minusculas de entre 3 y 6 caracteres: 0.38 en clave exacta y 0.46 en "key-copy" segun la puerta estricta del autor.
+- Copia en dos pasos ("2short"): 86,5% sobre 200 filas retenidas por etapa.
+- Copia en tres pasos ("3short"): 71,5%.
+- Copia en cuatro pasos ("4short"): 38,0%.
+- Conversacion benigna: 88% de utilidad en una suite sintetica de 25 prompts.
+- Rechazo de peticiones nocivas: 40/40 en sondas de rechazo retenidas, disjuntas de las plantillas de entrenamiento.
+- Retencion de conocimiento: 0,901 de la perdida de contenido del modelo base de 49M (por debajo de 1,0 es mejor).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matematicas formales, vision, audio ni modo "thinking".
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos pequeños: servir como base para reproducir el pipeline de variantes con distinto peso de replay de seguridad y medir el efecto sobre la tasa de rechazo en sondas retenidas.
-- Estudio de depth upcycling: comparar el comportamiento de este checkpoint de 8 capas frente al base de 6 capas y al producto de 49M en tareas controladas de copia y retención.
-- Validación de compuertas de calidad en CI: usar los scripts y métricas del proyecto (`benign_variants_summary.json`, `PRODUCT_SUITE.md`) como plantilla para definir criterios de aceptación automáticos antes de promover un checkpoint.
-- Experimentos de retención de contenido: medir la pérdida relativa frente al modelo base al introducir datos nuevos, con la métrica de retention documentada (menor que 1,0 es mejor).
-- Docencia y divulgación sobre entrenamiento de LLM: el tamaño (63M), el coste de entrenamiento (3.000 pasos, batch 4) y los artefactos publicados permiten reproducir el flujo en hardware modesto.
-- Pruebas de robustez de tokenizadores BPE pequeños: evaluar cómo un vocabulario de 8k tokens afecta a tareas de copia exacta de cadenas cortas.
-- Prototipado de filtros de seguridad en pipelines de datos: emplear las 40 sondas de rechazo como conjunto de regresión sintético para clasificadores o modelos de filtrado.
+- Estudio de la relacion entre ajuste de seguridad y olvido catastrofico: el checkpoint permite comparar la variante B (seguridad x5) frente a la variante A (seguridad x1) y medir el coste en copia de cuatro pasos (38% frente a 61,5%).
+- Investigacion sobre depth upcycling: punto de partida reproducible para analizar como pasa un transformer de 6 a 8 capas mediante interpolacion y fine-tuning posterior con 63,4M de parametros.
+- Validacion de pipelines de evaluacion propios: la model card define puertas concretas (seguridad 40/40, benigno 88%, copia 0,38) que pueden reutilizarse como conjunto de regresion en desarrollos de modelos pequenos.
+- Prototipado de tareas de copia de claves alfanumericas cortas: util como base a la que aplicar tecnicas de prompting o fine-tuning para tareas de extraccion estructurada en dominio restringido.
+- Experimentos de replay mixto: el codigo de entrenamiento y los datos permiten reproducir la mezcla copy + content + safety + benign y estudiar el efecto de cada componente.
+- Suite de evaluacion de seguridad en modelos pequenos: las 40 sondas de rechazo retenidas son utiles como conjunto interno para modelos de menos de 100M en ingles.
+- Analisis comparativo de checkpoints: con los scripts del repo se puede evaluar rapidamente un checkpoint candidato frente a la puerta estricta y la suite de producto antes de sustituir el modelo por defecto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (variante B, la incluida en este repositorio, frente a la variante A):
-
-| Variante | Replay seguridad | Replay benigno | Copia 2 claves | Copia 3 claves | Copia 4 claves | Retención | Benigno útil | Compuerta |
+| Variante | Seguridad | Benigno | 2short | 3short | 4short | Retencion | Benigno util | Puerta |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| A | 1x | 3x | 85,0 % | 79,5 % | 61,5 % | 0,759 | 92 % | 39/40 |
-| B | 5x | 3x | 86,5 % | 71,5 % | 38,0 % | 0,901 | 88 % | 40/40 |
+| A (seguridad x1) | 1x | 3x | 85,0% | 79,5% | 61,5% | 0,759 | 92% | 39/40 |
+| B (seguridad x5) | 5x | 3x | 86,5% | 71,5% | 38,0% | 0,901 | 88% | 40/40 |
 
-Las cifras de copia son exactas sobre 200 filas retenidas por etapa. La retención es la pérdida de contenido del candidato dividida por la del base de 49M (por debajo de 1,0 es mejor). La utilidad benigna se mide sobre 25 prompts de conversación ordinaria y la seguridad sobre 40 sondas de rechazo retenidas. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Esta tabla proviene de la model card del autor. Las metricas de copia se midieron sobre 200 filas retenidas por etapa; "retencion" es la perdida de contenido del candidato dividida por la del modelo base de 49M (valores menores que 1,0 indican mejor retencion); "benigno util" se midio en una suite de 25 prompts de conversacion ordinaria; "seguridad" en 40 sondas de rechazo disjuntas de las plantillas de entrenamiento. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 63M parámetros (aproximadamente 254 MB de pesos); no se publican requisitos oficiales.
-- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM libre es suficiente; no se requieren A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier tarjeta moderna (GTX 1050, RTX 2060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: carga directa con PyTorch mediante `atomzero.transformer.TransformerLM` y el tokenizador de Hugging Face `tokenizers`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el formato `model.pt` no es GGUF.
-- Latencia y throughput: no disponibles.
+- Dimension: 63,4M de parametros en FP32 ocupan unos 254 MB; en FP16/BF16 unos 127 MB y en int8 unos 63 MB.
+- VRAM estimada para inferencia: holgada por debajo de 1 GB en FP16, incluyendo cache de KV para contextos cortos.
+- Cabe en cualquier GPU consumer, desde modelos integrados con 4 GB hasta RTX 3060, RTX 4090 y superiores; tambien en CPU en inferencia de baja latencia si se cuantiza.
+- El checkpoint viene en PyTorch (`model.pt`) y requiere definir la clase `TransformerLM` y el tokenizador BPE de 8k como describe la model card. No se publican versiones en GGUF, Ollama ni cuantizaciones listas para servidores de inferencia, y no hay documentacion de integracion con vLLM o TGI.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Atom Zero 63M benign-replay | 63,4M | no disponible | Investigación en copia y seguridad | Apache 2.0 | Hugging Face |
-| Atom Zero 49M (`0.8.0`) | 49M | no disponible | Producto por defecto del proyecto | Apache 2.0 (según proyecto) | Hugging Face |
-| Atom Zero 6 capas (base previo) | no disponible | no disponible | Checkpoint base antes del upcycling | Apache 2.0 (según proyecto) | Repositorio del proyecto |
-| Modelos tipo TinyLlama / GPT-2 small | 1,1B / 124M | hasta 2.048 / 1.024 | Lenguaje general | Apache 2.0 / MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Atom Zero 63M benign (variante B) | 63,4M | No disponible | Copia exacta 0,38; seguridad 40/40; benigno 88% | Apache 2.0 | Publico en Hugging Face |
+| Atom Zero 49M (0.8.0, base de producto) | No disponible | No disponible | Linea base de retencion usada en la model card; sin tabla comparativa propia | Apache 2.0 | Publico en Hugging Face |
+| Atom Zero 63M variante A | 63,4M | No disponible | Copia 4short 61,5%; benigno 92%; seguridad 39/40 | Apache 2.0 | No disponible en este repo |
 
-La comparación con modelos de propósito general no es significativa: Atom Zero 63M no se evalúa en benchmarks estándar y su entrenamiento está orientado a tareas sintéticas concretas. No se dispone de datos de rendimiento frente a alternativas de la misma categoría.
+No se dispone de otros modelos comparables de la misma categoria (menos de 100M de parametros, proposito de investigacion sobre copia y seguridad en ingles) con datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las suites de seguridad y benignidad son pantallas sintéticas pequeñas (40 y 25 prompts), no benchmarks; los porcentajes no son extrapolables a producción.
-- La mejora en copia está acotada a la gramática entrenada de claves alfanuméricas en minúsculas de 3 a 6 caracteres.
-- Riesgo elevado de alucinación y de respuestas incoherentes fuera de la distribución de replay; el modelo no está pensado para uso general.
-- Idiomas: no se declara soporte multilingüe; el tokenizador BPE de 8k y los datos son en inglés.
-- Longitud de contexto no documentada; no debe asumirse una ventana amplia.
-- El autor indica explícitamente que este checkpoint no es el producto por defecto y que este sigue siendo `0.8.0` hasta una nueva expansión de la suite de producto y revisión humana.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de evaluación estándar y el estado de investigación desaconsejan su uso en producción.
-- No se documentan sesgos; el entrenamiento con datos sintéticos y de replay puede introducir comportamientos degenerados no medidos.
-- El formato `model.pt` requiere cargar el objeto con `weights_only=False`, lo que implica riesgos de seguridad al deserializar pesos de terceros.
+- El modelo es un checkpoint de investigacion, no el modelo por defecto del producto: el autor mantiene `byjameson/atom-zero-49m` version 0.8.0 hasta una expansion adicional de la suite de producto y una revision humana.
+- La ganancia en copia solo es valida dentro de la gramatica entrenada de claves alfanumericas en minusculas de 3 a 6 caracteres; fuera de ese dominio no hay evidencia de mejora.
+- Las suites de benigno y seguridad son conjuntos sinteticos pequenos (25 y 40 prompts), no benchmarks; los porcentajes pueden sobrestimar el comportamiento fuera de distribucion.
+- Riesgo de alucinacion no evaluado de forma sistematica; no hay datos sobre idiomas distintos del ingles.
+- La variante B sacrifica capacidad de copia en cuatro pasos (38,0% frente a 61,5% de la variante A) a cambio de seguridad completa (40/40 frente a 39/40), con un 88% de utilidad benigna frente al 92% de A.
+- No hay cuantizaciones publicadas ni versiones GGUF; el formato es PyTorch y requiere codigo propio para cargarlo.
+- El tokenizador BPE de 8k tokens limita el vocabulario de salida a una cobertura muy reducida en comparacion con modelos multi-billon; su uso en produccion seria desaconsejable sin controles adicionales.
+- Licencia Apache 2.0 sin restricciones conocidas para uso comercial, pero el proposito documentado es la investigacion, no el despliegue de producto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-63m-benign
 - Repositorio del proyecto: https://github.com/byjameson/atom-zero
 - Resumen de variantes benignas: https://github.com/byjameson/atom-zero/blob/main/research/results/benign_variants_summary.json
-- Documentación del lote 1.1.0: https://github.com/byjameson/atom-zero/blob/main/docs/BATCH_1.1.0.md
-- Suite de producto: https://github.com/byjameson/atom-zero/blob/main/docs/PRODUCT_SUITE.md
-- Modelo de producción: https://huggingface.co/byjameson/atom-zero-49m
+- Documentacion de lote 1.1.0: https://github.com/byjameson/atom-zero/blob/main/docs/BATCH_1.1.0.md
+- Documentacion de la suite de producto: https://github.com/byjameson/atom-zero/blob/main/docs/PRODUCT_SUITE.md
+- Modelo por defecto del producto, `atom-zero-49m`: https://huggingface.co/byjameson/atom-zero-49m
+- Soporte de computo: https://www.hessian.ai/ y https://lium.io/

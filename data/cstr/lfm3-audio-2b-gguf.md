@@ -2,92 +2,85 @@
 
 ## Resumen
 
-LFM3-Audio-2B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Liquid AI, con aproximadamente 2.000 millones de parametros, que combina un codificador de audio, un proyector multimodal y un modelo de lenguaje LFM3 de la propia casa. Esta ficha corresponde a la conversion a formato GGUF realizada por el usuario cstr, pensada especificamente para el backend `lfm3-audio` del runtime CrispASR.
+`cstr/lfm3-audio-2b-GGUF` es una conversión a formato GGUF del modelo **LiquidAI/LFM3-Audio-2B**, un modelo multimodal de Liquid AI orientado a reconocimiento automático de voz (ASR) y, con el códec complementario, síntesis de voz. La conversión la mantiene el usuario `cstr` y está pensada específicamente para el runtime **CrispASR** (`lfm3-audio` backend), no para la pila de llama.cpp de Liquid.
 
-La relevancia de esta conversion radica en que permite ejecutar el modelo en local con cuantizacion (desde Q4_K de 1,26 GB hasta F16 de 3,96 GB), algo inviable con los pesos originales en entornos de consumo. El modelo soporta 18 idiomas y esta orientado a transcripcion de voz con deteccion automatica de idioma o seleccion explicita mediante prompt.
+El paquete incluye el codificador de audio, el proyector audio-texto y el modelo de lenguaje LFM3 (unos 1.977 millones de parámetros en pesos completos), con los tensores del decodificador de profundidad TTS preservados para uso futuro. Se ofrece en tres cuantizaciones (Q4_K, Q8_0 y F16) que permiten ejecutar ASR multilingüe en hardware muy modesto: la variante Q4_K ocupa 1,26 GB.
 
-Es importante senalar que estos GGUF no son intercambiables con los publicados por Liquid AI para llama.cpp: estan construidos para el runtime CrispASR e incluyen el codificador de voz, el proyector de audio y el LM, pero no el detokenizador LiquidCodec ni (funcionalmente) el decodificador de profundidad TTS.
+Su relevancia radica en que habilita un modelo de reconocimiento de voz multilingüe (18 idiomas) con arquitectura Liquid Foundation Model en entornos de inferencia locales, sin depender de librerías Python pesadas, siempre que se use el runtime CrispASR. La validación publicada por el autor muestra coincidencia casi exacta con la implementación de referencia en `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio + proyector de audio + LM LFM3 (family Liquid Foundation Models); detalles internos de la arquitectura no disponibles |
-| Parametros totales | ~2B (segun el nombre del modelo; desglose exacto no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K, Q8_0, F16 (normas, sesgos, kernels de convolucion, downsampler, gates de atencion y proyector en F16/F32 en todos los ficheros) |
-| Idiomas soportados | 18: ar, da, de, el, en, fi, fr, he, it, ja, ko, nl, pl, pt, es, sv, tr, zh |
-| Licencia | LFM Open License v1.0 (licencia "other" en HF) |
-| Formato de pesos | GGUF (para CrispASR); pesos originales en formato transformers en LiquidAI/LFM3-Audio-2B |
-
-Tabla de ficheros publicados:
-
-| Fichero | Tamano | Notas |
-|---|---:|---|
-| `lfm3-audio-2b-q4_k.gguf` | 1,26 GB | Por defecto: backbone Q4_K, embedding/head Q6_K, encoder Q8_0 |
-| `lfm3-audio-2b-q8_0.gguf` | 2,12 GB | Q8_0 |
-| `lfm3-audio-2b-f16.gguf` | 3,96 GB | Referencia F16 |
+| Arquitectura | Modelo de audio + LM LFM3 (familia Liquid Foundation Model); codificador de audio, proyector y LM transformer híbrido según la base |
+| Parametros totales | 1.977.574.160 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K (backbone Q4_K, embeddings/salida Q6_K, encoder Q8_0), Q8_0, F16 |
+| Idiomas soportados | ar, da, de, el, en, fi, fr, he, it, ja, ko, nl, pl, pt, es, sv, tr, zh |
+| Licencia | LFM Open License v1.0 (licencia `other`) |
+| Formato de pesos | GGUF (compatible con CrispASR; no intercambiable con llama.cpp de Liquid) |
+| Tamano del repo | 7,5 GB |
+| Ficheros disponibles | `lfm3-audio-2b-q4_k.gguf` (1,26 GB), `lfm3-audio-2b-q8_0.gguf` (2,12 GB), `lfm3-audio-2b-f16.gguf` (3,96 GB), `lfm3-liquid-codec-f16.gguf` (códec TTS) |
 
 ## Arquitectura y entrenamiento
 
-La conversion GGUF contiene tres componentes: el codificador de voz (speech encoder), el proyector de audio y el modelo de lenguaje LFM3 (revision `58b8831d` del modelo base). Los tensores del decodificador de profundidad TTS se incluyen para uso futuro, pero el detokenizador LiquidCodec no esta presente, por lo que esta conversion esta orientada a ASR y no a sintesis de voz.
+La conversión se basa en el checkpoint `LiquidAI/LFM3-Audio-2B` (revisión `58b8831d`). El modelo combina un codificador de audio, un proyector que mapea representaciones de audio al espacio del modelo de lenguaje y un modelo de lenguaje de la familia LFM3 de Liquid AI. Para la tarea de ASR se usa el encoder, el proyector y el LM; los tensores del decodificador de profundidad de TTS se incluyen en los GGUF para uso futuro, aunque el detokenizador LiquidCodec no forma parte de estos ficheros (se distribuye por separado como `lfm3-liquid-codec-f16.gguf`).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones especificas de la arquitectura LFM3 en la informacion proporcionada. La validacion realizada por el autor de la conversion incluye comparaciones etapa por etapa con el modelo original en `transformers` (float32): con un modelo de inicializacion aleatoria con semilla se obtuvo coseno 1.000000 en todas las etapas e identidad de prompt ids, tokens greedy y transcripcion; con el modelo real en Q4_K sobre `jfk.wav` se obtuvieron 158 prompt ids y 26 tokens generados identicos, con coseno final de logits de 0,9994.
+En todas las cuantizaciones se mantienen en F16/F32 las normas, sesgos, kernels de convolución, el downsampler convolutional, las gates de atención por cabeza y el proyector de audio, de modo que solo las matrices del backbone se reducen a Q4_K/Q8_0. No se documentan en la model card la composición del dataset de entrenamiento, el número de tokens, ni si hubo etapas de RLHF/DPO. La validación realizada por el autor frente a `transformers` en float32 con la receta ASR de la model card muestra coincidencia de los 158 prompt ids y de los 26 tokens generados (transcripción idéntica en `jfk.wav`) con coseno de los logits finales de 0,9994. El códec LiquidCodec decodifica 12 códigos de habla por trama de 80 ms a audio de 24 kHz.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en 18 idiomas.
-- Deteccion automatica del idioma si no se especifica, o seleccion explicita mediante prompt (por ejemplo, `-l de` para "Perform ASR in German").
-- Transcripcion de audio en formato WAV via CrispASR.
-- Incluye tensores del decodificador de profundidad TTS para uso futuro, aunque sin detokenizador LiquidCodec no se puede generar audio.
-- Soporte de tool calling, agentes, vision o razonamiento multi-paso: no disponible en la informacion proporcionada (el pipeline declarado es automatic-speech-recognition).
+- Reconocimiento automático de voz (ASR) multilingüe en 18 idiomas: inglés, alemán, francés, italiano, portugués, español, neerlandés, danés, sueco, finés, polaco, griego, turco, árabe, hebreo, japonés, coreano y chino.
+- Inferencia automática del idioma cuando no se especifica indicando `-l` en la CLI.
+- Gestión de entradas de audio WAV mediante la herramienta `crispasr`.
+- Síntesis de voz (TTS) en desarrollo, habilitada por el fichero complementario `lfm3-liquid-codec-f16.gguf` (12 códigos por trama de 80 ms → 24 kHz).
+- Uso local y ligero, sin dependencias de librerías Python de alto nivel.
+- No se documentan capacidades de tool calling, uso agéntico, vision ni modos thinking en esta ficha.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en local: el modelo puede procesar audio WAV con deteccion automatica de idioma, util para equipos que no quieren enviar grabaciones a servicios en la nube y necesitan cubrir varios idiomas europeos y asiaticos.
-- Subtitulado de contenido multimedia: con 18 idiomas soportados y cuantizacion Q4_K de 1,26 GB, se puede integrar en pipelines de postproduccion para generar subtitulos en castellano, aleman, frances, etc.
-- Atencion al cliente con transcripcion previa: usar el modelo como primer eslabon (speech-to-text) antes de pasar el texto a un LLM conversacional, aprovechando el soporte multilingue para llamadas internacionales.
-- Sistemas de accesibilidad: transcripcion en tiempo casi real de conversaciones presenciales en dispositivos con GPU consumer, gracias al tamano reducido de las cuantizaciones.
-- Analisis de grabaciones de investigacion (entrevistas, fieldwork) en ciencias sociales: procesado por lotes con CrispASR sobre ficheros WAV, con la ventaja de ejecucion local para cumplir requisitos de privacidad de datos.
-- Integracion en aplicaciones de escritorio o edge: el fichero Q4_K (1,26 GB) cabe en GPUs de gama media y permite transcripcion offline sin dependencia de API externas.
+- **Transcripción de reuniones y llamadas en local**: el modelo convierte audio WAV a texto en 18 idiomas, ejecutándose en 1,26 GB (Q4_K) sin inferencia en la nube. Adecuado para equipos con requisitos de privacidad.
+- **Subtitulado en tiempo casi real**: con la variante Q4_K y un servicio que alimente ficheros WAV por trozos, se puede integrar en pipelines de generación de subtítulos en múltiples idiomas.
+- **Reconocimiento de voz para asistentes de voz offline**: el backend `lfm3-audio` de CrispASR permite incorporar ASR en dispositivos sin GPU dedicada (CPU con GGUF cuantizado).
+- **Transcripción de contenido multilingüe para análisis o indexado**: idiomas como árabe, japonés, coreano o hebreo permiten construir índices de texto a partir de archivos de audio en archivos de medios.
+- **Prototipado en investigación de ASR**: los pesos F16 y Q8_0 permiten reproducir y comparar contra la implementación de referencia de `transformers` (los tickets de validación reportan coincidencia de tokens y coseno 0,9994 en logits).
+- **Punto de partida para TTS experimental**: el fichero `lfm3-liquid-codec-f16.gguf` decodifica los códigos del LM a audio de 24 kHz; útil en proyectos que exploren la salida de voz sin esperar a la integración completa en CrispASR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion documentada es la comparacion de fidelidad de la cuantizacion frente al modelo original en `transformers` (float32), con coseno 1.000000 en todas las etapas para el modelo de inicializacion aleatoria y coseno 0,9994 en logits finales para Q4_K sobre `jfk.wav`, con transcripcion identica.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente documenta pruebas de validación de fidelidad frente a la referencia `transformers` (coseno 0,9994 en logits finales, transcripciones idénticas en `jfk.wav`), no métricas de precisión (WER) sobre datasets públicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con Q4_K (1,26 GB de pesos mas overhead), ~2,5-3 GB con Q8_0 (2,12 GB) y ~4,5-5 GB con F16 (3,96 GB).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K; RTX 3060/4060 o superiores para Q8_0; RTX 4090, A100 o H100 para F16 con margen amplio.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas para la cuantizacion Q4_K.
-- Opciones de despliegue: CrispASR con backend `lfm3-audio` (unico runtime soportado segun la model card). No es compatible con llama.cpp, Ollama, vLLM ni TGI, ya que los ficheros no son intercambiables con los GGUF de Liquid AI para llama.cpp.
-- Latencia y throughput estimados: no disponible.
+- **VRAM/almacenamiento estimados**: Q4_K ≈ 1,26 GB de pesos; Q8_0 ≈ 2,12 GB; F16 ≈ 3,96 GB. Añadir el códec TTS `lfm3-liquid-codec-f16.gguf` solo si se usa síntesis de voz.
+- **GPU recomendadas**: no se detallan modelos concretos. Los tamaños permiten ejecución en 4 GB de VRAM para Q4_K y en 8 GB para F16.
+- **Cabe en GPU de consumo**: sí, con Q4_K y Q8_0; F16 encaja en 8 GB. Para ejecución en CPU, la Q4_K es la opción natural.
+- **Opciones de despliegue**: CrispASR (backend `lfm3-audio`), con la CLI `crispasr --backend lfm3-audio -m lfm3-audio-2b-q4_k.gguf -f audio.wav [-l de]`. No es intercambiable con los GGUF de Liquid para llama.cpp.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / runtime |
-|---|---|---|---|---|---|
-| LFM3-Audio-2B (esta conversion) | ~2B | no disponible | 18 | LFM Open License v1.0 | GGUF para CrispASR |
-| Whisper large-v3 (OpenAI) | ~1,55B | 30 s por ventana | ~99 | MIT | safetensors, GGUF (whisper.cpp) |
-| Whisper large-v3-turbo | ~809M | 30 s por ventana | ~99 | MIT | safetensors, GGUF |
-| SeamlessM4T v2 | ~2,3B | no disponible | ~100 (ASR) | CC-BY-NC-4.0 | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| cstr/lfm3-audio-2b-GGUF | 1.977.574.160 | No disponible | LFM Open License v1.0 | GGUF para CrispASR (773 descargas, 1 like) |
+| LiquidAI/LFM3-Audio-2B (base) | 2B | No disponible | LFM Open License v1.0 | Pesos originales en Hugging Face |
+| LiquidAI/LFM3-Omni-2B | No disponible | No disponible | LFM Open License v1.0 | Repo Hugging Face; códec byte-idéntico |
 
-Nota: los datos de Whisper y SeamlessM4T se incluyen como referencia general de categoria; no se dispone de comparativas de rendimiento publicadas entre LFM3-Audio-2B y estos modelos en la informacion proporcionada.
+No se dispone de más datos de benchmarks ni de modelos comparables adicionales en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Los GGUF estan hechos para el runtime CrispASR y no son intercambiables con los GGUF de Liquid AI para llama.cpp; usarlos con otro runtime fallara o dara resultados incorrectos.
-- No incluyen el detokenizador LiquidCodec, por lo que no se puede generar audio (TTS) con estos ficheros pese a incluir los tensores del decodificador de profundidad.
-- Licencia LFM Open License v1.0: uso gratuito solo para fines no comerciales e investigacion; el uso comercial esta permitido unicamente a entidades legales con ingresos anuales inferiores a 10 millones de USD (las organizaciones sin animo de lucro cualificadas estan exentas para uso no comercial). Verificar antes de desplegar en produccion.
-- Riesgo de alucinacion en transcripciones con audio ruidoso o con idiomas poco representados; no se documentan tasas de error (WER) en la informacion disponible.
-- Longitud de contexto no disponible, lo que dificulta planificar la transcripcion de audios largos (habria que trocear en segmentos).
-- Los ficheros son versiones modificadas (convertidas y cuantizadas) de los pesos originales; la responsabilidad de validacion en produccion recae en el usuario.
-- La cuantizacion Q4_K introduce una pequena perdida de fidelidad (coseno 0,9994 en logits finales frente a float32 en la prueba documentada), aceptable para ASR pero a considerar en casos sensibles.
+- **Licencia restringida**: LFM Open License v1.0 solo permite uso comercial a entidades con ingresos anuales inferiores a 10 millones de USD; las ONG cualificadas quedan exentas únicamente para uso no comercial.
+- **Compatibilidad de runtime**: los GGUF están hechos para CrispASR y no son intercambiables con los GGUF de llama.cpp de Liquid. El fichero del códec debe colocarse junto al modelo o indicarse con `CRISPASR_LFM3_CODEC=<ruta>`.
+- **TTS en desarrollo**: la salida de voz para LFM3 en CrispASR está en desarrollo; consultar las notas de versión antes de depender de ella. El detokenizador LiquidCodec no está incluido en estos ficheros.
+- **Metadatos incompletos**: no se documentan contexto máximo, composición de entrenamiento ni métricas de precisión (WER), lo que dificulta la evaluación de calidad y riesgos de sesgo.
+- **Riesgo de alucinación**: no se reportan evaluaciones de ASR sobre audio ruidoso o dominios específicos; en producción conviene validar la transcripción con muestras representativas.
+- **Idiomas**: la cobertura listada son 18 idiomas; no se indican niveles de calidad por idioma.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/cstr/lfm3-audio-2b-GGUF
-- Modelo base original: https://huggingface.co/LiquidAI/LFM3-Audio-2B
-- Runtime CrispASR: https://github.com/CrispStrobe/CrispASR
-- Licencia LFM Open License v1.0: incluida como `LICENSE` en el repositorio del modelo base y en el de la conversion.
+- Hugging Face: https://huggingface.co/cstr/lfm3-audio-2b-GGUF
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
+- Repositorio CrispASR: https://github.com/CrispStrobe/CrispASR
+- Script de conversión del códec: `models/convert-liquid-codec-to-gguf.py` (en el repositorio CrispASR)

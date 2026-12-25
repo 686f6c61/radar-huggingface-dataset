@@ -2,109 +2,109 @@
 
 ## Resumen
 
-L0xRE-v4.1-Inkling-Mini-2-Low-QSA es una cuantización GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario YourHighnessLA bajo el pipeline propio L0xRE (versión v0.1.8). El artefacto principal es un fichero de 10.236.899.776 bytes (unos 10,2 GB) que incorpora indexadores QSA entrenados, proyecciones densas Escha K=4 en los bloques 0-4 y 18-22, expertos enrutados Escha K=4/K=3, un drafter especulativo DFlash2 en Q6_K y un proyector de visión Q8_0. El modelo declara soporte de contexto de 1.048.576 tokens (1M) y 524.288 tokens (512K) en GPUs de 12 GB o más.
+L0xRE-v4.1-Inkling-Mini-2-Low-QSA es una cuantizacion GGUF promovida por el usuario YourHighnessLA a partir del modelo base thinkingmachines/Inkling-2-Mini. No es un entrenamiento desde cero, sino una build empaquetada con el runtime propietario L0xRE (v0.1.8 en su generacion, con L0xRE-NEXT v0.2.1 como runtime recomendado) que incorpora indexadores QSA globales entrenados, proyecciones Escha densas y expertos enrutados, un borrador de decodificacion especulativa DFlash2 en Q6_K y un proyector de vision Q8_0 (mmproj).
 
-El dato de parámetros totales registrado en safetensors es de 494.488.832 parámetros, lo que sitúa al modelo en la categoría de modelos pequeños (aproximadamente 0,5B), aunque la presencia de expertos enrutados sugiere una arquitectura de mezcla de expertos (MoE) con parámetros activos inferiores al total. El repositorio ocupa 11 GB, coherente con la suma del modelo principal, el drafter especulativo y el proyector de visión.
+El objetivo declarado es servir contexto de 1.048.576 tokens (1M) y 524.288 tokens (512K) en GPUs de 12 GB o mas, lo que resulta relevante porque la combinacion de decodificacion especulativa, cuantizacion agresiva y proyecciones optimizadas permite mantener ventanas de contexto extremas en hardware de consumo (hasta una RTX 3060 de 12 GB). El repositorio ocupa 11,0 GB e incluye tres artefactos separados: modelo principal (10.236.899.776 bytes), borrador DFlash2 (417.955.648 bytes) y proyector de vision (345.910.944 bytes).
 
-La relevancia de esta ficha radica en su enfoque en eficiencia extrema: contexto de un millón de tokens en hardware de consumo (RTX 3060 de 12 GB), decodificación especulativa integrada y cuantización agresiva. No obstante, conviene señalar que se trata de una publicación con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas especificados, y con una model card que no detalla la composición del dataset de entrenamiento ni los resultados de benchmarks estándar (MMLU, HumanEval, GSM8K).
+La ficha se centra en el paquete cuantizado, no en el modelo base original: el autor no publica numero de parametros totales, arquitectura exacta del backbone ni datos de entrenamiento de Inkling-2-Mini, por lo que esos apartados quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas QSA (indexadores entrenados), proyecciones densas Escha K=4 y expertos enrutados Escha K=4/K=3 (MoE) |
-| Parametros totales | 494.488.832 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) y 524.288 tokens (512K) |
-| Tipos de cuantizacion | GGUF cuantizado (modelo principal); drafter DFlash2 Q6_K; proyector de visión Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible para el modelo base; el paquete GGUF anade indexadores QSA globales, proyecciones Escha densas (blk.0-4 y blk.18-22) y expertos enrutados Escha K=4/K=3 |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado y no debe inferirse del tamano de los pesos) |
+| Parametros activos | No disponible (se mencionan expertos enrutados, pero sin cifra de parametros activos) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) y 524.288 tokens (512K) en GPUs de 12 GB o mas |
+| Tipos de cuantizacion | GGUF; modelo principal en formato "Low-QSA" (no se detalla el tipo exacto Q), borrador DFlash2 en Q6_K, proyector de vision mmproj en Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors como referencia de parámetros del modelo base) |
+| Formato de pesos | GGUF (modelo principal, borrador especulativo y mmproj), mas SHA256SUMS y build_receipt_v4_1.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina capas transformer convencionales con mecanismos QSA (indexadores globales entrenados) que permiten gestionar ventanas de contexto de hasta 1M tokens. El modelo incorpora proyecciones densas Escha K=4 en los bloques 0-4 y 18-22, junto con expertos enrutados Escha K=4/K=3, lo que apunta a un diseño de mezcla de expertos con enrutamiento por bloque. Adicionalmente incluye un proyector de visión Q8_0 (mmproj) para capacidades multimodales y un drafter especulativo DFlash2 en Q6_K que habilita decodificación especulativa con hasta 7 tokens de borrador (`--spec-draft-n-max 7`).
+El autor describe el paquete como un GGUF "promovido" de Inkling-2-Mini (V4.1 s2) con capas globales QSA integradas mediante entrenamiento, proyecciones Escha densas en los bloques 0-4 y 18-22, y expertos enrutados Escha con cardinalidades K=4 y K=3. Esto indica un diseno de mezcla de expertos con enrutamiento parcial, aunque no se especifica el numero de expertos totales, la dimension del modelo ni el ratio de activacion. Se incluye un borrador DFlash2 Q6_K especificamente para decodificacion especulativa, y un proyector de vision Q8_0 que se carga bajo demanda.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente indica que el modelo base es thinkingmachines/Inkling-2-Mini y que la cuantización fue promovida por L0xRE v0.1.8 con el tag `V4.1 s2`. La innovación técnica destacable es la integración de indexadores QSA entrenados dentro del propio GGUF, lo que según el autor permite alcanzar contexto de 1M tokens en GPUs de 12 GB, junto con la decodificación especulativa mediante el drafter DFlash2 empaquetado.
+No hay datos publicados sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni el proceso de entrenamiento de los indexadores QSA. Tampoco se documenta si la cuantizacion se realizo con tecnicas tipo imatrix o calibracion con QSA, mas alla de que los indexadores estan "trained-in". El paquete requiere el runtime L0xRE v0.1.8 o superior; se recomienda L0xRE-NEXT v0.2.1, lo que sugiere que la inferencia con decodificacion especulativa y contexto 1M depende de ese runtime y no del ecosistema estandar de llama.cpp sin adaptaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational`).
-- Razonamiento multi-paso y contexto largo: soporte declarado de hasta 1.048.576 tokens.
-- Capacidades de visión mediante el proyector `mmproj-Inkling-2-Mini-Q8_0.gguf` (carga bajo demanda).
-- Decodificación especulativa integrada mediante el drafter DFlash2 Q6_K, con configuración de hasta 7 tokens de borrador.
-- Recuperación de información en contexto largo (long retrieval): la model card reporta 5/5 aciertos en needles T3 hasta 505K tokens y 2/2 en MultiKey-2 y 3/3 en MultiKey-3 en el rango 32K-128K.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso explícito: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Modo thinking explícito: no disponible.
+- Generacion de texto conversacional (el repositorio esta etiquetado como `conversational`).
+- Decodificacion especulativa mediante el borrador DFlash2 Q6_K incluido, con incrementos medidos de hasta +49% en tiempo por ronda frente a la version anterior del runtime.
+- Contexto extremo de 1M y 512K tokens, con resultados de recuperacion de agujas (needle retrieval) en contexto largo.
+- Capacidades de vision a traves del proyector mmproj Q8_0, cargado bajo demanda.
+- Soporte de expertos enrutados (Escha K=4/K=3), lo que implica un patron MoE parcial.
+- Generacion de codigo, segun los benchmarks del autor (prompts de codigo y test de "Matched Club N/150").
+- Compatible con endpoints (etiqueta `endpoints_compatible`), orientado a despliegue como servicio.
+- Capacidades de tool calling, agentes o modo "thinking": no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en hardware de consumo: con 1M tokens de contexto y un pico de 11.229 MiB de VRAM en RTX 3060, el modelo puede ingerir libros completos, expedientes o bases de código extensas en una sola pasada sin fragmentación.
-- Recuperación de información en corpus largos: los resultados de long retrieval (5/5 needles T3 hasta 505K) lo hacen adecuado para sistemas de preguntas y respuestas sobre archivos masivos donde se necesita localizar datos concretos enterrados en el contexto.
-- Generación de código asistida en local: el rendimiento de 90,68 tok/s en código y 117/150 pass@1 en Matched Club N/150 lo sitúan como opción para autocompletado y generación de código en estaciones de trabajo sin GPU de datacenter.
-- Análisis de imágenes con contexto textual largo: el proyector de visión Q8_0 permite combinar entrada visual con ventanas de contexto extensas, útil para inspección de diagramas técnicos, capturas de interfaz o documentación escaneada junto a su texto asociado.
-- Despliegue en entornos con restricciones de VRAM: al caber en 12 GB (RTX 3060, RTX 4070, RTX 5070), es viable en portátiles y equipos de escritorio de gama media para prototipado e inferencia local.
-- Servicio de chat conversacional de bajo coste: con 55 tok/s en narrativa y licencia Apache 2.0, puede integrarse en aplicaciones de atención al cliente o asistentes internos sin coste de licencia.
-- Evaluación e investigación de decodificación especulativa: el drafter DFlash2 Q6_K empaquetado y la configuración `--spec-draft-n-max 7` permiten reproducir y estudiar el impacto de la decodificación especulativa en throughput y calidad.
+- Analisis de documentos extensos: el modelo procesa ventanas de hasta 1M tokens, lo que permite cargar contratos, informes o libros completos sin trocear; la evaluacion de recuperacion de agujas (5/5 a 505K tokens) respalda este uso.
+- Asistencia de codigo con contexto de repositorio: con 1M de tokens se pueden incluir varios ficheros y el historial de commits; los test del autor reportan 117/150 (78,0%) pass@1 en el conjunto "Matched Club N/150".
+- Despliegue en GPU de consumo: al caber en 12 GB (11.229 MiB pico medido en RTX 3060 12 GB), es adecuado para equipos de desarrollo, estaciones de trabajo y prototipos locales sin infraestructura de centro de datos.
+- Procesamiento multimodal bajo demanda: el proyector de vision Q8_0 se carga solo cuando se necesita, lo que permite alternar entre tareas de texto y de imagen en el mismo servidor.
+- Generacion de narrativa y resumenes largos: los benchmarks del autor miden 55,06 tok/s en prompts narrativos y 90,68 tok/s en codigo sobre RTX 3060 12 GB, con 705,75 tok/s de prefill a 90K tokens.
+- Evaluacion de agentes con memoria larga: la ventana de 1M y el rendimiento de recuperacion multillave (2/2 MultiKey-2, 3/3 MultiKey-3 entre 32K y 128K) permiten mantener historial de conversacion y estado de tarea sin resumir.
+- Servicio compatible con endpoints: la etiqueta `endpoints_compatible` y el runtime L0xRE facilitan exponer el modelo como API conversacional en produccion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Perplejidad (held3_11.txt, 6x4K) | 9,7952 ± 0,22846 | Mejora de -0,183 frente a V3 dec6 (9,978) |
-| Long retrieval T3 (RTX 5090) | 5/5 hasta 505K | Needles T3 |
-| MultiKey-2 (32K-128K) | 2/2 | Recuperación multi-clave |
-| MultiKey-3 (32K-128K) | 3/3 | Recuperación multi-clave |
-| Matched Club N/150 | 117/150 pass@1 (78,0%); 119/150 pass@2 | Evaluación de código |
-| Throughput narrativa (RTX 3060, 1M) | 55,06 tok/s | `-b 2048 -ub 1024 --spec-draft-n-max 7` |
-| Throughput código (RTX 3060, 1M) | 90,68 tok/s | Misma configuración |
-| Prefill 10K (RTX 3060, 1M) | 904,10 tok/s | Misma configuración |
-| Prefill 90K (RTX 3060, 1M) | 705,75 tok/s | Misma configuración |
-| VRAM pico (RTX 3060, 1M) | 11.229 MiB | Misma configuración |
-| Throughput narrativa (RTX 3060, 512K) | 55,25 tok/s | `-b 1024 -ub 512 --spec-draft-n-max 7` |
-| Throughput código (RTX 3060, 512K) | 93,17 tok/s | Misma configuración |
-| Prefill 90K (RTX 3060, 512K) | 768,50 tok/s | Misma configuración |
-| VRAM pico (RTX 3060, 512K) | 11.081 MiB | Misma configuración |
+Resultados publicados por el autor con el runtime L0xRE-NEXT v0.2.1:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| GPU | Perfil | Decode essay / code (t/s) | Mejora vs v0.2.0 (prompt corto) | Mejora vs v0.2.0 (tras 20K tokens) | Prefill 10K (t/s) | Pico MiB |
+|---|---|---:|---:|---:|---:|---:|
+| RTX 5090 | `inkling-1m` | 207 / 309 | +38% / +49% | +38% / +44% | 4.497 | 11.278 |
+| RTX 4090 | `inkling-1m` | 160 / 243 | +26% / +29% | +21% / +24% | 4.006 | 11.138 |
+| RTX 3060 | `inkling-1m` | 78 / 131 | +31% / +30% | +26% / +24% | 953 | 10.757 |
+
+Otras metricas publicadas:
+
+| Metrica | Valor |
+|---|---|
+| Perplejidad (`held3_11.txt`, 6x4K) | 9,7952 +/- 0,22846 (mejora de -0,183 frente a V3 `dec6` 9,978) |
+| Long Retrieval (RTX 5090) | 5/5 T3 needles hasta 505K; 2/2 MultiKey-2 y 3/3 MultiKey-3 (32K-128K) |
+| RTX 3060 12 GB, 1M, `bench.sh` | 55,06 tok/s narrativa; 90,68 tok/s codigo; 904,10 tok/s prefill 10K; 705,75 tok/s prefill 90K; 11.229 MiB pico |
+| RTX 3060 12 GB, 512K, `bench.sh` | 55,25 tok/s narrativa; 93,17 tok/s codigo; 768,50 tok/s prefill 90K; 11.081 MiB pico |
+| Matched Club N/150 | 117/150 (78,0%) pass@1; 119/150 pass@2 |
+
+No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar comparables con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 11.229 MiB de pico con contexto de 1M en RTX 3060 12 GB; 11.081 MiB con contexto de 512K.
-- GPU recomendadas: RTX 3060 12 GB (verificada por el autor), RTX 5090 (usada para las pruebas de long retrieval). Cualquier GPU con 12 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, en modelos con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 5070, RTX 4080, RTX 5080, etc.).
-- Opciones de despliegue: requiere el runtime L0xRE v0.1.8 o superior; los artefactos son GGUF, por lo que la compatibilidad con llama.cpp, Ollama o vLLM depende del soporte de dicho runtime para los indexadores QSA y el drafter DFlash2 (no confirmado en la información disponible). El tag `endpoints_compatible` sugiere compatibilidad con endpoints.
-- Latencia y throughput: 55,06 tok/s en narrativa y 90,68 tok/s en código con contexto de 1M en RTX 3060; prefill de 904,10 tok/s a 10K y 705,75 tok/s a 90K. En contexto de 512K: 55,25 tok/s narrativa, 93,17 tok/s código y 768,50 tok/s de prefill a 90K.
+- VRAM medida en el pico: 11.229 MiB con contexto 1M y 11.081 MiB con 512K en RTX 3060 12 GB, es decir, muy cerca del limite de una GPU de 12 GB.
+- Repositorio completo de 11,0 GB: 10,236 GB de modelo principal, 0,418 GB de borrador DFlash2 y 0,346 GB de mmproj de vision (cargado bajo demanda).
+- GPU verificadas por el autor: RTX 5090, RTX 4090 y RTX 3060 12 GB. La RTX 3060 fue la plataforma de referencia para los benchmarks de 1M y 512K.
+- GPUs de consumo: cabe en RTX 3060 12 GB, RTX 4090 y RTX 5090; no hay datos sobre GPUs de 8 GB o menos.
+- Opciones de despliegue: requiere el runtime L0xRE v0.1.8 o superior, con L0xRE-NEXT v0.2.1 como version recomendada. No se documenta compatibilidad con vLLM, llama.cpp generico, Ollama ni TGI.
+- Rendimiento: en RTX 3060 12 GB se miden 55-93 tok/s en decodificacion y 705-904 tok/s de prefill; en RTX 5090 se alcanzan 207-309 tok/s en decodificacion y 4.497 tok/s de prefill a 10K.
+- Los benchmarks indican consumos de 212 W en RTX 3060 y 300 W en RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| L0xRE-v4.1-Inkling-Mini-2-Low-QSA | 494.488.832 (MoE, activos no disponibles) | 1M / 512K | Apache 2.0 | GGUF en HF, requiere runtime L0xRE v0.1.8+ |
-| thinkingmachines/Inkling-2-Mini (modelo base) | no disponible | no disponible | no disponible | HF (referencia del base_model) |
-| Alternativas de ~0,5B con contexto largo | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada (ni parametros del modelo base, ni resultados de benchmarks de terceros). La unica comparacion documentada es interna:
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría en cuanto a parámetros, contexto y rendimiento. El único punto de comparación documentado es el propio modelo base (thinkingmachines/Inkling-2-Mini) y la versión previa V3 dec6 del pipeline L0xRE, frente a la que esta versión mejora la perplejidad en -0,183.
+| Version | Perplejidad (`held3_11.txt`) | Notas |
+|---|---:|---|
+| L0xRE-v4.1 (esta ficha) | 9,7952 +/- 0,22846 | QSA global, Escha K=4/K=3, DFlash2 Q6_K |
+| V3 `dec6` | 9,978 | Mejora de -0,183 a favor de esta version |
+
+Respecto al rendimiento frente a la version anterior del runtime (v0.2.0), el autor reporta incrementos de +38%/+49% en GPU de gama alta (RTX 5090) y +26%/+31% en GPU de gama media (RTX 4090/3060).
 
 ## Limitaciones y advertencias
 
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados reportados por el autor.
-- Los benchmarks de la model card (perplejidad, long retrieval, throughput, Matched Club) son autoinformados por el autor y no han sido replicados de forma independiente.
-- Requiere el runtime L0xRE v0.1.8 o superior; no se confirma compatibilidad con llama.cpp, Ollama, vLLM u otros motores estándar, lo que limita la portabilidad.
-- Idiomas soportados no especificados: riesgo de comportamiento degradado en castellano u otros idiomas distintos del inglés.
-- No se detalla la composición del dataset de entrenamiento ni si se aplicaron RLHF/DPO, por lo que no se pueden evaluar sesgos conocidos.
-- Riesgo de alucinación inherente a modelos de ~0,5B parámetros: la capacidad de razonamiento y la fidelidad factual son limitadas en comparación con modelos de mayor tamaño.
-- Aunque el contexto declarado es de 1M tokens, el rendimiento de recuperación verificado se limita a needles T3 hasta 505K y MultiKey en 32K-128K; no hay evidencia de calidad sostenida en todo el rango de 1M.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un modelo base de terceros conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini antes de producción.
-- Verificar los digests contra `SHA256SUMS` antes de usar los pesos; el repositorio incluye `build_receipt_v4_1.json` para trazabilidad.
-- El tag `region:us` y la falta de pipeline declarado añaden incertidumbre sobre el soporte y mantenimiento del artefacto.
+- No se dispone de datos sobre sesgos, composicion del dataset ni comportamiento en idiomas distintos del no documentado.
+- El recuento de parametros no esta verificado: no se debe inferir el tamano del modelo ni la VRAM necesaria a partir de el.
+- Riesgo de alucinacion: no evaluado publicamente; los test de agujas y de codigo no miden factualidad.
+- El contexto de 1M y 512K exige ~11 GB de VRAM; en GPU de 12 GB el margen es minimo (11.229 MiB pico), por lo que otras cargas puede provocar fallos de memoria.
+- La inferencia depende del runtime propietario L0xRE (v0.1.8+), lo que introduce acoplamiento con un proyecto de un solo autor y dificulta la portabilidad a vLLM, llama.cpp o TGI.
+- Los datos de rendimiento provienen del autor y de configuraciones concretas (`--spec-draft-n-max 7`, batch 2048/1024); el rendimiento puede variar fuera de esos parametros.
+- Licencia Apache 2.0: permite uso comercial, pero no cubre las posibles restricciones del modelo base thinkingmachines/Inkling-2-Mini, cuya licencia y condiciones no se detallan en la informacion proporcionada.
+- No se documentan capacidades de tool calling, agentes ni modo razonamiento; no asumir su disponibilidad en produccion sin validacion.
+- Verificar los hashes contra `SHA256SUMS` antes de usar los pesos; el repositorio incluye un `build_receipt_v4_1.json` para trazabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-v4.1-Inkling-Mini-2-Low-QSA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Artefactos del repositorio: `L0xRE-v4.1-Inkling-Mini-2-Low-QSA.gguf`, `Inkling-2-Mini-DFlash2-Q6_K.gguf`, `mmproj-Inkling-2-Mini-Q8_0.gguf`, `SHA256SUMS`, `build_receipt_v4_1.json`
-- Repositorio, paper o demo del runtime L0xRE: no disponible en la información proporcionada.
+- Release notes y limites del runtime (v0.2.1): https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.1

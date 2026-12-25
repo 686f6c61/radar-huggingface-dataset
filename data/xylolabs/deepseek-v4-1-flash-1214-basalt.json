@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Basalt",
   "created_at": "2026-12-15T19:41:01.000Z",
-  "updated_at": "2026-12-20T15:57:55.000Z",
+  "updated_at": "2026-12-24T08:07:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 93134,
+  "downloads_30d": 93323,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

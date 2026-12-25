@@ -2,48 +2,48 @@
 
 ## Resumen
 
-CaLiCaNet-T es un modelo publicado en Hugging Face por el usuario aryasenna bajo licencia MIT. La informacion disponible se limita a los metadatos del repositorio: identificador `aryasenna/CaLiCaNet-T`, etiquetas de licencia y region, y una model card que unicamente declara la licencia MIT sin ningun contenido tecnico adicional. No se proporciona descripcion del modelo, arquitectura, tamano ni proposito.
+CaLiCaNet-T es un modelo de redes neuronales entrenadas asociado al articulo "Towards Generalizable and Explainable End-to-End Sensor Self-Calibration for Safer Vehicle Perception". Lo publica el autor aryasenna en Hugging Face (ID `aryasenna/CaLiCaNet-T`) como material suplementario de un paper en revision. Resuelve el problema de la autocalibracion desacoplada y explicable de sensores de percepcion vehicular, un paso critico para la seguridad en sistemas de conduccion autonoma o asistida.
 
-El nombre sugiere una posible relacion con redes de calibracion o arquitecturas de tipo "CaNet", pero se trata de una inferencia no verificada y no debe tomarse como dato. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay evidencia publica de adopcion ni de validacion por parte de la comunidad.
+El repositorio se creo el 20 de diciembre de 2026 y no registra descargas ni likes. La model card indica que los pesos se liberaran publicamente una vez aceptado el articulo; durante la revision solo estan disponibles para revisores. El codigo asociado se mantiene en GitHub.
 
-No es posible evaluar la relevancia tecnica del modelo con la informacion disponible. Esta ficha documenta los datos existentes y marca explicitamente como "no disponible" todo aquello que la model card no cubre.
+No se dispone de arquitectura, numero de parametros, longitud de contexto ni idiomas soportados en la informacion proporcionada. El modelo no es un modelo de lenguaje: se trata de redes neuronales orientadas a calibracion de sensores, por lo que las metricas de contexto y generacion no aplican. La licencia declarada es no comercial (`license: other`, `license_name: non-commercial`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (redes neuronales de autocalibracion de sensores) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Licencia | no comercial (`license: other`, `license_name: non-commercial`) |
+| Formato de pesos | no disponible (pesos no publicados durante la revision) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras.
+La model card describe el repositorio como las redes entrenadas del paper "Towards Generalizable and Explainable End-to-End Sensor Self-Calibration for Safer Vehicle Perception". No se proporcionan detalles sobre la topologia, el tipo de capas, el mecanismo de atencion, la presencia de componentes modulares o hibridos, ni el dataset empleado.
 
-La unica informacion estructural disponible es la licencia MIT declarada en el frontmatter de la model card y en los metadatos del repositorio.
+Tampoco hay informacion sobre el numero de tokens o muestras, los datos de entrenamiento, la composicion del dataset ni procedimientos posteriores como RLHF o DPO. La innovacion tecnica indicada por el titulo es una autocalibracion de sensores de extremo a extremo, generalizable y explicable, orientada a mejorar la seguridad de la percepcion vehicular. Los pesos estan reservados para revisores hasta la aceptacion del articulo.
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no permite confirmar ninguna capacidad concreta:
-
-- Generacion de texto: no disponible
-- Razonamiento y matematicas: no disponible
-- Generacion de codigo: no disponible
-- Vision u otras modalidades: no disponible
-- Tool calling / function calling: no disponible
-- Soporte de agentes y razonamiento multi-paso: no disponible
-- Capacidades multilingues: no disponible
+- Autocalibracion de sensores de percepcion vehicular de extremo a extremo (segun el titulo del paper).
+- Generabilidad: el articulo apunta a que la calibracion funcione en condiciones diversas, pero no se detallan las condiciones concretas.
+- Explicabilidad: el titulo enfatiza un enfoque interpretable del proceso de autocalibracion; no se describen los mecanismos.
+- No hay evidencia de soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No es un modelo de generacion de texto ni de vision generativa; no hay informacion sobre modalidades de entrada o salida.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la arquitectura, el tamano, las capacidades o el dominio de aplicacion del modelo. Cualquier escenario que se describiera seria especulativo y no estaria respaldado por los datos disponibles.
-
-Se recomienda consultar el repositorio de Hugging Face para verificar si el autor publica documentacion adicional, pesos o ejemplos de uso que permitan determinar la idoneidad del modelo para aplicaciones practicas.
+- Percepcion vehicular en vehiculos autonomos o ADAS: ajustar de forma automatica la calibracion de sensores (camaras, lidar, radar) a partir de las observaciones, reduciendo la necesidad de recalibracion manual en taller.
+- Deteccion temprana de descalibracion en flotas: supervisar sensores en produccion y corregir derivas que degradan la percepcion antes de que causen fallos de seguridad.
+- Auditoria de seguridad y explicabilidad: usar el componente explicable del modelo para justificar por que una calibracion determinada es fiable ante organismos de homologacion o equipos de safety.
+- Evaluacion de sensores en laboratorio: validar prototipos de camaras y lidar mediante autocalibracion sin depender de blancos de calibracion externos.
+- Integracion en pipelines de validacion de conduccion autonoma: incorporar las redes a flujos de prueba donde se comparan escenarios parcialmente descalibrados.
+- Investigacion academica en calibracion robusta: emplear los pesos (cuando se publiquen) como linea base reproducible para comparar metodos de autocalibracion.
+- Control de calidad en fabricacion de vehiculos: verificar la calibracion de sensores tras la linea de montaje mediante los procedimientos del paper.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +51,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al desconocerse el numero de parametros y el formato de pesos, no es posible estimar:
-
-- VRAM necesaria para inferencia
-- GPUs recomendadas (A100, H100, RTX 4090, etc.)
-- Compatibilidad con GPU de consumo
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI)
-- Latencia y throughput estimados
+- VRAM estimada: no disponible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. Al no tratarse de un modelo de lenguaje, estas herramientas probablemente no sean aplicables; no hay informacion sobre un runtime especifico.
+- Latencia y throughput: no disponible.
+- Nota: los pesos no estan publicados durante la revision por pares; su acceso esta limitado a revisores.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre la categoria, el tamano ni el rendimiento del modelo, por lo que no es posible establecer comparaciones con alternativas.
+No disponible. La informacion de esta ficha no identifica modelos comparables de autocalibracion end-to-end de sensores vehiculares.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: no se puede verificar que el repositorio contenga pesos utilizables.
-- 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso ni de validacion por la comunidad.
-- No se han documentado sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma, lo que no significa que no existan, sino que no estan publicados.
-- La licencia MIT permite uso comercial y modificacion, pero al desconocerse el origen de los datos de entrenamiento no se puede evaluar el riesgo de propiedad intelectual o de cumplimiento normativo.
-- Antes de usar el modelo en produccion, es imprescindible revisar el repositorio completo y obtener informacion sobre arquitectura, pesos, datos de entrenamiento y evaluacion.
+- Licencia no comercial: el campo `license_name: non-commercial` impide el uso comercial directo de los pesos, relevante para aplicaciones en produccion dentro de flotas o ADAS.
+- Pesos retenidos: la model card indica que los pesos se liberaran solo cuando se acepte el paper; actualmente el repositorio no ofrece acceso publico a los archivos.
+- Sin documentacion tecnica detallada en la informacion: no se conocen arquitectura, parametros, datos ni metricas, lo que impide evaluar el rendimiento y los sesgos.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica de forma directa al no ser un modelo generativo de lenguaje; no hay informacion sobre modos de fallo.
+- Limitaciones de contexto o idioma: no aplica o no disponible.
+- Sin evidencia de que las redes sean tolerantes a condiciones adversas (lluvia, baja iluminacion, suciedad en sensores) mas alla de lo que sugiera el termino "generalizable" del titulo.
+- Para produccion: dependencia de un articulo en revision y de un codigo en GitHub cuya madurez no se ha documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aryasenna/CaLiCaNet-T
+- Hugging Face: https://huggingface.co/aryasenna/CaLiCaNet-T
+- Codigo en GitHub: https://github.com/aryasenna/CaLiCaNet-T
+- No se encontraron otros enlaces (paper, blog o demo) en la informacion proporcionada.

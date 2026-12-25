@@ -2,92 +2,96 @@
 
 ## Resumen
 
-APUS-Reflex4-GGUF-Q4_K_M es una cuantizacion en formato GGUF (Q4_K_M) del modelo APUS-Reflex4-10M, publicado por apus-ailab. El paquete esta disenado para ejecutarse con llama.cpp y combina un GGUF principal orientado a generacion de texto con un runner que anade soporte para capturas de pantalla y seis fotogramas ordenados, con un enfoque declarado de toma de decisiones multimodal ("decision-making"). Los metadatos del Hub indican 55.518.065.792 parametros de pesos completos y un tamano de repositorio de 37,4 GB, lo que situa al modelo en la categoria de decenas de miles de millones de parametros.
+APUS-Reflex4-GGUF-Q4_K_M es la edicion cuantizada en formato GGUF `Q4_K_M` del modelo APUS-Reflex4-10M, un modelo multimodal de tipo imagen-texto-a-texto desarrollado por apus-ailab. La variante principal es un MoE disperso de 35B parametros totales con 3B activos (`35B-A3B`), segun se indica en la model card, y esta pensada para ejecutarse en `llama.cpp` en Linux y macOS con decodificacion de vision mediante un proyector `mmproj` en F16.
 
-El modelo se presenta en dos modos de operacion: T1, que puntua las opciones de forma inmediata, y T3, que revisa la evidencia en un bucle latente de seis ranuras. La model card lo describe como una "candidata privada" de 37,46 GB, con una ventana estandar de 4.096 tokens y un modo de documento largo experimental; el autor advierte explicitamente de que ni la variante de 1M ni la de 10M han sido validadas de extremo a extremo y que una prueba de recuperacion con 64K devolvio una respuesta incorrecta. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
+El paquete no se limita a los pesos cuantizados: incluye proyecciones de decision en precision completa, una cabeza de decision Transformer de 64M, un bucle latente de seis ranuras (`six-slot latent loop`) y selectores APUS-2KV. La model card describe dos modos de uso: un T1 de decisiones instantaneas (`--depth 1`) y un modo T2/T3 de revision latente de seis ranuras (`--depth 2` o `3`) sobre texto, capturas de pantalla o seis fotogramas ordenados.
+
+Su relevancia ahora radica en que permite ejecutar localmente un modelo multimodal de razonamiento y toma de decisiones sin depender de una GPU de 96 GB, ocupando 37,46 GB en disco y funcionando con 48 GB o mas de RAM mediante `mmap`. La licencia Apache 2.0 y la compatibilidad con `endpoints` facilitan su integracion en entornos de desarrollo y produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base APUS-Reflex4-10M; inferencia via llama.cpp/GGUF) |
-| Parametros totales | 55.518.065.792 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens en peticiones estandar; modo de documento largo experimental (sin validar a 1M ni 10M) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | MoE disperso (`35B-A3B`), etiqueta `qwen4_moe` en los metadatos; multimodal imagen-texto-a-texto con bucle latente de seis ranuras |
+| Parametros totales | 55.518.065.792 (~55,5B) segun metadatos del Hub; la model card declara `35B-A3B` |
+| Parametros activos | 3B (segun la model card) |
+| Longitud de contexto | No disponible (la interfaz `generate` limita a 4.096 tokens totales como maximo practico) |
+| Tipos de cuantizacion | `Q4_K_M` para el backbone y `F16` para el proyector de vision; existe una edicion MLX 4-bit (`g64`) de la misma familia |
+| Idiomas soportados | Ingles (`en`) y chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria gguf); pesos fuente en el repositorio base APUS-Reflex4-10M |
+| Formato de pesos | GGUF (`APUS-Reflex4-Q4_K_M.gguf`, `mmproj-Reflex4-F16.gguf`) mas tensores `runtime/apus.safetensors` y `readout.safetensors` en el paquete completo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base APUS-Reflex4-10M: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni se indican el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. Los unicos datos estructurales provienen de los metadatos y de la model card: 55.518.065.792 parametros de pesos completos, un modelo base identificado como APUS-Reflex4-10M (relacion "quantized") y una cuantizacion Q4_K_M para llama.cpp.
+La arquitectura es un Transformer MoE disperso de tipo `qwen4_moe`, con 35B parametros totales y 3B activos, al que se anaden componentes propietarios de decision: proyecciones APUS en precision completa, una cabeza Transformer de decision de 64M parametros, un bucle latente de seis ranuras para revisar decisiones y selectores APUS-2KV. El paquete incorpora tambien una memoria experimental (HASA) que puede usar SSD como scratch. El proyector de vision se distribuye en F16 y permite entrada conjunta de texto e imagen.
 
-La innovacion tecnica destacada por el autor es el esquema de dos niveles de decision: T1 puntua las opciones de forma inmediata y T3 revisa la evidencia en un bucle latente de seis ranuras. El runner incluido en el paquete admite texto, capturas de pantalla y seis fotogramas ordenados, lo que sugiere un componente multimodal orientado a evaluacion de opciones y toma de decisiones. No se dispone de informacion sobre metodos de decodificacion especulativa, atencion lineal u otras optimizaciones.
+No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. La model card menciona evaluacion en el modelo base de 115 GB, pero no muestra cifras de benchmarks en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Toma de decisiones con puntuacion relativa de opciones (modo T1, inmediato).
-- Revision de evidencia en bucle latente de seis ranuras (modo T3, profundidad configurable via `--depth`).
-- Entrada multimodal en el runner incluido: texto, capturas de pantalla y seis fotogramas ordenados.
-- Consulta sobre documentos largos en modo experimental (`quickstart.sh memory`), con la pregunta al final del documento.
-- Compatibilidad con endpoints (`endpoints_compatible`) y uso conversacional.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible explicitamente; el bucle latente de T3 es el mecanismo mas cercano descrito.
-- Modo "thinking" o etiquetas think: no disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Entrada multimodal: comprension de imagenes, capturas de pantalla y secuencias de seis fotogramas ordenados.
+- Toma de decisiones estructurada con dos modos: T1 instantaneo (`--depth 1`) y T2/T3 con revision latente de seis ranuras.
+- Scoring de tareas de decision sobre imagenes sueltas y clips de seis fotogramas.
+- Memoria experimental (`memory`) con puente y almacenamiento opcional en SSD.
+- Compatibilidad con `endpoints` de Hugging Face y con `llama.cpp` reciente que soporte `qwen4_moe`.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- No se documenta modo de pensamiento (etiquetas think) ni capacidades de audio.
 
 ## Casos de uso
 
-- Evaluacion de opciones con restricciones: el ejemplo de la model card plantea elegir entre dos opciones con un presupuesto de 20 (A cuesta 18, B cuesta 24; resultado esperado A). El modelo puntua las alternativas de forma relativa, lo que encaja en sistemas de recomendacion con restricciones numericas.
-- Revision de decisiones con evidencia adicional: el modo T3 permite revisar la evidencia en un bucle latente de seis ranuras antes de emitir la puntuacion final, util en flujos donde una primera respuesta rapida no es suficiente.
-- Analisis de capturas de pantalla: el runner admite imagenes de pantalla, lo que permite evaluar interfaces, comparar estados de una UI o verificar opciones mostradas en una aplicacion.
-- Procesamiento de secuencias de video cortas: con seis fotogramas ordenados como entrada, el modelo puede evaluar evolucion de escenas o comparar estados sucesivos en tareas de decision.
-- Consulta sobre documentos extensos (experimental): el modo `memory` permite formular una pregunta al final de un documento largo; debe tratarse como funcion experimental dado que el autor reporta un fallo en la prueba de recuperacion a 64K.
-- Despliegue local con llama.cpp: al estar en GGUF Q4_K_M, el paquete puede ejecutarse en infraestructura local sin dependencia de API, con scripts de verificacion, instalacion y generacion incluidos.
-- Prototipado de sistemas de decision conversacionales: la combinacion de etiqueta conversacional y endpoints compatibles facilita integrarlo en pipelines de chat con evaluacion de alternativas.
+- Revision visual automatica de interfaces: el modelo puede analizar una captura de pantalla y decidir si el estado visual cumple una condicion, usando el modo `decide` con `panel.png` y el modo de profundidad 1 para respuestas rapidas.
+- Analisis de clips de seis fotogramas: para vigilancia o control de calidad en video, la variante `6-frame` (`clip-01..06.png`) permite evaluar secuencias cortas ordenadas en lugar de decenas de imagenes.
+- Toma de decisiones con presupuesto: el ejemplo incluido (`budget 20: A = 18, B = 24 → A`) muestra el uso en tareas de comparacion numerica o seleccion de opciones bajo restricciones, verificable de forma determinista con `check`.
+- Asistente conversacional multilingue en ingles y chino: la ventana practica de 4.096 tokens en `generate` es suficiente para dialogos de soporte de corta duracion en entornos de escritorio.
+- Inferencia local en portatil o estacion de trabajo: con 48 GB de RAM y `mmap` se puede servir el modelo en CPU o con offload parcial (`-ngl`) sin GPU dedicada, util para prototipado y demos offline.
+- Agentes de inspeccion de documentos tecnicos: la combinacion de vision y generacion permite extraer informacion de diagramas o capturas y producir texto estructurado en un pipeline `llama.cpp` con salida limitada a `--max-tokens`.
+- Evaluacion de decisiones en entornos de investigacion: los modos T1, T2 y T3 permiten comparar el coste computacional frente a la calidad de la decision, con un bucle latente de seis ranuras configurable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa es la advertencia del autor de que una prueba de recuperacion con 64K devolvio una respuesta incorrecta y que las variantes de 1M y 10M no han sido validadas de extremo a extremo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de evaluacion del modelo base APUS-Reflex4-10M, pero no incluye cifras en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 37,4 GB y la model card indica 37,46 GB para el paquete Q4_K_M; se requiere VRAM o memoria del orden de esa cifra para cargar los pesos, mas el margen del contexto (4.096 tokens estandar).
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano de pesos, el modelo exige GPU de clase数据中心 (A100/H100 de 80 GB o similares) o configuraciones multi-GPU.
-- GPU de consumo: no cabe en GPUs de consumo tipicas (24 GB o menos) a esta cuantizacion; no se dispone de datos sobre cuantizaciones menores.
-- Opciones de despliegue: llama.cpp (formato GGUF, libreria declarada), con scripts `quickstart.sh` para verify, setup, generate, check, decide y memory. Otros motores (vLLM, Ollama, TGI) no estan documentados en la informacion disponible.
-- Requisitos de entorno: Python 3.12, Bash, HF CLI, CMake, compilador C++17 y curl; la instalacion requiere conexion de red y la inferencia se ejecuta en local. Se recomienda almacenamiento temporal suficiente para el modo `memory`.
-- Latencia y throughput: no disponible.
+- Tamano en disco del paquete completo: 37,46 GB (34,88 GiB); el repo ocupa 37,4 GB.
+- RAM recomendada: 48 GB o mas para Linux o macOS usando `mmap`, segun la model card.
+- VRAM: no se especifica una cifra de VRAM concreta para la variante cuantizada; el modelo base BF16 ocupa ~115 GB y requiere una GPU NVIDIA de 96 GB o mas.
+- GPU recomendadas: no disponibles para la variante GGUF. El modelo base se orienta a GPU de 96 GB o mas (A100/H100 de 80 GB no llegan al BF16 completo; H200 o B200 de 141 GB si).
+- Consumer GPU: no se confirma compatibilidad en RTX 4090 (24 GB) ni en tarjetas de 16 GB; el paquete de 37,46 GB excede la VRAM de cualquier GPU de consumo actual y solo es viable con offload parcial o `mmap` desde RAM del sistema.
+- Opciones de despliegue: `llama.cpp` (compilacion con soporte `qwen4_moe`), runner incluido `quickstart.sh`, y `endpoints` compatibles de Hugging Face; no se documenta vLLM ni TGI.
+- Rendimiento y latencia: no se han publicado cifras de throughput o latencia en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base que permitan una comparativa rigurosa con alternativas de la misma categoria. La informacion disponible no identifica modelos comparables.
+| Modelo | Formato | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| APUS-Reflex4-10M (BF16) | safetensors | ~115 GB | No disponible | Apache 2.0 | Hugging Face |
+| APUS-Reflex4-MLX-4bit | MLX 4-bit (`g64`) | 33,22 GB | No disponible | Apache 2.0 | Hugging Face |
+| APUS-Reflex4-GGUF-Q4_K_M (este) | GGUF `Q4_K_M` + `F16` mmproj | 37,46 GB | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas externas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| APUS-Reflex4-GGUF-Q4_K_M | 55.518.065.792 (pesos completos) | 4.096 tokens (modo largo experimental) | Apache 2.0 | Repositorio GGUF en Hugging Face (647 descargas) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se han encontrado en la busqueda web modelos comparables de la misma categoria (MoE multimodal con bucle latente de decision). Los resultados de busqueda sobre "Apus" corresponden al genero de aves y a la constelacion, no a modelos de IA.
 
 ## Limitaciones y advertencias
 
-- El autor califica el modelo como "candidata privada" y advierte de que ni la variante de 1M ni la de 10M han sido validadas de extremo a extremo.
-- El modo de documento largo es experimental; una prueba de recuperacion a 64K devolvio una respuesta incorrecta.
-- La ventana de contexto estandar es de solo 4.096 tokens, lo que limita conversaciones y documentos extensos fuera del modo experimental.
-- Solo se declaran ingles y chino; no hay soporte multilingue documentado.
-- No se han publicado benchmarks, por lo que el rendimiento real no puede verificarse.
-- La cuantizacion Q4_K_M introduce perdida de precision frente a los pesos fuente; no se documenta el impacto en calidad.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero el estado no validado del modelo y su caracter experimental aconsejan no llevarlo a produccion sin evaluacion propia.
-- La model card incluye avisos de revisar los scripts antes de ejecutarlos y de que la instalacion requiere red; el paquete incluye avisos de licencia de ms-swift y sumas de verificacion SHA256.
-- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
+- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
+- El limite de `generate` es de 4.096 tokens totales (con `--max-tokens` de 1 a 4.095), muy inferior a los contextos de 32K o 128K habituales en la categoria; no se declara una longitud de contexto nativa superior.
+- Riesgo de alucinacion en tareas visuales y de decision no cuantificado: no hay benchmarks publicados en esta ficha.
+- La memoria HASA se etiqueta como experimental y depende de un directorio scratch en SSD.
+- El uso completo requiere compilar `llama.cpp` con el commit fijado `ca717f30` y verificar 47 ficheros frente a `SHA256SUMS`; la compilacion necesita red la primera vez.
+- Diferencia entre los parametros declarados (35B) y los metadatos del Hub (55,5B): conviene verificar el header GGUF con `doctor` antes de desplegar.
+- Aunque la licencia es Apache 2.0, no se documentan terminos adicionales para uso comercial de los componentes APUS (proyecciones de decision, selectores APUS-2KV y cabeza de 64M); se recomienda revisar el fichero `LICENSE` del repositorio.
+- La ausencia de datos sobre datos de entrenamiento impide evaluar sesgos conocidos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/apus-ailab/APUS-Reflex4-GGUF-Q4_K_M
 - Modelo base: https://huggingface.co/apus-ailab/APUS-Reflex4-10M
-- Pesos fuente (revision concreta): https://huggingface.co/apus-ailab/APUS-Reflex4-10M/tree/9a7d48843a38a92656bb952a3e4e847f3b6546db
-- README en chino: README_zh.md (referenciado en la model card)
-- Licencia: LICENSE (referenciado en la model card)
-- Avisos de ms-swift: runtime/LICENSE-ms-swift (referenciado en la model card)
-- Sumas de verificacion: SHA256SUMS (referenciado en la model card)
-- Ejemplos incluidos: examples/smoke.jsonl y examples/vision.jsonl (referenciados en la model card)
+- Edicion MLX 4-bit: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit
+- README en chino: https://huggingface.co/apus-ailab/APUS-Reflex4-GGUF-Q4_K_M/blob/main/README_zh.md
+- Checksums: https://huggingface.co/apus-ailab/APUS-Reflex4-GGUF-Q4_K_M/blob/main/SHA256SUMS
+- Licencia: https://huggingface.co/apus-ailab/APUS-Reflex4-GGUF-Q4_K_M/blob/main/LICENSE
+- Ejemplo de decision en texto: https://huggingface.co/apus-ailab/APUS-Reflex4-GGUF-Q4_K_M/blob/main/examples/smoke.jsonl
+- Imagen de portada: https://huggingface.co/apus-ailab/APUS-Reflex4-10M/resolve/main/docs/assets/cover.png
+- Resultados de busqueda web no relevantes (genero "Apus" y constelacion): https://fr.wikipedia.org/wiki/Apus, https://en.wikipedia.org/wiki/Apus, https://www.apus-apuces.fr/, https://www.oiseaux.net/oiseaux/martinet.noir.html

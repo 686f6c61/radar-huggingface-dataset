@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-GGUF es la colección de cuantizaciones GGUF, publicada por Xylolabs, del modelo Nanbeige4.3-3B de Nanbeige. El modelo base es un transformer compacto de tipo "Looped Transformer" con 22 capas que se recorren en dos pasadas, y un total de aproximadamente 4.170 millones de parámetros según los metadatos del Hub (el autor declara 3B de parámetros no-embedding). Está orientado a tareas agénticas: programación, uso de herramientas, trabajo de oficina profesional, investigación profunda y razonamiento.
+Nanbeige4.3-3B-GGUF es la colección de cuantizaciones GGUF, publicada por Xylolabs, del modelo Nanbeige4.3-3B de Nanbeige. El modelo original es un transformer compacto de tipo "Looped Transformer" con 3B de parámetros no de embedding y 22 capas que se ejecutan dos veces en cada pasada; esta versión GGUF está preparada para llama.cpp y reproduce esas dos pasadas de bucle de forma nativa.
 
-La relevancia de esta publicación es práctica: ofrece pesos listos para llama.cpp en un rango de cuantizaciones que va de `Q8_0` (unos 4,43 GB) hasta `IQ3_M` (unos 2,08 GB), con métricas de divergencia KL frente a BF16 medidas en una NVIDIA H200 sobre WikiText-2, datos de chat y texto reservado. El modelo base se distribuye bajo licencia Apache-2.0, lo que facilita su uso comercial, y el autor de la cuantización indica que ambas pasadas del bucle de 22 capas se ejecutan de forma nativa en llama.cpp.
+La relevancia de esta ficha radica en que permite ejecutar en local, con cuantizaciones desde Q8_0 hasta IQ3_M, un modelo orientado a agentes, uso de herramientas, programación, tareas de oficina, investigación profunda y razonamiento. Según la model card, el modelo supera a las referencias de 4B o menos y compite con modelos de 9B-15B, algo que se consigue mediante destilación on-policy (OPD) desde el modelo profesor Nanbeige4.3-33B.
 
-Se trata, por tanto, de una opción de despliegue local para equipos con recursos limitados que necesitan un modelo pequeño con capacidades de agente y modo "no thinking" para flujos rápidos, a cambio de renunciar a la fidelidad de los pesos originales en BF16.
+El repositorio ocupa 22,5 GB e incluye ocho variantes de cuantización con mediciones de divergencia KL frente a BF16. La licencia es Apache-2.0, lo que facilita el uso comercial y la integración en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con arquitectura Looped Transformer (22 capas recorridas en dos pasadas) |
-| Parametros totales | 4.169.800.704 (metadatos del Hub); el autor declara 3B de parámetros no-embedding |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M, IQ3_M |
-| Idiomas soportados | no disponible |
+| Arquitectura | Looped Transformer (22 capas con dos pasadas por inferencia), formato GGUF para llama.cpp |
+| Parámetros totales | 4.169.800.704 (metadatos del Hub); 3B parámetros no de embedding según la model card |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M, IQ3_M |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con mapas de precisión por tensor e imatrix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Looped Transformer: 22 capas de transformer que se aplican en dos pasadas sobre la secuencia, lo que permite reutilizar parámetros y mantener el tamaño total en torno a 3B de parámetros no-embedding. La cuantización de Xylolabs conserva ese comportamiento de bucle y, según la model card, ambas pasadas se ejecutan de forma nativa en llama.cpp a partir del commit `1579b025`.
+El modelo base es un Looped Transformer de 22 capas que aplica dos pasadas sobre las mismas capas en cada inferencia, lo que aumenta la profundidad efectiva sin incrementar el número de parámetros. Los pesos GGUF de Xylolabs están construidos para que llama.cpp ejecute esos dos bucles de forma nativa. La arquitectura exacta (tipo de atención, normalización, embeddings) no se detalla en la información disponible.
 
-El entrenamiento del modelo base, según la información proporcionada, parte de Nanbeige4.2-3B e incorpora On-Policy Distillation (OPD) desde Nanbeige4.3-33B, aplicada entre la fase de SFT y la de RL. La OPD combina alineamiento denso a nivel de token con ponderación de recompensa a nivel de respuesta, y centra la curación de datos en turnos críticos, difíciles y propensos a error donde el profesor (33B) rinde bien y el estudiante (3B) todavía falla. El autor indica que este proceso reduce la brecha de capacidad entre escalas antes del refinamiento con RL. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el detalle del esquema de RL.
+Según la model card del modelo base, el entrenamiento combina SFT, destilación on-policy (OPD) desde Nanbeige4.3-33B y refinamiento con RL. La OPD empareja alineamiento denso a nivel de token con ponderación de recompensa a nivel de respuesta, y concentra la curación de datos en turnos críticos y propensos a error donde el profesor es fuerte y el estudiante aún falla. No se especifican el número de tokens de entrenamiento, la composición del dataset ni los detalles de RLHF/DPO.
+
+Las cuantizaciones de Xylolabs se validaron en una NVIDIA H200 con llama.cpp (`-ngl 99`) frente a BF16 sobre WikiText-2, chat y texto reservado. Los resultados de divergencia KL son los siguientes:
+
+| Cuantización | Bytes | KL WikiText-2 | KL chat | KL reservado | KL medio | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs Q8_0 | 4.434.786.880 | 0,008232 | 0,003208 | 0,008309 | 0,006583 | 26/33 + 6/7 |
+| Xylolabs Q6_K | 3.424.529.600 | 0,022754 | 0,010169 | 0,029544 | 0,020822 | 23/33 + 6/7 |
+| Xylolabs Q5_K_M | 2.986.579.136 | 0,043774 | 0,021923 | 0,051387 | 0,039028 | 27/33 + 5/7 |
+| Xylolabs Q4_K_M | 2.574.390.464 | 0,086346 | 0,054876 | 0,126961 | 0,089394 | 25/33 + 6/7 |
+| Xylolabs IQ4_NL | 2.490.193.088 | 0,095328 | 0,063469 | 0,126649 | 0,095149 | 26/33 + 5/7 |
+| Xylolabs IQ4_XS | 2.378.003.648 | 0,099032 | 0,070198 | 0,161883 | 0,110371 | 27/33 + 5/7 |
+| Xylolabs Q3_K_M* | 2.165.046.464 | 0,192053 | 0,149633 | 0,276922 | 0,206203 | 22/33 + 5/7 |
+| Xylolabs IQ3_M* | 2.081.819.840 | 0,247320 | 0,185166 | 0,384907 | 0,272464 | 24/33 + 5/7 |
+
+*Las variantes por debajo de 4,5 bpw están pensadas para entornos con memoria limitada.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat.
-- Razonamiento y resolución de problemas, con un modo "Non-Thinking" rápido para flujos locales de baja latencia.
-- Programación y tareas de código, según los benchmarks declarados por el autor.
-- Uso de herramientas (tool use) y comportamiento agéntico dentro de distintos "agent harnesses".
-- Trabajo de oficina profesional y tareas de investigación profunda.
-- Capacidades multilingües: no disponible (el Hub no declara idiomas).
-- Visión, audio y otras modalidades: no disponible.
-- Soporte de etiquetas think: la model card menciona un modo "Non-Thinking", lo que implica la existencia de un modo de razonamiento explícito, aunque no se detalla su formato.
+- Generación de texto conversacional en modo chat, con etiquetas think para el modo de razonamiento.
+- Modo Non-Thinking para flujos locales de baja latencia.
+- Capacidades orientadas a agentes: uso de herramientas, trabajo multietapa y tareas de investigación profunda según la model card.
+- Programación y tareas de oficina profesional, según la model card.
+- Razonamiento y resolución de problemas, con un modo de pensamiento rápido y otro profundo.
+- Compatibilidad con servidor de endpoints (tag `endpoints_compatible`) y despliegue mediante llama-server.
+- No se documentan capacidades de visión, audio ni multilingüismo específico.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede integrarse en un servidor llama.cpp (`llama-server`) para autocompletar y revisar código en el puesto de trabajo, con un consumo de entre 2,1 GB y 4,4 GB de memoria según la cuantización elegida.
-- Agente de automatización de oficina: con capacidades declaradas de tool use y trabajo profesional, puede encadenar llamadas a herramientas para generar informes, resumir documentos o rellenar plantillas en un flujo multi-paso.
-- Chat de atención al cliente en local: el modo "Non-Thinking" permite respuestas rápidas en conversaciones multi-turno sin depender de servicios en la nube, útil en entornos con requisitos de privacidad.
-- Investigación profunda asistida: el modelo está entrenado para tareas de deep research, por lo que puede usarse como motor de búsqueda y síntesis iterativa dentro de un pipeline agéntico.
-- Despliegue en equipos con poca VRAM: las variantes `IQ3_M` (2,08 GB) e `IQ4_XS` (2,38 GB) permiten ejecutar el modelo en GPUs de gama de entrada o incluso en CPU con llama.cpp.
-- Prototipado de agentes en CI: al ser un GGUF compatible con llama.cpp y con endpoints compatibles, puede levantarse en contenedores para pruebas de integración de agentes sin coste de API.
-- Evaluación comparativa de cuantizaciones: las métricas KL publicadas permiten elegir el compromiso entre tamaño y fidelidad para un caso concreto (por ejemplo, `Q4_K_M` con KL medio 0,089 frente a `Q8_0` con 0,0066).
+- Asistente de programación en local: el modelo puede servir de backend en IDE o agentes de código mediante llama-server y tool calling, con un tamaño de 2-4 GB que cabe en cualquier equipo moderno.
+- Automatización de tareas de oficina: generación y edición de documentos, resúmenes y correos en flujos conversacionales donde el modo Non-Thinking reduce la latencia.
+- Agentes multietapa con uso de herramientas: la model card indica que el modelo generaliza entre distintos arneses de agente, lo que permite integrarlo en pipelines con llamadas a APIs y ejecución de comandos.
+- Investigación profunda asistida: el modo de razonamiento con etiquetas think permite descomponer preguntas complejas en pasos y sintetizar resultados antes de responder.
+- Servicio de chat en producción en hardware consumer: con Q4_K_M (2,57 GB) o IQ4_XS (2,38 GB) se obtiene un equilibrio razonable entre calidad (KL medio 0,089 y 0,110) y huella de memoria.
+- Evaluación y prototipado de modelos destilados: los ficheros con mapas de precisión por tensor y checksums permiten reproducir experimentos de cuantización y comparar contra BF16.
+- Despliegue en entornos con memoria muy limitada: las variantes IQ3_M (2,08 GB) y Q3_K_M (2,17 GB) permiten ejecutar el modelo en dispositivos con menos de 4 GB de VRAM, asumiendo mayor pérdida de fidelidad.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantización publica métricas de divergencia KL frente a BF16, medidas en NVIDIA H200 con llama.cpp (`-ngl 99`):
+La información disponible no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). La model card del modelo base afirma que supera a todas las referencias de 4B o menos y lidera frente a modelos de 9B-15B en conjunto, pero no se proporcionan cifras concretas en la información disponible.
 
-| Cuantizacion | Bytes | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Answers |
-|---|---:|---:|---:|---:|---:|---|
-| Q8_0 | 4.434.786.880 | 0,008232 | 0,003208 | 0,008309 | 0,006583 | 26/33 + 6/7 |
-| Q6_K | 3.424.529.600 | 0,022754 | 0,010169 | 0,029544 | 0,020822 | 23/33 + 6/7 |
-| Q5_K_M | 2.986.579.136 | 0,043774 | 0,021923 | 0,051387 | 0,039028 | 27/33 + 5/7 |
-| Q4_K_M | 2.574.390.464 | 0,086346 | 0,054876 | 0,126961 | 0,089394 | 25/33 + 6/7 |
-| IQ4_NL | 2.490.193.088 | 0,095328 | 0,063469 | 0,126649 | 0,095149 | 26/33 + 5/7 |
-| IQ4_XS | 2.378.003.648 | 0,099032 | 0,070198 | 0,161883 | 0,110371 | 27/33 + 5/7 |
-| Q3_K_M | 2.165.046.464 | 0,192053 | 0,149633 | 0,276922 | 0,206203 | 22/33 + 5/7 |
-| IQ3_M | 2.081.819.840 | 0,247320 | 0,185166 | 0,384907 | 0,272464 | 24/33 + 5/7 |
-
-Las cuantizaciones por debajo de 4,5 bpw (`Q3_K_M` e `IQ3_M`) están marcadas por el autor como destinadas a entornos con memoria limitada. El autor afirma que el modelo base supera a todos los baselines de ≤4B en 41 benchmarks y lidera frente a modelos de 9B–15B, pero no se incluyen en la información proporcionada los resultados individuales de esos benchmarks (MMLU, HumanEval, GSM8K, etc.).
+Los únicos datos cuantitativos son las mediciones de divergencia KL y acuerdo top-1 de las cuantizaciones frente a BF16, recogidas en la tabla de la sección de arquitectura.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre aproximadamente 2,1 GB (`IQ3_M`) y 4,4 GB (`Q8_0`) solo para los pesos; hay que añadir el espacio de la caché KV, cuyo tamaño depende de la longitud de contexto (no disponible).
-- GPU recomendadas: la medición de referencia se hizo en NVIDIA H200 con `-ngl 99`, pero el tamaño reducido permite usar GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090 con todas las capas descargadas en GPU.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs con 6 GB o más de VRAM usando `Q4_K_M` o inferior; con `Q8_0` se recomienda al menos 8 GB.
-- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99`), y cualquier runtime compatible con GGUF (Ollama, LM Studio, entre otros). Requiere llama.cpp commit `1579b025` o posterior.
+- VRAM estimada para inferencia: entre 2,1 GB (IQ3_M) y 4,5 GB (Q8_0) solo para los pesos; hay que añadir la caché KV, cuyo tamaño depende de la longitud de contexto (no disponible).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q8_0 con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son adecuadas. Las mediciones de precisión se realizaron en una NVIDIA H200.
+- Cabe en GPU consumer: sí, en todas las variantes; las cuantizaciones Q4_K_M e inferiores caben incluso en GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp (llama-server, requiere la versión `1579b025` o posterior), Ollama, y cualquier frontend compatible con GGUF y la etiqueta `endpoints_compatible`.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-GGUF (Xylolabs) | 4,17B totales (3B no-embedding) | no disponible | Apache-2.0 | GGUF en Hugging Face | Cuantizaciones Q8_0 a IQ3_M con métricas KL publicadas |
-| Nanbeige4.3-3B (base) | 4,17B totales | no disponible | Apache-2.0 | Pesos originales en Hugging Face | Referencia BF16 de la que derivan las cuantizaciones |
-| Nanbeige4.2-3B | no disponible | no disponible | no disponible | Hugging Face | Modelo predecesor sobre el que se construye el 4.3 |
-| Nanbeige4.3-33B | no disponible | no disponible | no disponible | Hugging Face | Modelo profesor usado en la destilación OPD |
+| Nanbeige4.3-3B-GGUF (esta ficha) | 4,17B totales / 3B no embedding | No disponible | KL medio 0,089 (Q4_K_M) frente a BF16; supera a referencias ≤4B según la model card | Apache-2.0 | Hugging Face, 6.851 descargas |
+| Nanbeige4.3-3B (BF16) | 3B no embedding | No disponible | Referencia de precisión completa | Apache-2.0 | Hugging Face |
+| Nanbeige4.3-33B | 33B (aproximado por nombre) | No disponible | Modelo profesor de la destilación OPD | No disponible | Hugging Face |
+| Nanbeige4.2-3B | 3B | No disponible | Modelo base de la generación 4.3 | No disponible | Hugging Face |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas de otros fabricantes en la misma categoría (por ejemplo, modelos de 3B–4B de otras familias).
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de 3 bits (`Q3_K_M`, `IQ3_M`) presentan una divergencia KL notablemente mayor (0,206 y 0,272 de media) y el propio autor las restringe a entornos con memoria limitada; no son adecuadas para tareas sensibles a la precisión.
-- La información no declara los idiomas soportados, por lo que el rendimiento multilingüe es desconocido y debe validarse antes de usarlo en producción fuera del inglés o el chino.
-- No se dispone de la longitud de contexto máxima, dato crítico para planificar conversaciones multi-turno o documentos largos.
-- Riesgo de alucinación: no cuantificado en la información disponible; al ser un modelo de 3B destilado, conviene aplicar validación en tareas factuales.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben conservarse los avisos de licencia y NOTICE del modelo base.
-- Requiere una versión concreta de llama.cpp (`1579b025` o posterior) para ejecutar correctamente las dos pasadas del bucle de 22 capas; versiones anteriores pueden producir resultados incorrectos.
-- El repositorio ocupa 22,5 GB en total porque incluye todas las cuantizaciones; para descargar una sola variante conviene seleccionar el archivo concreto.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual; como modelo de 3B destilado, es esperable una tasa superior a la de modelos grandes.
+- Idiomas: no se documentan los idiomas soportados; el nombre y el ecosistema del modelo base (Nanbeige) sugieren un foco en chino e inglés, pero no está confirmado en la información disponible.
+- Contexto: la longitud de contexto no está documentada, por lo que no se puede garantizar el comportamiento en ventanas largas.
+- Cuantizaciones por debajo de 4,5 bpw (Q3_K_M, IQ3_M) muestran un KL medio de 0,206 y 0,272, respectivamente, con degradación notable en texto reservado; no se recomiendan para tareas sensibles a la precisión.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del NOTICE incluido en el repositorio.
+- La versión mínima de llama.cpp requerida (`1579b025`) implica que instalaciones antiguas no podrán cargar el modelo o no ejecutarán correctamente las dos pasadas del bucle.
+- No se documentan sesgos conocidos, pero al no haber datos de evaluación no pueden descartarse.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - Modelo profesor: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Modelo predecesor: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Guía de ejecución de Xylolabs: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-gguf/
+- Generación anterior: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Organización Nanbeige en Hugging Face: https://huggingface.co/Nanbeige
+- GitHub de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Organización Nanbeige en GitHub: https://github.com/Nanbeige/
 - Organización Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige
-- GitHub de Nanbeige: https://github.com/Nanbeige/
-- Twitter de Nanbeige: https://x.com/nanbeige
-- Discord de Nanbeige: https://discord.gg/H6pNjbt8Ad
+- Documentación de cuantizaciones: BENCHMARKS.md, accuracy-by-size.csv y MANIFEST en el repositorio de Hugging Face

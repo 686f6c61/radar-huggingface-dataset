@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/prompt-complexity-router-small",
   "created_at": "2026-11-25T17:43:06.000Z",
-  "updated_at": "2026-12-24T01:20:56.000Z",
+  "updated_at": "2026-12-24T11:04:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 356,
+  "downloads_30d": 377,
   "trending_score": 0,
   "parameters": 140642691,
   "parameters_human": "140.6M",

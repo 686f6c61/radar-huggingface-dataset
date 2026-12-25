@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-12.4GB-GGUF es una cuantizacion en formato GGUF del modelo Muse Glimmer 1.5 30B de Meta, publicada por el usuario Me-Daniel y orientada a ejecucion local con llama.cpp en Macs y GPUs. El modelo base es multimodal (pipeline image-text-to-text): lee texto, imagenes y video, y genera texto. El repositorio incluye dos cuantizaciones del modelo (12,4 GB y 9,8 GB) y un proyector multimodal aparte de 1,7 GB para imagenes y video.
+Muse Glimmer 1.5 30B es un modelo multimodal abierto de Meta orientado a programacion y tareas de agente, capaz de leer texto, imagenes y video y de generar texto. Este repositorio, publicado por Me-Daniel, contiene cuantizaciones GGUF para llama.cpp del modelo base `meta-models/Muse-Glimmer-1.5-30B`, con un archivo principal de 12,4 GB pensado para Macs con 24 GB de memoria unificada y GPUs de 16 GB.
 
-La relevancia de esta ficha esta en la cuantizacion mixta por capas: cada tensor procede sin cambios de los GGUF de Unsloth y la precision asignada a cada capa se decidio mediante mediciones, con el objetivo de acercarse a la version de 8 bits manteniendo un tamano de 12,4 GB. Segun las mediciones del autor, la divergencia KL media frente a Q8_0 es un 14 % menor que la de UD-Q2_K_XL (el archivo de tamano equivalente mas cercano) y un 19 % menor en contextos largos.
+La propuesta del repositorio es un empaquetado mixto ("DMix") que asigna una precision distinta a cada capa segun mediciones de divergencia KL frente a la version Q8_0, en lugar de aplicar un unico tipo de cuantizacion. Segun el autor, el archivo de 12,4 GB queda mas cerca del 8-bit que UD-Q2_K_XL (14 % menos de divergencia KL media y 19 % menos en contexto largo sobre 72 prompts reservados), con tres conjuntos de tareas publicos sin perdida frente a esa referencia.
 
-El modelo base tiene 27.854.794.240 parametros segun los metadatos del Hub, 52 capas y una arquitectura donde solo 13 de las 52 capas conservan el contexto completo, lo que abarata el coste de contextos largos (unos 13 MB por cada 1.000 tokens adicionales, segun calculo del autor).
+El modelo pesa 27.854.794.240 parametros (unos 27,9 mil millones) en metadatos del Hub, tiene 52 capas y solo 13 de ellas conservan todo el contexto, lo que reduce mucho el coste de la ventana de contexto en memoria KV. La relevancia inmediata es practica: permite ejecutar un 30B multimodal en hardware de gama alta de consumo con cuantizaciones IQ2/IQ3 y un proyector INT4 de 1,7 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion parcial sobre el contexto (solo 13 de 52 capas conservan el contexto completo); arquitectura exacta no disponible |
-| Parametros totales | 27.854.794.240 (modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en los comandos de ejemplo; contexto maximo no disponible |
-| Tipos de cuantizacion | GGUF mixto por capas: IQ2_S, IQ3_XXS, IQ3_S, Q4_K, Q5_K (segun la imagen de portada); archivos IQ3_M (12,4 GB) e IQ2_M (9,8 GB); proyector INT4 (1,7 GB) |
+| Arquitectura | Transformer multimodal (texto/imagen/video a texto); 52 capas, de las cuales 13 retienen el contexto completo |
+| Parametros totales | 27.854.794.240 (aprox. 27,9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en la model card); coste aproximado de 13 MB por cada 1.000 tokens adicionales |
+| Tipos de cuantizacion | DMix mixta: IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, Q4_K, Q5_K segun capa; archivos principales IQ3_M (12,4 GB), IQ2_M (9,8 GB) e IQ2_S (9,1 GB); proyector INT4 de 1,7 GB |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) mas archivo `mmproj` INT4 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 30B con 52 capas. La innovacion estructural destacable es que solo 13 de las 52 capas mantienen el contexto completo, lo que reduce el coste de memoria de la cache KV en contextos largos: segun el autor, cada 1.000 tokens adicionales ocupan unos 13 MB. Los embeddings de tokens ocupan 0,7 GiB de memoria normal (0,5 GiB en el archivo de 9,8 GB).
+El modelo base es un transformer multimodal de Meta: procesa texto, imagenes y video y produce texto. La model card del repositorio no documenta el regimen de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO), por lo que esos datos deben consultarse en la model card original de `meta-models/Muse-Glimmer-1.5-30B`. Lo que si documenta este repositorio es que el proyector multimodal es el de Meta, sin modificar, cuantizado a INT4, y que el modelo expone un parametro de esfuerzo de razonamiento con cuatro niveles: `low`, `medium`, `high` y `xhigh` (por defecto).
 
-El proceso de cuantizacion parte de los tensores de los GGUF de Unsloth sin modificar y asigna precision por capa segun mediciones: las capas iniciales usan IQ2_S e IQ3_XXS, la mayoria IQ3_S, las capas 32 a 35 Q4_K y las proyecciones descendentes de las capas 28 a 31 Q5_K. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica del repositorio es la asignacion de precision por capa. Segun la descripcion grafica, las capas iniciales usan IQ2_S e IQ3_XXS, la mayor parte usa IQ3_S, las capas 32 a 35 usan Q4_K y las proyecciones descendentes de las capas 28 a 31 usan Q5_K. La medicion se realizo sobre 72 prompts reservados, con divergencia KL media de 0,025 frente a Q8_0 en el archivo de 12,4 GB (UD-IQ2_M 0,030; UD-Q2_K_XL 0,029; IQ3_S de AtomicChat 0,051; Q4_K de Meta INT4 0,027) y 0,066 en contexto largo (UD-IQ2_M 0,084; IQ3_XS 0,157). Se menciona tambien un "drafter" para decodificacion especulativa en el apartado de velocidad, aunque los datos concretos de esa seccion no estan completos en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con modo de razonamiento configurable mediante `reasoning_effort` (valores `low`, `medium`, `high` y `xhigh`; por defecto `xhigh`).
-- Entrada multimodal: texto, imagenes y video (el video requiere `ffmpeg` y `ffprobe` en el PATH).
-- Codigo y trabajo de agente: el autor describe el modelo base como orientado a coding y agent work, con `high` recomendado para codigo, agentes y problemas dificiles.
-- Uso de herramientas (tool calling): los benchmarks del autor incluyen una tarea especifica de tool use.
-- Razonamiento matematico y chat, evaluados en la tarea combinada "Chat and maths".
-- Contextos largos de hasta 32.768 tokens en los comandos de ejemplo, con coste de cache reducido.
+- Generacion de texto en modalidad conversacional (`conversational`), comparable con endpoints compatibles (`endpoints_compatible`).
+- Comprension de imagenes y video como entrada (`image-text-to-text`); el video requiere `ffmpeg` y `ffprobe` en el PATH.
+- Razonamiento con esfuerzo configurable: `low`, `medium`, `high` y `xhigh` (recomendado `high` por Meta para codigo, agentes y problemas dificiles). La model card menciona etiquetas think para el modo de razonamiento.
+- Programacion y tareas de agente: el modelo base se presenta como modelo de Meta para coding y trabajo con agentes.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible.
-- Etiquetas think: la model card menciona el modo de razonamiento con niveles de esfuerzo, gestionado mediante `reasoning_effort`.
+- Parametros de muestreo recomendados: temperatura 1,0, top-p 0,95, top-k 64 y min-p 0 (llama.cpp aplica min-p 0,05 por defecto).
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo base esta orientado a coding y agent work, y con `reasoning_effort high` puede resolver tareas de programacion en un equipo de 16 GB de GPU o un Mac de 24 GB sin depender de la nube.
-- Analisis de imagenes y video en local: el proyector INT4 de 1,7 GB habilita entrada de imagenes y video; con el archivo de 12,4 GB el uso total es de unos 13,4 GiB, adecuado para revision de capturas, documentos escaneados o clips cortos en estaciones de trabajo.
-- Agentes con tool calling: los benchmarks del autor evaluan tool use (KL 0,012 en el archivo de 12,4 GB), lo que lo hace apto para pipelines de agentes que invocan funciones o APIs en entornos con memoria limitada.
-- Procesamiento de documentos largos: con 32.768 tokens de contexto y un coste de cache de unos 13 MB por cada 1.000 tokens, es viable resumir o consultar contratos, informes o logs extensos en un Mac de 24 GB.
-- Despliegue en portatiles con memoria unificada: el archivo de 9,8 GB cabe en un Mac de 16 GB o una GPU de 12 GB (9,3 GiB solo texto, 11,1 GiB con proyector), lo que permite asistencia conversacional offline en portatiles.
-- Servidor de inferencia local con llama-server: los comandos de ejemplo levantan un servidor compatible con endpoints (`endpoints_compatible`) en una GPU de 16 GB con `-c 32768`, util para prototipos de aplicaciones conversacionales sin coste de API.
-- Modo de razonamiento rapido para preguntas sencillas: con `--reasoning-effort low` se reduce el coste de generacion en consultas triviales, manteniendo `high` o `xhigh` para tareas complejas.
+- Asistente de programacion en local: el modelo base esta orientado a coding y el archivo de 12,4 GB cabe en una GPU de 16 GB o en un Mac de 24 GB, de modo que se puede usar con `llama-server` como backend compatible con OpenAI sin salir del equipo; con esfuerzo `high` para refactorizaciones y depuracion.
+- Agentes multi-paso sobre repositorios: la ventana de 32K tokens y el coste reducido de la cache (solo 13 de 52 capas guardan todo el contexto, unos 13 MB por cada 1.000 tokens extra) permiten mantener el historial de conversacion y fragmentos de codigo sin agotar la VRAM.
+- Analisis de imagenes tecnicas: capturas de pantalla de errores, diagramas de arquitectura o graficos; basta cargar el `mmproj` INT4 de 1,7 GB y anadir unos 1,8 GiB de memoria sobre el modelo (11,6 GiB de texto a 32K pasan a unos 13,4 GiB con proyector en el archivo de 12,4 GB).
+- Procesado de video para resumenes o extraccion de eventos: la pipeline `image-text-to-text` admite video con `ffmpeg`/`ffprobe` instalados; util para revision de grabaciones o transcripcion descritiva en local.
+- Despliegue en portatiles y equipos de consumo: las variantes de 9,1 GB y 9,8 GB estan medidas para Macs de 16 GB y GPUs de 10-12 GB, lo que habilita prototipado de asistentes multimodales sin servidor.
+- Filtrado y clasificacion de contenido multimodal en lotes: para conjuntos de imagenes con etiquetas o preguntas, el modelo puede ejecutarse con `-np 1` y contexto 32K por instancia, y en GPU de 10 GB mantener el proyector en memoria normal (`--no-mmproj-offload`) si la memoria es ajustada.
+- Evaluacion comparativa de cuantizaciones: el propio repositorio sirve como referencia para medir el impacto de IQ2/IQ3/IQ4 en tareas de codigo y contexto largo, reutilizando la metodologia de KL frente a Q8_0.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de divergencia KL frente a la version Q8_0 del modelo (menor es mejor) sobre 72 prompts reservados, publicadas por el autor de la cuantizacion:
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica publicada es la divergencia KL frente a la version Q8_0 en 72 prompts reservados y en 6 prompts de contexto largo:
 
-| Archivo | Tamano | Tool use | Code | Chat y matematicas | Media (72) | Contexto largo | KL tipico vs. este archivo |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Este archivo (12,4 GB) | 12,44 GB | 0,012 | 0,036 | 0,027 | 0,025 | 0,066 | - |
-| UD-IQ2_M (Unsloth) | 12,25 GB | 0,015 | 0,045 | 0,032 | 0,030 | 0,084 | 20 % inferior (15 a 23) |
-| IQ3_XS (bartowski) | 12,32 GB | 0,035 | 0,092 | 0,067 | 0,065 | 0,157 | 63 % inferior (60 a 65) |
-| UD-Q2_K_XL (Unsloth) | 12,44 GB | 0,014 | 0,042 | 0,030 | 0,029 | 0,081 | 15 % inferior (11 a 19) |
-| IQ3_S (AtomicChat) | 12,52 GB | 0,032 | 0,071 | 0,052 | 0,051 | 0,134 | 56 % inferior (53 a 59) |
-| KLDQ-v4 IQ3_S (Akahsizrr) | 12,52 GB | 0,023 | 0,060 | 0,043 | 0,042 | 0,080 | 45 % inferior (41 a ...) |
-| UD-IQ3_XXS (Unsloth) | 13,12 GB | no disponible | no disponible | no disponible | 0,024 | 0,071 | no disponible |
-| Q4_K (Meta INT4) | 15,69 GB | no disponible | no disponible | no disponible | 0,027 | 0,082 | no disponible |
+| Archivo | Tamano | KL media (72 prompts) | KL contexto largo (6 prompts) |
+|---|---|---|---|
+| Este archivo DMix (12,44 GB) | 12,4 GB | 0,025 | 0,066 |
+| UD-IQ2_M (Unsloth) | 12,25 GB | 0,030 | 0,084 |
+| UD-Q2_K_XL (Unsloth) | 12,44 GB | 0,029 | no disponible |
+| IQ3_XS (bartowski) | 12,32 GB | 0,065 | 0,157 |
+| IQ3_S (AtomicChat) | 12,52 GB | 0,051 | no disponible |
+| KLDQ-v4 IQ3_S | 12,52 GB | 0,042 | no disponible |
+| UD-IQ3_XXS (Unsloth) | 13,12 GB | 0,024 | no disponible |
+| Q4_K (Meta INT4) | 15,69 GB | 0,027 | no disponible |
 
-El autor indica que tres conjuntos de tareas publicos no mostraron perdida frente a UD-Q2_K_XL. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los archivos de 9,8 GB y 9,1 GB tienen tablas propias en la model card que no estan completas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria GPU a 32K de contexto, solo texto: 9,3 GiB con el archivo de 9,8 GB y 11,6 GiB con el de 12,4 GB (calculado a partir de pesos, cache y buffers de llama.cpp en un Mac con un slot).
-- Memoria GPU con proyector de imagenes: 11,1 GiB (9,8 GB) y 13,4 GiB (12,4 GB).
-- Macs: 16 GB de memoria para el archivo de 9,8 GB; 24 GB para el de 12,4 GB. En Macs de 16 GB puede ser necesario subir el limite de memoria de la GPU con `sudo sysctl iogpu.wired_limit_mb=12800`.
-- GPUs: 12 GB para el archivo de 9,8 GB; 16 GB para el de 12,4 GB. En NVIDIA hay que sumar la memoria del driver y de la pantalla conectada; con `--no-mmproj-offload` el proyector queda en memoria normal si falta VRAM.
-- Memoria adicional: 0,7 GiB de embeddings de tokens en memoria normal (0,5 GiB con el archivo de 9,8 GB).
-- Despliegue: llama.cpp con un build del 18 de diciembre de 2026 o posterior (PR 35153); `llama-server` con `-ngl 99 -np 1 -c 32768`. Compatible con endpoints.
-- Muestreo recomendado: temperatura 1,0, top-p 0,95, top-k 64 y `--min-p 0` (llama.cpp aplica min-p 0,05 por defecto).
-- Latencia y throughput: no disponibles.
+- VRAM estimada a 32K de contexto, solo texto: unos 8,4 GiB con el archivo de 9,1 GB; 9,3 GiB con el de 9,8 GB; 11,6 GiB con el de 12,4 GB. Con proyecto de vision: 10,2 GiB, 11,1 GiB y 13,4 GiB respectivamente.
+- GPU de 10 GB: archivo de 9,1 GB con el proyector en memoria normal (`--no-mmproj-offload`); queda margen de unos 1,6 GiB para driver y pantalla.
+- GPU de 12 GB: archivo de 9,8 GB (11,1 GiB con imagenes).
+- GPU de 16 GB: archivo de 12,4 GB (unos 13,4 GiB con imagenes); si va justo, `--no-mmproj-offload`.
+- Mac de 16 GB: archivo de 9,1 GB; Mac de 24 GB: archivo de 12,4 GB. En Macs con reparto de memoria reducido puede ser necesario `sudo sysctl iogpu.wired_limit_mb=12800`.
+- Los embeddings de tokens ocupan otros 0,7 GiB de memoria normal (0,5 GiB con el archivo de 9,8 GB).
+- Despliegue: llama.cpp con `llama-server` o `llama-cli`, compilacion del 18 de diciembre de 2026 o posterior que incluya el PR 35153. No se documentan otros motores (vLLM, TGI, Ollama) en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card menciona un "drafter" para acelerar la generacion en Macs y GPUs mayores, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano del archivo | Contexto | KL media vs. Q8_0 (72 prompts) | Contexto largo (KL) | Licencia |
-|---|---:|---|---:|---:|---|
-| Este archivo (Me-Daniel, 12,4 GB) | 12,44 GB | 32.768 en ejemplos | 0,025 | 0,066 | apache-2.0 |
-| UD-Q2_K_XL (Unsloth) | 12,44 GB | no disponible | 0,029 | 0,081 | apache-2.0 (base) |
-| IQ3_S (AtomicChat) | 12,52 GB | no disponible | 0,051 | 0,134 | apache-2.0 (base) |
-| Q4_K (Meta INT4) | 15,69 GB | no disponible | 0,027 | 0,082 | apache-2.0 (base) |
-| UD-IQ3_XXS (Unsloth) | 13,12 GB | no disponible | 0,024 | 0,071 | apache-2.0 (base) |
+No se dispone de comparativa frente a otros modelos completos; la informacion disponible solo permite comparar cuantizaciones del mismo modelo base.
 
-Todas las alternativas son cuantizaciones del mismo modelo base Muse Glimmer 1.5 30B, por lo que la comparativa se centra en tamano y fidelidad frente a Q8_0. No se dispone de comparativas con modelos de otros autores o familias en la informacion proporcionada.
+| Alternativa | Parametros | Contexto | Rendimiento (KL frente a Q8_0) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este repositorio (DMix 12,4 GB) | 27,9B | 32K | 0,025 / 0,066 (contexto largo) | Apache 2.0 | GGUF en HF |
+| UD-Q2_K_XL (Unsloth, 12,44 GB) | 27,9B | no disponible | 0,029 / no disponible | Apache 2.0 | GGUF en HF |
+| UD-IQ2_M (Unsloth, 12,25 GB) | 27,9B | no disponible | 0,030 / 0,084 | Apache 2.0 | GGUF en HF |
+| Q4_K INT4 de Meta (15,69 GB) | 27,9B | no disponible | 0,027 / no disponible | Apache 2.0 | GGUF en HF |
+| UD-IQ3_XXS (Unsloth, 13,12 GB) | 27,9B | no disponible | 0,024 / no disponible | Apache 2.0 | GGUF en HF |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad frente a Q8_0: KL media de 0,025 en 72 prompts y 0,066 en contexto largo; en tareas de codigo la divergencia es mayor (0,036).
-- Requiere un build de llama.cpp del 18 de diciembre de 2026 o posterior con el PR 35153; versiones anteriores no cargaran el modelo.
-- El video requiere `ffmpeg` y `ffprobe` instalados y disponibles en el PATH.
-- En GPUs con pantalla conectada y 16 GB, la memoria del driver y del display puede obligar a usar `--no-mmproj-offload`, con mayor latencia en la lectura de imagenes.
-- En Macs de 16 GB el limite de memoria de la GPU puede requerir un ajuste manual con `sysctl` que se pierde al reiniciar.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; el modelo no incluye mecanismos de verificacion documentados en la informacion disponible.
-- Idiomas soportados: no disponible, por lo que no se puede garantizar calidad multilingue.
-- Licencia apache-2.0 en el repositorio de la cuantizacion; conviene verificar las condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B antes de uso comercial.
-- El autor recomienda `reasoning_effort` `high` o `xhigh` para codigo, agentes y problemas dificiles; usar `low` en esos casos puede degradar la calidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al tratarse de un modelo de Meta con licencia abierta conviene revisar la model card del modelo base.
+- Riesgo de alucinacion: no cuantificado; las cuantizaciones de 2 y 3 bits introducen degradacion medible (KL de hasta 0,066 en contexto largo y 0,157 en IQ3_XS de terceros), que puede traducirse en errores en codigo o datos extraidos de imagenes.
+- Idiomas: no se documenta la lista de idiomas soportados; no se garantiza un rendimiento equivalente en castellano.
+- Limitaciones de contexto: la configuracion de ejemplo usa 32K tokens; no se documenta soporte ni calidad por encima de esa cifra.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el proyector provienen de Meta y deben cumplirse sus condiciones; conviene verificar la licencia del repositorio `meta-models/Muse-Glimmer-1.5-30B`.
+- Requisito de version: hace falta una build de llama.cpp del 18 de diciembre de 2026 o posterior con el PR 35153; versiones anteriores no cargaran el modelo correctamente.
+- El video exige `ffmpeg` y `ffprobe` en el PATH; sin ellos la entrada de video no funciona.
+- El muestreo debe fijarse explicitamente (`--min-p 0`) para reproducir los ajustes de Meta, ya que llama.cpp aplica min-p 0,05 por defecto.
+- El archivo de 9,1 GB en GPU de 10 GB no deja sitio para el proyector en VRAM; si se fuerza, falla la carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Me-Daniel/Muse-Glimmer-1.5-30B-12.4GB-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Muse-Glimmer-1.5-30B-12.4GB-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - PR de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/pull/35153
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

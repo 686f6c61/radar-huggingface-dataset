@@ -2,89 +2,90 @@
 
 ## Resumen
 
-NVIDIA Nemotron Parse 2.0 para LiteRT es una conversión del modelo de análisis de documentos de NVIDIA, empaquetada como tres grafos `.tflite` en fp32 más un runner en C++ para ejecutarse en la CPU de un teléfono Android o de un Mac arm64. El modelo original convierte la imagen de una página de documento en texto estructurado con clases de layout, cajas delimitadoras (*bounding boxes*) y orden de lectura. La versión LiteRT permite ejecutar esa tarea completamente en el dispositivo (*on-device*), sin conexión a servidores.
+NVIDIA Nemotron Parse 2.0 es el parser de documentos de NVIDIA, un modelo de vision-lenguaje (`image-text-to-text`) que convierte la imagen de una pagina en texto estructurado con clases de layout, cajas delimitadoras y orden de lectura. Este repositorio, publicado por `litert-community`, no contiene el modelo original, sino su conversion a LiteRT para ejecutar la inferencia sobre CPU en un telefono Android o en un Mac arm64, junto con un runner en C++ y las instrucciones de compilacion.
 
-La arquitectura combina un codificador de visión ViT-H basado en NVIDIA C-RADIO con un adaptador que comprime su salida, y un decodificador mBART de 10 bloques. La conversión divide el modelo en tres grafos: `E2.tflite` (codificador de imagen y adaptador, 2,63 GB), `X.tflite` (cálculo de claves y valores, 84 MB) y `D.tflite` (decodificador de texto, 884 MB). En un Galaxy S26 con Snapdragon SM8850 y la ruta GPU para el codificador, una página tarda entre 58 y 81 segundos; solo con CPU, entre 3,3 y 4,5 minutos.
+La arquitectura subyacente combina un codificador visual ViT-H basado en NVIDIA C-RADIO, un adaptador que comprime su salida y un decodificador de texto mBART de 10 bloques. La conversion se reparte en tres grafos `.tflite` en FP32: E2 (codificador de imagen y adaptador, 2,63 GB), X (calculo de claves y valores por pagina, 84 MB) y D (decodificador, un token por llamada, 884 MB).
 
-El repositorio está pensado para desarrolladores que necesitan OCR estructurado en dispositivos móviles con privacidad total y sin dependencia de la nube. La salida coincide token a token con la del modelo original de NVIDIA en las ocho páginas de prueba. La licencia es OpenMDW 1.1. NVIDIA ha publicado un modelo más reciente, Nemotron-3.5-Parse, pero este repositorio convierte la versión 2.0.
+Es relevante porque demuestra que un parser de documentos de varios miles de millones de parametros puede ejecutarse sin GPU en hardware movil, con salida identica token a token a la del modelo original en las ocho paginas de prueba. El modelo se distribuye bajo licencia OpenMDW-1.1 y la conversion a partir de `nvidia/NVIDIA-Nemotron-Parse-2.0`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de visión ViT-H (basado en NVIDIA C-RADIO) con adaptador + decodificador mBART de 10 bloques |
-| Parametros totales | No disponible (el tamaño combinado de los grafos fp32 es de aproximadamente 3,6 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (límite de generación de 1.024 tokens nuevos por página en esta conversión; el modelo original permite 9.000) |
-| Tipos de cuantizacion | fp32 exclusivamente (en fp16 las diferencias al cuadrado dentro de LayerNorm desbordan por encima de 65.504 y la salida cambia) |
-| Idiomas soportados | No disponible |
-| Licencia | OpenMDW 1.1 |
-| Formato de pesos | `.tflite` (tres grafos: E2, X, D) |
+| Arquitectura | Codificador visual ViT-H (basado en NVIDIA C-RADIO) + adaptador + decodificador mBART de 10 bloques |
+| Parametros totales | no disponible (se desprende de los pesos: ~3,6 GB en FP32, cifra no publicada) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; el generador de este repositorio corta a 1.024 tokens nuevos por pagina (el modelo base admite 9.000 por defecto) |
+| Tipos de cuantizacion | FP32 unicamente (los grafos `.tflite` se publican en FP32; en FP16 las diferencias al cuadrado en LayerNorm se desbordan por encima de 65.504) |
+| Idiomas soportados | no disponible |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | LiteRT/TFLite (`.tflite`), tres grafos: E2, X y D; runner en C++ y librerias `libLiteRt.so` y `libLiteRtClGlAccelerator.so` |
 
 ## Arquitectura y entrenamiento
 
-El modelo original de NVIDIA es un analizador de documentos que procesa una imagen de página y genera texto con anotaciones de layout. La conversión LiteRT mantiene la arquitectura: un codificador ViT-H basado en C-RADIO que produce representaciones visuales, un adaptador que las comprime, y un decodificador mBART de 10 bloques que genera tokens autorregresivamente. El grafo `E2` ejecuta el codificador y el adaptador una vez por página; `X` calcula una sola vez las claves y valores que atienden los 10 bloques del decodificador; `D` se invoca una vez por token y devuelve las puntuaciones del siguiente token.
+El modelo es un sistema encoder-decoder para analisis de documentos. El codificador visual ViT-H, derivado de NVIDIA C-RADIO, procesa el tensor de la pagina y un adaptador comprime su salida (grafo E2). Sobre esa representacion, el grafo X calcula una sola vez por pagina las claves y valores a los que atienden los 10 bloques del decodificador mBART. El grafo D implementa el decodificador de forma autorregresiva y devuelve las puntuaciones del siguiente token; el runner `parse_cpu` selecciona el token de mayor puntuacion con penalizacion de repeticion de 1,1, igual que los ajustes de generacion del autor original, y se detiene en el token de fin.
 
-La generación aplica una penalización de repetición de 1,1, coherente con los ajustes del publicador, y se detiene en el token de fin. La conversión se realizó en fp32 porque en fp16 las diferencias al cuadrado dentro de LayerNorm superan el máximo representable (65.504) y alteran la salida. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Los NPU de los teléfonos no se probaron.
+No se proporcionan datos de entrenamiento (numero de tokens, composicion del dataset ni si hubo RLHF o DPO) en la informacion disponible. La particularidad tecnica de esta publicacion es la exportacion a LiteRT 2.3.0 para Android (arm64, API 28 o superior) y macOS arm64, con una ruta hibrida para Galaxy S26 (Snapdragon SM8850) que reparte el codificador E2 en nueve grafos (`E2p31.tflite` a `E2p39.tflite`) y lo ejecuta en GPU via OpenCL/GL, manteniendo el decodificador en CPU. El tensor de entrada es una pagina preprocesada de 40.894.464 bytes, no una imagen; la conversion de imagen a tensor y la decodificacion de IDs a texto se realizan con `scripts/preprocess.py` y `scripts/decode.py` en un Mac.
 
 ## Capacidades
 
-- Análisis de documentos: convierte una imagen de página en texto con clases de layout, cajas delimitadoras y orden de lectura.
-- OCR estructurado: extrae texto y su estructura espacial, no solo caracteres.
-- Ejecución on-device: funciona en la CPU de Android (arm64, API 28 o superior) y en Mac arm64, sin conexión a red.
-- Ruta GPU opcional: en Galaxy S26 (Snapdragon SM8850) el codificador de imagen puede ejecutarse en GPU mediante nueve grafos `E2p31` a `E2p39`.
-- Paridad de salida: coincide token a token con el modelo original de NVIDIA en las ocho páginas de prueba.
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües específicas.
+- Conversion de la imagen de una pagina de documento en texto con clases de layout, cajas delimitadoras y orden de lectura.
+- Reconocimiento optimizado para paginas densas de documentos (formularios, facturas, articulos), con estructura espacial preservada.
+- Ejecucion en inferencia pura sobre CPU (Android arm64, macOS arm64) y ruta adicional con el codificador en GPU en Galaxy S26.
+- Fidelidad numerica: salida identica token a token a la del modelo de NVIDIA en las ocho paginas de prueba en CPU de Mac arm64, CPU de Galaxy S26, CPU de Pixel 11 Pro y ruta GPU del S26.
+- Soporte en la muestra de aplicacion (Nemotron Parse sample app) para preprocesado y decodificacion en el propio telefono.
+- No dispone de tool calling, function calling, modo de razonamiento explicito ni soporte audio/vision adicional declarados en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos en móvil: el modelo convierte fotos de páginas en texto estructurado con layout y orden de lectura directamente en el teléfono, sin enviar datos a la nube, lo que es adecuado para documentos confidenciales.
-- Escaneo de facturas y recibos: extrae texto con cajas delimitadoras que permiten localizar importes, fechas y emisores por su posición en la página.
-- Procesamiento de formularios: las clases de layout y las bounding boxes facilitan identificar campos y valores en formularios impresos o escaneados.
-- Archivo documental offline: en un Mac arm64 se pueden procesar lotes de páginas con los scripts `preprocess.py` y `decode.py`, útil para digitalizar archivos sin conexión.
-- Aplicaciones Android con privacidad reforzada: el runner `parse_cpu` y la librería LiteRT 2.3.0 permiten integrar el análisis en apps nativas sin dependencias externas.
-- Extracción de tablas y documentos densos: el orden de lectura y las cajas delimitadoras ayudan a reconstruir la estructura de tablas, aunque el límite de 1.024 tokens nuevos puede truncar páginas muy densas.
-- Prototipado en Galaxy S26: la ruta GPU reduce el tiempo por página a 58-81 segundos frente a 3,3-4,5 minutos en CPU, adecuada para pruebas de rendimiento en dispositivo.
+- Digitalizacion de documentos en movil sin conexion: el runner `parse_cpu` procesa una pagina localmente en Android con un unico comando (`parse_cpu GRAPH_DIR PAGE.f32 CACHE_DIR IDS.json`), lo que permite digitalizar formularios o facturas en campo sin enviar imagenes a un servidor.
+- Extraccion de layout para pipelines RAG: el modelo produce bounding boxes y orden de lectura, de modo que un posterior troceado de texto puede respetar la estructura del documento en lugar de fragmentarlo por caracteres.
+- Automatizacion de archivo documental en escritorio Mac: `scripts/preprocess.py` y `scripts/decode.py` convierten lotes de imagenes en texto e IDs, apto para back office en equipos Apple Silicon sin GPU dedicada.
+- Validacion de calidad en dispositivos de bajo recurso: los investigadores pueden verificar equivalencia token a token con el modelo de NVIDIA en si mismo dispositivo antes de desplegar en produccion.
+- Prototipado de aplicaciones Android de accesibilidad: lectura de paginas para usuarios con discapacidad visual, ejecutando el grafo D en el telefono y gestionando toda la inferencia en local.
+- Benchmarks comparativos de LiteRT frente a PyTorch/ONNX: la publicacion expone los tamanos de los grafos (2,63 GB E2, 84 MB X, 884 MB D) y los tiempos en un dispositivo concreto, lo que sirve como referencia reproducible para medir el coste de portar un VL a LiteRT.
+- Procesado de documentos en entornos aislados: la ausencia de dependencia de nube y el uso de un runner compilado con LiteRT 2.3.0 enlazado estaticamente facilitan despliegues en entornos sin navegador ni conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos de rendimiento son los tiempos de inferencia medidos en Galaxy S26: 58-81 segundos por página con la ruta GPU y 3,3-4,5 minutos solo con CPU. La salida coincidió token a token con la del modelo original de NVIDIA en las ocho páginas de prueba.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento publicados son latencias de inferencia en Galaxy S26: 58 a 81 segundos por pagina con la ruta GPU y 3,3 a 4,5 minutos en CPU (cifras iniciales, en ajuste).
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repositorio ocupa aproximadamente 7,2 GB; los grafos fp32 suman unos 3,6 GB (E2: 2,63 GB, X: 84 MB, D: 884 MB).
-- Dispositivos objetivo: teléfonos Android arm64 (API 28 o superior) y Mac arm64.
-- GPU recomendadas: no se documentan GPU de escritorio; la ruta GPU solo se probó en Galaxy S26 (Snapdragon SM8850).
-- Consumer GPU: no aplica; el despliegue es en CPU de móvil o Mac, con ruta GPU opcional en el Snapdragon SM8850.
-- Opciones de despliegue: runner `parse_cpu` en Android con LiteRT 2.3.0, runner `parse_gpu` con `page_guard` para la ruta GPU, y scripts `preprocess.py`/`decode.py` en Mac. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 58-81 s por página en Galaxy S26 con GPU; 3,3-4,5 minutos solo con CPU. El rendimiento en Mac arm64 no se cuantifica en la información disponible.
+- VRAM: no aplica a la ruta CPU; la ruta GPU del S26 comparte memoria del sistema y la asignacion de memoria depende de cada uno de los nueve grafos de E2 via `admissions.tsv`.
+- Espacio en disco: la descarga ronda 7,2 GB; la ruta GPU del Galaxy S26 anade 3,52 GB adicionales distribuidos en 12 archivos.
+- CPU soportada: Android arm64 con API 28 o superior (probado en Galaxy S26 Snapdragon SM8850 y Pixel 11 Pro) y macOS arm64.
+- GPU recomendadas: no disponible; solo se hace referencia explicita a la aceleracion OpenCL/GL en el Galaxy S26, y las NPU de los telefonos no se han probado.
+- Opciones de despliegue: runner `host/android/parse_cpu` (CPU, Android), `host/android/parse_gpu` y `host/android/page_guard` (ruta hibrida Galaxy S26), `libLiteRt.so` y `libLiteRtClGlAccelerator.so` de LiteRT 2.3.0, y compilacion en Mac arm64 con `host/build.sh` y `host/build_s26_hybrid.sh`.
+- Latencia y throughput estimados: 58-81 s/pagina con GPU y 3,3-4,5 min/pagina en CPU en Galaxy S26; no se publican cifras para Mac arm64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Dispositivo objetivo |
 |---|---|---|---|---|---|
-| litert-community/NVIDIA-Nemotron-Parse-2.0 | No disponible (grafos fp32 de ~3,6 GB) | No disponible (1.024 tokens nuevos por página) | Paridad token a token con el original en 8 páginas de prueba | OpenMDW 1.1 | Hugging Face, LiteRT |
-| nvidia/NVIDIA-Nemotron-Parse-2.0 | No disponible | Hasta 9.000 tokens nuevos por página | Modelo de referencia | OpenMDW 1.1 | Hugging Face |
-| nvidia/Nemotron-3.5-Parse | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| NVIDIA Nemotron Parse 2.0 (LiteRT, este repo) | ViT-H + mBART, conversion TFLite FP32 | no disponible publicado | corte a 1.024 tokens nuevos (base: 9.000) | OpenMDW-1.1 | Android y Mac arm64, CPU (y GPU S26) |
+| nvidia/NVIDIA-Nemotron-Parse-2.0 | Mismo modelo base | no disponible publicado | 9.000 por defecto | no disponible | Servidor con GPU |
+| nvidia/Nemotron-3.5-Parse | Version posterior citada por el autor | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a las variantes del mismo modelo; no se dispone de datos de otros analizadores de documentos comparables en la información proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Límite de generación: esta conversión corta a 1.024 tokens nuevos por página, frente a los 9.000 del original, por lo que una página densa puede quedar truncada.
-- Precisión numérica: solo funciona en fp32; en fp16 LayerNorm desborda y la salida cambia.
-- Entrada preparada: el runner Android recibe un tensor de página de 40.894.464 bytes, no una imagen; el preprocesado y la decodificación solo están disponibles como scripts para Mac, no como pasos en Android (salvo en la app de ejemplo).
-- Cobertura de hardware: los NPU de los teléfonos no se probaron; la ruta GPU solo se validó en Galaxy S26 (SM8850).
-- Idiomas: no se especifican los idiomas soportados.
-- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación.
-- Licencia: OpenMDW 1.1; deben revisarse las condiciones para uso comercial antes de producción.
-- Velocidad: el rendimiento aún se está ajustando según el autor; los tiempos indicados son los primeros medidos.
-- Versión: el repositorio convierte la versión 2.0; NVIDIA ya publica Nemotron-3.5-Parse.
+- El corte a 1.024 tokens generados en este runner puede truncar paginas densas; el modelo original admite 9.000.
+- Los grafos son FP32; en FP16 el calculo cuadrado en LayerNorm desborda el maximo representable (65.504) y altera la salida. No existe cuantizacion cuantizada (INT8/INT4) publicada.
+- El runner Android recibe un tensor preparado de 40.894.464 bytes, no una imagen, y escribe IDs de token, no texto; el preprocesado y la decodificacion solo se aportan como scripts de Python para Mac. La aplicacion de muestra cubre ambos pasos en telefono.
+- Las NPUs de los dispositivos no se han probado y el rendimiento de la ruta GPU es lento y aun objeto de optimizacion.
+- La licencia OpenMDW-1.1 impone condiciones que deben revisarse antes de uso comercial; no se ofrece resumen de restricciones en la informacion disponible.
+- Los idiomas soportados no se declaran; no es posible asumir cobertura multilingue mas alla de la del modelo base.
+- No hay datos de sesgos ni de tasa de alucinacion; la salida del modelo es texto con layout y no debe tratarse como verificacion documental sin postprocesado.
+- La conversion se basa en 2.0 y existe ya una version posterior (Nemotron-3.5-Parse) que este repositorio no cubre.
+- Riesgo operativo bajo en cuanto a reproducibilidad: se incluyen `SHA256SUMS` (44 archivos) y `S26-HYBRID-SHA256SUMS`, pero las dependencias de compilacion Android y las versiones de CPython 3.12 deben respetarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/NVIDIA-Nemotron-Parse-2.0
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Parse-2.0/tree/4e021c03edc92e715d5d788921a927d0cbb4b4d1
-- Modelo más reciente de NVIDIA: https://huggingface.co/nvidia/Nemotron-3.5-Parse
-- Guía de comandos del repositorio: https://huggingface.co/litert-community/NVIDIA-Nemotron-Parse-2.0/blob/main/HOST.md
-- App de ejemplo Nemotron Parse: https://github.com/john-rocky/hfmodels-android/tree/main/samples/nemotron-parse
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/NVIDIA-Nemotron-Parse-2.0
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Parse-2.0
+- Revision fijada del modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Parse-2.0/tree/4e021c03edc92e715d5d788921a927d0cbb4b4d1
+- Instrucciones de ejecucion (HOST.md): https://huggingface.co/litert-community/NVIDIA-Nemotron-Parse-2.0/blob/main/HOST.md
+- Aplicacion de muestra Android: https://github.com/john-rocky/hfmodels-android/tree/main/samples/nemotron-parse
+- Modelo posterior citado por el autor: https://huggingface.co/nvidia/Nemotron-3.5-Parse

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-8bit",
   "created_at": "2026-12-21T01:10:20.000Z",
-  "updated_at": "2026-12-23T12:24:33.000Z",
+  "updated_at": "2026-12-24T16:56:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,79 +2,87 @@
 
 ## Resumen
 
-RUNE-ALPHA-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario Zuz2 en Hugging Face bajo licencia Apache 2.0. El nombre del repositorio sugiere que se trata de una cuantizacion de un modelo base denominado RUNE-ALPHA, pero la model card asociada no incluye ninguna descripcion tecnica del modelo original: no se especifica arquitectura, numero de parametros, contexto, datos de entrenamiento ni capacidades.
+RUNE ALPHA (GGUF) es una distribución en formato GGUF de RUNE ALPHA, una versión personalizada de Qwen3.5-4B de Alibaba Cloud, cuantizada con Unsloth y publicada por el usuario Zuz2. El repositorio contiene un único archivo `rune-alpha.gguf` en cuantización Q4_K_M de 2,9 GB, pensado para ejecutarse con llama.cpp o con el proyecto RUNE.
 
-La informacion disponible se limita a los metadatos del repositorio: licencia Apache 2.0, etiqueta de region "us", fecha de creacion y actualizacion (22 de diciembre de 2026), cero descargas y cero likes en el momento de la consulta. No consta pipeline declarado ni idiomas soportados.
+La personalización de RUNE no constituye un ajuste fino ni un LoRA: según la model card, se limita a metadatos descriptivos de cabecera sobre los tensores originales de Qwen3.5-4B. Es relevante porque ofrece un punto de partida ligero (4.205.751.296 parámetros) para despliegue conversacional en español e inglés sobre hardware de consumo, con licencia Apache 2.0.
 
-En su estado actual, este repositorio no permite evaluar el modelo de forma rigurosa: no hay especificaciones publicadas, no hay benchmarks y no se identifica el modelo base del que derivan los pesos GGUF. Cualquier uso en produccion requeriria contactar con el autor o localizar la model card del modelo original.
+El modelo se publica con la etiqueta `endpoints_compatible` y `imatrix` en el Hub, lo que indica compatibilidad con endpoints de inferencia y cuantización guiada por matriz de importancia. La información disponible no incluye pipeline declarado ni detalles adicionales sobre entrenamiento o evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | `qwen35` (según metadatos GGUF de la model card) |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_K_M (única incluida en el repo) |
+| Idiomas soportados | es, en (según tags y model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (`rune-alpha.gguf`, 2.912.109.856 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El unico dato tecnico inferible es el formato de los pesos: GGUF, el formato de facto para inferencia con llama.cpp y derivados (Ollama, LM Studio, kobold.cpp). El sufijo "GGUF" en el nombre del repositorio indica que se trata de una conversion o cuantizacion de un modelo preexistente, pero no se identifica cual es el modelo fuente ni el proceso de cuantizacion aplicado.
+La arquitectura declarada en los metadatos GGUF es `qwen35`, correspondiente a Qwen3.5-4B de Alibaba Cloud. El repositorio conserva los tensores del modelo original sin modificación: la personalización de RUNE consiste únicamente en metadatos descriptivos de cabecera, no en un ajuste LoRA ni en un reentrenamiento. La cuantización Q4_K_M fue realizada por Unsloth y aplica una matriz de importancia (`imatrix`) para reducir el error de cuantización en capas sensibles.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, tecnicas de alineacion (RLHF, DPO, etc.) ni innovaciones tecnicas. La model card se limita a la declaracion de licencia.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas de Qwen3.5-4B en la documentación proporcionada. Tampoco se documenta el proceso de cuantización más allá del archivo y su hash SHA-256 (`25dc6b1ab9efcbd2ab27a4ae990f08186e35a26cf76c7eb4fe4622845d6b1e96`), que permite verificar la integridad de la descarga.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del modelo en la informacion disponible.
-- No consta soporte declarado de tool calling ni function calling.
-- No consta soporte declarado de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking, vision, audio).
+- Generación de texto conversacional en español e inglés, según los idiomas declarados.
+- Uso en pipelines de llama.cpp mediante el archivo GGUF.
+- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidad de razonamiento, código y matemáticas: no disponible; no se han publicado evaluaciones que las confirmen.
 
 ## Casos de uso
 
-- Evaluacion local con llama.cpp: el formato GGUF permite cargar los pesos en herramientas como llama.cpp, Ollama o LM Studio para pruebas de inferencia en local, siempre que se conozca la arquitectura subyacente para seleccionar los parametros correctos de carga.
-- Prototipado experimental: util como banco de pruebas para desarrolladores que quieran experimentar con cuantizaciones GGUF en entornos sin GPU dedicada, dado que el formato esta optimizado para ejecucion en CPU y GPU de consumo.
-- Integracion en pipelines de inferencia ligera: si el modelo base resulta adecuado, los pesos GGUF pueden servirse mediante llama.cpp server o vLLM (con soporte GGUF experimental) en despliegues de baja latencia.
-- Distribucion offline: el formato GGUF facilita el empaquetado de modelos para entornos sin conectividad, por ejemplo en aplicaciones de escritorio o dispositivos edge.
-- Comparacion de cuantizaciones: el repositorio puede servir como referencia para estudiar el impacto de distintas cuantizaciones GGUF sobre la calidad de salida, si el autor publica varias versiones.
-- Base para fine-tuning posterior: los pesos podrian emplearse como punto de partida para adaptaciones (LoRA, QLoRA) si se identifica el modelo original y su arquitectura.
+- Asistente conversacional local en español: el modelo está etiquetado como `conversational` y soporta español, por lo que puede desplegarse con llama.cpp en estaciones de trabajo para diálogos de dominio general sin dependencia de la nube.
+- Prototipado rápido en entornos de desarrollo: con un único archivo GGUF de 2,9 GB, permite validar pipelines de generación de texto en local con un coste de infraestructura mínimo.
+- Evaluación de endpoints de inferencia: la etiqueta `endpoints_compatible` facilita su uso en plataformas que consumen modelos GGUF servidos mediante servidores compatibles con la API de OpenAI.
+- Integración en proyectos RUNE: la model card remite al proyecto RUNE (github.com/ZyPlexor/RUNE) para requisitos y perfiles de soporte, lo que lo convierte en el componente principal de ese ecosistema.
+- Experimentación en cuantización con imatrix: al incluir el tag `imatrix`, sirve como referencia para comparar calidad frente a cuantizaciones sin matriz de importancia.
+- Despliegue en hardware de consumo: con 4,2B parámetros en Q4_K_M, es adecuado para pruebas en GPU de gama media o inferencia CPU con llama.cpp.
+- Base para personalizaciones posteriores: al conservar los tensores originales de Qwen3.5-4B, puede reutilizarse como punto de partida para ajustes LoRA propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el nivel de cuantizacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y kobold.cpp son compatibles con el formato GGUF; vLLM y TGI requieren verificacion segun la arquitectura subyacente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: alrededor de 3 GB para el archivo Q4_K_M de 2,9 GB, más la memoria de contexto y de cálculo (no disponible cifra exacta).
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU con más de 4 GB de VRAM podría ejecutarlo.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM (cifra orientativa, no confirmada por el autor).
+- Opciones de despliegue: llama.cpp y el proyecto RUNE; la etiqueta `endpoints_compatible` sugiere servidores compatibles con la API de OpenAI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: no se identifica el modelo base ni su categoria, por lo que no es posible establecer una comparativa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|
+| Zuz2/RUNE-ALPHA-GGUF | 4.205.751.296 | no disponible | Apache 2.0 | GGUF Q4_K_M | no disponible |
+| Qwen/Qwen3.5-4B (base) | 4B (no confirmado) | no disponible | no disponible | pesos originales | no disponible |
+| unsloth/Qwen3.5-4B-GGUF | 4B (no confirmado) | no disponible | no disponible | GGUF (múltiples cuantizaciones) | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RUNE-ALPHA-GGUF | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita a los modelos referenciados en la model card; no se dispone de datos de rendimiento ni de contexto para ninguno de ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay arquitectura, parametros, contexto ni datos de entrenamiento publicados.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni model card del modelo original.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero la licencia del modelo base (si difiere) podria imponer condiciones adicionales que no se reflejan en este repositorio.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que impide validar la calidad de los pesos mediante uso comunitario.
-- Fecha de creacion futura (22 de diciembre de 2026): los metadatos deben tratarse con cautela hasta verificar su consistencia.
-- Para produccion, es imprescindible localizar la model card del modelo original y verificar la integridad de los pesos GGUF antes de desplegarlos.
+- La personalización de RUNE se reduce a metadatos de cabecera; no hay evidencia de mejora funcional respecto a Qwen3.5-4B.
+- No se han publicado benchmarks ni evaluaciones, por lo que el rendimiento real es desconocido.
+- La longitud de contexto no está documentada; no debe asumirse una ventana concreta.
+- Riesgo de alucinación inherente a modelos de 4B sin evaluación publicada.
+- Sesgos conocidos: no disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la model card advierte que no se otorgan derechos de marca sobre nombres de terceros.
+- El repositorio solo incluye una cuantización (Q4_K_M); no hay alternativas de mayor o menor precisión.
+- La fecha de creación (2026-12-22) y el bajo número de descargas (833) y likes (1) indican un modelo reciente y con poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Zuz2/RUNE-ALPHA-GGUF
+- Hugging Face: https://huggingface.co/Zuz2/RUNE-ALPHA-GGUF
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Cuantización de Unsloth: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Proyecto RUNE: https://github.com/ZyPlexor/RUNE

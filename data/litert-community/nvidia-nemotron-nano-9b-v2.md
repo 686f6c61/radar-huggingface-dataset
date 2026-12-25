@@ -2,117 +2,120 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Nano-9B-v2 en formato LiteRT-LM es la conversión del modelo Nemotron-Nano-9B-v2 de NVIDIA a `.litertlm`, el formato de pesos optimizado para el runtime LiteRT-LM de Google orientado a inferencia en dispositivo (on-device) y entornos edge. La conversión la mantiene la comunidad `litert-community`, no NVIDIA, y se distribuye en dos variantes: una cuantizada a int8 (9,07 GB) y otra a int4 blockwise (5,59 GB).
+NVIDIA-Nemotron-Nano-9B-v2 (LiteRT-LM) es la conversion al formato `.litertlm` del modelo NVIDIA-Nemotron-Nano-9B-v2, realizada por la comunidad litert-community para el runtime LiteRT-LM de Google (orientado a inferencia en dispositivo, edge y escritorio). El modelo base es un LLM hibrido Mamba2-Transformer de 8.888.227.328 parametros entrenado desde cero por NVIDIA, disenado como modelo unificado para tareas de razonamiento y no razonamiento.
 
-El modelo original es un LLM de 8.888.227.328 parámetros entrenado desde cero por NVIDIA como modelo unificado para tareas de razonamiento y no razonamiento. Su arquitectura es un híbrido Mamba2-Transformer con 56 capas, de las cuales 27 son mixers Mamba2, 25 bloques MLP y solo 4 capas de atención. Esta proporción reducida de atención es lo que hace viable el despliegue en dispositivo: únicamente las cuatro capas de atención mantienen una caché KV creciente, mientras que las capas Mamba2 operan con estado de convolución y SSM de tamaño constante.
+El repositorio distribuye tres ficheros: una version int8 (9,07 GB), una int4 con cuantizacion blockwise-32 (5,59 GB) y, desde el 25 de diciembre de 2026, un fichero GPU composite que reutiliza los pesos int4 con un grafo optimizado para GPU (5,54 GB). El modelo base tiene una ventana de contexto declarada de 128K tokens, aunque los ficheros LiteRT-LM aqui publicados estan limitados a 4096 tokens.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un modelo de razonamiento con modo thinking conmutable por prompt que NVIDIA declara listo para uso comercial. Por otro, muestra el estado del arte en conversión de arquitecturas híbridas a runtimes móviles: los archivos incluidos limitan el contexto a 4096 tokens (frente a los 128K del modelo original) y han sido validados con métricas concretas de velocidad y corrección en hardware Apple y Android.
+Su relevancia ahora reside en que permite ejecutar un modelo de 9B con modo de razonamiento conmutable (activable o desactivable mediante instrucciones en el prompt) en un Mac con GPU Apple Silicon a velocidades de decodificacion de decenas de tokens por segundo, sin depender de servidores externos, con licencia NVIDIA Open Model y soporte de seis idiomas (ingles, aleman, espanol, frances, italiano y japones).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba2-Transformer (Nemotron-H): 56 capas (27 Mamba2, 25 MLP, 4 atención), hidden size 4480, 40 cabezas de atención con 8 KV heads de 128, Mamba2 con 128 cabezas de 80, estado 128 y 8 grupos |
-| Parametros totales | 8.888.227.328 (9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K en el modelo original; 4096 tokens en estos archivos LiteRT-LM |
-| Tipos de cuantizacion | int8 dinámica por capa lineal con embedding int8; int4 blockwise-32 (min-max) en capas lineales con lm_head y embedding en int8; conv Mamba y selective scan en float |
-| Idiomas soportados | Inglés, alemán, español, francés, italiano, japonés |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | `.litertlm` (LiteRT-LM); dos archivos: int8 (9.072.312.320 bytes) e int4 (5.592.629.248 bytes) |
-| Vocabulario | 131.072 tokens con embeddings no atados (untied) |
-| Runtime | LiteRT-LM (probado en versión 0.18.0) |
+| Arquitectura | Hibrida Mamba2-Transformer (Nemotron-H): 56 capas, 27 mixers Mamba2, 25 bloques MLP, 4 capas de atencion (profundidades 14, 21, 30 y 39) |
+| Parametros totales | 8.888.227.328 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens en el modelo base; 4.096 tokens en los ficheros LiteRT-LM publicados |
+| Tipos de cuantizacion | int8 dinamico en todas las capas lineales (9,07 GB); int4 blockwise-32 min-max con lm_head y embeddings en int8 (5,59 GB); fichero GPU int4 composite (5,54 GB) |
+| Idiomas soportados | en, de, es, fr, it, ja |
+| Licencia | nvidia-open-model-license |
+| Formato de pesos | LiteRT-LM (`.litertlm`); modelo base en safetensors |
+
+Dimensiones internas declaradas: hidden size 4480, 40 cabezas de atencion con 8 KV heads de 128, Mamba2 con 128 cabezas de 80, tamano de estado 128 y 8 grupos, vocabulario de 131.072 tokens con embeddings no atados (untied).
 
 ## Arquitectura y entrenamiento
 
-El modelo original se preentrenó sobre 20 billones (trillion) de tokens según el paper arXiv 2508.14444. El proceso descrito por NVIDIA consiste en preentrenar un modelo de 12B parámetros, alinearlo y después comprimirlo y destilarlo hasta los 9B finales mediante la estrategia Minitron. La arquitectura Nemotron-H combina capas Mamba2 con capas de atención completas: las cuatro capas de atención se sitúan en las profundidades 14, 21, 30 y 39, y el resto de la red se reparte entre mixers Mamba2 y bloques MLP. Esta distribución mantiene el coste de memoria de la caché KV acotado a las cuatro capas de atención, lo que explica por qué la conversión a LiteRT-LM es viable en hardware móvil.
+La arquitectura es un hibrido Mamba2-Transformer con 56 capas: 27 bloques Mamba2, 25 bloques MLP y unicamente 4 capas de atencion distribuidas a profundidades 14, 21, 30 y 39. Solo esas 4 capas de atencion mantienen una cache KV creciente (presupuestada a 4096 tokens en estos ficheros); las 27 capas Mamba2 mantienen un estado convolucional y SSM de tamano constante, lo que reduce drasticamente el coste de memoria por token en contextos largos. El vocabulario es de 131.072 tokens con embeddings no atados.
 
-La conversión a LiteRT-LM se realizó con litert-torch (commit 115a136 con el parche específico para Nemotron-H) sobre la ruta de conversión `nemotron_h_work/` del proyecto hf-to-litertlm. Un detalle técnico relevante: los archivos declaran activaciones fp32 en GPU porque, con las activaciones fp16 por defecto del runtime, el archivo int8 respondió 0 de 8 preguntas de verificación (todas las respuestas fueron `<unk>` repetido hasta el límite). La variante int4 aplica cuantización blockwise de tamaño 32 con escalas de bloque con suelo en 2^-14, mientras que el lm_head y el embedding se mantienen en int8 en ambos archivos.
+Segun el paper asociado (arXiv 2508.14444), NVIDIA preentrena un modelo de 12B sobre 20 billones de tokens, lo alinea y despues lo comprime y destila hasta este modelo de 9B mediante la estrategia Minitron. El modelo base es de razonamiento: por defecto abre un bloque think antes de responder, y el razonamiento puede desactivarse con la marca `/no_think` en el mensaje de sistema o de usuario (activandose de nuevo con `/think`). Los ficheros de la conversion declaran el canal de pensamiento, de modo que el runtime devuelve la traza de razonamiento por separado del texto de respuesta. Receta de cuantizacion: int8 dinamico en capas lineales con embeddings int8 en el fichero int8 (conv Mamba y scan selectivo en flotante); int4 blockwise-32 min-max con escalas de bloque con suelo a 2^-14, lm_head y embeddings en int8 en el fichero int4; activaciones GPU declaradas en fp32 en ambos.
 
 ## Capacidades
 
-- Generación de texto con razonamiento explícito: por defecto el modelo abre un bloque ``), por lo que el runtime devuelve el razonamiento separado de la respuesta final.
-- Conmutación del razonamiento por prompt: `/no_think` en el mensaje de sistema o en un mensaje de usuario desactiva el thinking para la conversación o el turno; `/think` lo reactiva. Con thinking desactivado, la plantilla cierra el prompt con ``.
-- Razonamiento matemático y de sentido común: los resultados reportados por NVIDIA con thinking activo incluyen AIME25 72.1, MATH500 97.8 y GPQA 64.0.
-- Seguimiento de instrucciones: IFEval 90.3 con thinking activo.
-- Multilingüismo limitado a seis idiomas: inglés, alemán, español, francés, italiano y japonés.
-- Generación de código: no hay benchmark específico de código en la información disponible; el modelo es de propósito general y no se documenta una capacidad de código destacada.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: el modo thinking permite trazas de razonamiento, pero no se documentan capacidades de agente ni uso de herramientas.
-- Visión y audio: no soportados; el pipeline es exclusivamente text-generation.
+- Generacion de texto en modo razonamiento y en modo directo (razonamiento conmutable con `/no_think` y `/think`).
+- Razonamiento sobre problemas matematicos y de conocimiento cientifico (el modelo base declara AIME25 72.1 y MATH500 97.8 con razonamiento activado).
+- Capacidad de instruccion (IFEval 90.3 segun NVIDIA) y de seguir formatos de salida.
+- Generacion y diagnostico de codigo.
+- Razonamiento de multiples pasos al estilo agentes mediante la traza de pensamiento separada del canal de respuesta.
+- Multilingue en seis idiomas: ingles, aleman, espanol, frances, italiano y japones.
+- Ejecucion en dispositivo (on-device/edge) mediante LiteRT-LM en CPU y GPU Apple Silicon.
+- Separacion estructurada del canal de pensamiento por parte del runtime, con la traza accesible de forma independiente.
+- Soporte de function calling: no disponible (no se documenta en la informacion proporcionada).
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivo: con 4096 tokens de contexto y un archivo int4 de 5,59 GB, el modelo puede ejecutar conversaciones multi-turno en un portátil con GPU Apple Silicon sin conexión a red. La caché KV solo crece en las cuatro capas de atención, lo que mantiene el consumo de memoria predecible durante la conversación.
-- Razonamiento matemático local con thinking conmutable: en escenarios donde el usuario necesita una respuesta rápida se activa `/no_think`; cuando el problema requiere traza, se deja el thinking activo. Los 93/92 puntos en GSM8K (int8/int4, thinking off) en el Mac M4 Max respaldan este uso.
-- Procesamiento por lotes en estaciones de trabajo: con 45,5 tok/s de decodificación en GPU para el archivo int4 en un Mac Studio M4 Max, es adecuado para tareas de generación de texto en local donde la privacidad del dato impide usar APIs externas.
-- Clasificación y extracción de información multilingüe: el soporte de seis idiomas permite procesar documentos en inglés, alemán, español, francés, italiano y japonés con un único modelo desplegado en el mismo equipo.
-- Prototipado de aplicaciones móviles Android: el runtime LiteRT-LM está orientado a Android; el archivo int4 se probó en un Galaxy S26 (aunque no se ejecutó en esa prueba concreta según la tabla de rendimiento) y el int8 se descartó en Pixel 8a por la regla de memoria del autor de la conversión.
-- Evaluación de arquitecturas híbridas en investigación: la proporción 27:4 de capas Mamba2 frente a atención convierte este modelo en un banco de pruebas para estudiar el comportamiento de modelos híbridos en contextos cortos (4096 tokens) frente a transformers puros.
+- Asistentes locales en escritorio Mac: ejecutando el fichero GPU int4 con LiteRT-LM 0.20.0 o superior, el modelo decodifica a velocidad interactiva en un M4 Max (hasta 1,19 veces mas rapido que el fichero int4 estandar con 0.21.0) y mantiene los datos en la maquina, sin enviar prompts a la nube.
+- Razonamiento matematico local con modo de pensamiento activado: para tareas de simbolos, algebra o problemas de competicion donde se requiere traza de razonamiento, el canal `thought` separado permite registrar y auditar la cadena de razonamiento sin contaminar la respuesta final.
+- Analisis de documentos largos hasta 4096 tokens en entornos sin GPU dedicada: gracias a las capas Mamba2 con estado constante, la memoria no crece con la longitud del contexto del mismo modo que en un transformer puro, lo que hace viable procesar prompts largos en CPU.
+- Traduccion y asistencia multilingue en seis idiomas: util para herramientas internas que atienden a usuarios en ingles, aleman, espanol, frances, italiano y japones con un unico modelo quantizado.
+- Prototipado de agentes con trazas de razonamiento separadas: el runtime expone la traza `thought` de forma aislada, lo que facilita registrar y depurar cada paso de un agente de multiples pasos.
+- Evaluacion comparativa de cuantizacion: el repositorio publica resultados de GSM8K (93 en int8, 92 en int4 frente a 83 en bf16 y 84 en fp32 de la referencia en transformers) con los mismos prompts, lo que lo hace util como referencia para estudiar el impacto de la cuantizacion en modelos hibridos.
+- Inferencia en entornos aislados o sin conectividad: el formato `.litertlm` con tamaño de 5,54 a 9,07 GB se distribuye como fichero unico y no requiere servicios externos en tiempo de ejecucion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por NVIDIA para el modelo original (thinking activo):
+Resultados de precisión publicados en el repositorio de la conversión (GSM8K, razonamiento desactivado, mismos prompts, GPU Mac):
 
-| Benchmark | Resultado |
-|---|---|
-| AIME25 | 72,1 |
-| MATH500 | 97,8 |
-| GPQA | 64,0 |
-| IFEval | 90,3 |
-
-Resultados de la conversión LiteRT-LM en Mac M4 Max (thinking off, GPU):
-
-| Metrica | int8 | int4 |
+| Fichero | Formato | GSM8K |
 |---|---|---|
-| GSM8K (Mac GPU) | 93 | 92 |
-| GSM8K referencia transformers bf16 | 83 | — |
-| GSM8K referencia transformers fp32 | 84 | — |
-| Decodificacion (tok/s, GPU) | 41,0 | 45,5 |
-| Prefill (tok/s, CPU) | 127,9 | 56,9 |
-| Prefill 1024 tok + 256 decodificados, contexto 2048 (s) | 8,37 (GPU) / 28,68 (CPU) | 7,77 (GPU) / 36,32 (CPU) |
-| Verificacion de 8 preguntas | 8/8 CPU y GPU | 8/8 CPU y GPU |
+| `NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm` | int8 | 93 |
+| `NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm` | int4 | 92 |
+| Referencia en transformers bf16 | bf16 | 83 |
+| Referencia en transformers fp32 | fp32 | 84 |
 
-La brecha de GSM8K entre la conversión y la referencia de transformers (93/92 frente a 83/84) se concentra íntegramente en las 16 preguntas cuya longitud supera un chunk de Mamba2, según el análisis del autor de la conversión.
+La diferencia se concentra en los 16 prompts con longitud superior a un chunk de Mamba2. Resultados declarados por NVIDIA para el modelo base (razonamiento activado): AIME25 72.1, MATH500 97.8, GPQA 64.0, IFEval 90.3.
+
+Rendimiento medido en Mac Studio M4 Max:
+
+| Metrica | Valor |
+|---|---|
+| Decodificacion fichero int4, GPU | 45,5 tok/s (15 de octubre de 2026) |
+| Decodificacion fichero GPU composite con LiteRT-LM 0.21.0 | 1,19 veces la del fichero int4 |
+| Decodificacion fichero int4 vs int8, CPU | 13,99 vs 12,39 tok/s |
+| Lectura de prompt fichero int8 vs int4 | 2,2 veces mas rapida en int8 |
+| Memoria sin cache de pesos: int4 vs int8 | 33,3 GB vs 56,9 GB |
+| Tiempo prefill 1024 + decodificacion 256 (ctx 2048), GPU: int4 vs int8 | 7,77 s vs 8,37 s |
+| Tiempo prefill 1024 + decodificacion 256 (ctx 2048), CPU int8 | 28,68 s |
+
+En telefonos (Galaxy S26 y Pixel 8a) ninguna ejecucion completa termino: el int4 GPU se detuvo en el Pixel 8a al quedarse sin memoria y el int8 no se llego a ejecutar. No hay datos de benchmark en telefonos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo int8 ocupa 9,07 GB y el int4 5,59 GB en disco; en ejecución hay que sumar el estado de las capas Mamba2 y la caché KV de las cuatro capas de atención (presupuesto de 4096 tokens en estos archivos).
-- GPU recomendadas: Apple Silicon (Mac Studio M4 Max probado, con decodificación a 45,5 tok/s en int4 y 41,0 tok/s en int8); no se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: el archivo int4 (5,59 GB) es el candidato para GPUs de consumo con suficiente memoria; el int8 (9,07 GB) requiere más margen. No se han publicado mediciones en RTX 4090 ni en GPUs de consumo equivalentes.
-- Móvil: el archivo int8 no se ejecutó en Pixel 8a por la regla de memoria del autor; en Galaxy S26 no se ejecutó en la prueba de rendimiento. Ambos archivos superan el límite de sección única de ~2 GiB de iOS (8,45 GiB int8 y 5,21 GiB int4 como sección TFLite única), por lo que no son desplegables en iOS tal cual.
-- Opciones de despliegue: LiteRT-LM 0.18.0 (runtime probado). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
-- Latencia: para prefill de 1024 tokens más 256 tokens decodificados a contexto 2048, 7,77 s en int4 GPU y 8,37 s en int8 GPU en Mac M4 Max; en CPU, 36,32 s (int4) y 28,68 s (int8).
+- VRAM/RAM estimada: 33,3 GB con el fichero int4 y 56,9 GB con el int8 en el Mac Studio M4 Max sin cache de pesos; con cache de pesos los requisitos son mayores, pero no se especifica la cifra.
+- GPU recomendadas: Apple Silicon (M4 Max probado) con LiteRT-LM 0.20.0 o superior para el fichero GPU composite; GTX/RTX, A100 o H100 no se mencionan en la informacion disponible.
+- Cabe en GPU de consumo: si, en Mac Studio M4 Max con el fichero int4 (33,3 GB de memoria unificada); en GPUs discretas de consumo no hay datos disponibles.
+- Opciones de despliegue: runtime LiteRT-LM (CLI y libreria) versiones 0.17.1, 0.18.0, 0.19.0, 0.20.0 y 0.21.0 segun el fichero; conversion mediante `hf-to-litertlm` y litert-torch. vLLM, llama.cpp, Ollama y TGI no se mencionan para este formato.
+- Latencia y throughput: 45,5 tok/s de decodificacion en M4 Max con int4 en GPU; 13,99 tok/s en CPU con int4 y 12,39 tok/s en CPU con int8; prefill 1024 + 256 decodificados en 7,77 s (int4 GPU) y 28,68 s (int8 CPU) a contexto 2048. En telefonos, sin ejecuciones completas.
+- Recomendacion de muestreo de NVIDIA: temperatura 0,6 y top-p 0,95 con razonamiento activado; decodificacion greedy con razonamiento desactivado.
+- Nota de uso: el flag `--thinking false` de la CLI no actua sobre este fichero; hay que usar `/no_think` en el prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| NVIDIA-Nemotron-Nano-9B-v2 (LiteRT-LM, esta ficha) | 8,9B | 4096 (128K en original) | NVIDIA Open Model License | `.litertlm` int8/int4 | Híbrido Mamba2-Transformer, thinking conmutable |
-| NVIDIA-Nemotron-Nano-9B-v2 (original) | 8,9B | 128K | NVIDIA Open Model License | safetensors | Referencia de precisión; requiere transformers |
-| Ministral-3-3B-Instruct-2512 (LiteRT-LM) | 3B | no disponible | no disponible | `.litertlm` | Mencionado en la model card como referencia del límite de sección única de iOS; menor tamaño |
+| NVIDIA-Nemotron-Nano-9B-v2 (base, nvidia/NVIDIA-Nemotron-Nano-9B-v2) | 8.888.227.328 | 128K | safetensors | nvidia-open-model-license | Referencia completa con thinking y 128K de contexto |
+| NVIDIA-Nemotron-Nano-9B-v2 LiteRT-LM int8 (este repo) | 8.888.227.328 | 4096 | `.litertlm` | nvidia-open-model-license | 9,07 GB, mas rapido leyendo prompts, GSM8K 93 |
+| NVIDIA-Nemotron-Nano-9B-v2 LiteRT-LM int4 / GPU composite (este repo) | 8.888.227.328 | 4096 | `.litertlm` | nvidia-open-model-license | 5,59 / 5,54 GB, menor memoria, GSM8K 92 |
 
-No se dispone de datos de benchmarks comparativos directos entre estas variantes en la información proporcionada.
+No se dispone en la informacion proporcionada de otros modelos comparables de la misma categoria fatamilia en formato LiteRT-LM, por lo que la comparativa se limita a las variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Contexto recortado: los archivos LiteRT-LM limitan la ventana a 4096 tokens frente a los 128K del modelo original, lo que invalida casos de uso que dependan de contexto largo.
-- Precisión de activaciones: ambos archivos declaran activaciones fp32 en GPU porque con fp16 por defecto el archivo int8 falló las 8 preguntas de verificación (respuestas `<unk>` repetidas). Cualquier recompilación debe mantener esta configuración.
-- Despliegue iOS bloqueado: el tamaño de sección única de los archivos (8,45 GiB int8, 5,21 GiB int4) supera el límite de ~2 GiB por sección de iOS.
-- Razonamiento desactivable con coste: NVIDIA advierte de una ligera pérdida de precisión en prompts difíciles cuando se desactiva el thinking.
-- Flag de CLI inoperante: `--thinking false` del CLI de LiteRT-LM no actúa sobre este archivo; la desactivación debe hacerse por prompt con `/no_think`.
-- Idiomas: solo seis idiomas; no hay soporte documentado de otros.
-- Sesgos y alucinaciones: no se documentan análisis específicos de sesgo ni tasas de alucinación en la información disponible; aplican los riesgos habituales de un LLM de 9B.
-- Licencia: NVIDIA Open Model License, no una licencia open source estándar; conviene revisar sus términos antes de uso comercial en producción.
-- Conversión comunitaria: el artefacto lo mantiene `litert-community`, no NVIDIA; la responsabilidad de validación recae en quien lo despliega.
+- La ventana de contexto en estos ficheros es de 4096 tokens, frente a los 128K del modelo base; cualquier caso de uso que requiera contexto largo no esta soportado en esta conversion.
+- Ninguna ejecucion termino en telefono: ni el fichero int4 GPU en Pixel 8a (sin memoria) ni el int8. El despliegue movil no esta validado.
+- El razonamiento desactivado con `/no_think` reduce la precision en prompts dificiles, segun NVIDIA.
+- La diferencia entre GSM8K de los ficheros cuantizados (92-93) y la referencia en transformers (83-84) se concentra en los 16 prompts mas largos que un chunk de Mamba2; hay que validar el comportamiento en prompts largos antes de usarlo en produccion.
+- El flag `--thinking false` de la CLI de LiteRT-LM no funciona con estos ficheros; hay que controlar el modo por prompt.
+- Riesgo de alucinacion: no se documenta informacion especifica sobre tasas o mitigaciones en la informacion disponible.
+- Sesgos conocidos: no disponible; la model card no los detalla.
+- Restricciones de licencia: NVIDIA Open Model License (uso comercial permitido segun NVIDIA, que declara el modelo listo para uso comercial); es necesario revisar los terminos de la licencia para redistribucion o fines derivados.
+- Idiomas: seis idiomas soportados (en, de, es, fr, it, ja); el rendimiento en idiomas no listados no esta garantizado.
+- El repositorio ocupa 34,9 GB; conviene seleccionar exclusivamente el fichero correspondiente al hardware objetivo para evitar descargas y almacenamiento innecesarios.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/NVIDIA-Nemotron-Nano-9B-v2
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2
+- Repositorio Hugging Face de la conversion: https://huggingface.co/litert-community/NVIDIA-Nemotron-Nano-9B-v2
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2
 - Paper: https://arxiv.org/abs/2508.14444
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Script de verificación de calidad: https://github.com/john-rocky/hf-to-litertlm/blob/main/scripts/verify_quality.py
+- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Conversión de referencia Ministral-3-3B-Instruct-2512: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512

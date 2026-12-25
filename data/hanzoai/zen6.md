@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Zen 6 (27B) es un modelo de lenguaje multimodal y agentico de pesos abiertos publicado por Hanzo AI y Zen LM en colaboracion con Zoo Labs Foundation. Su rasgo diferencial es que se distribuye exclusivamente en formato ternario de 1,58 bits (pesos en {-d, 0, +d}) dentro del espacio de pesos de Hadamard, lo que comprime el modelo de 27B hasta ficheros GGUF de entre 5,95 y 7,63 GB sin recurrir a una cuantizacion posterior: el ajuste se realiza directamente en ese espacio mediante QAT con Straight-Through Estimator.
+Zen 6 (27B) es un modelo de lenguaje multimodal y orientado a agentes, publicado por Hanzo AI en colaboración con Zen LM y Zoo Labs Foundation. Su rasgo diferencial es que se distribuye en pesos ternarios de 1,58 bits (valores {-d, 0, +d}) nativos del espacio de pesos, no como cuantización posterior: el ajuste se realiza directamente sobre maestros ternarios mediante QAT con Straight-Through Estimator y optimizadores híbridos Muon + AdamW. Con 27.000 millones de parámetros nominales, los artefactos GGUF ocupan entre 5,95 GB y 7,63 GB según el formato.
 
-La arquitectura combina bloques de atencion lineal Gated-DeltaNet con atencion completa agrupada (GQA) en una proporcion 3:1, e incorpora un proyector visual para entrada de imagen y texto. El modelo esta orientado a flujos agenticos: ejecucion multi-paso de llamadas a herramientas, sintesis de respuestas de herramienta, recuperacion de errores y abstencion calibrada, con soporte explicito de herramientas de sistema de ficheros, ejecucion, codigo, git, tests y MCP de Hanzo.
+La arquitectura combina bloques de atención lineal Gated-DeltaNet con atención completa agrupada (GQA) en proporción 3:1, MLP SwiGLU y un proyector de visión (`mmproj`), lo que habilita el pipeline image-text-to-text. Incluye soporte explícito de tool calling multi-paso mediante etiquetas tool_call y tool_response, integración con MCP de Hanzo y capacidades de razonamiento agéntico con recuperación de errores.
 
-Su relevancia actual radica en la eficiencia de despliegue: un modelo de 27B que cabe en GPUs de consumo y en CPU, con decodificacion especulativa propia (DFlash2) y compatibilidad con llama.cpp upstream. La contrapartida es que el ecosistema de ejecucion esta fuertemente ligado al motor propietario del autor (hanzo-engine) para los formatos PQ2_0 y PTQ1_0.
+Es relevante ahora porque demuestra que un modelo de 27B puede ejecutarse en hardware de consumo y en runners de CPU con huella de memoria de un solo dígito en gigabytes, manteniendo decodificación especulativa (DFlash2) y formatos propietarios optimizados para SIMD, CUDA dp4a, Metal, ROCm y Vulkan. El estado es pre-release, pendiente de certificación completa hanzo-gate.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Gated-DeltaNet (atencion lineal) x3 intercalado con Grouped-Query Full Attention x1, MLP SwiGLU, proyector visual multimodal |
-| Parametros totales | 27B (segun model card); el repositorio safetensors declara 1.924.404.480 parametros, dato no coherente con la nomenclatura del modelo |
-| Parametros activos | no disponible (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria nativa 1,58 bits: PQ2_0 (2,125 bpw), PTQ1_0 (1,750 bpw), Q2_0 (2,250 bpw); draft DFlash2 en Q8_0; proyector visual en Q8_0 y BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipos GGML 142, 143 y 42); packs MLX 2-bit para Apple Silicon |
+| Arquitectura | Híbrida: Gated-DeltaNet (atención lineal) intercalada 3:1 con atención completa GQA, MLP SwiGLU y proyector de visión |
+| Parametros totales | 27B nominales (metadatos del Hub indican 1.924.404.480 pesos en el pipeline GGUF) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria 1,58 bits: PQ2_0 (2,125 bpw), PTQ1_0 (1,750 bpw), Q2_0 (2,250 bpw); además Q8_0 para el draft DFlash2 y BF16/Q8_0 para mmproj; exportaciones MLX 4 bits y MLX 2 bits ternario |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp y hanzo-engine), MLX (Apple Silicon) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer hibrido que alterna tres bloques de atencion lineal Gated-DeltaNet por cada bloque de atencion completa con consultas agrupadas, con MLPs SwiGLU y un proyector multimodal independiente (mmproj). La innovacion central es el almacenamiento de pesos lineales y embeddings de tokens en una base ortonormal de Sylvester-Walsh-Hadamard por bloques, con vectores de signo por canal embebidos en los metadatos KV del GGUF bajo el prefijo `prism.hadamard.*`. Esta rotacion elimina los valores atipicos de activacion, lo que permite que los pesos ternarios agrupados de 128 en 128 conserven la precision densa del modelo original.
+El backbone es híbrido: bloques de atención lineal Gated-DeltaNet (GDN) intercalados con bloques de atención completa agrupada en relación 3:1, con MLP SwiGLU. Los pesos lineales y los embeddings se almacenan en una base ortogonal por bloques de Sylvester-Walsh-Hadamard, con vectores de signo ±1 por canal embebidos en los metadatos KV del GGUF (`prism.hadamard.*`). Esta rotación elimina los valores atípicos de activación, de modo que los pesos ternarios agrupados en grupos de 128 conservan precisión densa. Tres formatos de producción: PQ2_0 (tipo GGML 142, 34 B cada 128 pesos, 2,125 bpw), PTQ1_0 (tipo GGML 143, 28 B cada 128 pesos, 1,750 bpw, empaquetado base 3 de 5 trits por byte) y Q2_0 (tipo GGML 42, 18 B cada 64 pesos, 2,250 bpw).
 
-El post-entrenamiento se realiza directamente en el espacio ternario mediante QAT con Straight-Through Estimator y un optimizador hibrido Muon + AdamW, en lugar de cuantizar un modelo ya entrenado en precision completa. La model card menciona herencia de Qwen (Alibaba Cloud), Bonsai-2 (Prism ML) y DFlash / ProCreations en el fichero NOTICE, pero no detalla volumen de tokens de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO. El paquete incluye un draft de difusion por bloques DFlash2 (~2x en decodificacion), busqueda por automata de sufijos SA_SPEC y GuardedDraft como tecnicas de decodificacion especulativa.
+El post-entrenamiento se ejecuta sobre maestros BF16 de 16 bits con ejecuciones de alineación en el espacio ternario, seguidas de exportaciones Q8_0, Q4_0 y MLX 4 bits, y recuperación QAT con profesor BF16 para los formatos ternarios extremos. Los optimizadores son Muon y AdamW en configuración híbrida. No se publica el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Se menciona decodificación especulativa con DFlash2 (borrador de difusión por bloques, aproximadamente 2x en decodificación), MTP, `SA_SPEC` (autómata de sufijos) y `GuardedDraft`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con identidad de pesos nativa, sin sobrecarga de prompt de sistema, respetando personas definidas por el desarrollador.
-- Razonamiento agentico multi-paso con ejecucion de `<tool_call>`, sintesis de `<tool_response>`, recuperacion de errores y abstencion calibrada cuando la herramienta no es adecuada.
-- Tool calling / function calling compatible con la API `/v1/chat/completions` de OpenAI y con el protocolo MCP de Hanzo.
-- Conjunto de herramientas integradas orientadas a desarrollo: `fs`, `exec`, `code`, `git`, `test`, `hanzo` y herramientas de direccion de motores de juego.
-- Entrada multimodal imagen-texto mediante proyector visual en Q8_0 o BF16.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Decodificacion especulativa con draft DFlash2 y automata de sufijos para acelerar la generacion.
+- Generación de texto conversacional multi-turno con identidad de modelo propia sin sobrecarga de system prompt, respetando personas de desarrollador personalizadas (por ejemplo, NPC de juego en Godot o extractores JSON).
+- Razonamiento y síntesis multi-paso orientados a agentes.
+- Tool calling y function calling multi-paso con etiquetas tool_call y tool_response, recuperación de errores y abstención calibrada de herramientas.
+- Integración con MCP de Hanzo y herramientas de sistema de archivos, ejecución, código, git, test y director de motor de juego.
+- Multimodal: entrada de imagen y texto mediante el proyector de visión (mmproj en Q8_0 o BF16).
+- Generación de código y uso en pipelines de CI/CD.
+- Capacidades multilingües: no detalladas en la documentación.
+- Decodificación especulativa con borrador DFlash2 y soporte MTP en hanzo-engine.
 
 ## Casos de uso
 
-- Agente de refactorizacion en repositorios: el modelo puede leer `Cargo.toml`, inspeccionar el arbol de ficheros con la herramienta `fs`, lanzar la suite de tests con `test` y corregir fallos iterativamente, gracias al soporte nativo de tool calling y recuperacion de errores.
-- CI/CD sin coste por token: cargando `zen6-nano-2b-PTQ1_0.gguf` (~429 MB) en runners de CPU se pueden ejecutar tests de integracion de LLM y de tool calling sin claves de API, segun el flujo descrito en la model card.
-- NPCs y direccion de juego: las herramientas de director de motor de juego y el respeto de personas personalizadas (por ejemplo, NPCs de Godot) permiten integrar el modelo como backend de dialogos y comportamiento dinamico.
-- Extraccion estructurada de datos: la model card cita explicitamente el caso de extractores JSON con personas definidas por el desarrollador, util para pipelines de ingestion documental.
-- Asistente de terminal y operaciones: con acceso a `exec` y `git`, el modelo encaja en asistentes de linea de comandos que diagnostican fallos, aplican parches y gestionan ramas.
-- Despliegue en estaciones de trabajo sin GPU dedicada: los formatos ternarios de 5,95 a 7,63 GB permiten servir el modelo en CPU o en GPUs de consumo, lo que habilita prototipos locales de agentes con datos que no pueden salir de la maquina.
-- Automatizacion de soporte tecnico con contexto de repositorio: combinando la entrada multimodal y las herramientas de sistema de ficheros, el modelo puede interpretar capturas de errores y cruzarlas con el codigo del proyecto.
+- Agentes de código autónomos sobre repositorios: el modelo consume llamadas a herramientas `fs`, `exec`, `git` y `test`, ejecuta bucles de corrección sobre fallos de compilación o tests y devuelve un parche; es adecuado por su manejo de tool_response y error recovery.
+- CI/CD sin coste por token: sirve `zen6-nano-2b-PTQ1_0.gguf` (unos 429 MB) en runners de CPU con llama-server para tests de integración de extremo a extremo de LLM y tool calling, sin claves de API.
+- Atención al cliente con imagen adjunta: recibe texto e imagen vía mmproj, mantiene conversaciones multi-turno y consulta herramientas internas (pedidos, inventario) mediante function calling.
+- NPC y sistemas dialogantes en motores de juego: el modelo respeta personas de desarrollador definidas (por ejemplo, NPC de Godot) mediante las herramientas de director de motor de juego, con consumo reducido en hardware local.
+- Extracción estructurada a JSON: se utiliza como extractor de información de documentos y capturas de pantalla, con formato de salida controlado por el desarrollador.
+- Ejecución local en portátiles con Apple Silicon: los paquetes MLX de 2 bits ternario se cargan con mlx-lm, habilitando asistencia de código y razonamiento sin GPU dedicada.
+- Despliegue en borde o embebido con presupuesto de VRAM inferior a 8 GB: los formatos PTQ1_0 (5,95 GB) y PQ2_0 (7,21 GB) del 27B caben en GPUs de gama media y en CPU con suficiente RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los ficheros `eval_receipts/*.json` y `SHA256SUMS` se publicarán al completarse la certificación hanzo-gate, actualmente pendiente (estado pre-release).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7,3 GB para `PQ2_0` (7,21 GB de pesos), 6,1 GB para `PTQ1_0` (5,95 GB) y 7,8 GB para `Q2_0` (7,63 GB), sin contar el proyector visual (629 MB en Q8_0 o 931 MB en BF16) ni la cache KV.
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano de pesos, cualquier GPU con 8-10 GB de VRAM o mas deberia poder alojar el modelo, aunque el autor no publica una lista de GPUs validadas.
-- GPU de consumo: si, segun los tamanos anteriores el modelo cabe en tarjetas de 8 GB o mas; el autor no confirma modelos concretos.
-- Despliegue: `hanzo-engine` (CUDA, Metal, ROCm, Vulkan y CPU) para PQ2_0, PTQ1_0 y Q2_0; llama.cpp upstream b11556 o superior para Q2_0; `mlx-lm` en Apple Silicon para los packs MLX 2-bit; servidor compatible con OpenAI en `http://127.0.0.1:36900/v1`.
-- Latencia y throughput: la model card afirma que PQ2_0 ofrece la decodificacion mas rapida en GPU y CPU y que el draft DFlash2 aporta aproximadamente 2x en decodificacion, pero no se publican cifras de tokens por segundo ni latencias medidas.
+- VRAM estimada para el 27B: 7,21 GB en PQ2_0, 5,95 GB en PTQ1_0 y 7,63 GB en Q2_0, más 0,63 GB (mmproj Q8_0) o 0,93 GB (mmproj BF16) si se usa visión, y 2,06 GB adicionales para el borrador DFlash2 en Q8_0.
+- Cabe en GPUs de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB o RTX 4060 Ti 16 GB con margen para contexto y KV cache); en GPUs de 8 GB el margen es muy ajustado con el proyector de visión cargado.
+- GPU de datacenter (A100, H100, L40S): compatibles mediante hanzo-engine con CUDA y dp4a; llama.cpp requiere la versión upstream b11556 o superior para Q2_0.
+- Aceleradores soportados por hanzo-engine: CUDA, Metal, ROCm, Vulkan y CPU.
+- Opciones de despliegue: hanzo-engine (`hanzo pull` / `hanzo engine serve`, endpoint compatible con OpenAI en `/v1/chat/completions`), llama.cpp (`llama-server`), mlx-lm en Apple Silicon.
+- Latencia y throughput: no disponible. La model card afirma aproximadamente 2x en decodificación con el borrador DFlash2, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+No se han proporcionado datos de benchmarks ni de modelos comparables en la documentación disponible. A continuación se compara únicamente con lo que consta:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Zen 6 (27B) | 27B (declarado) | no disponible | Ternario nativo 1,58 bits en GGUF y MLX | Apache 2.0 | Multimodal y agentico; ejecucion completa dependiente de hanzo-engine |
-| Qwen (familia, referencia upstream) | no disponible | no disponible | safetensors y GGUF | no disponible | Citado en el NOTICE como atribucion upstream; no se detalla la version concreta |
-| Bonsai-2 (Prism ML) | no disponible | no disponible | no disponible | no disponible | Citado en el NOTICE como atribucion upstream; sin datos publicos en la informacion disponible |
-| Alternativas ternarias de gran tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Zen 6 (27B) | 27B nominales, ternario 1,58 bits | No disponible | Apache-2.0 | GGUF y MLX en Hugging Face | Modelo multimodal y agéntico con QAT ternario nativo |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | Sin datos en la información suministrada |
 
 ## Limitaciones y advertencias
 
-- Incoherencia de metadatos: la model card anuncia 27B parametros, pero el repositorio safetensors declara 1.924.404.480 parametros. Conviene verificar el artefacto real antes de planificar el despliegue.
-- Ecosistema de ejecucion restringido: los formatos PQ2_0 y PTQ1_0 requieren hanzo-engine; en llama.cpp upstream solo se garantiza Q2_0, con menos ventaja de compresion.
-- Idiomas soportados no documentados: no hay lista de lenguas ni evaluacion multilingue, por lo que el rendimiento fuera del ingles es incierto.
-- Longitud de contexto no publicada: no se puede dimensionar la cache KV ni garantizar conversaciones largas o analisis de repositorios extensos.
-- Ausencia total de benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones agenticas, lo que impide comparar su calidad con alternativas.
-- Riesgo de alucinacion: no se documentan tasas de error ni evaluaciones de fidelidad; el modo agentico con `exec` y `git` amplifica el impacto de una accion erronea y exige sandboxing y confirmacion humana.
-- Sesgos: no disponibles; no se describe composicion del dataset ni proceso de alineacion.
-- Licencia Apache 2.0 permite uso comercial, pero el NOTICE impone mantener las atribuciones a Qwen, Bonsai-2 y DFlash / ProCreations.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia, por lo que no hay evidencia de uso en produccion.
+- Estado pre-release: la certificación hanzo-gate (12/12) está pendiente; no hay eval_receipts ni checksums publicados, por lo que el rendimiento no está verificado de forma independiente.
+- No se documentan sesgos conocidos, composición del dataset ni número de tokens de entrenamiento.
+- Riesgo de alucinación: no cuantificado; el soporte de abstención de herramientas está calibrado según el autor, pero sin evaluación pública.
+- Longitud de contexto e idiomas soportados no disponibles: no se pueden planificar cargas de trabajo con requisitos de ventana larga o multilingüismo específico sin verificación previa.
+- Los pesos ternarios de 1,58 bits pueden degradar tareas sensibles a precisión numérica; el autor indica recuperación QAT con profesor BF16, pero no publica métricas de la pérdida asociada.
+- Dependencia de formatos propietarios (GGML tipos 142 y 143) para PQ2_0 y PTQ1_0: fuera de hanzo-engine, llama.cpp solo soporta Q2_0 en versiones recientes.
+- Licencia Apache-2.0 permite uso comercial, pero las atribuciones upstream deben conservarse según el fichero NOTICE.
+- Los metadatos del Hub registran 1.924.404.480 pesos frente a los 27B nominales de la model card; la discrepancia no se explica en la documentación y conviene verificarla antes de dimensionar infraestructura.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hanzoai/zen6
+- Hugging Face: https://huggingface.co/hanzoai/zen6
 - Hanzo AI: https://hanzo.ai
 - Zen LM: https://zenlm.org
-- Zoo Labs Foundation: https://zoolabs.io
-- Motor de inferencia hanzo-engine: https://github.com/hanzoai/engine
+- Zoo Labs Foundation: https://zoo.ngo
+- Repositorio hanzo-engine: https://github.com/hanzoai/engine

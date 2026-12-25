@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Huihui-DeepSeek-V4.1-Flash-1214-GGUF es una version "abliterated" (sin mecanismos de rechazo) del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario huihui-ai en formato GGUF para su uso con llama.cpp y otros motores compatibles. La abliteracion se ha aplicado de forma selectiva sobre las capas 8 a 28 (indexadas desde 0), sin modificar la parte de expertos, mediante la tecnica implementada en el repositorio remove-refusals-with-transformers. El resultado es un modelo de ~748.500 millones de parametros totales, con licencia MIT y pipeline image-text-to-text, orientado a investigacion y entornos controlados.
+Huihui-DeepSeek-V4.1-Flash-1214-GGUF es una distribucion cuantizada en formato GGUF del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por huihui-ai el 22 de diciembre de 2026. Se trata de una variante "abliterated": se han aplicado tecnicas de abliteracion para eliminar los mecanismos de rechazo del modelo original, de modo que el modelo responde a peticiones que el modelo base rechazaria por politica de seguridad. Esta orientada a investigadores y desarrolladores que necesitan un modelo multimodal (pipeline image-text-to-text) de gran escala con pesos cuantizados ligeros y sin filtrado de contenido.
 
-El modelo base pertenece a la familia DeepSeek-V4.1-Flash, una arquitectura de tipo Mixture-of-Experts (MoE) segun los metadatos del Hub, con pesos completos de 748.494.643.824 parametros y un repositorio de 372,8 GB. La version GGUF incluye cuantizaciones procedentes del directorio unsloth de unsloth/DeepSeek-V4.1-Flash-1214-GGUF, con variantes tan agresivas como UD-IQ1_M, lo que permite ejecutar un modelo de este tamano en hardware mucho mas modesto que el requerido por los pesos en precision completa.
+El modelo base es una arquitectura MoE (Mixture of Experts) de DeepSeek, con 196.613.849.600 parametros totales segun los metadatos del Hub. El repositorio GGUF ocupa 3305,6 GB y contiene multiples versiones cuantizadas (unsloth, ISTA-DASLab, Maya) junto con parches que permiten aplicar la abliteracion sobre variantes ya cuantizadas. La licencia declarada es MIT. El modelo soporta generacion de texto e imagenes (image-text-to-text) segun el pipeline tag.
 
-Su relevancia actual radica en que ofrece una alternativa sin filtros de seguridad para investigacion sobre alineacion, red-teaming y analisis de comportamientos de rechazo, ademas de facilitar el despliegue local de un modelo multimodal de gran escala mediante cuantizacion GGUF e imatrix. No obstante, el propio autor advierte de que se trata de una implementacion proof-of-concept y desaconseja su uso directo en produccion o en aplicaciones publicas.
+Su relevancia ahora radica en que combina inferencia local o de bajo coste (via GGUF y llama.cpp), un modelo MoE de casi 197 B parametros y una ventana de contexto de 262.144 tokens (segun el ejemplo de uso con `-c 262144` en la model card). No obstante, el disclaimer del autor advierte explicitamente de que no es adecuado para produccion ni para aplicaciones publicas sin revision manual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), segun metadatos del Hub; detalles internos no disponibles |
-| Parametros totales | 748.494.643.824 (~748,5 mil millones) |
+| Arquitectura | MoE (Mixture of Experts), basada en transformer; pipeline image-text-to-text |
+| Parametros totales | 196.613.849.600 (196,6 B aprox.) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (segun el ejemplo de llama-cli con `-c 262144`) |
-| Tipos de cuantizacion | GGUF con cuantizaciones de unsloth, incluyendo UD-IQ1_M y otras variantes en subida |
+| Longitud de contexto | 262.144 tokens (segun ejemplo de la model card con `-c 262144`) |
+| Tipos de cuantizacion | GGUF: UD-IQ1_S hasta UD-Q4_K_XL (unsloth); GSQ-RCO (ISTA-DASLab); Maya (peasantsmith) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repositorio de 372,8 GB); etiqueta de libreria transformers |
-| Modalidad | image-text-to-text (multimodal) |
-| Tecnica de modificacion | Abliteration en capas 8-28 (0-indexed), sin ablacion de la parte de expertos |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Formato de pesos | GGUF (transformers tambien como libreria) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con aproximadamente 748,5 mil millones de parametros totales. La informacion disponible no detalla el numero de expertos, los parametros activos por token, el numero de capas totales ni la composicion del dataset de entrenamiento del modelo original. Tampoco se especifica si el entrenamiento incluyo RLHF, DPO u otras tecnicas de alineacion, aunque la existencia de mecanismos de rechazo que la abliteracion elimina sugiere que el modelo base si paso por un proceso de alineacion de seguridad.
+El modelo base sigue una arquitectura MoE de DeepSeek con aproximadamente 196,6 B parametros totales. La informacion disponible no detalla el numero de expertos, la distribucion de capas ni el numero de tokens de entrenamiento. La model card del repositorio no incluye datos sobre dataset, etapas de RLHF/DPO ni innovaciones de atencion.
 
-La innovacion tecnica principal de esta ficha es la abliteracion selectiva: se han ablacionado unicamente las capas 8 a 28 (indexadas desde 0) sin tocar la parte de expertos, lo que reduce la tendencia a rechazar peticiones manteniendo intacta la capacidad de los expertos. El autor describe el proceso como una implementacion cruda y proof-of-concept basada en remove-refusals-with-transformers, sin emplear TransformerLens. Las cuantizaciones GGUF provienen del repositorio de unsloth y emplean imatrix, lo que mejora la calidad de las versiones de baja precision. El ejemplo de uso con llama.cpp fija el contexto en 262.144 tokens, lo que indica soporte para ventanas de contexto muy largas.
+La variante abliterated se ha obtenido aplicando abliteracion solo en las capas 8-28 (indexadas desde 0) y sin ablacionar la parte de experts, segun indica el propio autor. La tecnica empleada es la implementacion "remove-refusals-with-transformers", que el autor describe como una prueba de concepto para eliminar rechazos sin usar TransformerLens. El repositorio incluye ademas un parche (`patch-unsloth`) que permite aplicar la abliteracion sobre variantes ya cuantizadas de unsloth (de UD-IQ1_S a UD-Q4_K_XL), ISTA-DASLab y Maya, ahorrando almacenamiento al no tener que redistribuir pesos completos.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con soporte de contexto de hasta 262.144 tokens.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text), segun los metadatos del Hub.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base DeepSeek-V4.1-Flash, aunque no se documentan detalles especificos en la informacion disponible.
-- Comportamiento sin filtros de rechazo en las capas ablacionadas (8-28), orientado a investigacion sobre alineacion y red-teaming.
-- Soporte de cuantizacion GGUF con imatrix para despliegue local en llama.cpp.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible) y con la libreria transformers.
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y procesamiento multimodal image-text-to-text (segun pipeline tag).
+- Razonamiento y generacion de codigo, heredados del modelo base DeepSeek-V4.1-Flash-1214.
+- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones multi-turno extensas.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Capacidades multilingues: no disponibles en metadatos (idiomas no listados).
+- Comportamiento "uncensored": al haberse eliminado los rechazos, responde a solicitudes que el modelo base denegaria.
+- Compatible con endpoints (tag endpoints_compatible) y con transformers.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como se manifiestan los mecanismos de rechazo en un MoE de gran escala y evaluar el efecto de la ablacion selectiva de capas, comparando respuestas con el modelo base original.
-- Red-teaming y evaluacion de robustez: equipos de seguridad pueden generar prompts adversarios y analizar respuestas sin filtros en entornos aislados para identificar riesgos antes de desplegar sistemas alineados.
-- Analisis de comportamiento de modelos multimodal: al aceptar entradas de imagen y texto con 262.144 tokens de contexto, permite estudiar como un MoE procesa documentos largos con imagenes intercaladas.
-- Experimentacion academica con cuantizacion extrema: las variantes UD-IQ1_M y similares permiten investigar el impacto de la cuantizacion agresiva en un modelo de ~748,5 mil millones de parametros, comparando calidad frente a precision completa.
-- Generacion de codigo en entornos controlados: en laboratorios con hardware suficiente, el modelo puede emplearse para tareas de programacion y analisis de codigo sin las restricciones de rechazo del modelo base, siempre con revision manual.
-- Procesamiento de documentos largos con imagenes: el contexto de 262.144 tokens y la modalidad image-text-to-text lo hacen adecuado para tareas experimentales de extraccion de informacion de informes extensos con figuras.
-- Evaluacion comparativa de tecnicas de abliteracion: sirve como referencia para comparar la ablacion selectiva de capas 8-28 frente a otros metodos de eliminacion de rechazos.
+- Investigacion sobre seguridad y alineamiento: el modelo permite estudiar como se comporta un MoE de 196 B sin filtrado de rechazo, comparando sus respuestas con las del modelo base para analizar mecanismos de refusal.
+- Evaluacion de tecnicas de abliteracion: el parche `patch-unsloth` permite aplicar la abliteracion sobre cuantizaciones ya existentes, lo que facilita comparar variantes (UD-IQ1_S, UD-Q4_K_XL, GSQ-RCO, Maya) con un coste de almacenamiento reducido.
+- Procesamiento de documentos largos en local: con 262.144 tokens de contexto, el modelo puede analizar contratos, informes o expedientes extensos con llama.cpp en entornos controlados.
+- Generacion de codigo en entornos de investigacion: el modelo base DeepSeek-V4.1 es de proposito general y probablemente mantiene capacidades de codigo; se usaria en pipelines internos con revision manual obligatoria.
+- Analisis de imagenes y texto combinados: el pipeline image-text-to-text permite tareas de descripcion o extraccion de informacion de imagenes, aunque no se detallan capacidades de vision especificas.
+- Pruebas de estres de modelos: evaluar el comportamiento del modelo ante prompts adversarios que el modelo base rechazaria, para medir robustez de filtros y politicas.
+- Despliegue experimental con llama.cpp: la model card proporciona un comando `llama-cli` con contexto de 262.144 para ejecutar el GGUF cuantizado en hardware de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -56,43 +54,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano de los pesos (748,5 mil millones de parametros), las cuantizaciones de 1 bit como UD-IQ1_M requeririan del orden de 150-200 GB de memoria, mientras que las de mayor precision superarian los 300 GB; estas cifras son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el volumen de parametros, el despliegue en precision completa o cuantizaciones altas requiere configuraciones multi-GPU de clase servidor (A100/H100 de 80 GB o superiores), aunque no se documenta oficialmente.
-- Cabe en GPU de consumo: no disponible. Las cuantizaciones mas bajas podrian acercarse a configuraciones de varias GPU de consumo o memoria unificada, pero no hay datos confirmados.
-- Opciones de despliegue: llama.cpp (el autor proporciona un ejemplo con llama-cli), y por formato GGUF es compatible con el ecosistema llama.cpp (incluido Ollama, no confirmado explicitamente). La etiqueta transformers y endpoints_compatible indica compatibilidad adicional con endpoints.
-- Latencia y throughput estimados: no disponible.
-- Nota del autor: las versiones de cuantizacion mas baja contienen mas advertencias, y el resto de versiones cuantizadas seguian subiendose en el momento de la publicacion.
+- VRAM estimada: no disponible de forma oficial. Dado que el repo contiene cuantizaciones desde UD-IQ1_S hasta UD-Q4_K_XL de un modelo de ~196,6 B parametros, las variantes de baja cuantizacion (IQ1) estan pensadas para ejecutarse en configuraciones con mucha menos memoria que el modelo en fp16, pero no se indican cifras concretas.
+- GPU recomendadas: no disponible. Por el tamano del modelo base, las variantes de baja cuantizacion son las mas plausibles para GPUs de consumo de gama alta; las cuantizaciones mayores requieren multiples GPUs.
+- Cabe en consumer GPU: no confirmado. Las variantes UD-IQ1_S/UD-IQ1_M son las candidatas, pero la model card no aporta requisitos de VRAM.
+- Opciones de despliegue: llama.cpp (comando `llama-cli` documentado en la model card), transformers, endpoints compatibles. Ollama, vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
 |---|---|---|---|---|---|
-| Huihui-DeepSeek-V4.1-Flash-1214-GGUF (este) | ~748,5 mil millones | 262.144 tokens | image-text-to-text | MIT | Abliterated en capas 8-28, GGUF con imatrix |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | ~748,5 mil millones | no disponible | image-text-to-text | no disponible | Modelo original con alineacion de seguridad |
-| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | ~748,5 mil millones | no disponible | no disponible | no disponible | Cuantizaciones GGUF de referencia usadas como fuente |
+| Huihui-DeepSeek-V4.1-Flash-1214-GGUF (este) | ~196,6 B totales (MoE) | 262.144 | MIT | GGUF / transformers | Publicado, 8.665 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | ~196,6 B totales (MoE) | no disponible en la informacion | no disponible | no disponible | Modelo base |
+| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | no disponible | no disponible | no disponible | GGUF (UD-IQ1_S a UD-Q4_K_XL) | Cuantizacion de referencia |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | GGUF (GSQ-RCO) | Cuantizacion alternativa |
+| peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF | no disponible | no disponible | no disponible | GGUF (Maya) | Cuantizacion alternativa |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos comparables en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de rendimiento ni especificaciones detalladas de alternativas de misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de salidas sensibles o controvertidas: el filtrado de seguridad se ha reducido significativamente, por lo que el modelo puede generar contenido inapropiado, controvertido o sensible.
-- No apto para todas las audiencias: los outputs pueden ser inadecuados para entornos publicos, usuarios menores de edad o aplicaciones que requieran alta seguridad.
-- Responsabilidad legal y etica: el usuario debe asegurarse de que su uso cumple la legislacion local y los estandares eticos; huihui.ai declina responsabilidad por las consecuencias.
-- Uso recomendado solo en investigacion, pruebas o entornos controlados, evitando produccion directa o aplicaciones comerciales de cara al publico.
-- Se recomienda monitorizacion en tiempo real y revision manual de los outputs.
-- Sin garantias de seguridad por defecto: el modelo no ha pasado optimizacion de seguridad rigurosa.
-- La abliteracion es una implementacion cruda proof-of-concept y solo afecta a las capas 8-28 sin ablacionar los expertos; el comportamiento puede ser inconsistente.
-- Las cuantizaciones mas bajas (como UD-IQ1_M) generan mas advertencias y pueden degradar la calidad.
-- Idiomas soportados y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no documentado especificamente, pero aplica el riesgo general de los LLM de gran escala.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero las advertencias del autor desaconsejan el uso en produccion o aplicaciones publicas.
+- Filtrado de seguridad reducido: el modelo puede generar contenido sensible, controvertido o inapropiado. El autor recomienda revision rigurosa de las salidas.
+- No apto para todos los publicos ni para aplicaciones que requieran alta seguridad.
+- No recomendado para produccion ni para aplicaciones comerciales de cara al publico; el uso previsto es investigacion, pruebas o entornos controlados.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad ni benchmarks; el modelo no ha pasado optimizacion de seguridad.
+- Abliteracion parcial: solo se ablacionan las capas 8-28 y no la parte de experts, por lo que el comportamiento de rechazo puede ser irregular segun la capa o el experto que procese la peticion.
+- Las cuantizaciones mas bajas generan mas advertencias durante el uso, segun advierte el autor.
+- Restricciones de licencia: la licencia declarada es MIT, pero el autor no asume responsabilidad por las consecuencias derivadas del uso del modelo.
+- Datos incompletos: no se dispone de idiomas soportados, benchmarks, requisitos de VRAM ni especificaciones de parametros activos.
+- El texto de la model card menciona una ruta con el sufijo `-abliterated-GGUF` en algunos enlaces, mientras que el ID del repositorio es `Huihui-DeepSeek-V4.1-Flash-1214-GGUF`; conviene verificar las rutas antes de automatizar descargas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huihui-ai/Huihui-DeepSeek-V4.1-Flash-1214-GGUF
+- Repositorio Hugging Face: https://huggingface.co/huihui-ai/Huihui-DeepSeek-V4.1-Flash-1214-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Cuantizaciones de referencia (unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
-- Documentacion de unsloth: https://unsloth.ai/docs/models/DeepSeek-V4.1-Flash-1214
-- Repositorio de abliteracion: https://github.com/Sumandora/remove-refusals-with-transformers
+- Cuantizacion unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
+- Cuantizacion ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Cuantizacion Maya: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF
+- Repositorio remove-refusals-with-transformers: https://github.com/Sumandora/remove-refusals-with-transformers
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Apoyo al autor: https://ko-fi.com/huihuiai
+- Documentacion de unsloth para el modelo: https://unsloth.ai/docs/models/DeepSeek-V4.1-Flash-1214
+- Directorio patch-unsloth (dentro del repositorio): https://huggingface.co/huihui-ai/Huihui-DeepSeek-V4.1-Flash-1214-abliterated-GGUF/tree/main/patch-unsloth
+- Ko-fi del autor: https://ko-fi.com/huihuiai

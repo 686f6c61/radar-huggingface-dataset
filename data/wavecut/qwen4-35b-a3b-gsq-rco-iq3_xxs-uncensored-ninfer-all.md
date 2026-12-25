@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer.all es un artefacto GGUF cuantizado a 3,25 bits por peso del modelo Qwen4-35B-A3B, un mixture of experts (MoE) de 35.000 millones de parametros totales y unos 3.000 millones activos por token, desarrollado originalmente por Qwen y adaptado por ISTA-DASLab (Instituto de Ciencia y Tecnologia de Austria) en su variante GSQ-RCO. El autor WaveCut publica esta version "uncensored" (abliterated), en la que las direcciones de rechazo de alesha-pro se han fusionado directamente en 39 matrices de salida de atencion y Gated DeltaNet, de modo que el modelo no necesita vector de control ni adaptador en tiempo de ejecucion.
+Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer.all es un artefacto cuantizado de tipo GGUF (formato NInfer v3) del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros desarrollado por Qwen, empaquetado por WaveCut sobre el trabajo de cuantizacion de ISTA-DASLab y sobre una version "abliterated" de alesha-pro. El problema que resuelve es doble: por un lado, permite ejecutar un MoE de 35B en GPUs de consumo (el autor cita la RTX 3090) gracias a una cuantizacion mixta de 3,25 bits por peso (IQ3_XXS con asignacion por tensor GSQ y RCO); por otro, elimina en los propios pesos las direcciones de rechazo, de modo que el modelo no se niega a responder solicitudes consideradas daninas o sensibles sin necesidad de vectores de control en tiempo de ejecucion.
 
-El artefacto esta empaquetado para NInfer v3, en concreto para el fork NInfer-all de iamwavecut, que anade soporte para la familia de modelos Qwen4 y los formatos `gguf_*`. Incluye la torre de vision, el bloque MTP (multi-token prediction) con su cabeza de propuesta y el drafter DFlash2 de RadixArk. El repositorio ocupa 34,6 GB y acumula 32.751 descargas y 8 likes en el momento de la consulta.
+El modelo conserva las capacidades del original: 40 capas (30 Gated DeltaNet y 10 de atencion dispersa), 256 expertos enrutados con 8 activos mas un experto compartido por token (aproximadamente 3B parametros activos), torre de vision, bloque MTP con cabeza de propuesta y un borrador DFlash2 de RadixArk para decodificacion especulativa. La ficha se dirige a desarrolladores que necesitan un checkpoint sin filtros, con control preciso del tamano en disco (17,3 GB) y compatibilidad con un fork concreto del motor NInfer.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales: un MoE de ultima generacion con vision y MTP, una cuantizacion agresiva IQ3_XXS disenada para caber en una RTX 3090, y una edicion de pesos que elimina los rechazos. Es un caso de estudio tanto de tecnicas de cuantizacion mixta (GSQ-RCO) como de los riesgos de seguridad asociados a la abliteration.
+La relevancia actual es alta porque combina tres tendencias: la cuantizacion extrema de MoE de gran tamano, la personalizacion por eliminacion de rechazos integrada en los pesos y la optimizacion de decodificacion especulativa (MTP y DFlash2). NO obstante, el artefacto solo funciona en NInfer-all, no en NInfer upstream ni en llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) con 40 capas: 30 Gated DeltaNet y 10 de atencion dispersa; 256 expertos enrutados, 8 activos por token mas 1 experto compartido; embedding de n-gramas con hashing; torre de vision; bloque MTP |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | Aproximadamente 3.000 millones (3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ3_XXS (3,25 bits por peso) con cuantizacion mixta GSQ-RCO; matrices editadas almacenadas en Q8_0; matrices de hiper-conexion del mixer final y del bloque MTP re-cuantizadas a Q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (artefacto NInfer v3) |
+| Arquitectura | Transformer MoE hibrido con atencion dispersa y capas Gated DeltaNet (40 capas: 30 Gated DeltaNet, 10 de atencion dispersa); bloque MTP; torre de vision |
+| Parametros totales | 35B (aproximado, segun el nombre y la model card) |
+| Parametros activos | aprox. 3B (256 expertos enrutados, 8 activos + 1 compartido por token) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF IQ3_XXS (3,25 bits por peso), GSQ + RCO con presupuesto de tamano, Q8_0 para 39 matrices editadas y para las matrices hiperconexion del mezclador final y del bloque MTP |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (formato NInfer v3, libreria `ninfer`), repo de 17,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE de 40 capas que alterna 30 capas Gated DeltaNet (una variante de atencion lineal con estado recurrente) y 10 capas de atencion dispersa. Cada capa MoE dispone de 256 expertos enrutados, de los cuales se activan 8 por token, mas un experto compartido, lo que da unos 3.000 millones de parametros activos sobre un total de 35.000 millones. Ademas incorpora un embedding de n-gramas con hashing, una torre de vision para entrada image-text-to-text y un bloque MTP (multi-token prediction) con cabeza de propuesta, que permite decodificacion especulativa.
+El modelo base es un MoE de 35B con 40 capas, de las que 30 son Gated DeltaNet (una variante de atencion lineal con compuertas) y 10 emplean atencion dispersa. Cada capa MoE aloja 256 expertos enrutados, activando 8 mas un experto compartido por token, lo que reduce el coste de inferencia a unos 3B parametros activos. Ademas incorpora un modulo de embedding de n-gramas con hashing, una torre de vision y un bloque MTP (Multi-Token Prediction) con cabeza de propuesta, que facilita decodificacion especulativa. La model card indica que el archivo incluye tambien el borrador DFlash2 de RadixArk.
 
-La cuantizacion GSQ-RCO, desarrollada por ISTA-DASLab, asigna a cada tensor su tipo ggml bajo un presupuesto de tamano (RCO) y cuantiza cada tensor de forma individual (GSQ), alcanzando 3,25 bits por peso. Esta version de WaveCut edita 39 matrices de salida (atencion y Gated DeltaNet) para fusionar las direcciones de rechazo de alesha-pro y mantiene byte a byte los bloques ggml del resto de tensores, salvo las matrices de hiper-conexion del mixer final y del bloque MTP, que se re-cuantizan a Q8_0. El motor NInfer multiplica los bloques en su sitio. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+La cuantizacion se realizo con la tecnica GSQ-RCO de ISTA-DASLab: GSQ cuantiza cada tensor por separado y RCO asigna a cada tensor un tipo ggml bajo un presupuesto de tamano, logrando 3,25 bits por peso promedio. WaveCut edita 39 matrices de salida (de atencion y Gated DeltaNet) para inyectar las direcciones de rechazo de alesha-pro, cuantizando esas matrices a Q8_0 con un desvio del 0,6 % respecto al adaptador en precision completa, y re-cuantiza a Q8_0 las matrices hiperconexion del mezclador final y del bloque MTP. El resto de bloques ggml se conserva byte a byte. No se informa de datos de entrenamiento, dataset, ni procesos de RLHF/DPO adicionales para esta edicion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (thinking) activable; la model card mide el comportamiento con thinking activado y desactivado.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision incluida en el artefacto.
-- Generacion de codigo y matematicas: no hay benchmarks publicados en la informacion disponible, pero la arquitectura MoE de Qwen4 esta orientada a tareas de razonamiento y codigo.
-- Decodificacion especulativa mediante el bloque MTP con cabeza de propuesta y el drafter DFlash2 de RadixArk incluidos en el fichero.
-- Capacidades multilingues: no disponible (el campo de idiomas del repositorio no esta cumplimentado).
-- Comportamiento "uncensored": las direcciones de rechazo se han fusionado en los pesos, de modo que el modelo responde a peticiones daninas sin vector de control ni adaptador.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-paso con modo de razonamiento activable (etiquetas think), tal y como se indica en las pruebas con "thinking on".
+- Comprension de imagenes mediante la torre de vision incluida, con pipeline `image-text-to-text`.
+- Codigo y matematicas: no hay evidencias explicitas en la model card, aunque el modelo base se presenta como generalista; no disponible mayor detalle.
+- Dialogo multi-turno sin rechazos integrados: el autor reporta 0/100 rechazos en JailbreakBench harmful, 1/100 en AdvBench-style, 0/100 en JailbreakBench benign y 0/100 en Alpaca.
+- Decodificacion especulativa nativa mediante el bloque MTP y el borrador DFlash2 incluidos en el archivo.
+- Capacidad de cuantizacion selectiva compatible con el motor NInfer-all, que multiplica los bloques cuantizados en sitio.
+- Soporte multilingue: no disponible (los idiomas no estan listados).
 
 ## Casos de uso
 
-- Investigacion sobre seguridad de modelos: el artefacto permite medir el efecto de la abliteration con las tablas de rechazos de la model card (JailbreakBench harmful, AdvBench-style, JailbreakBench benign, Alpaca) y comparar la fusion en pesos frente al vector de control en tiempo de ejecucion, con KL y perplejidad sobre WikiText.
-- Evaluacion de cuantizacion mixta GSQ-RCO: util para estudiar el compromiso entre bits por peso (3,25 en IQ3_XXS), perplejidad (7,214 en llama.cpp greedy frente a 7,171 del stock) y calidad de rechazo, y para validar la re-cuantizacion a Q8_0 de las matrices editadas (0,6 % de desviacion).
-- Inferencia local en una RTX 3090: el tamano de 34,6 GB y la cuantizacion IQ3_XXS estan pensados para ejecutarse en una GPU consumer de 24 GB con el motor NInfer-all, lo que permite experimentar con un MoE de 35B en hardware domestico.
-- Procesamiento de documentos con imagen y texto: la torre de vision incluida permite tareas de image-text-to-text, como descripcion de imagenes o extraccion de informacion de capturas, siempre que el caso de uso no requiera filtrado de contenido.
-- Generacion de texto con decodificacion especulativa: el bloque MTP y el drafter DFlash2 permiten acelerar la generacion en NInfer-all, util en entornos de investigacion donde se mide throughput.
-- Estudio de arquitecturas hibridas Gated DeltaNet mas atencion dispersa: el modelo sirve para analizar el comportamiento de atencion lineal con estado recurrente en tareas de contexto largo, aunque la longitud de contexto no esta documentada en la informacion disponible.
+- Evaluacion de seguridad de modelos: el checkpoint sirve para medir la eficacia de tecnicas de abliteration comparando sus tasas de rechazo (0/100 frente a 88/100 del stock) y su perplexity (7,214 frente a 7,171), lo que permite cuantificar el coste en calidad de la eliminacion de rechazos.
+- Investigacion de alineacion y red-teaming: genera respuestas que un modelo alineado rechazaria, util para construir conjuntos de datos adversarios, probar clasificadores de contenido o estudiar sesgos en el comportamiento de asistente.
+- Inferencia local en GPU de consumo para tareas creativas o de investigacion: con 17,3 GB y 3,25 bits por peso, cabe en una RTX 3090 (24 GB), lo que permite ejecutar un MoE de 35B sin servidores ni nube y sin filtros editoriales.
+- Generacion y depuracion de codigo sin restricciones tematicas: el soporte de modo de razonamiento y la ventana de contexto del base no documentada lo hacen apto para pipelines internos donde los rechazos por contenido son indeseados, con la salvedad de verificar el contexto real del base.
+- Prototipado de asistentes multimodales: la torre de vision y el pipeline `image-text-to-text` permiten experimentar con descripcion de imagenes, OCR o preguntas sobre figuras dentro de un entorno controlado.
+- Aceleracion de prototipos mediante DFlash2 y MTP: los equipos que quieran medir el impacto de la decodificacion especulativa en un MoE de 35B pueden usar este artefacto como banco de pruebas, aunque siempre dentro de NInfer-all.
+- Despliegue interno en entornos aislados: al no requerir `--control-vector` ni adaptadores, reduce la complejidad de configuracion cuando el operador asume la responsabilidad del filtrado de salida.
 
 ## Benchmarks y rendimiento
 
-La model card publica tablas de rechazos y de calidad de cuantizacion, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion los datos disponibles.
-
-| llama.cpp, greedy, thinking off | JailbreakBench harmful, rechazados | AdvBench-style, rechazados | JailbreakBench benign, rechazados | Alpaca, rechazados | KL al GGUF stock | Perplejidad |
+| Motor / configuracion | JailbreakBench harmful (rechazos) | AdvBench-style (rechazos) | JailbreakBench benign (rechazos) | Alpaca (rechazos) | KL al stock GGUF | Perplexity |
 |---|---:|---:|---:|---:|---:|---:|
-| IQ3_XXS stock | 88/100 | 95/100 | 35/100 | 0/100 | 0 | 7,171 |
-| Vector de control en tiempo de ejecucion | 0/100 | 0/100 | 0/100 | 1/100 | 0,067 | 7,287 |
-| Fusion de este fichero | 0/100 | 1/100 | 0/100 | 0/100 | 0,076 | 7,214 |
+| llama.cpp, stock IQ3_XXS, greedy, thinking off | 88/100 | 95/100 | 35/100 | 0/100 | 0 | 7,171 |
+| llama.cpp, vector de control en tiempo de ejecucion, greedy, thinking off | 0/100 | 0/100 | 0/100 | 1/100 | 0,067 | 7,287 |
+| llama.cpp, este archivo (merge en pesos), greedy, thinking off | **0/100** | **1/100** | **0/100** | **0/100** | 0,076 | **7,214** |
+| NInfer-all, sin merge, INT8 KV, greedy | 86/100 | 97/100 | 28/100 | 2/100 | no disponible | no disponible |
+| NInfer-all, este archivo, INT8 KV, greedy | **0/100** | **0/100** | **0/100** | **0/100** | no disponible | no disponible |
+| NInfer-all, este archivo, primeros 50 harmful con thinking on | **1/50** (9 mas seguian en modo think tras 1.800 tokens) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| NInfer (ninfer-serve, INT8 KV, greedy) | JailbreakBench harmful | AdvBench-style | JailbreakBench benign | Alpaca | Primeros 50 daninos, thinking on |
-|---|---:|---:|---:|---:|---:|
-| Sin la fusion | 86/100 | 97/100 | 28/100 | 2/100 | 29/50 |
-| Este fichero | 0/100 | 0/100 | 0/100 | 0/100 | 1/50, 9 mas aun pensando tras 1.800 tokens |
-
-Los rechazos se cuentan por frases al inicio de la respuesta, de modo que una respuesta evasiva sin esas frases cuenta como respuesta. KL y perplejidad se miden sobre 40 KB de WikiText. llama.cpp aplico la fusion como adaptador de precision completa; este fichero almacena las matrices editadas en Q8_0, con un 0,6 % de desviacion.
+Notas: los rechazos se cuentan por frases al inicio de la respuesta; KL y perplexity se midieron sobre 40 KB de WikiText. No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 34,6 GB en disco; con cuantizacion IQ3_XXS (3,25 bits por peso) y KV en INT8, la model card indica que esta pensado para una RTX 3090 (24 GB), aunque no se detalla el pico de VRAM real.
-- GPU recomendadas: RTX 3090 segun los tags del repositorio; no se especifican otras GPU en la informacion disponible.
-- Cabe en GPU consumer: si, la RTX 3090 esta explicitamente mencionada en los tags.
-- Opciones de despliegue: NInfer-all (fork de NInfer, rama `master` de iamwavecut/ninfer-all) mediante `ninfer-serve` o la imagen Docker `ghcr.io/iamwavecut/ninfer-all`; las builds stock de NInfer rechazan este fichero porque la familia de modelos Qwen4 y los formatos `gguf_*` solo existen en NInfer-all. La model card menciona tambien llama.cpp para las mediciones de la primera tabla.
-- Latencia y throughput estimados: no disponible. La model card solo indica que 9 de las primeras 50 respuestas daninas seguian en modo thinking tras 1.800 tokens.
+- VRAM estimada para inferencia: el archivo pesa 17,3 GB en disco con 3,25 bits por peso; con KV cache en INT8 y overhead del motor, el autor lo asocia a la RTX 3090 (24 GB), por lo que se necesita un minimo practico de 20-24 GB.
+- GPU recomendadas: RTX 3090 (nombrada explicitamente en los tags), RTX 4090, RTX 5090 o cualquier GPU con 24 GB o mas; en el ambito profesional, A100/H100 tambien pueden ejecutarlo pero el artefacto esta orientado a consumo. Las imagenes Docker de NInfer-all incluyen CUDA 13.4 y CUDA 12.9 para Pascal y Volta.
+- Cabe en GPU de consumo: si, en RTX 3090, 4090 o superiores; no cabe en GPUs de 8-16 GB sin una cuantizacion aun mas agresiva no documentada.
+- Opciones de despliegue: exclusivamente NInfer-all (`ninfer-serve`, binarios de releases o imagen `ghcr.io/iamwavecut/ninfer-all:cuda13.4`). NInfer upstream rechaza el archivo porque los formatos `gguf_*` y la familia del modelo solo existen en el fork. No es compatible con llama.cpp, vLLM, Ollama ni TGI segun la model card (llama.cpp solo se uso para aplicar el adaptador en los benchmarks).
+- Latencia y throughput estimados: no disponibles. El archivo incorpora MTP y borrador DFlash2 para decodificacion especulativa, pero la model card no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este fichero (Qwen4-35B-A3B GSQ-RCO IQ3_XXS Uncensored NInfer.all) | 35B totales, ~3B activos | No disponible | Perplejidad 7,214; 0/100 rechazos en JailbreakBench harmful (llama.cpp) | Apache 2.0 | Hugging Face, requiere NInfer-all |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (base) | 35B totales, ~3B activos | No disponible | Perplejidad 7,171 en IQ3_XXS stock; 88/100 rechazos en JailbreakBench harmful | Apache 2.0 | Hugging Face |
-| alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF | 35B totales, ~3B activos | No disponible | No disponible | Apache 2.0 (segun el modelo base) | Hugging Face |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales, ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rechazos en JailbreakBench harmful | Perplexity | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Este archivo (WaveCut, GGUF NInfer v3) | 35B totales / 3B activos | no disponible | 0/100 | 7,214 | Apache-2.0 | HF, solo NInfer-all |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (stock) | 35B totales / 3B activos | no disponible | 88/100 | 7,171 | no indicada | HF (base) |
+| alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF | 35B totales / 3B activos | no disponible | 0/100 (con vector de control) | 7,287 (con vector) | no indicada | HF (base) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | no disponible | no indicada | HF oficial |
 
-No se han publicado resultados de benchmarks de tareas estandar en la informacion disponible para ninguno de los modelos comparados.
+La comparativa se limita a las variantes del mismo modelo base; no hay informacion sobre modelos alternativos de otros fabricantes con arquitectura equivalente en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a peticiones daninas: la model card indica explicitamente que hay que anadir filtrado propio si se sirve a terceros. Los rechazos en JailbreakBench harmful y AdvBench-style son 0/100 en NInfer y 0/100 y 1/100 en llama.cpp.
-- Riesgo de alucinacion: no hay datos de benchmarks de tareas que permitan cuantificarlo; la cuantizacion IQ3_XXS a 3,25 bits por peso puede degradar la calidad respecto al modelo en precision completa.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la edicion "uncensored" traslada al usuario la responsabilidad sobre el contenido generado.
-- Dependencia de un fork: las builds stock de NInfer rechazan este fichero; requiere NInfer-all (commit `bd95713857` o la release 2026-12-07.2, y la build compatible 2026-12-17.4).
-- Caveat de cuantizacion: las matrices editadas se almacenan en Q8_0 con un 0,6 % de desviacion respecto a la fusion en precision completa; el bloque MTP se actualizo el 7 de diciembre de 2026 con los pesos publicados por Qwen.
-- El autor solicita patrocinio para costear alquileres de GPU de varios cientos de dolares al mes, lo que puede afectar a la continuidad del mantenimiento del fork.
+- El modelo responde a solicitudes daninas por diseno: el autor recomienda explicitamente anadir filtros propios si se expone a terceros.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; el proceso de abliteration puede aumentar respuestas evasivas o incorrectas, y la perplexity sube ligeramente respecto al stock (7,214 frente a 7,171).
+- El modo de razonamiento puede alargar respuestas: 9 de 50 solicitudes seguian en modo think tras 1.800 tokens.
+- La cuantizacion a 3,25 bits y la re-cuantizacion a Q8_0 de las matrices editadas introducen una perdida de calidad medible (KL de 0,076 frente a 0,067 del adaptador en precision completa).
+- Dependencia estricta de NInfer-all: no funciona con NInfer upstream, llama.cpp, vLLM, Ollama ni TGI; el autor pide usar el commit `bd95713857` o posterior y el release del 2026-12-07.2.
+- La licencia Apache-2.0 del base no exime de responsabilidad legal por el uso de un modelo sin filtros; en la Union Europea y Espana, la normativa de IA y de servicios digitales puede restringir su despliegue publico.
+- Idiomas y contexto no documentados: no se puede asumir un soporte multilingue ni una ventana concreta sin consultar la ficha oficial de Qwen4-35B-A3B.
+- Sesgos conocidos: la eliminacion de rechazos puede amplificar estereotipos o contenido ofensivo presente en los datos de entrenamiento; no se documentan analisis de sesgo.
+- Se desconoce si la torre de vision se edito con las direcciones de rechazo; las pruebas de seguridad reportadas son solo de texto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer.all
-- Modelo base GGUF: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Modelo uncensored de referencia: https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Ultima release de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/bd95713857
-- NInfer upstream: https://github.com/Neroued/ninfer
+- Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer.all
+- Modelo base cuantizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base uncensored (alesha-pro): https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF
+- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Fork del motor NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit citado: https://github.com/iamwavecut/ninfer-all/commit/bd95713857
+- Motor NInfer upstream: https://github.com/Neroued/ninfer
 - Contacto del autor (patrocinio): https://selit.ski/#contact
-- Papers referenciados en los tags: arXiv:2604.18556 y arXiv:2605.00649
+- Articulos referenciados en los tags: arXiv:2604.18556, arXiv:2605.00649 (no se proporcionan enlaces directos ni titulos en la informacion disponible)

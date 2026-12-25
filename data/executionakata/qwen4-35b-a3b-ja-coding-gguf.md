@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ja-coding-GGUF es una compilación de cuantizaciones GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario executionakata bajo licencia Apache 2.0. Se trata de una variante orientada a programación y uso general en japonés e inglés, construida sobre las cuantizaciones dinámicas Unsloth (`UD-*`) desde `UD-Q4_K_S` hasta `UD-Q8_K_XL`. La modificación aplicada no reentrena el modelo base: todos los bloques transformer (`blk.0..39`) y el embedding por capa del segundo shard permanecen bit a bit idénticos al original; solo se altera la matriz `output.weight` mediante un kit externo (`Qwen4-35B-A3B-ja-kit v0.5.0`) con perfil `coding` y una sonda invariante de bucle.
+Qwen4-35B-A3B-ja-coding-GGUF es una redistribución en formato GGUF del modelo Qwen/Qwen4-35B-A3B, una arquitectura MoE de unos 56.376 millones de parámetros totales (etiqueta "A3B" indica aproximadamente 3.000 millones de parámetros activos, aunque el dato exacto de activos no figura en la información). El autor, executionakata, aplica un kit de su propia creación (Qwen4-35B-A3B-ja-kit v0.5.0) para optimizar en frío la capa de salida (output.weight) de forma condicional a la generación en japonés e inglés, sin reentrenar el modelo base.
 
-El interés de esta ficha reside en que ejemplifica una técnica de ajuste sin entrenamiento (training-free) sobre la cabeza de salida de un modelo MoE: se anulan filas de vocabulario asociadas a idiomas extranjeros y chino, se atenúan condicionalmente filas de prosa inglesa y se preservan intactas las filas de japonés, código, Rust y tokens especiales. El objetivo declarado es eliminar la fuga de caracteres chinos y reducir la deriva hacia el inglés en respuestas japonesas de programación, sin añadir latencia de inferencia ni requerir LoRA o `logit_bias` en tiempo de ejecución.
+La modificación concreta aísla todas las capas del Transformer (blk.0..39) y la segunda shard PLE (per_layer_token_embd.weight) de forma bit a bit frente al original Unsloth, y reduce el peso de salida: pone a cero 53.492 filas de lenguas extranjeras (incluido chino), atenúa 92.205 filas de prosa inglesa condicionalmente y mantiene intactas 102.623 filas de japonés, código, Rust y tokens especiales. El objetivo es evitar fugas de chino en modelos orientados a código y conversación en japonés.
 
-El modelo base Qwen4-35B-A3B es un MoE con 56.376.690.560 parámetros totales según los safetensors del repositorio original, aunque la nomenclatura "35B-A3B" sugiere 35 mil millones de parámetros totales y 3 mil millones activos. Esta discrepancia entre el nombre y el recuento real de safetensors debe tenerse en cuenta. El repositorio ocupa 300,6 GB e incluye nueve cuantizaciones, con verificación diferencial completa de 248.320 filas en todas ellas, aunque solo `UD-Q4_K_XL` ha sido validada con generación real en GPU.
+El paquete se publica en nueve cuantizaciones Unsloth Dynamic (UD-Q4_K_S a UD-Q8_K_XL), entre 34,18 GB y 62,29 GB totales en dos shards, y está pensado para ejecutarse directamente en llama.cpp, LM Studio, Ollama y Strata sin logit_bias ni LoRA en tiempo de inferencia. Su relevancia actual radica en que ofrece una variante de código abierto (Apache-2.0) lista para usar en un modelo MoE grande con ventana de contexto no documentada y un énfasis especial en evitar contaminación lingüística.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 40 bloques (`blk.0..39`), con embedding por capa (PLE) en el segundo shard |
-| Parametros totales | 56.376.690.560 (dato de safetensors del modelo base); la nomenclatura indica 35B |
-| Parametros activos | 3B (según nomenclatura A3B; no confirmado en la informacion proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Unsloth Dynamic: UD-Q4_K_S, UD-Q4_K_M, UD-Q4_K_XL, UD-Q5_K_S, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K, UD-Q6_K_XL, UD-Q8_K_XL |
-| Idiomas soportados | ja, en |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer MoE (etiqueta A3B), con PLE (per-layer token embedding); Qwen4 |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub (etiqueta: 35B) |
+| Parametros activos | Aproximadamente 3.000 millones (por la etiqueta "A3B"); dato exacto no disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | UD-Q4_K_S, UD-Q4_K_M, UD-Q4_K_XL, UD-Q5_K_S, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K, UD-Q6_K_XL, UD-Q8_K_XL |
+| Idiomas soportados | Japones (ja) e ingles (en); lenguas extranjeras, incluido chino, suprimidas en output.weight |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (dos shards por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 40 bloques y un mecanismo de embedding por capa (PLE, `per_layer_token_embd.weight`) distribuido en el segundo shard. La variante publicada aquí no modifica ninguno de esos componentes: según la model card, los 40 bloques y el PLE del shard 2 son bit a bit idénticos a `unsloth/Qwen4-35B-A3B-GGUF`. La única edición se realiza sobre `output.weight`, la matriz de proyección al vocabulario, mediante el kit `Qwen4-35B-A3B-ja-kit v0.5.0` con perfil `coding` y la sonda `probe_ja_v2_loop_inv.npz`.
+El modelo base Qwen4-35B-A3B es un transformer Mixture-of-Experts de aproximadamente 56.376 millones de parámetros totales, del que solo una fracción (etiqueta A3B) se activa por token. La redistribución conserva íntegramente todas las capas del transformer (blk.0..39) y el mecanismo PLE en la segunda shard (per_layer_token_embd.weight), y no modifica ni reentrena el modelo. Todo el trabajo del autor se concentra en output.weight: aplica un pre-procesado training-free con el perfil `--profile coding` del kit y una sonda Paired Loop-Invariant Probe (`probe_ja_v2_loop_inv.npz`), que produce una selección condicional de filas (cero en 53.492 lenguas extranjeras/chino, atenuación en 92.205 de prosa inglesa y conservación exacta de 102.623 filas de japonés, código, Rust y tokens especiales). El autor describe el proceso como "no-zh-leak" (ausencia de fuga de chino) y lo verifica con 248.320 líneas de comparación de diferencias, con 0 errores.
 
-La intervención sobre `output.weight` se desglosa en tres grupos: 53.492 filas anuladas a cero (idiomas extranjeros, chino y prefijos UTF-8 estáticos), 92.205 filas de prosa inglesa con atenuación condicional y 102.623 filas de japonés, código, Rust y tokens especiales mantenidas sin cambios. No hay datos publicados sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. Tampoco se documenta ninguna innovación de decodificación especulativa ni atención lineal; el único elemento técnico diferencial es la optimización condicional de la cabeza de salida sin reentrenamiento.
+No se han documentado en la información proporcionada los datos de entrenamiento del modelo base (número de tokens, composición, RLHF, DPO), ni innovaciones de decodificación especulativa o atención lineal. El paquete incluye la advertencia de que la cuantización UD-Q4_K_XL ha sido la única verificada en GPU real; el resto se validó por comparación de ficheros y sondas.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, con sesgo explícito hacia el japonés en contextos de programación.
-- Generación de código, incluido código Rust (la model card menciona preservación de tokens y traits como `Fn`, `Eq`, `Ord`, `Hz` y `.take()`).
-- Razonamiento multi-paso y modo "thinking" heredado del modelo base Qwen4-35B-A3B (la model card cita los valores de muestreo recomendados para la variante Thinking).
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque el perfil `agent` aparece en las métricas de evaluación.
-- Capacidades multilingües limitadas a japonés e inglés; el chino y otros idiomas se han neutralizado deliberadamente en la cabeza de salida.
-- Uso como modelo de agente en pipelines de código: la evaluación `opencode_ja_eval.py` reporta 80 de 80 respuestas completadas y suites de código y razonamiento con puntuación 1.000.
-- Compatibilidad directa con LM Studio, llama.cpp, Ollama y Strata sin LoRA ni `logit_bias` en tiempo de ejecución.
+- Generación de texto y conversación multi-turno en japonés e inglés (pipeline: no disponible).
+- Programación orientada al perfil "coding": se conservan intactos tokens de código, incluido Rust (traits `Fn`, `Eq`, `Ord`, `Hz` y `.take()`), Python (`unittest` 7/7 PASS) y cadenas con fidelidad exacta (p. ej. `café.csv`, `設定.json`, `行列表現`, `能否`).
+- Escritura de prosa en japonés (modo "Novel" mencionado en los releases 0.6.0 del kit).
+- Supresión activa de lenguas extranjeras en la salida (0/0 en pruebas de fuga de 10.000 tokens visibles).
+- Think mode: las etiquetas think se citan de forma indirecta en la recomendación de parámetros de muestreo para el razonamiento de Qwen4-35B-A3B; no se documenta su funcionamiento concreto.
+- Compatibilidad de endpoints (tag `endpoints_compatible`) y uso con llama.cpp, LM Studio, Ollama y Strata.
+- No se documentan capacidades de visión ni audio; se remite a `mmproj`/`MTP` de la distribución sin modificar de Unsloth.
 
 ## Casos de uso
 
-- Asistencia a la programación en japonés: el modelo mantiene tokens de código, Rust y términos compuestos japoneses como `行列表現`, `配列表` o `時系列表`, lo que lo hace adecuado para autocompletado y revisión de código en equipos que trabajan en japonés.
-- Eliminación de fugas de chino en producción: al anular 53.492 filas de vocabulario asociadas al chino y a idiomas extranjeros, se reduce el riesgo de que aparezcan caracteres chinos en respuestas japonesas, un problema habitual en modelos multilingües entrenados con mezcla de idiomas.
-- Agentes de código multi-paso: el perfil `agent` y la suite `opencode_ja_eval.py` (80 de 80 respuestas completadas) respaldan su uso en bucles de razonamiento con llamadas a herramientas, siempre que se configure el muestreo recomendado.
-- Despliegue local en estaciones de trabajo: las cuantizaciones `UD-Q4_K_XL` (36,24 GB) y `UD-Q4_K_S` (34,18 GB) permiten ejecución en GPU de consumo de gama alta con llama.cpp o LM Studio, sin necesidad de infraestructura de servidor.
-- Generación de documentación técnica bilingüe japonés-inglés: la atenuación condicional de prosa inglesa y la preservación del japonés permiten alternar registros sin que el modelo derive hacia el inglés de forma involuntaria.
-- Integración en pipelines de CI/CD para revisión de código: la compatibilidad con `llama-server` y la verificación de integridad de procedencia (`qwen4_ja_kit.*`) facilitan su uso como servicio interno con trazabilidad de la modificación aplicada.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye nueve variantes con verificación diferencial de 248.320 filas, lo que permite seleccionar el equilibrio entre tamaño y fidelidad para experimentos de investigación.
+- Desarrollo de software en entornos japoneses: el modelo sirve como copiloto local de código para Rust y Python con verificación de rasgos y `unittest`, manteniendo tokens de código intactos y evitando colaciones de chino en los identificadores y cadenas.
+- Atención al cliente en japonés: conversaciones multi-turno con salida controlada y sin fugas de idiomas no deseados, gracias a la supresión de 0/0 lenguas extranjeras verificada en 5.994 posiciones.
+- Documentación técnica bilingüe japonés-inglés: generación de manuales y resúmenes con fidelidad literal de cadenas (nombres de fichero, claves JSON) validada por pruebas de ida y vuelta.
+- Generación de prosa y novelas en japonés: uso del modo "Novel" (recomendado en los releases 0.6.0) para borradores largos, con la reducción de colaciones en prosa de un 54 % (1,24 frente a un valor base no explicitado) documentada en `ja_novel`.
+- Inferencia local en estaciones de trabajo con GGUF: despliegue en LM Studio, Ollama o llama.cpp sin necesidad de logit_bias ni LoRA; por ejemplo, el autor ha probado `llama-server` CUDA13 2.86.1 con UD-Q4_K_XL, cargando en 8,7 s y ~12,7–12,8 tok/s.
+- Agentes de código y tareas multi-paso: con `top_k=20` y muestreo recomendado (temperature=1.0, top_p=0.95, min_p=0.0, repeat_penalty=1.0) se obtienen 80/80 respuestas completas (`stop`) en `opencode_ja_eval.py`, lo que lo hace utilizable como agente en pipelines.
+- Evaluación y control de calidad lingüística: la sonda de loop-invariance y el kit permiten validar la ausencia de fuga de chino en entornos de producción antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a métricas internas del kit de evaluación, no a benchmarks estándar como MMLU o HumanEval.
+| Metrica | UD-Q4_K_XL (IQ4_NL PLE), lp=1 | UD-Q4_K_XL (IQ4_NL PLE), lp=2 | Solo UD-Q4_K_XL verificado en GPU; resto por diff de ficheros |
+| --- | ---: | ---: | --- |
+| code Top-1 / KL / PPL | 99,00 % / 0,00086 / 1,976 (base 1,982) | 99,40 % / 0,00087 / 1,960 (base 1,966) | — |
+| english Top-1 / KL / PPL | 97,50 % / 0,00179 / 5,443 | 98,10 % / 0,00176 / 5,419 | — |
+| agent Top-1 / KL | 99,30 % / 0,00088 | 99,50 % / 0,00206 | — |
+| ja_novel PPL (mejora) | 36,217 (−3,94 %) | 36,170 (−3,94 %) | — |
+| ja_novel ingles/1k (k=20) | 1,24 (−54,4 %) | 1,19 (−56,3 %) | — |
+| Top-64 palabras prohibidas | 0 / 5.994 (base 1.355) | 0 / 5.994 (base 1.346) | — |
 
-| Metrica | UD-Q4_K_XL (lp=1) | UD-Q4_K_XL (lp=2) | Modelo base (lp=1) |
-|---|---|---|---|
-| `code` Top-1 | 99,00 % | 99,40 % | no disponible |
-| `code` KL | 0,00086 | 0,00087 | no disponible |
-| `code` PPL | 1,976 | 1,960 | 1,982 |
-| `english` Top-1 | 97,50 % | 98,10 % | no disponible |
-| `english` KL | 0,00179 | 0,00176 | no disponible |
-| `english` PPL | 5,443 | 5,419 | no disponible |
-| `agent` Top-1 | 99,30 % | 99,50 % | no disponible |
-| `agent` KL | 0,00088 | 0,00206 | no disponible |
-| `ja_novel` PPL | 36,217 (-3,94 %) | 36,170 (-3,94 %) | no disponible |
-| `ja_novel` ingles por 1k (k=20) | 1,24 (-54,4 %) | 1,19 (-56,3 %) | no disponible |
-| Top-64 palabras prohibidas | 0 / 5.994 | 0 / 5.994 | 1.355 / 5.994 |
+Test de humo en llama.cpp (llama-server CUDA 13 2.86.1, IQ4_NL shard 2): carga en 8,7 s, 12,7–12,8 tok/s, 4/4 cadenas japonesas retenidas, 0/0 lenguas extranjeras, 0 caracteres U+FFFD.
 
-En la prueba de humo con `llama-server` (CUDA 13, versión 2.86.1) sobre `UD-Q4_K_XL`, el modelo cargó en 8,7 segundos y generó a 12,7-12,8 tokens por segundo. La evaluación `opencode_ja_eval.py` con PLE `Q8_0` reportó 80 de 80 respuestas completadas, cero fugas de idioma extranjero en 10.000 tokens visibles (tasa 0,000, límite superior Wilson 95 % de 1,01 por 10k), Suite C = 1.000, Suite R = 1.000 y 7 de 7 pruebas de `unittest` superadas.
+Configuración con PLE Q8_0 de 21,76 GB (opción para usuarios de Strata): code KL 0,00087 (PPL 1,955) en lp=1 y 0,00087 (PPL 1,948) en lp=2; ja_novel PPL 36,112 (−3,92 %) y 35,928 (−3,89 %); Top-64 prohibidas 0/5.994. En `opencode_ja_eval.py` (lp=1 con 3 semillas y 60 respuestas; lp=2 con 20 respuestas) se alcanzaron 80/80 (`stop`), 0/0 lenguas extranjeras (límite Wilson 95 % superior 1,01/10k) y suites C y R en 1,000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 34-36 GB para `UD-Q4_K_S` y `UD-Q4_K_XL`; 41-43 GB para las variantes `UD-Q5_*`; 51-52 GB para `UD-Q6_*`; 62,29 GB para `UD-Q8_K_XL`.
-- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones Q6 y Q8; RTX 4090 (24 GB) no es suficiente para las cuantizaciones de este repositorio, que parten de 34,18 GB, salvo uso con offload a RAM.
-- Cabe en GPU de consumo: no de forma completa; requeriría offload parcial de capas a memoria del sistema con llama.cpp.
-- Opciones de despliegue: LM Studio, llama.cpp (`llama-server`), Ollama y Strata; la model card menciona además la posibilidad de sustituir el PLE por el `Q8_0` oficial de Unsloth (21,76 GB) en Strata mediante `--ple-gguf`.
-- Latencia y throughput: 12,7-12,8 tokens por segundo y carga en 8,7 segundos medidos en `llama-server` con CUDA 13 sobre `UD-Q4_K_XL`; no se especifica la GPU empleada.
-- Muestreo obligatorio: `top_k=20` o `min_p >= 0.01`, junto con los valores recomendados `temperature=1.0`, `top_p=0.95`, `min_p=0.0`, `repeat_penalty=1.0`.
+- VRAM estimada: entre 34,18 GB (UD-Q4_K_S) y 62,29 GB (UD-Q8_K_XL) de pesos; sumar KV cache y activaciones no disponibles. Con `llama.cpp` y PLE IQ4_NL, la carga real de la cuantización Q4_A_K_XL ronda 36,24 GB de pesos.
+- GPU recomendadas: A100 80 GB y H100 80 GB para las cuantizaciones superiores; en GPUs de 48 GB, las Q4/UD-Q5; para las Q6/Q8 se requieren 64–80 GB.
+- GPU de consumo: las cuantizaciones Q4 (34,18–36,24 GB) no caben en 24 GB (RTX 4090) sin offload a RAM/CPU. El autor ha verificado UD-Q4_K_XL en GPU real con llama.cpp, pero no especifica el modelo de GPU; en placas de 24 GB cabría un offload parcial.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama y Strata; el autor menciona `--ple-gguf` para sustituir la shard PLE por la oficial Q8_0.
+- Latencia y throughput: ~12,7–12,8 tok/s en el test de humo de `llama-server` con UD-Q4_K_XL; tiempo de carga 8,7 s. El resto de cuantizaciones sin medición en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| executionakata/Qwen4-35B-A3B-ja-coding-GGUF | 56,38 B totales (3 B activos según nomenclatura) | no disponible | Apache 2.0 | GGUF (9 cuantizaciones) | Cabeza de salida modificada para japonés y código |
-| Qwen/Qwen4-35B-A3B (base) | 56,38 B totales (3 B activos según nomenclatura) | no disponible | Apache 2.0 | safetensors | Modelo original sin modificación de vocabulario |
-| unsloth/Qwen4-35B-A3B-GGUF | 56,38 B totales (3 B activos según nomenclatura) | no disponible | Apache 2.0 | GGUF (UD-*) | Cuantizaciones dinámicas sin parche de salida |
-| executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF | no disponible | no disponible | Apache 2.0 | GGUF | Variante sin censura orientada a chat y prosa japonesa |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Qwen4-35B-A3B-ja-coding-GGUF | ~56.376 M totales (A3B) | no disponible | Code Top-1 99,0–99,4 % (tests propios del autor) | Apache-2.0 | GGUF en el Hub |
+| Qwen/Qwen4-35B-A3B (base) | ~56.376 M (A3B) | no disponible | Referencia de las pruebas del autor (base) | Apache-2.0 | pesos base/GGUF en el Hub |
+| unsloth/Qwen4-35B-A3B-GGUF | ~56.376 M (A3B) | no disponible | Sin diferencias en las capas; base para el parche | Apache-2.0 | GGUF UD-* en el Hub |
+| executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF (0.6.0) | ~56.376 M (A3B) | no disponible | Release mas reciente del kit (sin datos comparativos) | Apache-2.0 | GGUF UD-* en el Hub |
 
 ## Limitaciones y advertencias
 
-- La modificación de `output.weight` anula 53.492 filas del vocabulario; el modelo no debe emplearse para generar texto en chino u otros idiomas distintos del japonés y el inglés.
-- La atenuación condicional de 92.205 filas de prosa inglesa puede degradar la calidad del inglés en contextos no relacionados con código; la model card no cuantifica esta pérdida.
-- Solo `UD-Q4_K_XL` ha sido validada con generación real en GPU; las demás cuantizaciones pasaron verificación diferencial de 248.320 filas pero no benchmarks de generación.
-- El muestreo debe incluir `top_k=20` o `min_p >= 0.01`; sin ello, la anulación a `logit = 0.0` (en lugar de `-inf`) puede producir tokens no deseados.
-- No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, por lo que no es posible comparar su rendimiento general con otros modelos.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento en contextos largos; la longitud de contexto no está documentada.
-- La licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantías sobre la idoneidad del parche de vocabulario en producción.
-- El repositorio ocupa 300,6 GB, lo que exige espacio de almacenamiento considerable incluso para descargar una sola cuantización.
-- La discrepancia entre el nombre "35B" y los 56,38 mil millones de parámetros de los safetensors debe verificarse antes de dimensionar infraestructura.
+- El parche de `output.weight` es específico para japonés e inglés; las lenguas extranjeras (incluido el chino) quedan explícitamente suprimidas, por lo que el modelo no es adecuado para tareas multilingües generales.
+- Sesgos: no se documentan sesgos del modelo base ni del parche; la redistribución hereda los del base Qwen4-35B-A3B.
+- Riesgo de alucinación: no evaluado en la información disponible; como en cualquier LLM, persiste la posibilidad de inventar contenido.
+- Contexto máximo no disponible: no se documenta el tamaño de ventana ni límites de idioma más allá del filtrado de salida.
+- Muestreo obligatorio: con `top_k=20` (o `min_p >= 0.01`) recomendado, porque el filtrado usa `logit = 0.0` y no `-inf`; sin esa configuración el filtro puede no comportarse como se espera.
+- La única cuantización verificada con generación en GPU es UD-Q4_K_XL; el resto solo se validó con comparación de ficheros (248.320 líneas de diff, 0 errores).
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe adjuntar la licencia y los avisos de copyright originales.
+- En producción, el tamaño de pesos (34–62 GB) exige planificación de memoria; las cuantizaciones Q4 pueden no caber en GPUs de 24 GB sin offload.
+- El repositorio tiene 300,6 GB por contener las nueve cuantizaciones; conviene descargar solo la cuantización necesaria.
+- Al modelo base se le atribuye un "thinking mode" de etiquetas think recomendado con parámetros de muestreo Qwen4; el parche no documenta su comportamiento concreto ni si se conserva plenamente tras la modificación de la capa de salida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-coding-GGUF
-- Kit de herramientas: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
-- Repositorio del kit en GitHub: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit
-- Variante Heretic v2 para chat: https://huggingface.co/executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF
-- Cuantizaciones originales de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-coding-GGUF
+- https://huggingface.co/Qwen/Qwen4-35B-A3B
+- https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
+- https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
+- https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
+- https://huggingface.co/executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF
+- https://github.com/executionakata/Qwen4-35B-A3B-ja-kit
+- https://github.com/executionakata/Qwen4-35B-A3B-ja-kit/releases/tag/v0.6.0

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/kanana-2-o-1.3b-NVFP4",
   "created_at": "2026-12-11T10:04:16.000Z",
-  "updated_at": "2026-12-23T23:45:58.000Z",
+  "updated_at": "2026-12-24T14:52:02.000Z",
   "license": "kanana-open-license",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 210,
+  "downloads_30d": 221,
   "trending_score": 0,
   "parameters": 1530024320,
   "parameters_human": "1.53B",

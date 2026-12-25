@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba. Con 35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, el modelo esta disenado para ofrecer un equilibrio entre capacidad de razonamiento y eficiencia computacional. Esta ficha concreta documenta la conversion del modelo original al formato LiteRT-LM, realizada por la comunidad litert-community, orientada a la inferencia en dispositivos con aceleracion GPU via WebGPU y Metal, asi como en CPU.
+Qwen3.6-35B-A3B en formato LiteRT-LM es una conversión comunitaria del modelo MoE Qwen/Qwen3.6-35B-A3B publicada por litert-community, pensada para ejecutarse con el runtime LiteRT-LM (Google) en GPU mediante WebGPU/Metal y en CPU. El modelo original es un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que permite una decodificación muy rápida pese al tamaño del checkpoint. Esta conversión fija la ventana de contexto en 4.096 tokens y ofrece variantes solo de texto y multimodales (texto + una imagen).
 
-La conversion a LiteRT-LM es relevante porque permite ejecutar un modelo de 35B parametros en hardware de consumo y estaciones de trabajo sin necesidad de infraestructura de servidor dedicada. Los archivos publicados emplean cuantizacion int8 en los expertos y capas lineales, con el router y el experto compartido en fp32, lo que reduce el peso a unos 36-43 GB segun la variante. El modelo soporta entrada de texto y, en las variantes VL, tambien imagenes, con una ventana de contexto de 4096 tokens.
+La relevancia de esta release está en el despliegue local: los archivos `.litertlm` están cuantizados (int8 por canal en expertos y capas lineales, con router y algunas puertas en fp32) y se ejecutan con `litert-lm` 0.20.0 sin necesidad de servidores GPU propietarios. El autor reporta, en un Apple M4 Max de 128 GB, 81,574 tok/s de decodificación y 1.493,784 tok/s de prefill con el archivo int8 de GPU a través de WebGPU (medición del 2026-11-24).
 
-La relevancia actual de esta ficha radica en que demuestra la viabilidad de desplegar modelos MoE de gran tamano en entornos locales con aceleracion grafica, un paso hacia la inferencia privada y de baja latencia fuera de la nube. No obstante, la informacion disponible sobre el modelo base (datos de entrenamiento, benchmarks, capacidades detalladas) es limitada en esta conversion, por lo que muchos apartados se marcan como no disponibles.
+La licencia heredada es Apache 2.0 y el repo cuenta con 1.527 descargas y 237,5 GB de tamaño total, repartidos en seis ficheros de entre 36,43 GB y 43,01 GB. No se publican benchmarks de calidad en la información disponible; las únicas cifras oficiales son de rendimiento y de precisión funcional puntual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (MoE) |
-| Parametros totales | 35 mil millones (35B) |
-| Parametros activos | aproximadamente 3 mil millones (3B) |
-| Longitud de contexto | 4096 tokens (en los archivos LiteRT-LM) |
-| Tipos de cuantizacion | int8 por canal en expertos y capas lineales; router, gate del experto compartido y tabla de tokens en fp32; variantes mixed int8 con expertos int8 y resto fp32; vision encoder fp16 con adaptador int8 |
-| Idiomas soportados | ingles (segun la model card) |
+| Arquitectura | Transformer MoE con capas de atención lineal y atención estándar (según referencias a "linear-attention layers" en la model card) |
+| Parámetros totales | 35B (modelo base Qwen3.6-35B-A3B) |
+| Parámetros activos | A3B según nomenclatura del modelo base (no se detalla el número exacto en la información disponible) |
+| Longitud de contexto | 4.096 tokens (sufijo `ekv4096` en todos los ficheros); una imagen de 512×512 consume 256 tokens |
+| Tipos de cuantización | int8 por canal en expertos y capas lineales; router, puerta del experto compartido y tabla de tokens en fp32; variantes `mixed_int8` (expertos int8, resto fp32) y codificador de visión con pesos fp16 + adaptador int8 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | litertlm (LiteRT-LM) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); requiere LiteRT-LM 0.20.0 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B emplea una arquitectura Transformer con Mixture of Experts, en la que cada token activa aproximadamente 3 mil millones de parametros de un total de 35 mil millones. Esta diseno reduce el coste computacional por token en comparacion con un modelo denso del mismo tamano, manteniendo una capacidad de representacion elevada. La conversion a LiteRT-LM preserva esta estructura MoE y aplica cuantizacion selectiva: los expertos y las capas lineales se cuantizan a int8 por canal, mientras que el router, la compuerta del experto compartido y la tabla de tokens permanecen en fp32 para preservar la precision en el enrutamiento.
+El modelo base Qwen3.6-35B-A3B es un transformer de mezcla de expertos con capas de atención lineal combinadas con atención estándar; la model card menciona explícitamente "linear-attention layers" al advertir sobre el token `<|endoftext|>`, que esas capas interpretan como relleno. El checkpoint original se ha convertido a LiteRT-LM en seis variantes dirigidas a distintos backends: GPU por WebGPU (activaciones fp16), GPU por Metal con LiteRT-LM compilado desde fuente (activaciones fp32), CPU (activaciones fp32) y dos variantes multimodales que añaden un codificador de visión con pesos fp16 y un adaptador int8. Para los ficheros int8 de GPU, los pesos de normalización q/k se verificaron frente al modelo fuente aplicando una permutación de rotación parcial.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La model card de la conversion se centra en los aspectos de despliegue y rendimiento, no en el entrenamiento. La innovacion tecnica destacable de esta ficha es la propia conversion a LiteRT-LM, que incluye variantes para GPU (WebGPU y Metal) y CPU, con soporte para decodificacion de texto e imagen. Se menciona que los pesos de normalizacion q/k de los archivos int8 para GPU coinciden con los del modelo fuente tras aplicar una permutacion de rotary parcial.
+No hay información sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en la documentación proporcionada. Tampoco se documentan innovaciones de decodificación especulativa. La model card advierte de una limitación técnica del runtime: en el código LiteRT `bf49eb62` (referenciado en el WORKSPACE de LiteRT-LM 0.20.0), la cuantización de activaciones en tiempo de ejecución de XNNPACK no se aplica a los decodificadores de texto de los ficheros de CPU, lo que puede afectar a la precisión.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo produce respuestas y muestra su proceso de pensamiento entre etiquetas think, segun se describe en la model card.
-- Aritmetica basica: la model card demuestra la resolucion de sumas simples (17 + 25 = 42).
-- Procesamiento de imagenes: las variantes VL aceptan una imagen de 512 x 512, que consume 256 de los 4096 tokens de contexto, y pueden responder preguntas sobre el contenido visual.
-- Soporte multilingue: limitado al ingles segun la model card; no se documentan otros idiomas.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de pensamiento (thinking): si, el modelo imprime su pensamiento entre etiquetas think antes de la respuesta final.
-- Capacidades de audio: no disponible.
+- Generación de texto en inglés con modo de razonamiento: la CLI imprime el pensamiento del modelo entre etiquetas think antes de la respuesta final.
+- Aritmética y razonamiento básico (el ejemplo oficial resuelve "What is 17 + 25?" con respuesta 42).
+- Comprensión de una imagen por prompt en las variantes `vl` (p. ej., clasificar una foto de 512×512 como "Cat").
+- Ejecución local en GPU mediante WebGPU o Metal y en CPU multihilo (`--cpu-thread-count`).
+- API de ejecución de un solo turno con control de muestreo (`--top-k 1`, `--cache no` en los ejemplos).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: el modelo puede ejecutarse en un Apple M4 Max con 128 GB mediante LiteRT-LM y WebGPU, con 81.574 tok/s de decodificacion y 1.493 tok/s de prefill, adecuado para prototipado y desarrollo sin dependencia de la nube.
-- Asistente de razonamiento con visualizacion del pensamiento: gracias a la salida de etiquetas think, es util en entornos educativos o de depuracion donde se quiere inspeccionar el razonamiento del modelo antes de la respuesta final.
-- Procesamiento de imagenes en local: las variantes VL permiten clasificar o describir imagenes de 512 x 512 en el dispositivo, util para aplicaciones de privacidad donde la imagen no debe salir del equipo.
-- Despliegue en CPU para entornos sin GPU: la variante mixed int8 para CPU permite ejecutar el modelo con 12 hilos de CPU, adecuado para servidores sin aceleracion grafica o para pruebas de integracion.
-- Experimentacion con modelos MoE en hardware de consumo: investigadores pueden estudiar el comportamiento de un MoE de 35B en un equipo de sobremesa, con contextos de 4096 tokens, para tareas de analisis y evaluacion.
-- Desarrollo de aplicaciones de texto con contexto medio: la ventana de 4096 tokens es suficiente para conversaciones multi-turno breves, resumenes de documentos cortos o generacion de respuestas en ingles.
-- Pruebas de cuantizacion y rendimiento: los archivos publicados permiten comparar el rendimiento de distintas estrategias de cuantizacion (int8 completo frente a mixed int8) en GPU y CPU, util para ingenieros que evaluan compromisos entre precision y velocidad.
+- Asistente local en Mac con GPU: usar el fichero `int8_gpu_afp32_ekv4096` en Metal o `int8_gpu_ekv4096` en WebGPU para respuestas interactivas con 81,574 tok/s de decodificación en un M4 Max, sin depender de la nube.
+- Clasificación y triaje de imágenes simples: las variantes `vl` permiten etiquetar una imagen por prompt (por ejemplo, identificar el animal o el objeto principal) en local, con un coste de 256 tokens por imagen de 512×512 dentro de la ventana de 4.096.
+- Procesamiento por lotes en CPU: los ficheros `mixed_int8_cpu` de 42,15 GB y 43,01 GB permiten ejecutar el modelo en servidores sin GPU usando 12 hilos, útil para tareas offline de resumen o extracción de texto en inglés.
+- Pruebas de concepto de modelos MoE en dispositivos: validar el comportamiento de una arquitectura 35B-A3B con 3B activos en entornos WebGPU antes de invertir en infraestructura GPU mayor.
+- Evaluación de cuantización en producción: comparar las variantes `int8` y `mixed_int8` (y fp16 frente a fp32 en activaciones) sobre las mismas preguntas para medir el impacto de la cuantización en la calidad y en el bucle de pensamiento.
+- Integración en herramientas de escritorio con Python 3.10+: empaquetar `litert-lm` 0.20.0 en una aplicación de escritorio que llame al CLI o a su API para generación de texto en inglés con ventana reducida de 4.096 tokens.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de rendimiento medidos en un Apple M4 Max con 128 GB y LiteRT-LM 0.20.0, el 24 de noviembre de 2026. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas reportadas son de rendimiento en hardware concreto:
 
-| Archivo | Runtime | Prefill (tok/s) | Decode (tok/s) | Memoria pico |
-|---|---|---:|---:|---|
-| qwen36_35b_a3b_int8_gpu_ekv4096.litertlm | LiteRT-LM 0.20.0, GPU (WebGPU) | 1.493,784 | 81,574 | no disponible |
+| Métrica | Valor | Condiciones |
+|---|---|---|
+| Decodificación | 81,574 tok/s | Apple M4 Max, 128 GB, LiteRT-LM 0.20.0, archivo `int8_gpu`, WebGPU, medido el 2026-11-24 |
+| Prefill | 1.493,784 tok/s | Mismas condiciones |
+| Precisión funcional | Respuesta "42" a "What is 17 + 25?" | Ejemplo oficial con `--top-k 1 --cache no` |
+| Precisión multimodal | Respuesta "Cat" a una foto de 512×512 de un gato | Variantes `vl`, GPU WebGPU y CPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los archivos ocupan entre 36,43 GB y 43,01 GB en disco; se requiere al menos esa cantidad de memoria unificada o VRAM para cargarlos, mas el overhead del runtime.
-- GPU recomendadas: Apple M4 Max con 128 GB (medido); no se han probado otras GPU en la informacion proporcionada.
-- Cabe en GPU de consumo: no se ha verificado en GPU de consumo como RTX 4090; el tamano de los archivos (36-43 GB) supera la VRAM de muchas GPU de consumo, aunque podria caber en modelos con 48 GB o mas.
-- Opciones de despliegue: LiteRT-LM 0.20.0 (Python 3.10 o superior), con backends GPU (WebGPU en macOS, Metal compilado desde fuente) y CPU.
-- Latencia y throughput: en Apple M4 Max con WebGPU, 81,574 tok/s de decodificacion y 1.493,784 tok/s de prefill para el archivo int8 GPU.
-- Notas: en Metal es necesario usar los archivos con sufijo afp32; el archivo int8 GPU solicita activaciones fp16 y en Metal puede agotar el limite de 2048 tokens en el pensamiento. No se probo en telefonos ni en Android GPU/CPU ni en iOS.
+- VRAM/RAM: los ficheros ocupan entre 36,43 GB (`int8_gpu`, `int8_gpu_afp32`) y 43,01 GB (`vl_mixed_int8_cpu`); se necesita memoria unificada o RAM suficiente para el fichero más las activaciones (los ficheros que piden fp32 son los más exigentes).
+- GPU recomendadas: el autor solo ha medido en un Apple M4 Max de 128 GB; no se han probado Android GPU, Android CPU ni iOS/iPhone.
+- GPU de consumo: no hay datos de ejecución en RTX 4090 u otras GPU de consumo; el backend documentado es WebGPU/Metal sobre macOS.
+- Despliegue: runtime LiteRT-LM 0.20.0 (`pip install litert-lm==0.20.0`, Python 3.10+; probado con Python 3.13). Para Metal hay que compilar LiteRT-LM desde fuente con el acelerador Metal. LiteRT-LM 0.19.1 y 0.19.2 fallan en la operación `moe` porque sus kernels rechazan SiLU, que usan los expertos de estos ficheros.
+- Latencia y throughput: 81,574 tok/s de decodificación y 1.493,784 tok/s de prefill en M4 Max con el fichero int8 de GPU por WebGPU; no hay cifras para CPU ni para otras GPU.
+- Advertencia de backend: en Metal, el fichero int8 de GPU pide activaciones fp16 y, según el autor, el pensamiento del modelo alcanzó el límite de 2.048 tokens en 12 de 12 ejecuciones de una de las 12 preguntas de control; por eso recomienda usar los ficheros `_afp32_` en Metal.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa rigurosa. Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B (LiteRT-LM) | 35B totales, ~3B activos | 4.096 tokens en esta conversión | `.litertlm`, LiteRT-LM 0.20.0 | Apache 2.0 | Hugging Face, 1.527 descargas |
+| Qwen/Qwen3.6-35B-A3B (original) | 35B totales, ~3B activos | No disponible en la documentación proporcionada | Pesos originales (no especificado) | Apache 2.0 | Hugging Face |
+| Otras conversiones LiteRT-LM de modelos MoE | No disponible | No disponible | `.litertlm` | No disponible | No disponible |
+
+No se dispone de datos de benchmarks que permitan comparar la calidad de esta conversión frente al modelo original ni frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada; como todo modelo generativo, existe riesgo inherente.
-- Limitaciones de contexto: la ventana se limita a 4096 tokens en los archivos LiteRT-LM; una imagen de 512 x 512 consume 256 tokens.
-- Limitaciones de idioma: la model card solo declara soporte de ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe consultar la licencia del modelo base Qwen3.6-35B-A3B para condiciones adicionales.
-- Caveats de produccion: la conversion solo se midio en un escritorio Apple M4 Max; no se probo en telefonos, Android ni iOS. LiteRT-LM 0.19.1 y 0.19.2 fallan en la operacion moe por rechazar SiLU. En Metal, el archivo int8 GPU puede agotar el limite de tokens en el pensamiento. La cuantizacion int8 puede afectar a la precision en comparacion con el modelo original en fp32.
-- El modelo base no esta documentado en esta ficha; se desconoce su comportamiento en tareas complejas de razonamiento, codigo o matematicas.
+- Solo inglés: la model card declara `language: en`; no hay evidencia de calidad multilingüe.
+- Contexto limitado a 4.096 tokens en todas las variantes, muy por debajo de las ventanas habituales de modelos comparables; además, una imagen de 512×512 consume 256 tokens.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; el modo de razonamiento puede entrar en bucles, como muestra el caso del tope de 2.048 tokens en Metal con el fichero int8 de GPU.
+- Token especial: no incluir `<|endoftext|>` en el prompt de los cuatro ficheros de texto, porque las capas de atención lineal lo interpretan como relleno.
+- Compatibilidad estricta: requiere LiteRT-LM 0.20.0 o superior; las versiones 0.19.1 y 0.19.2 fallan por el kernel `moe` con SiLU.
+- Precisión en CPU: en LiteRT `bf49eb62`, la cuantización de activaciones de XNNPACK no se aplica al decodificador de texto de los ficheros de CPU; el autor no verificó la wheel 0.20.0 al respecto.
+- Cobertura de plataformas: solo medido en macOS de sobremesa; sin datos para Android, iOS, GPU de consumo NVIDIA/AMD ni servidores.
+- Licencia Apache 2.0: permite uso comercial, pero la conversión es comunitaria (litert-community) y no está respaldada por el autor del modelo original; conviene verificar el fichero LICENSE vinculado al modelo base.
+- Tamaño de repositorio de 237,5 GB: la descarga completa de todas las variantes es costosa; hay que seleccionar un único fichero según el backend.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la conversion: https://huggingface.co/litert-community/Qwen3.6-35B-A3B
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Qwen3.6-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Detalles tecnicos de la conversion: https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/DETAILS.md
-- Seccion de archivos GPU: https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/DETAILS.md#gpu-files
-- Seccion de precision: https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/DETAILS.md#accuracy
-- Seccion de compilacion del runtime: https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/DETAILS.md#build-the-runtime
+- Detalles técnicos (GPU files, accuracy, build the runtime): https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/DETAILS.md
+- Ficheros:
+  - https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/qwen36_35b_a3b_int8_gpu_ekv4096.litertlm
+  - https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/qwen36_35b_a3b_mixed_int8_cpu_ekv4096.litertlm
+  - https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/qwen36_35b_a3b_vl_int8_gpu_afp32_ekv4096.litertlm
+  - https://huggingface.co/litert-community/Qwen3.6-35B-A3B/blob/main/qwen36_35b_a3b_vl_mixed_int8_cpu_ekv4096.litertlm

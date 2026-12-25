@@ -1,106 +1,108 @@
 # ThakiCloud/MetisRCA-E4B
 
 ## Resumen
-MetisRCA-E4B es un modelo especializado en diagnostico de causa raiz de incidentes, desarrollado por ThakiCloud como un fine-tune del checkpoint `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. Su funcion es recibir un sintoma, una lista de causas candidatas procedentes de un runbook y un conjunto de observaciones de solo lectura identificadas por id, y devolver un unico objeto JSON con la causa raiz demostrable, los identificadores de evidencia que la sustentan, la siguiente herramienta a ejecutar y el estado de confianza. Esta disenado para integrarse como capa de seleccion de evidencia y abtencion dentro de bucles de agentes de diagnostico de incidentes.
 
-El modelo resuelve un problema concreto: forzar a un modelo pequeno a no inventar causas cuando las observaciones no las determinan. Cuando la evidencia es insuficiente, responde `INSUFFICIENT_EVIDENCE` y nombra la siguiente herramienta de solo lectura, lo que permite al agente recoger mas datos y volver a invocarlo. Con aproximadamente 8.000 millones de parametros totales y pesos publicados en BF16 y GGUF, esta pensado para despliegues on-device u on-premise en plataformas Kubernetes, GPU y bases de datos.
+MetisRCA-E4B es un modelo especializado en diagnóstico de causa raíz (root-cause analysis, RCA) de incidentes, publicado por ThakiCloud como un fine-tune de `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. El modelo recibe un síntoma, una lista de causas candidatas provenientes de un runbook y un conjunto de observaciones de solo lectura con identificadores, y responde con un único objeto JSON que contiene la causa raíz demostrable, los identificadores de las observaciones que la deciden, la siguiente herramienta a invocar o `INSUFFICIENT_EVIDENCE` cuando la evidencia no basta.
 
-La relevancia actual reside en su enfoque en la abtencion calibrada: declara una tasa de causas fabricadas del 0,26% sobre un conjunto de test interno de 1566 filas no vistas. No obstante, el propio autor advierte que en mecanismos nunca vistos durante el entrenamiento queda por debajo de Qwen3.5-4B en una comparativa tipo Cloud-OpsBench (0,783 frente a 0,831) y sobre-abstiene en aproximadamente el 15% de las filas determinables.
+Su relevancia radica en el diseño explícito para la abstención y el anclaje en evidencia: está pensado como capa de selección de evidencia dentro de un bucle de agente de diagnóstico de incidentes, no como un modelo de propósito general. El checkpoint BF16 original almacena 8.000 millones de parámetros totales (7.520 millones en los ficheros GGUF, que excluyen las torres de audio y visión del checkpoint original) y está orientado a despliegue on-device, con tres cuantizaciones GGUF publicadas.
+
+La familia incluye otros especialistas sobre la misma base (FleetWorker-E4B y KO-VoicePersona-E4B) con licencia OpenMDW-1.1 y el mismo esquema de ficheros: adaptador PEFT, pesos BF16 fusionados y tres GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Nemotron-3.5-Bolt-E4B, tag gemma4); fine-tune con LoRA |
-| Parametros totales | 7.996.156.490 (~8B) |
+| Arquitectura | Transformer (base Nemotron 3.5 Bolt E4B; etiqueta `gemma4` en los tags) |
+| Parametros totales | 8,00 B en el checkpoint BF16 original; 7,52 B en los GGUF (sin torres de audio y visión) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos fusionados), GGUF Q4_K_M, GGUF Q4_K_M-NV, GGUF Q8_0 |
+| Tipos de cuantizacion | BF16 (fusionado), Q4_K_M, Q4_K_M-NV, Q8_0, adaptador PEFT (LoRA) |
 | Idiomas soportados | en |
-| Licencia | OpenMDW-1.1 (etiquetada como `other` con `license_name: openmdw-1.1`) |
-| Formato de pesos | safetensors (adaptador PEFT en `adapter/` y pesos BF16 fusionados), GGUF |
+| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, un checkpoint de aproximadamente 8.000 millones de parametros con arquitectura transformer decoder-only (el autor lo etiqueta con `gemma4` y `nemotron`). Sobre esa base se aplica un fine-tune mediante LoRA, cuyo adaptador se publica en el subdirectorio `adapter/`, junto con los pesos BF16 fusionados y tres ficheros GGUF. El repositorio incluye tambien un fichero `imatrix` para la cuantizacion GGUF.
 
-El entrenamiento se orienta a una tarea de formato estricto: una llamada por estado de diagnostico, con el contrato fijado en el system prompt y la respuesta limitada a un objeto JSON con las claves `root_cause`, `evidence_ids`, `next_tool` y `confidence_state`. Segun la model card, las etiquetas de entrenamiento provienen de ground truth de benchmark y de reglas, no de un modelo de lenguaje. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo opera con el chat template del checkpoint base y con el modo de razonamiento desactivado (`enable_thinking=False`).
+El modelo parte de `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` y se obtiene mediante un fine-tune con LoRA (adaptador publicado en `adapter/`). Se usa con la plantilla de chat del checkpoint base y con el modo de razonamiento desactivado (`enable_thinking=False`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Como innovacion destacable, el autor publica una politica opcional de abtencion en tiempo de inferencia (`abstain_policy.py`, calibrada como v4) que reutiliza los mismos pesos y eleva el top-1 en mecanismos nunca vistos de 0,783 a 0,824 (0,828 en la comparativa tipo Cloud-OpsBench), reduciendo la sobre-abtencion del 15% al 9,4% sin incrementar las causas fabricadas.
+La innovación técnica destacable es el contrato de salida estricto: una llamada por estado de diagnóstico, con un objeto JSON de cuatro campos (`root_cause`, `evidence_ids`, `next_tool`, `confidence_state`). Las etiquetas de entrenamiento provienen de ground truth de benchmark y de reglas, no de un modelo de lenguaje. Además, se publica una política de abstención en tiempo de inferencia (`abstain_policy.py`, calibrada como v4) que opera sobre los mismos pesos y eleva el top-1 en mecanismos nunca vistos de 0,783 a 0,824 en Cloud-OpsBench, reduciendo la sobre-abstención del 15 % al 9,4 % sin aumentar las causas fabricadas.
 
 ## Capacidades
-- Diagnostico de causa raiz de incidentes a partir de sintoma, causas candidatas de runbook y observaciones identificadas por id.
-- Seleccion de evidencia: devuelve los `evidence_ids` concretos que deciden el diagnostico.
-- Abtencion explicita: responde `INSUFFICIENT_EVIDENCE` y propone la siguiente herramienta de solo lectura (`next_tool`) cuando las observaciones no determinan la causa.
-- Salida estructurada garantizada en un unico objeto JSON con cuatro campos.
-- Soporte de tool calling en el sentido de nombrar la siguiente herramienta de inspeccion, no de invocacion arbitraria.
-- Integracion en bucles de agentes multi-paso: cada llamada corresponde a un estado de diagnostico y permite iterar recogiendo mas evidencia.
-- Capacidad multimodal declarada por el pipeline (`image-text-to-text`), si bien la model card no documenta tareas de vision.
-- Capacidades multilingues limitadas al ingles (`en`).
-- No se documenta modo de razonamiento extendido; se usa con thinking desactivado.
+
+- Generación de texto estructurada: devuelve exactamente un objeto JSON con causa raíz, evidencia, siguiente herramienta y estado de confianza.
+- Diagnóstico de causa raíz sobre candidatos de runbook y observaciones de solo lectura.
+- Selección de evidencia decisiva mediante identificadores de observación.
+- Abstención explícita: responde `INSUFFICIENT_EVIDENCE` y propone la siguiente herramienta de solo lectura cuando la evidencia no determina la causa.
+- Soporte de bucles de agente multi-paso: cada llamada corresponde a un estado de diagnóstico y el agente puede iterar tras recibir `next_tool`.
+- Capacidad multilingüe: solo inglés (en).
+- Modo de razonamiento desactivado por defecto (`enable_thinking=False`) en la plantilla del checkpoint base.
+- No se documentan capacidades de visión, audio ni tool calling genérico; el campo `next_tool` es parte del contrato JSON del dominio.
 
 ## Casos de uso
-- Diagnostico automatizado de incidentes en Kubernetes: el modelo recibe el sintoma de alerta, las causas candidatas del runbook y las metricas de los servicios, y devuelve la causa demostrable con los ids de observacion que la sustentan, lo que permite a un operador o a un modelo mayor revisar el veredicto.
-- Capa de abtencion en bucles de agentes SRE: cuando las observaciones no bastan, el modelo indica la siguiente herramienta de solo lectura a ejecutar, evitando que el agente cierre un diagnostico sin evidencia suficiente.
-- Triaje de alertas en plataformas de GPU y bases de datos: con causas candidatas como fugas de memoria, defectos de codigo o saturacion de CPU o disco, el modelo discrimina entre mecanismos plausibles usando las metricas antes y despues de la alerta.
-- Investigacion sobre grounding de evidencia en modelos pequenos: sirve como punto de partida para estudiar como un modelo de ~8B selecciona observaciones decisivas y calibra su abtencion.
-- Base para fine-tunes propios sobre otro runbook o formato de telemetria: el adaptador LoRA y los pesos fusionados permiten reentrenar sobre un catalogo de causas distinto manteniendo el contrato JSON.
-- Despliegue on-premise con requisitos de privacidad: los GGUF Q4_K_M y Q8_0 permiten ejecutar el modelo en infraestructura local sin enviar telemetria a servicios externos.
-- Generacion de informes de post-incidente asistidos: la salida estructurada con causa y evidencia facilita la redaccion automatica de resumenes auditables.
+
+- Diagnóstico de incidentes en Kubernetes: el modelo recibe el síntoma de una alerta y las observaciones recogidas (estado de pods, eventos, métricas) y devuelve la causa raíz con los identificadores de las observaciones que la demuestran, lo que permite a un agente cerrar el diagnóstico o pedir más evidencia.
+- Capa de abstención en un pipeline de RCA: integrado antes de un modelo mayor o de un revisor humano, filtra los casos en los que la evidencia es insuficiente y evita veredictos inventados (tasa de causas fabricadas de 0,0026 en el split interno).
+- Bucles de agente con herramientas de solo lectura: el campo `next_tool` indica al orquestador qué inspeccionar a continuación, de modo que el agente itera hasta obtener `RESOLVED` o agotar el presupuesto de llamadas.
+- Plataformas de IA con GPU y bases de datos: el prompt del sistema está orientado a plataformas Kubernetes/GPU/DB, por lo que encaja en alertas de entrenamiento, inferencia o almacenamiento con runbooks propios.
+- Punto de partida para fine-tunes de dominio: el adaptador PEFT y los pesos fusionados permiten reentrenar sobre otro runbook o formato de telemetría manteniendo el contrato JSON.
+- Investigación sobre abstención en modelos pequeños: la política `abstain_policy.py` y las métricas de sobre-abstención y causas fabricadas sirven como base reproducible para estudiar calibración de evidencia.
+- Despliegue on-device o en el borde: las cuantizaciones Q4_K_M (5,34 GB) y Q4_K_M-NV (6,18 GB) permiten ejecutar el diagnóstico en equipos con recursos limitados cerca de la telemetría.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor (no verificados) sobre el split interno `test_unseen` (1.566 filas; top-1 calculado sobre las 754 filas determinables):
 
-| Tarea | Dataset | Metrica | Valor |
+| Metrica | Valor |
+|---|---|
+| Top-1 | 0,8727 |
+| Evidence F1 | 0,8183 |
+| Fabricated-cause rate (menor es mejor) | 0,0026 |
+
+Comparaciones declaradas en la model card:
+
+| Escenario | Metrica | MetisRCA-E4B | Qwen3.5-4B |
 |---|---|---|---|
-| Incident root-cause diagnosis (greedy v4) | metisrca-heldout, split test_unseen (1566 filas, interno) | Top-1 | 0,8727 |
-| Incident root-cause diagnosis (greedy v4) | metisrca-heldout, split test_unseen | Evidence F1 | 0,8183 |
-| Incident root-cause diagnosis (greedy v4) | metisrca-heldout, split test_unseen | Fabricated-cause rate (menor es mejor) | 0,0026 |
-
-Comparativa declarada en la model card para mecanismos nunca vistos:
-
-| Modelo | Top-1 (Cloud-OpsBench like-for-like) | Sobre-abtencion en filas determinables |
-|---|---|---|
-| MetisRCA-E4B (sin politica) | 0,783 | ~15% |
-| MetisRCA-E4B (con `abstain_policy.py` v4) | 0,828 | 9,4% |
-| Qwen3.5-4B | 0,831 | no disponible |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Mecanismos nunca vistos, sin política de abstención | Cloud-OpsBench like-for-like | 0,783 | 0,831 |
+| Mecanismos nunca vistos, con política v4 | Cloud-OpsBench like-for-like | 0,828 | 0,831 |
+| Mecanismos nunca vistos, con política v4 | Top-1 | 0,824 | no disponible |
+| Sobre-abstención en filas determinables de mecanismos no vistos | Tasa | ~15 % sin política; 9,4 % con política v4 | no disponible |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en BF16, aproximadamente 16 GB para los pesos mas overhead de contexto; en GGUF Q8_0, en torno a 8-9 GB; en GGUF Q4_K_M, aproximadamente 5-6 GB. Son estimaciones basadas en el tamano de ~8B parametros, no datos publicados por el autor.
-- GPU recomendadas: A100, H100 o L40S para despliegue en BF16 con concurrencia; RTX 4090 o RTX A6000 para BF16 en una sola GPU; GPUs consumer con 8 GB o mas para las variantes GGUF cuantizadas.
-- Cabe en GPU consumer: si, con las variantes GGUF Q4_K_M y Q8_0 en tarjetas de 8 GB o mas.
-- Opciones de despliegue: transformers con el adaptador PEFT o los pesos fusionados; llama.cpp u Ollama con los ficheros GGUF; vLLM o TGI para servir los pesos BF16. El repositorio incluye `imatrix` para la cuantizacion GGUF.
-- Latencia y throughput estimados: no disponibles.
+
+- Tamaño de los ficheros GGUF: Q4_K_M 5,34 GB (5,68 bits por peso sobre 7,52 B) y Q4_K_M-NV 6,18 GB (6,58 bits por peso); Q8_0 y BF16 fusionado también publicados, sin tamaño detallado en la información disponible.
+- El repo completo ocupa 35,7 GB, pero solo es necesario descargar el formato que se vaya a usar.
+- No se dispone de cifras de VRAM por cuantización más allá del tamaño de fichero; el modelo está etiquetado como `on-device`, lo que sugiere viabilidad en GPU de consumo con las cuantizaciones de 4 bits.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090) en la información disponible.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp y servidores compatibles con GGUF (los ficheros incluyen matriz de importancia `imatrix`); el adaptador PEFT se carga sobre el checkpoint base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MetisRCA-E4B | ~8B | no disponible | Diagnostico RCA con abtencion y salida JSON | OpenMDW-1.1 | Hugging Face (adaptador, BF16, GGUF) |
-| Qwen3.5-4B | ~4B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
-| FleetWorker-E4B | ~8B | no disponible | Etiquetado de tareas en tablero | OpenMDW-1.1 | Hugging Face (ThakiCloud) |
-| KO-VoicePersona-E4B | ~8B | no disponible | Persona de voz en coreano (preview) | OpenMDW-1.1 | Hugging Face (ThakiCloud) |
-
-FleetWorker-E4B y KO-VoicePersona-E4B comparten el mismo checkpoint base, licencia y estructura de ficheros, por lo que la comparativa mas directa es dentro de la familia de especialistas de ThakiCloud. Frente a Qwen3.5-4B, el autor reconoce que MetisRCA-E4B queda por debajo en mecanismos nunca vistos sin la politica de abtencion (0,783 frente a 0,831) y practicamente iguala con ella (0,828 frente a 0,831).
+| MetisRCA-E4B | 8,00 B (7,52 B en GGUF) | no disponible | RCA de incidentes con abstención | OpenMDW-1.1 | Hugging Face, 2.039 descargas |
+| Qwen3.5-4B | no disponible | no disponible | propósito general; referencia en Cloud-OpsBench like-for-like (0,831) | no disponible | no disponible |
+| FleetWorker-E4B | misma base (8,00 B) | no disponible | etiquetado de flujo de trabajo en tableros de tareas | OpenMDW-1.1 | Hugging Face |
+| KO-VoicePersona-E4B | misma base (8,00 B) | no disponible | persona hablada en coreano y tool calls (preview) | OpenMDW-1.1 | Hugging Face |
 
 ## Limitaciones y advertencias
-- Rendimiento inferior a Qwen3.5-4B en mecanismos nunca vistos durante el entrenamiento (0,783 frente a 0,831 en comparativa tipo Cloud-OpsBench sin politica de abtencion).
-- Sobre-abtencion en aproximadamente el 15% de las filas determinables de mecanismos no vistos; se reduce al 9,4% solo si se aplica la politica opcional `abstain_policy.py`.
-- Las etiquetas de entrenamiento provienen de ground truth de benchmark y reglas, no de un modelo de lenguaje, lo que puede limitar la generalizacion a dominios con runbooks distintos.
-- Solo soporta ingles (`en`); no hay capacidades multilingues documentadas.
-- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial; la model card la etiqueta como `other` con enlace a openmdw.ai.
-- Riesgo de alucinacion mitigado pero no eliminado: la tasa declarada de causas fabricadas es del 0,26% sobre el split interno, no verificada de forma independiente.
-- Los resultados de benchmarks son internos y no verificados (`verified: false`); no hay evaluaciones en benchmarks estandar publicos.
-- El modelo esta disenado para operar con un contrato de prompt estricto y thinking desactivado; usarlo fuera de ese formato puede degradar la calidad de la salida.
-- Se recomienda revision humana o de un modelo mayor sobre el veredicto antes de actuar en produccion.
-- No se documentan sesgos especificos, longitud de contexto ni datos de entrenamiento.
+
+- En mecanismos nunca vistos durante el entrenamiento rinde por debajo de Qwen3.5-4B (0,783 frente a 0,831 en Cloud-OpsBench like-for-like).
+- Sobre-abstiene en aproximadamente el 15 % de las filas determinables de mecanismos no vistos; la política v4 reduce esa cifra al 9,4 %.
+- Solo soporta inglés.
+- Licencia OpenMDW-1.1: conviene revisar sus términos antes de uso comercial, ya que la model card la declara como `other`.
+- Los benchmarks son internos y no verificados (`verified: false`), sobre un split propietario de 1.566 filas; no son directamente comparables con evaluaciones públicas.
+- El contrato de salida exige la plantilla de chat del checkpoint base con el razonamiento desactivado; desviarse de ese formato puede degradar la calidad del JSON.
+- Los ficheros GGUF no incluyen las torres de audio y visión del checkpoint original.
+- La tasa de causas fabricadas es baja pero no nula (0,0026), por lo que se recomienda revisión humana o de un modelo mayor en producción.
+- El modelo está pensado para observaciones de solo lectura; no debe usarse para ejecutar acciones correctivas directamente.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/MetisRCA-E4B
+
+- Model card en Hugging Face: https://huggingface.co/ThakiCloud/MetisRCA-E4B
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Coleccion de especialistas ThakiCloud Bolt E4B: https://huggingface.co/collections/ThakiCloud/thakicloud-bolt-e4b-specialists-6ade97db98b0258cb49447a0
+- Colección de especialistas Bolt E4B: https://huggingface.co/collections/ThakiCloud/thakicloud-bolt-e4b-specialists-6ade97db98b0258cb49447a0
 - FleetWorker-E4B: https://huggingface.co/ThakiCloud/FleetWorker-E4B
 - KO-VoicePersona-E4B: https://huggingface.co/ThakiCloud/KO-VoicePersona-E4B
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Model card en coreano: https://huggingface.co/ThakiCloud/MetisRCA-E4B/blob/main/MODEL_CARD.ko.md

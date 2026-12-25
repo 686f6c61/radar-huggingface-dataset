@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Fine Print (publicado en Hugging Face como `PelerinCorp/datasheet-extractor`) es un modelo de extracción de información especializado en leer hojas de datos (datasheets) de componentes electrónicos en PDF y devolver sus especificaciones clave como un único registro JSON. Lo desarrolla PelerinCorp y está construido mediante un ajuste fino con LoRA sobre el modelo base Qwen3-4B-Instruct-2507, de 4.022 millones de parámetros y arquitectura transformer densa.
+Fine Print (datasheet-extractor) es un modelo de extraccion de informacion desarrollado por PelerinCorp que lee datasheets en PDF de componentes electronicos y devuelve las especificaciones clave como un unico registro JSON. Se obtiene mediante ajuste fino con LoRA (rango 16, 3 epocas) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, un transformer denso de 4 000 millones de parametros, a partir de 1 080 datasheets (387 reguladores LDO, 320 amplificadores operacionales y 373 reguladores step-down integrados).
 
-El modelo resuelve un problema muy concreto del sector electrónico: convertir documentación técnica no estructurada (tablas de especificaciones, rangos de tensión, corriente de salida, ruido, encapsulados) en datos estructurados y consultables. Cubre dos familias de componentes: reguladores de tensión LDO (14 campos) y amplificadores operacionales (15 campos). Se distribuye principalmente como GGUF cuantizado en 4 bits para ejecutarse con llama.cpp u Ollama.
+El modelo cubre tres familias de componentes con 14, 15 y 17 campos respectivamente: rango de tension de entrada, tipo y valores de salida, corriente de salida, dropout, corriente de reposo, rango de temperatura, encapsulados, GBW, slew rate, frecuencia de conmutacion, eficiencia pico, entre otros. Su relevancia practica radica en que convierte documentos tecnicos no estructurados en datos consultables, con una precision medida del 92,9 % al 95,1 % de campos correctos sobre 45 datasheets fuera del conjunto de entrenamiento.
 
-Su relevancia actual radica en la especialización: en lugar de un modelo generalista, se ha entrenado sobre 714 datasheets con un pipeline de extracción de texto fijo, y reporta un 93,3% de campos correctos en 30 datasheets nuevos de DigiKey. Está pensado para pre-rellenar bases de datos de componentes, comparar candidatos y alimentar índices de búsqueda, no para decisiones críticas de seguridad sin revisión humana.
+Se distribuye en formato GGUF cuantizado a 4 bits (Q4_K_M, 2,5 GB) para llama.cpp y Ollama, con una demo web publica y el codigo de extraccion de texto exacto con el que fue entrenado. La licencia es Apache 2.0 y el modelo esta orientado unicamente a ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) con adaptador LoRA (rango 16) fusionado |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el pipeline de entrenamiento trunca la entrada a 12.000 caracteres) |
-| Tipos de cuantizacion | GGUF Q4_K_M (4 bits); el modelo base admite otras cuantizaciones, no documentadas para este ajuste |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer denso (Qwen3-4B-Instruct-2507) con adaptador LoRA rango 16 |
+| Parametros totales | Aproximadamente 4 000 millones (modelo base Qwen3-4B-Instruct-2507; dato no verificado en el recuento del repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; la entrada se trunca a 12 000 caracteres de texto extraido |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 4 bits); el modelo base admite otras cuantizaciones GGUF estandar |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`datasheet-extractor-Q4_K_M.gguf`, 2,5 GB); repo de 2,5 GB |
+| Formato de pesos | GGUF (datasheet-extractor-Q4_K_M.gguf, 2,5 GB); adaptador LoRA sobre el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.022 millones de parámetros, y se ajusta mediante LoRA con rango 16 durante 3 épocas sobre 714 datasheets (390 de LDO y 324 de amplificadores operacionales). Las respuestas de entrenamiento fueron generadas por el modelo profesor DeepSeek V4.1 Flash a partir del mismo texto que ve el alumno, con 21 correcciones manuales sobre las 714 respuestas. No se documenta el uso de RLHF ni DPO; el proceso es destilación supervisada desde un profesor.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4 000 millones de parametros, y se ajusta con LoRA de rango 16 durante 3 epocas sobre 1 080 datasheets. Los datos de entrenamiento no incluyen el PDF completo: el texto se extrae con PyMuPDF 1.28.2, se conservan las primeras paginas y las mas densas en especificaciones, las tablas almacenadas por columnas se leen por filas y se envian al modelo los primeros 12 000 caracteres junto con una instruccion fija. Las respuestas de entrenamiento fueron generadas por DeepSeek V4.1 Flash (deepseek-ai/DeepSeek-V4.1-Flash-1017, licencia MIT) a traves de Hugging Face Inference Providers, con 1 328 datasheets procesados por unos 2,31 USD; 21 de las 1 080 respuestas de entrenamiento llevan correcciones manuales. Se eliminaron del conjunto los datasheets casi identicos a ejemplos de test o benchmark.
 
-La innovación clave no está en la arquitectura sino en el pipeline de datos: el PDF no se pasa entero. Se extrae el texto con PyMuPDF 1.28.2, se conservan las primeras páginas más las más densas en especificaciones, las tablas guardadas por columnas se leen por filas y se envían los primeros 12.000 caracteres al modelo con una instrucción fija. El autor advierte que usar otra extracción o prompt distintos de los de `extract_specs.py` y `build_dataset.py` degrada la precisión, porque el modelo no fue entrenado con esa variante.
+La innovacion tecnica principal no reside en la arquitectura, sino en el pipeline de extraccion de texto acoplado al prompt de entrenamiento: el modelo esta calibrado para un formato concreto de lectura del PDF, de modo que usar otra extraccion degrada la precision. El resultado medido del ajuste fino frente al modelo base, sobre 210 datasheets retenidos y evaluados contra las respuestas del profesor, eleva la proporcion de campos correctos del 80,5 % al 93,7 % en LDO, del 68,7 % al 93,0 % en amplificadores operacionales y del 78,1 % al 96,5 % en reguladores buck, con JSON valido en todos los casos.
 
 ## Capacidades
 
-- Extracción de especificaciones estructuradas de datasheets de LDO (14 campos: rango de tensión de entrada, tipo y tensiones de salida, corriente de salida, dropout, corriente de reposo, rango de temperatura, encapsulados, etc.).
-- Extracción de especificaciones de amplificadores operacionales (15 campos: rango de alimentación, GBW, slew rate, offset, corriente de polarización, ruido, corriente de alimentación por amplificador, rail-to-rail, encapsulados, etc.).
-- Salida en JSON válido de forma consistente (el autor reporta JSON válido en todas las pruebas sobre 140 datasheets reservados).
-- Procesamiento de texto extraído de PDF (no visión: no lee PDFs escaneados ni imágenes).
-- Capacidad conversacional heredada del modelo base, aunque el uso previsto es la extracción puntual.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso como capacidades objetivo.
+- Extraccion estructurada de especificaciones a JSON para tres familias: reguladores LDO (14 campos), amplificadores operacionales (15 campos) y reguladores step-down con interruptor integrado (17 campos).
+- Generacion de JSON valido en el 100 % de las evaluaciones reportadas.
+- Conversacion de un solo turno efectivo: la entrada es texto extraido del PDF mas una instruccion fija; no esta disenado para dialogos multi-turno.
+- Capacidad multilingue limitada al ingles; el vocabulario de especificaciones maneja unidades, rangos y nombres de encapsulado en ingles.
+- No dispone de tool calling, function calling, modo de razonamiento extendido, vision ni audio en la informacion proporcionada.
+- Compatible con endpoints (etiqueta endpoints_compatible) y ejecutable en llama.cpp y Ollama via GGUF.
 
 ## Casos de uso
 
-- Pre-rellenado de bases de datos de componentes: el modelo lee el datasheet y devuelve un registro JSON con los campos del LDO u op-amp, que se puede insertar directamente en una base de datos de inventario o catálogo, reduciendo la introducción manual de datos.
-- Comparación de candidatos: dado un conjunto de datasheets, extraer las especificaciones de cada uno y tabularlas para comparar corriente de salida, dropout o GBW entre alternativas antes de seleccionar un componente.
-- Alimentación de índices de búsqueda: convertir las especificaciones en campos estructurados indexables para permitir búsquedas por rango (por ejemplo, "LDO con dropout menor de 200 mV y corriente de salida de 1 A").
-- Validación de fichas de proveedor: contrastar los valores que un proveedor declara en su catálogo con los que aparecen en el datasheet oficial, marcando discrepancias para revisión.
-- Enriquecimiento de documentación interna: procesar lotes de datasheets de una biblioteca de ingeniería y generar resúmenes estructurados consultables por el equipo de diseño.
-- Despliegue local en estación de trabajo: al ejecutarse con llama.cpp sobre CPU o GPU de consumo, permite procesar datasheets confidenciales sin enviarlos a servicios externos, con unos 15 segundos por documento en la demo con GPU y 5-10 minutos por datasheet en CPU con dos núcleos.
+- Rellenado previo de bases de datos de componentes: procesar por lotes los datasheets de un catalogo y volcar el JSON en una base SQL o documental para su revision posterior por un ingeniero.
+- Comparacion de candidatos para diseno: extraer los campos clave de varios reguladores o amplificadores y construir tablas comparativas de corriente de salida, dropout, rango de tension o relacion con encapsulados disponibles.
+- Indexacion para buscador tecnico: alimentar un indice de busqueda con campos estructurados (rango de entrada, corriente de salida, encapsulado) para filtrar partes por especificacion numerica.
+- Automatizacion de tareas de compras o BOM: a partir de un listado de referencias, recuperar especificaciones de los datasheets disponibles para comprobar sustitutos equivalentes.
+- Asistencia en documentacion de productos: pregenerar fichas internas a partir de datasheets de fabricante y marcar los campos de temperatura, corriente de reposo o eficiencia pico para revision humana.
+- Evaluacion de librerias y trazabilidad de datos: el codigo incluido (extract_specs.py, build_dataset.py, app.py) permite reproducir el mismo pipeline offline en PC sin GPU, util para equipos que no pueden enviar PDFs a servicios externos.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluacion | LDO (15) | Op-amps (15) | Total (30) |
+Evaluacion local sobre 45 datasheets fuera del conjunto de entrenamiento, con 15 por familia, comparando la cuantizacion de 4 bits ejecutada en un portatil frente a una clave revisada:
+
+| Modelo | LDO (15) | Amplificadores operacionales (15) | Buck (15) |
 |---|---|---|---|
-| Este modelo (4 bits, en portatil) | 92,9% | 93,8% | 93,3% de campos |
+| Esta version (4 bits, portatil) | 94,3 % (198/210) | 95,1 % (214/225) | 92,9 % (237/255) |
+| Version anterior (solo LDO y op-amps) | 92,4 % (194/210) | 93,8 % (211/225) | No cubierto |
 
-| Conjunto de evaluacion (140 datasheets reservados) | Base Qwen3-4B-Instruct-2507 | Tras ajuste fino |
-|---|---|---|
-| LDO (% de campos correctos) | 80,5% | 94,0% |
-| Amplificadores operacionales (% de campos correctos) | 68,7% | 93,4% |
+Comparacion frente al modelo base sobre 210 datasheets retenidos, puntuados contra las respuestas del profesor:
 
-Los 30 datasheets de la primera tabla corresponden a componentes recién listados en DigiKey (15 LDO de 15 fabricantes, 15 op-amps), ninguno en los datos de entrenamiento, con cada valor disputado verificado a mano en el PDF. El autor advierte que en esta muestra pequeña hay que leer los números con un margen de ±3 puntos. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Modelo | LDO | Amplificadores operacionales | Buck |
+|---|---|---|---|
+| Qwen3-4B-Instruct-2507 base | 80,5 % | 68,7 % | 78,1 % |
+| Fine Print (ajuste LoRA) | 93,7 % | 93,0 % | 96,5 % |
+
+En los 30 datasheets compartidos entre versiones, la nueva corrige 11 campos e introduce 4 errores; puntua mejor en 6 datasheets, peor en 2 y empata en 22. El autor advierte que esta muestra no permite establecer una mejora de rendimiento (test de signos emparejado bilateral, p = 0,289). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 2,5 GB, por lo que cabe holgadamente en GPUs de consumo con 4 GB o más de VRAM; en CPU funciona sin GPU.
-- GPU recomendadas: cualquier GPU de consumo moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) acelera la inferencia; el autor no especifica modelos concretos ni requisitos mínimos de GPU.
-- Cabe en GPU de consumo: sí, con el GGUF de 4 bits.
-- Opciones de despliegue: llama.cpp mediante `llama-cpp-python` (por defecto en CPU) y Ollama; el repo incluye una aplicación web local (`code/app.py`) que sirve la página en `http://127.0.0.1:7860`. En Windows hay wheel precompilada de CPU para evitar compilación.
-- Latencia y throughput: unos 15 segundos por datasheet en la demo con GPU (hasta 2 minutos si la GPU tiene que despertar); 5 a 10 minutos por datasheet en CPU con dos núcleos, más rápido con más núcleos o con build de GPU.
+- Inferencia con la cuantizacion Q4_K_M: archivo GGUF de 2,5 GB; con llama-cpp-python cabe holgadamente en GPU consumer de 6 a 8 GB de VRAM (RTX 3060, RTX 4070, RTX 4090) y en CPU.
+- En la demo de referencia se ejecuta en CPU por defecto: 5 a 10 minutos por datasheet con dos nucleos; mas rapido con mas nucleos o con compilacion GPU de llama-cpp-python.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas para el GGUF Q4_K_M; A100 y H100 no son necesarias para esta carga, aunque acelerarian el tiempo por documento.
+- Opciones de despliegue: llama.cpp / llama-cpp-python, Ollama mediante el GGUF, y despliegue local mediante la aplicacion FastAPI/Gradio descrita en la model card (app.py, http://127.0.0.1:7860). No se documenta soporte de vLLM ni TGI.
+- Throughput y latencia: no se proporcionan cifras de tokens por segundo; el unico dato de latencia es el tiempo por datasheet en CPU indicado arriba.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PelerinCorp/datasheet-extractor | 4.022 M | no disponible (entrada truncada a 12.000 caracteres) | Extracción de specs de LDO y op-amps | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4.022 M | no disponible | Modelo generalista de instrucciones | Apache 2.0 | Hugging Face |
-| DeepSeek V4.1 Flash (profesor) | no disponible | no disponible | Modelo generalista usado como profesor | MIT | Pesos abiertos |
+| Fine Print (datasheet-extractor) | ~4 000 millones (base Qwen3-4B-Instruct-2507) + LoRA rango 16 | Entrada truncada a 12 000 caracteres | Extraccion de especificaciones de datasheets de electronica a JSON | Apache 2.0 | GGUF en Hugging Face, demo web y codigo local |
+| Qwen3-4B-Instruct-2507 (modelo base) | ~4 000 millones | No disponible en esta informacion | Modelo generalista conversacional | Apache 2.0 | Hugging Face |
+| Version anterior de Fine Print | ~4 000 millones (base) | Igual que la version actual | Solo LDO y amplificadores operacionales | No disponible en esta informacion | No disponible en esta informacion |
 
-La comparación directa con otros extractores especializados de datasheets no está disponible en la información proporcionada. Frente a su modelo base, el ajuste fino eleva la precisión de campos del 80,5% al 94,0% en LDO y del 68,7% al 93,4% en op-amps sobre 140 datasheets reservados.
+No se dispone en la informacion proporcionada de otros modelos comparables especificamente orientados a la extraccion de especificaciones de datasheets electronicos.
 
 ## Limitaciones y advertencias
 
-- Un valor que solo aparece más allá de los 12.000 caracteres leídos se pierde (datasheets largos con tablas de pedido al final).
-- Los PDFs escaneados (imágenes de páginas) no producen resultado: el modelo necesita texto real.
-- No cubre otras familias de componentes (convertidores DC-DC, MOSFET, etc.): devuelve los campos de la familia seleccionada sea cual sea el PDF.
-- Aproximadamente 1 de cada 15 campos es erróneo en datasheets nuevos; conviene verificar cualquier valor del que se dependa en el propio datasheet.
-- Errores típicos documentados: tomar una columna de mínimo o máximo como valor típico, dar una calificación de máximo absoluto como rango de alimentación operativo, tomar una cifra en otra unidad como densidad de ruido, inventar un nombre de encapsulado que no está en el datasheet o adivinar el fabricante cuando el texto no lo nombra.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- El rendimiento depende del pipeline de extracción: usar otra extracción de texto o prompt distintos de los del autor degrada la precisión.
-- Uso previsto limitado a pre-rellenado de bases de datos, comparación de candidatos e índices de búsqueda; no apto para decisiones críticas de seguridad sin revisión humana.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia y las del modelo base Qwen3-4B-Instruct-2507.
-- Los datasheets y las respuestas de entrenamiento no se publican, lo que limita la reproducibilidad del ajuste.
+- Un valor que solo aparezca mas alla de los 12 000 caracteres de texto leido se pierde; ocurre en datasheets largos con tablas de pedido al final.
+- Los PDF escaneados (imagenes de paginas) no producen resultado: el modelo necesita texto real.
+- Solo cubre reguladores LDO, amplificadores operacionales y reguladores buck con interruptor integrado; otras familias (convertidores boost, controladores sin interruptor integrado, MOSFET, etc.) no estan soportadas y el modelo devolvera los campos de la familia seleccionada sea cual sea el PDF.
+- Aproximadamente 1 de cada 17 campos es erroneo en datasheets nuevos; el propio autor recomienda verificar en el datasheet qualquer dato del que se dependa.
+- Errores tipicos observados: confundir columnas minimo/maximo con el valor tipico, dar una clasificacion absolute maximum como rango de alimentacion de operacion, tomar la corriente de reposo en el modo de operacion equivocado (conmutacion en lugar de sin conmutacion, total en lugar de por amplificador), cifras en otra unidad, encapsulados inexistentes en el texto y fabricantes inferidos cuando el texto no los nombra.
+- El modelo esta entrenado con una extraccion y un prompt concretos; usar otro metodo de extraccion de texto o otro prompt incrementa los errores.
+- No esta destinado a decisiones criticas para la seguridad sin revision humana (prellenado de bases de datos, comparacion de candidatos e indexacion de busqueda son los usos previstos).
+- Solo ingles; no se garantiza el manejo correcto de datasheets en otros idiomas.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios, sin restriccion de campo de uso en la informacion disponible.
+- Los conjuntos de datos de datasheets y respuestas de entrenamiento no estan publicados, lo que limita la auditoria de sesgos o de cobertura de fabricantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PelerinCorp/datasheet-extractor
+- Hugging Face: https://huggingface.co/PelerinCorp/datasheet-extractor
 - Demo online: https://fineprint-pelerin.vercel.app
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Modelo profesor (DeepSeek V4.1 Flash): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- llama-cpp-python (wheels de CPU para Windows): https://abetlen.github.io/llama-cpp-python/whl/cpu
+- Modelo profesor citado: deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Repositorio de ruedas CPU para llama-cpp-python: https://abetlen.github.io/llama-cpp-python/whl/cpu
+- Codigo de extraccion y aplicacion: carpeta code/ dentro del repositorio de Hugging Face (extract_specs.py, build_dataset.py, app.py)

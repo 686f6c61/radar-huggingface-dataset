@@ -5,7 +5,7 @@
   "author": "Renesas",
   "url": "https://huggingface.co/Renesas/RWKV7-G1l-2.9B-GGUF",
   "created_at": "2026-12-24T05:37:42.000Z",
-  "updated_at": "2026-12-24T05:42:07.000Z",
+  "updated_at": "2026-12-25T01:46:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

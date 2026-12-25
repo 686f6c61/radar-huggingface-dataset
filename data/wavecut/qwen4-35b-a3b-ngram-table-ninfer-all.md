@@ -2,99 +2,112 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje completo, sino un artefacto auxiliar: la tabla de n-gramas (PLE, *per-layer embedding*) del modelo Qwen4-35B-A3B, empaquetada en formato NInfer v3 para el motor NInfer-all, un fork de NInfer mantenido por el usuario WaveCut. La tabla almacena 160.003.584 filas de 128 valores (unos 20,5 mil millones de parámetros) que codifican 16 cabezales de hash sobre los n-gramas de 2 y 3 tokens del contexto, y se lee dinámicamente desde disco durante la inferencia.
+Qwen4-35B-A3B-ngram-table-NInfer.all es un artefacto auxiliar publicado por el usuario WaveCut dentro del ecosistema NInfer (rama NInfer-all). No es un modelo de lenguaje en si mismo, sino la tabla n-gram de los embeddings por capa (PLE, *per-layer embedding*) del modelo Qwen4-35B-A3B, empaquetada en formato GGUF y distribuida en tres variantes de precision: BF16 (38,15 GiB), Q8_0 (20,27 GiB) e IQ4_NL (10,73 GiB). Cualquier conversion NInfer de Qwen4-35B-A3B que se publique sin su tabla debe leer las filas desde uno de estos ficheros.
 
-Es relevante porque cualquier conversión de Qwen4-35B-A3B a NInfer publicada sin esta tabla necesita una de estas variantes para funcionar. El repositorio ofrece tres formatos de fila (BF16, Q8_0 e IQ4_NL) con distinto compromiso entre fidelidad y espacio en disco, y advierte explícitamente de que las tablas de 4 bits degradan la calidad, especialmente con los modelos GSQ-RCO del ISTA-DASLab.
+El artefacto esta pensado unicamente para NInfer-all, el fork de NInfer mantenido por iamwavecut; la version upstream de NInfer no lo soporta. El motor lee 16 filas por token directamente del fichero en disco (modo `disk`, por defecto) o puede cargar la tabla completa en RAM si se dispone de 38,15 GiB libres. Esta orientado a despliegues de Qwen4-35B-A3B cuantizados (QUASAR, GSQ-RCO, NVFP4, Q8_0, etc.) gestionados por WaveCut, ya que los autores de los modelos GSQ-RCO cuantizaron contra la tabla BF16 y advierten de que las tablas de menor precision pueden degradar la salida.
 
-El artefacto solo es compatible con NInfer-all (rama `master` de iamwavecut/ninfer-all); las builds estándar de NInfer no pueden leerlo. La licencia declarada es Apache 2.0 y el tamaño total del repositorio es de 74,2 GB.
+La licencia es Apache 2.0, el repositorio ocupa 74,2 GB en total y el modelo base cuantizado del que derivan los pesos es ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, con relacion `quantized`. A fecha de actualizacion acumula 248.995 descargas y 8 likes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de n-gramas (PLE, *per-layer embedding*) para Qwen4-35B-A3B; no es un modelo completo |
-| Parámetros totales | 20,5B parámetros en la tabla (160.003.584 filas × 128 valores); el modelo base Qwen4-35B-A3B tiene 35B totales y 3B activos (MoE) |
-| Parámetros activos | 3B en el modelo base (MoE); no aplica a la tabla en sí |
+| Arquitectura | Tabla n-gram de embeddings por capa (PLE) de Qwen4-35B-A3B, formato GGUF para NInfer v3 |
+| Parametros totales | No disponible (el modelo base es Qwen4-35B-A3B; el fichero no contiene pesos del LLM) |
+| Parametros activos | No disponible (modelo base MoE: 35B totales, 3B activos segun la nomenclatura) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 (38,15 GiB), Q8_0 (20,27 GiB), IQ4_NL (10,73 GiB) |
+| Tipos de cuantizacion | BF16 (38,15 GiB), Q8_0 (20,27 GiB), IQ4_NL (10,73 GiB) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NInfer v3 (`.ninfer`), derivado de GGUF; requiere NInfer-all |
-| Tamaño del repo | 74,2 GB |
-| Cabezales de hash | 16 cabezales sobre n-gramas de 2 y 3 tokens |
-| Residencia en inferencia | Lectura desde disco (`--ngram-residency disk`, por defecto); 16 filas por token, nunca se carga en VRAM |
+| Formato de pesos | GGUF (artefactos NInfer v3) |
+| Tamano del repositorio | 74,2 GB |
+| Libreria | ninfer (NInfer-all) |
+| Modelo base | unsloth/Qwen4-35B-A3B-GGUF, ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF |
 
 ## Arquitectura y entrenamiento
 
-La tabla contiene los tensores `per_layer_token_embd` de la tabla BF16 de ISTA-DASLab y de las releases GGUF de Unsloth, copiados byte a byte. Cada fila tiene 128 valores y se direcciona mediante 16 cabezales de hash que operan sobre los n-gramas de 2 y 3 tokens del contexto; cada cabezal tiene sus filas en un desplazamiento propio. En cada paso de generación, el motor lee las 16 filas que direccionan los n-gramas del token actual.
+Este repositorio no contiene un modelo entrenado, sino los datos de soporte de la arquitectura Qwen4-35B-A3B: la tabla n-gram de sus embeddings por capa (PLE). La tabla se suministra en tres formatos de fila (BF16, Q8_0 e IQ4_NL), que el motor NInfer lee a razon de 16 filas por token en tiempo de inferencia. La version BF16 conserva las filas originales bit a bit; Q8_0 e IQ4_NL son compresiones que solo se recomiendan cuando el espacio en disco es insuficiente.
 
-No hay entrenamiento propio en este repositorio: es un artefacto de conversión y empaquetado. El modelo base Qwen4-35B-A3B es un transformer MoE de 35B parámetros totales y 3B activos; los detalles de su entrenamiento (tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada. La innovación destacable de este artefacto es el mecanismo de residencia en disco: la tabla nunca se carga en memoria de GPU, por lo que un formato mayor solo consume espacio en disco y caché de página.
+No hay datos de entrenamiento propios: los valores de la tabla provienen del modelo base Qwen4-35B-A3B. Los autores de los modelos GSQ-RCO cuantizaron sus pesos contra la tabla BF16 y advierten en su discusion de Hugging Face que Q8_0 puede degradar la calidad de la salida y que no recomiendan tablas de 4 bits bajo ninguna circunstancia. El workflow soportado es NInfer-all (rama `master` de iamwavecut/ninfer-all), con imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta).
 
 ## Capacidades
 
-- El artefacto en sí no genera texto ni tiene capacidades de modelo; su función es proporcionar las filas de la tabla PLE que el motor NInfer-all lee durante la inferencia de Qwen4-35B-A3B.
-- Habilitar la ejecución de conversiones NInfer de Qwen4-35B-A3B que no incluyen su tabla de n-gramas.
-- Tres formatos de fila seleccionables según el compromiso fidelidad/espacio: BF16 (recomendado, filas originales bit a bit), Q8_0 (solo si el disco es muy escaso) e IQ4_NL (desaconsejado; nunca con modelos GSQ-RCO).
-- Lectura eficiente de 16 filas por token desde disco con `--ngram-residency disk`.
-- Compatibilidad exclusiva con NInfer-all (commit `e626020593` o posterior); no funciona con NInfer estándar.
-- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento propios; esas capacidades, si existen, pertenecen al modelo base Qwen4-35B-A3B y no están documentadas aquí.
+- Suministro de la tabla n-gram PLE necesaria para ejecutar Qwen4-35B-A3B en NInfer-all sin que el motor tenga que construirla a partir de los pesos.
+- Compatibilidad con multiples artefactos derivados de Qwen4-35B-A3B: QUASAR IQ2_S, GSQ-RCO (Q3_K, Q4_K_S, IQ2_S, IQ3_XXS, IQ3_S), NVFP4, Uncensored DealignAI, Q8_0, UD-IQ1_S, UD-IQ4_XS, UD-Q4_K_M, MACaQ-R 3bit, Swift IQ3_XXS, Swift IQ4_XS, entre otros.
+- Dos modos de residencia: `--ngram-residency disk` (por defecto, lectura bajo demanda de 16 filas por token) y `--ngram-residency ram` (carga completa previa de la tabla).
+- No aplica generacion de texto, razonamiento, codigo, vision ni tool calling: esas capacidades residen en el modelo base Qwen4-35B-A3B, no en el fichero de tabla.
+- No hay soporte de agentes, thinking mode ni capacidades multilingues propias del artefacto.
 
 ## Casos de uso
 
-- Ejecutar conversiones NInfer de Qwen4-35B-A3B sin tabla: si se ha descargado un artefacto de conversión que no incluye la tabla PLE, este repositorio aporta el fichero que el motor necesita para arrancar.
-- Despliegue en máquinas con VRAM limitada: al leerse la tabla desde disco y no cargarse en GPU, se puede servir Qwen4-35B-A3B en equipos donde la tabla BF16 (38,15 GiB) no cabría en VRAM, a costa de espacio en disco y caché de página.
-- Evaluación de fidelidad de cuantizaciones: comparar las salidas del modelo usando la tabla BF16 frente a Q8_0 o IQ4_NL permite medir el impacto de cuantizar la tabla en la calidad de generación.
-- Reproducción de resultados de los modelos GSQ-RCO: los autores de GSQ-RCO cuantizaron contra la tabla BF16, por lo que usar la variante BF16 es la forma de reproducir sus resultados sin degradación añadida.
-- Investigación sobre n-gramas y PLE: el artefacto expone la estructura completa de 160 millones de filas y 16 cabezales de hash, útil para analizar cómo el modelo base codifica n-gramas de contexto.
-- Integración en pipelines de inferencia con NInfer-all: el repositorio incluye la imagen Docker `ghcr.io/iamwavecut/ninfer-all` y builds compatibles (2026-12-17.4) para desplegar el motor con la tabla montada desde disco.
-- Selección de formato según presupuesto de disco: en entornos con menos de 40 GiB libres se puede optar por Q8_0 (20,27 GiB) asumiendo la advertencia de posible degradación; IQ4_NL (10,73 GiB) queda reservado a casos extremos y nunca con GSQ-RCO.
+- Despliegue de Qwen4-35B-A3B en NInfer-all con un artefacto cuantizado (QUASAR IQ2_S, GSQ-RCO Q4_K_S, NVFP4, etc.): se copia la tabla BF16 en el directorio del modelo y NInfer-all la lee durante la generacion sin cargarla en VRAM.
+- Optimizacion de memoria en GPU: con residencia en disco, la tabla no consume VRAM y el modelo Qwen4-35B-A3B cuantizado cabe en GPUs de consumo con el presupuesto completo reservado a los pesos del LLM.
+- Servidores con 38 GiB de RAM disponibles: la opcion `--ngram-residency ram` carga la tabla antes de aceptar peticiones, evitando la espera del primer prompt.
+- Entornos con disco muy limitado: la variante Q8_0 reduce la tabla a 20,27 GiB, asumiendo una posible degradacion de calidad segun la advertencia de ISTA-DASLab.
+- Reproduccion bit a bit de resultados con modelos GSQ-RCO: la variante BF16 garantiza que las filas coinciden exactamente con las usadas durante la cuantizacion, algo importante para evaluaciones comparativas reproducibles.
+- Despliegue en contenedor: con las imagenes `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal/Volta), se puede montar el fichero de tabla como volumen de solo lectura y servir peticiones en un nodo con GPU Ampere o superior.
+- Ahorro de ancho de banda en replicas locales: reutilizar una unica tabla BF16 compartida mediante un volumen de red (NFS, Ceph) para varios nodos que sirven variantes cuantizadas de Qwen4-35B-A3B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona "diferencias medidas" entre formatos de tabla, pero los valores concretos no aparecen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para la tabla: 0 GiB en GPU con el modo por defecto (`--ngram-residency disk`); la tabla se lee desde disco y solo ocupa caché de página.
-- Espacio en disco: 38,15 GiB (BF16, recomendado), 20,27 GiB (Q8_0) o 10,73 GiB (IQ4_NL, desaconsejado).
-- VRAM adicional: la correspondiente al modelo base Qwen4-35B-A3B en la cuantización elegida (35B totales, 3B activos); no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; el autor menciona que paga alquileres de GPU de varios cientos de dólares al mes para el desarrollo de NInfer-all, sin especificar modelos.
-- Opciones de despliegue: NInfer-all (rama `master`, commit `e626020593` o posterior), builds de la página de releases (compatible 2026-12-17.4) o imagen Docker `ghcr.io/iamwavecut/ninfer-all`. NInfer estándar no es compatible.
-- Latencia y throughput: no disponibles; dependen del modelo base, la cuantización y el almacenamiento, y la lectura de 16 filas por token añade E/S desde disco (mitigada por caché de página).
+- VRAM para inferencia: la tabla no consume VRAM en modo `disk`; en modo `ram` requiere 38,15 GiB de RAM del sistema (no de GPU). El presupuesto de VRAM viene determinado por el modelo base cuantizado (Qwen4-35B-A3B en QUASAR IQ2_S, GSQ-RCO Q4_K_S, NVFP4, Q8_0, etc.), cuyos requisitos exactos no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible de forma directa; la imagen Docker CUDA 13.4 apunta a GPU modernas (Ampere/Hopper/Blackwell) y CUDA 12.9 a Pascal y Volta.
+- Almacenamiento: BF16 38,15 GiB, Q8_0 20,27 GiB, IQ4_NL 10,73 GiB. Es el factor limitante principal, no la VRAM.
+- Despliegue: NInfer-all (obligatorio); upstream NInfer no soporta el artefacto. vLLM, llama.cpp, Ollama y TGI no estan soportados por este formato.
+- Latencia y throughput estimados: no disponible; la tabla se lee a 16 filas por token en modo disco, lo que introduce I/O dependiente del almacenamiento.
+- Escalado: en modo `ram`, el primer prompt no espera a disco; en modo `disk`, la primera generacion sufre latencias de lectura hasta que la pagina queda en *page cache*.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Formato de tabla | Tamaño | Uso recomendado | Compatibilidad |
-|---|---|---|---|---|
-| Este repo (BF16) | BF16, 256 bytes/fila | 38,15 GiB | Recomendado, filas originales bit a bit | NInfer-all |
-| Este repo (Q8_0) | Q8_0 | 20,27 GiB | Solo si el disco es muy escaso | NInfer-all |
-| Este repo (IQ4_NL) | IQ4_NL | 10,73 GiB | Desaconsejado; nunca con GSQ-RCO | NInfer-all |
-| Tabla BF16 de ISTA-DASLab (`ngram/Qwen4-35B-A3B-ngram-BF16.gguf`) | GGUF | No disponible | Fuente original de las filas | GGUF/NInfer estándar |
-| Conversiones NInfer sin tabla (p. ej. `WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-all`) | N/A | Variable | Requieren una de estas tablas para funcionar | NInfer-all |
+Comparativa de formatos de la tabla n-gram de Qwen4-35B-A3B:
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Variante | Tamano | Uso recomendado | Caveat |
+|---|---:|---|---|
+| BF16 | 38,15 GiB | Recomendado en todos los casos; filas identicas a las originales | Requiere 38,15 GiB en disco o RAM |
+| Q8_0 | 20,27 GiB | Solo cuando el espacio en disco es critico | ISTA-DASLab advierte posible degradacion de la salida |
+| IQ4_NL | 10,73 GiB | Solo si Q8_0 tampoco cabe | Nunca con modelos GSQ-RCO; desaconsejado en general |
+
+No se dispone de modelos comparables alternativos publicados en la informacion proporcionada. Existe una tabla complementaria por cada artefacto cuantizado del mismo autor (ver lista de modelos enlazados en la seccion de enlaces), pero todos dependen de esta misma tabla, por lo que no constituyen una alternativa tecnica distinta.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo funciona con NInfer-all (fork de iamwavecut); las builds estándar de NInfer no pueden leerlo.
-- La tabla IQ4_NL está desaconsejada por el autor y nunca debe usarse con los modelos GSQ-RCO; Q8_0 puede degradar la salida según la advertencia de los autores de GSQ-RCO.
-- Los autores de GSQ-RCO cuantizaron sus modelos contra la tabla BF16, por lo que cualquier otro formato introduce una discrepancia respecto a las condiciones de cuantización.
-- El modo por defecto lee 16 filas por token desde disco: sin suficiente caché de página o con almacenamiento lento, la latencia puede aumentar.
-- No es un modelo desplegable por sí mismo: sin el modelo base Qwen4-35B-A3B y el motor NInfer-all no produce salida.
-- No hay información sobre sesgos, alucinación, idiomas ni contexto del modelo base en este repositorio.
-- El autor solicita patrocinio para mantener los alquileres de GPU de NInfer-all; el proyecto depende de un único mantenedor y de un fork no upstream.
-- Licencia Apache 2.0 declarada; verificar el cumplimiento de las licencias del modelo base y de los artefactos de origen (ISTA-DASLab, Unsloth) antes de uso comercial.
+- Solo funciona con NInfer-all (fork de iamwavecut). La version upstream de NInfer no soporta el artefacto.
+- No es un modelo generativo autonomo: requiere un modelo base Qwen4-35B-A3B cuantizado compatible y el motor NInfer-all.
+- Los autores de los modelos GSQ-RCO advierten de que la tabla Q8_0 puede degradar la salida y desaconsejan las tablas de 4 bits en cualquier caso; IQ4_NL no debe usarse nunca con modelos GSQ-RCO.
+- El tamano del repositorio (74,2 GB) es elevado para un artefacto auxiliar, ya que agrupa las tres variantes; conviene descargar solo la variante necesaria.
+- El modo `disk` introduce latencia dependiente del almacenamiento en la primera generacion; sobre medios lentos (HDD, NFS lento) puede afectar al throughput.
+- No se dispone de informacion sobre sesgos, alucinaciones o comportamiento multilingue del modelo base en esta ficha; dichos atributos pertenecen al modelo Qwen4-35B-A3B y a su cuantizacion concreta.
+- Licencia Apache 2.0 aplicable al artefacto; el uso comercial del modelo base cuantizado puede estar sujeto a las licencias de los repositorios de origen (ISTA-DASLab y unsloth), que no se detallan aqui.
+- No se han publicado benchmarks especificos del artefacto; las evaluaciones de calidad deben hacerse sobre el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer.all
-- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
-- Build compatible 2026-12-17.4: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Commit mínimo compatible: https://github.com/iamwavecut/ninfer-all/commit/e626020593
-- Página de releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases
-- NInfer upstream (Neroued): https://github.com/Neroued/ninfer
-- Discusión de ISTA-DASLab sobre cuantización de la tabla: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/discussions/14
-- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo base GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Conversiones relacionadas: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-all, https://huggingface.co/WaveCut/Qwen4-35B-A3B-Q8_0-NInfer-all
-- Contacto del autor (patrocinio): https://selit.ski/#contact
+- Repositorio en Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer.all
+- Modelo base GGUF (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo base GGUF (ISTA-DASLab GSQ-RCO): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Discusion de ISTA-DASLab sobre la cuantizacion de la tabla: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/discussions/14
+- NInfer upstream: https://github.com/Neroued/ninfer
+- NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Documentacion de Qwen4-35B-A3B en NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/qwen4-35b-a3b.html#the-n-gram-tables
+- Artefactos NInfer-all relacionados:
+  - QUASAR IQ2_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-QUASAR-IQ2_S-NInfer-all
+  - GSQ-RCO Q3_K: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q3_K-NInfer-all
+  - GSQ-RCO Q4_K_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-NInfer-all
+  - GSQ-RCO IQ2_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-NInfer-all
+  - GSQ-RCO IQ3_XXS Uncensored: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Uncensored-NInfer-all
+  - GSQ-RCO IQ3_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-NInfer-all
+  - NVFP4: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-NInfer-all
+  - NVFP4 Abliterated: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all
+  - Uncensored DealignAI Q4_K_M: https://huggingface.co/WaveCut/Qwen4-35B-A3B-Uncensored-DealignAI-Q4_K_M-NInfer-all
+  - Q8_0: https://huggingface.co/WaveCut/Qwen4-35B-A3B-Q8_0-NInfer-all
+  - UD-IQ1_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer-all
+  - UD-IQ4_XS: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
+  - UD-Q4_K_M: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-all
+  - MACaQ-R 3bit: https://huggingface.co/WaveCut/Qwen4-35B-A3B-MACaQ-R-3bit-NInfer-all
+  - Swift IQ3_XXS: https://huggingface.co/WaveCut/Swift-Qwen4-35B-A3B-IQ3_XXS-NInfer-all
+  - Swift IQ4_XS: https://huggingface.co/WaveCut/Swift-Qwen4-35B-A3B-IQ4_XS-NInfer-all

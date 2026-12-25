@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/OLMo-2-0425-1B-Instruct-GGUF",
   "created_at": "2026-12-24T09:34:19.000Z",
-  "updated_at": "2026-12-24T09:47:08.000Z",
+  "updated_at": "2026-12-24T19:08:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

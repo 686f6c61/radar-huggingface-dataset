@@ -2,107 +2,92 @@
 
 ## Resumen
 
-Qwen3.5-9B en formato LiteRT-LM es la conversion del modelo Qwen/Qwen3.5-9B de Qwen (Alibaba) al formato `.litertlm` para el runtime LiteRT-LM de Google, orientado a inferencia on-device y en el borde (edge). La ficha la mantiene la comunidad `litert-community`, no el autor original del modelo, y distribuye varias recetas de cuantizacion (INT8 y Mixed INT4) con variantes especificas para GPU y CPU segun la version del runtime.
+Qwen3.5-9B en formato LiteRT-LM es la conversión al runtime on-device de Google (LiteRT-LM, antes TFLite) del modelo Qwen3.5-9B de Alibaba Qwen, publicada por la comunidad litert-community. El objetivo es ejecutar un modelo de 9.000 millones de parámetros en dispositivos de borde —portátiles Mac con GPU integrada y teléfonos Android de gama alta— sin depender de servidores ni de CUDA, mediante ficheros `.litertlm` cuantizados que se cargan directamente en la librería `litert-lm`.
 
-El modelo base es un transformer hibrido de 9B parametros con 32 capas: 24 capas de atencion lineal GatedDeltaNet y 8 capas de atencion completa (una de cada cuatro), con contexto nativo de 262.144 tokens en el checkpoint original, aunque los ficheros LiteRT-LM de esta conversion estan limitados a 4.096 tokens. Qwen3.5 integra entrenamiento vision-lenguaje de fusion temprana y soporta 201 idiomas y dialectos, pero estos ficheros contienen unicamente el decodificador de texto (8.953.803.264 parametros), sin torre de vision ni cabeza de prediccion multi-token.
+La arquitectura subyacente es el híbrido de Qwen3.5: 32 capas, de las cuales 24 usan GatedDeltaNet (atención lineal con estado recurrente de tamaño constante) y solo 8 usan atención completa. Esa proporción reduce drásticamente el coste de memoria de la caché KV durante la decodificación, algo crítico en dispositivos con poca memoria. La conversión conserva únicamente el decodificador de texto (8.953.803.264 parámetros de los 9.653.104.368 del checkpoint original): el torre de visión y la cabeza de predicción multi-token se han eliminado, por lo que estas versiones no aceptan imagen ni vídeo.
 
-Es relevante porque permite ejecutar un modelo de 9B con arquitectura hibrida en hardware de consumo (GPU de portatil, movil de gama alta) mediante un runtime especifico de Google, con tasas de decodificacion de 46,1 tok/s en un Mac Studio M4 Max y licencia Apache 2.0, lo que facilita su uso comercial sin restricciones.
+Su relevancia radica en que demuestra que un modelo de 9B con razonamiento activable y ventana de contexto nativa de 262.144 tokens puede ejecutarse a 46,1 tok/s en la GPU de un Mac Studio M4 Max y arrancar en la GPU de un Pixel 11 Pro, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 32 capas, 24 GatedDeltaNet (atencion lineal) y 8 atencion completa; hidden size 4096, intermediate size 12288, 16 cabezas de atencion con 4 KV heads de 256, atencion lineal con 16 key heads y 32 value heads de 128 |
-| Parametros totales | 8.953.803.264 en estos ficheros (decodificador de texto); el release completo de Qwen3.5-9B tiene 9.653.104.368 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativos en el checkpoint original; 4.096 tokens en estos ficheros LiteRT-LM |
-| Tipos de cuantizacion | INT8 (dynamic en pesos fully connected y embedding) y Mixed INT4 (int4 blockwise-32 en pesos fully connected, int8 en embedding y lm_head, 48 proyecciones GatedDeltaNet en float) |
-| Idiomas soportados | 201 idiomas y dialectos segun Qwen (no verificado en estos ficheros) |
+| Arquitectura | Transformer híbrido Qwen3.5: 24 capas GatedDeltaNet (atención lineal) + 8 capas de atención completa, FFN densa en todas las capas |
+| Parametros totales | 8.953.803.264 en los ficheros convertidos (9.653.104.368 en el checkpoint upstream completo, con torre de visión y cabeza MTP) |
+| Parametros activos | No aplica: modelo denso, no MoE |
+| Longitud de contexto | 262.144 tokens nativos en el modelo base; 4.096 tokens en los ficheros `.litertlm` convertidos |
+| Tipos de cuantizacion | Mixed INT4 (pesos INT4 con activaciones fp16 en GPU), INT8 |
+| Idiomas soportados | No disponible en la ficha de Hugging Face; el autor del modelo base declara cobertura de 201 idiomas y dialectos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Formato de pesos | `.litertlm` (formato de LiteRT-LM); el repositorio pesa 97,4 GB en total |
+
+Detalles arquitectónicos adicionales: tamaño oculto 4096, tamaño intermedio 12288, 16 cabezas de atención con 4 cabezas KV de dimensión 256, atención lineal con 16 cabezas de clave y 32 de valor de dimensión 128, vocabulario de 248.320 tokens con embeddings no atados.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la hibrida de Qwen3.5: de las 32 capas, 24 usan atencion lineal GatedDeltaNet, que mantiene un estado recurrente y convolucional de tamano constante, y 8 usan atencion completa con KV cache creciente (una capa de cada cuatro). El vocabulario es de 248.320 tokens con embeddings no atados. Solo las 8 capas de atencion completa acumulan KV cache; las 24 lineales mantienen estado de tamano fijo, lo que reduce drasticamente el coste de memoria en contextos largos.
+Qwen3.5-9B es un modelo causal de lenguaje descrito por el fabricante como entrenado con fusión temprana de visión y lenguaje y con escalado de refuerzo (RL) en su fase posterior de entrenamiento (post-training). La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases específicas de RLHF o DPO; únicamente aparece la referencia genérica a "reinforcement learning scale" en la descripción de Qwen.
 
-El modelo base se entreno con fusion temprana vision-lenguaje y escala de reinforcement learning, segun la documentacion de Qwen, pero los ficheros de esta conversion solo incluyen el decodificador de texto, con la misma carga text-only que `Qwen3_5ForCausalLM` en el repositorio original. La conversion se realizo con `litert-torch` (commit 115a1360 con el parche hibrido de Qwen3.5) y se probo en `litert-lm` 0.18.0. Los ficheros con sufijo `gpu_composite_v0190` y `v0200` exportan composites para GPU con activaciones fp32 declaradas y requieren `min_runtime_version` 0.19.0. Las variantes `v0200` convierten los nodos `odml.short_conv_step` a channels-last para mejorar el rendimiento en GPU.
+La innovación relevante para el despliegue en borde es el esquema híbrido GatedDeltaNet: 24 de las 32 capas sustituyen la atención cuadrática por atención lineal con convolución y estado recurrente de tamaño fijo, de modo que solo las 8 capas de atención completa mantienen una caché KV creciente. En la conversión LiteRT-LM, esa caché se acota a un presupuesto de 4096 tokens. Existen además variantes del fichero "gpu_composite" que declaran activaciones fp16 en lugar de fp32 y reorganizan los nodos `odml.short_conv_step` en formato channels-last, lo que mejora el rendimiento en GPU: según el autor, la versión Mixed INT4 de 2026-11-14 con LiteRT-LM 0.19.2 realiza el prefill un 28,7 % más rápido y la decodificación un 24,4 % más rápida que el fichero Mixed INT4 original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking opcional (desactivado por defecto en estos ficheros; se activa con `ThinkingConfig(enable_thinking=True)` o `--thinking true` en la CLI).
-- Razonamiento multi-paso en modo thinking, con el razonamiento devuelto en el canal `thought` declarado (etiquetas think) y la respuesta en el texto.
-- Codigo y matematicas (el modelo base reporta MMLU-Pro 82,5 e IFEval 91,5 segun Qwen, no verificados en esta conversion).
-- Capacidades multilingues: 201 idiomas y dialectos segun Qwen.
-- Sin capacidades de vision ni video en estos ficheros: la torre de vision y la cabeza de prediccion multi-token del release original no estan incluidas.
-- No se documenta soporte de tool calling, function calling ni agentes en la informacion disponible.
-- Plantilla de chat basada en la de los ficheros Qwen3.5-4B (plantilla `models/qwen3_5` de LiteRT-LM en commit 87ab9334, con `enable_thinking` a false por defecto y macro de content-parts).
+- Generación de texto en modo decodificativo; es la única modalidad disponible en estos ficheros.
+- Modo de razonamiento ("thinking") activable mediante `ThinkingConfig(enable_thinking=True)` o `--thinking true`. Por defecto está desactivado y el modelo responde directamente; activado, emite el razonamiento en un canal `thought` y la respuesta en el texto.
+- Razonamiento multi-paso guiado por la cadena de pensamiento, con presupuesto de tokens configurable.
+- Multilingüismo heredado del modelo base (201 idiomas y dialectos declarados por Qwen, sin verificación por parte del conversor).
+- No soporta tool calling ni function calling en esta conversión: la información disponible no menciona plantillas de herramientas ni formatos de invocación de funciones.
+- No dispone de visión ni audio: la torre de visión y la cabeza de predicción multi-token fueron eliminadas durante la conversión.
 
 ## Casos de uso
 
-- Asistentes on-device en portatil o movil: el modelo cabe en 6,03 GB (Mixed INT4) o 9,17 GB (INT8) y decodifica a 46,1 tok/s en GPU de Mac Studio M4 Max, lo que permite respuestas interactivas sin conexion a la nube en aplicaciones de escritorio o moviles.
-- Generacion de codigo local en IDE: con 4.096 tokens de contexto en estos ficheros, es adecuado para autocompletado y explicacion de fragmentos de codigo en entornos de desarrollo sin enviar codigo a servidores externos.
-- Procesamiento de documentos y resumenes de longitud media: la ventana de 4.096 tokens permite resumir articulos, correos o informes tecnicos en local, con la ventaja de privacidad de no salir del dispositivo.
-- Razonamiento con modo thinking en tareas de matematicas y logica: activando `enable_thinking=True` se obtiene una cadena de razonamiento separada en el canal `thought`, util para depuracion de problemas paso a paso en aplicaciones educativas.
-- Clasificacion y extraccion de informacion en pipelines de edge computing: el modelo puede etiquetar textos, extraer entidades o clasificar tickets en dispositivos con GPU integrada, reduciendo costes de inferencia en la nube.
-- Traduccion y atencion multilingue en dispositivos: los 201 idiomas declarados por Qwen permiten traduccion y respuesta en varios idiomas en aplicaciones de viaje o soporte local, aunque la calidad no esta verificada en esta conversion.
-- Prototipado de agentes conversacionales en entornos de desarrollo: la integracion con LiteRT-LM y la plantilla de chat con content-parts facilitan pruebas de conversaciones multi-turno en local antes de desplegar en produccion.
+- **Asistentes en teléfono Android:** con el fichero `Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm` y LiteRT-LM 0.19.x, el modelo se ejecuta en la GPU de un Pixel 11 Pro sin conexión a red; útil para asistentes locales donde la privacidad impide enviar las conversaciones a la nube.
+- **Razonamiento local en portátil Mac:** en LiteRT-LM 0.20.0 o superior, la variante fp16 con activaciones en fp16 mide 5,99 GB y aprovecha la GPU de un M4 Max o M5 Max, permitiendo tareas de análisis y redacción con un modelo de 9B a 46,1 tok/s sin depender de servicios remotos.
+- **Generación de código en equipos de desarrollo sin GPU dedicada:** el modelo es denso y de 9B, adecuado para autocompletado y explicación de fragmentos en editores que enlacen `litert-lm`; la ventana efectiva de 4096 tokens cubre archivos individuales, aunque no repositorios completos.
+- **Modo de razonamiento bajo demanda en scripts locales:** activando `enable_thinking` con un presupuesto acotado, se puede usar para resolver problemas aritméticos o de lógica en pipelines de datos que corren en CPU (`Qwen3.5-9B_int8.litertlm`, 9,17 GB), aceptando mayor latencia a cambio de trazabilidad del razonamiento.
+- **Procesamiento por lotes en estaciones de trabajo sin CUDA:** LiteRT-LM está pensado para CPU y GPU integradas; un Mac Studio M4 Max con el fichero Mixed INT4 puede servir resúmenes y clasificación de documentos cortos de forma local con la licencia Apache 2.0, que no restringe el uso comercial.
+- **Integración en aplicaciones de escritorio multiplataforma:** el runtime de Google AI Edge enlaza ficheros `.litertlm` directamente, de modo que una app de notas o correo puede incorporar un modelo de 9B sin redistribuir cuantizaciones externas ni empaquetar dependencias de CUDA.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por Qwen para el modelo base (no ejecutados en esta conversion):
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU-Pro | 82,5 |
-| IFEval | 91,5 |
-
-Rendimiento medido en la conversion LiteRT-LM:
-
-| Metrica | Valor |
-|---|---|
-| Decodificacion Mixed INT4 en GPU (Mac Studio M4 Max, litert-lm 0.18.0) | 46,1 tok/s |
-| Mejora Mixed INT4 `v0190` frente a `mixed_int4` en GPU (litert-lm 0.19.2) | +28,7 % en prefill, +24,4 % en decodificacion |
-| Prueba basica `run` con ambos ficheros (litert-lm 0.17.1, CPU de Mac) | Respuesta correcta ("Paris") en una ejecucion |
-
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor de la conversión cita cifras reportadas por Qwen sin reproducirlas (MMLU-Pro 82,5 e IFEval 91,5) y proporciona únicamente medidas de velocidad del runtime: 46,1 tok/s en decodificación con `Qwen3.5-9B_mixed_int4.litertlm` en la GPU de un Mac Studio M4 Max (medido el 2026-10-15), con una mejora del 28,7 % en prefill y del 24,4 % en decodificación en el fichero gpu_composite de 2026-11-14 sobre LiteRT-LM 0.19.2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6,03 GB para Mixed INT4 `v0200` y 9,17 GB para INT8 `v0200` (tamano de fichero; el consumo real de memoria puede ser algo mayor por estados y activaciones).
-- GPU recomendadas: Mac Studio M4 Max (medido a 46,1 tok/s con Mixed INT4), GPU de escritorio con al menos 8-10 GB de VRAM para INT8 o 6-7 GB para Mixed INT4; no se especifican modelos concretos de NVIDIA o AMD en la informacion disponible.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para Mixed INT4; en moviles de gama alta como Galaxy S26 el motor GPU no compilo para una version anterior del fichero Mixed INT4 (segun la model card).
-- Opciones de despliegue: runtime LiteRT-LM (CLI y libreria) en versiones 0.17.1, 0.18.0, 0.18.1, 0.19.x y 0.20.0; los ficheros `_v0190` requieren minimo 0.19.0 en GPU; los `_v0200` estan pensados para 0.20.0.
-- Latencia y throughput: 46,1 tok/s de decodificacion en GPU de Mac Studio M4 Max con Mixed INT4 (litert-lm 0.18.0); no se documentan latencias de prefill ni throughput en otros dispositivos.
+- **VRAM/RAM estimada:** 5,99 GB (`mixed_int4_fp16_gpu_composite_v0200`), 6,03 GB (`mixed_int4_gpu_composite_v0200`) y 9,17 GB (`int8_gpu_composite_v0200`). Como referencia del fichero base, el autor cita los tamaños de fichero; el consumo en ejecución es superior al tamaño del fichero, pero no se publica la cifra exacta.
+- **GPU verificadas:** Mac con M4 Max y M5 Max (pruebas del autor, sólo Mac); la GPU de un Pixel 11 Pro con LiteRT-LM 0.19.0 y el fichero `_v0190` Mixed INT4. El autor espera que no quepa en un Galaxy S26 por memoria libre insuficiente.
+- **GPU no soportadas o no verificadas:** no hay pruebas publicadas en A100, H100, RTX 4090 ni GPUs NVIDIA de datacenter; los ficheros son para el runtime LiteRT-LM, no para vLLM ni TGI.
+- **CPU:** el fichero `Qwen3.5-9B_int8.litertlm` está recomendado para CPU; el autor reporta una ejecución de prueba en CPU de Mac con LiteRT-LM 0.17.1 que respondió correctamente a un prompt simple.
+- **Despliegue:** exclusivamente LiteRT-LM (CLI `litert-lm` y librería embebida). LiteRT-LM 0.19.x y 0.20.0 tienen requisitos de compatibilidad estrictos: los ficheros `_v0200` no abren en la GPU de 0.19.2 y los ficheros `_v0190` exigen `min_runtime_version` 0.19.0 (en la GPU de 0.18.1 devuelven texto corrupto).
+- **Latencia y throughput:** 46,1 tok/s de decodificación en GPU M4 Max con el fichero Mixed INT4 de 2026-10-15; no se han publicado medidas de latencia de prefill ni de throughput en teléfono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/ejecucion | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| Qwen3.5-9B (LiteRT-LM, esta ficha) | 8,95B (texto) | 4.096 en estos ficheros (262.144 nativo) | 46,1 tok/s en M4 Max GPU; MMLU-Pro 82,5 e IFEval 91,5 (vendor) | Apache 2.0 | Hugging Face, litert-community |
-| Qwen3.5-4B (LiteRT-LM) | 4B (aprox.) | no disponible | no disponible | Apache 2.0 | Hugging Face, litert-community |
-| Qwen3.5-2B (LiteRT-LM) | 2B (aprox.) | no disponible | no disponible | Apache 2.0 | Hugging Face, litert-community |
-| Qwen3.5-0.8B (LiteRT-LM) | 0,8B (aprox.) | no disponible | no disponible | Apache 2.0 | Hugging Face, litert-community |
+| Qwen3.5-9B (LiteRT-LM, este) | 8,95B (texto) | 4.096 en estos ficheros; 262.144 nativos | `.litertlm`, LiteRT-LM | Apache 2.0 | Solo texto; requiere versiones de runtime muy concretas |
+| Qwen3.5-9B (upstream, Qwen) | 9,65B (incluye visión) | 262.144 | safetensors, Hugging Face Transformers | Apache 2.0 | Multimodal; necesita GPU con VRAM suficiente para fp16/bf16 |
+| Qwen3.5-4B (LiteRT-LM) | No disponible | No disponible (los ficheros 4B comparten plantilla y conmutador de thinking) | `.litertlm`, LiteRT-LM | Apache 2.0 | Menor tamaño, misma ruta de conversión, misma limitación a texto |
+| Qwen3.5-2B y 0.8B (LiteRT-LM) | No disponible | No disponible | `.litertlm`, LiteRT-LM | Apache 2.0 | Variantes pequeñas para dispositivos con menos memoria |
 
-La comparativa se limita a la familia Qwen3.5 en el mismo formato LiteRT-LM; no se dispone de datos de benchmarks ni de contexto para los modelos de menor tamano en la informacion proporcionada.
+No se dispone de datos de benchmarks del modelo convertido ni de los modelos LiteRT-LM de la misma familia, por lo que la comparativa en rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sin vision ni video: la torre de vision y la cabeza de prediccion multi-token del release original no estan incluidas; el modelo solo procesa texto.
-- Contexto reducido: 4.096 tokens en estos ficheros frente a los 262.144 nativos del checkpoint original, lo que limita tareas de contexto largo.
-- Modo thinking desactivado por defecto: a diferencia del modelo original de Qwen, que piensa por defecto, estos ficheros requieren activacion explicita; con thinking activado el consumo de tokens y la latencia aumentan.
-- Compatibilidad estricta de runtime: los ficheros `_v0190` requieren LiteRT-LM 0.19.0 o superior en GPU (en 0.18.1 en GPU responden con texto corrupto); los `_v0200` estan orientados a 0.20.0.
-- Fallos documentados en movil: en Galaxy S26 el motor GPU no compilo para una version anterior del fichero Mixed INT4; conviene validar en el dispositivo objetivo.
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni de tasas de alucinacion en la informacion disponible.
-- Sesgos: no se documentan analisis de sesgos en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial sin restricciones de atribucion mas alla de las condiciones estandar de la licencia.
-- Los benchmarks MMLU-Pro e IFEval son reportados por el proveedor (Qwen) y no han sido verificados en esta conversion.
+- **Solo texto:** la conversión elimina la torre de visión y la cabeza de predicción multi-token; no admite imagen ni vídeo aunque el modelo base sí.
+- **Contexto reducido:** los ficheros `.litertlm` fijan la ventana en 4.096 tokens, frente a los 262.144 nativos del checkpoint original. La caché KV de las 8 capas de atención completa se presupuesta a ese límite.
+- **Compatibilidad frágil de runtime:** los ficheros `_v0200` fallan en la GPU de LiteRT-LM 0.19.2 y los `_v0190` exigen 0.19.0 o superior; en versiones anteriores el texto de salida es corrupto ("!!!…"). Las variantes `_v0200` no se han probado en teléfono.
+- **Thinking desactivado por defecto:** a diferencia del modelo Qwen original, estas plantillas no abren el bloque de razonamiento salvo que se pida explícitamente vía `enable_thinking`. Un desarrollador que espere el comportamiento upstream obtendrá respuestas sin cadena de pensamiento.
+- **Sin verificación de tool calling ni de agentes:** la información disponible no documenta soporte de herramientas ni de planificación multi-paso fuera del modo de razonamiento.
+- **Idiomas no verificados:** la conversión no reporta lista de idiomas; los 201 idiomas son una afirmación del fabricante del modelo base, no del conversor.
+- **Riesgo de alucinación:** no hay evidencia publicada de mitigación distinta del modo de razonamiento; como cualquier modelo causal, puede generar contenido plausible pero incorrecto, especialmente en un contexto de 4.096 tokens y sin recuperación externa.
+- **Licencia Apache 2.0:** permisiva para uso comercial, sin restricciones declaradas en la ficha; no obstante, conviene conservar el aviso de licencia y verificar que el modelo base Qwen/Qwen3.5-9B también se distribuye bajo Apache 2.0.
+- **Peso del repositorio:** 97,4 GB en total por acumular varias variantes de fichero; descargar solo la variante necesaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/Qwen3.5-9B
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Conversion Qwen3.5-4B en LiteRT-LM: https://huggingface.co/litert-community/Qwen3.5-4B
-- Conversion Qwen3.5-2B en LiteRT-LM: https://huggingface.co/litert-community/Qwen3.5-2B
-- Conversion Qwen3.5-0.8B en LiteRT-LM: https://huggingface.co/litert-community/Qwen3.5-0.8B
-- Organizacion LiteRT Community: https://huggingface.co/litert-community
+- [litert-community/Qwen3.5-9B en Hugging Face](https://huggingface.co/litert-community/Qwen3.5-9B)
+- [Modelo base Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
+- [Repositorio LiteRT-LM de Google AI Edge](https://github.com/google-ai-edge/LiteRT-LM)
+- [Qwen3.5-4B (LiteRT-LM)](https://huggingface.co/litert-community/Qwen3.5-4B)
+- [Qwen3.5-2B (LiteRT-LM)](https://huggingface.co/litert-community/Qwen3.5-2B)
+- [Qwen3.5-0.8B (LiteRT-LM)](https://huggingface.co/litert-community/Qwen3.5-0.8B)

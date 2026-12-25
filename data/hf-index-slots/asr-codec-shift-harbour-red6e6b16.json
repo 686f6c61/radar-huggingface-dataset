@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "hf-index-slots/asr-codec-shift-harbour-red6e6b16",
+  "slug": "hf-index-slots-asr-codec-shift-harbour-red6e6b16",
+  "author": "hf-index-slots",
+  "url": "https://huggingface.co/hf-index-slots/asr-codec-shift-harbour-red6e6b16",
+  "created_at": "2026-12-25T10:27:00.000Z",
+  "updated_at": "2026-12-25T10:27:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3625264,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

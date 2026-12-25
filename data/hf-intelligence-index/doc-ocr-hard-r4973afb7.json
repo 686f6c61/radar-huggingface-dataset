@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "hf-intelligence-index/doc-ocr-hard-r4973afb7",
+  "slug": "hf-intelligence-index-doc-ocr-hard-r4973afb7",
+  "author": "hf-intelligence-index",
+  "url": "https://huggingface.co/hf-intelligence-index/doc-ocr-hard-r4973afb7",
+  "created_at": "2026-12-25T07:57:48.000Z",
+  "updated_at": "2026-12-25T07:57:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "fr",
+    "de"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "document-understanding",
+    "en",
+    "fr",
+    "de",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15879234,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

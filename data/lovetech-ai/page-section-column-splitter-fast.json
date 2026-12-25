@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/page-section-column-splitter-fast",
+  "slug": "lovetech-ai-page-section-column-splitter-fast",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/page-section-column-splitter-fast",
+  "created_at": "2026-12-25T00:43:42.000Z",
+  "updated_at": "2026-12-25T05:16:11.000Z",
+  "license": "apache-2.0-and-dinov3",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": null,
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "safetensors",
+    "vision",
+    "document-ai",
+    "layout-analysis",
+    "column-segmentation",
+    "page-segmentation",
+    "historical-documents",
+    "ocr",
+    "dinov3",
+    "historical-print-encoder",
+    "single-pass",
+    "lovetech-ai",
+    "object-detection",
+    "multilingual",
+    "base_model:lovetech-ai/historical-print-encoder",
+    "base_model:finetune:lovetech-ai/historical-print-encoder",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55102216,
+  "parameters_human": "55.1M",
+  "storage_bytes": 340738968,
+  "storage_human": "341 MB",
+  "context_length": null,
+  "base_model": "timm/convnext_small.dinov3_lvd1689m, lovetech-ai/historical-print-encoder",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Single-Pass Full-Page Horizontal Section and Vertical Column Splitting",
+      "dataset": "Sealed Book-Disjoint Historical Real Test (4,221 Pages, 109 Unseen Works)",
+      "metric": "Vertical Column-Count Exact (All Bands)",
+      "value": 98.41
+    },
+    {
+      "task": "Single-Pass Full-Page Horizontal Section and Vertical Column Splitting",
+      "dataset": "Sealed Book-Disjoint Historical Real Test (4,221 Pages, 109 Unseen Works)",
+      "metric": "Horizontal Overall Exact",
+      "value": 91.57
+    },
+    {
+      "task": "Single-Pass Full-Page Horizontal Section and Vertical Column Splitting",
+      "dataset": "Sealed Book-Disjoint Historical Real Test (4,221 Pages, 109 Unseen Works)",
+      "metric": "Vertical All-Bands Exact",
+      "value": 90.17
+    },
+    {
+      "task": "Single-Pass Full-Page Horizontal Section and Vertical Column Splitting",
+      "dataset": "Sealed Book-Disjoint Historical Real Test (4,221 Pages, 109 Unseen Works)",
+      "metric": "E2E Strict Overall Full-Page Exact",
+      "value": 84.25
+    },
+    {
+      "task": "Single-Pass Full-Page Horizontal Section and Vertical Column Splitting",
+      "dataset": "Sealed Book-Disjoint Historical Real Test (4,221 Pages, 109 Unseen Works)",
+      "metric": "E2E Strict Full-Page Macro Exact",
+      "value": 77.72
+    }
+  ],
+  "sources": []
+}

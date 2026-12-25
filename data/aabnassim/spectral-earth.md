@@ -2,86 +2,98 @@
 
 ## Resumen
 
-SpectralEarth es una familia de modelos fundacionales de visión por computador diseñados específicamente para imágenes hiperespectrales de observación de la Tierra. Lo desarrolla un equipo de investigación liderado por Nassim Ait Ali Braham (Universidad Grenoble Alpes, INRIA, DLR y TU Munich) y se publicó en IEEE JSTARS en 2025. El modelo resuelve el problema de la falta de modelos preentrenados de gran escala para datos hiperespectrales: entrena backbones ResNet-50 y Vision Transformers sobre 538.974 parches de imagen hiperespectral del sensor EnMAP, cada uno con 202 bandas espectrales.
+SpectralEarth es un conjunto de modelos de vision por computador preentrenados especificamente para imagen hiperespectral de observacion de la Tierra. Lo desarrolla el autor aabnassim (Nassim Ait Ali Braham, con coautoria de Conrad M. Albrecht, Julien Mairal, Jocelyn Chanussot, Yi Wang y Xiao Xiang Zhu) en el contexto de un articulo publicado en IEEE JSTARS en 2025. El problema que resuelve es la falta de backbones preentrenados a escala para datos hiperespectrales de satelite: los modelos de vision convencionales se entrenan con imagenes RGB de tres canales, mientras que las escenas EnMAP tienen 202 bandas espectrales por pixel.
 
-La innovación central es un adaptador espectral que proyecta las 202 bandas de cada píxel a un vector de 128 características, permitiendo que arquitecturas estándar de visión (ResNet-50, ViT-Tiny/S/B/L/H) procesen datos hiperespectrales sin modificar su estructura interna. El preentrenamiento es auto-supervisado con tres métodos distintos (MoCo-v2, DINO y MAE), lo que produce representaciones genéricas reutilizables para tareas posteriores de clasificación, segmentación y detección sobre imágenes de satélite.
+La propuesta separa el problema en dos piezas: un adaptador espectral que proyecta las 202 bandas de cada pixel a 128 caracteristicas y un backbone estandar (ResNet-50 o Vision Transformer en tamanos Tiny, S, B, L y H) entrenado con aprendizaje autosupervisado sobre 538 974 parches hiperespectrales de EnMAP. El resultado es una familia de extractores de caracteristicas de entre 6,0 M y 633,7 M de parametros, con pesos publicados bajo licencia Apache 2.0.
 
-La familia cubre un rango amplio de tamaños, desde 6,0M parámetros (ViT-Tiny) hasta 633,7M (ViT-H), lo que permite elegir el compromiso entre precisión y coste computacional. El repositorio ocupa 5,2 GB e incluye pesos en formato PyTorch (.pth) listos para extracción de características.
+Es relevante ahora porque cubre un hueco poco atendido: modelos fundacionales de teledeteccion hiperespectral listos para usar como extractor congelado en tareas descendentes (clasificacion de cultivos, deteccion de cambios, segmentacion). La arquitectura es una CNN o un transformer con adaptador espectral, sin decodificador generativo ni ventana de contexto en el sentido de los LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) y ResNet-50 con adaptador espectral (202 bandas → 128 características) |
-| Parametros totales | 6,0M (ViT-Tiny) a 633,7M (ViT-H); RN50: 24,2M |
+| Arquitectura | Adaptador espectral (202 bandas a 128 caracteristicas) + backbone ResNet-50 o Vision Transformer (Tiny, S, B, L, H) |
+| Parametros totales | 6,0 M (ViT-Tiny) / 22,5 M (ViT-S) / 24,2 M (RN50) / 87,5 M (ViT-B) / 305,5 M (ViT-L) / 633,7 M (ViT-H) segun variante |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, entrada fija de parches 128×128×202) |
-| Tipos de cuantizacion | No disponible (pesos en float32 PyTorch; no se documentan versiones cuantizadas) |
-| Idiomas soportados | No disponible (modelo de visión, sin componente de texto) |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch (.pth) |
+| Longitud de contexto | No aplica (modelo de vision); las entradas de ejemplo son parches de 202 x 128 x 128 |
+| Tipos de cuantizacion | No disponible (pesos publicados en precision completa .pth) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (.pth); repositorio de 5,2 GB en total |
 
 ## Arquitectura y entrenamiento
 
-SpectralEarth utiliza backbones estándar de visión (ResNet-50 y Vision Transformers de tamaños Tiny, Small, Base, Large y Huge) adaptados a entrada hiperespectral mediante un adaptador espectral que transforma las 202 bandas de cada píxel en 128 características. La entrada típica es un parche de 128×128 píxeles con 202 bandas, es decir, un tensor de forma (202, 128, 128). El adaptador permite que los mecanismos de atención y convolución de las arquitecturas originales operen sobre representaciones de dimensionalidad manejable.
+El pipeline parte de parches EnMAP de 202 bandas espectrales. Un adaptador espectral reduce cada pixel de 202 dimensiones a 128 caracteristicas, y ese tensor alimenta un backbone estandar de vision. Los backbones disponibles son ResNet-50 (Spec. RN50, 24,2 M parametros) y Vision Transformers en cinco escalas: Tiny (6,0 M), S (22,5 M), B (87,5 M), L (305,5 M) y H (633,7 M). El preentrenamiento es autosupervisado y combina tres metodos segun variante: MoCo-v2 y DINO para RN50 y ViT-S, y MAE (masked autoencoder) para ViT-Tiny, S, B, L y H.
 
-El preentrenamiento es auto-supervisado sobre SpectralEarth, un dataset de 538.974 parches EnMAP. Se emplean tres paradigmas: MoCo-v2 (contrastivo con memoria), DINO (destilación auto-supervisada sin etiquetas) y MAE (masked autoencoding). No se documenta en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de ajuste supervisado o RLHF. La normalización de entrada se realiza con estadísticas precalculadas (media y desviación típica por banda, almacenadas en `mu.npy` y `sigma.npy`).
+El corpus de preentrenamiento es SpectralEarth, un dataset de 538 974 parches hiperespectrales extraidos de EnMAP, publicado en el servicio de datos del DLR. La innovacion principal es el adaptador espectral, que hace posible reutilizar arquitecturas y recetas de aprendizaje autosupervisado pensadas para imagenes de tres canales sin redisenar el backbone. En la variante ViT-S MAE, una entrada de 128 x 128 genera caracteristicas de forma `[1, 384, 32, 32]` y un token de clase de forma `[1, 384]`. No se documenta en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo fases de ajuste supervisado.
 
 ## Capacidades
 
-- Extracción de características de imágenes hiperespectrales (pipeline `image-feature-extraction`).
-- Generación de representaciones densas por parche: para una entrada de 128×128, el ViT-S produce features de forma [1, 384, 32, 32] y un token CLS de dimensión 384.
-- Soporte de múltiples métodos de preentrenamiento (MoCo-v2, DINO, MAE) según el backbone elegido.
-- Representaciones reutilizables para tareas downstream: clasificación de uso del suelo, segmentación semántica, detección de cambios, regresión de variables biofísicas.
-- No es un modelo generativo de texto ni multimodal texto-imagen; no soporta tool calling, agentes ni razonamiento multi-paso.
-- Capacidades multilingües no aplicables (sin componente lingüístico).
+- Extraccion de caracteristicas de imagen hiperespectral: genera mapas de caracteristicas espaciales y un vector global (token de clase) util para tareas descendentes.
+- Entrada de 202 bandas espectrales por pixel, correspondientes a la configuracion de EnMAP, mediante adaptador espectral.
+- Aprendizaje autosupervisado con tres objetivos alternativos: contrastivo (MoCo-v2), auto-destilacion (DINO) y enmascaramiento reconstructivo (MAE).
+- Interfaz de extraccion de capas intermedias (`get_intermediate_layers` con `reshape`, `norm` y `return_prefix_tokens`) en los ViT.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, ni agentes, ni razonamiento multi-paso.
+- No dispone de ventana de contexto conversacional ni capacidades multilingues.
+- No hay modo thinking, vision generativa, audio ni salida de texto.
 
 ## Casos de uso
 
-- Clasificación de cultivos y uso del suelo: extraer el token CLS o los mapas de características del ViT-S/B y entrenar un clasificador ligero (regresión logística o MLP) sobre las representaciones; el preentrenamiento auto-supervisado sobre 538.974 parches EnMAP reduce la necesidad de etiquetas.
-- Segmentación semántica de imágenes de satélite: usar los mapas de características espaciales [384, 32, 32] como entrada a un decodificador tipo U-Net o FPN para delimitar parcelas, masas forestales o zonas urbanas.
-- Detección de cambios multitemporales: comparar representaciones extraídas de parches de la misma zona en fechas distintas para identificar deforestación, crecimiento urbano o daños por incendios.
-- Monitorización agrícola: estimar variables biofísicas (índices de vegetación, humedad del suelo) a partir de las características espectrales extraídas, aprovechando las 202 bandas del sensor EnMAP.
-- Detección de anomalías y contaminación: usar la distancia entre representaciones de parches para señalar zonas con firmas espectrales atípicas (vertidos, minería ilegal, estrés hídrico).
-- Investigación en teledetección: servir como backbone congelado de referencia para comparar métodos de aprendizaje auto-supervisado en datos hiperespectrales, dado que se publican pesos para tres paradigmas distintos.
-- Búsqueda y recuperación de imágenes: indexar los vectores CLS de grandes colecciones de parches EnMAP para recuperación por similitud espectral.
+- Clasificacion de cultivos y coberturas: se congela el backbone y se entrena una cabeza lineal o un MLP sobre los vectores de clase extraidos de parches EnMAP, aprovechando que las 202 bandas permiten separar firmas espectrales de vegetacion que el RGB no distingue.
+- Deteccion de cambios multitemporales: comparar los mapas de caracteristicas de dos fechas sobre la misma zona para localizar zonas deforestadas, inundaciones o crecimiento urbano.
+- Segmentacion semantica de escenas: usar los mapas `[1, 384, 32, 32]` de ViT-S como entrada a un decodificador ligero tipo U-Net para etiquetado por pixel.
+- Analisis de calidad de agua y vegetacion: extraer indices derivados de bandas (clorofila, humedad, turbidez) sobre los descriptores aprendidos para monitorizacion ambiental.
+- Preprocesamiento para busqueda y agrupamiento de imagenes: indexar grandes archivos de escenas EnMAP mediante embeddings y recuperar escenas visualmente o espectralmente similares.
+- Deteccion de anomalias y cambio de uso del suelo: entrenar un clasificador binario o un detector de anomalias con muestras escasas, aprovechando la representacion generica preentrenada en 538 974 parches.
+- Benchmarking academico de teledeteccion: servir de baseline reproducible (RN50, ViT-S con MoCo-v2, DINO y MAE) para comparar tecnicas descendentes en EnMAP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente enumera los backbones, sus recuentos de parámetros y los tamaños de los ficheros de pesos; no incluye métricas de precisión, mAP ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta tamanos de backbone, parametros y tamanos de fichero de los pesos; no incluye cifras de MMLU, HumanEval, GSM8K ni de tareas de teledeteccion (por ejemplo, mIoU o exactitud de clasificacion).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el ViT-Tiny (6,0M parámetros) cabe en menos de 1 GB; el ViT-S (22,5M) requiere aproximadamente 1-2 GB; el ViT-B (87,5M) unos 2-4 GB; el ViT-L (305,5M) unos 4-8 GB; el ViT-H (633,7M) unos 8-12 GB, dependiendo del tamaño de lote y de la resolución del parche.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente para ViT-Tiny, Small y Base; para ViT-L y ViT-H se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU consumer: sí, todos los backbones hasta ViT-B con comodidad; ViT-L y ViT-H caben en GPU consumer de gama alta con cuantización o lotes pequeños.
-- Opciones de despliegue: el código de referencia usa PyTorch, torchvision y timm; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje). El repositorio oficial incluye scripts de extracción de características.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: ViT-Tiny (6,0 M, 25 MB de pesos) cabe en cualquier GPU consumer; ViT-S (22,5 M, 90 MB) y RN50 (24,2 M, 97 MB) tambien; ViT-B (87,5 M, 350 MB) opera sin problemas en 8-12 GB; ViT-L (305,5 M, 1,22 GB) y ViT-H (633,7 M, 2,53 GB) requieren del orden de 4-8 GB para lotes pequenos de parches de 128 x 128.
+- GPU recomendadas: RTX 4090 o RTX 3090 para ViT-L y ViT-H en inferencia interactiva; A100/H100 solo relevantes para entrenamiento o procesamiento masivo por lotes.
+- Cabe en GPU consumer: si, todas las variantes caben en GPUs consumer de gama media-alta (8-24 GB); las variantes Tiny, S y RN50 incluso en GPUs de 6 GB.
+- Opciones de despliegue: el modelo se carga con PyTorch puro y el repositorio de codigo, descargando los `.pth` con `huggingface_hub`. Dependencias: torch, torchvision, timm 1.0.14, numpy, rasterio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a vision).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Preentrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SpectralEarth (ViT-S) | 22,5M | Parches 128×128×202 | No disponible | No disponible | Hugging Face |
-| SpectralEarth (ViT-H) | 633,7M | Parches 128×128×202 | No disponible | No disponible | Hugging Face |
-| Otros backbones hiperespectrales (p. ej. modelos preentrenados sobre EnMAP o PRISMA) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SpectralEarth ViT-S (este) | 22,5 M | 202 bandas, 128x128 | MoCo-v2, DINO, MAE sobre 538 974 parches EnMAP | Apache 2.0 | Hugging Face y GitHub |
+| SpectralEarth ViT-H (este) | 633,7 M | 202 bandas, 128x128 | MAE sobre 538 974 parches EnMAP | Apache 2.0 | Hugging Face y GitHub |
+| Backbones RGB estandar (timm, ImageNet-1k) | 6-632 M | 3 canales RGB | Aprendizaje supervisado ImageNet-1k | Apache 2.0 o MIT segun variante | Hugging Face y timm |
+| Alternativas hiperespectrales fundacionales para EnMAP | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos suficientes para comparar numéricamente con alternativas concretas. La comparativa interna entre los propios backbones de SpectralEarth (RN50, ViT-Tiny, ViT-S, ViT-B, ViT-L, ViT-H) se limita a sus recuentos de parámetros y tamaños de fichero.
+La comparativa directa con otros modelos fundacionales hiperespectrales no se puede completar con la informacion disponible; no se citan en la model card ni en la metadata.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del modelo ni de los pesos, lo que impide confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor antes de desplegarlo en producción.
-- Dominio restringido: el modelo está entrenado exclusivamente sobre datos EnMAP; su rendimiento en otros sensores hiperespectrales (PRISMA, EMIT, Hyperion) no está documentado y puede degradarse.
-- Entrada fija: los ejemplos asumen parches de 128×128×202; no se documenta cómo manejar resoluciones o números de bandas distintos.
-- Sin benchmarks públicos: no hay métricas de precisión ni comparaciones con líneas base, por lo que no es posible evaluar su calidad sin reproducir experimentos propios.
-- Riesgo de sesgo geográfico: el dataset EnMAP tiene una cobertura espacial concreta; las representaciones pueden estar sesgadas hacia las regiones y tipos de superficie presentes en el conjunto de entrenamiento.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad ni de soporte activo.
-- No es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento simbólico ni tareas multimodales texto-imagen.
+- Alucinacion: no aplica en el sentido de generacion de texto, pero un clasificador o segmentador entrenado sobre sus caracteristicas puede producir etiquetas erroneas con alta confianza; conviene validar con datos etiquetados de la zona objetivo.
+- Dominio extremadamente especifico: las entradas deben ser parches de 202 bandas compatibles con EnMAP y normalizadas con `mu.npy` y `sigma.npy` del repositorio; sin esa normalizacion las caracteristicas pierden validez.
+- Sesgos de dominio: el preentrenamiento se limita a 538 974 parches EnMAP; su rendimiento fuera de esa distribucion (otro sensor, otra resolucion, otras bandas) no esta documentado.
+- No es un modelo generativo ni conversacional: no debe integrarse en pipelines de texto, agentes o tool calling.
+- Restricciones de licencia: los pesos se publican bajo Apache 2.0, que permite uso comercial con atribucion y con las condiciones de la licencia; no hay restriccion adicional documentada.
+- Limitaciones de idioma: no aplica, ya que no procesa texto.
+- Repositorio con 0 descargas y 0 likes: el modelo tiene muy poca validacion de la comunidad en el momento de la consulta; conviene personalizar y validar las variantes por cuenta propia.
+- La metadata no documenta el numero de tokens/parches por epoca, el regimen de entrenamiento ni metricas de calidad, lo que dificulta auditar el rendimiento esperado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aabnassim/spectral-earth
-- Artículo IEEE JSTARS 2025: https://doi.org/10.1109/JSTARS.2025.3581451
-- arXiv: https://arxiv.org/abs/2408.08447
-- Código: https://github.com/AABNassim/spectral_earth
-- Dataset EnMAP SpectralEarth: https://geoservice.dlr.de/web/datasets/enmap_spectralearth
+- [Repositorio en Hugging Face](https://huggingface.co/aabnassim/spectral-earth)
+- [Articulo en IEEE JSTARS 2025](https://doi.org/10.1109/JSTARS.2025.3581451)
+- [Articulo en arXiv (2408.08447)](https://arxiv.org/abs/2408.08447)
+- [Codigo en GitHub](https://github.com/AABNassim/spectral_earth)
+- [Dataset EnMAP SpectralEarth en DLR](https://geoservice.dlr.de/web/datasets/enmap_spectralearth)
+- [Pesos Spec. RN50 MoCo-v2](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_rn50/moco.pth)
+- [Pesos Spec. RN50 DINO](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_rn50/dino.pth)
+- [Pesos Spec. ViT-Tiny MAE](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_tiny/mae.pth)
+- [Pesos Spec. ViT-S MoCo-v2](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_s/moco.pth)
+- [Pesos Spec. ViT-S DINO](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_s/dino.pth)
+- [Pesos Spec. ViT-S MAE](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_s/mae.pth)
+- [Pesos Spec. ViT-B MAE](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_b/mae.pth)
+- [Pesos Spec. ViT-L MAE](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_l/mae.pth)
+- [Pesos Spec. ViT-H MAE](https://huggingface.co/aabnassim/spectral-earth/resolve/main/spec_vit_h/mae.pth)

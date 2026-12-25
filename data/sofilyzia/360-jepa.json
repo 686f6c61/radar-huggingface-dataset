@@ -14,7 +14,7 @@
   "tags": [
     "region:us"
   ],
-  "likes": 53,
+  "likes": 54,
   "downloads_30d": 0,
   "trending_score": 47,
   "parameters": null,
@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Sydelora/360-JEPA",
+  "renamed_at": "2026-12-25T05:50:25.699Z",
   "benchmarks": [],
   "sources": []
 }

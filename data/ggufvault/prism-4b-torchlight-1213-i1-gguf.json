@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-i1-GGUF",
   "created_at": "2026-12-13T11:01:05.000Z",
-  "updated_at": "2026-12-23T17:06:59.000Z",
+  "updated_at": "2026-12-24T19:08:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2968,
+  "downloads_30d": 3029,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

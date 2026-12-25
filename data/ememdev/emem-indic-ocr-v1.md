@@ -2,128 +2,129 @@
 
 ## Resumen
 
-emem Indic OCR v1 es un modelo de reconocimiento óptico de caracteres (OCR) de 0,9B parámetros desarrollado por ememdev, especializado en texto impreso en 22 lenguas de la India y en inglés. Se construye mediante ajuste fino con adaptadores LoRA sobre el modelo base `altslate/indic-ocr-0.9b`, y su principal singularidad es que está diseñado para ejecutarse en CPU de portátil, sin necesidad de GPU, lo que lo hace accesible para despliegues en entornos con recursos limitados.
+emem-indic-ocr-v1 es un modelo de OCR (reconocimiento óptico de caracteres) de 0,9B parámetros desarrollado por ememdev como fine-tuning de altslate/indic-ocr-0.9b. Su propósito es leer texto impreso en 22 lenguas de la India y en inglés, devolviendo la transcripción en el sistema de escritura original del idioma. Cubre 23 lenguas en 13 escrituras, desde el hindi y el bengalí hasta el meetei mayek (manipuri), el ol chiki (santali) y el persoárabe (urdu y cachemir).
 
-El modelo cubre 23 lenguas en 13 sistemas de escritura, desde hindi y bengalí hasta escrituras menos representadas como Meetei Mayek (manipurí), Ol Chiki (santalí) y perso-árabe (urdu, cachemirí). El repositorio pesa 1,9 GB e incluye pesos en formato safetensors, con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Su relevancia estriba en que está diseñado para ejecutarse en CPU de clase portátil: con 1,9 GB de pesos, tres hilos de CPU leen un bloque típico en aproximadamente medio minuto, cifra que baja a unos pocos segundos con GPU. Incluye un mecanismo de parada integrado que detecta bucles de repetición y detiene la generación antes de alcanzar el límite de tokens. La model card documenta un proceso de entrenamiento con dos rondas de SFT con LoRA y una etapa intermedia de RLVR (GRPO) que finalmente fue descartada al no superar al punto de partida supervisado.
 
-Su relevancia actual radica en que ofrece una alternativa abierta y ejecutable localmente frente a soluciones propietarias de OCR para lenguas índicas, con un rendimiento declarado de 72,30 de precisión de palabra macro en el conjunto de test del Sarvam Indic OCR Bench (5.735 bloques). Además, incorpora un mecanismo de parada integrado que evita que las lecturas entren en bucles infinitos.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo vision-lenguaje (image-text-to-text) basado en transformer; arquitectura interna detallada no disponible |
-| Parametros totales | 0,9B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Presupuesto de generación de 384 + 3 tokens por token de imagen, máximo 2.048 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | 23 lenguas: asamés, bengalí, bodo, dogri, inglés, guyaratí, hindi, canarés, cachemirí, konkani, maithili, malayalam, manipurí, maratí, nepalí, odia, panyabí, sánscrito, santalí, sindhi, tamil, telugu y urdu |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | paddleocr_vl (image-text-to-text, familia PaddleOCR-VL) |
+| Parámetros totales | 0,9B |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (presupuesto de generación: 384 + 3 tokens por token de imagen, máximo 2.048) |
+| Tipos de cuantización | no disponible explícitamente; el repo ocupa 1,9 GB en safetensors |
+| Idiomas soportados | 23: as, bn, brx, doi, en, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del modelo base `altslate/indic-ocr-0.9b` mediante adaptadores LoRA supervisados en dos rondas. Entre ambas rondas se aplicó una etapa de aprendizaje por refuerzo con recompensa verificable (RLVR, GRPO, 773 pasos), donde la recompensa se derivaba del error de carácter y palabra de cada lectura frente al texto verdadero de la página, sin juez de modelo. La regla de selección de checkpoint se registró antes de ejecutar el entrenamiento y consistió en evaluar cada 150 pasos sobre páginas retenidas, conservando el mejor estado, incluido el punto de partida supervisado.
+El modelo sigue la arquitectura paddleocr_vl orientada a image-text-to-text, con 0,9B parámetros totales y pesos de 1,9 GB. Parte del checkpoint altslate/indic-ocr-0.9b, sobre el que se aplicaron adaptadores LoRA en dos rondas de fine-tuning supervisado.
 
-El resultado de la etapa RLVR fue que la puntuación en retención fue máxima en el paso 0 (80,75), cayendo hasta 78,63 en el paso 750, por lo que la regla conservó los pesos supervisados. Además, pass@8 superó a pass@1 en solo 2,42 puntos (70,04 frente a 67,62), lo que se consideró margen insuficiente para el refuerzo en esta tarea. La segunda ronda supervisada se eligió mediante una métrica fijada de antemano: precisión de palabra frente al texto verdadero en bloques de desarrollo. Todas las decisiones del modelo se tomaron con recompensas o puntuaciones verificables definidas a priori.
+Entre ambas rondas se ejecutó una etapa de RLVR con GRPO de 773 pasos, cuya recompensa se basaba en la tasa de error de caracteres y palabras frente al texto verdadero de la página, sin juez de modelo. La regla de selección, registrada antes de la ejecución, evaluaba páginas retenidas cada 150 pasos y conservaba el mejor estado, incluido el punto de partida supervisado. El score retenido fue mejor en el paso 0 (80,75, cayendo a 78,63 en el paso 750), por lo que se conservaron los pesos supervisados; además, la diferencia entre pass@8 y pass@1 fue de solo 2,42 puntos (70,04 frente a 67,62), insuficiente para justificar el refuerzo. La segunda ronda supervisada se eligió con un criterio fijado de antemano: exactitud de palabra frente al texto verdadero en bloques de desarrollo.
 
-Una innovación destacable es el mecanismo de parada integrado: el lector se detiene al alcanzar el token de fin, ante un bucle de repetición (recortando la cola repetida hasta su primera copia) o al agotar el presupuesto de 384 + 3 tokens por token de imagen, con un máximo de 2.048. Este presupuesto cubre el 99,2 % de las referencias de desarrollo. En 20 bloques de desarrollo servidos en CPU, la parada terminó las 2 lecturas que antes se desbordaban hasta el límite de tokens y elevó la precisión de palabra de 75,39 a 76,59.
+El modelo incorpora una parada integrada sin referencia que termina la lectura cuando detecta un bucle de repetición (recortando la cola repetida a su primera copia), cuando emite el token de fin o al alcanzar el presupuesto de 384 + 3 tokens por token de imagen, con un máximo de 2.048. Este presupuesto cubre el 99,2 % de las referencias de desarrollo. En 20 bloques de desarrollo servidos en CPU, la parada eliminó las 2 lecturas que se disparaban hasta el tope de tokens y subió la exactitud de palabra de 75,39 a 76,59.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en 23 lenguas y 13 sistemas de escritura, devolviendo el texto en su escritura original.
-- Procesamiento de bloques de texto a partir de imágenes (pipeline image-text-to-text).
-- Ejecución en CPU de portátil: 0,9B parámetros y 1,9 GB de pesos; tres hilos de CPU leen un bloque típico en aproximadamente medio minuto, y una GPU reduce ese tiempo a unos pocos segundos.
-- Parada automática integrada contra bucles de repetición y desbordamiento hasta el límite de tokens.
-- Cobertura de escrituras de baja representación: Meetei Mayek (manipurí), Ol Chiki (santalí) y perso-árabe (urdu, cachemirí).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento en la información disponible.
-- No se documentan capacidades de visión general más allá del OCR, ni de audio.
+- Reconocimiento óptico de texto impreso en 23 lenguas y 13 escrituras, incluidas escrituras de baja representación como ol chiki (santali), meetei mayek (manipuri) y persoárabe (urdu, cachemir).
+- Salida en la escritura nativa del idioma, sin transliteración.
+- Funcionamiento sin GPU en CPU de clase portátil.
+- Parada automática ante bucles de repetición para evitar generaciones desbocadas hasta el límite de tokens.
+- Procesamiento imagen-texto a texto (pipeline image-text-to-text) compatible con la librería transformers y con endpoints.
+- Soporte de tool calling, agentes y modo thinking: no disponible en la información proporcionada.
+- Capacidades de visión más allá de OCR, audio o matemáticas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Digitalización de documentos administrativos en lenguas índicas: el modelo puede procesar imágenes de bloques de texto impreso en 23 lenguas y devolver la transcripción en su escritura original, lo que resulta adecuado para archivos y registros públicos en regiones con diversidad lingüística.
-- OCR en entornos sin GPU: al ejecutarse en CPU de portátil con 1,9 GB de pesos, es adecuado para despliegues en oficinas, aulas o dispositivos de campo donde no hay aceleración gráfica disponible.
-- Procesamiento de documentos en escrituras minoritarias: su cobertura de Meetei Mayek, Ol Chiki y perso-árabe lo hace útil para digitalizar materiales en manipurí, santalí, urdu y cachemirí, donde las herramientas comerciales suelen tener menor soporte.
-- Integración en pipelines de extracción de texto para aplicaciones de búsqueda y análisis: el modelo puede alimentar sistemas de indexación documental en los que se necesite convertir imágenes de páginas en texto estructurado para su posterior consulta.
-- Digitalización de prensa y publicaciones históricas en lenguas índicas: con un presupuesto de generación de hasta 2.048 tokens y un mecanismo de parada que evita bucles, puede procesar bloques largos de texto impreso, como columnas de periódico o páginas de libros.
-- Servicio de OCR autoalojado con requisitos de privacidad: al ejecutarse localmente con licencia Apache 2.0, permite procesar documentos sensibles sin enviarlos a servicios externos, lo que es relevante para instituciones que manejan datos confidenciales.
-- Evaluación y benchmarking de OCR multilingüe: el modelo sirve como referencia abierta de 0,9B parámetros para comparar el rendimiento de sistemas de OCR en el Sarvam Indic OCR Bench y en otros conjuntos de lenguas índicas.
+- Digitalización de archivos administrativos en lenguas regionales: el modelo transcribe bloques de texto impreso en escrituras como devanagari, bengalí o tamil sobre CPU, lo que permite procesar lotes de documentos escaneados en equipos sin GPU.
+- Extracción de texto en dispositivos de borde: con 1,9 GB de pesos y unos 30 segundos por bloque con tres hilos de CPU, es viable en portátiles o mini-PC para aplicaciones de lectura asistida sin conexión.
+- Procesamiento de documentos multilingües del subcontinente indio: cubre 23 lenguas en un único modelo, lo que evita mantener un pipeline distinto por escritura en organismos con fondos documentales mixtos.
+- Lectura de texto en escrituras de baja digitalización: las mayores ganancias sobre el modelo base se dieron en santali (+27,9 puntos) y manipuri (+25,4 puntos), lo que lo hace adecuado para proyectos de preservación lingüística con corpus escasos.
+- Integración en pipelines de captura de formularios y sellos impresos: la parada integrada frente a bucles evita lecturas runaway en producción y acota el coste de generación mediante el presupuesto de tokens.
+- Prototipado rápido con transformers: su tamaño de 0,9B permite cargarlo en entornos con memoria limitada y servir endpoints sin infraestructura GPU dedicada.
+- Validación de calidad OCR en conjuntos de evaluación: puede usarse como referencia abierta sobre el benchmark Sarvam Indic OCR Bench para comparar lectores propios en las mismas condiciones.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en el Sarvam Indic OCR Bench (revisión 84ce7ce4), con la normalización y el scorer propios del benchmark (`metrics.py`), precisión de palabra, lecturas vacías puntuadas como 0 y media macro sobre las 23 lenguas:
+Sarvam Indic OCR Bench (sarvamai/indic-ocr-bench, revisión 84ce7ce4), exactitud de palabra con la normalización y el scorer propios del benchmark, lecturas vacías puntuadas como 0, media macro sobre las 23 lenguas. Datos declarados por el autor del modelo (no verificados):
 
-| Conjunto | Bloques | Precisión de palabra |
+| Conjunto | Bloques | Exactitud de palabra |
 |---|---|---|
-| Base, indic-ocr-0.9b (desarrollo) | 276 (12 por lengua) | 61,55 |
-| emem OCR v1 (desarrollo) | mismos 276 | 70,17 (+8,62) |
-| emem OCR v1 (desarrollo) | 805 bloques no usados para elegir checkpoint o brazo | 71,41 |
-| emem OCR v1 (desarrollo) | todos los 1.173 bloques de desarrollo | 71,07 |
-| emem OCR v1 (test) | 5.735 bloques | 72,30 |
+| Development, tabla de la model card | 276 (12 por lengua) | 70,17 |
+| Development, bloques no usados para elegir checkpoint | 805 | 71,41 |
+| Development, completo | 1.173 | 71,07 |
+| Test, completo | 5.735 | 72,30 |
+| Base indic-ocr-0.9b | 276 (12 por lengua) | 61,55 |
 
-Los 805 bloques no se usaron para elegir el checkpoint ni el brazo de entrenamiento, pero un análisis de errores sobre los 1.173 bloques de desarrollo sí informó la mezcla de datos de la ronda 2.
+Resultados por lengua en desarrollo (1.173 bloques, 51 por lengua; ganancia sobre el base medida en los 276 bloques compartidos):
 
-Resultados por lengua (todos los 1.173 bloques de desarrollo, 51 por lengua; ganancia sobre el base en los 276 bloques compartidos):
-
-| Lengua | Escritura | Precisión de palabra | Ganancia sobre base |
+| Lengua | Escritura | Exactitud de palabra | Ganancia sobre base |
 |---|---|---|---|
-| Inglés | Latina | 98,8 | +2,4 |
-| Maithili | Devanagari | 86,3 | +5,9 |
-| Hindi | Devanagari | 84,4 | -0,3 |
-| Maratí | Devanagari | 82,2 | +2,7 |
-| Panyabí | Gurmukhi | 82,0 | +11,1 |
-| Nepalí | Devanagari | 81,2 | +10,4 |
-| Sindhi | Devanagari | 79,1 | +9,5 |
-| Konkani | Devanagari | 78,7 | -0,3 |
-| Tamil | Tamil | 78,6 | -0,8 |
-| Telugu | Telugu | 77,7 | -3,2 |
-| Canarés | Kannada | 74,9 | +4,6 |
-| Asamés | Bengalí-asamés | 73,4 | +3,6 |
-| Bengalí | Bengalí | 73,1 | +9,6 |
-| Malayalam | Malayalam | 69,2 | +15,4 |
-| Bodo | Devanagari | 69,1 | +9,7 |
-| Manipurí | Meetei Mayek | 68,9 | +25,4 |
-| Dogri | Devanagari | 68,2 | +14,4 |
-| Guyaratí | Guyaratí | 66,8 | +12,1 |
-| Urdu | Perso-árabe | 58,7 | +8,5 |
-| Sánscrito | Devanagari | 54,0 | +10,1 |
-| Santalí | Ol Chiki | 47,7 | +27,9 |
-| Odia | Odia | 46,6 | +8,6 |
-| Cachemirí | Perso-árabe | 34,8 | +10,9 |
+| Inglés | latina | 98,8 | +2,4 |
+| Maithili | devanagari | 86,3 | +5,9 |
+| Hindi | devanagari | 84,4 | -0,3 |
+| Marathi | devanagari | 82,2 | +2,7 |
+| Punjabi | gurmukhi | 82,0 | +11,1 |
+| Nepalí | devanagari | 81,2 | +10,4 |
+| Sindhi | devanagari | 79,1 | +9,5 |
+| Konkani | devanagari | 78,7 | -0,3 |
+| Tamil | tamil | 78,6 | -0,8 |
+| Telugu | telugu | 77,7 | -3,2 |
+| Kannada | kannada | 74,9 | +4,6 |
+| Assamese | bengalí-assamés | 73,4 | +3,6 |
+| Bengalí | bengalí | 73,1 | +9,6 |
+| Malayalam | malayalam | 69,2 | +15,4 |
+| Bodo | devanagari | 69,1 | +9,7 |
+| Manipuri | meetei mayek | 68,9 | +25,4 |
+| Dogri | devanagari | 68,2 | +14,4 |
+| Gujarati | gujarati | 66,8 | +12,1 |
+| Urdu | persoárabe | 58,7 | +8,5 |
+| Sánscrito | devanagari | 54,0 | +10,1 |
+| Santali | ol chiki | 47,7 | +27,9 |
+| Odia | odia | 46,6 | +8,6 |
+| Cachemir | persoárabe | 34,8 | +10,9 |
 
-Las ganancias por lengua individual se basan en 12 bloques cada una; la ganancia macro sobre el base (+8,62) se basa en los 276 bloques compartidos.
-
-Puntuaciones publicadas en el mismo benchmark por Sarvam (conjunto de test completo, lecturas vacías excluidas, por lo que no son directamente comparables con la puntuación de desarrollo más estricta): Sarvam Vision 2.1 87,4; Gemini 3.6 Flash 79,4; Surya OCR 2.5 67,1.
+Las ganancias por lengua se apoyan en 12 bloques cada una; la ganancia macro sobre el base (+8,62) se apoya en los 276 bloques compartidos. El autor advierte de que las cifras de desarrollo guiaron decisiones de entrenamiento y que las cifras de test no son directamente comparables con la tabla publicada por Sarvam (conjunto completo de test, lecturas vacías excluidas): Sarvam Vision 2.1 87,4; Gemini 3.6 Flash 79,4; Surya OCR 2.5 67,1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo está pensado para ejecutarse en CPU con 1,9 GB de pesos. En GPU, el consumo dependerá de la cuantización y del framework, pero el tamaño de pesos sugiere un requisito bajo.
-- GPU recomendadas: no se especifican modelos concretos; el autor menciona que una GPU reduce el tiempo de lectura a unos pocos segundos. En la información disponible se cita una T4 como hardware usado para la evaluación de test (job ocr-vlm-06c-test).
-- Cabe en GPU de consumo: sí, por el tamaño de 0,9B parámetros y 1,9 GB de pesos, aunque no se detallan modelos concretos.
-- Opciones de despliegue: el modelo usa la librería `transformers` y está marcado como `endpoints_compatible`. No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: en CPU con tres hilos, un bloque típico se lee en aproximadamente medio minuto; en GPU, unos pocos segundos. No se proporcionan cifras de throughput.
+- Peso de los pesos: 1,9 GB en safetensors; el repo completo ocupa 1,9 GB, por lo que la VRAM o RAM necesaria para cargarlo en precisión nativa es del orden de 2-3 GB.
+- CPU: ejecutable en CPU de clase portátil con tres hilos, con unos 30 segundos por bloque típico según el autor.
+- GPU: una GPU reduce el tiempo por bloque a unos pocos segundos; el autor menciona una T4 para la evaluación sobre el conjunto de test. No se especifican modelos concretos recomendados (A100, H100, RTX 4090) ni VRAM mínima.
+- GPU de consumo: no disponible explícitamente; por el tamaño del modelo (0,9B, 1,9 GB) es compatible con GPUs de consumo de gama media, pero la información proporcionada no lo confirma.
+- Despliegue: librería transformers y pipeline image-text-to-text; el tag endpoints_compatible indica compatibilidad con endpoints alojados. No se menciona soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: unos 30 segundos por bloque típico en CPU con 3 hilos; unos pocos segundos en GPU. No se dan cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / presupuesto | Precisión de palabra (Sarvam Indic OCR Bench, test) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Sarvam Indic OCR Bench) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| emem Indic OCR v1 | 0,9B | Hasta 2.048 tokens de generación | 72,30 (media macro, lecturas vacías = 0) | Apache 2.0 | Abierto en Hugging Face |
-| Sarvam Vision 2.1 | No disponible | No disponible | 87,4 (test completo, lecturas vacías excluidas) | No disponible | No disponible |
-| Gemini 3.6 Flash | No disponible | No disponible | 79,4 (test completo, lecturas vacías excluidas) | No disponible | No disponible |
-| Surya OCR 2.5 | No disponible | No disponible | 67,1 (test completo, lecturas vacías excluidas) | No disponible | No disponible |
+| emem-indic-ocr-v1 | 0,9B | no disponible | 72,30 en test completo; 71,07 en development completo (scorer propio del benchmark) | apache-2.0 | Abierto en Hugging Face |
+| altslate/indic-ocr-0.9b (modelo base) | 0,9B | no disponible | 61,55 en development (276 bloques compartidos) | no disponible | Abierto en Hugging Face |
+| Sarvam Vision 2.1 | no disponible | no disponible | 87,4 en test (tabla de Sarvam, lecturas vacías excluidas) | no disponible | No disponible |
+| Gemini 3.6 Flash | no disponible | no disponible | 79,4 en test (tabla de Sarvam, lecturas vacías excluidas) | propietaria | API cerrada |
+| Surya OCR 2.5 | no disponible | no disponible | 67,1 en test (tabla de Sarvam, lecturas vacías excluidas) | no disponible | No disponible |
 
-Nota: las puntuaciones de Sarvam Vision 2.1, Gemini 3.6 Flash y Surya OCR 2.5 provienen de la tabla publicada por Sarvam y no son directamente comparables con la de emem Indic OCR v1, ya que estas excluyen lecturas vacías y usan el conjunto de test completo, mientras que la de emem emplea una puntuación más estricta con lecturas vacías puntuadas como 0.
+Advertencia de comparabilidad: las cifras de emem-indic-ocr-v1 siguen una puntuación estricta (lecturas vacías puntuadas como 0), mientras que la tabla de Sarvam excluye las lecturas vacías, por lo que los números no son directamente equiparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: el modelo puede entrar en bucles de repetición durante la generación; el mecanismo de parada integrado mitiga este problema, pero no lo elimina por completo.
-- Limitaciones de contexto o idioma: el rendimiento es muy desigual entre lenguas; cachemirí (34,8), odia (46,6), santalí (47,7) y sánscrito (54,0) presentan precisiones bajas en desarrollo. Las ganancias por lengua individual se basan en solo 12 bloques, por lo que su fiabilidad estadística es limitada.
-- Restricciones de licencia para uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones adicionales, siempre que se cumplan las condiciones de atribución y aviso de la licencia.
-- Caveats para producción: las puntuaciones de desarrollo (71,07) guiaron decisiones de entrenamiento, por lo que no son una medida completamente independiente; la puntuación de test (72,30) se obtuvo una sola vez tras congelar el modelo. El modelo está orientado a texto impreso, no a manuscrito ni a escenas naturales. El presupuesto de generación máximo es de 2.048 tokens, lo que limita la longitud de los bloques procesables. La latencia en CPU (aproximadamente medio minuto por bloque típico con tres hilos) puede ser insuficiente para aplicaciones de alto volumen sin GPU.
+- Solo reconoce texto impreso; no se documenta soporte de texto manuscrito.
+- Los resultados por lengua son muy desiguales: desde 98,8 en inglés hasta 34,8 en cachemir, 46,6 en odia y 47,7 en santali, con especial debilidad en escrituras persoárabes y ol chiki.
+- Las ganancias por lengua individual se apoyan en 12 bloques cada una, por lo que su varianza es alta; el propio autor lo señala.
+- Las cifras de desarrollo guiaron decisiones de entrenamiento (incluida la mezcla de datos de la ronda 2 mediante análisis de errores sobre los 1.173 bloques), por lo que la cifra de 71,07 no es una estimación limpia de generalización; el test se abrió una única vez tras congelar el modelo.
+- El presupuesto de generación (384 + 3 tokens por token de imagen, máximo 2.048) cubre el 99,2 % de las referencias de desarrollo; el 0,8 % restante puede truncarse.
+- Riesgo de alucinación y bucles de repetición: documentado en la model card (dos lecturas de 20 bloques se disparaban al tope de tokens antes de la parada integrada); la parada mitiga el problema pero no lo elimina.
+- Sesgos conocidos no documentados en la información proporcionada.
+- Licencia apache-2.0: permite uso comercial con atribución y aviso de cambios; no se han documentado restricciones adicionales. La licencia del modelo base no está disponible en la información proporcionada.
+- La información sobre cuantizaciones disponibles y contexto máximo es escasa, lo que limita la planificación de despliegues conmemoria muy restringida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ememdev/emem-indic-ocr-v1
 - Modelo base: https://huggingface.co/altslate/indic-ocr-0.9b
-- Benchmark Sarvam Indic OCR Bench: https://huggingface.co/datasets/sarvamai/indic-ocr-bench
+- Benchmark: https://huggingface.co/datasets/sarvamai/indic-ocr-bench (revisión 84ce7ce4)
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

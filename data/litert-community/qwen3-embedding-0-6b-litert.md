@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Qwen3-Embedding-0.6B-LiteRT es la reautoría del modelo de embeddings de texto Qwen3-Embedding-0.6B de Alibaba Qwen, empaquetada por la comunidad litert-community para ejecutarse íntegramente en el acelerador GPU de LiteRT (`CompiledModel` con ML Drift) en dispositivos Android y otros entornos edge. No es un modelo generativo: es un encoder de frases que produce embeddings de 1024 dimensiones mediante pooling del último token en una única pasada forward, lo que permite compilarlo como un grafo `.tflite` plano en lugar de un `.litertlm` con caché KV.
+Qwen3-Embedding-0.6B-LiteRT es una reautoría del modelo de embeddings Qwen3-Embedding-0.6B (Apache-2.0, publicado por el equipo Qwen en 2025) realizada por la comunidad litert-community para ejecutarse íntegramente en el acelerador GPU de LiteRT mediante el modelo compilado `CompiledModel` con ML Drift. El objetivo es llevar la mitad de recuperación de un pipeline RAG (codificación de consultas y documentos y ranking por similitud coseno) a dispositivos Android sin servidor y sin relegar operaciones a la CPU.
 
-El modelo resuelve la mitad de recuperación de un pipeline RAG (embeddings de consulta y documentos, ranking por similitud coseno) sin servidor y sin fallback a CPU. La relevancia actual está en el despliegue on-device: búsqueda semántica local, privacidad de datos y latencia baja en móvil. La arquitectura es un transformer Qwen3 de 28 capas con 0,6 mil millones de parámetros, ventana de entrada fija de 128 tokens en esta exportación, pesos en fp16 y licencia Apache-2.0.
+El modelo conserva la arquitectura del original: un transformer Qwen3 de 28 capas con 0,6 mil millones de parámetros y una dimensión de embedding de 1024, exportado como un único grafo `.tflite` en fp16 (881 MB) en lugar de un `.litertlm`, ya que la generación de embeddings usa pooling del último token en una sola pasada hacia adelante y no necesita caché KV. La tabla de embeddings de tokens (151.669 entradas) se distribuye aparte en `embeddings_fp16.bin` y la búsqueda se hace en el host, mientras que el decodificador completa las 3264/3264 operaciones en la GPU.
 
-La conversión incluye una innovación técnica destacable: un RMSNorm con normalización por máximo por fila para evitar el desbordamiento de fp16 en el flujo residual de las capas profundas, matemáticamente equivalente al original. Verificado en Pixel 8a con el 100 % de los nodos (3264/3264) en el delegado GPU y correlación de coseno de 0,9997 frente a la referencia fp32 de Hugging Face.
+Su relevancia radica en la medición en dispositivo: en un Pixel 8a con Tensor G3 la compilación GPU funciona sin ninguna caída a CPU, con una correlación de coseno de 0,9997 frente a la referencia fp32 de Hugging Face, y el NPU Hexagon reduce la latencia a 25,4 ms p50 frente a 44,7 ms en GPU. También incluye un ajuste numérico específico (RMSNorm normalizado por fila) para evitar el desbordamiento de fp16 en el flujo residual, lo que lo convierte en una referencia útil para quien exporte transformers a LiteRT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 decoder-only, 28 capas, usado como encoder de embeddings (pooling del último token) |
-| Parámetros totales | 0,6 mil millones (modelo base Qwen3-Embedding-0.6B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (forma fija de entrada `inputs_embeds[1,128,1024]` en esta exportación) |
-| Tipos de cuantización | fp16 (única variante publicada: `qwen3emb_gpu_fp16.tflite`) |
-| Idiomas soportados | no disponible (el modelo base Qwen3-Embedding es multilingüe, pero la model card no detalla idiomas) |
+| Arquitectura | Transformer Qwen3 denso de 28 capas (decodificador), reautorizado como grafo unico `.tflite` |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-Embedding-0.6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como contexto generativo; la entrada del grafo es `inputs_embeds[1,128,1024]` (secuencia de 128 tokens) |
+| Tipos de cuantizacion | fp16 (grafos `qwen3emb_gpu_fp16.tflite` y `embeddings_fp16.bin`); el repo ocupa 1,2 GB |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.tflite` (grafo LiteRT) + `embeddings_fp16.bin` (tabla de embeddings de tokens fp16) + `vocab.json` y `merges.txt` (tokenizador BPE) |
-| Dimensión de embedding | 1024 (soporta truncado Matryoshka 1024→N) |
-| Tamaño del repo | 1,2 GB |
-| Librería | litert |
+| Formato de pesos | TFLite (`.tflite`) + tabla de embeddings binaria (`embeddings_fp16.bin`) + tokenizador BPE (`vocab.json`, `merges.txt`) |
+| Dimension de embedding | 1024 (con reduccion opcional Matryoshka 1024 -> N) |
+| Libreria | litert |
+| Pipeline | sentence-similarity |
+| Tamano de vocabulario | 151.669 tokens (BPE byte-level de Qwen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only Qwen3 de 28 capas reutilizado como encoder de frases. La inferencia consiste en una única pasada forward sobre `inputs_embeds[1,128,1024]` que produce `hidden[1,128,1024]`; el embedding final se obtiene por pooling del último token real y normalización L2, con truncado Matryoshka opcional de 1024 a N dimensiones. Al no haber generación ni caché KV, el grafo es un `.tflite` único que se ejecuta en la misma ruta GPU que una CNN o un ViT.
+El grafo exportado contiene un decodificador Qwen3 de 28 capas que recibe `inputs_embeds[1,128,1024]` y devuelve `hidden[1,128,1024]`. La búsqueda de embeddings de tokens es una operación GATHER, prohibida en la ruta GPU de Mali, por lo que se ejecuta en el host y se inyecta como entrada, del mismo modo que el preprocesamiento mel/log-mel en los ejemplos de audio. Las cabezas GQA se concatenan hasta 16 (una matmul con broadcast emitiría `BROADCAST_TO`, rechazado por Mali), RoPE y la máscara causal están fijadas como constantes y todos los tensores permanecen en 4D o menos. Tras la pasada, se aplica pooling del último token real, normalización L2 y, opcionalmente, truncado Matryoshka.
 
-La reautoría para GPU incluye varios ajustes específicos de dispositivo: el GATHER de la tabla de embeddings de tokens está prohibido en GPU, por lo que se hace en el host y se alimenta como `inputs_embeds`; las cabezas GQA se repiten con `cat` hasta 16 para evitar `BROADCAST_TO` (rechazado por Mali); RoPE y la máscara causal se hornean como constantes; y todos los tensores se mantienen en ≤4D. El ajuste crítico es el RMSNorm con normalización por máximo por fila: el flujo residual crece con la profundidad y el `mean(x²)` de los RMSNorm profundos desborda fp16 (>65504), provocando `rsqrt(inf)=0` y colapso de la salida a cero; dividir por el máximo por fila mantiene los cuadrados en [0,1] y la suma de 1024 términos nunca desborda, con equivalencia matemática exacta.
+La innovación técnica destacada es el RMSNorm normalizado por fila: al crecer el flujo residual con la profundidad, el `mean(x²)` de los RMSNorm profundos desborda fp16 (>65504), provocando `rsqrt(inf)=0` y el colapso de la salida a cero. La solución escala cada fila por `m = max(|x|).clamp_min(1e-4)` antes de calcular el cuadrado medio, con lo que la suma de 1024 términos nunca desborda y el resultado es matemáticamente idéntico al original. Los scripts de conversión (`build_qwen3emb.py`, `export_embeddings.py`) y un arnés de paridad en dispositivo se publican con la muestra oficial de LiteRT para reproducir la conversión.
 
-No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO en la información proporcionada; esos detalles corresponden al modelo base Qwen3-Embedding-0.6B, no documentados en esta model card.
+No se dispone de información sobre el entrenamiento del modelo base (datos, número de tokens, composición del dataset, RLHF o DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 1024 dimensiones para similitud semántica y búsqueda semántica.
-- Ranking de documentos por similitud coseno: recuperación de la mitad de un pipeline RAG.
-- Pooling del último token en una sola pasada forward, sin generación ni caché KV.
-- Truncado Matryoshka opcional de 1024 a N dimensiones para reducir coste de almacenamiento y comparación.
-- Ejecución íntegra en GPU LiteRT (`CompiledModel`, ML Drift) sin fallback a CPU; también ejecutable en NPU Hexagon (QNN/HTP).
-- Despliegue on-device en Android (Pixel 8a verificado) y soporte de tokenizador BPE byte-level Qwen en el host.
-- Soporte de tool calling / function calling: no aplica (no es un modelo generativo).
-- Soporte de agentes y razonamiento multi-step: no aplica.
-- Capacidades multilingües: no documentadas en esta model card; dependen del modelo base.
-- Capacidades especiales: pensado para inferencia edge con latencia de decenas a cientos de milisegundos por embedding.
+- Generación de embeddings de texto para similitud semántica, búsqueda semántica y recuperación en pipelines RAG.
+- Codificación separada de consultas y documentos con similitud coseno como métrica de ranking.
+- Pooling del último token en una sola pasada hacia adelante, sin generación de texto ni caché KV.
+- Reducción de dimensionalidad Matryoshka (1024 -> N) opcional tras la normalización L2.
+- Ejecución íntegra en GPU de LiteRT (`CompiledModel`, ML Drift) y también en NPU Hexagon (QNN/HTP).
+- Soporte de despliegue en Android (Kotlin) y, en el ecosistema LiteRT.js, aunque la prueba en navegador con WebGPU no llegó a ejecutarse.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un modelo de embeddings puro.
+- Capacidades multilingües: no documentadas en la tarjeta del modelo.
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones Android: el modelo embebe la consulta y un conjunto de documentos en el dispositivo y los ordena por coseno, sin enviar datos a un servidor. Adecuado por su ejecución GPU completa y su latencia de ~390 ms por embedding en Pixel 8a.
-- RAG on-device con privacidad: la mitad de recuperación del pipeline se ejecuta en el móvil, de modo que los documentos del usuario nunca salen del dispositivo; el modelo generativo podría residir en la nube o ejecutarse aparte.
-- Clasificación y deduplicación de textos cortos: comparar embeddings de hasta 128 tokens para agrupar tickets, correos o notas similares, aprovechando la normalización L2 y la similitud coseno.
-- Filtrado previo en asistentes de voz o chat: recuperar los fragmentos más relevantes de una base local antes de invocar un LLM remoto, reduciendo tokens enviados y coste de API.
-- Indexación de notas y documentación personal: generar embeddings Matryoshka truncados (por ejemplo, 256 dimensiones) para almacenar un índice compacto en el dispositivo y hacer búsqueda aproximada rápida.
-- Detección de contenido duplicado o casi duplicado en pipelines de moderación: umbrales de coseno sobre embeddings fp16 con correlación de 0,9997 frente a la referencia fp32, suficiente para decisiones automáticas.
-- Prototipado de recuperación en navegador: la model card registra un intento con LiteRT.js y WebGPU en Chromium 151 sobre M4 Max que no llegó a ejecutarse, por lo que este caso queda como vía experimental no validada.
+- Búsqueda semántica en dispositivo: tokenizar en el host, ejecutar el grafo GPU y ordenar documentos por similitud coseno; la verificación con "What is the capital of China?" da 0,77 al documento correcto frente a menos de 0,1 a los irrelevantes, y la latencia p50 es de 25,4 ms en NPU y 44,7 ms en GPU.
+- Reconocimiento de recuperación en RAG móvil: emparejar la consulta con una base documental local embebida mediante `embeddings_fp16.bin`, sin servidor ni conexión de red, manteniendo los textos del usuario en el dispositivo.
+- Deduplicación y agrupación de notas o mensajes: calcular embeddings del corpus local y agrupar por similitud coseno para detectar duplicados o temas recurrentes en una app de notas en Android.
+- Ordenación de contenido en aplicaciones de lectura: puntuar artículos o noticias frente a los intereses del usuario con el modelo reautorizado en un Pixel 8a, aprovechando que la compilación completa el 100 % del grafo en GPU sin caídas a CPU.
+- Clasificación zero-shot por prototipos: generar embeddings de etiquetas y comparar cada entrada por coseno, útil para enrutar tickets o mensajes en dispositivos con recursos limitados.
+- Referencia para conversión de transformers a LiteRT: reutilizar el RMSNorm normalizado por fila, la concatenación de cabezas GQA y la eliminación de GATHER como plantilla reproducible en cualquier exportación de decodificadores a `.tflite`.
+- Validación de paridad numérica en pipelines de cuantización: usar la correlación de 0,9997 frente a la referencia fp32 y el arnés de dispositivo como criterio de aceptación al cuantificar modelos de embeddings.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, MTEB, etc.) en la información disponible. Los datos de rendimiento medidos son de latencia y paridad numérica:
+Mediciones en dispositivo publicadas en la tarjeta (Pixel 8a, Tensor G3, Android 16; LiteRT 2.2.0 salvo indicación):
 
-| Entorno | Runtime / backend | Grafo en GPU | Latencia |
+| Dispositivo / entorno | Runtime | Backend | Resultado |
 |---|---|---|---|
-| Pixel 8a (Tensor G3, Android 16) | LiteRT `CompiledModel` (ML Drift), GPU | 3264 / 3264 nodos | ~390 ms por embedding |
-| Pixel 8a | TFLite `benchmark_model`, GPU (OpenCL, `TfLiteGpuDelegateV2`) | 108 / 3264 nodos | 5191,2 ms |
-| Pixel 8a | TFLite `benchmark_model`, CPU (XNNPACK, 4 hilos) | — | 2076,8 ms |
-| Galaxy S26 | LiteRT 2.2.0, GPU (ML Drift) | no disponible | 44,7 ms p50 |
-| Galaxy S26 | LiteRT 2.2.0, NPU (QNN/HTP) | no disponible | 25,4 ms p50 |
-| Navegador Chromium 151, M4 Max | LiteRT.js 2.5.3, WebGPU | no disponible | no ejecutado |
+| Galaxy S26 | LiteRT 2.2.0 | GPU (ML Drift) | 44,7 ms p50 (2026-08-27) |
+| Galaxy S26 | LiteRT 2.2.0 | NPU (QNN/HTP) | 25,4 ms p50 (2026-08-27) |
+| Chromium 151 en M4 Max | LiteRT.js 2.5.3 | WebGPU | No se ejecuto (2026-08-11) |
+| Pixel 8a | LiteRT `CompiledModel` (`LITERT_CL`) | GPU | 3264 / 3264 nodos en GPU, sin caida a CPU |
+| Pixel 8a | TFLite `benchmark_model` (`TfLiteGpuDelegateV2`) | GPU (OpenCL) | 108 / 3264 nodos en GPU |
+| Pixel 8a | TFLite `benchmark_model` | CPU (XNNPACK, 4 hilos) | No disponible |
+| Pixel 8a (paridad) | LiteRT `CompiledModel` | GPU, fp16 881 MB | Correlacion de coseno 0,9997 frente a referencia fp32 de HF |
 
-Paridad numérica: coseno de 0,9997 frente a la referencia fp32 de Hugging Face; ranking semántico correcto (consulta "What is the capital of China?" → "The capital of China is Beijing" con 0,77, documentos no relacionados por debajo de 0,1). Tamaño fp16 del grafo: 881 MB.
+Métricas de la NPU Hexagon frente a GPU: 1,76x más rápida en inferencia (25,44 ms frente a 44,74 ms) y 13,16x más rápida en carga (292 ms frente a 3842 ms). En el delegado clásico `TfLiteGpuDelegateV2` la CPU es la opción más rápida, y la partición parcial del grafo (108/3264) añade un coste de ida y vuelta entre particiones.
+
+No se han publicado resultados de benchmarks en la información disponible (MMLU, MTEB, BEIR u otros del modelo base no figuran).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el grafo fp16 ocupa 881 MB; el repo completo son 1,2 GB, incluyendo la tabla de embeddings de tokens fp16 (`embeddings_fp16.bin`, 151669×1024).
-- GPU recomendadas: GPU integrada de SoC móvil con soporte LiteRT ML Drift (Tensor G3 verificado); NPU Hexagon (QNN/HTP) en Galaxy S26 con 25,4 ms p50.
-- Cabe en consumer GPU: sí, en cualquier GPU de escritorio con soporte LiteRT; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Opciones de despliegue: LiteRT `CompiledModel` (API Kotlin/Android), TFLite `benchmark_model` con delegado GPU OpenCL o XNNPACK en CPU, y LiteRT.js con WebGPU (intento no ejecutado en la información disponible).
-- Latencia y throughput: ~390 ms por embedding en Pixel 8a vía `CompiledModel` GPU; 44,7 ms p50 en Galaxy S26 GPU y 25,4 ms p50 en NPU. En el delegado OpenCL clásico la latencia sube a 5191,2 ms y en CPU XNNPACK a 2076,8 ms, por lo que en ese delegado la CPU es más rápida que la GPU.
-- Nota: el grafo tiene entrada fija de 128 tokens; textos más largos requieren truncado o troceado en el host.
+- VRAM/almacenamiento: 1,2 GB de repositorio; el grafo fp16 ocupa 881 MB y la tabla de embeddings va aparte en `embeddings_fp16.bin`, así que el consumo en memoria del dispositivo debe cubrir ambos.
+- GPU recomendadas: validado en GPUs móviles Mali/ML Drift con fp16 (Pixel 8a con Tensor G3); en el caso del delegado clásico OpenCL el rendimiento es inferior a CPU.
+- NPU: validado en Hexagon (QNN/HTP) de Snapdragon con Galaxy S26, con 25,4 ms p50 y carga de 292 ms.
+- Cabe en GPU de consumo: sí, por tamaño (881 MB en fp16), en hardware móvil tipo Tensor G3; no hay datos de RTX 4090, A100 o H100 para este grafo.
+- Opciones de despliegue: LiteRT `CompiledModel` (Kotlin/Android), `benchmark_model` de TFLite, LiteRT.js con WebGPU (no ejecutado en la prueba). No se documentan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia: 25,4 ms p50 en NPU y 44,7 ms p50 en GPU en Galaxy S26; en Pixel 8a se reporta que la CPU con XNNPACK a 4 hilos supera al delegado GPU clásico.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Formato y runtime | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Qwen3-Embedding-0.6B-LiteRT (este) | 0,6 B | 128 tokens (forma fija) | `.tflite` LiteRT, GPU/NPU on-device | Apache-2.0 | Hugging Face, 58 descargas, 2 likes |
-| Qwen/Qwen3-Embedding-0.6B (base) | 0,6 B | no disponible en la información | safetensors, sentence-transformers | Apache-2.0 | Hugging Face |
-| Otros modelos de embeddings pequeños (p. ej. familia MiniLM, BGE-small) | no disponible | no disponible | safetensors, ONNX, GGUF | no disponible | no disponible |
+| Qwen3-Embedding-0.6B-LiteRT (este) | 0,6 mil millones | Secuencia de 128 tokens (`inputs_embeds[1,128,1024]`) | TFLite / `.bin`, LiteRT GPU y NPU | Apache-2.0 | 25,4 ms p50 NPU, 44,7 ms p50 GPU (Galaxy S26); coseno 0,9997 vs fp32 |
+| Qwen/Qwen3-Embedding-0.6B (modelo base) | 0,6 mil millones | No disponible | Safetensors (biblioteca sentence-transformers) | Apache-2.0 | Referencia fp32; sin latencias on-device publicadas aqui |
+| Alternativas on-device de embeddings (p. ej. MiniLM/E5 en formato TFLite) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación de rendimiento de calidad con alternativas no está disponible: la model card solo aporta paridad numérica frente a la referencia fp32 del propio modelo base (coseno 0,9997), no resultados MTEB ni comparativas con otros embeddings.
+No se dispone de datos comparativos adicionales de modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de entrada fija de 128 tokens en esta exportación: textos más largos deben truncarse o trocearse, lo que puede perder información en documentos extensos.
-- Solo se publica variante fp16; no hay cuantizaciones int8 ni otras, lo que limita el ahorro de memoria en dispositivos con poca RAM.
-- El GATHER de la tabla de embeddings se hace en el host: la aplicación debe implementar el tokenizador BPE y la búsqueda de embeddings fuera del grafo, lo que añade complejidad de integración.
-- El delegado GPU OpenCL clásico de TFLite es más lento que la CPU en este grafo (5191,2 ms frente a 2076,8 ms); el rendimiento depende críticamente de usar LiteRT `CompiledModel` y no el delegado antiguo.
-- El intento en navegador con LiteRT.js y WebGPU no llegó a ejecutarse, por lo que el soporte web no está validado.
-- Riesgo de alucinación: no aplica directamente al ser un encoder, pero los embeddings pueden producir similitudes engañosas en textos ambiguos o muy cortos; conviene calibrar umbrales de coseno.
-- Sesgos: no documentados en la información proporcionada; heredables del corpus de entrenamiento del modelo base.
-- Idiomas: no documentados en esta model card; el comportamiento multilingüe depende del modelo base y no está verificado en la exportación LiteRT.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el aviso de licencia y atribución correspondiente.
-- El modelo base es de 2025 y la exportación LiteRT se creó en julio de 2026; verificar compatibilidad con la versión de LiteRT del dispositivo (probado con LiteRT 2.2.0 en Galaxy S26).
+- Modelo de embeddings: no genera texto, no admite tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- La entrada del grafo está fijada a 128 tokens; consultas o documentos más largos requieren truncado o troceado en el host, no documentado en la tarjeta.
+- Solo se han publicado verificaciones en Android (Pixel 8a y Galaxy S26); la ejecución en navegador con LiteRT.js y WebGPU no llegó a ejecutarse, por lo que no hay evidencia de soporte.
+- El delegado GPU clásico de TFLite (`TfLiteGpuDelegateV2`) cubre solo 108/3264 nodos y es más lento que la CPU con XNNPACK; elegir la ruta `CompiledModel` es crítico para el rendimiento.
+- En fp16 el flujo residual puede desbordar (>65504) si se reexporta el grafo sin el RMSNorm normalizado por fila; conviene conservar esa modificación en cualquier conversión propia.
+- Idiomas soportados y sesgos: no documentados; el tokenizador Qwen BPE byte-level cubre ampliamente el texto, pero no hay evaluación multilingüe publicada.
+- Riesgo de alucinación: no aplica de forma directa al ser un modelo de recuperación, aunque la calidad del ranking depende de la correlación numérica (0,9997 frente a fp32) y del truncado a 128 tokens.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones estándar de atribución y aviso; el modelo base Qwen3-Embedding-0.6B también es Apache-2.0.
+- En producción conviene validar el tokenizador en host y el acceso a `embeddings_fp16.bin`, ya que sin ellos el grafo no puede recibir `inputs_embeds`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/Qwen3-Embedding-0.6B-LiteRT
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Registro de compatibilidad edge: https://github.com/john-rocky/edge-compat/blob/main/cards/qwen3-embedding-0.6b/CARD.md
-- Herramienta de medición LiteRT: https://ai.google.dev/edge/litert/models/measurement
-- Muestra oficial LiteRT (tokenizador, búsqueda de embeddings y app de búsqueda semántica): no disponible como URL en la información proporcionada
+- Registro de mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/qwen3-embedding-0.6b/CARD.md
+- Documentación de LiteRT para medición: https://ai.google.dev/edge/litert/models/measurement

@@ -2,90 +2,95 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all es una conversión al formato propietario NInfer v4 del modelo multimodal NemoChonk Nano 95B-A7B Uncensored, una variante "abliterada" (sin mecanismos de rechazo) del Mistral 5 Nano Preview. El modelo original, desarrollado por Mistral AI, es un transformer de mezcla de expertos (MoE) con 95.200 millones de parámetros totales y 6.700 millones activos por token, con capacidad de procesamiento de imagen y texto. La versión publicada por WaveCut cuantiza los expertos enrutados a MXFP4 y empaqueta los pesos en un único fichero `.ninfer` de 57,79 GiB.
+NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all es una conversión cuantizada del modelo multimodal NemoChonk Nano 95B-A7B Uncensored, publicado por WaveCut a partir del checkpoint de OpenUncensored, que a su vez deriva de Mistral 5 Nano Preview de Mistral AI. Se trata de un modelo MoE de 95.200 millones de parámetros totales con 6.700 millones activos por token, capaz de procesar texto e imágenes como entrada (pipeline image-text-to-text) y de generar texto.
 
-La relevancia de esta ficha radica en que el modelo solo puede ejecutarse con el motor NInfer-all (2026-12-18.7 o superior), una runtime propia del autor del repositorio, lo que limita su portabilidad frente a formatos estándar como GGUF o safetensors. La modificación "uncensored" de OpenUncensored altera 72 tensores densos (escritores de residuo en los bloques 8 a 35) para reducir negativas, manteniendo intactos los expertos enrutados, el codificador de visión, el drafter MTP y el router respecto a los pesos de Mistral.
+La relevancia de esta ficha concreta no está en el modelo base sino en el formato: es un archivo único de NInfer v4 (56,91 GiB) que empaqueta los pesos MXFP4, el codificador visual Pixtral, el drafter MTP y la plantilla de chat Tekken v15 en un solo fichero ejecutable únicamente con el runtime NInfer-all. La variante "Uncensored" aplica una edición abliterada sobre 72 matrices densas que escriben en el flujo residual de 28 capas, reduciendo rechazos a costa de posible deriva y respuestas parciales.
 
-## Especificaciones técnicas
+El modelo ha acumulado 90.136 descargas en pocos días, lo que sugiere interés en despliegues de MoE multimodal de gran tamaño con cuantización de 4 bits y decodificación especulativa, aunque su licencia y su dependencia de un runtime propietario limitan su adopción industrial.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) multimodal con codificador de visión Pixtral y drafter MTP |
-| Parámetros totales | 95.200 millones (95,2B) |
-| Parámetros activos | 6.700 millones (6,7B) por token |
-| Longitud de contexto | No disponible (el ejemplo de la model card usa `--max-context 512`) |
-| Tipos de cuantización | MXFP4 en expertos enrutados; BF16 y FP32 en tensores densos; Q4_0 en la matriz de salida del drafter MTP |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other`) |
-| Formato de pesos | Fichero propietario `.ninfer` (NInfer v4), 57,79 GiB en un único archivo |
+| Arquitectura | Transformer MoE multimodal (Mistral 5 Nano Preview), con codificador visual Pixtral, drafter MTP y router con expertos compartidos y enrutados |
+| Parametros totales | 95,2 mil millones (95B) |
+| Parametros activos | 6,7 mil millones (6,7B) por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 en expertos enrutados (32 códigos de 4 bits con escala E8M0), MXFP8 (E4M3) en 112 matrices con escala cada 32 valores, BF16/FP32 en el resto; copia Q4_0 de la matriz de salida del drafter MTP |
+| Idiomas soportados | no disponible (Tekken v15 como tokenizador) |
+| Licencia | mistral-5-ecosystem-open-weight-license (campo `license: other`) |
+| Formato de pesos | `.ninfer` v4 (fichero único de 56,91 GiB); no se distribuye en safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 95,2B de parámetros totales y 6,7B activos por token, diseñado para procesamiento conjunto de imagen y texto (pipeline `image-text-to-text`). Incluye un codificador de visión Pixtral, un drafter MTP (multi-token prediction) con una copia Q4_0 de la matriz de salida, el tokenizador Tekken v15 y una plantilla de chat compatible con las llamadas a herramientas y formatos de respuesta de mistral-common v15.
+El modelo sigue la arquitectura MoE multimodal de Mistral 5 Nano Preview: un transformer con mezcla de expertos donde cada token activa 6,7B de los 95,2B parámetros, combinando expertos enrutados con expertos compartidos. Incluye un codificador visual Pixtral para entrada de imágenes y un drafter MTP (multi-token prediction) que actúa como mecanismo de decodificación especulativa. El repositorio no documenta el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
-La conversión a NInfer v4 preserva los expertos enrutados originales en MXFP4 (32 códigos de cuatro bits por bloque con su escala E8M0), reordenando únicamente los nibbles empaquetados para el motor. Los tensores BF16 y FP32 mantienen su precisión original: una matriz densa BF16 cuyos bloques de 256 valores caben ocupa 12 bits por valor. La variante Uncensored de OpenUncensored (revisión `ebe0214`, 2026-12-17) modifica 72 tensores densos —28 proyecciones de salida de atención, 22 proyecciones descendentes de expertos compartidos y 22 proyecciones ascendentes de expertos enrutados— más 27 escalas FP32 asociadas, todos ellos escritores del flujo residual en los bloques 8 a 35. El resto de objetos (1.433 de 1.532) son idénticos byte a byte a los del Preview de Mistral. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La edición de OpenUncensored (versión v2, revisión `ebe0214` del 17 de diciembre de 2026) modifica 72 matrices que escriben en el flujo residual en 28 capas: 28 proyecciones de salida de atención, 22 proyecciones down de expertos compartidos y 22 proyecciones up de expertos enrutados. Los expertos enrutados, el codificador visual, el drafter MTP y el router permanecen idénticos a los archivos de Mistral. La conversión de WaveCut no altera los pesos: reorganiza los nibbles empaquetados para el motor, mantiene los expertos en MXFP4 originales y almacena en MXFP8 las 112 matrices que el checkpoint escala cada 32 valores, además de colocar las segundas matrices de los expertos en "column tiles" que permiten saltar entradas nulas durante la decodificación. También se incluye Tekken v15 y la plantilla de chat con los formatos de tool calling de mistral-common v15.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto, salida de texto).
-- Modo de razonamiento configurable mediante `--reasoning-effort` (el ejemplo de la model card usa `low`).
-- Decodificación especulativa mediante el drafter MTP incluido en el fichero.
-- Llamadas a herramientas y formato de respuesta según mistral-common v15.
-- Capacidad de razonamiento multi-paso y uso en agentes (soportada por la plantilla de chat con tool calls).
-- Comportamiento "uncensored": el ajuste de los tensores residuales reduce las negativas del modelo.
-- Capacidades multilingües: no disponible (no se especifican idiomas soportados).
-- Soporte de visión: sí, mediante el codificador Pixtral.
+- Generación de texto y razonamiento multi-step con 6,7B parámetros activos por token.
+- Comprensión de imágenes (image-text-to-text) mediante el codificador visual Pixtral.
+- Decodificación especulativa mediante drafter MTP integrado en el fichero.
+- Tool calling y function calling con los formatos de mistral-common v15.
+- Uso en agentes y flujos multi-turno gracias a la plantilla de chat integrada.
+- Capacidad de seguir instrucciones sin rechazos frecuentes por la edición abliterada (con caveats de precisión).
+- Capacidades multilingües: el tokenizador Tekken v15 cubre múltiples idiomas, pero el repositorio no declara la lista.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con entrada de imagen (por ejemplo, capturas de productos o documentos) y puede integrarse en un backend con NInfer-all; la ventana de contexto real debe validarse porque no está documentada.
-- Generación de código asistida con contexto visual: al aceptar imagen y texto, puede describir diagramas de arquitectura o capturas de errores y generar código asociado, con llamadas a herramientas para ejecutar comandos o consultar APIs.
-- Análisis de documentos escaneados: el codificador Pixtral permite extraer información de facturas, formularios o capturas y devolver texto estructurado mediante el formato de respuesta de mistral-common v15.
-- Agentes autónomos con decodificación especulativa: el drafter MTP reduce la latencia en tareas de razonamiento multi-paso donde el modelo encadena llamadas a herramientas.
-- Investigación sobre alineación y seguridad: la variante abliterada permite estudiar el comportamiento de un modelo sin mecanismos de rechazo, comparando sus respuestas con las del Preview original de Mistral.
-- Evaluación de cuantización MXFP4: comparar el rendimiento de los expertos enrutados en MXFP4 frente a los pesos originales en BF16 para medir el impacto de la cuantización en tareas de visión y texto.
-- Despliegue en una sola GPU NVIDIA: el formato NInfer v4 con residencia de expertos en host (`--expert-residency host`) permite ejecutar el modelo en un único acelerador, útil para prototipado con presupuesto de VRAM limitado.
+- Atención al cliente con imágenes: el modelo puede analizar capturas, fotos de productos o documentos escaneados y responder en conversaciones multi-turno, combinando el codificador Pixtral con el MoE de 6,7B activos para mantener coste por token bajo.
+- Análisis de documentos con contenido visual: extracción de datos de facturas, tickets o formularios en pipelines internos donde la latencia importa y se dispone de GPU con al menos 64 GB de VRAM.
+- Generación de código asistida por contexto visual: el modelo puede recibir capturas de interfaces o diagramas y producir código, aprovechando el tool calling para invocar funciones del entorno.
+- Investigación sobre alineación y seguridad: al ser una variante abliterada con pesos y edición documentados, sirve para estudiar el efecto de modificar matrices residuales sobre la tasa de rechazo y la calidad de respuestas.
+- Evaluación de cuantización MXFP4 en modelos MoE: el repositorio permite comparar el fichero MXFP4 de 56,91 GiB frente al BF16 nativo para medir degradación en tareas concretas.
+- Prototipado de agentes multimodales con decodificación especulativa: el drafter MTP integrado reduce la latencia en generaciones largas, útil para asistentes que iteran sobre imágenes y texto.
+- Despliegue en estaciones de trabajo Linux o Windows con una sola GPU de gran memoria, siempre que se use NInfer-all, como laboratorio de pruebas para modelos MoE de 95B sin infraestructura de clúster.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero `.ninfer` ocupa 57,79 GiB; con residencia de expertos en host (`--expert-residency host`) la VRAM necesaria se reduce, pero no se especifica la cifra exacta.
-- GPU recomendadas: no disponible (la model card solo indica que se ejecuta en una GPU NVIDIA).
-- Cabe en GPU de consumo: no disponible; el tamaño del fichero (57,79 GiB) supera la VRAM de las RTX 4090 (24 GB) en modo completo, aunque la residencia de expertos en host podría reducir el requisito.
-- Opciones de despliegue: exclusivamente NInfer-all 2026-12-18.7 o superior (binarios para Linux y Windows, o imagen Docker `ghcr.io/iamwavecut/ninfer-all`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el fichero `.ninfer` ocupa 56,91 GiB en disco; se necesita al menos algo más de esa cifra en memoria de GPU para cargar los pesos MXFP4/MXFP8 más las cachés de atención y el codificador visual.
+- GPU recomendadas: GPUs de centro de datos con 80 GB o más (H100, A100 80GB) para carga completa; no se documentan requisitos oficiales en el repositorio.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB sin estrategias de offload no documentadas.
+- Opciones de despliegue: exclusivamente NInfer-all 2026-12-24.3 o posterior (builds para Linux y Windows, o imagen Docker `ghcr.io/iamwavecut/ninfer-all`). El fichero no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el modelo usa decodificación especulativa con drafter MTP, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all (este) | 95,2B totales / 6,7B activos | No disponible | mistral-5-ecosystem-open-weight-license | `.ninfer` (NInfer v4) | Solo NInfer-all |
-| NemoChonk-Nano-95B-A7B-Preview-MXFP4-NInfer-all | 95,2B totales / 6,7B activos | No disponible | mistral-5-ecosystem-open-weight-license | `.ninfer` (NInfer v4) | Solo NInfer-all |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95,2B totales / 6,7B activos | No disponible | mistral-5-ecosystem-open-weight-license | MXFP4 (checkpoint fuente) | Hugging Face |
-| Mistral 5 Nano Preview | 95,2B totales / 6,7B activos | No disponible | mistral-5-ecosystem-open-weight-license | Pesos originales | Hugging Face |
+| NemoChonk Nano 95B-A7B Uncensored MXFP4 (este) | 95,2B totales / 6,7B activos | no disponible | `.ninfer` v4 | mistral-5-ecosystem-open-weight-license | solo NInfer-all |
+| NemoChonk Nano Preview MXFP4 NInfer-all (WaveCut) | 95,2B / 6,7B | no disponible | `.ninfer` v4 | mistral-5-ecosystem-open-weight-license | solo NInfer-all |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored (checkpoint fuente) | 95,2B / 6,7B | no disponible | MXFP4, BF16/FP32, configuración y tokenizer | no disponible en la información | no disponible |
+| Mistral 5 Nano Preview (modelo original) | 95,2B / 6,7B | no disponible | safetensors (original) | mistral-5-ecosystem-open-weight-license | bibliotecas estándar de Mistral |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" puede producir respuestas inseguras o inexactas; la propia model card lo advierte explícitamente.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks que cuantifiquen el riesgo.
-- Dependencia total de NInfer-all: el formato `.ninfer` no es compatible con motores estándar (vLLM, llama.cpp, Ollama, TGI), lo que impide desplegarlo en infraestructuras convencionales.
-- Licencia `mistral-5-ecosystem-open-weight-license`: las condiciones de uso comercial deben consultarse en el fichero LICENSE.md del repositorio; no se detallan en la información disponible.
-- Longitud de contexto no documentada: el ejemplo de la model card limita `--max-context 512`, por lo que el contexto real máximo debe verificarse antes de usarlo en producción.
-- Idiomas soportados no especificados: no hay garantía de rendimiento multilingüe fuera del inglés.
-- La modificación de 72 tensores densos puede degradar la calidad en tareas sensibles a la alineación original; no hay comparativas publicadas frente al Preview de Mistral.
-- El repositorio ocupa 62,0 GB y el fichero principal 57,79 GiB, lo que exige almacenamiento y ancho de banda considerables para su descarga.
+- La edición abliterated puede producir respuestas inseguras o inexactas; la propia model card lo advierte.
+- La cuantización MXFP4 en expertos y MXFP8 en 112 matrices introduce pérdida de precisión frente al checkpoint BF16, no cuantificada por el autor.
+- Riesgo de alucinación presente como en cualquier modelo de lenguaje; no hay benchmarks publicados que lo cuantifiquen.
+- No se declara la longitud de contexto soportada ni los idiomas cubiertos.
+- El fichero solo funciona con NInfer-all 2026-12-24.3 o posterior; versiones anteriores rechazan este archivo y leen el fichero previo (`NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-ninferall-v4.ninfer`, 57,79 GiB).
+- En releases hasta 2026-12-24.5 hay que escribir `OWNER/REPO:FILE` al referenciar el repositorio, porque contiene dos ficheros.
+- La licencia `mistral-5-ecosystem-open-weight-license` (campo `other`) impone condiciones que deben revisarse en `LICENSE.md` antes de uso comercial; no se detallan en la información disponible.
+- La dependencia de un runtime propietario y de un único mantenedor (que solicita patrocinadores para cubrir alquileres de GPU) supone un riesgo de continuidad para producción.
+- El repositorio pesa 123,2 GB en total por contener dos ficheros, lo que aumenta el coste de descarga y almacenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all
-- Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Checkpoint fuente (revisión `ebe0214`): https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored/tree/ebe02149e9b716be26b00563031bbeed35c69ba2
-- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Fichero NInfer v4: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all/blob/main/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-ninferall-v4.ninfer
-- Modelo original en NInfer v4: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-Preview-MXFP4-NInfer-all
-- Runtime NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-18.7
-- Guía de configuración para texto, imágenes, MTP y colocación de expertos: https://iamwavecut.github.io/ninfer-all/docs/mistral5.html
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all
+- Fichero principal: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-NInfer-all/blob/main/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-r2-ninferall-v4.ninfer
+- Checkpoint fuente OpenUncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored/tree/ebe02149e9b716be26b00563031bbeed35c69ba2
+- Modelo original Mistral 5 Nano Preview: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Variante Preview en NInfer v4: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-Preview-MXFP4-NInfer-all
+- LoRA Uncensored en GGUF para NInfer-all: https://huggingface.co/WaveCut/NemoChonk-Nano-95B-A7B-OpenUncensored-LoRA-NInfer-all
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Guía de despliegue para texto, imágenes, MTP y colocación de expertos: https://iamwavecut.github.io/ninfer-all/docs/mistral5.html
+- Documentación sobre columnas de expertos: https://iamwavecut.github.io/ninfer-all/docs/mistral5.html#expert-columns

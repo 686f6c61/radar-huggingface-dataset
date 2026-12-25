@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Redact es un modelo de clasificación de tokens (token classification) especializado en detección y redacción de datos personales (PII) que funciona íntegramente en el dispositivo. Lo desarrolla Desert Ant Labs y se distribuye a través de Hugging Face con un SDK propio (Swift, Kotlin y JavaScript) que descarga 25,1 MB de pesos y ejecuta la inferencia en local mediante Core ML en plataformas Apple, Ant Kernels en WebAssembly para navegador y binarios nativos para Node.
+Redact es un modelo de clasificación de tokens para detección y redacción de datos personales (PII) que funciona íntegramente en el dispositivo. Lo desarrolla Desert Ant Labs y se publica en Hugging Face como `desert-ant-labs/redact`, con SDK propios para Swift, Kotlin y JavaScript/TypeScript (incluido Node y navegador) orientados a iOS, macOS, tvOS, visionOS, Android, Linux, Windows y entornos Node.
 
-El modelo resuelve un problema concreto de privacidad: eliminar nombres, direcciones, correos, teléfonos, tarjetas, IBAN y documentos de identidad nacionales del texto antes de que salga del dispositivo, sustituyéndolos por marcadores de posición reversibles. De este modo se puede enviar el texto redactado a un LLM externo y restaurar los valores originales en la respuesta. Combina un clasificador neuronal para entidades no estructuradas (nombres, direcciones) con una capa de patrones para identificadores estructurados.
+El modelo resuelve un problema concreto de privacidad: eliminar nombres, direcciones, correos, teléfonos, tarjetas, IBAN e identificadores nacionales del texto antes de que salga del dispositivo. Combina un clasificador neuronal de tokens (que detecta nombres y direcciones) con una capa de patrones para identificadores estructurados, y sustituye cada entidad por un placeholder reversible, de modo que la respuesta de un LLM puede rehidratarse con los valores originales.
 
-Con 23 millones de parámetros, 27 idiomas soportados y una licencia source-available, es relevante ahora porque ofrece una alternativa de 25 MB frente a sistemas de filtrado de PII de 2-3 GB, con una precisión reportada del 99,6 % en el conjunto de evaluación del propio autor.
+Es relevante por su relación rendimiento/tamaño: el SDK descarga 25,1 MB de pesos correspondientes a un modelo de 23M de parámetros, cubre 27 idiomas y, según la comparativa publicada por el autor, obtiene 88,8 de recall y 99,6 de precisión frente a sistemas de 570M y 1,5B de parámetros. La versión de pesos indicada es v0.4.3 y la licencia es *source-available* de Desert Ant Labs.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Clasificador de tokens (token classification) combinado con capa de patrones para identificadores estructurados |
-| Parametros totales | 23M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de 256 tokens con solapamiento de 64 tokens |
-| Tipos de cuantizacion | No disponible (pesos de 25,1 MB; formato interno `ant/redact.antk`) |
+| Arquitectura | Clasificador de tokens neuronal (token-classification) combinado con una capa de reglas/patrones para identificadores estructurados |
+| Parámetros totales | 23M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto generativo; la inferencia procesa el texto en ventanas de 256 tokens con solapamiento de 64 tokens |
+| Tipos de cuantización | No disponible; distribución en Core ML / Ant Kernels (WebAssembly y nativo) |
 | Idiomas soportados | 27: bg, cs, da, de, el, en, es, et, fi, fr, ga, hr, hu, is, it, lt, lv, mt, nb, nl, nn, pl, pt, ro, sk, sl, sv |
-| Licencia | desert-ant-labs-source-available (source-available, no open source) |
-| Formato de pesos | `ant/redact.antk` (Core ML en Apple); descarga desde Hugging Face vía SDK |
+| Licencia | desert-ant-labs-source-available (licencia «other», enlace: https://license.desertant.com/) |
+| Formato de pesos | `ant/redact.antk` (Core ML en Apple; Ant Kernels en WebAssembly/nativo); tamaño de descarga 25,1 MB, repositorio 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de tokens de 23M de parámetros que etiqueta secuencias de texto con 20 categorías de PII: `GIVEN_NAME`, `SURNAME`, `STREET_NAME`, `BUILDING_NUMBER`, `SECONDARY_ADDRESS`, `CITY`, `STATE`, `ZIP_CODE`, `EMAIL`, `PHONE`, `CREDIT_CARD`, `BANK_ACCOUNT`, `ROUTING_NUMBER`, `IP_ADDRESS`, `URL`, `GOVERNMENT_ID`, `PASSPORT`, `DRIVERS_LICENSE`, `TAX_ID` y `SSN`. Además detecta `ORG` (organización o empresa) sin redactarla por defecto, para evitar que nombres de empresas se etiqueten erróneamente como apellidos, y marca `IMEI` mediante una comprobación de patrones (número de 15 dígitos que pasa el checksum de Luhn y aparece a menos de 32 caracteres de la palabra "IMEI").
+La model card describe un sistema híbrido de dos capas: un clasificador de tokens neuronal que identifica entidades como nombres y direcciones, y una capa de patrones que captura identificadores estructurados (correos, tarjetas, IBAN, números de ruteo, IP, URL, etc.). El modelo devuelve por cada entidad una etiqueta, el texto original, el placeholder asignado y una puntuación de confianza. La inferencia se realiza en ventanas de 256 tokens con solapamiento de 64 para que una entidad situada en el borde de una ventana no quede partida. Por defecto se descartan las detecciones del modelo con confianza inferior a 0,6, aunque las coincidencias de patrones estructurados siempre se aplican.
 
-La arquitectura híbrida separa dos capas: el clasificador neuronal encuentra entidades no estructuradas (nombres, direcciones) y una capa determinista de patrones captura identificadores estructurados como correos, tarjetas o IBAN. El SDK trocea textos largos en ventanas de 256 tokens con 64 tokens de solapamiento para que las entidades en los bordes se devuelvan completas, y aplica un umbral de confianza por defecto de 0,6 para descartar detecciones del modelo (los patrones estructurados siempre se aplican).
+El sistema cubre 20 etiquetas: `GIVEN_NAME`, `SURNAME`, `STREET_NAME`, `BUILDING_NUMBER`, `SECONDARY_ADDRESS`, `CITY`, `STATE`, `ZIP_CODE`, `EMAIL`, `PHONE`, `CREDIT_CARD`, `BANK_ACCOUNT`, `ROUTING_NUMBER`, `IP_ADDRESS`, `URL`, `GOVERNMENT_ID`, `PASSPORT`, `DRIVERS_LICENSE`, `TAX_ID` y `SSN`. Además detecta `ORG` (organización o empresa), que reconoce para no etiquetar nombres de empresas como apellidos, pero no redacta por defecto salvo que se incluya explícitamente en la opción `labels`. También marca `IMEI` mediante comprobación de patrón: solo activa un número de 15 dígitos si supera el checksum de Luhn y aparece a menos de 32 caracteres de la palabra «IMEI».
 
-Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La evaluación reportada cubre 24 idiomas de la UE sobre WikiANN, MultiNERD y un conjunto de PII estructurada con formato válido.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO. La evaluación publicada se realizó sobre WikiANN, MultiNERD y un conjunto de PII estructurado con formatos válidos, en 24 idiomas de la UE.
 
 ## Capacidades
 
-- Detección y redacción de PII en 27 idiomas, con 20 etiquetas de entidad y marcadores de posición numerados por categoría (`[GIVEN_NAME_1]`, `[EMAIL_1]`, etc.).
-- Restauración reversible: el método `restore` reinserta los valores originales en la respuesta de un LLM a partir del texto redactado.
-- Filtrado por categoría y ajuste del umbral de confianza (`minimumConfidence`, `labels`).
-- Capa de patrones para datos estructurados (correos, tarjetas, IBAN, IP, URL, documentos de identidad) que se aplica siempre, independientemente del umbral del modelo.
-- Detección de organizaciones (`ORG`) opcional, desactivada por defecto para no confundir empresas con apellidos.
-- Detección de `IMEI` mediante checksum de Luhn y proximidad contextual a la palabra "IMEI".
-- Ejecución on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
-- Procesamiento de textos largos mediante ventanas solapadas de 256 tokens.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento extendido: es exclusivamente un clasificador de tokens.
+- Detección y redacción de 20 tipos de PII en 27 idiomas europeos.
+- Redacción reversible: cada entidad se sustituye por un placeholder indexado (`[GIVEN_NAME_1]`, `[EMAIL_1]`, etc.) y el método `restore` reinserta los valores originales en la respuesta de un LLM.
+- Filtrado por categoría (`labels`) y umbral de confianza configurable (`minimumConfidence`, por defecto 0,6).
+- Detección de organizaciones (`ORG`) para evitar falsos positivos con nombres de empresa, con opción de redactarlas.
+- Detección de `IMEI` mediante patrón con verificación de Luhn y proximidad a la palabra clave.
+- Procesamiento local en el dispositivo sin envío de datos a la nube, con pesos descargados de Hugging Face y cacheados.
+- Ejecución multiplataforma: Core ML en plataformas Apple, WebAssembly en navegador, binarios nativos para Node en linux-x64, linux-arm64 y darwin-arm64.
+- Biblioteca de inferencia: `desert-ant`. Pipeline: `token-classification`.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes: es un modelo exclusivamente de etiquetado de tokens.
 
 ## Casos de uso
 
-- **Anonimización previa al envío a un LLM externo**: el SDK redacta nombres, correos, teléfonos e IBAN del prompt antes de enviarlo a un proveedor de API, y `restore` reinserta los valores originales en la respuesta. Es el flujo principal documentado por el autor y evita exponer PII a terceros.
-- **Cumplimiento de RGPD en aplicaciones móviles**: en apps iOS o Android que procesan formularios, chats o documentos de clientes, el modelo filtra la PII en el propio dispositivo antes de registrar logs o telemetría, sin enviar datos a un servidor.
-- **Enmascarado de registros de soporte y tickets**: integrado en un backend Node (`@desert-ant-labs/redact/native`), limpia direcciones, tarjetas y documentos de identidad de los tickets antes de almacenarlos en bases de datos de analítica o de pasarlos a herramientas de terceros.
-- **Procesamiento de documentos financieros**: la capa de patrones detecta IBAN, números de cuenta, routing numbers y tarjetas de crédito en extractos o correos bancarios, lo que permite redactar exportaciones antes de compartirlas con auditores o equipos externos.
-- **Redacción en el navegador de formularios y chats**: la build WebAssembly permite enmascarar texto dentro de una aplicación web sin backend, útil en herramientas de atención al cliente o editores colaborativos donde el texto no debe salir del cliente.
-- **Preprocesado de corpus para investigación**: antes de publicar o compartir un dataset multilingüe (24 idiomas europeos cubiertos), se pasa por Redact para eliminar PII de forma reproducible y con umbral de confianza configurable.
-- **Filtrado selectivo por categoría**: con `labels: [.email, .phone, .creditCard]` se puede redactar solo información de contacto en un CRM, conservando nombres y direcciones para el flujo de negocio.
-- **Anonimización en dispositivos con recursos limitados**: con 25,1 MB de pesos y 23M de parámetros, cabe en móviles y navegadores donde un modelo de 2-3 GB como GLiNER-PII o el filtro de privacidad de OpenAI no es viable.
+- **Enmascarado previo a llamadas a LLM en aplicaciones móviles**: la app redacta el prompt en el dispositivo, envía el texto con placeholders al modelo remoto y rehidrata la respuesta con `restore`, de modo que los datos personales nunca salen del teléfono.
+- **Atención al cliente automatizada**: los tickets y conversaciones se filtran de nombres, correos y teléfonos antes de almacenarse o pasarse a un sistema de terceros, procesando textos largos en ventanas de 256 tokens con solapamiento de 64.
+- **Cumplimiento de RGPD en pipelines de datos**: redacción en lotes de documentos antes de la ingestión en un almacén analítico, con filtrado selectivo por categoría (por ejemplo, solo `EMAIL`, `PHONE` y `CREDIT_CARD` mediante la opción `labels`).
+- **Registro y telemetría de aplicaciones**: redacción de logs y trazas en el cliente o en el servidor Node (subruta `/native`) para eliminar correos, IP, tarjetas e identificadores nacionales antes de enviarlos a un colector central.
+- **Formularios financieros y de onboarding**: detección de IBAN, número de ruta, tarjeta, SSN, NIF y pasaporte con la capa de patrones para validar y enmascarar documentos antes de su revisión manual.
+- **Navegador y extensiones**: la build WebAssembly permite enmascarar texto introducido por el usuario en formularios o editores web sin enviar contenido a servidores.
+- **Preprocesado de datasets para investigación**: anonimización de corpus multilingües en 27 idiomas antes de compartir conjuntos de evaluación o entrenamiento con terceros.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa evaluada con el mismo código de puntuación y las mismas filas, con cada sistema en su propio punto de operación. La recall es la proporción de datos personales enmascarados por completo (sin fugas) y la precisión la proporción de fragmentos enmascarados que realmente eran PII. La recall se promedia macro sobre WikiANN, MultiNERD y un conjunto de PII estructurada con formato válido, en 24 idiomas de la UE.
+La model card publica una comparativa de detección de PII evaluada con el mismo código y las mismas filas; cada sistema funciona en su propio punto de operación. El recall se macro-promedia sobre WikiANN, MultiNERD y un conjunto de PII estructurado con formatos válidos en 24 idiomas de la UE, y mide la proporción de datos personales enmascarados íntegramente.
 
-| Sistema | Recall | Precision | Tamano | Parametros |
+| Sistema | Recall | Precisión | Tamaño | Parámetros |
 |---|---:|---:|---:|---:|
-| **redact** | **88,8** | **99,6** | **25,1 MB** | **23M** |
+| redact | 88,8 | 99,6 | 25,1 MB | 23M |
 | GLiNER-PII | 91,1 | 90,4 | 2,3 GB | 570M |
 | Rampart | 61,4 | 97,2 | 14,7 MB | 18,5M |
 | OpenAI privacy filter | 60,2 | 93,5 | 3 GB | 1,5B |
 
-Redact obtiene la precisión más alta de la tabla (99,6) con el segundo modelo más pequeño, a costa de una recall 2,3 puntos inferior a GLiNER-PII, que es 92 veces más grande. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
+No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no aplica en el sentido habitual; los pesos ocupan 25,1 MB y la inferencia se ejecuta en CPU, Core ML o WebAssembly según la plataforma.
-- **GPU recomendadas**: no requiere GPU. En Apple usa Core ML (Neural Engine/GPU según disponibilidad); en el resto de plataformas ejecuta en CPU.
-- **Consumer GPU**: irrelevante; el modelo está diseñado para ejecutarse sin acelerador dedicado, incluidos móviles y navegadores.
-- **Opciones de despliegue**: SDK oficial de Desert Ant Labs para Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android), JavaScript (navegador vía WebAssembly y Node vía subruta `/native` con binarios para linux-x64, linux-arm64 y darwin-arm64). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles en la información proporcionada. El procesamiento se hace por ventanas de 256 tokens con solapamiento de 64, lo que determina el coste proporcional a la longitud del texto.
-- **Almacenamiento**: 0,2 GB de tamaño de repositorio en Hugging Face; el SDK descarga 25,1 MB de pesos en el primer uso y los cachea.
+- VRAM estimada: no disponible de forma explícita; los pesos ocupan 25,1 MB, por lo que la inferencia cabe con holgura en cualquier acelerador o en CPU.
+- Plataformas compatibles: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- En Apple se ejecuta mediante Core ML a partir de `ant/redact.antk`; en navegador mediante Ant Kernels en WebAssembly; en Node mediante binarios nativos precompilados para linux-x64, linux-arm64 y darwin-arm64.
+- No se especifican GPU recomendadas ni umbrales de VRAM porque el despliegue previsto es *on-device*, no en servidor GPU.
+- No se publican cifras de latencia ni throughput. Los parámetros operativos conocidos son el tamaño de ventana de 256 tokens con solapamiento de 64 y el umbral de confianza por defecto de 0,6.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano | Recall | Precision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| redact | 23M | 25,1 MB | 88,8 | 99,6 | desert-ant-labs-source-available | SDK Swift, Kotlin, JS; pesos en Hugging Face |
-| GLiNER-PII | 570M | 2,3 GB | 91,1 | 90,4 | No disponible | No disponible en la información proporcionada |
-| Rampart | 18,5M | 14,7 MB | 61,4 | 97,2 | No disponible | No disponible en la información proporcionada |
-| OpenAI privacy filter | 1,5B | 3 GB | 60,2 | 93,5 | No disponible | No disponible en la información proporcionada |
-
-Redact se sitúa en el punto medio: más recall que Rampart y el filtro de OpenAI con un tamaño comparable a Rampart, y una precisión muy superior a GLiNER-PII con un modelo 25 veces menor. La comparativa procede del propio autor y no se han verificado de forma independiente.
+| Modelo | Parámetros | Recall | Precisión | Tamaño | Licencia | Notas |
+|---|---:|---:|---:|---:|---|---|
+| redact | 23M | 88,8 | 99,6 | 25,1 MB | Source-available (Desert Ant Labs) | 27 idiomas, 20 etiquetas, ejecución on-device con SDK Swift/Kotlin/JS |
+| GLiNER-PII | 570M | 91,1 | 90,4 | 2,3 GB | No disponible en la información | Mayor recall, peor precisión y ~90× más tamaño |
+| Rampart | 18,5M | 61,4 | 97,2 | 14,7 MB | No disponible en la información | Similar en tamaño, mucho menor recall |
+| OpenAI privacy filter | 1,5B | 60,2 | 93,5 | 3 GB | No disponible en la información | ~65× más parámetros, menor recall |
 
 ## Limitaciones y advertencias
 
-- **Licencia source-available, no open source**: la licencia `desert-ant-labs-source-available` (enlace en https://license.desertant.com/) puede restringir el uso comercial, la redistribución o la modificación. Es imprescindible revisar sus términos antes de integrar el modelo en producción.
-- **Riesgo de fuga de PII**: con una recall de 88,8, aproximadamente un 11 % de los datos personales no se enmascara por completo en la evaluación del autor. En escenarios regulados esto puede ser insuficiente sin capas adicionales de verificación.
-- **Dependencia del SDK propietario**: el formato `ant/redact.antk` y la librería `desert-ant` no son estándar; no hay pesos en safetensors ni GGUF, lo que limita la portabilidad fuera del ecosistema del autor.
-- **Cobertura lingüística**: 27 idiomas, todos europeos; no cubre idiomas asiáticos, árabes ni africanos.
-- **Ventana de 256 tokens**: los textos largos se procesan por fragmentos solapados; entidades que crucen más de 64 tokens de solapamiento o dependan de contexto muy lejano pueden perderse.
-- **Detección de organizaciones desactivada por defecto**: si se necesita redactar empresas hay que activar explícitamente la etiqueta `ORG`.
-- **Umbral de confianza de 0,6**: las detecciones del modelo por debajo de ese valor se descartan; bajarlo aumenta la recall a costa de falsos positivos.
-- **Comparativa no independiente**: los números de rendimiento provienen del propio autor y no se ha publicado una evaluación de terceros.
-- **Sesgos**: no se documentan sesgos específicos en la información disponible; al ser un clasificador de entidades, puede tener un rendimiento desigual entre idiomas y variantes culturales de nombres.
+- La capa de patrones para datos estructurados (correos, tarjetas, etc.) siempre se aplica y puede producir falsos positivos en cadenas que coincidan con el patrón sin ser PII real.
+- El recall de 88,8 implica que una fracción relevante de datos personales no se enmascara por completo; el autor lo evalúa como «enmascarado íntegro» frente a fugas parciales.
+- El umbral mínimo de confianza por defecto (0,6) puede descartar detecciones válidas con baja confianza; en entornos de alta exigencia conviene bajarlo y revisar el aumento de falsos positivos.
+- `ORG` no se redacta por defecto; si el requisito de cumplimiento exige anonimizar también organizaciones, hay que pasar esa etiqueta explícitamente.
+- El procesado de textos largos se hace en ventanas de 256 tokens con solapamiento de 64; no hay un mecanismo de contexto global más allá de la agregación por ventanas.
+- La licencia es *source-available* de Desert Ant Labs con condiciones en https://license.desertant.com/; no es una licencia open source estándar (MIT/Apache) y hay que revisar las restricciones de uso comercial y redistribución antes de producción.
+- El autor avisa de que la model card se genera desde el repositorio `desert-ant-core`; los cambios en la documentación de Hugging Face pueden sobrescribirse.
+- La comparativa de benchmarks está generada por el propio autor; conviene reproducirla con datos propios antes de usar las cifras como garantía contractual.
+- No se documentan sesgos por idioma ni evaluaciones por nacionalidad o género; el sistema cubre 27 idiomas, todos europeos, y no ofrece cobertura de otros alfabetos o idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/redact
 - Pesos v0.4.3: https://huggingface.co/desert-ant-labs/redact/tree/v0.4.3
 - Demo: https://desertant.com/models/redact/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Licencia: https://license.desertant.com/
+- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Descargas y caché de pesos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
+- Requisitos JavaScript y TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Descargas y caché del modelo: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
+- Documentación de origen de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core (ruta `docs/models/redact.md`)

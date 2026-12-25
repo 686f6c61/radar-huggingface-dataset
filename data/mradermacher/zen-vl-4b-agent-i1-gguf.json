@@ -23,8 +23,6 @@
     "zenlm",
     "hanzo",
     "en",
-    "base_model:zenlm/zen-vl-4b-agent",
-    "base_model:quantized:zenlm/zen-vl-4b-agent",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -32,7 +30,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 3454,
+  "downloads_30d": 3488,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

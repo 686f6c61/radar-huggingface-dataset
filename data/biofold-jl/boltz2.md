@@ -2,85 +2,91 @@
 
 ## Resumen
 
-Boltz-2 es un modelo fundacional biomolecular desarrollado por el MIT Jameel Clinic for Machine Learning in Health, diseñado para la predicción conjunta de estructuras tridimensionales de complejos biomoleculares y su afinidad de unión. Este modelo representa una evolución significativa respecto a AlphaFold3 y Boltz-1, ya que no solo predice la geometría de complejos proteína-ligando, ácidos nucleicos y otras biomoléculas, sino que también estima la fuerza de interacción entre ellas, un componente crítico para el diseño molecular racional.
+Boltz-2 (repositorio `biofold-jl/boltz2`) es una conversion a formato safetensors de los pesos oficiales de Boltz-2, un modelo de prediccion de estructura biomolecular y afinidad de union desarrollado por Jeremy Wohlwend, Gabriele Corso y Saro Passaro (MIT). El repositorio no introduce un modelo nuevo: replica el state dict de los checkpoints oficiales de Lightning (`boltz2_conf.ckpt` y `boltz2_aff.ckpt`) en dos ficheros safetensors para su uso desde BioFold.jl (`LuxBoltz2`), manteniendo nombres y layout de tensores.
 
-La relevancia de Boltz-2 radica en que es el primer modelo de deep learning que se acerca a la precisión de los métodos de perturbación de energía libre (FEP) basados en física, pero ejecutándose aproximadamente 1000 veces más rápido. Esto democratiza el cribado in silico de fármacos, permitiendo a laboratorios académicos y pequeñas empresas de biotecnología realizar estudios de afinidad que antes requerían infraestructura computacional masiva. El modelo se distribuye bajo licencia MIT, lo que facilita su adopción comercial sin restricciones.
+El modelo resuelve dos tareas complementarias: prediccion de estructura de complejos biomoleculares (fichero `boltz2_conf.safetensors`) y prediccion de afinidad de union (fichero `boltz2_aff.safetensors`). Es relevante porque permite a la comunidad de Julia y a entornos que solo consumen safetensors acceder a los parametros de Boltz-2 sin depender de checkpoints de PyTorch Lightning.
 
-El repositorio `biofold-jl/boltz2` en Hugging Face contiene los pesos originales de Boltz-2 convertidos al formato `.safetensors`, con un tamaño de 4.2 GB. Esta conversión facilita la integración con herramientas modernas de inferencia y despliegue que priorizan la seguridad y eficiencia de este formato.
+El tamano total del repositorio es de 4,2 GB. No se dispone de datos publicados en la informacion proporcionada sobre arquitectura interna, numero de parametros, contexto, cuantizaciones ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de prediccion de estructura biomolecular; los pesos se distribuyen en dos modulos: estructura/confianza y afinidad) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (ficheros safetensors en precision de los checkpoints originales) |
+| Idiomas soportados | no disponible (modelo biomolecular, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`boltz2_conf.safetensors`, `boltz2_aff.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura interna de Boltz-2 no se detalla en la informacion proporcionada, pero se sabe que es un modelo de deep learning especificamente disenado para co-folding biomolecular, es decir, la prediccion simultanea de la estructura de multiples moleculas que interactuan. A diferencia de los modelos de lenguaje, Boltz-2 opera sobre secuencias de aminoacidos, nucleotidos y representaciones de ligandos quimicos, generando coordenadas 3D y metricas de confianza asociadas.
+No se proporciona en la informacion disponible la arquitectura interna (tipo de backbone, capas de atencion, modulos de pair representation, etc.), ni el numero de parametros, ni el volumen o composicion de los datos de entrenamiento. El repositorio indica que los ficheros corresponden al state dict de los checkpoints oficiales `boltz2_conf.ckpt` y `boltz2_aff.ckpt` de `boltz-community/boltz-2`, convertidos a safetensors sin modificar los tensores ni su layout. No se copiaron estados de optimizador ni metadatos de entrenamiento.
 
-El entrenamiento de Boltz-2 se realizo con datos estructurales publicos y probablemente incluyo tecnicas de aprendizaje autosupervisado sobre grandes corpus de estructuras conocidas, aunque los detalles especificos sobre el numero de tokens, composicion del dataset o uso de RLHF/DPO no estan disponibles en la informacion recopilada. La innovacion principal del modelo es su capacidad para predecir afinidades de union con precision comparable a metodos fisicos, lo que sugiere una arquitectura que integra informacion estructural y energetica de forma conjunta.
+La innovacion relevante de Boltz-2, segun la cita de la model card, es la prediccion de afinidad de union de forma eficiente junto con la prediccion de estructura (Passaro et al., 2025). La conversion se genera y verifica mediante `scripts/convert_weights.jl --verify boltz2` de BioFold.jl, comprobando el sha256 de los ficheros oficiales y del resultado convertido. Los sha256 de origen son `090e82ac8c92f5e943fa1b39e7410a44027bea7243c0bbb3caa67a77fc1428e1` (conf) y `dcc5cd3722b1c9eaa34267e4ae32f55cbbf1963f4c19319381ccfa30fdd2ca9e` (aff).
 
 ## Capacidades
 
-- Prediccion de estructuras 3D de complejos biomoleculares, incluyendo proteinas, acidos nucleicos y ligandos de moleculas pequenas.
-- Estimacion de afinidad de union por complejo, con salida binaria de probabilidad de union y un valor continuo tipo IC50.
-- Generacion de metricas de confianza por complejo y por cadena: pLDDT, pTM, ipTM, PAE y PDE.
-- Opcionalmente, devuelve embeddings de secuencia unicos y por pares, utiles para tareas downstream de aprendizaje automatico.
-- Capacidad de co-folding, es decir, modelar simultaneamente multiples cadenas que interactuan en un complejo.
-- No es un modelo de lenguaje: no genera texto, codigo ni soporta tool calling.
+- Prediccion de estructura de complejos biomoleculares (proteina-ligando, interacciones biomoleculares) mediante `boltz2_conf.safetensors`.
+- Prediccion de afinidad de union mediante `boltz2_aff.safetensors`.
+- Estimacion de confianza de la prediccion estructural (el modulo `conf` incluye modelo de estructura y confianza).
+- Uso desde Julia mediante BioFold.jl (`LuxBoltz2`), y potencialmente desde otros runtimes compatibles con safetensors.
+- Generacion de texto: no disponible / no aplica.
+- Codigo, matematicas, vision general, audio: no disponible / no aplica.
+- Tool calling / function calling: no disponible / no aplica.
+- Soporte de agentes y razonamiento multi-paso: no disponible / no aplica.
+- Capacidades multilingues: no disponible / no aplica.
 
 ## Casos de uso
 
-- Cribado virtual de farmacos: Boltz-2 puede evaluar rapidamente la afinidad de union de miles de candidatos a un objetivo proteico, priorizando compuestos para validacion experimental. Su velocidad (1000x mas rapido que FEP) permite cubrir bibliotecas quimicas extensas en horas.
-- Diseño racional de proteinas: los investigadores pueden mutar residuos especificos y predecir como afectan a la estructura y afinidad de union, guiando la evolucion dirigida de enzimas o anticuerpos.
-- Estudio de interacciones proteina-proteina: el modelo predice complejos entre proteinas, lo que es util para mapear redes de interaccion y comprender mecanismos de señalizacion celular.
-- Prediccion de union proteina-ARN: Boltz-2 puede modelar complejos de ribonucleoproteinas, relevante para el estudio de regulacion post-transcripcional y diseño de terapias basadas en ARN.
-- Desarrollo de biosensores: al predecir la afinidad entre una proteina de diseno y un analito, se pueden optimizar componentes de biosensores para diagnostico clinico o monitorizacion ambiental.
-- Validacion de dianas terapeuticas: antes de invertir en un programa de descubrimiento de farmacos, las empresas pueden usar Boltz-2 para confirmar que una proteina candidata es "druggable", es decir, que presenta sitios de union viables para moleculas pequenas.
+- Prediccion de estructura de complejos proteina-ligando: usar `boltz2_conf.safetensors` sobre conformaciones candidatas para obtener coordenadas del complejo y puntuaciones de confianza, util en pipelines de drug discovery.
+- Priorizacion de compuestos por afinidad: usar `boltz2_aff.safetensors` para ordenar una biblioteca de ligando-proteina antes de validacion experimental, reduciendo el numero de ensayos.
+- Integracion en flujos BioFold.jl: cargar los safetensors con `LuxBoltz2` y ejecutar la inferencia en entornos Julia existentes sin conversion adicional.
+- Reproducibilidad y auditoria: verificar sha256 de los safetensors frente a los checkpoints oficiales mediante `convert_weights.jl --verify`, para validar que los pesos son identicos a los publicados.
+- Despliegue en infraestructura limitada a safetensors: entornos que no cargan `.ckpt` de Lightning pueden servir los pesos directamente al ser safetensors.
+- Investigacion comparativa de modelos de bioestructura: usar los parametros convertidos como base para experimentos de fine-tuning o evaluacion en BioFold.jl manteniendo trazabilidad al modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La documentacion oficial indica que Boltz-2 se acerca a la precision de los metodos FEP basados en fisica, pero no se proporcionan cifras concretas de MMLU, HumanEval u otros benchmarks estandar, ya que este modelo no pertenece a la categoria de modelos de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita dos articulos (Passaro et al., 2025 y Wohlwend et al., 2024) donde podrian aparecer metricas, pero no se incluyen valores en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 4.2 GB en formato safetensors, lo que sugiere que el modelo puede cargarse en GPUs con al menos 8-12 GB de VRAM, dependiendo de la precision de inferencia.
-- Se recomienda una GPU NVIDIA con soporte CUDA para un rendimiento optimo; modelos como RTX 3090, RTX 4090, A100 o H100 son adecuados.
-- Dado que es un modelo biomolecular, no se puede ejecutar en CPU de forma practica para tareas de produccion; se requiere aceleracion por GPU.
-- Las opciones de despliegue tipicas incluyen el uso del repositorio oficial de Boltz en GitHub, que proporciona scripts de inferencia, o la integracion en pipelines personalizados con PyTorch.
-- No se dispone de datos sobre latencia o throughput especificos para este modelo.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 4,2 GB en disco; la VRAM real depende del cargador, precision y batch, datos no proporcionados.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible (debe comprobarse segun el runtime BioFold.jl/LuxBoltz2 y la precision de carga).
+- Despliegue: los pesos son safetensors, por lo que pueden cargarse desde BioFold.jl (`LuxBoltz2`). Opciones como vLLM, llama.cpp u Ollama no aplican a este tipo de modelo. El soporte desde PyTorch/JAX requiere implementar la arquitectura de Boltz-2 (disponible en el repositorio oficial `jwohlwend/boltz`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Afinidad de union | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Boltz-2 | Biomolecular foundation model | Si | MIT | Abierto |
-| AlphaFold3 | Biomolecular structure prediction | No (solo estructura) | Uso no comercial | Restringido |
-| Boltz-1 | Biomolecular structure prediction | No | MIT | Abierto |
+| Modelo | Categoria | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| biofold-jl/boltz2 | Estructura + afinidad biomolecular | safetensors | MIT | Hugging Face (repo actual) | Conversion de Boltz-2 para BioFold.jl |
+| boltz-community/boltz-2 | Estructura + afinidad biomolecular | ckpt (Lightning) | MIT | Hugging Face | Fuente oficial de los pesos |
+| Boltz-1 | Estructura biomolecular | no disponible en la informacion | MIT (segun model card) | bioRxiv / Hugging Face | Trabajo previo citado; sin afinidad |
 
-Boltz-2 se diferencia de AlphaFold3 principalmente en dos aspectos: predice afinidad de union (no solo estructura) y se distribuye bajo licencia MIT, permitiendo uso comercial sin restricciones. Frente a Boltz-1, su predecesor, anade la capacidad de modelar afinidades y mejora la precision general.
+No se dispone de datos suficientes en la informacion proporcionada para comparar parametros, contexto ni rendimiento con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- La informacion disponible no detalla sesgos especificos, pero como todo modelo entrenado con datos publicos, puede presentar sesgos hacia proteinas bien representadas en el Protein Data Bank.
-- Existe riesgo de alucinacion estructural: el modelo puede generar conformaciones plausibles pero incorrectas, especialmente para complejos poco representados en el entrenamiento.
-- La prediccion de afinidad es una estimacion computacional; los valores IC50 predichos deben validarse experimentalmente antes de tomar decisiones criticas.
-- Aunque la licencia MIT permite uso comercial, los datos de entrenamiento pueden tener restricciones de origen que el usuario debe verificar.
-- El modelo no es un modelo de lenguaje y no debe usarse para tareas de procesamiento de texto o generacion de codigo.
-- No se proporcionan detalles sobre la longitud maxima de secuencia soportada, lo que podria limitar su aplicacion a proteinas muy grandes o complejos extensos.
+- El repositorio es una conversion, no un modelo nuevo: solo contiene los state dict; no incluye codigo de inferencia, verosimilmente necesite BioFold.jl o el codigo oficial `jwohlwend/boltz`.
+- No se copiaron estados de optimizador ni metadatos de entrenamiento, por lo que no sirve para reanudar entrenamiento desde estos ficheros.
+- No hay datos publicados en la informacion disponible sobre sesgos, alcance de dominios (que tipos de biomoleculas cubre) ni fiabilidad limite.
+- Riesgo de uso indebido de predicciones como sustituto de resultados experimentales: no consta ninguna advertencia oficial en la informacion, pero no se dispone de validaciones.
+- La licencia MIT permite uso comercial y modificacion siempre que se conserve el aviso de copyright; el titular es Jeremy Wohlwend, Gabriele Corso y Saro Passaro.
+- Descargas y likes a 0 en la fecha de la informacion: repositorio reciente (creado 2026-08-27, actualizado 2026-12-22) y poco validado por la comunidad.
+- Requiere verificar la integridad de los ficheros frente a los sha256 oficiales antes de produccion (metodo de verificacion disponible en la model card).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/biofold-jl/boltz2
-- Sitio oficial de Boltz-2: https://boltz.bio/boltz2
-- Ficha en biolm.ai: https://biolm.ai/models/boltz2/
-- Repositorio oficial en GitHub: https://github.com/jwohlwend/boltz
-- Repositorio alternativo en GitHub: https://github.com/brisingr10/boltz2
-- Articulo sobre el lanzamiento: https://journals.sagepub.com/doi/10.1089/genedge.7.1.071
+- Fuente oficial de los pesos: https://huggingface.co/boltz-community/boltz-2
+- Codigo oficial Boltz: https://github.com/jwohlwend/boltz
+- BioFold.jl: https://github.com/Janssena/BioFold.jl
+- Articulo Boltz-2 (afinidad de union): https://doi.org/10.1101/2025.06.14.659707
+- Articulo Boltz-1: https://doi.org/10.1101/2024.11.19.624167
+- Checkpoint conf (commit 6fdef46d): https://huggingface.co/boltz-community/boltz-2/resolve/6fdef46d763fee7fbb83ca5501ccceff43b85607/boltz2_conf.ckpt
+- Checkpoint aff (commit 6fdef46d): https://huggingface.co/boltz-community/boltz-2/resolve/6fdef46d763fee7fbb83ca5501ccceff43b85607/boltz2_aff.ckpt

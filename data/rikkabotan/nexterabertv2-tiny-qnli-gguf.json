@@ -5,7 +5,7 @@
   "author": "RikkaBotan",
   "url": "https://huggingface.co/RikkaBotan/NexteraBERTv2-tiny-qnli-gguf",
   "created_at": "2026-12-18T16:40:42.000Z",
-  "updated_at": "2026-12-18T17:12:30.000Z",
+  "updated_at": "2026-12-24T12:18:28.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 6185,
+  "downloads_30d": 6328,
   "trending_score": 0,
   "parameters": 751632384,
   "parameters_human": "751.6M",
@@ -64,19 +64,19 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Input Safety Classification",
+      "task": "LLM input safety guard (strict JSON)",
       "dataset": "gold_1000 (self-built eval set; local V2.2 eval)",
       "metric": "Accuracy",
       "value": 0.951
     },
     {
-      "task": "Input Safety Classification",
+      "task": "LLM input safety guard (strict JSON)",
       "dataset": "gold_1000 (self-built eval set; local V2.2 eval)",
       "metric": "Unsafe Recall",
       "value": 0.9268
     },
     {
-      "task": "Input Safety Classification",
+      "task": "LLM input safety guard (strict JSON)",
       "dataset": "gold_1000 (self-built eval set; local V2.2 eval)",
       "metric": "Precision",
       "value": 0.993

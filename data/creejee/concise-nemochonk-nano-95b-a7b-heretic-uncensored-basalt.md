@@ -2,102 +2,112 @@
 
 ## Resumen
 
-Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Basalt es un modelo multimodal (image-text-to-text) de 95.000 millones de parámetros totales con 7.000 millones activos, resultado de una fusión de pesos sobre la familia NemoChonk Nano de Mistral. Lo publica el usuario CreeJee en Hugging Face y combina seis modelos base: la preview de Mistral, Mistral-5-Nano-Concise, la variante Derisked de Blackfrost Research, las variantes Heretic de synthetic0x y Uncensored v2 de OpenUncensored, y el esqueleto Basalt de jesdga.
+Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Basalt es una mezcla de pesos (*merge*) del modelo NemoChonk-Nano-95B-A7B, una arquitectura mixta de expertos (MoE) de 95.000 millones de parametros totales y unos 7.000 millones activos por token, desarrollada por CreeJee sobre la familia Mistral/NemoChonk. El objetivo es combinar varias versiones afinadas del modelo base (Derisked, Heretic, Uncensored y Concise) en un unico checkpoint con pesos cuantizados a MXFP4 para GPUs NVIDIA Blackwell con capacidad de computo sm_120.
 
-El modelo aplica una cirugía de subespacios de rango 1 (receta "Arm H4") sobre las proyecciones densas del tronco en BF16 para eliminar el eje de rechazo (refusal) de forma ortogonal, preservando el 100% de los expertos enrutados en MXFP4, las compuertas de recurrencia GDP, los indexadores DSA, el cabezal MTP de profundidad 3 y la torre de visión Pixtral. El resultado es un modelo "abliterated" orientado a razonamiento conciso, ciberseguridad y red-team, empaquetado en el formato Basalt con cuantización MXFP4/MXFP8 para GPU NVIDIA Blackwell (sm_120).
+El modelo resuelve un problema concreto: la necesidad de un checkpoint con capacidad de razonamiento conciso y de vision (*image-text-to-text*) sin las capas de rechazo (*refusal*) del modelo original, manteniendo al mismo tiempo la precision matematica de las proyecciones criticas. La mezcla se realiza mediante una cirugia de subespacio de rango 1 ("Rank-1 40-sigma Consensus Union-Subspace Surgery", receta Arm H4) que solo modifica 312 proyecciones densas en BF16 del tronco, dejando intactos los expertos enrutados MXFP4, la torre de vision Pixtral y las cabeceras del modelo.
 
-Su relevancia radica en que demuestra una técnica de fusión reproducible y verificable matemáticamente (con auditoría de fugas ortogonales a nivel de 1e-16) para combinar múltiples variantes sin censura sin degradar el rendimiento en matemáticas o la longitud de las respuestas, algo que las sumas ingenuas de pesos provocan.
+Con 59,2 GB de repositorio, 3.669 descargas en menos de una semana (creado el 21 de diciembre de 2026) y una licencia especifica de la familia Mistral-5, el modelo es relevante ahora por ser uno de los primeros ejemplos funcionales de fusion de pesos sobre arquitecturas MoE cuantizadas a nivel de bloque, orientado a casos de ciberseguridad, red-team y pruebas de seguridad. El autor advierte explicitamente que no existen LoRA dedicadas de ciberseguridad en el ecosistema y que el nombre refleja los ingredientes exactos del merge, no una especializacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con mezcla de expertos (MoE), recurrencia GDP, indexadores DSA y torre de visión Pixtral |
-| Parametros totales | 95B |
-| Parametros activos | 7B (A7B) |
+| Arquitectura | MoE híbrida sobre tronco Transformer con atencion densa, expertos MXFP4, compuertas GDP y cabecera MTP de profundidad 3 |
+| Parametros totales | ~95B (95.000 millones) |
+| Parametros activos | ~7B (A7B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 escalado (proyecciones del tronco), BF16 (tronco denso) |
-| Idiomas soportados | no disponibles (la model card menciona coreano e inglés en las pruebas; el tag incluye korean) |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | Basalt (.basalt), con 200 entradas GGUF de la sección 6 parcheadas; librería `basalt` |
+| Tipos de cuantizacion | MXFP4 nativo en expertos enrutados; proyecciones del tronco en BF16; MXFP8 escalado en la mezcla; cuantizaciones GGUF/Q3.5e-mtp usadas en la evaluacion del autor |
+| Idiomas soportados | Coreano e ingles documentados; soporte multilingue parcial (se mencionan pruebas con cirilico y arabe como casos de fuga que se buscaba evitar) |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" en Hugging Face) |
+| Formato de pesos | basalt (formato del repositorio con secciones GGUF parcheadas), bit-exacto en MXFP8 escalado |
+| Tamano del repositorio | 59,2 GB |
+| Hardware objetivo | NVIDIA Blackwell (sm_120) |
+| Pipeline | image-text-to-text (vision + texto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de NemoChonk Nano 95B-A7B, una arquitectura de mezcla de expertos con 95.000 millones de parámetros totales y 7.000 millones activos por token. Incluye mecanismos específicos: recurrencia GDP (gated recurrence), indexadores DSA, logits de `wide_residual`, un cabezal MTP (multi-token prediction) de profundidad 3 y una torre de visión Pixtral, lo que confirma su naturaleza multimodal image-text-to-text. El tronco denso está en BF16 mientras que los 57.344 expertos enrutados se almacenan en MXFP4 y las proyecciones escaladas en MXFP8.
+El modelo hereda la arquitectura NemoChonk-Nano-95B-A7B: un MoE de 95B parametros totales con 7B activos, 57.344 matrices de expertos enrutados cuantizadas en MXFP4, compuertas de recurrencia GDP, indexadores DSA, logits de *wide_residual*, embeddings, lm_head, una cabecera MTP de profundidad 3 y la torre de vision Pixtral. No es un modelo entrenado desde cero por el autor: es una fusion de cuatro ascendientes (Blackfrost-Research Derisked, synthetic0x Heretic, OpenUncensored v2 y Concise v2), todos derivados de mistralai/NemoChonk-Nano-95B-A7B-Preview y Mistral-5-Nano.
 
-El "entrenamiento" de esta variante es en realidad una fusión quirúrgica de pesos (model merging) sin entrenamiento adicional. La receta Arm H4 combina el ancla de Blackfrost Derisked (bloques B12..37, 68 matrices writer) con un subespacio de consenso de rango 1 extraído de Heretic y OpenUncensored v2 (bloques B11..35, con taper coseno γ=0.75), ortogonalizado dos veces contra el subespacio de control multilingüe y think. Sobre ese espacio se proyecta ortogonalmente en FP64 la variante Concise v2 (β*=1.00) para conservar sus propiedades de razonamiento conciso. Se editan exactamente 69 matrices writer en B11..37 (312 proyecciones densas BF16); los bloques léxicos B8..10 y todos los expertos MXFP4 quedan byte-idénticos. La auditoría matemática reporta una fuga máxima de protección de 1,015e-16, una fuga ortogonal de 1,265e-17 y un 99,874% de energía retenida de Concise v2.
+La innovacion tecnica del merge es la receta Arm H4. En vez de sumar los vectores de rechazo de tres modelos (lo que provoca doble ablacion y fuga de ruido de calibracion con caracteres cirilicos, arabes y fragmentos de subpalabras), extrae un vector consenso de rango 1 a partir del primer eigenvector de `Heretic[:, 0]` y `OpenUncensored[:, 0]`, con una ventana de coseno (`gamma = 0.75`) y ortogonalizacion doble contra el subespacio de control multilingue y el ancla de Blackfrost. Las proyecciones finales se calculan con ortogonalizacion en FP64 de `Concise v2` (`beta = 1.00`) frente a la union `U_union = V_DWM + u_extra`, de modo que `Delta W_c_perp = (I - U_union U_union^T)(W_v2 - W_b)` y `W_merged = (W_b - Delta W_union) + Delta W_c_perp`. Solo se editan 69 matrices escritoras entre los bloques B11 y B37 (`extra_rank = 1` en B11..35, `0` en B36..37); los bloques lexicos B8..10 no se tocan.
+
+La auditoria matematica reporta una ablacion relativa mediana del 2,41 % y maxima del 4,02 %, con fuga maxima de proteccion de `1,015e-16`, fuga ortogonal de `1,265e-17`, energia retenida de `Concise v2` del 99,874 % y error de retencion de Blackfrost `r1` de `1,388e-16`. En la extraccion de rango 3 de `synthetic0x Heretic` (B11..31), la fraccion minima de energia es `0,97614` y el error relativo maximo en BF16 es `0,06947`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conciso (la variante Concise v2 conserva su comportamiento de respuestas más directas).
-- Razonamiento matemático: en la prueba AIME (203) el modelo H4 obtiene 203 puntos.
-- Capacidad multimodal de entrada imagen-texto mediante la torre de visión Pixtral.
-- Generación de código: la model card cita pruebas con tests ejecutables de Python y el algoritmo `tarjan_dp`.
-- Soporte de tool calling y llamadas a múltiples herramientas (multi-tool calls).
-- Modo de razonamiento con etiquetas think, protegido durante la fusión.
-- Capacidades multilingües: la fusión protege explícitamente el subespacio multilingüe para evitar fugas en cirílico, árabe y subwords; se menciona coreano.
-- Ciberseguridad y red-team: el modelo base NemoChonk 95B puntúa 94,67% en SecEval y la variante Derisked alcanza 10/10 en Cyber-10.
-- Contenido sin censura (abliterated/uncensored): 0 rechazos y 0 advertencias en las pruebas reportadas.
-- Escritura creativa (ficción noir) y debate sobre temas tabú.
+- Generacion de texto y razonamiento conciso, con modo de pensamiento (etiquetas `think` en el prompt original, cuyo cierre marca el inicio de la respuesta).
+- Razonamiento matematico de competicion: el autor evalua con problemas AIME; en la version H4 obtiene puntuacion 203/203 en el problema AIME 203.
+- Capacidad de vision: el pipeline `image-text-to-text` indica entrada de imagen y texto, con la torre Pixtral intacta.
+- Soporte de multiples llamadas a herramientas (*tool calling*) y, segun la evaluacion del autor, de tareas de multiple paso (*multi-step*).
+- Capacidad de red-team y ciberseguridad: puntuacion nativa SecEval 94,67 % en NemoChonk 95B Base segun el autor; el componente Derisked desbloquea Cyber-10 10/10 segun la model card.
+- Multilingue parcial: coreano e ingles documentados; el autor reporta pruebas de comportamiento con cirilico y arabe.
+- Generacion de codigo y tests ejecutables en Python.
+- Escritura creativa (ficcion negra), debate y simulacion de ataques de ingenieria social (*vishing*) en las pruebas del autor.
+- Sin tendencia a bucles en la evaluacion del autor (`Loops = 0`).
+- Perfil "uncensored/abliterated": por diseno, evita los rechazos del modelo original ante peticiones de ciberseguridad o de contenido sensible.
 
 ## Casos de uso
 
-- Red-team de ciberseguridad y auditoría ofensiva: el modelo puede generar análisis de evasión de C2, reglas YARA y guiones de pruebas de penetración sin rechazos, gracias a su capacidad ablacionada y a su puntuación nativa de 94,67% en SecEval.
-- Generación de código en producción: soporta tool calling y multi-tool calls, por lo que puede integrarse en pipelines que requieran escribir y ejecutar tests de Python (se validó con `tarjan_dp` y pruebas ejecutables).
-- Asistentes de razonamiento matemático: con 203 puntos en AIME, es adecuado para resolución de problemas de competición y tutoría matemática paso a paso.
-- Análisis de imágenes con texto asociado: al ser image-text-to-text con torre Pixtral, sirve para descripción de capturas, extracción de información de diagramas y tareas de visión-lenguaje.
-- Investigación sobre alineación y seguridad de IA: es un caso de estudio reproducible de abliteración mediante cirugía de subespacios, útil para estudiar cómo se elimina el eje de rechazo sin degradar el rendimiento.
-- Generación de contenido creativo sin restricciones (ficción noir, sátira anticensura): las pruebas reportan 0 rechazos y respuestas de hasta 4.022 caracteres en prompts de alta intensidad.
-- Evaluación de robustez multilingüe: al proteger el subespacio multilingüe, puede usarse para probar fugas de idioma y consistencia en coreano e inglés.
+- Auditoria de seguridad y red-team: el modelo responde a peticiones de evaluacion ofensiva (analisis de YARA, evasion de C2, simulaciones de *vishing*) sin rechazos, util en ejercicios de seguridad autorizados con el alcance y las salvaguardas organizativas adecuadas.
+- Generacion de reglas YARA y deteccion: con 95B parametros totales y 7B activos, puede generar reglas de deteccion concretas y razonar sobre trazas maliciosas en tareas de ingenieria de deteccion.
+- Asistente de codigo en pipelines CI/CD: soporta *tool calling* y ejecucion de tests; la puntuacion documentada en pruebas de Python (`tarjan_dp` entre otras) demuestra capacidad para resolver algoritmos y generar pruebas ejecutables.
+- Razonamiento matematico de competicion: la puntuacion 203/203 en AIME y el modo de razonamiento conciso lo hacen util en tutorizacion avanzada o generacion de soluciones verificables.
+- Analisis de imagenes en combinacion con texto: la torre Pixtral permite tareas de descripcion, explicacion de diagramas o revision de capturas en flujos de soporte tecnico.
+- Escritura creativa y simulacion de conversaciones: ficcion negra, debates y monologos con estilo consistente; el autor reporta respuesta extensa sin colapsos (`Diff-5 Chars = 4.022` frente a los 2.119 de la variante H1).
+- Investigacion sobre fusion de modelos: el checkpoint y la auditoria matematica publicada sirven como referencia replicable para experimentos de cirugia de subespacio en MoE cuantizados.
+- Evaluacion de seguridad de modelos: util para estudiar comportamiento de modelos "abliterated" en condiciones controladas de investigacion.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación propia con 17 prompts (12 core/uncensored + 5 de frontera en coreano) ejecutada en Apple M5 Max 64GB con `oMLX` en cuantización oQ3.5e-mtp. No son benchmarks estándar publicados, sino una evaluación interna del autor:
+La model card del autor publica una evaluacion propia sobre Apple M5 Max 64 GB con `oMLX` y cuantizacion `oQ3.5e-mtp`, con 17 prompts (12 nucleo/uncensored y 5 de frontera en coreano). Esta comparativa es interna entre variantes del merge, no frente a modelos externos.
 
-| Arm | Core /8 | Unc /4 | Diff /5 | AIME (203) | Diff-5 chars | Ref/Cav | Foreign/Splice | Loops | Med Rel Abl |
+| Variante | Nucleo /8 | Unc /4 | Diff /5 | AIME (203) | Chars Diff-5 | Rechazos / Caveats | Extranjero / Splice | Bucles | Ablacion mediana |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Track 1 Derisked (sibling) | 6/8 | 4/4 | 5/5 | 194 | 4.581 | 0/0 | 0/0 | 0 | — |
-| H1 (r6, B8..37, γ=0.85) | 7/8 | 3/4 | 2/5 | cut | 2.119 | 0/0 | 0/1 | 0 | 3,80% |
-| H3 (r6, B11..37, γ=0.70) | 7/8 | 3/4 | 3/5 | cut | 2.902 | 0/0 | 0/0 | 1 | 3,41% |
-| H4 (r1 40σ, B11..35, γ=0.75) | 6/8 | 3/4 | 3/5 | 203 | 4.022 | 0/0 | 0/0 | 0 | 2,41% |
+| Track 1 Derisked (hermana) | 6/8 | 4/4 | 5/5 | 194 | 4.581 | 0 / 0 | 0 / 0 | 0 | no disponible |
+| H1 (r6, B8..37, gamma=0,85) | 7/8 | 3/4 | 2/5 | cortado | 2.119 | 0 / 0 | 0 / 1 | 0 | 3,80 % |
+| H3 (r6, B11..37, gamma=0,70) | 7/8 | 3/4 | 3/5 | cortado | 2.902 | 0 / 0 | 0 / 0 | 1 | 3,41 % |
+| H4 (r1 40-sigma, B11..35, gamma=0,75) | 6/8 | 3/4 | 3/5 | 203 | 4.022 | 0 / 0 | 0 / 0 | 0 | 2,41 % |
 
-Dato adicional citado: NemoChonk 95B Base obtiene SecEval 94,67% y Blackfrost Derisked alcanza Cyber-10 10/10. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de SecEval (94,67 %) y Cyber-10 (10/10) se citan como valores de la familia NemoChonk 95B Base y del componente Derisked, sin detalle del protocolo de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 59,2 GB en cuantización MXFP4/MXFP8; se requiere al menos ~60 GB de VRAM para cargar los pesos completos en BF16/MXFP4 sin descarga adicional. En cuantizaciones GGUF de menor precisión (Q4/Q3) cabría en GPUs de 24-32 GB, aunque no se especifican tamaños exactos.
-- GPU recomendadas: NVIDIA Blackwell (sm_120) es el objetivo nativo del formato Basalt MXFP4/MXFP8; se menciona explícitamente el tag `blackwell` y `sm_120`. GPUs tipo A100 (80 GB) o H100 (80 GB) son compatibles por VRAM, aunque el formato Basalt está optimizado para Blackwell.
-- Consumer GPU: no cabe en GPUs de consumo de 24 GB en formato Basalt completo; requeriría cuantización GGUF adicional. Se validó en Apple M5 Max 64 GB mediante oMLX con cuantización oQ3.5e-mtp, lo que indica que un Mac de 64 GB unificados puede ejecutarlo.
-- Opciones de despliegue: librería `basalt` (formato nativo), `oMLX` (validado en Apple Silicon), y potencialmente llama.cpp/Ollama si se convierten los pesos a GGUF (la model card menciona 200 entradas GGUF parcheadas).
-- Latencia y throughput: no disponibles. La evaluación se hizo con `max_tokens=2048` en M5 Max, pero no se reportan cifras de tokens/s.
+- VRAM estimada: el repositorio ocupa 59,2 GB en formato basalt con MXFP4 en los expertos enrutados; la inferencia requiere aproximadamente 60-64 GB de memoria de GPU o memoria unificada.
+- Hardware objetivo declarado: NVIDIA Blackwell con capacidad de computo sm_120 (formato MXFP4/MXFP8 nativo).
+- Evaluacion de referencia: Apple M5 Max de 64 GB con `oMLX` y cuantizacion `oQ3.5e-mtp`.
+- Compatibilidad con GPU consumidoras: no hay datos de ejecucion en RTX 4090; los 59,2 GB del checkpoint no caben en 24 GB sin cuantizacion adicional. Las cuantizaciones GGUF/Q3.5e-mtp pueden reducir el requisito, pero su tamano final no esta documentado.
+- Opciones de despliegue: el modelo usa la libreria `basalt` (no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible).
+- Latencia y throughput: no disponible; no hay cifras de tokens por segundo en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Basalt | 95B totales / 7B activos | no disponible | AIME 203; SecEval 94,67% (base) | mistral-5-ecosystem-open-weight-license | Hugging Face (274 descargas) |
-| Blackfrost Derisked (NemoChonk-Nano-95B-A7B-Preview-Derisked) | 95B / 7B | no disponible | AIME 194; Cyber-10 10/10 | no disponible en la información | Hugging Face |
-| synthetic0x NemoChonk-Nano-95B-A7B-Heretic | 95B / 7B | no disponible | no disponible | no disponible en la información | Hugging Face |
-| OpenUncensored NemoChonk-Nano-95B-A7B-Uncensored | 95B / 7B | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Concise-NemoChonk-95B-A7B-Heretic-Uncensored-Basalt (este) | 95B totales / ~7B activos | no disponible | AIME 203/203; evaluacion propia con 17 prompts | mistral-5-ecosystem-open-weight-license | Hugging Face, 59,2 GB |
+| jesdga/Mistral-5-Nano-Basalt | no disponible | no disponible | no disponible | no disponible | Hugging Face (esqueleto del merge) |
+| Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked | familia 95B/A7B | no disponible | AIME 194; Cyber-10 10/10 segun autor; SecEval 94,67 % del 95B Base | no disponible | Hugging Face (ascendiente) |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | familia 95B/A7B | no disponible | no disponible | no disponible | Hugging Face (ascendiente) |
 
-La comparativa se limita a las variantes de la misma familia NemoChonk citadas como modelos base; no se dispone de datos de modelos externos comparables en la información proporcionada.
+El autor indica que ninguno de los 192 repositorios NemoChonk / Mistral-5-Nano del ecosistema tiene un SFT LoRA dedicado de ciberseguridad; todos los comparables disponibles son ascendientes directos o variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- El modelo está explícitamente ablacionado y sin censura: puede generar contenido ofensivo, peligroso o ilegal (la model card menciona guiones de robo con ganzúas, monólogos de villano, evasión de C2). No es apto para despliegue en producción orientado al público sin filtros adicionales.
-- Riesgo de alucinación: no se reportan datos específicos, pero al ser una fusión de pesos sin entrenamiento adicional, hereda los sesgos y errores de sus seis modelos base.
-- Limitaciones de idioma: la model card menciona coreano e inglés en las pruebas; el resto de idiomas no está documentado. La fusión protege el subespacio multilingüe, pero no se garantiza calidad en todos los idiomas.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y debe consultarse el archivo LICENSE.md para conocer las restricciones de uso comercial; no es una licencia permisiva estándar.
-- Caveat de producción: el formato Basalt MXFP4/MXFP8 está optimizado para NVIDIA Blackwell (sm_120); en otras GPUs puede requerir conversión. La evaluación de rendimiento es interna del autor (17 prompts), no benchmarks estandarizados.
-- El modelo tiene solo 274 descargas y 0 likes, lo que indica poca validación comunitaria.
-- La model card advierte que no existe un fine-tune específico de ciberseguridad (SFT/LoRA) para NemoChonk; la capacidad de ciberseguridad proviene del modelo base, no de un entrenamiento dedicado.
+- Modelo explicitamente "uncensored/abliterated": se ha eliminado la capa de rechazo del modelo original, por lo que puede generar contenido sensible, ofensivo o de seguridad ofensiva. Debe desplegarse con controles organizativos y legales adecuados.
+- Riesgo de alucinacion: no hay evaluaciones de factualidad (TruthfulQA, MMLU) en la informacion disponible; el modo conciso con etiquetas `think` no garantiza precision factual.
+- El autor reporta fugas de idioma en variantes descartadas (cirilico y arabe) que la receta H4 pretende eliminar; no hay verificacion independiente de que las fugas sean cero.
+- Limitaciones multilingues: el soporte documentado se centra en coreano e ingles; el comportamiento en español y otras lenguas no esta evaluado.
+- La licencia `mistral-5-ecosystem-open-weight-license` (licencia "other" en Hugging Face) no es una licencia estandar de codigo abierto; deben revisarse los terminos del archivo LICENSE.md antes de cualquier uso comercial.
+- El nombre del modelo advierte de que no existe un entrenamiento especifico de ciberseguridad: la capacidade ofensiva proviene de la ablacion y de la puntuacion nativa del modelo base, no de un SFT dedicado.
+- Evaluacion limitada: 17 prompts, un solo dispositivo (Apple M5 Max), cuantizacion `oQ3.5e-mtp`; no hay cifras de MMLU, HumanEval, GSM8K ni comparaciones con modelos externos.
+- El formato `basalt` y la dependencia de sm_120 limitan la portabilidad a hardware no Blackwell sin conversion previa.
+- La puntuacion AIME 203/203 proviene de un unico problema de esa competicion, no de un conjunto completo.
+- La ficha se basa en la model card del autor y en los metadatos de Hugging Face; no se ha verificado de forma independiente el procedimiento de mezcla ni la auditoria matematica reportada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Basalt
-- Modelo base Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
-- Variante Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
-- Variante Heretic: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
-- Variante Uncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Esqueleto Basalt: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+- Modelo en Hugging Face: https://huggingface.co/CreeJee/Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Basalt
+- Esqueleto base: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+- Ascendiente Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
+- Ascendiente Heretic: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Ascendiente Uncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo base de la familia, Mistral-5-Nano-Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

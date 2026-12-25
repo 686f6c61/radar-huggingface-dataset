@@ -2,97 +2,92 @@
 
 ## Resumen
 
-`gpt-alpha-bg-restorer-multistyle` es un modelo GPT a nivel de caracter de 4,74 millones de parámetros desarrollado por glassbox, entrenado desde cero (sin inicialización a partir de pesos preentrenados) para una tarea muy concreta: convertir a cirílico búlgaro el texto que los usuarios escriben con teclado latino, el fenómeno conocido como shlyokavitsa. A diferencia de su predecesor `gpt-alpha-bg-restorer`, que asumía una única romanización fija, este modelo admite varias grafías por letra (dígitos que sustituyen letras como `4` por ч o `6` por ш, `q` por я, y otras variantes de `j`, `w`, `x`, `y`, `u`, `c`) y preserva sin tocar los números y las palabras en alfabeto latino como `iphone 15`.
+gpt-alpha-bg-restorer-multistyle es un modelo GPT a nivel de caracter entrenado desde cero por el autor glassbox para restaurar texto búlgaro escrito con teclado latino (la transliteración informal conocida como shlyokavitsa) a su forma en cirílico. Con 4.736.768 parámetros, es un modelo muy compacto orientado a una tarea de normalización lingüística concreta: recibe secuencias como `kalaf za telefon` o `4ovek s 6apka` y devuelve `калъф за телефон` o `човек с шапка`, conservando además números y palabras en alfabeto latino como `iphone 15`.
 
-La arquitectura es un transformer decoder-only pequeño (256 dimensiones de embedding, 8 cabezas, 6 capas, ventana de bloque de 348 caracteres) con RoPE, RMSNorm, SwiGLU, residuos planos y embedding y cabeza de salida atados. El vocabulario consta de 70 caracteres: los 60 del modelo anterior más los diez dígitos, de modo que los identificadores de caracteres previos permanecen inalterados. Se entrenó sobre frases contiguas de 1 a 8 palabras extraídas de un corpus de libros en búlgaro, romanizadas con un estilo de grafía muestreado por frase y con números y palabras latinas inyectados.
+La relevancia del modelo está en su enfoque multistyle: a diferencia de su predecesor, que asumía una única romanización fija, este modelo maneja varias grafías por letra (dígitos por letras como `4` por ч o `6` por ш, `q` por я, y otras variantes) y deja pasar los números y palabras en latín sin alterarlos. Con 256 dimensiones, 8 cabezas, 6 capas y una ventana de bloque de 348 caracteres, está pensado para inferencia en CPU o GPU de gama baja y para integrarse en pipelines de normalización de texto búlgaro.
 
-Su relevancia es práctica y acotada: resuelve un problema real de normalización de texto búlgaro en foros, chats y formularios, con una huella de memoria mínima que permite ejecutarlo en CPU o en cualquier GPU modesta. No es un traductor ni un corrector ortográfico, sino un transductor de un solo paso sobre fragmentos cortos.
+El modelo se publica con licencia MIT, en formato safetensors, y cuenta con un Space de demostración en el Hub que permite probarlo en el navegador. Su caso de uso principal es la restauración de texto de foros, chats o comentarios búlgaros escritos en alfabeto latino, un problema habitual en corpus informales de búlgaro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only a nivel de caracter (RoPE, RMSNorm, SwiGLU, residuos planos, embedding y cabeza atados) |
+| Arquitectura | GPT decoder-only a nivel de caracter, con RoPE, RMSNorm, SwiGLU y residuales planos; embedding y cabeza de salida atados |
 | Parametros totales | 4.736.768 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 348 caracteres (block size; prompt, `=` y respuesta incluidos) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | Búlgaro (bg), en alfabeto cirílico tras la restauración |
+| Longitud de contexto | 348 caracteres (block size); el autor recomienda trocear la entrada en bloques de unas 5 palabras |
+| Tipos de cuantizacion | No disponible (no se documentan versiones GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | Búlgaro (bg) en alfabeto latino de entrada y cirílico de salida; conserva números y palabras en latín |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors` + `config.json`) |
+| Formato de pesos | safetensors (acompañado de config.json con el vocabulario de 70 caracteres y de model.py en el repositorio externo bg-eval) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un GPT decoder-only de 6 capas con 256 dimensiones de modelo y 8 cabezas de atención, con posición codificada mediante RoPE, normalización RMSNorm, activación SwiGLU y conexiones residuales estándar. El embedding de entrada y la cabeza de salida comparten pesos y se almacenan una sola vez bajo el nombre del embedding. El vocabulario es de 70 caracteres (los 60 del restorer anterior más los dígitos 0-9), lo que garantiza compatibilidad de identificadores con el modelo previo. El tamaño de bloque es de 348 caracteres, que incluye el prompt, el signo `=` y la respuesta.
+El modelo es un transformer decoder-only de 6 capas, 256 dimensiones de embedding y 8 cabezas de atención, con block size de 348 caracteres. Emplea RoPE para codificar posiciones, RMSNorm, activación SwiGLU, residuales planos y pesos de embedding y cabeza de salida atados (tied). El vocabulario es a nivel de caracter y consta de 70 símbolos: los 60 del modelo anterior más los diez dígitos, manteniendo los identificadores de carácter del modelo previo sin cambios.
 
-El entrenamiento se realizó desde cero con AdamW, tasa de aprendizaje 5e-4 con planificador coseno, 20.000 iteraciones y tamaño de lote 64, sobre una GPU A10G en Modal. Los datos son frases contiguas de 1 a 8 palabras recortadas de un corpus de libros en búlgaro de terceros (no redistribuido), romanizadas con un estilo de grafía muestreado por frase y con números y palabras latinas inyectados. El formato de ejemplo es `latin=cyrillic` seguido de salto de línea. Las proporciones de cada estilo de grafía se contaron a partir de líneas reales de foros escritas en latino; los estilos más raros se apoyan en pocas observaciones, por lo que sus pesos son aproximados. El repositorio contiene la semilla 0, elegida por convención y no por puntuación. No se documenta RLHF, DPO ni ajuste por preferencias.
+El entrenamiento se realizó con AdamW, ratio de aprendizaje 5e-4 con schedule coseno, 20.000 iteraciones y batch 64, sobre una GPU A10G en Modal. El corpus consistió en frases de 1 a 8 palabras extraídas de un corpus de libros búlgaros de terceros (no redistribuido), romanizadas con un estilo de grafía muestreado por frase e inyectando números y palabras en latín. El formato de entrenamiento es `latin=cyrillic` seguido de un salto de línea. Las proporciones de cada estilo de grafía se contabilizaron a partir de líneas reales de foros escritas en latín. La decodificación es greedy: se alimenta `typed + "="` y se toma el argmax carácter a carácter hasta el salto de línea. El repositorio contiene la semilla 0, elegida por convención y no por puntuación.
 
 ## Capacidades
 
-- Restauración de texto búlgaro escrito en teclado latino (shlyokavitsa) a cirílico, en un solo paso de transducción.
-- Soporte de múltiples estilos de romanización por letra: grafía canónica (`ch`, `sh`, `sht`, `ya`, etc.), dígitos que representan letras (`4` por ч, `6` por ш), `q` por я, y variantes con `j`, `w`, `x`, `y`, `u`, `c`.
-- Preservación (passthrough) de números y palabras en alfabeto latino, como `iphone 15`, sin transliterarlos.
-- Generación a nivel de carácter con decodificación greedy: se introduce `typed + "="` y se toma el argmax hasta el identificador de salto de línea.
-- Procesamiento de fragmentos cortos de 1 a 8 palabras por pasada.
-- No dispone de tool calling, function calling, modo de razonamiento, visión, audio ni capacidades de agente.
-- Capacidad multilingüe limitada al búlgaro; el latino solo se conserva como passthrough.
+- Restauración de texto búlgaro escrito en alfabeto latino (shlyokavitsa) a cirílico canónico.
+- Manejo de múltiples estilos de romanización por letra: grafías estándar (`ch`, `sh`, `sht`, `ya`), dígitos por letras (`4` por ч, `6` por ш), `q` por я, y variantes con `j`, `w`, `x`, `y`, `u`, `c`.
+- Passthrough de números y palabras en alfabeto latino: `iphone 15 kalaf` se convierte en `iphone 15 калъф`.
+- Generación a nivel de carácter con decodificación greedy en un único paso por bloque.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Normalización de comentarios en foros y redes: el modelo convierte a cirílico las líneas escritas en latino por usuarios con teclado no configurado, manteniendo intactos los números y las marcas latinas como `iphone 15`, lo que permite indexar y moderar el contenido en un alfabeto uniforme.
-- Limpieza previa en pipelines de búsqueda y análisis de sentimiento: antes de aplicar un tokenizador búlgaro, se restaura cada fragmento de 5 palabras aproximadamente para reducir la dispersión léxica entre grafías latinas y cirílicas.
-- Corrección de formularios y bases de datos heredadas: registros históricos introducidos con teclado latino pueden transducirse por lotes para unificarlos con el resto del corpus en cirílico.
-- Preprocesado de chats de atención al cliente: mensajes cortos escritos en shlyokavitsa se normalizan antes de pasarlos a un sistema de clasificación de intenciones o a un agente conversacional entrenado solo en cirílico.
-- Anonimización y moderación de contenido: al preservar dígitos y palabras latinas, el modelo permite detectar números de teléfono o términos en latino sin que la restauración los altere.
-- Investigación en transliteración y modelos a nivel de carácter: con 4,74 M de parámetros y entrenamiento desde cero, sirve como línea base reproducible para estudiar romanizaciones no canónicas y el efecto de estilos de grafía mixtos.
-- Evaluación de sistemas de normalización: los conjuntos sintéticos de 300 frases (canónico, multiestilo y con números y latino) permiten comparar restauradores bajo condiciones controladas.
+- Normalización de corpus de foros y redes sociales: el modelo convierte líneas búlgaras escritas en latín a cirílico antes de indexarlas o entrenar modelos de lenguaje sobre ellas, conservando los números y las palabras en latín que aparecen en el texto original.
+- Limpieza de bases de datos de comentarios y reseñas: permite unificar en cirílico registros históricos escritos con teclado latino, aplicando el modelo por bloques de unas 5 palabras para respetar la ventana de 348 caracteres.
+- Preprocesamiento para búsqueda y recuperación: al normalizar las consultas y los documentos a cirílico se reduce la dispersión de variantes de escritura, lo que mejora la coincidencia en sistemas de búsqueda interna sobre contenido búlgaro.
+- Enriquecimiento de datasets para entrenamiento: se puede usar como paso previo para convertir texto informal búlgaro a una ortografía consistente antes de alimentar modelos mayores, reduciendo el ruido ortográfico del corpus.
+- Integración en editores o extensiones de escritura: un cliente ligero puede enviar cada palabra o grupo de palabras al modelo (4,7 millones de parámetros) para ofrecer corrección automática de texto tecleado en latín mientras el usuario escribe en búlgaro.
+- Demo interactiva y validación rápida: el Space del autor permite comparar este modelo con el restaurador anterior sobre frases de ejemplo, útil para evaluar si el estilo multigrafía cubre el tipo de texto que se va a procesar.
+- Filtrado de contenido en moderación: al normalizar a cirílico las variantes latinizadas (incluidas las que usan dígitos por letras) se facilita la detección de términos en sistemas de moderación que trabajan sobre texto canónico.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (exact match sobre la frase completa, 300 frases sintéticas retenidas por conjunto, decodificación greedy, semilla 0 publicada en el repositorio; el rango de 3 semillas corresponde a las semillas 0, 1 y 2, medido en CUDA sobre A10G). La columna "restorer anterior" es el modelo `gpt-alpha-bg-restorer` ejecutado sobre las mismas frases, con los dígitos eliminados de su entrada según su propio paso de limpieza.
+Resultados declarados por el autor en el model-index de la model card (exact match, decodificación greedy, 300 frases sintéticas de held-out por conjunto, tres semillas, GPU A10G en CUDA). El restaurador anterior se ejecutó sobre las mismas frases con los dígitos eliminados de su entrada, como hace su propio paso de limpieza.
 
-| Conjunto | Descripcion | Este modelo, semilla 0 | Este modelo, 3 semillas | Restorer anterior |
+| Conjunto | Descripcion | Este modelo, semilla 0 (publicado) | Este modelo, 3 semillas | Restaurador anterior |
 |---|---|---|---|---|
-| canonical | Solo la romanización canónica del modelo anterior | 0,9600 | 0,9600 - 0,9633 | 0,9233 |
-| multi-style | Varias grafías por letra (dígitos, `q`, `j`, `w`, `x`, `y`, `u`, `c`, etc.) | 0,9300 | 0,9200 - 0,9300 | 0,2967 |
-| with numbers and Latin words | Multiestilo más dígitos y palabras latinas en la frase | 0,7900 | 0,7700 - 0,7900 | 0 |
+| canonical | Solo la romanizacion antigua | 0,9600 | 0,9600 - 0,9633 | 0,9233 |
+| multi-style | Varias grafias por letra | 0,9300 | 0,9200 - 0,9300 | 0,2967 |
+| with numbers and Latin words | Multi-style con digitos y palabras en latin | 0,7900 | 0,7700 - 0,7900 | 0 |
 
-En el tercer conjunto, la tasa de passthrough (proporción de números y palabras latinas devueltos sin cambios) es de 0,8458 para la semilla 0 (rango 0,8358 - 0,8483 entre semillas); el modelo anterior obtiene 0 porque no puede conservarlos. El autor indica que también se evaluó sobre texto real de foros en latino, pero esa puntuación se basa en una referencia generada por modelos y no revisada por humanos, y no se calculó en CUDA, por lo que no se publica cifra; queda pendiente una evaluación con revisión humana.
+En el tercer conjunto, el 0,8458 de los números y palabras en latín se devuelven sin cambios con la semilla 0 (0,8358 - 0,8483 entre semillas); el modelo anterior no conserva ninguno. Existe una puntuación sobre texto real de foro, pero su referencia fue generada por modelos y no verificada por humanos, y no se calculó en CUDA, por lo que el autor no la reporta. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 4,74 M de parámetros, es decir, unos 19 MB en fp32 y unos 9,5 MB en fp16/bf16, más el contexto de 348 caracteres. Cabe holgadamente en cualquier GPU y en CPU.
-- GPU recomendadas: no requiere GPU dedicada; el autor lo entrenó en una A10G, pero la inferencia funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) es sobrada.
-- Cabe en GPU consumer: sí, en todas, y también en CPU y en dispositivos de borde.
-- Opciones de despliegue: carga directa con `safetensors` y PyTorch usando `model.safetensors` y `config.json`, sin necesidad del código de entrenamiento ni de pickle; el autor proporciona un cargador independiente en `github.com/iksnerd/bg-eval`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Nota de uso: alimentar fragmentos cortos (1 a 8 palabras). Una pasada sobre una entrada más larga elimina y repite palabras; por encima de la ventana de 348 caracteres (prompt, `=` y respuesta juntos) la salida se corta sin error. El autor recomienda dividir el texto por espacios en bloques de unas 5 palabras y restaurar cada bloque.
+- VRAM estimada para inferencia: inferior a 100 MB con pesos en fp32 (4,74 M de parámetros ≈ 19 MB de pesos), por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquiera; el autor entrenó en A10G y la inferencia es trivial en RTX 4090, RTX 3060 o GPUs integradas.
+- Cabe en GPU consumer: sí, en todas, y también en CPU sin problema.
+- Opciones de despliegue: carga directa con PyTorch y safetensors usando el `model.py` del repositorio github.com/iksnerd/bg-eval; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la generación es carácter a carácter en greedy hasta el salto de línea, con un máximo de 2 × longitud de entrada + 16 pasos por bloque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (multi-style, exact match) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt-alpha-bg-restorer-multistyle | 4,74 M | 348 caracteres | GPT a nivel de carácter, multiestilo, passthrough de números y latino | MIT | Hugging Face (`glassbox/gpt-alpha-bg-restorer-multistyle`) |
-| gpt-alpha-bg-restorer | No disponible en la información | No disponible en la información | GPT a nivel de carácter, romanización canónica fija | No disponible en la información | Hugging Face (`glassbox/gpt-alpha-bg-restorer`); Space `glassbox/shlyokavitsa-restorer` |
-| Restauradores basados en reglas o transliteración determinista | No aplica | No aplica | Mapeo de caracteres o reglas | Variable | Implementaciones abiertas diversas |
+| gpt-alpha-bg-restorer-multistyle | 4,74 M | 348 caracteres | 0,9300 (semilla 0) | MIT | Hugging Face, con Space de demo |
+| gpt-alpha-bg-restorer | No disponible | No disponible | 0,2967 | No disponible | Hugging Face |
+| Otros modelos de restauracion de transliteracion búlgara | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Frente a su predecesor, la mejora es sustancial en los conjuntos no canónicos: 0,9300 frente a 0,2967 en multiestilo y 0,7900 frente a 0 en el conjunto con números y palabras latinas. En el conjunto canónico la mejora es más modesta (0,9600 frente a 0,9233). No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+El único comparable documentado es el restaurador anterior del mismo autor, que asume una única romanización fija y no conserva números ni palabras en latín. No se dispone de información sobre otras alternativas de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- No es un traductor ni un corrector ortográfico: realiza una transducción de un solo paso sobre fragmentos cortos y no corrige errores gramaticales ni léxicos.
-- Límite de longitud: las frases de entrenamiento tienen de 1 a 8 palabras; una pasada sobre entradas más largas elimina y repite palabras, y por encima de 348 caracteres la salida se corta sin aviso. Es obligatorio trocear por espacios en bloques de unas 5 palabras.
-- Los estilos de grafía más raros se apoyan en pocas observaciones reales, por lo que sus pesos son aproximados y su precisión puede ser menor.
-- El rendimiento en texto real de foros no está verificado por humanos; la única evaluación sobre datos reales usa una referencia generada por modelos y no se publica cifra.
-- Riesgo de alucinación y de alteración de contenido: al generar carácter a carácter, puede introducir o eliminar caracteres en entradas fuera de distribución; la tasa de passthrough de números y palabras latinas es de 0,8458 en el conjunto sintético, no del 100 %.
-- Sesgos: el corpus de entrenamiento son libros en búlgaro de terceros no redistribuidos, sin documentación de su composición demográfica o temática; no se han publicado análisis de sesgo.
-- Cobertura lingüística: solo búlgaro; el alfabeto latino se conserva como passthrough, no se traduce.
-- Licencia MIT: permite uso comercial con atribución y sin garantías; el corpus de entrenamiento no se redistribuye, por lo que la licencia cubre los pesos, no los datos.
-- En producción: no hay demo alojado para este modelo; el Space `glassbox/shlyokavitsa-restorer` ejecuta el restorer anterior, no este. No se documentan cuantizaciones ni integraciones con servidores de inferencia estándar.
+- Los conjuntos de evaluación son frases sintéticas generadas por el mismo muestreador que el entrenamiento; no hay puntuación verificada por humanos sobre texto real.
+- La entrada larga debe dividirse en bloques de unas 5 palabras: en una sola pasada sobre texto más largo se pierden y repiten palabras, y la salida más allá de la ventana de 348 caracteres se corta sin aviso de error.
+- Las frases de entrenamiento tienen entre 1 y 8 palabras, por lo que el modelo está calibrado para fragmentos cortos.
+- El passthrough de números y palabras en latín es imperfecto: en el conjunto correspondiente la exact match baja a 0,79 y solo el 84,58 % de números y palabras se conservan sin cambios.
+- El modelo solo cubre búlgaro; no se documentan otros idiomas ni sesgos específicos.
+- Requiere código externo (`model.py` de github.com/iksnerd/bg-eval) para cargar la arquitectura; no hay archivo de modelo autocontenido en el repositorio del Hub.
+- La licencia MIT permite uso comercial, pero el corpus de entrenamiento procede de libros de terceros no redistribuidos, lo que conviene evaluar si se planea un uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/glassbox/gpt-alpha-bg-restorer-multistyle
+- Hugging Face: https://huggingface.co/glassbox/gpt-alpha-bg-restorer-multistyle
+- Space de demostración: https://huggingface.co/spaces/glassbox/shlyokavitsa-restorer?model=spellings
 - Modelo anterior: https://huggingface.co/glassbox/gpt-alpha-bg-restorer
-- Space del restorer anterior: https://huggingface.co/spaces/glassbox/shlyokavitsa-restorer
-- Cargador independiente y evaluación: https://github.com/iksnerd/bg-eval
+- Repositorio con el cargador `model.py`: https://github.com/iksnerd/bg-eval

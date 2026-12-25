@@ -2,102 +2,105 @@
 
 ## Resumen
 
-El modelo `Viraj008/qwen35-4b-indic-stt-action-lora` es un adaptador LoRA de PEFT (r=32, alpha=64, aproximadamente 170 MB) entrenado sobre el modelo base `Qwen/Qwen3.5-4B`. Lo desarrolla el usuario Viraj008 mediante las herramientas Adaption Labs (Adaptive Data y AutoScientist) en el marco del Adaptive Intelligence Challenge 2026 (HackCulture x Adaption Labs). Resuelve un problema concreto de los agentes de voz en India: convertir transcripciones ASR ruidosas (con errores foneticos, muletillas, puntuacion ausente y autocorrecciones) en un objeto JSON de accion estricto de una sola linea.
+`qwen35-4b-indic-stt-action-lora` es un adaptador LoRA de PEFT (r=32, alpha=64, ~170 MB) entrenado sobre `Qwen/Qwen3.5-4B` por el autor Viraj008 con la plataforma Adaption Labs (Adaptive Data + AutoScientist) en el marco del Adaptive Intelligence Challenge 2026 (HackCulture x Adaption Labs). El adaptador resuelve un problema concreto de los agentes de voz en la India: convertir transcripciones ASR ruidosas —con errores fonéticos, muletillas, autocorrecciones, falta de puntuación y alternancia de idiomas— en un objeto JSON de acción minificado de una sola línea.
 
-El adaptador cubre cuatro modos linguisticos (marati en devanagari, marati-ingles romanizado, hinglish e ingles indio), siete intenciones (`set_reminder`, `send_message`, `create_task`, `log_expense`, `schedule_meeting`, `query_status`, `noise_or_unclear`) y cuatro slots anulables (`person`, `datetime_raw`, `amount_inr`, `subject`), ademas de `clean_text`, `language` y `needs_clarification`. Su relevancia radica en que mejora de forma sustancial la extraccion de slots y la limpieza de texto frente al modelo base sin necesidad de reentrenar un modelo completo: el `slot_exact_f1` pasa de 0,7106 a 0,9695 y el `clean_text_exact` de 0,1400 a 0,4467 en un holdout de 150 ejemplos.
+El adaptador cubre cuatro modos de idioma: maratí en devanagari (`mr`), maratí-inglés romanizado (`mr-en`), hinglish (`hi-en`) e inglés indio (`en-in`), con siete intenciones (`set_reminder`, `send_message`, `create_task`, `log_expense`, `schedule_meeting`, `query_status`, `noise_or_unclear`) y cuatro slots anulables (`person`, `datetime_raw`, `amount_inr`, `subject`) más `clean_text`, `language` y `needs_clarification`.
+
+Es relevante porque demuestra que una adaptación LoRA de ~170 MB sobre un modelo base de 4B puede conseguir F1 macro de intención de 1,0000 y 96,0 % de exactitud funcional (144/150) en un holdout congelado de `n=150`, partiendo de un base con 80/150 de exactitud funcional y 0,7106 de F1 de slots. La clave técnica es un detalle de despliegue: usar `stop_strings=["\n"]` en la generación para evitar que el modelo continúe tras el objeto JSON.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen3.5-4B; el adaptador se aplica sobre el modulo de lenguaje (`model.language_model.layers.*`) |
-| Parametros totales | No disponible (adaptador de ~170 MB, r=32, alpha=64); el modelo base Qwen3.5-4B tiene 4B de parametros |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la evaluacion se realizo en float16) |
-| Idiomas soportados | mr (marati), hi (hindi), en (ingles); modos operativos: mr, mr-en, hi-en, en-in |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador PEFT LoRA sobre transformer multimodal Qwen (capa `model.language_model.layers.*`, torres de visión excluidas) |
+| Parametros totales | No disponible (modelo base Qwen/Qwen3.5-4B; adaptador LoRA de ~170 MB, rango r=32, alpha=64) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del base Qwen/Qwen3.5-4B) |
+| Tipos de cuantizacion | No disponible (repo en safetensors; la evaluación se realizó en float16) |
+| Idiomas soportados | `mr` (maratí, devanagari), `hi`, `en`; con modos de salida `mr`, `mr-en`, `hi-en`, `en-in` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA; requiere el base `Qwen/Qwen3.5-4B`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre `Qwen/Qwen3.5-4B`, un modelo multimodal de Qwen. Un detalle tecnico critico es que el adaptador se entreno contra la ruta de modulos del wrapper multimodal (`model.language_model.layers.*`, excluyendo las torres de vision), por lo que debe cargarse con `AutoModelForImageTextToText` y no con `AutoModelForCausalLM`. El entrenamiento se realizo con Adaptive Data y AutoScientist de Adaption Labs.
+El adaptador se aplica sobre `Qwen/Qwen3.5-4B`, un modelo transformer multimodal. Según la model card, AutoScientist entrenó el LoRA contra la ruta de módulos del wrapper multimodal (`model.language_model.layers.*`, excluyendo las torres de visión), por lo que la carga correcta exige `AutoModelForImageTextToText` y no `AutoModelForCausalLM`. El adaptador tiene rango 32 y alpha 64, con un tamaño de repositorio de 0,2 GB.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion se hizo en una unica GPU Tesla T4 de 16 GB en float16 con decodificacion voraz (`do_sample=False`, `enable_thinking=False`, `max_new_tokens=256`). El holdout de 150 ejemplos no comparte prompts, plantillas ni pools de entidades con el conjunto de entrenamiento. Un requisito operativo destacado es pasar siempre `SYSTEM_BLUEPRINT` como mensaje de sistema y desactivar el modo de razonamiento (`enable_thinking=False`); si se omite, el modelo genera continuaciones espurias tras el JSON.
+El dataset y el entrenamiento proceden de la plataforma Adaption Labs (Adaptive Data + AutoScientist): no se detalla en la información disponible el número de tokens ni la composición exacta del conjunto. Las ablaciones indican que se compararon configuraciones con `r=16` y `lr=2.5e-5` (v2-B) y una variante con 3.200 filas y `r=32` (v3-B), frente a la v1-B publicada. La evaluación se hizo en una única GPU Tesla T4 de 16 GB en float16, con decodificación greedy (`do_sample=False`, `enable_thinking=False`, `max_new_tokens=256`), sobre un holdout congelado de `n=150` sin solapamiento de prompts, plantillas ni entidades con el entrenamiento. No se menciona el uso de RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Limpieza de transcripciones ASR ruidosas: corrige errores foneticos, elimina muletillas, restaura puntuacion y aplica autocorrecciones del hablante.
-- Clasificacion de intencion en siete categorias (`set_reminder`, `send_message`, `create_task`, `log_expense`, `schedule_meeting`, `query_status`, `noise_or_unclear`).
-- Extraccion de slots estructurados: `person`, `datetime_raw`, `amount_inr`, `subject`, con valores nulos cuando no procede.
-- Generacion de salida JSON estricta en una sola linea, sin fences de markdown ni texto adicional.
-- Deteccion de necesidad de aclaracion (`needs_clarification`) cuando la intencion es ruido o falta un slot critico.
-- Manejo de code-switching y variantes romanizadas: marati en devanagari, marati-ingles romanizado, hinglish e ingles indio.
-- Tratamiento defensivo de intentos de prompt injection o audio corrupto: los clasifica como `noise_or_unclear` con slots nulos.
-- No se ha documentado soporte de tool calling generico, agentes multi-paso ni capacidades de vision o audio en el adaptador.
+- Post-procesado de transcripciones ASR: normaliza texto ruidoso con errores fonéticos, muletillas, autocorrecciones y puntuación ausente.
+- Enrutado de acciones a JSON estructurado: genera un único objeto JSON minificado y de una sola línea conforme a un esquema estricto.
+- Clasificación de intenciones en 7 clases: `set_reminder`, `send_message`, `create_task`, `log_expense`, `schedule_meeting`, `query_status`, `noise_or_unclear`.
+- Extracción de slots: `person`, `datetime_raw`, `amount_inr`, `subject` (todos anulables), además de `clean_text`, `language` y `needs_clarification`.
+- Manejo de code-switching: cuatro modos de salida (`mr`, `mr-en`, `hi-en`, `en-in`), con exactitud de idioma de 0,9467 en el modo B.
+- Generación en modo no pensamiento (`enable_thinking=False`), con dos modos de inferencia: Mode B (solo transcripción del usuario, requiere `stop_strings=["\n"]`) y Mode A (con prompt de sistema `SYSTEM_BLUEPRINT`, parada natural en EOS).
+- Tool calling y uso de agentes de varios pasos: no disponibles como capacidades documentadas del adaptador; la salida estructurada JSON permite integrarlo en pipelines de acción, pero no se documenta function calling nativo.
 
 ## Casos de uso
 
-- Atencion al cliente por voz en India: el adaptador convierte la transcripcion ruidosa del ASR en una accion estructurada (`send_message`, `query_status`) que el backend puede ejecutar directamente, reduciendo errores de enrutamiento en marati, hinglish e ingles indio.
-- Gestion de recordatorios y tareas: a partir de una frase coloquial con muletillas y autocorrecciones, extrae `person`, `datetime_raw` y `subject` para crear recordatorios o tareas sin intervencion manual.
-- Registro de gastos por voz: identifica la intencion `log_expense` y extrae `amount_inr` y `subject` de transcripciones con errores foneticos, util para aplicaciones de finanzas personales en zonas rurales.
-- Programacion de reuniones: clasifica `schedule_meeting` y normaliza la referencia temporal en `datetime_raw`, permitiendo que un asistente de calendario procese la solicitud aunque el ASR haya cometido errores.
-- Enrutamiento de acciones en agentes de voz: el JSON de salida actua como router determinista entre siete intenciones, lo que simplifica la integracion con orquestadores backend y evita parsear texto libre.
-- Deteccion de ruido y solicitud de aclaracion: cuando la transcripcion es ininteligible o contiene un intento de inyeccion de prompt, el modelo devuelve `noise_or_unclear` con `needs_clarification=true`, protegiendo el flujo aguas abajo.
-- Evaluacion y monitorizacion de pipelines ASR: el campo `clean_text` permite medir la calidad de la limpieza y comparar versiones de ASR en produccion.
+- Atención al cliente por voz en maratí: el adaptador convierte la transcripción ASR de una llamada en una acción ejecutable (`query_status`, `send_message`) con la entidad y el texto limpio, reduciendo el trabajo de normalización aguas abajo.
+- Asistente de recordatorios y agendas: `set_reminder` y `schedule_meeting` extraen `datetime_raw`, `person` y `subject` en un JSON de una línea que se valida directamente contra el esquema antes de escribir en el calendario.
+- Registro de gastos dictados: `log_expense` extrae `amount_inr` y `subject` de transcripciones en hinglish o inglés indio; es útil cuando el usuario dicta mezclando idiomas y el ASR introduce errores fonéticos.
+- Enrutado de intenciones en agentes telefónicos multilingües: con 7 intenciones y exactitud funcional del 96,0 % en el holdout, el adaptador decide si la transcripción debe crear una tarea, enviar un mensaje o marcar `noise_or_unclear` para pedir aclaración.
+- Limpieza y almacenamiento de transcripciones: `clean_text` y `language` permiten guardar una versión normalizada de la transcripción con la etiqueta de modo de idioma, mejorando la búsqueda posterior.
+- Detección de ambigüedad antes de actuar: el campo `needs_clarification` permite al sistema solicitar confirmación al usuario en lugar de ejecutar una acción con slots incompletos; la exactitud de la bandera es de 0,9933 en el modo B.
+- Despliegue en infraestructura modesta: el adaptador requiere solo ~170 MB adicionales sobre el base y la evaluación se hizo en una T4 de 16 GB en float16; encaja en entornos de inferencia con presupuesto de VRAM limitado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre holdout disjunto de 150 ejemplos en Tesla T4 (16 GB), float16, decodificacion voraz.
+Evaluación en una Tesla T4 de 16 GB, float16, greedy, `enable_thinking=False`, `max_new_tokens=256`, holdout congelado `n=150`. La tabla "Stop-Guarded Comparison" usa `stop="\n"` o `raw_decode`, con 0 discrepancias en las 900 predicciones.
 
-| Metrica | Baseline (Qwen3.5-4B) | LoRA modo A (con SYSTEM_BLUEPRINT) | Delta A | LoRA modo B (solo prompt de usuario) |
-|---|---:|---:|---:|---:|
-| `json_valid_rate` | 1,0000 | 1,0000 | +0,0000 | 0,0200 |
-| `schema_valid_rate` | 0,9933 | 0,9933 | +0,0000 | 0,0200 |
-| `intent_macro_f1` | 0,9593 | 0,9775 | +0,0182 | 0,0373 |
-| `slot_exact_f1` | 0,7106 | 0,9695 | +0,2589 | 0,0226 |
-| `clarification_accuracy` | 0,9533 | 0,9933 | +0,0400 | 0,0200 |
-| `clean_text_exact` | 0,1400 | 0,4467 | +0,3067 | 0,0200 |
-| `language_accuracy` | 0,7067 | 0,6467 | -0,0600 | 0,0200 |
-| `total_error_rows` (de 150) | 87 | 59 | -28 (-32,2 %) | 147 |
+| Modelo | JSON | Schema | Intent Macro-F1 | Slot Exact F1 | Clar Acc | Clean Exact | Lang Acc | Filas con error | Exact. funcional |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base (`Qwen/Qwen3.5-4B`) | 1,0000 | 0,9933 | 0,9593 | 0,7106 | 0,9533 | 0,1400 | 0,7067 | 87 | 80/150 |
+| v1-A (con `SYSTEM_BLUEPRINT`) | 1,0000 | 0,9933 | 0,9775 | 0,9695 | 0,9933 | 0,4467 | 0,6467 | 59 | 140/150 |
+| v1-B (este repo + `stop="\n"`) | 1,0000 | 1,0000 | 1,0000 | 0,9771 | 0,9933 | 0,3400 | 0,9467 | 14 | 144/150 (96,0 %) |
+| v2-B (ablación: `r=16`, `lr=2.5e-5`) | 1,0000 | 0,9133 | 0,9383 | 0,8434 | 0,8867 | 0,3733 | 0,8600 | 47 | 108/150 |
+| v3-B (ablación: 3.200 filas, `r=32`) | 1,0000 | 1,0000 | 1,0000 | 0,9580 | 1,0000 | 0,3800 | 0,9200 | 22 | 139/150 |
+| v3-A (con `SYSTEM_BLUEPRINT`) | 1,0000 | 1,0000 | 0,9743 | 0,9602 | 1,0000 | 0,4867 | 0,4067 | 93 | 137/150 |
 
-F1 exacto por slot:
+Puntuaciones sin guarda de parada (antes de `stop_strings=["\n"]`):
 
-| Slot | Baseline | LoRA modo A | Delta A | LoRA modo B |
-|---|---:|---:|---:|---:|
-| `person` | 0,8026 | 0,9924 | +0,1898 | 0,0299 |
-| `datetime_raw` | 0,5376 | 1,0000 | +0,4624 | 0,0435 |
-| `amount_inr` | 1,0000 | 1,0000 | +0,0000 | 0,0000 |
-| `subject` | 0,6693 | 0,9421 | +0,2728 | 0,0154 |
+- v1-B (raw): `json_valid_rate` 0,0200 -> 1,0000; schema 0,0200 -> 1,0000; `intent_macro_f1` 0,0373 -> 1,0000; `slot_exact_f1` 0,0226 -> 0,9771; `language_accuracy` 0,0200 -> 0,9467; `total_error_rows` 147 -> 14.
+- v3-B (raw): `json_valid_rate` 0,8000 -> 1,0000 (30/30 desbordamientos verificados con JSON válido en la línea 1 seguido de `\n`); `intent_macro_f1` 0,8569 -> 1,0000; `slot_exact_f1` 0,8419 -> 0,9580; `language_accuracy` 0,7200 -> 0,9200; `total_error_rows` 50 -> 22.
+
+El desglose por slot (`v1-A` frente a `v1-B` con guarda frente a `v3-B` con guarda) aparece truncado en la información proporcionada, por lo que no se reproduce completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 4B de parametros; en float16 requiere aproximadamente 8-10 GB de VRAM, mas el adaptador LoRA (~170 MB). En cuantizacion de 4 bits el requisito baja a unos 3-4 GB, aunque no se han publicado mediciones oficiales para el adaptador.
-- GPU recomendadas: la evaluacion oficial se realizo en una Tesla T4 de 16 GB en float16. Cualquier GPU con al menos 10-12 GB de VRAM (RTX 3080/3090, RTX 4070/4080/4090, A100, H100) deberia poder ejecutar el modelo base en float16.
-- Cabe en GPU de consumo: si, en GPUs con 10-12 GB o mas en float16; con cuantizacion de 4 bits cabe en GPUs de 6-8 GB, si bien el adaptador se entreno y evaluo en float16.
-- Opciones de despliegue: transformers con PEFT (`AutoModelForImageTextToText` + `PeftModel.from_pretrained`). No se ha documentado compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles. La evaluacion uso `max_new_tokens=256` con decodificacion voraz en T4, pero no se publicaron cifras de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: ~170 MB adicionales para el adaptador LoRA sobre el modelo base `Qwen/Qwen3.5-4B`. En float16, el base de 4B requiere del orden de 8-9 GB, aunque el dato exacto de VRAM del base no se detalla en la información disponible.
+- GPU recomendadas: la evaluación del autor se ejecutó en una Tesla T4 de 16 GB en float16, por lo que una T4 de 16 GB es un entorno soportado. No se indican otras GPU concretas en la información disponible.
+- GPU de consumo: cabe en tarjetas con 16 GB o más (por ejemplo, series con 16 GB de VRAM) ejecutando el base en float16; para 8 GB sería necesaria cuantización del base, no documentada aquí.
+- Opciones de despliegue: `transformers` + `peft` con `AutoModelForImageTextToText`, `enable_thinking=False` y `stop_strings=["\n"]` (con `tokenizer=tokenizer` obligatorio). No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. La evaluación fija `max_new_tokens=256` y decodificación greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Viraj008/qwen35-4b-indic-stt-action-lora | 4B (base) + LoRA ~170 MB | No disponible | Limpieza STT y enrutamiento JSON para indic | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (baseline) | 4B | No disponible | Modelo general multimodal | No disponible en la informacion | Hugging Face |
-| Alternativas especificas de limpieza STT indic | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Variante | Parámetros adaptador | JSON | Intent Macro-F1 | Slot Exact F1 | Lang Acc | Exact. funcional | Licencia |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| v1-B (publicada, + `stop="\n"`) | r=32, alpha=64, ~170 MB | 1,0000 | 1,0000 | 0,9771 | 0,9467 | 144/150 | Apache 2.0 |
+| v1-A (con `SYSTEM_BLUEPRINT`) | r=32, alpha=64 | 1,0000 | 0,9775 | 0,9695 | 0,6467 | 140/150 | Apache 2.0 |
+| v3-B (3.200 filas, r=32) | r=32 | 1,0000 | 1,0000 | 0,9580 | 0,9200 | 139/150 | Apache 2.0 |
+| Base `Qwen/Qwen3.5-4B` sin LoRA | no aplica | 1,0000 | 0,9593 | 0,7106 | 0,7067 | 80/150 | Apache 2.0 |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (adaptadores LoRA para limpieza de transcripciones STT en lenguas indicas) en la informacion proporcionada. El unico punto de comparacion documentado es el propio modelo base Qwen3.5-4B, frente al cual el adaptador mejora `slot_exact_f1` en +0,2589 y `clean_text_exact` en +0,3067.
+No se dispone en la información proporcionada de modelos comparables de terceros (otros adaptadores LoRA para post-procesado de STT en idiomas indios ni routers de acciones JSON).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos especificos; el entrenamiento se centra en dominios de voz indios (recordatorios, mensajes, tareas, gastos, reuniones), por lo que el rendimiento fuera de esos dominios no esta caracterizado.
-- Riesgo de alucinacion: el modelo base puede generar texto adicional; el adaptador exige `SYSTEM_BLUEPRINT` y `enable_thinking=False` para evitar continuaciones espurias tras el JSON. Sin esa configuracion, el modo B del benchmark muestra una caida drasticamente del rendimiento (`json_valid_rate` de 0,0200).
-- Limitaciones de contexto o idioma: solo cubre marati, hindi e ingles (con variantes romanizadas); no se ha evaluado en otras lenguas indicas. La precision de idioma empeora ligeramente respecto al baseline (-0,0600), de 0,7067 a 0,6467.
-- Restricciones de licencia: apache-2.0, permisiva para uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-4B, que no se detalla en la informacion disponible.
-- Caveats para produccion: es obligatorio cargar el modelo con `AutoModelForImageTextToText` (no `AutoModelForCausalLM`) por la ruta de modulos multimodal; el adaptador se evaluo en un holdout de solo 150 ejemplos, por lo que las metricas tienen un margen de error considerable; no hay datos de latencia ni throughput en produccion; el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion externa.
+- La salida es JSON de una sola línea y el modelo puede continuar generando tras el `}`; sin `stop_strings=["\n"]` el parseo estricto con `json.loads` cae de 1,0000 a 0,0200 en v1-B. Es obligatorio aplicar la guarda de parada o truncar en el primer salto de línea.
+- Debe cargarse con `AutoModelForImageTextToText`, no con `AutoModelForCausalLM`, porque el adaptador se entrenó contra la ruta de módulos del wrapper multimodal.
+- El adaptador está especializado en un esquema JSON fijo de 7 intenciones y 4 slots; no es un modelo generalista y su utilidad fuera de ese esquema no está evaluada.
+- Los idiomas cubiertos son maratí, hindi e inglés indio (con modos romanizados); no hay evaluación de otros idiomas ni de variedades fuera del dominio IndiA.
+- La calidad de limpieza del texto (`clean_text_exact`) es baja en el modo recomendado (0,3400); el modo A mejora a 0,4467 a costa de bajar la exactitud de idioma a 0,6467.
+- Riesgo de alucinación de slots no medido de forma específica en la información disponible; el holdout congelado de 150 filas es pequeño para estimar errores raros en producción.
+- La evaluación se realizó en una sola T4 y con greedy; rendimiento y estabilidad numérica con cuantización del base no están documentados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene sus propios términos que deben verificarse.
+- Sesgos no evaluados en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Viraj008/qwen35-4b-indic-stt-action-lora
+- Modelo en Hugging Face: https://huggingface.co/Viraj008/qwen35-4b-indic-stt-action-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Challenge y plataforma: Adaption Labs (Adaptive Data + AutoScientist), Adaptive Intelligence Challenge 2026 (HackCulture x Adaption Labs). No se proporcionan URL concretas en la información disponible.
+- Papers, blogs, repos adicionales y demos: no disponibles.

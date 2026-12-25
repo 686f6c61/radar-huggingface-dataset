@@ -2,93 +2,97 @@
 
 ## Resumen
 
-`kjarni-ai/ecapa-voxceleb` es una conversión a `safetensors` del modelo `speechbrain/spkrec-ecapa-voxceleb`, un sistema de extracción de embeddings de hablante basado en la arquitectura ECAPA-TDNN y entrenado sobre VoxCeleb 1 y 2. El modelo transforma fragmentos de audio de voz a 16 kHz en un vector de 192 dimensiones que representa la identidad de la voz, de modo que dos grabaciones de la misma persona producen vectores próximos en el espacio de embeddings. Es la base técnica de tareas de verificación de hablante (comparar dos audios para decidir si son la misma voz) y de diarización (etiquetar quién habla en cada tramo de una transcripción).
+ECAPA-TDNN es un modelo de extracción de embeddings de voz (speaker embeddings) desarrollado originalmente por el equipo de SpeechBrain y distribuido aquí por kjarni-ai en formato `safetensors` para su uso dentro de la librería Kjarni. El modelo no genera texto ni etiquetas: convierte un fragmento de voz de 16 kHz en un vector de 192 dimensiones que representa la identidad del hablante, de modo que dos grabaciones de la misma persona producen vectores cercanos en espacio euclídeo.
 
-La relevancia de esta réplica concreta es de empaquetado: los pesos son idénticos tensor a tensor a los del checkpoint original `embedding_model.ckpt` de SpeechBrain, con los mismos nombres, eliminando únicamente los contadores de paso de BatchNorm que no se usan en inferencia. Según la model card, la implementación de Kjarni reproduce la salida de `encode_batch` de SpeechBrain hasta precisión de coma flotante. El modelo tiene 20.805.952 parámetros y el repositorio ocupa unos 0,1 GB.
+La relevancia práctica en 2026 viene de su integración en pipelines de transcripción con diarización: Kjarni lo invoca automáticamente cuando la opción de hablantes está activada, de forma que cada transcripción incluye un embedding por voz detectada. Esos vectores se pueden guardar, asociar a nombres y reutilizar en grabaciones posteriores para reconocer a las mismas personas sin reentrenamiento.
 
-Se trata de un modelo de clasificación de audio (pipeline `audio-classification`) con licencia Apache-2.0, publicado por kjarni-ai como parte de su librería `kjarni`. En el momento de la consulta el soporte de Kjarni para este modelo está en desarrollo y los ejemplos de uso se publicarán con la versión que lo incorpore.
+Con unos 20,8 millones de parámetros y un repositorio de 0,1 GB, es un modelo pequeño que cabe en cualquier máquina y funciona en CPU, lo que lo hace útil como componente de infraestructura en transcripción de reuniones, atención al cliente o archivado de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (red neuronal convolucional con atención y estadísticas de pooling) |
+| Arquitectura | ECAPA-TDNN (red convolucional con atención de canal, squeeze-and-excitation y agregación estadística) |
 | Parametros totales | 20.805.952 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de audio; procesa segmentos de voz a 16 kHz) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (modelo independiente del idioma; entrenado sobre VoxCeleb) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; opera sobre fragmentos de voz (se mencionan clips de 3 segundos para la evaluación del umbral) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | no disponible; el modelo es independiente del idioma en la medida en que modela características de locutor, pero no se publica lista de idiomas |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (`model.safetensors`) |
-| Dimensión del embedding | 192 |
-| Frecuencia de muestreo | 16 kHz |
-| Pipeline | audio-classification |
+| Dimension del embedding | 192 |
+| Frecuencia de muestreo esperada | 16 kHz |
+| Umbral de similitud | 0.30 (`SAME_SPEAKER_THRESHOLD`) |
+| Libreria | kjarni (requiere Kjarni 0.9.5 o superior) |
 | Modelo base | speechbrain/spkrec-ecapa-voxceleb |
-| Librería | kjarni |
-| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation Time Delay Neural Network) es una arquitectura convolucional de tipo TDNN pensada para reconocimiento de hablante. Combina capas convolucionales con dilatación creciente, atención por canales (SE-Res2Block), agregación de estadísticas multicapa y pooling con atención, y produce un embedding de 192 dimensiones por segmento de audio. El modelo se entrena con pérdida de clasificación de hablante y funciona como extractor de características: el embedding resultante se compara mediante distancia coseno o una función de puntuación aprendida.
+El modelo sigue la arquitectura ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation Time Delay Neural Network) descrita en el artículo arXiv:2106.04624. Se trata de una red convolucional unidimensional sobre el espectrograma de entrada que apila bloques TDNN con conexiones residuales, aplica mecanismos de squeeze-and-excitation para recalibrar los canales y termina con agregación estadística (medias y desviaciones típicas ponderadas por atención) que produce un vector único de 192 números. No hay decoder ni cabeza generativa: la salida es directamente el embedding.
 
-Los pesos proceden del modelo de SpeechBrain entrenado sobre VoxCeleb 1 y 2, un corpus de audio de voz extraído de vídeos de YouTube con miles de hablantes. La model card no detalla el número de tokens, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables a este tipo de modelo). La conversión a `safetensors` mantiene los tensores originales con los mismos nombres y omite solo los contadores de paso de BatchNorm, no usados en inferencia. La model card indica que la versión de Kjarni coincide con `encode_batch` de SpeechBrain hasta precisión de coma flotante.
+Las descargas de kjarni-ai son una conversión tensor a tensor del checkpoint `embedding_model.ckpt` original de SpeechBrain, conservando los nombres de tensor; solo se omiten los contadores de paso de BatchNorm, que no se usan en inferencia. El autor indica que la implementación de Kjarni coincide con `encode_batch` de SpeechBrain a precisión de coma flotante. El entrenamiento original se realizó sobre VoxCeleb 1 y VoxCeleb 2. No se documentan en la ficha disponible detalles adicionales sobre composición del dataset, número de tokens o fases de ajuste.
 
 ## Capacidades
 
-- Extracción de embeddings de hablante de 192 dimensiones a partir de audio de voz a 16 kHz.
-- Verificación de hablante: comparar dos grabaciones para determinar si pertenecen a la misma voz.
-- Identificación de hablante: asignar un audio a un hablante conocido mediante comparación con embeddings de referencia.
-- Diarización de hablantes: etiquetar qué hablante interviene en cada tramo de una transcripción, reutilizando el embedding para reconocer voces posteriormente.
-- Procesamiento por lotes (`encode_batch` en la implementación original de SpeechBrain).
-- Independencia del idioma: el modelo modela características de voz, no contenido lingüístico.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling ni modo de pensamiento; es un modelo exclusivamente de audio.
+- Extracción de embeddings de hablante de 192 dimensiones a partir de audio de 16 kHz.
+- Verificación de hablante: comparación de dos embeddings mediante similitud (por ejemplo, coseno) con umbral recomendado de 0.30.
+- Reconocimiento de hablantes conocidos: se asocian nombres a embeddings y se etiquetan voces coincidentes en transcripciones posteriores.
+- Integración con diarización: si se solicita un número de hablantes (`num_speakers`) mayor que el detectado, los embeddings se usan para separar voces agrupadas.
+- Ejecución automática dentro de Kjarni cuando la opción de hablantes está activa.
+- API accesible desde línea de comandos y desde Python, Rust, C#, C++ (C++23) y Go a través de los bindings de Kjarni.
+- No soporta generación de texto, razonamiento, visión, tool calling ni agentes: es un extractor de características, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Verificación biométrica de voz en autenticación: comparar la voz de un usuario con su embedding de referencia almacenado y aplicar un umbral de distancia coseno para aceptar o rechazar el acceso. El modelo es adecuado porque su embedding de 192 dimensiones está diseñado específicamente para separar voces distintas y agrupar la misma voz entre grabaciones.
-- Diarización de reuniones y transcripciones: tras transcribir una reunión, extraer un embedding por tramo de voz y agruparlos para asignar etiquetas de hablante. El modelo permite reconocer de nuevo a un hablante ya visto en otras grabaciones.
-- Búsqueda de hablante en archivos de audio: indexar los embeddings de miles de fragmentos y recuperar por similitud coseno todos los tramos que corresponden a una voz de consulta.
-- Detección de reutilización de audio o suplantación: comparar la voz de un audio sospechoso con las voces registradas para detectar si una grabación nueva corresponde a un hablante ya conocido.
-- Etiquetado de datasets de voz: generar embeddings para agrupar y deduplicar hablantes en corpus de audio antes de entrenar otros modelos de reconocimiento de voz.
-- Control de calidad en atención al cliente: verificar que la persona que llama coincide con el titular registrado antes de aplicar políticas de cuenta, usando el embedding como señal adicional en el flujo de autenticación.
-- Análisis de podcasts y medios: separar y contar hablantes en emisiones largas dividiendo el audio en segmentos y agrupando los embeddings resultantes.
+- Transcripción de reuniones con identificación de participantes: se transcribe con `--speakers`, se guardan los embeddings por voz y, en reuniones posteriores del mismo equipo, `--known-voices` asigna automáticamente nombres a los hablantes.
+- Atención al cliente y control de calidad: se generan embeddings de las llamadas entrantes y se comparan contra la base de clientes registrados para verificar identidad o detectar rellamadas del mismo usuario sin panel de contraseñas.
+- Archivado y búsqueda de audio por locutor: indexar horas de entrevistas, pódcast o material de archivo con un vector de 192 números por intervención permite localizar todos los fragmentos de una misma voz sin transcripción manual.
+- Verificación biométrica de hablante en flujos de acceso telefónico: comparación de embedding de referencia con el de una grabación de pocos segundos, evaluando la distancia contra el umbral 0.30.
+- Edición y postproducción de pódcast y vídeo: etiquetado automático de quién habla en cada segmento para generar subtítulos con nombre y recortar o extraer las intervenciones de un invitado concreto.
+- Investigación en habla y lingüística forense: extracción masiva de embeddings sobre corpus anotados para entrenar clasificadores aguas abajo (género, dialecto, estado emocional) o estudiar variabilidad intra-locutor.
+- Pipelines de vigilancia de contenido: detección de que un mismo locutor aparece en múltiples grabaciones en procesos de moderación o cumplimiento, sin necesidad de GPU dedicada gracias al tamaño reducido del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de EER (Equal Error Rate), precisión de verificación ni comparativas numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica citada en la ficha del modelo es de calibración del umbral: en LibriSpeech test-clean, el 1 % de clips de 3 segundos de hablantes distintos supera una similitud de 0.30.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene aproximadamente 20,8 millones de parámetros (unos 83 MB en float32 y unos 42 MB en float16). El consumo de memoria es muy bajo y está dominado por el búfer de audio y las activaciones intermedias, no por los pesos.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; no requiere A100, H100 ni tarjetas de gama alta. Funciona correctamente en GPUs consumer como RTX 3060, RTX 4090 o incluso en CPU.
-- Cabe en cualquier GPU consumer y en CPU; el cuello de botella en producción será el preprocesado de audio y el número de segmentos a procesar, no la memoria.
-- Opciones de despliegue: la librería `kjarni` (soporte en desarrollo según la model card) y SpeechBrain, dado que los pesos son compatibles con el checkpoint original. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son adecuadas para un modelo de audio de este tipo.
-- Latencia y throughput estimados: no disponibles. La model card no proporciona cifras de latencia ni de segmentos por segundo.
+- Con 20,8 millones de parámetros el modelo ocupa del orden de decenas de megabytes en `safetensors` (el repositorio completo pesa 0,1 GB), por lo que la inferencia cabe en memoria de CPU sin problema.
+- VRAM estimada en GPU: muy reducida; inferior a 1 GB en cualquier cuantización disponible no documentada en la ficha.
+- Cabe en cualquier GPU de consumo, incluidas las integradas y las dedicadas de gama baja (por ejemplo, series GTX 16xx o superiores); también funciona en CPU.
+- Opciones de despliegue: la vía documentada es la librería Kjarni (CLI, Python, Rust, C#, C++ y Go). No se documentan exportaciones a llama.cpp, Ollama, vLLM ni TGI para este modelo.
+- Latencia y throughput: no disponible. El modelo procesa fragmentos concretos de voz; las voces con menos de un segundo habladas en solitario no reciben embedding.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Embedding | Licencia | Disponibilidad |
+| Modelo | Parametros | Dimension del embedding | Contexto / unidad de procesamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kjarni-ai/ecapa-voxceleb | ECAPA-TDNN | 20,8 M | 192 | Apache-2.0 | Hugging Face (formato safetensors) |
-| speechbrain/spkrec-ecapa-voxceleb | ECAPA-TDNN | 20,8 M | 192 | Apache-2.0 | Hugging Face (checkpoint SpeechBrain) |
-| Modelos x-vector de SpeechBrain | TDNN con pooling estadístico | No disponible en la información | No disponible | Apache-2.0 | Hugging Face |
-| WavLM / HuBERT fine-tuned para hablante | Transformer | Cientos de millones | Variable | Variable según checkpoint | Hugging Face |
+| kjarni-ai/ecapa-voxceleb | 20.805.952 | 192 | clips de voz a 16 kHz | Apache-2.0 | Hugging Face, integrado en Kjarni |
+| speechbrain/spkrec-ecapa-voxceleb | mismo checkpoint original | 192 | clips de voz a 16 kHz | Apache-2.0 | Hugging Face, librería SpeechBrain |
+| Modelos comparables de otras familias (por ejemplo, x-vector o WavLM embeddings) | no disponible en la busqueda web proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa más directa es con `speechbrain/spkrec-ecapa-voxceleb`: son el mismo modelo con distinto empaquetado de pesos. La réplica de kjarni-ai ofrece `model.safetensors` y nombres de tensor idénticos, mientras que el original usa el formato de checkpoint de SpeechBrain. No se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada.
+El único comparable documentado con datos es el checkpoint original de SpeechBrain, del que esta versión es una conversión tensor a tensor; la diferencia es operativa: kjarni-ai/ecapa-voxceleb se carga dentro de Kjarni y se ejecuta automáticamente al activar la diarización.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrenó sobre VoxCeleb, un corpus de vídeos de YouTube con una distribución demográfica concreta; puede rendir peor en voces fuera de esa distribución (acentos, edades, condiciones de grabación no representadas).
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la verificación de hablante; el umbral de decisión debe calibrarse por caso de uso.
-- Limitaciones de contexto o idioma: el modelo no procesa texto ni tiene ventana de contexto lingüística; espera audio de voz a 16 kHz. La model card no declara idiomas soportados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución. Se debe mantener el aviso de licencia y la atribución al equipo de SpeechBrain.
-- Caveat de producción: el soporte de Kjarni está en desarrollo según la model card; los ejemplos de uso no están disponibles todavía. Para producción inmediata conviene usar el checkpoint original de SpeechBrain o validar la réplica de kjarni-ai contra él.
-- La conversión omite los contadores de paso de BatchNorm; esto es seguro para inferencia, pero no para reanudar entrenamiento desde estos pesos.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- El modelo no produce etiquetas ni texto por sí solo: necesita una etapa de comparación (similitud y umbral) o un clusterizado para obtener decisiones de identidad.
+- El umbral de 0.30 es una recomendación calibrada sobre LibriSpeech test-clean; el 1 % de hablantes distintos de clips de 3 segundos la supera, por lo que existen falsos positivos. En dominios ruidosos, canales telefónicos o audios muy comprimidos la calibración debería revalidarse.
+- Las intervenciones inferiores a un segundo habladas en solitario no generan embedding, lo que puede dejar sin identificar a hablantes que participan en turnos muy cortos.
+- La entrada debe estar a 16 kHz; audios con otra frecuencia deberían remuestrearse antes de su uso.
+- Riesgo de degradación con cambio de canal, micrófono, distancia o códec: los embeddings reflejan también esas condiciones, no solo la identidad del hablante.
+- Sesgos: no existe análisis publicado de sesgo por edad, género, acento o idioma; en un uso biométrico conviene auditar el comportamiento por subgrupos antes de producción.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución; el modelo original es del equipo de SpeechBrain, que exige el reconocimiento correspondiente en la bibliografía.
+- Requiere Kjarni 0.9.5 o superior; no es un artefacto autónomo para otras herramientas sin conversión adicional.
+- Uso biométrico: el reconocimiento de voz está sujeto a normativa de protección de datos (por ejemplo, RGPD) y, en la Unión Europea, a las restricciones del Reglamento de IA para identificación biométrica; el desarrollador debe evaluar la base legal aplicable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/ecapa-voxceleb
+- Hugging Face: https://huggingface.co/kjarni-ai/ecapa-voxceleb
 - Modelo base en Hugging Face: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
-- Sitio de Kjarni: https://kjarni.ai
-- Paper de SpeechBrain (arXiv:2106.04624): https://arxiv.org/abs/2106.04624
+- Artículo de referencia (arXiv:2106.04624): https://arxiv.org/abs/2106.04624
+- Sitio del proyecto Kjarni: https://kjarni.ai
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
+- Última release de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Cliente Go: https://github.com/kjarni-ai/kjarni-go
+- Fixture de audio de ejemplo: https://github.com/kjarni-ai/kjarni/raw/main/crates/kjarni/tests/fixtures/two_speakers.flac

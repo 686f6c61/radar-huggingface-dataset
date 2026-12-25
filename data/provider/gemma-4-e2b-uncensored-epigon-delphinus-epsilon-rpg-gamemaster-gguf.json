@@ -41,7 +41,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 4158,
+  "downloads_30d": 5919,
   "trending_score": 0,
   "parameters": 4628569635,
   "parameters_human": "4.63B",
@@ -63,14 +63,14 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "provider - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/provider.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"provider\" – Dictionnaire français-anglais et moteur de recherche de …"
+    },
+    {
       "title": "Définition de provider | Dictionnaire français - La langue française",
       "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/provider",
       "snippet": "Définitions de « provider » Définition - La langue française Un « provider » est un terme anglais utilisé pour désigner un fournisseur …"
-    },
-    {
-      "title": "service provider - Traduction française – Linguee",
-      "url": "https://www.linguee.fr/anglais-francais/traduction/service+provider.html",
-      "snippet": "De très nombreux exemples de phrases traduites contenant \"service provider\" – Dictionnaire français-anglais et moteur de recherche …"
     },
     {
       "title": "PROVIDER | English meaning - Cambridge Dictionary",
@@ -78,14 +78,14 @@
       "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
     },
     {
+      "title": "provider | Flutter package - Pub",
+      "url": "https://pub.dev/packages/provider",
+      "snippet": "Dec 10, 2026 · ProxyProvider is a provider that combines multiple values from other providers into a new object and sends the result …"
+    },
+    {
       "title": "Provider - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Provider",
       "snippet": "This disambiguation page lists articles associated with the title Provider. If an internal link incorrectly led you here, you may wish to …"
-    },
-    {
-      "title": "information provider - Traduction française – Linguee",
-      "url": "https://www.linguee.fr/anglais-francais/traduction/information+provider.html",
-      "snippet": "De très nombreux exemples de phrases traduites contenant \"information provider\" – Dictionnaire français-anglais et moteur de …"
     }
   ]
 }

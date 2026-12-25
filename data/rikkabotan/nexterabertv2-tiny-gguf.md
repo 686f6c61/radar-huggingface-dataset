@@ -2,109 +2,98 @@
 
 ## Resumen
 
-NexteraBERTv2-tiny-gguf es la version cuantizada en formato GGUF del modelo encoder RikkaBotan/NexteraBERTv2-tiny, un transformer de tipo BERT con cabeza de masked language modeling (MLM) desarrollado por RikkaBotan, investigador independiente japones. El modelo base cuenta con 34.239.954 parametros y esta orientado a tareas de fill-mask en ingles, es decir, predecir tokens enmascarados dentro de una secuencia.
+NexteraBERTv2-tiny-gguf es la version cuantizada en formato GGUF de NexteraBERTv2-tiny, un encoder preentrenado con cabecera de masked language modeling (MLM) desarrollado por el investigador independiente japones RikkaBotan. El modelo tarea es `fill-mask` en ingles y cuenta con unos 34,2 millones de parametros de pesos completos, lo que lo situa en la categoria de encoders "tiny" para tareas de comprension del lenguaje y generacion de embeddings.
 
-La relevancia de esta publicacion radica en que distribuye los pesos en el contenedor GGUF con los formatos de cuantizacion de ggml (los mismos que usa llama.cpp), pero la arquitectura no es reconocida por llama.cpp, por lo que no carga en `llama-server` ni en `llama-embedding`. En su lugar, los ficheros se cargan mediante el script `python/nexterabert_v2_gguf.py` del proyecto NexteraBERTv2.cpp, que descomprime los pesos a un modelo PyTorch. Cada fichero es autocontenido: incluye pesos, hiperparametros, tokenizer y cabeza del modelo.
+Su relevancia practica reside en el runtime: los ficheros se generan con NexteraBERTv2.cpp, un runtime en C++ con enlace en Python que ejecuta el modelo en CPU sin necesidad de PyTorch y con un kernel int8 compartido por todos los tipos cuantizados. Segun el autor, Q4_K_M resulta entre 2,3 y 5,0 veces mas rapido que el modelo fp32 en PyTorch para una secuencia en un Core Ultra 7 265K (18 hilos). El repositorio completo ocupa 0,4 GB y el fichero mas pequeno pesa 29,0 MiB, lo que facilita el despliegue en entornos con recursos limitados.
 
-El repositorio ocupa 0,4 GB y ofrece seis variantes de cuantizacion, desde F32 sin cuantizar (134,0 MiB) hasta Q4_K_M (29,0 MiB), con una degradacion medida muy contenida respecto al modelo fp32.
+Es importante senalar que, aunque los ficheros usan el contenedor GGUF y los formatos de cuantizacion de ggml, la arquitectura es desconocida para llama.cpp, por lo que no cargan en `llama-server` ni en `llama-embedding`: requieren el runtime propio de NexteraBERTv2.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer tipo BERT con cabeza de masked language modeling (MLM) |
-| Parametros totales | 34.239.954 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Encoder tipo BERT con cabecera de MLM (arquitectura `nexterabert_v2`) |
+| Parametros totales | 34.239.954 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | F32, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (contenedor ggml), cargable mediante NexteraBERTv2.cpp |
-
-Tamano de cada fichero:
-
-| Fichero | Tipo | Pesos | Tamano |
-|---|---|---|---:|
-| `NexteraBERTv2-tiny-F32.gguf` | F32 | sin cuantizar | 134,0 MiB |
-| `NexteraBERTv2-tiny-F16.gguf` | F16 | media precision | 69,2 MiB |
-| `NexteraBERTv2-tiny-Q8_0.gguf` | Q8_0 | 8 bits | 38,8 MiB |
-| `NexteraBERTv2-tiny-Q6_K.gguf` | Q6_K | 6 bits | 38,8 MiB |
-| `NexteraBERTv2-tiny-Q5_K_M.gguf` | Q5_K_M | 5 bits, proyecciones de salida a 6 bits | 30,7 MiB |
-| `NexteraBERTv2-tiny-Q4_K_M.gguf` | Q4_K_M | 4 bits, proyecciones de salida a 6 bits | 29,0 MiB |
+| Formato de pesos | GGUF (contenedor ggml); en el repo base, formato no disponible |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un encoder transformer con cabeza MLM, en la linea de BERT, con 34,2 millones de parametros. La model card no detalla el numero de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto, por lo que esos datos figuran como no disponibles. Tampoco se especifican el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de ajuste como RLHF o DPO.
+El modelo base es NexteraBERTv2-tiny, un encoder preentrenado con cabecera de masked language modeling. La model card de esta variante cuantizada no detalla la arquitectura interna (numero de capas, dimension oculta, cabezas de atencion ni funcion de activacion), ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se indica la longitud de contexto soportada.
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: solo se cuantizan los pesos bidimensionales de las capas lineales y la matriz de embeddings, mientras que las normas, los kernels de convolucion, los sesgos y el resto de tensores pequenos permanecen en float de 32 bits. Los tipos K requieren filas con un numero de pesos multiplo de 256; las filas que no cumplen esa condicion usan el tipo uniforme mas cercano, siguiendo la regla de llama.cpp. Los ficheros se generan con NexteraBERTv2.cpp y se cargan descomprimiendo los pesos al modelo PyTorch original.
+La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento, sino en la cuantizacion y el runtime. Solo se cuantizan las matrices bidimensionales de las capas lineales y la matriz de embeddings; las normas, convoluciones, sesgos y demas tensores pequenos permanecen en float de 32 bits. Los tipos K requieren filas de un multiplo de 256 pesos y, cuando no se cumple, se aplica el tipo uniforme mas cercano siguiendo la regla de llama.cpp. Cada fichero es autocontenido: incluye pesos, hiperparametros, tokenizador y cabecera. El runtime C++ cuantiza ademas las activaciones a 8 bits, y todos los tipos cuantizados comparten el mismo kernel int8, de modo que el tipo elegido solo afecta al tamano y a la precision, no a la velocidad.
 
 ## Capacidades
 
-- Relleno de mascaras (fill-mask / masked language modeling) en ingles: predice el token enmascarado a partir del contexto.
-- Codificacion de secuencias: al ser un encoder, produce representaciones contextuales de tokens utiles para tareas downstream.
-- Evaluacion de modelos de lenguaje enmascarado: permite comparar la fidelidad de la cuantizacion frente al modelo fp32.
-- Inferencia en CPU o GPU con requisitos de memoria muy reducidos gracias a las variantes de 4 a 8 bits.
-- No dispone de generacion autoregresiva de texto, tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
-- Soporte multilingue limitado al ingles segun los metadatos del modelo.
+- Relleno de mascaras (`fill-mask`): predice los tokens mas probables para posiciones enmascaradas, con soporte para multiples mascaras en una misma frase.
+- Generacion de embeddings: la API del runtime expone `encode`, que devuelve representaciones con mean-pooling y normalizacion L2.
+- Comprension del lenguaje en ingles: el modelo esta entrenado exclusivamente para ese idioma.
+- Inferencia en CPU sin dependencias de PyTorch, mediante el CLI `nexterabertv2-cli` o el binding de Python.
+- Carga alternativa en PyTorch: el script `python/nexterabert_v2_gguf.py` descomprime los ficheros GGUF a un modelo PyTorch (menor en disco, pero sin ganancia de velocidad).
+- No dispone de tool calling, soporte de agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Relleno de huecos en textos en ingles: el modelo predice el token enmascarado en frases como "The capital of France is [MASK]", lo que resulta util en tareas de completado asistido y correccion de texto.
-- Prototipado de pipelines NLP en entornos con poca memoria: las variantes Q4_K_M (29,0 MiB) y Q5_K_M (30,7 MiB) permiten ejecutar el encoder en equipos modestos o contenedores con limites estrictos de RAM.
-- Evaluacion de tecnicas de cuantizacion: el repositorio incluye metricas de acuerdo y coseno frente al modelo fp32, lo que lo convierte en un banco de pruebas reproducible para estudiar el impacto de Q8_0, Q6_K, Q5_K_M y Q4_K_M en un encoder pequeno.
-- Extraccion de representaciones para clasificacion de texto: las salidas del encoder pueden alimentar clasificadores de sentimiento, deteccion de spam o etiquetado de temas en ingles.
-- Educacion y experimentacion con formatos GGUF: sirve para estudiar el contenedor GGUF y los formatos de cuantizacion ggml en una arquitectura distinta de las que soporta llama.cpp.
-- Investigacion sobre encoders ligeros: con 34,2 millones de parametros, es adecuado para experimentos academicos que requieren iteraciones rapidas y bajo coste computacional.
+- Relleno de mascaras en pipelines de NLP: completar palabras omitidas en ingles con `fill_mask`, util en prototipado rapido y en tareas de clozing o correccion asistida.
+- Busqueda semantica y recuperacion de documentos: generar embeddings mean-pooled y normalizados L2 con `encode` para indexar y consultar colecciones de textos cortos en ingles.
+- Clasificacion de texto por embeddings: usar los vectores del modelo como entrada de clasificadores sencillos (regresion logistica, SVM) en entornos sin GPU.
+- Deduplicacion y agrupamiento de textos: comparar similitudes coseno entre embeddings para detectar duplicados o agrupar documentos similares en procesos por lotes.
+- Despliegue embebido o en servidores sin GPU: con 29,0 MiB en Q4_K_M y un runtime C++ sin PyTorch, encaja en dispositivos de borde, contenedores pequenos o entornos de CI donde instalar el stack de PyTorch no es viable.
+- Filtros previos en pipelines de datos: disponer de un encoder ligero en CPU permite clasificar, filtrar o marcar textos antes de pasarlos a modelos mayores, reduciendo el coste del pipeline.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de la cuantizacion frente al modelo fp32, evaluadas sobre 1370 ejemplos de validacion (posiciones enmascaradas). Las puntuaciones distintas del coseno estan multiplicadas por 100.
+La model card publica unicamente evaluaciones de fidelidad de la cuantizacion frente al modelo fp32, medidas sobre 1370 ejemplos de validacion. Las puntuaciones distintas de la coseno estan multiplicadas por 100.
 
-| Fichero | MLM top-1 | Acuerdo con fp32 | Coseno con fp32 |
+| Fichero | MLM top-1 | Concordancia con fp32 | Coseno con fp32 |
 |---|---:|---:|---:|
-| PyTorch fp32 | 39,34 | - | - |
-| F32 | 39,34 | 100,00 | 1,0000 |
-| F16 | 39,34 | 99,93 | 1,0000 |
-| Q8_0 | 39,71 | 98,03 | 0,9999 |
-| Q6_K | 39,71 | 98,03 | 0,9999 |
-| Q5_K_M | 40,29 | 92,85 | 0,9992 |
-| Q4_K_M | 39,85 | 92,41 | 0,9988 |
+| PyTorch fp32 | 39.34 | - | - |
+| F32 | 39.34 | 100.00 | 1.0000 |
+| F16 | 39.34 | 99.93 | 1.0000 |
+| Q8_0 | 39.71 | 98.03 | 0.9999 |
+| Q6_K | 39.71 | 98.03 | 0.9999 |
+| Q5_K_M | 40.29 | 92.85 | 0.9992 |
+| Q4_K_M | 39.85 | 92.41 | 0.9988 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, GLUE, SQuAD u otros) en la informacion disponible.
+En rendimiento, el autor indica que Q4_K_M en el runtime C++ es entre 2,3 y 5,0 veces mas rapido que el modelo fp32 en PyTorch para una secuencia, y entre 2,0 y 3,5 veces para un lote de 8, medido en un Core Ultra 7 265K con 18 hilos. Esos datos corresponden a los encoder extratiny, small y base, no especificamente al tiny. No se publican resultados de benchmarks estandar como MMLU, GLUE o SQuAD en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 29,0 MiB (Q4_K_M) y 134,0 MiB (F32) solo para los pesos; el overhead de PyTorch y del tokenizer es adicional pero reducido.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas con 2 GB o menos de VRAM, e incluso en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (GTX 1060, RTX 2060, RTX 3060, RTX 4090, etc.), asi como en Apple Silicon.
-- Opciones de despliegue: no es compatible con llama.cpp (`llama-server`, `llama-embedding`) ni, por extension, con Ollama o TGI, porque llama.cpp no reconoce la arquitectura. La carga se realiza con `python/nexterabert_v2_gguf.py` del proyecto NexteraBERTv2.cpp, que descomprime los pesos a PyTorch.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Inferencia exclusivamente en CPU: el runtime C++ no requiere GPU ni PyTorch.
+- Memoria: el fichero mas pequeno (Q4_K_M) ocupa 29,0 MiB en disco y Q8_0/Q6_K 38,8 MiB; el F32 completo suma 134,0 MiB, por lo que cabe en cualquier equipo, incluida una Raspberry Pi o un contenedor pequeno.
+- GPU: no aplicable con el runtime C++. La carga en PyTorch mediante descompresion puede ejecutarse en GPU, pero el autor no recomienda esa ruta por velocidad.
+- Despliegue: `nexterabertv2-cli` o el binding Python `nexterabertv2_cpp` del repositorio NexteraBERTv2.cpp. No es compatible con llama.cpp (`llama-server`, `llama-embedding`), vLLM, Ollama ni TGI.
+- Latencia y throughput: la model card muestra una grafica de latencia en el repositorio de GitHub (Core Ultra 7 265K, 18 hilos) con una mejora de 2,3x a 5,0x frente a PyTorch fp32, pero no se detallan valores absolutos en milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| NexteraBERTv2-tiny-gguf | 34,2 M | No disponible | GGUF (carga via NexteraBERTv2.cpp) | MIT | Encoder MLM en ingles, 6 cuantizaciones |
-| NexteraBERTv2-tiny (base) | 34,2 M | No disponible | PyTorch | MIT | Version original sin cuantizar |
-| BERT-tiny (Google) | ~4,4 M | 512 tokens | PyTorch, TF | Apache 2.0 | Encoder MLM en ingles, referencia clasica |
-| DistilBERT-base | ~66 M | 512 tokens | PyTorch, ONNX | Apache 2.0 | Encoder MLM en ingles, mas grande |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Runtime |
+|---|---|---|---|---|---|---|
+| NexteraBERTv2-tiny-gguf | 34,2 M | No disponible | Ingles | MIT | GGUF | NexteraBERTv2.cpp (CPU) |
+| NexteraBERTv2-tiny (base) | 34,2 M | No disponible | Ingles | MIT | No disponible | PyTorch |
+| Otros encoders tiny (p. ej. BERT-tiny, DistilBERT) | ~4 M-66 M | 512 tokens en la familia BERT | Ingles o multilingue | Apache-2.0 / MIT segun variante | safetensors, GGUF via llama.cpp en algunos casos | PyTorch, ONNX, llama.cpp |
 
-La comparativa con BERT-tiny y DistilBERT-base se ofrece como referencia de categoria (encoders MLM en ingles); no se dispone de datos de rendimiento de NexteraBERTv2-tiny frente a ellos en la informacion proporcionada.
+La comparativa detallada con resultados de rendimiento frente a alternativas no esta disponible en la informacion proporcionada: no se han publicado benchmark estandar del modelo. La ventaja diferencial de esta publicacion es el runtime C++ sin dependencias frente a la ruta PyTorch convencional de los encoders BERT, a cambio de no ser compatible con el ecosistema llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Los ficheros GGUF no cargan en llama.cpp, Ollama ni TGI: requieren el script de carga de NexteraBERTv2.cpp, lo que limita su integracion en stacks de despliegue estandar.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Al ser un modelo de 34,2 millones de parametros, su calidad en tareas complejas de comprension del lenguaje es limitada en comparacion con encoders de mayor tamano.
-- La metrica MLM top-1 ronda el 39-40 sobre los ejemplos de validacion, lo que indica un rendimiento modesto en la tarea de prediccion de tokens enmascarados.
-- Riesgo de alucinacion en el sentido de predicciones plausibles pero incorrectas en posiciones enmascaradas; no es un modelo generativo, por lo que el riesgo se limita a tareas de fill-mask.
-- La licencia MIT permite uso comercial sin restricciones adicionales, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026, por lo que no hay evidencia de uso en produccion ni validacion externa.
-- No se dispone de informacion sobre sesgos del modelo ni sobre la composicion de los datos de entrenamiento.
+- Solo ingles: el modelo no soporta otros idiomas, ni siquiera el castellano.
+- Riesgo de alucinacion y sesgos: al ser un encoder de 34,2 M de parametros entrenado sobre datos no documentados en la ficha, sus predicciones pueden reflejar sesgos del corpus de entrenamiento y no hay informacion sobre mitigaciones.
+- Incompatibilidad con llama.cpp: aunque los ficheros son GGUF, no cargan en `llama-server`, `llama-embedding`, Ollama ni otras herramientas basadas en llama.cpp; requieren el runtime NexteraBERTv2.cpp compilado.
+- No es un modelo generativo de texto libre: la tarea es `fill-mask` y generacion de embeddings, no chat ni razonamiento de multiples pasos.
+- Precisión limitada: Q4_K_M y Q5_K_M reducen la concordancia con fp32 por debajo del 93 % en la metrica de concordancia, aunque la similitud coseno se mantiene por encima de 0,998; para maximizar fidelidad conviene Q8_0 o F16.
+- Longitud de contexto no documentada: no hay datos oficiales sobre la ventana maxima, por lo que en produccion conviene validar el comportamiento con textos largos.
+- Proyecto de autor individual: el mantenimiento depende de un unico investigador, con implicaciones para soporte y garantias a largo plazo.
+- Licencia MIT: permite uso comercial sin restricciones relevantes, siempre que se conserve el aviso de copyright.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-tiny-gguf
 - Modelo base: https://huggingface.co/RikkaBotan/NexteraBERTv2-tiny
-- Proyecto NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
-- Perfil X (Twitter) del autor: https://twitter.com/peony__snow
+- Runtime NexteraBERTv2.cpp: https://github.com/Rikka-Botan/NexteraBERTv2.cpp
+- Grafica de velocidad: https://github.com/Rikka-Botan/NexteraBERTv2.cpp/raw/main/assets/speed.png
+- Perfil del autor en X: https://twitter.com/peony__snow

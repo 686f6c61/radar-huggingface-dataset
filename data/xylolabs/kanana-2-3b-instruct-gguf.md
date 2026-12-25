@@ -2,100 +2,90 @@
 
 ## Resumen
 
-kanana-2-3b-instruct-GGUF es una cuantización en formato GGUF del modelo kakaocorp/kanana-2-3b-instruct, publicada por Xylolabs. El modelo base es Kanana-2-3B-Instruct, el modelo instruido de 3B parámetros de la segunda serie de Small Language Models (SLM) de Kakao, preentrenado desde cero en clústeres de TPU y mejorado posteriormente con fine-tuning supervisado y aprendizaje por refuerzo. Esta versión cuantizada permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
+Kanana-2-3B-Instruct-GGUF es la version cuantizada en formato GGUF del modelo kakaocorp/kanana-2-3b-instruct, un pequeno modelo de lenguaje (SLM) de 3.509 millones de parametros desarrollado por Kakao y convertido por Xylolabs. Su proposito es ofrecer capacidades de generacion de texto e instrucciones con un modelo compacto, apto para despliegue en hardware modesto mediante llama.cpp.
 
-La relevancia de esta ficha de cuantización radica en la documentación detallada de degradación de precisión: Xylolabs publica medidas de divergencia KL (WikiText-2, chat y texto retenido) y de concordancia top-1 frente al modelo BF16 para cada nivel de cuantización, lo que permite elegir el punto de equilibrio entre tamaño y fidelidad con datos medidos en NVIDIA DGX Spark. El modelo base destaca por su soporte nativo de contexto de 32.768 tokens, un tokenizador optimizado para coreano (más del 30 % de mejora en eficiencia respecto a la generación anterior) y, en los derivados 1.3B, Sliding Window Attention con reducción de KV-cache de hasta el 72,7 %.
+Esta cuantizacion emplea imatrix y cubre un rango de precisiones que va desde Q8_0 (3,73 GB) hasta Q3_K_M (1,79 GB), con mediciones de degradacion frente al modelo original en BF16. Es relevante ahora porque permite ejecutar localmente un modelo de 3B con contexto de hasta 32.768 tokens en GPUs de consumo o incluso CPU.
+
+El modelo base fue preentrenado desde cero en clusters de TPU y posteriormente ajustado con supervised fine-tuning y aprendizaje por refuerzo para mejorar el seguimiento de instrucciones y el razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador (no disponible detalle exacto en la ficha; la serie 1.3B usa SWA en layout 3:1) |
-| Parametros totales | 3.508.972.032 (~3,5B) |
-| Parametros activos | no disponible (no consta si es MoE; todo indica modelo denso) |
-| Longitud de contexto | 32.768 tokens (serie Kanana-2) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, IQ4_NL, IQ4_XS, Q3_K_M (imatrix) |
-| Idiomas soportados | no disponible (optimizado para coreano según el tokenizador de la serie) |
-| Licencia | kanana-open-license (other) |
-| Formato de pesos | GGUF (cuantizado con imatrix) |
+| Arquitectura | Transformer (detalles completos no disponibles en la informacion proporcionada) |
+| Parametros totales | 3.508.972.032 (~3,51 mil millones) |
+| Parametros activos | No disponible (no es MoE segun la informacion) |
+| Longitud de contexto | Hasta 32.768 tokens de forma nativa en la serie Kanana-2 |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, IQ4_NL, IQ4_XS, Q3_K_M |
+| Idiomas soportados | No disponible (la serie Kanana destaca el coreano; no se detallan idiomas) |
+| Licencia | Kanana Open License Agreement (license: other) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Kanana-2-3B-Instruct, es un transformer de 3B parámetros preentrenado desde cero por Kakao en clústeres de TPU. Tras el preentrenamiento, el modelo pasó por un postentrenamiento con fine-tuning supervisado (SFT) y aprendizaje por refuerzo para mejorar el seguimiento de instrucciones y el razonamiento. Kakao declara que no se usaron datos de usuarios de Kakao ni en el preentrenamiento ni en el postentrenamiento.
+La informacion disponible sobre la serie Kanana-2 indica que el modelo de 3B fue preentrenado desde cero en clusters de TPU y mejorado mediante post-entrenamiento con supervised fine-tuning y reinforcement learning. La serie incluye variantes de 3B, 1,3B y 0,9B, y la version de 1,3B se deriva del 3B mediante un pipeline de cascade pruning y distillation. La informacion no detalla la arquitectura completa del modelo 3B ni datos concretos del volumen de entrenamiento.
 
-La serie Kanana-2 incorpora un tokenizador propio que mejora la eficiencia de tokenización del coreano en más de un 30 % respecto a la generación anterior, y soporte nativo de contexto de 32.768 tokens. En los modelos comprimidos de la serie (1.3B) se emplea un pipeline de pruning y destilación en cascada (3B → 2B → 1.3B → 0.9B) y Sliding Window Attention con tamaño de ventana de 1024 en un layout híbrido 3:1 (ventana deslizante / atención completa), con YaRN aplicado a las capas de atención completa; no consta en la ficha si el modelo de 3B cuantizado aquí adopta SWA. Esta versión de Xylolabs añade cuantización GGUF con matrices de importancia (imatrix), midiendo la divergencia KL de cada cuant contra BF16.
+Como innovacion destacable de la serie se menciona Sliding Window Attention (SWA) con un esquema hibrido 3:1 de capas de ventana deslizante y atencion completa, con un tamano de ventana de 1024 que reduce el uso de KV-cache hasta aproximadamente un 72,7% a 32K de contexto. Se aplica YaRN a las capas de atencion completa y se mantiene RoPE en las capas SWA. Tambien se incorpora el tokenizer Kanana-2, que mejora la eficiencia de tokenizacion del coreano en mas de un 30% respecto a la generacion anterior. No se indica si estas innovaciones aplican integramente al modelo 3B o tambien a las variantes pruned.
 
 ## Capacidades
 
-- Generacion de texto conversacional: modelo instruido con pipeline text-generation y tag conversational.
-- Seguimiento de instrucciones y razonamiento: mejorado mediante SFT y aprendizaje por refuerzo en el postentrenamiento.
-- Procesamiento eficiente del coreano: tokenizador de la serie con más del 30 % de mejora en eficiencia de tokenización coreana.
-- Contexto largo: soporte nativo de hasta 32.768 tokens de ventana de contexto.
-- Ejecucion local: formato GGUF compatible con llama.cpp, Ollama y otras herramientas de inferencia local.
-- Tool calling y capacidades de agentes: no disponible (no se documenta en la model card).
-- Vision, audio o modalidades adicionales: no disponible (modelo de solo texto según la información publicada).
+- Generacion de texto conversacional y seguimiento de instrucciones (pipeline text-generation).
+- Razonamiento y ajuste por reinforcement learning para mejorar el comportamiento de instrucciones.
+- Soporte nativo de contextos largos de hasta 32.768 tokens en la serie Kanana-2.
+- Capacidades multilingues con mejoras especificas en tokenizacion del coreano (otros idiomas no detallados).
+- Compatible con endpoints y despliegue en llama.cpp mediante el formato GGUF.
+- No se reportan capacidades de vision, audio, tool calling ni modo think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en coreano: el modelo instruido, con tokenizador optimizado para coreano y contexto de 32K, es adecuado para chatbots multirturno con conversaciones largas en dispositivos locales.
-- Despliegue en hardware de consumo: con cuants de 1,98 GB (IQ4_XS) a 3,73 GB (Q8_0), cabe en GPUs de consumo e incluso en equipos sin GPU dedicada, ideal para prototipado local sin coste de API.
-- Aplicaciones on-device y edge: la filosofía SLM de la serie Kanana-2 y los cuants Q3/Q4 permiten integrar el modelo en aplicaciones de escritorio o móviles con memoria limitada.
-- Selección de cuant basada en datos: equipos que necesiten equilibrar calidad y memoria pueden usar las tablas KL publicadas para elegir, por ejemplo, Q6_K (2,88 GB, KL medio 0,01430) en lugar de Q8_0 con degradación mínima.
-- Procesamiento de documentos largos: la ventana de 32.768 tokens permite resumir o analizar documentos de longitud considerable en inferencia local.
-- RAG local: combinado con un recuperador, el modelo puede servir como generador en pipelines de generación aumentada por recuperación ejecutados íntegramente en local, preservando la privacidad de los datos.
-- Investigacion sobre cuantizacion: las métricas de divergencia KL por nivel de bits son útiles como referencia para estudios de degradación por cuantización en modelos de 3B.
+- Asistente conversacional local: desplegado via llama.cpp o Ollama, el modelo gestiona conversaciones de varios turnos con una ventana de hasta 32K tokens, adecuado para entornos sin conexion.
+- Generacion de texto en aplicaciones embebidas: con cuantizaciones IQ4_XS o Q3_K_M de menos de 2 GB, puede ejecutarse en portatiles, mini-PCs o dispositivos de memoria limitada.
+- Procesamiento de documentos largos: los 32K tokens de contexto permiten resumir o responder preguntas sobre articulos, contratos o manuales extensos.
+- Aplicaciones centradas en coreano: el tokenizer mejorado reduce el coste de tokenizacion y el numero de tokens necesarios para texto coreano.
+- Pruebas y prototipado en CI/CD: la ligereza del modelo permite ejecutar validaciones automaticas de generacion de texto en pipelines sin GPUs de datacenter.
+- Educacion e investigacion: util como modelo de referencia compacto para estudiar cuantizacion, calidad frente a BPW y despliegue local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) ni del modelo base ni de la cuantización en la información disponible. Xylolabs sí publica métricas de fidelidad de cuantización frente a BF16, medidas en NVIDIA DGX Spark con llama.cpp (b13270, -ngl 99):
+La informacion proporcionada incluye comparativas de precision de las cuantizaciones frente a BF16, medidas con llama.cpp (b13270, -ngl 99) en NVIDIA DGX Spark sobre WikiText-2, chat y texto reservado. No se incluyen resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| Quant | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Concordancia top-1 | Answers |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 3,73 GB | 0,00271 | 0,00249 | 0,00301 | 0,00274 | 97,53 % | 6/7 |
-| Q6_K | 2,88 GB | 0,01318 | 0,01321 | 0,01651 | 0,01430 | 94,25 % | 7/7 |
-| Q5_K_M | 2,51 GB | 0,04539 | 0,04533 | 0,04990 | 0,04687 | 89,91 % | 6/7 |
-| Q5_K_S | 2,46 GB | 0,05068 | 0,04884 | 0,05696 | 0,05216 | 89,31 % | 6/7 |
-| IQ4_NL | 2,07 GB | 0,19011 | 0,21111 | 0,20262 | 0,20128 | 79,78 % | 6/7 |
-| IQ4_XS | 1,98 GB | 0,19931 | 0,22224 | 0,20850 | 0,21001 | 79,45 % | 6/7 |
-| Q3_K_M | 1,79 GB | 1,06837 | 1,00117 | 0,98519 | 1,01824 | 57,83 % | 5/7 |
-
-Los cuants IQ4_XS y Q3_K_M se sitúan por debajo de 4,5 bpw y se recomiendan solo para entornos con memoria limitada; Q3_K_M muestra una degradación muy notable (KL medio 1,01824).
+| Cuantizacion | Tamano | KL medio | Top-1 | Respuestas |
+|---|---:|---:|---:|---:|
+| Xylolabs Q8_0 | 3,73 GB | 0,00274 | 97,53% | 6/7 |
+| Xylolabs Q6_K | 2,88 GB | 0,01430 | 94,25% | 7/7 |
+| Xylolabs Q5_K_M | 2,51 GB | 0,04687 | 89,91% | 6/7 |
+| Xylolabs Q5_K_S | 2,46 GB | 0,05216 | 89,31% | 6/7 |
+| Xylolabs IQ4_NL | 2,07 GB | 0,20128 | 79,78% | 6/7 |
+| Xylolabs IQ4_XS | 1,98 GB | 0,21001 | 79,45% | 6/7 |
+| Xylolabs Q3_K_M | 1,79 GB | 1,01824 | 57,83% | 5/7 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: desde ~2 GB (IQ4_XS, 1,98 GB) hasta ~4 GB (Q8_0, 3,73 GB) solo de pesos, más overhead de contexto y KV-cache; con contexto de 32K la memoria total será mayor.
-- GPUs recomendadas: no disponible una recomendación oficial; por tamaño, cualquier GPU de consumo con 4-6 GB de VRAM (por ejemplo RTX 3060 de 6 GB o superior) ejecuta cómodamente los cuants Q5/Q6/Q8. Las mediciones de Xylolabs se realizaron en NVIDIA DGX Spark.
-- Consumer GPUs: sí; todos los cuants caben en GPUs de consumo de 4 GB en adelante (Q3_K_M e IQ4_XS incluso en equipos con solo 2-3 GB de VRAM o en CPU).
-- Opciones de despliegue: llama.cpp (comando de ejemplo: llama-cli -hf Xylolabs/kanana-2-3b-instruct-GGUF:Q5_K_S), y por extensión Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no aplican directamente a GGUF (requerirían los pesos originales safetensors del modelo base).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,0 GB con IQ4_XS, 2,5 GB con Q5_K_M, 2,9 GB con Q6_K y 3,7 GB con Q8_0, mas overhead de KV-cache.
+- GPU recomendadas: no se especifican GPU concretas; las mediciones se hicieron en NVIDIA DGX Spark con llama.cpp y -ngl 99.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 4 GB de VRAM para las cuantizaciones Q5 y superiores, o alrededor de 2-3 GB para IQ4_XS/Q3_K_M.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server) y formatos compatibles con endpoints GGUF; no se listan vLLM, TGI ni Ollama explicitamente en la informacion proporcionada.
+- Latencia y throughput: no disponibles; el model card solo indica que las mediciones de calidad se hicieron con llama.cpp b13270 en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| kanana-2-3b-instruct-GGUF (este) | ~3,5B | 32.768 | GGUF (Q3-Q8) | kanana-open-license | Cuantización con métricas KL publicadas |
-| kanana-2-1.3b-instruct (Kakao) | 1,3B | 32.768 | safetensors | kanana-open-license | Derivado por pruning/destilación; SWA 3:1, KV-cache reducida ~72,7 % a 32K |
-| Qwen2.5-3B-Instruct (Alibaba) | 3B | 32.768 (hasta 128K con YaRN) | safetensors/GGUF comunitarios | Apache 2.0 (Qwen license) | Multilingüe amplio, ecosistema GGUF muy amplio |
-| Llama-3.2-3B-Instruct (Meta) | 3B | 128K | safetensors/GGUF comunitarios | Llama 3.2 Community License | Fuerte ecosistema, multilingüe oficial en varios idiomas |
-
-Kanana-2-3B se diferencia por su optimización específica para coreano; Qwen2.5 y Llama 3.2 ofrecen mayor cobertura multilingüe y licencias más permisivas o más probadas comercialmente, pero sin la eficiencia de tokenización coreana de Kanana-2.
+No se dispone de una tabla comparativa con modelos competidores en la informacion proporcionada; el model card menciona un BENCHMARKS.md con una tabla rival y numeros en bruto, pero no se incluyen esos datos. Los unicos modelos comparables mencionados son las otras variantes de la serie Kanana-2 (1,3B y 0,9B), que no coinciden en tamano ni en arquitectura de cuantizacion presentada. Datos de rendimiento frente a modelos de 3B de otros fabricantes: no disponibles.
 
 ## Limitaciones y advertencias
 
-- Licencia kanana-open-license (tipo "other"): conviene revisar el texto completo en LICENSE antes de cualquier uso comercial, ya que no es una licencia estándar permisiva como Apache 2.0 o MIT.
-- Riesgo de alucinacion: no evaluado públicamente en la información disponible; al ser un SLM de 3B, la fiabilidad factual será inferior a la de modelos de mayor tamaño.
-- Idiomas: la serie está optimizada para coreano; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea limitado.
-- Degradacion por cuantizacion: Q3_K_M sufre una degradación severa (KL medio ~1,02, concordancia top-1 del 57,83 %); IQ4_XS e IQ4_NL también muestran KL notable (~0,20). Para calidad cercana al original se recomienda Q6_K o superior.
-- Datos de evaluacion limitados: las métricas de Xylolabs miden fidelidad frente a BF16 (KL y concordancia), no capacidad absoluta del modelo.
-- Sin documentacion de tool calling, agentes ni modalidades: no usar en escenarios que dependan de estas capacidades sin validación previa.
-- Contexto: 32.768 tokens es inferior al de alternativas como Llama-3.2-3B (128K), lo que puede limitar casos de uso con documentos muy extensos.
+- Los datos de calidad de las cuantizaciones muestran una degradacion notable por debajo de 4,5 bpw: Q3_K_M baja al 57,83% de Top-1 y el KL medio supera 1,0, por lo que no es recomendable para produccion.
+- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo que limita la evaluacion comparativa.
+- La licencia es Kanana Open License Agreement, no estandar; hay que revisar el archivo LICENSE antes de uso comercial o redistribucion.
+- Riesgo de alucinacion y sesgos: inherentes a un modelo de 3B; no se detallan evaluaciones de seguridad ni sesgos en la informacion.
+- Idiomas soportados no detallados; el enfoque de la serie es el coreano, con posible rendimiento inferior en otros idiomas.
+- El uso de KV-cache reducido via SWA se describe para la serie Kanana-2, pero no se confirma explicitamente su aplicacion al modelo 3B cuantizado.
+- La licencia indica que no se usaron datos de usuarios de Kakao en entrenamiento ni post-entrenamiento, dato relevante para auditoria.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-GGUF
+- Hugging Face (modelo cuantizado): https://huggingface.co/Xylolabs/kanana-2-3b-instruct-GGUF
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- Coleccion Kanana-2 SLM en Hugging Face: https://huggingface.co/collections/kakaocorp/kanana-2-slm
-- Blog de Kakao sobre el desarrollo de Kanana-2 SLM: https://tech.kakao.com/posts/826
-- Tabla completa de benchmarks de cuantizacion: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-GGUF/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-GGUF/blob/main/accuracy-by-size.csv
-- Kanana-2-3B-Base: https://huggingface.co/kakaocorp/kanana-2-3b-base
+- Coleccion Kanana-2 SLM: https://huggingface.co/collections/kakaocorp/kanana-2-slm
+- Blog de Kakao sobre Kanana-2 SLM: https://tech.kakao.com/posts/826
+- Repositorio Xylolabs (referenciado en assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tabla de benchmarks y numeros en bruto (referenciados en el model card): BENCHMARKS.md y accuracy-by-size.csv dentro del repositorio del modelo.

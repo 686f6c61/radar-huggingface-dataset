@@ -2,121 +2,127 @@
 
 ## Resumen
 
-LFM3-Audio-2B-DSpark-Paretrix-GGUF es una distribución de cuantizaciones GGUF del modelo multimodal LiquidAI/LFM3-Audio-2B, publicada por el usuario Soulfate24 bajo el paraguas de su suite Paretrix. No se trata de un modelo nuevo, sino de una reempaquetadura optimizada del modelo base de Liquid AI, orientada a inferencia en hardware de gama media y a despliegue con llama.cpp. El modelo base es un any-to-any (texto y audio) de aproximadamente 1.730 millones de parámetros, perteneciente a la familia LFM3 de Liquid AI, diseñada para entornos edge y conversacionales multilingües.
+LFM3-Audio-2B-DSpark-Paretrix-GGUF es una coleccion de cuantizaciones GGUF del modelo LiquidAI/LFM3-Audio-2B, publicada por el usuario Soulfate24 bajo el marco Paretrix Quantization Suite. El modelo base es un modelo multimodal any-to-any (texto y audio) de LiquidAI con 1.728.801.600 parametros, disenado para despliegue en el borde (edge) y conversacion multilingue. Esta publicacion no crea un modelo nuevo, sino que reempaqueta los pesos en cuantizaciones optimizadas para llama.cpp con el objetivo de reducir el uso de memoria y acelerar la inferencia.
 
-La aportación principal de esta ficha es la metodología de cuantización Paretrix: en lugar de aplicar un único ancho de bits a toda la red, mide la respuesta de cada clase de tensor a cada tipo de cuantización y planifica cada nivel mediante un problema de mochila exacto, seleccionando solo los planes que dominan estrictamente a los campeones previos. El repositorio incluye además un draft de decodificación especulativa DSpark (Lite, 32K) entrenado a partir del draft de LFM3-1.7B, lo que permite acelerar la generación en llama.cpp.
+La aportacion tecnica clave es la planificacion de cuantizacion activacion-consciente por clase de tensor (knapsack exacto a partir de mediciones de perplejidad, KLD y divergencia top-p frente a los logits BF16), lo que produce una escalera de 13 niveles de calidad que va de 1761 MiB a 738 MiB. Ademas, el repositorio incluye un draft de decodificacion especulativa DSpark (`dspark-lite32K`), de 142 MiB, entrenado sobre el propio modelo, con ganancias medidas de entre 1,78x y 1,95x.
 
-El resultado es un conjunto de niveles de cuantización que van desde 1.594 MiB (Fidelity-48pc) hasta 738 MiB (Femto-21pc), con métricas de perplejidad, divergencia KL y RMS Δp publicadas para cada uno. Es relevante ahora porque demuestra que es posible reducir el peso de un modelo de audio de 2B hasta un 58% del tamaño original manteniendo una divergencia KL de 0,0014, lo que facilita su despliegue en GPUs de consumo y dispositivos con memoria limitada.
+Es relevante ahora porque permite ejecutar un modelo de audio conversacional de ~1,7B en GPUs de consumo (por ejemplo, una RTX 4060 de 8 GB) manteniendo un control cuantitativo del degradado de calidad, algo necesario para prototipado e investigacion sobre modelos speech-to-speech en hardware limitado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM3-Audio-2B; familia LFM3 de Liquid AI) |
-| Parámetros totales | 1.728.801.600 (dato real de safetensors) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el draft DSpark opera sobre 32.768 tokens) |
-| Tipos de cuantización | GGUF: Q8_0, Fidelity-48pc, Precision-42pc, Q6_K-imx, Quality-36pc, Q5_K_M-imx, Compact-33pc, Mini-30pc, IQ4_XS-imx, Nano-27pc, Pico-24pc, IQ3_M-imx, Femto-21pc |
-| Idiomas soportados | en, ar, da, de, el, fi, fr, he, it, ja, ko, nl, pl, pt, es, sv, tr, zh (18 idiomas) |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | GGUF (con soporte de llama.cpp); el modelo base en safetensors |
-| Pipeline | any-to-any (texto y audio) |
-| Tamaño del repositorio | 10,2 GB |
-| Draft especulativo | DSpark Lite 32K, 142 MiB |
+| Arquitectura | No disponible (el modelo base se etiqueta como `liquid`, `lfm3`, `custom_code`; no se especifica la arquitectura interna) |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el draft DSpark usa una ventana de 32.768 tokens segun el autor) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx y niveles Paretrix Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc y Femto-21pc |
+| Idiomas soportados | en, ar, da, de, el, fi, fr, he, it, ja, ko, nl, pl, pt, es, sv, tr, zh |
+| Licencia | lfm1.0 (etiquetada como `other`) |
+| Formato de pesos | GGUF (libreria declarada: transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base no se detalla en la información disponible; se sabe que pertenece a la familia LFM3 de Liquid AI, orientada a modelos conversacionales y edge, y que el pipeline es any-to-any, lo que implica entrada y salida tanto de texto como de audio. El dato de parámetros totales (1.728.801.600) procede de los safetensors del modelo base, no de la model card de esta distribución.
+El modelo base, LiquidAI/LFM3-Audio-2B, pertenece a la familia LFM3 de LiquidAI y se presenta con etiquetas `liquid`, `lfm3`, `audio`, `speech`, `edge` y `conversational`. No se proporcionan detalles en la informacion disponible sobre la arquitectura interna (transformer, hibrida o MoE), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO. El repositorio se marca con `custom_code`, lo que indica que requiere codigo personalizado del modelo base para su carga en transformers.
 
-El trabajo de esta ficha se centra en la cuantización. La suite Paretrix parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure) y, para cada clase de tensor, la mueve de forma aislada a cada tipo de cuantización, midiendo el efecto contra los logits en BF16. Con esas celdas, un algoritmo de mochila exacto planifica cada nivel, y un duelo en el régimen de veredicto (contexto 4096×8) decide si el plan sustituye al campeón. Además, el repositorio incluye un draft DSpark Lite de 32K entrenado por el script `16_dspark-generator.py` a partir del draft Lite de LFM3-1.7B, sobre las propias respuestas del modelo a prompts de texto, con una lectura sobre los 32.768 tokens que más escribe (`d2t`). El draft se midió en prompts de texto.
+Lo que si esta documentado es el proceso de cuantizacion y el modulo especulativo. Paretrix parte de cuatro configuraciones base (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure) y, para cada clase de tensor, mide el impacto de moverla a cada tipo frente a los logits BF16; despues planifica cada nivel mediante un knapsack exacto y decide si el plan sustituye al nivel vigente segun un duelo en el regimen de veredicto (contexto 4096 x 8). La medicion de los niveles se resume en la siguiente tabla, reproducida de la model card:
+
+| Modelo | MiB | PPL | Delta PPL | KLD | RMS delta p | top-p |
+|---|---:|---:|---:|---:|---:|---:|
+| Q8_0 (stock) | 1761 | 11.1795 | +0.0080 | 0.0009 | 0.77% | 98.1% |
+| Fidelity-48pc | 1594 | 11.2026 | +0.0310 | 0.0014 | 0.94% | 97.7% |
+| Precision-42pc | 1397 | 11.2078 | +0.0362 | 0.0027 | 1.30% | 96.9% |
+| Q6_K-imx (stock) | 1362 | 11.2022 | +0.0306 | 0.0031 | 1.39% | 96.7% |
+| Quality-36pc | 1210 | 11.2291 | +0.0576 | 0.0061 | 1.98% | 95.9% |
+| Q5_K_M-imx (stock) | 1200 | 11.2530 | +0.0815 | 0.0072 | 2.14% | 95.3% |
+| Compact-33pc | 1115 | 11.2956 | +0.1240 | 0.0114 | 2.70% | 93.9% |
+| Mini-30pc (recomendado) | 1021 | 11.3771 | +0.2055 | 0.0187 | 3.52% | 92.5% |
+| IQ4_XS-imx (stock) | 957 | 11.6529 | +0.4813 | 0.0361 | 4.85% | 90.0% |
+| Nano-27pc | 927 | 11.5574 | +0.3858 | 0.0324 | 4.73% | 90.1% |
+| Pico-24pc | 833 | 11.6893 | +0.5177 | 0.0584 | 6.18% | 86.9% |
+| IQ3_M-imx (stock) | 829 | 11.7742 | +0.6026 | 0.0832 | 7.40% | 85.1% |
+| Femto-21pc | 738 | 12.2673 | +1.0958 | 0.1082 | 8.66% | 83.4% |
+
+El draft DSpark (`dspark-lite32K-Paretrix-Balanced.gguf`, 142 MiB) se genero con `16_dspark-generator.py` a traves del modulo de lenguaje del modelo, partiendo del draft Lite de LFM3-1.7B y entrenando sobre las propias respuestas del modelo a prompts de texto, con un readout sobre los 32.768 tokens mas escritos (`d2t`). Su fuente es `dspark-lite32K-BF16.gguf`. El autor indica que LiquidAI no publica un draft DSpark para este modelo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, heredadas del modelo base LFM3-Audio-2B.
-- Procesamiento de audio (entrada y salida) al ser un modelo any-to-any, según el pipeline declarado.
-- Capacidades multilingües en 18 idiomas: inglés, árabe, danés, alemán, griego, finés, francés, hebreo, italiano, japonés, coreano, neerlandés, polaco, portugués, español, sueco, turco y chino.
-- Decodificación especulativa mediante el draft DSpark Lite, que acelera la generación en llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio adicional: no disponible en la información proporcionada (solo se confirma audio por el pipeline any-to-any).
+- Generacion de texto y conversacion de extremo a extremo (pipeline `any-to-any`, con audio y texto).
+- Procesamiento de habla: el modelo esta etiquetado como `audio`, `speech` y `conversational`, orientado a interaccion conversacional.
+- Capacidades multilingues: 18 idiomas (en, ar, da, de, el, fi, fr, he, it, ja, ko, nl, pl, pt, es, sv, tr, zh).
+- Decodificacion especulativa: el repositorio incluye un draft entrenado por el propio autor, que funciona con llama.cpp mediante `--spec-type draft-dspark`.
+- Compatibilidad con llama.cpp y cuantizacion GGUF (etiqueta `endpoints_compatible`).
+- No disponible: soporte de tool calling, function calling, agentes o modo thinking no se documenta en la informacion proporcionada.
+- No disponible: capacidades de vision, codigo o matematicas no se documentan.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos edge: el nivel Mini-30pc (1.021 MiB) permite ejecutar un modelo de audio conversacional en GPUs de consumo de 8 GB, como la RTX 4060 empleada en las mediciones, manteniendo una divergencia KL de 0,0187.
-- Transcripción y respuesta hablada en atención al cliente: al ser any-to-any, puede recibir audio y devolver texto o audio, integrándose en flujos de soporte multilingüe en los 18 idiomas declarados.
-- Despliegue en servidores con llama.cpp: el formato GGUF y la compatibilidad con llama-server permiten servir el modelo sin necesidad de infraestructura de transformers, reduciendo la huella de memoria.
-- Aceleración de inferencia en producción: el draft DSpark Lite alcanza 246,1 t/s con KV q8_0 (×1,69) y 239,9 t/s con KV q5_1 (×1,98) frente al modelo solo, medido en una RTX 4060 de 8 GB con `--spec-draft-n-max 5`.
-- Investigación en cuantización: los niveles publicados con PPL, KLD y RMS Δp permiten comparar metodologías de cuantización sobre un mismo modelo de audio y reproducir los experimentos con la suite Paretrix.
-- Prototipado en entornos con memoria muy limitada: el nivel Femto-21pc (738 MiB) permite cargar el modelo en dispositivos con menos de 1 GB de VRAM, a costa de una divergencia KL de 0,1082.
-- Aplicaciones de accesibilidad: conversión de voz a texto y de texto a voz en tiempo real en hardware modesto, aprovechando el pipeline any-to-any y el bajo peso de los niveles compactos.
+- Atencion al cliente conversacional en el borde: el modelo Cabe en GPUs de consumo en niveles como Mini-30pc (1021 MiB) o Nano-27pc (927 MiB), lo que permite desplegar asistencia de voz en una estacion local o en un portatil con GPU.
+- Prototipado de asistentes de voz multilingues: con 18 idiomas soportados, sirve para validar conversaciones habladas en estudios de investigacion sin depender de APIs en la nube.
+- Servicios de reconocimiento y respuesta de audio (speech-to-speech) en entornos con elixir de baja latencia: la decodificacion especulativa con el draft DSpark reduce el tiempo por token, relevante para conversacion interactiva.
+- Generacion de texto en ingles y otros idiomas en aplicaciones de borde: el modelo puede usarse como base para tareas de texto cuando el audio no es el foco, eligiendo un nivel de cuantizacion segun la memoria disponible.
+- Evaluacion comparativa de cuantizaciones: la escalera Paretrix permite a investigadores medir el degradado real de perplejidad, KLD y divergencia top-p entre niveles, util para estudiar cuantizacion activacion-consciente.
+- Inferencia local en CI o entornos sin GPU dedicada: niveles como Femto-21pc (738 MiB) permiten ejecutar el modelo en hardware modesto para pruebas de humo y validacion de pipelines.
+- Despliegue con llama.cpp en produccion: `llama-server` con el draft y KV q8_0 o q5_1 ofrece throughput de entre 225 y 252 t/s medido en RTX 4060 (ver Benchmarks).
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de cuantización (perplejidad, divergencia KL, RMS Δp y top-p) para cada nivel, medidas frente al modelo en BF16. No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Los datos disponibles no son benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) sino metricas de fidelidad de cuantizacion y throughput. No se han publicado resultados de benchmarks de tareas estandar en la informacion disponible.
 
-| Modelo | MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
-|---|---:|---:|---:|---:|---:|---:|
-| Q8_0 (stock) | 1761 | 11,1795 | +0,0080 | 0,0009 | 0,77% | 98,1% |
-| Fidelity-48pc | 1594 | 11,2026 | +0,0310 | 0,0014 | 0,94% | 97,7% |
-| Precision-42pc | 1397 | 11,2078 | +0,0362 | 0,0027 | 1,30% | 96,9% |
-| Q6_K-imx (stock) | 1362 | 11,2022 | +0,0306 | 0,0031 | 1,39% | 96,7% |
-| Quality-36pc | 1210 | 11,2291 | +0,0576 | 0,0061 | 1,98% | 95,9% |
-| Q5_K_M-imx (stock) | 1200 | 11,2530 | +0,0815 | 0,0072 | 2,14% | 95,3% |
-| Compact-33pc | 1115 | 11,2956 | +0,1240 | 0,0114 | 2,70% | 93,9% |
-| Mini-30pc | 1021 | 11,3771 | +0,2055 | 0,0187 | 3,52% | 92,5% |
-| IQ4_XS-imx (stock) | 957 | 11,6529 | +0,4813 | 0,0361 | 4,85% | 90,0% |
-| Nano-27pc | 927 | 11,5574 | +0,3858 | 0,0324 | 4,73% | 90,1% |
-| Pico-24pc | 833 | 11,6893 | +0,5177 | 0,0584 | 6,18% | 86,9% |
-| IQ3_M-imx (stock) | 829 | 11,7742 | +0,6026 | 0,0832 | 7,40% | 85,1% |
-| Femto-21pc | 738 | 12,2673 | +1,0958 | 0,1082 | 8,66% | 83,4% |
+Mediciones de fidelidad (reproducidas de la model card):
 
-Rendimiento del draft DSpark Lite (medido contra Mini-30pc, draft Paretrix-Balanced, build 13024, prefijo de 16.000 tokens, `--spec-draft-n-max 5`, RTX 4060 8 GB):
+| Version | MiB | PPL | KLD | RMS delta p | top-p |
+|---|---:|---:|---:|---:|---:|
+| Q8_0 (stock) | 1761 | 11.1795 | 0.0009 | 0.77% | 98.1% |
+| Mini-30pc (recomendado) | 1021 | 11.3771 | 0.0187 | 3.52% | 92.5% |
+| IQ4_XS-imx (stock) | 957 | 11.6529 | 0.0361 | 4.85% | 90.0% |
+| Nano-27pc | 927 | 11.5574 | 0.0324 | 4.73% | 90.1% |
+| Femto-21pc | 738 | 12.2673 | 0.1082 | 8.66% | 83.4% |
 
-| Objetivo | Draft | Módulo | KV q8_0 | KV q5_1 |
+Rendimiento del draft DSpark frente a Mini-30pc, medido en RTX 4060 8 GB con llama.cpp build 13415, prefijo de 16.000 tokens (`-c 16384`), chat template activo y `--spec-draft-n-max 5`:
+
+| Objetivo | Draft | Modulo | KV q8_0 | KV q5_1 |
 |---|---|---:|---:|---:|
-| LFM3-Audio-2B Mini-30pc | draft-lite32K | 142 MiB | 246,1 t/s · ×1,69 | 239,9 t/s · ×1,98 |
+| LFM3-Audio-2B Mini-30pc | dspark-lite32K | 142 MiB | 252,7 t/s (x1,78) | 225,8 t/s (x1,95) |
+
+El autor advierte que estas mediciones corresponden a prompts de texto y que se realizo un sweep por celda.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 738 MiB (Femto-21pc) y 1.594 MiB (Fidelity-48pc) solo para los pesos; hay que sumar la caché KV y el overhead de llama.cpp.
-- GPU recomendadas: RTX 4060 8 GB es suficiente para los niveles Mini-30pc y superiores, según las mediciones del autor; GPUs de gama alta (A100, H100) no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, desde GPUs con 2-3 GB de VRAM para los niveles más pequeños hasta 8 GB para los niveles de mayor fidelidad.
-- Opciones de despliegue: llama.cpp (llama-server) es el motor principal; el formato GGUF también es compatible con otros frontends basados en llama.cpp. vLLM, TGI y Ollama no se mencionan en la información disponible.
-- Latencia y throughput: con el draft DSpark Lite y KV q8_0 se alcanzan 246,1 t/s (×1,69 frente al modelo solo) en una RTX 4060 8 GB; con KV q5_1, 239,9 t/s (×1,98). El throughput sin draft no se publica.
-- Comando de despliegue documentado: `llama-server -m model-Paretrix-Mini-30pc.gguf -md draft-lite32K/dspark-lite32K-Paretrix-Balanced.gguf --spec-type draft-dspark --spec-draft-n-max 5`.
+- VRAM estimada (solo pesos, segun nivel de cuantizacion): desde 738 MiB (Femto-21pc) hasta 1761 MiB (Q8_0); el repositorio completo ocupa 10,2 GB.
+- Draft DSpark: 142 MiB adicionales en el nivel Paretrix-Balanced.
+- GPUs recomendadas: no disponible como recomendacion explicita; el autor mide sobre una RTX 4060 de 8 GB.
+- Cabe en GPU de consumo: si; los niveles Mini-30pc (1021 MiB), Nano-27pc (927 MiB), Pico-24pc (833 MiB) y Femto-21pc (738 MiB) sumados al draft de 142 MiB y a la cache KV caben holgadamente en una RTX 4060 de 8 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) y ecosistema GGUF; el repo declara `endpoints_compatible`. No se documenta compatibilidad con vLLM, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: 252,7 t/s con KV q8_0 (x1,78) y 225,8 t/s con KV q5_1 (x1,95) usando Mini-30pc mas el draft en RTX 4060 8 GB a prefijo de 16.000 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas para comparar con otros modelos de la misma categoría. La comparación más directa es con las cuantizaciones estándar del mismo modelo base, incluidas en la propia tabla de la model card:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| LiquidAI/LFM3-Audio-2B | 1.728.801.600 | No disponible | Perplejidad BF16 de referencia (no publicada) | lfm1.0 | Hugging Face (modelo base) |
+| Este repo (Mini-30pc) | 1.728.801.600 | No disponible | PPL 11,3771; KLD 0,0187; 252,7 t/s con draft en RTX 4060 | lfm1.0 | Hugging Face (GGUF, 10,2 GB) |
+| IQ4_XS-imx (stock) | 1.728.801.600 | No disponible | PPL 11,6529; KLD 0,0361 | lfm1.0 | Incluido en el mismo repo |
 
-| Nivel | Tipo | MiB | KLD | RMS Δp | Relación con el stock |
-|---|---|---:|---:|---:|---|
-| Fidelity-48pc | Paretrix | 1594 | 0,0014 | 0,94% | Mejor KLD que Q8_0 con 167 MiB menos |
-| Precision-42pc | Paretrix | 1397 | 0,0027 | 1,30% | Mejor KLD que Q6_K-imx con 35 MiB más |
-| Quality-36pc | Paretrix | 1210 | 0,0061 | 1,98% | Mejor KLD que Q5_K_M-imx con 10 MiB más |
-| Mini-30pc | Paretrix | 1021 | 0,0187 | 3,52% | Mejor KLD que IQ4_XS-imx con 64 MiB más |
-| Nano-27pc | Paretrix | 927 | 0,0324 | 4,73% | Mejor KLD que IQ4_XS-imx con 30 MiB menos |
-| Pico-24pc | Paretrix | 833 | 0,0584 | 6,18% | Mejor KLD que IQ3_M-imx con 4 MiB más |
-
-Comparativa con otros modelos de audio de 2B (Qwen2-Audio, Whisper, etc.): no disponible en la información proporcionada.
+La comparativa con modelos externos de la misma categoria no esta disponible en la informacion proporcionada. El dato relevante es que, a igualdad de presupuesto de archivo, los niveles Paretrix superan a las cuantizaciones stock equivalentes: por ejemplo, Mini-30pc (1021 MiB, PPL 11,3771, KLD 0,0187) domina a IQ4_XS-imx (957 MiB, PPL 11,6529, KLD 0,0361) con solo 64 MiB mas.
 
 ## Limitaciones y advertencias
 
-- La licencia lfm1.0 (other) impone restricciones que deben revisarse antes de uso comercial; no se detallan en la información disponible.
-- Los niveles de cuantización agresivos (Femto-21pc, Pico-24pc) presentan una divergencia KL elevada (0,1082 y 0,0584) y una caída de top-p hasta el 83,4% y 86,9%, lo que puede degradar la calidad en tareas sensibles.
-- El draft DSpark Lite se entrenó y midió únicamente sobre prompts de texto; su rendimiento en audio no está documentado.
-- Las mediciones de velocidad se realizaron en una sola GPU (RTX 4060 8 GB) y con un build específico de llama.cpp (13024, con PR #31372); los resultados pueden variar en otro hardware o versión.
-- No se publican evaluaciones de sesgos, alucinación ni robustez del modelo base en esta ficha.
-- El modelo base es un any-to-any de audio, pero las capacidades de tool calling, agentes y razonamiento multi-paso no están documentadas.
-- El repositorio tiene 0 likes y 1.936 descargas, lo que indica una validación comunitaria limitada.
-- La fecha de creación (2026-11-29) y actualización (2026-12-08) son posteriores a la fecha actual de referencia; conviene verificar la vigencia de los datos.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se documenta; al ser un modelo conversacional de texto y audio, el riesgo existe y debe evaluarse en produccion.
+- Longitud de contexto: no disponible para el modelo principal; el draft se entrena sobre una ventana de 32.768 tokens, lo que no garantiza que el modelo objetivo soporte ese contexto.
+- Idiomas: los 18 idiomas listados no implican igual calidad; la model card no ofrece evaluaciones por idioma.
+- Licencia: lfm1.0 (etiquetada como `other`); las restricciones de uso comercial no se detallan en la informacion disponible y deben consultarse en el archivo LICENSE antes de desplegar.
+- Dependencia de codigo personalizado: el modelo base sta etiquetado como `custom_code`, por lo que la carga en transformers puede requerir codigo especifico y no garantiza portabilidad directa.
+- El draft DSpark solo se ha evaluado con prompts de texto y una unica pasada por celda; no hay garantia de las ganancias en audio.
+- Los niveles por debajo de Nano-27pc (Pico-24pc, IQ3_M-imx, Femto-21pc) presentan degradados notables (KLD de 0,058 a 0,108, RMS delta p de 6,18% a 8,66%), por lo que no son adecuados para tareas sensibles a la fidelidad.
+- El repo no documenta evaluaciones de calidad de audio (WER, MOS) ni de tareas de habla.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Soulfate24/LFM3-Audio-2B-DSpark-Paretrix-GGUF
+- Repositorio HF: https://huggingface.co/Soulfate24/LFM3-Audio-2B-DSpark-Paretrix-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
-- Suite de cuantización Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
-- Script del generador DSpark: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite (referencia a `16_dspark-generator.py`)
+- Paretrix Quantization Suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- Script del draft: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite (archivo `16_dspark-generator.py`)
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia LFM1.0: https://huggingface.co/Soulfate24/LFM3-Audio-2B-DSpark-Paretrix-GGUF/blob/main/LICENSE
+- Licencia: LICENSE del repositorio de LiquidAI/LFM3-Audio-2B

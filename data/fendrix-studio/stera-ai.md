@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Stera-AI (Version 16.0.2) es un modelo multimodal vision-lenguaje de 4.022 millones de parametros desarrollado por Fendrix-Studio, un equipo sin animo de lucro con sede en Francia. Es un ajuste (fine-tuning) del modelo base Qwen/Qwen3-VL-4B-Instruct, orientado a tareas conversacionales que combinan texto e imagen. La distribucion se realiza exclusivamente en formato GGUF cuantizado (Q4_K_M) junto con un proyector de vision en F16, lo que facilita su ejecucion en hardware de consumo mediante LM Studio o llama.cpp.
+Stera AI (identificador `Fendrix-Studio/Stera-AI`, version 16.0.2) es un modelo multimodal de vision y lenguaje desarrollado por Fendrix Studio, un equipo frances sin animo de lucro formado por personas menores de 17 anos. El modelo deriva de `Qwen/Qwen3-VL-4B-Instruct` y se publica en formato GGUF cuantizado (Q4_K_M) junto con un proyector de vision en F16, orientado a su uso en local mediante herramientas de escritorio como LM Studio.
 
-El modelo se presenta como una alternativa ligera para tareas de agentes y programacion agentica, aunque los datos publicados son estimaciones comparativas sin metodologia detallada. Su relevancia practica radica en que ocupa aproximadamente 10,1 GB en disco y puede ejecutarse en GPUs de consumo con cuantizacion Q4_K_M, manteniendo capacidades de vision integradas.
+Con 4.022.468.096 parametros en los pesos completos del Hub, el modelo ocupa un repositorio de 10,1 GB y acumula 4.618 descargas y 9 likes en el momento de redactar esta ficha. Se distribuye bajo licencia Apache 2.0, lo que faculta su uso comercial y su redistribucion con atribucion.
+
+Su relevancia practica reside en ofrecer un modelo de 4B con soporte de imagen y texto en un unico paquete GGUF, ejecutable en GPU de consumo. No obstante, la model card presenta cifras de benchmark etiquetadas como "estimadas" y comparadas con modelos de escala muy superior, por lo que deben tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), derivada de Qwen/Qwen3-VL-4B-Instruct; detalles internos no disponibles |
-| Parametros totales | 4.022.468.096 (~4,02 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo principal), F16 (proyector de vision mmproj) |
-| Idiomas soportados | no disponible en la model card |
+| Arquitectura | No disponible (modelo derivado de Qwen3-VL-4B-Instruct, familia vision-lenguaje) |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (modelo principal) y F16 (proyector de vision, mmproj) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (model-Stera_V16.0.2-Q4_K_M.gguf y mmproj-Stera_V16.0.2-f16.gguf) |
+| Formato de pesos | GGUF (modelo principal y proyector de vision) |
 
 ## Arquitectura y entrenamiento
 
-Stera-AI es un ajuste del modelo Qwen/Qwen3-VL-4B-Instruct, un transformer multimodal de 4.022 millones de parametros que procesa texto e imagenes. La arquitectura concreta (atencion, capas, dimensiones) no se detalla en la model card; la informacion disponible indica unicamente el modelo base y el desglose de archivos: el modelo de lenguaje cuantizado en Q4_K_M y un proyector de vision en F16 (`mmproj`) necesario para el analisis de imagenes.
+No se dispone de informacion de detalle sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos del Hub indican que se trata de un modelo derivado de `Qwen/Qwen3-VL-4B-Instruct`, lo que lo situa en la familia Qwen3-VL de modelos vision-lenguaje, con aproximadamente 4.000 millones de parametros. La model card no describe el tipo de transformer, el mecanismo de atencion ni la configuracion de las capas.
 
-No se publican datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones tecnicas propias del ajuste. La model card menciona que el modelo fue entrenado y desarrollado por Fendrix Studio, con ultima version fechada el 21 de diciembre de 2026.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de etapas de RLHF o DPO ni innovaciones tecnicas adicionales. El autor describe el proyecto como un "modelo multimodal personal", version 16.0.2 con fecha 25 de diciembre de 2026, y recomienda su uso a traves de la aplicacion Stera AI (aun no publicada) o de LM Studio. La model card destaca que la cuantizacion Q4_K_M busca un equilibrio entre precision y rendimiento, y que el proyector de vision en F16 es necesario para el analisis de imagenes.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (tag `conversational`).
-- Comprension de imagenes y razonamiento visual, mediante el proyector de vision en F16.
-- Capacidades de programacion y tareas agenticas, segun las estimaciones declaradas por el autor (ver seccion de benchmarks).
-- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
-- Soporte multilingue: no documentado en la model card.
-- Tool calling / function calling: no documentado explicitamente.
-- Modo de razonamiento (thinking): no documentado.
-- Audio: no disponible.
+- Generacion de texto conversacional en un unico turno o multi-turno (tag `conversational`).
+- Analisis de imagenes y comprension visual mediante el proyector `mmproj` en formato F16.
+- Compatibilidad con endpoints al estilo de API de inferencia (`endpoints_compatible` en los tags del Hub).
+- Capacidades de codigo y agentes: la model card incluye cifras estimadas para tareas de programacion agentica, SWE-bench, generacion de codigo a nivel de repositorio y uso de herramientas, si bien no se documenta explicitamente el soporte de tool calling en la model card.
+- Multilingue: no se especifican los idiomas soportados.
+- Funcionamiento en local mediante GGUF y LM Studio.
 
 ## Casos de uso
 
-- Asistente conversacional local con vision: el modelo puede mantener conversaciones multi-turno e interpretar imagenes desde LM Studio o llama.cpp, sin depender de APIs externas, gracias a su tamano de 4 B y cuantizacion Q4_K_M.
-- Analisis de capturas y documentos escaneados: al cargar el proyector de vision F16 junto al modelo principal, se pueden extraer descripciones y responder preguntas sobre imagenes en un flujo local.
-- Prototipado de agentes en hardware de consumo: con 4 B de parametros, sirve para experimentar con flujos de razonamiento multi-paso y tareas agenticas en una GPU de gama media, segun las estimaciones del autor.
-- Educacion y experimentacion: al ser un ajuste de Qwen3-VL-4B-Instruct con licencia Apache 2.0, es adecuado para investigacion academica y proyectos de aprendizaje con modelos multimodales.
-- Integracion en aplicaciones de escritorio: la model card documenta el uso previsto a traves de la aplicacion Stera AI (proximamente) y LM Studio, lo que facilita su inclusion en herramientas de escritorio.
-- Evaluacion comparativa de modelos pequenos: util como punto de referencia de 4 B con vision frente a modelos mayores en tareas de codigo agentico, si se dispone de un entorno de evaluacion propio.
+- Asistente de escritorio con entrada de imagen: el modelo puede gestionar conversaciones con texto e imagenes desde LM Studio, cargando el archivo principal Q4_K_M y el proyector `mmproj`, lo que permite usarlo en local sin conexion a servicios externos.
+- Clasificacion y descripcion de imagenes en procesos batch: dado su tamano de 4B y formato GGUF, se puede integrar en pipelines que describan o etiqueten capturas de pantalla, documentos escaneados o fotografias desde una GPU de consumo.
+- Prototipado de aplicaciones conversacionales: los tags `conversational` y `endpoints_compatible` permiten conectarlo a clientes compatibles con APIs de chat para validar flujos de usuario antes de optar por modelos mayores.
+- Evaluacion de tareas de programacion asistida: la model card reporta metricas estimadas en SWE-bench Pro y NL2Repo-Bench; puede emplearse en entornos de investigacion para comparar rendimiento de modelos de 4B frente a alternativas de mayor escala.
+- Documentacion de soporte tecnico con capturas: al combinar vision y texto, resulta adecuado para responder consultas de usuarios donde la informacion critica aparece en imagenes (errores en pantalla, formularios, interfaces).
+- Uso educativo en entornos sin animo de lucro: la licencia Apache 2.0 y el formato GGUF facilitan desplegarlo en aulas o laboratorios con hardware modesto para explicar conceptos de modelos multimodales.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor se presentan como "Estimated Performance Benchmarks" (estimaciones comparativas), sin metodologia detallada. Se reproducen tal cual:
+La model card incluye una tabla de rendimiento etiquetada como comparativa "estimada" (Estimated Performance Benchmarks) de Stera-AI (4B) frente a Qwen3-32B, DeepSeek-V4-Flash y Claude Opus 5. No se han publicado resultados de benchmarks verificables con metodologia detallada en la informacion disponible.
 
-| Metric / Benchmark | Stera-AI (4B) | Qwen3-32B | DeepSeek-V4-Flash | Claude Opus 5 |
-| :--- | :---: | :---: | :---: | :---: |
+| Metrica / Benchmark | Stera-AI (4B) | Qwen3-32B | DeepSeek-V4-Flash | Claude Opus 5 |
+|---|---:|---:|---:|---:|
 | Agentic coding (DeepSWE 1.1) | 23.8 | 31.5 | 54.4 | 57.2 |
 | Agentic coding (SWE-bench Pro) | 35.2 | 55.8 | 56.0 | 58.1 |
-| Multilingual software engineering (SWE-bench Multilingual) | 39.4 | 75.8 | -- | 79.4 |
+| Multilingual software engineering (SWE-bench Multilingual) | 39.4 | 75.8 | No disponible | 79.4 |
 | Repo-level code generation (NL2Repo-Bench) | 29.6 | 41.1 | 54.2 | 50.8 |
 | Long-horizon office work (CoWorkBench) | 42.1 | 65.1 | 45.1 | 71.3 |
 | Professional job tasks (JobBench) | 28.6 | 27.6 | 41.3 | 39.8 |
-| Frontier agentic tasks (Agents' Last Exam) | 24.9 | 33.6 | -- | 38.5 |
+| Frontier agentic tasks (Agents' Last Exam) | 24.9 | 33.6 | No disponible | 38.5 |
 | Real-world tool use (Toolathlon Verified) | 45.7 | 50.6 | 70.3 | 73.1 |
 
-Nota: estos valores son estimaciones declaradas por el autor; no se ha publicado informacion sobre el protocolo de evaluacion ni sobre resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+Advertencia: estas cifras son declaradas por el autor como estimaciones, no se describe el protocolo de evaluacion y las comparaciones se hacen contra modelos de 30B o superior, no contra modelos de 4B. No se incluyen resultados de benchmarks estandar de vision-lenguaje (MMLU, HumanEval, GSM8K, VQAv2, MMMU) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo principal Q4_K_M ocupa aproximadamente 4-5 GB y el proyector de vision F16 anade un volumen adicional; el repositorio completo mide 10,1 GB. Para inferencia con vision se recomienda al menos 8 GB de VRAM.
-- GPU recomendadas: GPUs de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) para el modelo cuantizado; GPUs de datacenter (A100, H100) no son necesarias para un modelo de 4 B.
-- Cabe en consumer GPU: si, en GPUs con 8 GB o mas de VRAM con cuantizacion Q4_K_M.
-- Opciones de despliegue: LM Studio (documentado en la model card) y llama.cpp (formato GGUF); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla.
+- VRAM estimada para inferencia: con el archivo Q4_K_M del modelo principal (repositorio total de 10,1 GB, incluyendo el proyector F16 y otros archivos), el modelo debe caber en torno a 3-4 GB de VRAM para el LLM cuantizado, mas aproximadamente 1-2 GB para el proyector `mmproj` en F16, en funcion de la longitud de contexto y la resolucion de imagen. No se proporcionan cifras oficiales.
+- GPU recomendadas: no se especifican. Por tamano de modelo (4B en Q4_K_M), cabe razonablemente en GPU de consumo con 8 GB o mas de VRAM (RTX 3060 Ti/4060 en adelante); para mayor margen y contexto, se recomienda 12-24 GB (RTX 4070/4090).
+- GPU de datacenter: no se documenta compatibilidad ni rendimiento en A100, H100 u otras.
+- Opciones de despliegue: LM Studio (recomendado en la model card) y aplicacion Stera AI (anunciada como proxima). Dado el formato GGUF, deberia ser compatible con llama.cpp y derivados, aunque no se documenta en la ficha.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Stera-AI (4B) | 4,02 B | no disponible | Apache 2.0 | GGUF en Hugging Face | Ajuste de Qwen3-VL-4B-Instruct con vision |
-| Qwen/Qwen3-VL-4B-Instruct | ~4 B | no disponible | Apache 2.0 (heredada del modelo base) | Hugging Face | Modelo base original; referencia directa |
-| Qwen3-32B | 32 B | no disponible | Apache 2.0 | Hugging Face | Incluido en la tabla comparativa del autor; 8 veces mayor |
-| DeepSeek-V4-Flash | no disponible | no disponible | no disponible | no disponible | Referencia del autor; datos insuficientes |
+| Stera-AI V16.0.2 | ~4B (deriva de Qwen3-VL-4B-Instruct) | No disponible | Apache 2.0 | GGUF en Hugging Face | Vision-lenguaje; benchmarks propios estimados |
+| Qwen/Qwen3-VL-4B-Instruct | ~4B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face | Modelo base de Stera-AI; documentacion oficial mas completa |
+| Qwen3-32B | 32B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face | Usado como referencia en la tabla de la model card; 8x mas parametros |
+| DeepSeek-V4-Flash / Claude Opus 5 | No disponible | No disponible | No disponible | API / Hugging Face (no verificable) | Referencias de la model card con escala mucho mayor |
 
-La comparativa mas relevante es frente a su modelo base Qwen3-VL-4B-Instruct, ya que Stera-AI es un ajuste del mismo; sin embargo, no se publican metricas del modelo base en la informacion disponible para cuantificar la mejora del ajuste.
+Comparativa limitada: no se dispone de datos de contexto, licencia ni resultados de evaluacion verificables de los modelos alternativos en la informacion proporcionada, por lo que la comparacion debe considerarse orientativa.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son estimaciones del autor sin metodologia verificable; no deben tomarse como resultados reproducibles.
-- No se documenta la longitud de contexto, lo que impide planificar tareas que requieran ventanas largas.
-- No se documentan los idiomas soportados ni el comportamiento multilingue.
-- Riesgo de alucinacion: inherente a modelos de 4 B; no se han publicado evaluaciones de fidelidad.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad.
-- El modelo esta disponible unicamente en GGUF Q4_K_M; no se ofrecen pesos en safetensors ni otras cuantizaciones, lo que limita el ajuste fino adicional.
-- La aplicacion Stera AI se anuncia como "proximamente", por lo que el uso documentado se reduce a LM Studio o llama.cpp.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3-VL-4B-Instruct conviene verificar las condiciones del modelo base.
-- El proyecto lo desarrolla un equipo de menores de 17 anos sin animo de lucro; no hay garantia de soporte ni mantenimiento a largo plazo.
-- La fecha de creacion (2026-10-26) y actualizacion (2026-12-21) son posteriores a la fecha actual conocida; conviene verificar la autenticidad de los metadatos.
+- Sesgos conocidos: no se documentan sesgos especificos. No obstante, al derivar de Qwen3-VL-4B-Instruct hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no se evalua formalmente; modelos de 4B suelen presentar tasas de alucinacion superiores a modelos de mayor escala.
+- Limitaciones de contexto e idioma: no se indica la longitud de contexto ni los idiomas soportados; no se garantiza calidad multilingue ni procesamiento de documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion y aviso de cambios; no se especifican restricciones adicionales del autor.
+- Caveat de benchmarks: la model card califica las metricas como "estimadas" (Estimated Performance Benchmarks) y las compara con modelos de escala muy superior (32B, frontier APIs); no se describe el protocolo de evaluacion ni se ofrecen resultados en benchmarks de vision estandar, lo que reduce la fiabilidad de las cifras.
+- Caveat de version: identificado como version 16.0.2 con fecha 25 de diciembre de 2026; el proyecto se describe como personal y en fase temprana (aplicacion Stera AI "coming soon"), por lo que la estabilidad y el soporte a medio plazo no estan garantizados.
+- Proyector de vision: el modelo requiere cargar el archivo `mmproj` en F16 para el analisis de imagenes; no se documenta que el proyector este cuantizado, lo que incrementa el consumo de memoria frente al LLM.
+- Calidad de la documentacion: la model card no incluye arquitectura, contexto, datos de entrenamiento ni guia de prompt/tool calling, lo que limita su evaluacion en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Fendrix-Studio/Stera-AI
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Web del proyecto: https://fendrixstudio.netlify.app/
-- Aplicacion Stera AI (proximamente): https://stera-ai-fendrix-studio.netlify.app/
+- Proyecto Stera AI (aplicacion, proximamente): https://stera-ai-fendrix-studio.netlify.app/
+- Fendrix Studio: https://fendrixstudio.netlify.app/
 - LM Studio: https://lmstudio.ai/
-- Video demo: https://huggingface.co/Fendrix-Studio/Stera-AI/resolve/main/Stera%20OS.mp4
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Video demo Stera OS: https://huggingface.co/Fendrix-Studio/Stera-AI/resolve/main/Stera%20OS.mp4

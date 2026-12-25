@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-27B-NInfer-3090 es un artefacto de pesos cuantizados del modelo multimodal Qwen3.8-27B de Qwen, convertido al formato propietario `.ninfer` por el fork NInfer-3090 (repositorio `ashalliants/ninfer-3090`) y publicado en Hugging Face por el usuario WarlaxZ. No se trata de un checkpoint de Transformers, ni de un GGUF, ni de un Safetensors estándar: es un contenedor de 17,68 GiB pensado para ejecutarse exclusivamente con los binarios de ese fork, que incluye rutas de cuantización de 4 y 5 bits para las proyecciones MLP y de atención, además de componentes de visión, MTP (multi-token prediction), DFlash2 y una cabeza de propuesta de 131.072 filas.
+Qwen3.8-27B-NInfer-3090 es una conversión del modelo multimodal Qwen3.8-27B (desarrollado por Qwen/Alibaba, con arquitectura `Qwen3_5ForCausalLM`) al formato propietario `.ninfer`, realizada por el usuario WarlaxZ mediante el fork de motor de inferencia ashalliants/ninfer-3090. El objetivo es ejecutar un modelo de 27.000 millones de parámetros con capacidades de visión sobre una única GPU de consumo RTX 3090 (24 GB), algo que en formatos convencionales como safetensors en FP16 o GGUF Q4 requeriría más memoria o sacrificaría más precisión.
 
-El modelo base es Qwen3.8-27B, un transformer multimodal de 27.000 millones de parámetros con capacidades image-text-to-text, según declara el pipeline tag del repositorio. La ficha pública no detalla la longitud de contexto nativa ni la composición del dataset de entrenamiento del modelo original; lo que sí documenta con precisión es el proceso de cuantización: el encoder `grouped_search` busca la escala FP16 de cada grupo de 64 pesos sobre 50 candidatos minimizando el error cuadrático ponderado por una imatrix (media cuadrática de activaciones de entrada por canal), y permite escalas negativas para aprovechar todo el rango de códigos (−8 para Q4, −16 para Q5).
+El artefacto pesa 17,68 GiB (18.979.828.480 bytes), frente a los 20,44 GB del artefacto upstream equivalente, y emplea una codificación de pesos propia denominada `grouped_search` con cuantización mixta (4 y 5 bits, embeddings de 4 bits y cabeza de salida de 6 bits). El repositorio acumula 13.613 descargas y 7 likes, con licencia Apache 2.0. Es relevante porque demuestra una vía concreta de despliegue local de modelos multimodales de gran tamaño en hardware de gama alta de consumo, con mejoras medibles de perplejidad y velocidad de decodificación frente a la versión upstream y frente a llama.cpp.
 
-Su relevancia práctica es doble. Por un lado, demuestra que un modelo de 27B multimodal puede ejecutarse en una única RTX 3090 de 24 GB con pérdida de calidad medida y documentada (perplejidad 4,3014 frente a 4,3428 del artefacto upstream en el corpus `perplexity-1m`, una mejora del 0,95 %). Por otro, es un ejemplo poco habitual de ficha técnica centrada en la reproducibilidad: publica el hash SHA-256 del artefacto, el informe de conversión y la propia imatrix utilizada, de modo que el contenedor puede reconstruirse y auditarse.
+La ficha se basa únicamente en la información disponible en el repositorio de Hugging Face y la model card; cualquier dato ausente se indica como "no disponible".
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForCausalLM` (transformer multimodal con visión, MTP y DFlash2) |
-| Parámetros totales | 27.000 millones (modelo base Qwen3.8-27B) |
-| Parámetros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (la cabeza de propuesta tiene 131.072 filas) |
-| Tipos de cuantización | Mixta: 4 bits (Q4) y 5 bits (Q5) según tensor; embedding de tokens a 4 bits, cabeza de salida a 6 bits; KV cache en int8 en las mediciones |
-| Idiomas soportados | no disponible (el corpus de evaluación incluye wikipedia en/zh, arXiv, GitHub, código propio y chat) |
+| Arquitectura | `Qwen3_5ForCausalLM` (transformer multimodal; incluye codificador de visión, MTP, DFlash2 y cabeza de propuesta de 131.072 filas) |
+| Parametros totales | 27.000 millones (según denominación del modelo base Qwen3.8-27B; desglose exacto no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantización mixta interna: 4 bits (embedding de token, query/key/gate/up, proyecciones de salida en capas tempranas, MLP down en capas tempranas), 5 bits (value/z/gate/down/output, salida de atención desde capa 23, salida GDN desde capa 24, MLP down desde capa 30), 6 bits (cabeza de salida); codificación `grouped_search` con escala FP16 por grupo de 64 pesos |
+| Idiomas soportados | No disponible (los benchmarks de perplejidad incluyen inglés y chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (contenedor versión 3), no compatible con Safetensors ni GGUF |
-| Tamaño del artefacto | 18.979.828.480 bytes (17,68 GiB) |
+| Formato de pesos | `.ninfer` (contenedor versión 3, archivo `qwen3_8_27b.ninfer`); no es safetensors ni GGUF |
+| Tamano del artefacto | 17,68 GiB (18.979.828.480 bytes) |
 | SHA-256 | `38304957e3e8b43122ef109e05bad1e18600f8f300e3347fda3092fc51acc381` |
 | Objetos almacenados | 1.190 (1.184 tensores y 6 recursos) |
-| Componentes incluidos | texto, visión, MTP, DFlash2, cabeza de propuesta |
+| Revision | 2026-11-16 |
+| Repositorio | 38,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en el contenedor es `Qwen3_5ForCausalLM`, correspondiente al modelo base Qwen3.8-27B. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO; esos datos pertenecen a la ficha del modelo original de Qwen, que no se incluye en la documentación proporcionada. Lo que sí se describe es la estructura del artefacto cuantizado: las proyecciones de salida de atención y GDN, junto con las proyecciones down del MLP, usan 4 bits en las capas tempranas y 5 bits desde la capa 23 (salida de atención), 24 (salida GDN) y 30 (MLP down); el resto mantiene el esquema del artefacto upstream (Q4 para query/key/gate/up, Q5 para value/z/gate/down/output). Visión, MTP, DFlash2 y la cabeza de propuesta conservan la codificación original.
+El modelo base es Qwen3.8-27B, un transformer multimodal de 27.000 millones de parámetros con módulo de visión, cabeza MTP (multi-token prediction) y DFlash2 (decodificación especulativa). El artefacto de WarlaxZ no entrena el modelo, sino que lo cuantiza al formato nativo `.ninfer` mediante el convertidor del fork ashalliants/ninfer-3090. Los detalles de datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
 
-La innovación técnica destacable es el encoder `grouped_search` y su efecto medible sobre la calidad. La revisión del 16 de noviembre de 2026 invirtió la asignación de bits de la primera revisión: en lugar de dar Q5 a las capas 0–35 y Q4 a las 36–63, coloca los bytes de 5 bits donde el error de redondeo ponderado por la imatrix es mayor, manteniendo el mismo recuento de bytes. El resultado es una reducción de aproximadamente el 9 % en divergencia KL (de 0,0304 a un valor inferior en la tabla de KLD, con la primera revisión como referencia) y una perplejidad de 4,3014 en `perplexity-1m` frente a 4,3025 de la primera revisión y 4,3428 del upstream. En el corpus retenido `perplexity-heldout-2026-09` la perplejidad es 4,3224, un 0,40 % mejor que upstream pero un 0,13 % peor que la primera revisión, concentrado en wikipedia en chino (de 9,14 a 9,27) mientras mejoran arXiv, los dos flujos de código y el chat. El artefacto también incorpora decodificación especulativa mediante DFlash2 y MTP, y el fork publica comparativas de velocidad frente a llama.cpp de hasta 2,1× en decode.
+La innovación técnica principal del artefacto es el codificador `grouped_search`: para cada grupo de 64 pesos, busca la escala FP16 entre 50 candidatos minimizando el error cuadrático ponderado por la importancia de cada canal (media del cuadrado de la activación de entrada, es decir, una imatrix). Las escalas pueden ser negativas, aprovechando todo el rango de códigos (−8 para Q4, −16 para Q5). Además, la distribución de bits se asigna según el error ponderado: la revisión de 2026-11-16 (PR #445) colocó los bytes de 5 bits en las capas donde el error de redondeo ponderado es mayor (capas 0–35 para las proyecciones afectadas, 36–63 en Q4), reduciendo la divergencia KL aproximadamente un 9% respecto a la primera revisión sin cambiar el tamaño en bytes. La matriz de importancia (`qwen3_8_27b.imatrix.safetensors`) y el informe de conversión (`.conversion.json`) se incluyen en el repositorio para reproducir el artefacto.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline declarado `image-text-to-text` e `inference: false` en la model card (no se ejecuta con la librería estándar de Hugging Face).
-- Procesamiento de imágenes y texto combinados: el contenedor incluye un componente de visión separado, por lo que hereda las capacidades multimodales del modelo base Qwen3.8-27B.
-- Predicción multi-token (MTP) y decodificación especulativa con DFlash2 y una cabeza de propuesta de 131.072 filas, orientadas a acelerar la generación en hardware de consumo.
-- Ejecución en una única GPU de 24 GB (RTX 3090) y también en Tesla V100 de 32 GB según las gráficas de rendimiento del repositorio.
-- Soporte de KV cache en int8 durante las mediciones de perplejidad (`--kv-dtype int8`).
-- Capacidades de tool calling, agentes, matemáticas o modo thinking: no disponibles en la información proporcionada; no se documentan en la model card.
+- Generación de texto conversacional multi-turno (pipeline `image-text-to-text`, tag `conversational`).
+- Comprensión de imágenes y texto combinados (módulo de visión incluido en el artefacto, codificado con la codificación upstream).
+- Decodificación especulativa mediante MTP y DFlash2, con cabeza de propuesta de 131.072 filas.
+- Codificación y razonamiento genérico propio del modelo base Qwen3.8-27B (capacidades específicas como tool calling, agentes o matemáticas no están documentadas en la información disponible).
+- Capacidades multilingües: los corpus de evaluación incluyen inglés y chino, pero la lista oficial de idiomas no está disponible.
+- Despliegue orientado a inferencia local en RTX 3090 (24 GB) y, según la model card, también en Tesla V100 de 32 GB mediante las versiones del fork con DFlash2 y MTP3.
 
 ## Casos de uso
 
-- Despliegue local de un modelo multimodal de 27B en una estación de trabajo con RTX 3090: el artefacto ocupa 17,68 GiB y cabe en los 24 GB de la tarjeta, lo que permite ejecutar texto e imagen sin infraestructura de servidor dedicada.
-- Evaluación de técnicas de cuantización: investigadores pueden reproducir el artefacto a partir de `qwen3_8_27b.ninfer.conversion.json` y `qwen3_8_27b.imatrix.safetensors`, y comparar el encoder `grouped_search` con el redondeo absmax/qmax del upstream en sus propios corpus.
-- Auditoría de calidad de pesos cuantizados: la publicación de hashes SHA-256 y de métricas de perplejidad y KLD frente a un Q8_0 de Unsloth permite verificar que un artefacto de 4/5 bits no degrada la distribución de salida más allá de un umbral definido.
-- Prototipado de asistentes conversacionales con imagen en entornos Windows + CUDA 12.8: el fork está probado en esa combinación, lo que reduce la fricción para equipos que trabajan fuera de Linux.
-- Investigación sobre decodificación especulativa: las comparativas frente a llama.cpp (hasta 2,1× en decode) sirven como referencia para estudiar el impacto de MTP y DFlash2 en latencia por token.
-- Reutilización en hardware legacy: la gráfica para Tesla V100 de 32 GB con DFlash2 y MTP3 frente a Lapilli indica que el artefacto es viable en GPUs de centros de datos de generaciones anteriores, útil para laboratorios con parque instalado antiguo.
-- Generación de código y análisis de repositorios: el corpus de evaluación incluye flujos de GitHub y código propio, lo que sugiere un uso razonable en tareas de asistencia a programación, aunque sin benchmarks específicos publicados.
+- Despliegue local multimodal en estación de trabajo: ejecutar un modelo de 27.000 millones de parámetros con visión en una RTX 3090 de 24 GB usando el artefacto `.ninfer` y el fork ashalliants/ninfer-3090, sin necesidad de GPU de datacenter.
+- Asistencia de código en local: el corpus de evaluación de perplejidad incluye streams de código (GitHub y código propio), indicando que el modelo está destinado a flujos de programación; puede integrarse en editores mediante un servidor local si el fork expone una API compatible (no documentado en la información disponible).
+- Análisis de documentos con imágenes: al soportar `image-text-to-text`, permite describir capturas, diagramas o páginas escaneadas en un entorno local, sin enviar datos a la nube.
+- Evaluación comparativa de cuantizaciones: los investigadores pueden reproducir las métricas de perplejidad y KL divergencia (con `qwen3_8_27b.imatrix.safetensors` y `ninfer-perplexity --quick --kv-dtype int8`) para estudiar el impacto de la cuantización mixta 4/5/6 bits frente a Q8_0 GGUF.
+- Prototipado de decodificación especulativa: el artefacto incluye MTP, DFlash2 y la cabeza de propuesta de 131.072 filas, lo que permite experimentar con estrategias de decodificación especulativa en un único GPU de consumo.
+- Investigación sobre optimización de memoria en inferencia: comparar el tamaño (17,68 GiB) y las métricas de calidad frente al artefacto upstream (20,44 GB) para estudiar layouts de bits por capa (atención, GDN, MLP down).
+- Conversación multi-turno local: aplicaciones de chat con contexto de imagen y texto en un entorno aislado, con licencia Apache 2.0 que permite uso comercial.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar de capacidad. Los datos disponibles son métricas de calidad de cuantización y de velocidad:
+La model card proporciona métricas de perplejidad y KL divergencia, no benchmarks estándar como MMLU o HumanEval.
 
-| Métrica | Upstream | Primera revisión | Esta revisión | Cambio vs upstream |
+Perplejidad (`ninfer-perplexity --quick --kv-dtype int8`):
+
+| Corpus | Upstream | Primera revisión | Esta revisión | Cambio vs upstream |
 |---|---:|---:|---:|---:|
-| Perplejidad `perplexity-1m` | 4,3428 | 4,3025 | 4,3014 | −0,95 % |
-| Perplejidad `perplexity-heldout-2026-09` | 4,3396 | 4,3169 | 4,3224 | −0,40 % |
-| KLD media vs Q8_0 (upstream) | 0,0376 | no disponible | no disponible | — |
-| KLD media vs Q8_0 (primera revisión, embedding 6 bits) | — | 0,0304 | no disponible | — |
+| `perplexity-1m` (heredado) | 4,3428 | 4,3025 | 4,3014 | −0,95% |
+| `perplexity-heldout-2026-09` (Wikipedia en/zh, arXiv, GitHub, código propio, chat) | 4,3396 | 4,3169 | 4,3224 | −0,40% |
 
-| Comparativa de velocidad | Resultado |
-|---|---|
-| NInfer-3090 vs llama.cpp en RTX 3090 | hasta 2,1× en decode |
-| NInfer-3090 v0.15.1 vs versión previa | mejoras en prefill y decode de turnos de agente (sin cifras en el texto) |
-| V100 32 GB con DFlash2 y MTP3 vs Lapilli | gráfica publicada, sin cifras en el texto |
+Divergencia KL frente a GGUF Q8_0 de Unsloth en el corpus held-out (8 × 4096 tokens por stream, llama.cpp b11316):
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+| Pesos | KLD media |
+|---|---:|
+| Codificación y layout upstream | 0,0376 |
+| Layout de la primera revisión con embedding de 6 bits | 0,0304 |
+
+La tabla de KLD queda incompleta en la información disponible: la última fila citada se corta en "First revision (4-bit embedd". El resto de filas no está disponible.
+
+Rendimiento de velocidad: la model card menciona mejoras de hasta 2,1 veces la velocidad de decodificación frente a llama.cpp en la RTX 3090 y ganancias de prefill y de turnos de agente con NInfer-3090 v0.15.1, pero no se detallan cifras concretas de tokens por segundo en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 17,68 GiB de pesos más overhead de KV cache y activaciones; cabe en 24 GB con KV cache en int8, según las mediciones del autor.
-- GPU recomendadas: RTX 3090 (24 GB) es el objetivo principal y la plataforma de referencia (CUDA 12.8, Windows); Tesla V100 de 32 GB aparece en las gráficas de rendimiento con DFlash2 y MTP3.
-- GPU de consumo: sí, en RTX 3090; no se documenta compatibilidad con tarjetas de 16 GB o menos.
-- Opciones de despliegue: exclusivamente los binarios del fork `ashalliants/ninfer-3090` (comando `download-model qwen38-27b`); no es compatible con vLLM, llama.cpp, Ollama ni TGI, y las versiones antiguas del fork y el NInfer upstream lo rechazan al arrancar por falta de la ruta MLP down de 4 bits.
-- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; solo comparativas relativas (hasta 2,1× frente a llama.cpp en decode).
+- VRAM: el artefacto ocupa 17,68 GiB; cabe en una RTX 3090 de 24 GB dejando aproximadamente 6 GB para KV cache y activaciones. La KV cache puede usar `int8` (`--kv-dtype int8`), según los comandos de la model card.
+- GPU recomendadas: RTX 3090 (24 GB) es el objetivo principal; la model card también muestra resultados en Tesla V100 de 32 GB con DFlash2 y MTP3.
+- Consumo: no cabe en GPUs de consumo con menos de 20 GB (por ejemplo, RTX 3080 de 10 GB o 4070 de 12 GB) con este formato.
+- Despliegue: exclusivamente mediante el fork ashalliants/ninfer-3090 (script `download-model qwen38-27b`); no funciona con llama.cpp, vLLM, Ollama ni TGI. Upstream NInfer y builds antiguas del fork rechazan el artefacto al arrancar porque carecen de la ruta MLP down a 4 bits.
+- Requisitos de software: CUDA 12.8 en Windows según las mediciones.
+- Latencia y throughput: no se ofrecen cifras exactas; se indica hasta 2,1 veces más rápido que llama.cpp en decodificación y mejoras de prefill y turnos de agente con la versión v0.15.1 del fork.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / runtime |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-NInfer-3090 (este) | 27B | no disponible | `.ninfer` (17,68 GiB) | Apache 2.0 | Hugging Face, requiere fork NInfer-3090 |
-| neroued/Qwen3.8-27B-NInfer (upstream) | 27B | no disponible | `.ninfer` (20,44 GB) | Apache 2.0 | Hugging Face, NInfer upstream |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | Safetensors (precisión completa) | Apache 2.0 | Hugging Face |
-| Q8_0 GGUF de Unsloth (referencia de calidad) | 27B | no disponible | GGUF | Apache 2.0 | Usado como referencia de KLD, no como alternativa de despliegue |
+| Qwen3.8-27B-NInfer-3090 (este) | 27 B | No disponible | Perplejidad held-out 4,3224; KLD 0,0304 (primera revisión) | Apache 2.0 | `.ninfer`, fork ninfer-3090 |
+| neroued/Qwen3.8-27B-NInfer (upstream) | 27 B | No disponible | Perplejidad held-out 4,3396; KLD 0,0376 | Apache 2.0 | `.ninfer`, NInfer upstream |
+| Qwen/Qwen3.8-27B (base) | 27 B | No disponible | Referencia de precisión completa | Apache 2.0 | Safetensors, Transformers |
+| GGUF Q8_0 de Unsloth (referencia de KLD) | 27 B | No disponible | Usado como referencia de precisión | No disponible | GGUF, llama.cpp |
 
-La comparativa se limita al ecosistema del propio modelo base porque la información proporcionada no incluye alternativas de otros fabricantes con parámetros o contexto verificables.
+No se han encontrado en la información proporcionada comparaciones con modelos de otros fabricantes de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es un checkpoint estándar: requiere los binarios del fork `ashalliants/ninfer-3090` y falla al arrancar con NInfer upstream o con versiones antiguas del fork.
-- La cuantización mixta de 4 y 5 bits introduce degradación medible: la perplejidad en el corpus retenido es un 0,40 % mejor que upstream pero un 0,13 % peor que la primera revisión, con un retroceso concentrado en wikipedia en chino (9,14 a 9,27).
-- La model card declara `inference: false`; no se puede cargar con Transformers, vLLM, llama.cpp, Ollama ni TGI.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones idiomáticas del modelo base en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la obligación de usar un fork concreto y la ausencia de soporte upstream añaden riesgo operativo en producción.
-- El repositorio tiene 49.587 descargas y 6 likes en el momento de la consulta, con mantenimiento activo (última actualización 2026-11-27); la estabilidad a largo plazo del fork no está garantizada.
-- La revisión del 16 de noviembre de 2026 cambió la asignación de bits; los scripts `download-model` de versiones anteriores siguen descargando la primera revisión por pin, lo que puede provocar inconsistencias entre entornos.
+- El artefacto solo funciona con el fork ashalliants/ninfer-3090; no es un checkpoint de Transformers, no está en safetensors ni en GGUF, y el NInfer upstream lo rechaza.
+- Los requisitos de software (CUDA 12.8, Windows en las mediciones) limitan la portabilidad; no hay datos de rendimiento en Linux.
+- La cuantización mixta 4/5/6 bits introduce pérdida de precisión: la perplejidad en el corpus held-out es 4,3224 frente a 4,3396 del upstream, y la KLD frente a Q8_0 es 0,0304 (primera revisión), lo que implica divergencia respecto al modelo en precisión completa.
+- La revisión de 2026-11-16 empeora ligeramente el corpus held-out en chino Wikipedia (de 9,14 a 9,27) respecto a la primera revisión, aunque mejora arXiv, código y chat.
+- La lista de idiomas oficiales no está disponible; solo se confirma evaluación en inglés y chino.
+- El modelo base puede alucinar y presentar sesgos, como cualquier LLM; no hay documentación específica de mitigaciones en la información disponible.
+- Riesgo de consumo de VRAM: 17,68 GiB de pesos más KV cache y activaciones; en RTX 3090 de 24 GB el margen es limitado con contextos largos.
+- El repositorio ocupa 38,0 GB, aunque el archivo de pesos son 17,68 GiB, por lo que el espacio en disco debe planificarse en consecuencia.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3.8-27B no se detallan en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WarlaxZ/Qwen3.8-27B-NInfer-3090
+- Repositorio Hugging Face: https://huggingface.co/WarlaxZ/Qwen3.8-27B-NInfer-3090
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Artefacto upstream: https://huggingface.co/neroued/Qwen3.8-27B-NInfer
-- Repositorio del fork: https://github.com/ashalliants/ninfer-3090
-- Pull request de la revisión de noviembre de 2026: https://github.com/ashalliants/ninfer-3090/pull/445
+- Motor y convertidor (fork): https://github.com/ashalliants/ninfer-3090
+- Pull request de la revisión: https://github.com/ashalliants/ninfer-3090/pull/445

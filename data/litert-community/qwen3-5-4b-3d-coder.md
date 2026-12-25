@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Qwen3.5-4B-3D-Coder es un ajuste fino (fine-tune) de Qwen/Qwen3.5-4B desarrollado por CCORE, orientado a la generacion de codigo y, en particular, a la creacion de escenas 3D interactivas en Three.js: a partir de una descripcion textual, el modelo escribe un unico archivo HTML autocontenido. La version aqui documentada es la conversion de ese modelo a LiteRT-LM (`.litertlm`) realizada por la comunidad litert-community, pensada para ejecucion on-device y en el edge con la libreria `litert-lm` de Google AI Edge.
+Qwen3.5-4B-3D-Coder es un ajuste fino de Qwen/Qwen3.5-4B realizado por CCORE y centrado en la generación de código para escenas 3D interactivas en Three.js: a partir de una descripción textual produce un único archivo HTML autocontenido. La versión documentada aquí es la conversión a LiteRT-LM (`.litertlm`) publicada por litert-community para ejecución en dispositivo (móviles Android, iPhone, macOS), no la publicación oficial de Qwen.
 
-El modelo hereda la arquitectura hibrida de Qwen3.5-4B: 32 capas de decodificador que alternan tres capas Gated DeltaNet (atencion lineal) por cada capa de atencion completa, con tamano oculto 2560, 16 cabezas de consulta y 4 cabezas KV de 256 dimensiones en las capas de atencion completa, y un vocabulario ligado de 248.320 entradas. El repositorio distribuye cuatro archivos `.litertlm` cuantizados en int4 mixto con cache KV de 16.384 o 32.768 tokens, en variantes de CPU y de GPU compuesta.
+El modelo base tiene 32 capas decodificadoras que alternan tres capas de Gated DeltaNet (atención lineal) con una capa de atención completa, tamaño oculto de 2560, 16 cabezas de consulta y 4 de KV de 256 dimensiones en las capas de atención completa, y un vocabulario enlazado de 248.320 entradas. El paquete LiteRT-LM pesa alrededor de 2,7 GB y soporta ventanas de contexto de 16.384 o 32.768 tokens según la variante.
 
-Su relevancia radica en que permite ejecutar un modelo de 4B especializado en codigo Three.js directamente en moviles Android y en equipos Apple Silicon, sin depender de servidores externos, con pesos de aproximadamente 2,7 GB por archivo y licencia Apache-2.0. No es un lanzamiento oficial de Qwen, sino un fine-tune de terceros.
+Es relevante porque demuestra un flujo de trabajo de cuantización mixta int4 con compuestos GPU para inferencia local de modelos de código con contexto largo, con licencia Apache-2.0 y sin dependencia de infraestructura en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Qwen3.5: 32 capas de decodificador, patron de 3 capas Gated DeltaNet (atencion lineal) por cada capa de atencion completa |
-| Parametros totales | 4B (modelo base Qwen/Qwen3.5-4B) |
+| Arquitectura | Transformer híbrido: 32 capas decodificadoras (3x Gated DeltaNet / atención lineal + 1x atención completa), tamaño oculto 2560, 16 cabezas de consulta y 4 de KV (dim. 256) en capas de atención completa |
+| Parametros totales | No disponible explícitamente; el identificador indica 4B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16.384 o 32.768 tokens segun archivo (cache KV `ekv16384` / `ekv32768`) |
-| Tipos de cuantizacion | int4 mixto (`mixed_int4`) en los cuatro archivos `.litertlm` |
+| Longitud de contexto | 16.384 o 32.768 tokens según archivo |
+| Tipos de cuantizacion | Mixta int4 (`mixed_int4`) en los cuatro `.litertlm` publicados |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`); tamano de repo 21,8 GB en total, 2,7 GB por archivo individual |
-| Tamano oculto | 2560 |
-| Cabezas de atencion | 16 cabezas de consulta, 4 cabezas KV de 256 dimensiones (en capas de atencion completa) |
-| Vocabulario | 248.320 entradas, ligado (tied) |
-| Vision | No convertida: solo decodificador de texto (texto entra, texto sale) |
-| Modo thinking | Desactivado (`supports_thinking: false`) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el repositorio original usa safetensors |
+| Vocabulario | 248.320 entradas, enlazado |
+| Vision encoder | No convertido en esta versión (solo texto) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura proviene de Qwen3.5-4B: un transformer hibrido que combina capas Gated DeltaNet (una forma de atencion lineal con estado recurrente) con capas de atencion completa en una proporcion de tres a una. Este diseno reduce el coste computacional y de memoria de la cache KV en secuencias largas respecto a un transformer puramente de atencion completa, lo que resulta clave para su despliegue en dispositivos moviles con memoria limitada.
+El modelo base Qwen3.5-4B combina capas de atención lineal (Gated DeltaNet) con capas de atención completa en una proporción 3:1, lo que reduce coste de memoria del caché KV frente a un Transformer denso con atención completa en todas las capas. Según el informe técnico de CCORE, el ajuste se hizo con fine-tuning completo de los parámetros del lenguaje, con el codificador de visión congelado, seguido de una etapa corta con LoRA. El conjunto de entrenamiento es `ccore/ThreeJS-3D-Scenes`: 3.933 escenas de entrenamiento (cada una con prompt, traza de razonamiento completa y HTML final) y 213 escenas de validación excluidas de las actualizaciones de pesos. No se indica número de tokens de entrenamiento ni uso de RLHF/DPO.
 
-Segun el informe tecnico del modelo base de CCORE, el ajuste consistio en un fine-tuning completo de los parametros del lenguaje con el codificador de vision congelado, seguido de una etapa breve de LoRA, sobre el dataset `ccore/ThreeJS-3D-Scenes`: 3.933 escenas de entrenamiento, cada una compuesta por un prompt, una traza de razonamiento completa y el archivo HTML de respuesta completo, con 213 escenas de validacion excluidas de la actualizacion de pesos. La conversion a LiteRT-LM se realizo con `litert-torch` (commit 115a1360 con el parche de Qwen3.5 de `hf-to-litertlm`) para LiteRT-LM 0.19.0; los dos archivos de GPU requieren LiteRT-LM 0.20.0 o superior. La plantilla siempre inserta las etiquetas think vacias tras el apertura del asistente, de modo que el modelo no genera razonamiento aunque se active `enable_thinking`.
+La conversión a LiteRT-LM se generó con litert-torch (commit 115a1360) y el parche de Qwen3.5 de hf-to-litertlm para LiteRT-LM 0.19.0; los archivos GPU requieren LiteRT-LM 0.20.0 o posterior. Las variantes `gpu_composite` reorganizan los pesos en un grafo con operaciones compuestas GPU. Esta conversión incluye solo el decodificador de texto y declara `supports_thinking: false`; la plantilla inserta una traza de razonamiento vacía mediante etiquetas think y el parámetro `enable_thinking` no tiene efecto.
 
 ## Capacidades
 
-- Generacion de codigo especializada en escenas 3D interactivas con Three.js: produce un unico archivo HTML autocontenido a partir de una descripcion textual.
-- Generacion de texto general y respuestas conversacionales (heredadas del modelo base Qwen3.5-4B).
-- Soporte de tool calling / function calling: los metadatos LLM incluyen `tool_call_config` y `supports_function_calling: true` desde el 2026-11-03, de modo que LiteRT-LM 0.19.0 devuelve las llamadas como llamadas a herramientas y no como texto.
-- Edicion y retitulado de archivos de escena existentes: en una prueba con un archivo de 1.108 lineas y 25.500 tokens de prompt mas respuesta, devolvio el archivo cambiando solo el titulo.
-- Ejecucion on-device en Android (GPU) y en macOS con Apple Silicon (CPU y GPU via WebGPU), con archivos especificos para cada backend.
-- Capacidades multilingues: no disponible (los idiomas no estan declarados en la model card).
-- Modo thinking: no disponible; el modelo siempre responde sin razonamiento explicito.
-- Vision: no incluida en esta conversion (solo decodificador de texto).
+- Generación de código para escenas interactivas 3D en Three.js: produce un HTML autocontenido desde una descripción textual.
+- Capacidad de código general heredada de Qwen3.5-4B, orientada a HTML, JavaScript y Three.js.
+- Soporte de conversaciones de contexto largo: 16.384 o 32.768 tokens según el archivo elegido.
+- Inferencia 100% local en dispositivo (texto a texto), sin nube.
+- Modo de pensamiento deshabilitado en esta conversión; la plantilla emite trazas vacías con etiquetas think.
+- Sin capacidades de visión en esta conversión (codificador congelado y no convertido).
+- Soporte de muestreo y generación autoregresiva estándar vía LiteRT-LM.
+- No se documenta soporte de tool calling, function calling ni orquestación de agentes.
 
 ## Casos de uso
 
-- Generacion de escenas 3D en el navegador sin servidor: a partir de una descripcion textual, el modelo produce un archivo HTML con Three.js que el usuario abre directamente en el navegador; es adecuado porque la salida es autocontenida y el modelo esta afinado especificamente sobre 3.933 escenas de ese tipo.
-- Prototipado rapido de visualizaciones 3D en movil: con el archivo de GPU de 16K en Android (probado en Pixel 11 Pro con 16 GB y en Snapdragon Galaxy S26 con 12 GB), se pueden generar escenas sencillas como un cubo giratorio sin conexion a red.
-- Asistente de codigo Three.js integrado en un IDE o editor local en macOS: usando el archivo de 32K en GPU via WebGPU con `litert-lm==0.20.1`, el modelo puede editar archivos de escena existentes (retitulado, cambios puntuales) manteniendo contexto de hasta 32K tokens.
-- Automatizacion de pipelines de generacion de contenido 3D en el edge: para lotes de descripciones que deban convertirse en demos HTML sin enviar datos a la nube, el modelo cabe en 2,7 GB de pesos y funciona en CPU de Apple M4 Max a 14,8 tok/s.
-- Educacion y formacion en programacion grafica: el modelo puede explicar y generar ejemplos de Three.js en un dispositivo local, util en entornos con conectividad limitada o requisitos de privacidad.
-- Agente con tool calling en LiteRT-LM: gracias a `supports_function_calling: true`, puede integrarse en un flujo de agente que decida llamar a herramientas (por ejemplo, guardar el HTML generado o ejecutar validaciones) devolviendo llamadas estructuradas.
-- Evaluacion comparativa de modelos on-device: sirve como referencia para medir latencia y calidad de generacion de codigo en moviles frente a otros modelos LiteRT-LM.
+- Generación de escenas 3D educativas en el navegador: el modelo recibe una descripción textual de una escena y devuelve un HTML autocontenido con Three.js listo para visualizar en un navegador, útil en materiales didácticos de geometría, física o visualización científica.
+- Prototipado rápido de demos 3D en aplicaciones web: el modelo permite a un desarrollador obtener una escena Three.js funcional sin escribir el código desde cero, integrándola directamente como página estática.
+- Asistencia creativa offline en dispositivos móviles: gracias a los 2,7 GB del paquete `.litertlm`, la generación de escenas 3D funciona completamente en un teléfono Android o iPhone, sin conexión, útil en contextos de campo o con restricciones de privacidad.
+- Edición y retitulado de escenas existentes: el modelo puede recibir un archivo HTML o una descripción amplia (por encima de 16.384 tokens con la variante de 32K) y modificarlo; la documentación cita una ejecución en la que retituló un archivo de 1.108 líneas manteniendo el resto intacto.
+- Generación de recursos didácticos para cursos de programación 3D: instructores pueden crear ejemplos reproducibles en Three.js describiendo la escena en lenguaje natural, aprovechando la ventana de hasta 32.768 tokens para incluir descripciones y código previos.
+- Integración en toolchains de escritorio macOS: mediante el paquete `litert-lm` 0.20.1 o posterior, se puede usar como backend local de generación de escenas desde scripts en Python, útil en pipelines de generación de contenido web o demos técnicas.
+- Evaluación local de modelos de código en el borde: el paquete permite medir latencia y calidad de modelos de 4B cuantizados en hardware móvil, útil para estudios comparativos de despliegue en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento proporcionados son:
-
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Velocidad de decodificacion | 14,8 tok/s | Mac Studio (Apple M4 Max), CPU, archivo de 16K, `litert-lm` 0.19.0, prefill de 1.024 tokens y 256 tokens generados (2026-11-02) |
-| Scene check (10 escenas) | 5 de 10 aprobadas | Mac, `litert-lm` 0.20.1, archivo de 16K y archivo de GPU de 16K |
-| Tool calling | 3 de 3 prompts devueltos como llamadas | Mac CPU, `litert-lm` 0.19.0, greedy, proceso nuevo por prompt |
-| Longitud de respuesta en escenas | Hasta 12.230 tokens | 5 de 10 respuestas de escena en Mac superaron 8.192 tokens |
-| Edicion de archivo largo | 1.108 lineas, 25.500 tokens prompt+respuesta | Mac GPU, archivo de 32K, `litert-lm` 0.20.1 |
+No se han publicado resultados de benchmarks en la informacion disponible. La documentacion del repositorio solo reporta comprobaciones cualitativas: en macOS con `litert-lm` 0.20.1, tanto el archivo GPU de 16K como el de 16K estándar pasaron 5 de las 10 escenas de la comprobación propia; en el archivo GPU de 32K, una ejecución superó los 16.384 tokens (25.500 en total) y devolvió el archivo con solo el título cambiado. La velocidad reportada es de 14,8 tokens/s en CPU de un Mac Studio (Apple M4 Max) con el archivo de 16K y `litert-lm` 0.19.0 (1.024 tokens de prefill, 256 generados, 2026-11-02).
 
 ## Requisitos de hardware
 
-- VRAM / memoria: cada archivo `.litertlm` ocupa aproximadamente 2,7 GB (2.711 MB el de 16K CPU, 2.768 MB el de 32K CPU, 2.692 MB el de 16K GPU, 2.713 MB el de 32K GPU). A esto hay que sumar la cache KV segun la longitud configurada.
-- GPU recomendadas: no hay GPU de escritorio probadas en la informacion disponible; el despliegue documentado es en Apple Silicon (Mac Studio M4 Max) y en GPU de moviles Android.
-- Dispositivos probados: Pixel 11 Pro (16 GB) con `max_num_tokens` 16.384 en el archivo de GPU de 16K; Snapdragon Galaxy S26 (12 GB) con `max_num_tokens` 8.192 (a 16.384 la memoria disponible bajaba de 1 GB y el test se detuvo). No se ha probado en iPhone.
-- En consumer GPU de escritorio: no disponible.
-- Opciones de despliegue: LiteRT-LM 0.19.0 o superior (0.20.0+ para los archivos de GPU), paquete Python `litert-lm` (Python 3.10 o superior; el backend GPU en macOS es WebGPU), CLI en C++ de LiteRT-LM v0.20.2 en Android, y la API Python con `backend=litert_lm.Backend.GPU()`.
-- Latencia y throughput: 14,8 tok/s en decodificacion sobre CPU de Apple M4 Max con el archivo de 16K. En el Snapdragon Galaxy S26 con 8.192 tokens, una escena completa no termino dentro del limite fijo de 10 minutos del CLI.
-- Nota de memoria: en el Galaxy S26 con 8.192 tokens, prompt y respuesta completa deben caber en esa ventana; 5 de las 10 respuestas de escena en Mac necesitaron mas.
+- VRAM/RAM: aproximadamente 2,7 GB para los pesos de cualquiera de los cuatro archivos `.litertlm` (2,69 a 2,77 GB según variante); a esto se suma el caché KV para 16.384 o 32.768 tokens.
+- Dispositivos probados por el autor: Pixel 11 Pro (16 GB) con `max_num_tokens` 16.384; Snapdragon Galaxy S26 (12 GB) obligado a `max_num_tokens` 8.192 porque a 16.384 la memoria disponible bajó de 1 GB y la ejecución se detuvo; Mac Studio con CPU Apple M4 Max a 14,8 tok/s.
+- iPhone: no probado por el autor; la documentación recomienda el archivo sin `gpu_composite` para iPhone o CPU.
+- GPU recomendadas: GPU de Android, GPU de Mac (vía WebGPU en el paquete PyPI de `litert-lm`), CPU de Mac y Apple Silicon; también se recomienda la CPU para iPhone.
+- La ventana de 32K con archivo GPU requiere LiteRT-LM 0.20.1 o posterior en Mac; en Android solo se ha probado el archivo GPU de 16K.
+- Opciones de despliegue: LiteRT-LM (paquete `litert-lm` 0.19.0/0.20.0/0.20.1/0.21.0 en Python 3.10+), CLI en C++ de LiteRT-LM v0.20.2 en Android. No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Limitación práctica: en Galaxy S26 con `max_num_tokens` 8.192, una escena completa puede no caber (5 de las 10 escenas probadas en Mac superaron los 8.192 tokens, hasta 12.230); el CLI de Android tiene un límite fijo de 10 minutos por ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| litert-community/Qwen3.5-4B-3D-Coder (este) | 4B | 16K o 32K segun archivo | LiteRT-LM (`.litertlm`), on-device | Apache-2.0 | Fine-tune de CCORE para Three.js; solo texto; thinking desactivado |
-| ccore/Qwen3.5-4B-3D-Coder | 4B | No disponible | Pesos originales (no LiteRT-LM) | Apache-2.0 | Modelo base del que deriva esta conversion; incluye vision en el original |
-| Qwen/Qwen3.5-4B | 4B | No disponible | Pesos originales | No disponible | Modelo base oficial de Qwen; proposito general, sin especializacion en Three.js |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+| Qwen3.5-4B-3D-Coder (LiteRT-LM, este) | ~4B (identificador) | 16.384 o 32.768 tokens | Apache-2.0 | `.litertlm` en HF; en dispositivo | Solo texto; ajuste específico para escenas Three.js; cuantización int4 mixta |
+| ccore/Qwen3.5-4B-3D-Coder (original safetensors) | ~4B | Configurable en el modelo base | Apache-2.0 | Safetensors en HF | Incluye codificador de visión congelado en el ajuste; servidor/GPU |
+| Qwen/Qwen3.5-4B (base oficial) | ~4B | No disponible en esta ficha | No disponible en esta ficha | HF | Modelo base oficial de Qwen; sin el ajuste específico de Three.js |
+| Otros modelos de código 3D/Three.js | No disponible | No disponible | No disponible | No disponible | No se identifican comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de vision no se ha convertido, por lo que el modelo no puede procesar imagenes aunque el modelo base original si la incluya.
-- Modo thinking desactivado: la plantilla inserta etiquetas think vacias y `enable_thinking` no tiene efecto; no genera trazas de razonamiento.
-- Ventana de contexto efectiva limitada en moviles: en el Galaxy S26 con 12 GB hay que bajar a 8.192 tokens, y 5 de 10 respuestas de escena en Mac superaron esa longitud (hasta 12.230 tokens), por lo que escenas complejas pueden truncarse o no completarse.
-- Rendimiento de calidad moderado: en el scene check de 10 escenas, tanto el archivo de 16K como el de GPU de 16K aprobaron 5 de 10.
-- No probado en iPhone ni en GPU de escritorio; el soporte en esos entornos es desconocido.
-- Es un fine-tune de terceros, no un lanzamiento oficial de Qwen; el comportamiento puede diferir del modelo base.
-- Riesgo de alucinacion en codigo generado: como cualquier modelo de codigo, puede producir APIs de Three.js inexistentes o escenas que no renderizan; conviene validar el HTML generado.
-- Sesgos conocidos: no disponible (no se documentan en la model card).
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y aviso de licencia; no obstante, el modelo base y el dataset de entrenamiento pueden tener condiciones adicionales no detalladas aqui.
-- Dependencia de version de runtime: los archivos de GPU requieren LiteRT-LM 0.20.0 o superior; los de CPU funcionan en 0.19.x. El backend GPU en macOS es WebGPU.
-- En Android, el CLI de LiteRT-LM v0.20.2 tiene un limite fijo de 10 minutos por ejecucion, lo que puede cortar generaciones largas.
+- Es una conversión no oficial: los archivos `.litertlm` solo contienen el decodificador de texto; el codificador de visión no está convertido y el modelo no admite entrada multimodal en esta versión.
+- El modo de pensamiento está deshabilitado (`supports_thinking: false`); `enable_thinking` no tiene efecto y la plantilla inserta trazas vacías con etiquetas think.
+- En dispositivos con 12 GB o menos (como el Galaxy S26), hay que reducir `max_num_tokens` a 8.192; incluso así, las escenas completas pueden superar el límite de la ventana (hasta 12.230 tokens observados), lo que provoca truncamiento.
+- El CLI de Android tiene un límite fijo de 10 minutos por ejecución; una escena completa puede no terminar dentro de ese tiempo.
+- El comportamiento en iPhone no está validado por el autor; la recomendación es usar el archivo sin `gpu_composite` en ese caso.
+- La evaluación cualitativa propia del autor aprueba 5 de las 10 escenas de su comprobación; los resultados pueden variar según prompt y dispositivo.
+- Riesgo de alucinación de APIs de Three.js o de código no ejecutable: no se publican benchmarks cuantitativos.
+- Idiomas soportados no disponibles; se desconoce el grado de calidad multilingüe fuera del inglés.
+- Licencia Apache-2.0: uso comercial permitido con las obligaciones habituales de atribución y distribución de la licencia; los archivos `gpu_composite` requieren LiteRT-LM 0.20.0 o superior.
+- No se documenta soporte de tool calling ni de agentes; si se necesita, hay que comprobarlo específicamente en LiteRT-LM.
 
 ## Enlaces
 
-- Hugging Face (esta conversion): https://huggingface.co/litert-community/Qwen3.5-4B-3D-Coder
-- Modelo base de CCORE: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder
-- Modelo base oficial de Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio LiteRT-LM en Hugging Face: https://huggingface.co/litert-community/Qwen3.5-4B-3D-Coder
+- Modelo original (safetensors): https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder
+- Informe técnico: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder/blob/main/Qwen3.5-4B-3D-Coder_Technical_Report.pdf
 - Dataset de entrenamiento: https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes
-- Informe tecnico: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder/blob/main/Qwen3.5-4B-3D-Coder_Technical_Report.pdf
-- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
-- Configuracion Qwen3.5 en LiteRT-LM v0.19.0: https://github.com/google-ai-edge/LiteRT-LM/blob/v0.19.0/models/qwen3_5/LlmMetadataProto.pbtext
-- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.5-4B
+- LiteRT-LM (repositorio): https://github.com/google-ai-edge/LiteRT-LM
+- hf-to-litertlm (conversión): https://github.com/john-rocky/hf-to-litertlm
+- Archivo 16K: https://huggingface.co/litert-community/Qwen3.5-4B-3D-Coder/blob/main/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm
+- Archivo 32K: https://huggingface.co/litert-community/Qwen3.5-4B-3D-Coder/blob/main/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm
+- Archivo GPU 16K: https://huggingface.co/litert-community/Qwen3.5-4B-3D-Coder/blob/main/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm
+- Archivo GPU 32K: https://huggingface.co/litert-community/Qwen3.5-4B-3D-Coder/blob/main/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm

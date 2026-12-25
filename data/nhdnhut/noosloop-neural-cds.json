@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "nhdnhut/NoosLoop-Neural-CDS",
+  "slug": "nhdnhut-noosloop-neural-cds",
+  "author": "nhdnhut",
+  "url": "https://huggingface.co/nhdnhut/NoosLoop-Neural-CDS",
+  "created_at": "2026-12-25T09:27:29.000Z",
+  "updated_at": "2026-12-25T09:49:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "active-learning",
+    "active-testing",
+    "model-evaluation",
+    "tabular-data",
+    "noosloop",
+    "en",
+    "arxiv:2507.23771",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3457,
+  "parameters_human": "3457",
+  "storage_bytes": 19072,
+  "storage_human": "19072 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "clearstep-cue",
   "url": "https://huggingface.co/clearstep-cue/phonon-voice",
   "created_at": "2026-11-25T04:46:30.000Z",
-  "updated_at": "2026-11-25T04:47:24.000Z",
+  "updated_at": "2026-12-24T11:33:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

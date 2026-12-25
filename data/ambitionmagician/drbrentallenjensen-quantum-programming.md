@@ -2,96 +2,90 @@
 
 ## Resumen
 
-El modelo `ambitionmagician/drbrentallenjensen-quantum-programming` es un ajuste fino especializado en programación cuántica desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye sobre el modelo base `HuggingFaceTB/SmolLM3-3B`, al que se ha incorporado un adaptador especializado y posteriormente se ha cuantizado en formato GGUF Q4_K_M (aproximadamente 1,9 GB). Su objetivo es ofrecer respuestas claras y enfocadas sobre qubits, circuitos cuánticos y algoritmos cuánticos en hardware convencional, sin necesidad de conexión a la nube ni de cuenta de usuario.
+`ambitionmagician/drbrentallenjensen-quantum-programming` es un modelo especializado en programación cuántica publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de la cuenta `ambitionmagician` en Hugging Face. Se trata de un ajuste fino del modelo base SmolLM3-3B de HuggingFaceTB, con un adaptador especializado fusionado y cuantizado a GGUF Q4_K_M, diseñado para responder preguntas en inglés sobre cúbits, circuitos y algoritmos cuánticos en hardware convencional y sin conexión a la nube.
 
-El modelo se presenta como una herramienta de estudio y referencia offline, orientada a aprender pensamiento de circuitos, revisar ejemplos al estilo Qiskit y comprender las capacidades y limitaciones reales de la computación cuántica. Por su tamaño y formato GGUF, está pensado para ejecutarse en equipos de consumo mediante Ollama o cualquier runner compatible con llama.cpp. Es una versión demo gratuita; el autor comercializa por separado un kit Pro con un especialista de mayor tamaño y una biblioteca de referencia consultable.
+El modelo resuelve un caso de uso concreto: servir como compañero de estudio offline para aprendizaje de pensamiento de circuitos, ejemplos al estilo Qiskit y comparación de enfoques cuánticos, con un tamaño de repositorio de 1,9 GB que cabe en equipos de consumo. Su relevancia radica en la combinación de especialización temática, licencia Apache-2.0 permisiva y despliegue sencillo mediante Ollama o cualquier runner compatible con llama.cpp, sin necesidad de cuenta ni servicios externos.
 
-La relevancia actual del modelo radica en su enfoque de especialización vertical sobre un modelo pequeño, demostrando que es posible obtener mejoras medibles en un dominio técnico concreto (el autor reporta una mejora de +0,6956 en F1 medio de conjunto de tokens sobre el modelo base en su examen de programación cuántica) manteniendo un despliegue totalmente local y ligero.
+El autor lo presenta explícitamente como una demo gratuita de un kit comercial mayor ("Pro kit") que incluye un especialista de mayor tamaño y una biblioteca de referencia consultable. El modelo tiene 3.075.098.624 parámetros totales según los metadatos del Hub y soporta únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; detalles de la arquitectura base no disponibles en la informacion proporcionada) |
-| Parametros totales | 3B (modelo base SmolLM3-3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (aproximadamente 1,9 GB) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B; detalles de capas y atención no disponibles) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | No aplica (no es MoE; no disponible confirmación de arquitectura híbrida) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización publicada en el repo) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer de 3.000 millones de parámetros, sobre el que se ha fusionado un adaptador especializado en programación cuántica. El resultado se ha cuantizado a GGUF Q4_K_M, lo que reduce el tamaño de los pesos a aproximadamente 1,9 GB y permite la inferencia en hardware convencional.
+El modelo parte de SmolLM3-3B de HuggingFaceTB como base y aplica un adaptador especializado en programación cuántica que se fusiona en los pesos antes de cuantizar a GGUF Q4_K_M. La model card no detalla la arquitectura interna (número de capas, cabezas de atención, tipo de atención o si emplea técnicas híbridas), por lo que estos datos figuran como no disponibles. Tampoco se especifica el volumen de tokens de entrenamiento del adaptador ni la composición del dataset utilizado.
 
-Los datos concretos de entrenamiento del adaptador (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. El autor reporta una mejora de +0,6956 en F1 medio de conjunto de tokens sobre el modelo base en su examen de programación cuántica de retención, compuesto por ejercicios plantilla dentro de la distribución. El propio autor advierte que una puntuación en ejercicios de entrenamiento no constituye una garantía de rendimiento en campo.
+El autor reporta una única métrica de entrenamiento: un incremento de +0,6956 en F1 medio sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en un examen interno de programación cuántica con ejercicios templados en distribución. El propio autor advierte que esta puntuación de examen no constituye una garantía de rendimiento en campo. No se documenta el uso de RLHF, DPO u otras técnicas de alineación en el adaptador.
 
 ## Capacidades
 
-- Generación de texto en inglés con enfoque en programación cuántica.
-- Explicación de conceptos de qubits, circuitos cuánticos y algoritmos cuánticos.
-- Estudio y revisión de ejemplos al estilo Qiskit.
-- Comparación de opciones y recorrido de ejemplos resueltos paso a paso.
-- Generación de preguntas tipo examen y cuestionarios de práctica.
-- Redacción de preguntas para consultar a un experto humano.
-- Ejecución totalmente offline, sin necesidad de nube ni cuenta.
-- No se ha documentado soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se ha documentado soporte multilingüe más allá del inglés.
-- No se ha documentado modo de razonamiento (thinking) ni capacidades de visión o audio.
+- Generación de texto en inglés centrada en conceptos de programación cuántica: cúbits, circuitos, puertas y algoritmos.
+- Explicación de ideas con distintos niveles de profundidad (explicaciones simples, comparaciones entre opciones).
+- Resolución guiada de ejemplos trabajados y ejemplos de estilo Qiskit.
+- Soporte de modo conversacional (etiqueta `conversational` en los metadatos del Hub).
+- Generación de preguntas de repaso y cuestionarios para preparación de exámenes.
+- Redacción de preguntas para consultar a expertos humanos.
+- Ejecución completamente offline, sin dependencia de servicios en la nube.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Estudio autónomo de programación cuántica: el modelo actúa como compañero de estudio para explicar conceptos de qubits y circuitos de forma sencilla, útil para estudiantes que preparan exámenes o repasan fundamentos sin conexión.
-- Revisión de ejemplos Qiskit: permite recorrer fragmentos de código al estilo Qiskit y comprender su lógica, adecuado para quien aprende programación cuántica y necesita explicaciones guiadas.
-- Preparación de exámenes: el modelo puede generar cuestionarios y preguntas de práctica sobre algoritmos cuánticos, aprovechando su especialización en el dominio.
-- Redacción de preguntas para expertos: ayuda a formular preguntas precisas y bien estructuradas que el usuario pueda llevar a un especialista humano o a un foro técnico.
-- Uso en entornos sin conectividad: al ejecutarse offline con Ollama o llama.cpp, es adecuado para trabajo de campo, vuelos o lugares sin acceso a internet.
-- Comparación de alternativas técnicas: el modelo puede contrastar dos enfoques o algoritmos cuánticos, útil como apoyo en la toma de decisiones iniciales de estudio.
-- Formación introductoria en empresas o aulas: al ser ligero (aproximadamente 1,9 GB en Q4_K_M) y de licencia Apache-2.0, puede desplegarse en equipos modestos para sesiones formativas introductorias.
+- Estudio autónomo de programación cuántica: el modelo actúa como compañero de estudio que explica conceptos de cúbits y circuitos en inglés y permite repasar sin conexión, útil en entornos sin acceso a internet.
+- Preparación de exámenes: el modelo puede generar cuestionarios y preguntas de repaso sobre algoritmos cuánticos y puertas lógicas, aprovechando su especialización temática.
+- Exploración de ejemplos de estilo Qiskit: sirve para recorrer ejemplos trabajados y entender la lógica de circuitos antes de ejecutarlos en un entorno real.
+- Formación en campo o en vuelo: al ejecutarse offline con Ollama o llama.cpp, es viable en portátiles sin conectividad para consultas puntuales sobre conceptos cuánticos.
+- Redacción de preguntas para expertos: el modelo ayuda a formular preguntas técnicas bien estructuradas que luego se validan con especialistas.
+- Comparación de enfoques: permite contrastar alternativas de diseño de circuitos o algoritmos a nivel conceptual, siempre con verificación posterior en fuentes primarias.
+- Prototipado educativo en aulas o talleres: con licencia Apache-2.0 y 1,9 GB de tamaño, se puede desplegar en equipos modestos para sesiones formativas.
 
 ## Benchmarks y rendimiento
 
-El único dato de rendimiento publicado en la información disponible es la mejora reportada por el autor en su propio examen de programación cuántica:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento reportado por el autor es:
 
-| Metrica | Valor |
-|---|---|
-| Delta F1 medio de conjunto de tokens sobre el modelo base (examen de retencion de programacion cuantica, ejercicios plantilla en distribucion) | +0,6956 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte explícitamente que la puntuación en ejercicios de entrenamiento no es una garantía de rendimiento en campo.
+| Metrica | Valor | Notas |
+|---|---|---|
+| Mean token-set F1 (examen interno de programación cuántica) | +0,6956 sobre el modelo base | Ejercicios templados en distribución; el autor advierte que no es garantía de rendimiento en campo |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,9 GB para los pesos en GGUF Q4_K_M, más overhead de contexto y runtime (estimación típica de 2,5 a 3,5 GB en total, no confirmada en la información disponible).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, es compatible con GPUs de consumo.
-- Cabe en GPU de consumo: sí, por el tamaño de 1,9 GB en Q4_K_M es apto para GPUs de consumo con al menos 4 GB de VRAM (estimación basada en el tamaño del archivo; no confirmada por el autor).
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-quantum-programming`) y cualquier runner compatible con llama.cpp.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB en cuantización Q4_K_M (archivo de 1,9 GB más overhead de contexto y caché KV).
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; funcionamiento cómodo en RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más; también es viable en CPU con llama.cpp.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-quantum-programming`), llama.cpp y cualquier runner compatible con GGUF; los metadatos indican compatibilidad con endpoints (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-quantum-programming | 3B (base SmolLM3-3B) | no disponible | Delta F1 +0,6956 sobre base en examen propio de programacion cuantica | Apache-2.0 | Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B (modelo base) | 3B | no disponible en la informacion proporcionada | Referencia base del ajuste | Apache-2.0 | Hugging Face |
-| Otros especialistas en programacion cuantica de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ambitionmagician/drbrentallenjensen-quantum-programming | 3,07 B | No disponible | Programación cuántica (inglés) | Apache-2.0 | Hugging Face, Ollama |
+| HuggingFaceTB/SmolLM3-3B (modelo base) | ~3 B | No disponible en esta ficha | Generalista multilingüe | Apache-2.0 (según base) | Hugging Face |
+| Otros especialistas GGUF de 3 B | No disponible | No disponible | Variable | Variable | Variable |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas específicas de la misma categoría (especialistas en programación cuántica). La comparación más directa disponible es con el modelo base SmolLM3-3B, sobre el que el autor reporta la mejora mencionada.
+La comparación directa con otros especialistas en programación cuántica no está disponible en la información proporcionada. El modelo base SmolLM3-3B es el único punto de referencia documentado, y el autor reporta una mejora de +0,6956 en F1 medio de tokens sobre él en su examen interno.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que es un modelo demo pequeño que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato crítico contra fuentes primarias.
-- Riesgo de alucinación: al ser un modelo de 3B especializado, puede generar contenido plausible pero incorrecto en detalles técnicos de programación cuántica.
-- La métrica de rendimiento reportada (+0,6956 F1) proviene de ejercicios plantilla dentro de la distribución, no de una evaluación en campo; el propio autor lo señala como caveat.
-- Idioma: solo inglés; no se ha documentado soporte para castellano ni otros idiomas.
-- Longitud de contexto: no disponible, por lo que no se puede garantizar el manejo de conversaciones o documentos largos.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
-- No es un sustituto de juicio profesional licenciado, normativa vigente ni procedimientos de sitio, según el propio autor.
-- No se ha documentado soporte de tool calling, agentes ni razonamiento multi-paso, lo que limita su integración en pipelines automatizados complejos.
-- El modelo se presenta como demo gratuita; el autor comercializa por separado un kit Pro con un especialista de mayor tamaño, lo que puede implicar que la versión demo tenga capacidades deliberadamente limitadas.
+- El propio autor advierte que es un modelo pequeño de demostración y que "puede ser fluido y equivocado"; recomienda verificar cualquier afirmación crítica contra fuentes primarias.
+- Riesgo de alucinación relevante en un dominio técnico como la programación cuántica, donde los errores conceptuales o de sintaxis pueden pasar desapercibidos.
+- No es sustituto del juicio profesional licenciado, de normativas vigentes ni de procedimientos de sitio.
+- Soporte exclusivo de inglés: no se garantiza calidad en castellano ni en otros idiomas.
+- La métrica de rendimiento reportada proviene de un examen interno con ejercicios templados en distribución, no de benchmarks independientes.
+- La longitud de contexto no está documentada, lo que dificulta planificar conversaciones largas o documentos extensos.
+- Licencia Apache-2.0: permite uso comercial con atribución, pero el autor comercializa un "Pro kit" de pago que puede ofrecer mejores prestaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-quantum-programming
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-quantum-programming
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

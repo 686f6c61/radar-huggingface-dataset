@@ -2,99 +2,98 @@
 
 ## Resumen
 
-DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT es una conversión a LiteRT-LM del modelo Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B, un modelo de razonamiento de 4B parámetros destilado de DeepSeek-V4-Pro en "Max Effect mode" según la model card del autor original. La conversión la firma el usuario mlboydaisuke y está orientada a inferencia on-device y en el borde (edge), con cuantización int8 y dos ficheros `.litertlm` diferenciados por versión del runtime: `_v0200` para LiteRT-LM 0.20.0 y `_v0190` para LiteRT-LM 0.19.x.
+DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT es una conversion a LiteRT-LM del modelo Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B, un modelo de razonamiento ligero de 4B de parametros destilado de DeepSeek-V4-Pro en modo Max Effect segun la model card original. La conversion la mantiene el usuario mlboydaisuke y esta pensada para inferencia on-device en edge: moviles Android, Mac con Apple Silicon y otros entornos donde LiteRT-LM ofrezca backend GPU o CPU. El repositorio contiene unicamente la parte de texto del checkpoint original, por lo que no admite entrada de imagenes.
 
-El modelo emplea una arquitectura híbrida (etiqueta `hybrid` y `gated-deltanet` en los metadatos), con una ventana de contexto de 4.096 tokens por fichero. Los ficheros contienen únicamente la parte de texto del checkpoint original, por lo que no acepta entrada de imagen. Por defecto el modelo "piensa" antes de responder, imprimiendo su cadena de razonamiento entre las etiquetas `[thought]` y `[/thought]` en la CLI de LiteRT-LM.
+La arquitectura del modelo base es hibrida e incluye modulos Gated DeltaNet (segun los tags del repo), y el modelo piensa antes de responder por defecto, emitiendo razonamiento dentro de etiquetas think que la CLI de LiteRT-LM delimitа con `[thought]` y `[/thought]`. El contexto maximo de los ficheros exportados es de 4.096 tokens. La relevancia practica reside en que permite ejecutar un modelo de razonamiento de 4B en hardware de consumo y movil con cuantizacion int8, algo poco comun en la categoria.
 
-Su relevancia radica en que permite ejecutar un modelo de razonamiento de 4B parámetros en dispositivos móviles (Pixel 11 Pro, Galaxy S26) y en portátiles Apple Silicon (M4 Max), con un rendimiento medido de 9,16 tok/s en decodificación sobre la CPU de un Galaxy S26 con el fichero `_v0190`. El repositorio ocupa 8,7 GB y cada fichero pesa aproximadamente 4,37 GB.
+El repo incluye dos ficheros `.litertlm` de pesos mayoritariamente int8 (unos 4,37 GB cada uno), diferenciados por la version de LiteRT-LM que los ejecuta: `_v0200` para LiteRT-LM 0.20.0 y `_v0190` para LiteRT-LM 0.19.x. Se distribuye bajo licencia Apache 2.0 y acumula 330 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con Gated DeltaNet (etiquetas `hybrid`, `gated-deltanet`, `qwen3_5`) |
-| Parametros totales | 4B (según nombre del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Hibrida, con modulos Gated DeltaNet (tag `gated-deltanet`, tag `hybrid`, tag `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 4B (segun el nombre del modelo base) |
+| Parametros activos | No disponible |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | int8 (cuantización "mostly int8" en ambos ficheros) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Int8 (pesos mayoritariamente int8 en los dos `.litertlm`) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), dos variantes: `_v0200` y `_v0190` |
+| Formato de pesos | `.litertlm` (LiteRT-LM), dos variantes: `_v0200` (4.367.990.784 bytes) y `_v0190` (4.367.794.176 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B, se describe como un modelo de razonamiento ligero de 4B parámetros destilado de DeepSeek-V4-Pro en "Max Effect mode". Los metadatos indican una arquitectura híbrida con capas Gated DeltaNet (una variante de atención lineal con estado recurrente) combinada con capas de atención clásica, dentro de la familia Qwen3.5. La conversión a LiteRT-LM se realizó con `litert-torch` y conserva principalmente pesos int8.
+El modelo base, Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B, se describe en su model card como un modelo de razonamiento ligero de 4B destilado de DeepSeek-V4-Pro en modo Max Effect. Los tags del repositorio de conversion apuntan a una arquitectura hibrida (`hybrid`) con modulos Gated DeltaNet (`gated-deltanet`) y componentes asociados a la familia Qwen 3.5 (`qwen3_5`), una combinacion que suele emplear capas de atencion con estado recurrente para reducir coste de decodificacion en secuencias largas. No hay informacion publicada sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO ni sobre innovaciones adicionales del proceso de destilacion.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa. La model card menciona que el modelo original, ejecutado de forma greedy, termina su cadena de razonamiento con los mismos tokens peculiares que la conversión (`Paris.cw` en la pregunta de prueba), lo que confirma que ese comportamiento proviene del modelo y no de la cuantización.
+La conversion a LiteRT-LM se realizo con `litert-torch` y conserva unicamente la parte de texto del checkpoint original. Los dos ficheros exportados contienen pesos en int8 y se diferencian por la version del runtime: `_v0200` esta pensado para LiteRT-LM 0.20.0 y `_v0190` para LiteRT-LM 0.19.x. La model card advierte de una incompatibilidad conocida: el fichero `_v0190` mantiene el estado de convolucion corta en formato channels-first (`[1, 8192, 3]`), que el backend GPU de LiteRT-LM 0.20.0 rechaza, por lo que en esa version debe usarse `_v0200`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo piensa antes de responder por defecto, mostrando su cadena de razonamiento en la CLI entre `[thought]` y `[/thought]`.
-- Modo de razonamiento activado por defecto, sin indicación de que pueda desactivarse desde la configuración de LiteRT-LM.
-- Capacidad de responder preguntas factuales y aritméticas sencillas (se verificó una pregunta de precio unitario en Google AI Edge Gallery).
-- No acepta entrada de imagen: los ficheros contienen solo la parte de texto del checkpoint.
-- Soporte de tool calling: la model card advierte que las versiones de LiteRT-LM anteriores a 0.19.0 devuelven las llamadas a herramientas de Qwen3.5 como texto plano, lo que implica que las versiones 0.19.x y 0.20.0 sí soportan tool calling estructurado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de audio, visión ni agentes multi-paso.
+- Generacion de texto con modo de razonamiento activado por defecto: el modelo emite un bloque de pensamiento antes de la respuesta final.
+- Razonamiento de multiples pasos dentro de la ventana de 4.096 tokens.
+- El modelo base se presenta como un modelo de razonamiento destilado; no hay datos publicados sobre rendimiento en codigo, matematicas o tareas especificas.
+- Capacidades multilingues: no disponibles (el campo de idiomas del repo no esta cumplimentado).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Entrada de imagenes: no soportada (los ficheros contienen solo la parte de texto).
+- Ejecucion en backend GPU y CPU de LiteRT-LM, en Android y macOS.
 
 ## Casos de uso
 
-- Asistentes de razonamiento on-device en móviles: el modelo cabe en un Pixel 11 Pro (16 GB) ejecutándose en GPU dentro de Google AI Edge Gallery, lo que permite respuestas razonadas sin conexión a la nube en un dispositivo de bolsillo.
-- Aplicaciones de borde con privacidad: al ejecutarse íntegramente en el dispositivo, es adecuado para procesar consultas sensibles (datos médicos, financieros, personales) sin enviar información a servidores externos.
-- Verificación aritmética y preguntas factuales en apps móviles: la model card confirma que respondió correctamente a una pregunta de precio unitario en un Pixel 11 Pro, lo que lo hace útil para calculadoras asistidas, comparadores de precios o asistentes de compra.
-- Prototipado en portátiles Apple Silicon: se ejecutó con LiteRT-LM 0.20.0 desde PyPI en GPU y CPU sobre un Mac M4 Max, lo que permite desarrollar y probar aplicaciones de borde antes de desplegarlas en Android.
-- Integración en pipelines de tool calling en dispositivos: con LiteRT-LM 0.19.x o superior, las llamadas a herramientas se devuelven de forma estructurada, lo que permite conectar el modelo a APIs locales (calendario, contactos, ficheros) en una app Android.
-- Evaluación de modelos de razonamiento destilados en entornos con recursos limitados: al ser una conversión int8 de un modelo de 4B, sirve para estudiar el impacto de la cuantización y del runtime LiteRT-LM en la calidad del razonamiento en el borde.
-- Despliegue en dispositivos con Android 16/17 mediante el binario `litert_lm_main`: la model card documenta ejecuciones en Galaxy S26 (CPU) y Pixel 11 Pro (GPU), lo que lo hace adecuado para aplicaciones Android nativas que requieran inferencia local.
+- Asistentes on-device en movil Android: integracion en aplicaciones tipo Google AI Edge Gallery para consultas de razonamiento locales sin conexion, aprovechando el backend GPU en dispositivos con 16 GB de RAM como el Pixel 11 Pro.
+- Privacidad en el dispositivo: procesamiento de preguntas sensibles (datos financieros, medicos o personales) sin enviar informacion a servidores externos, gracias a que el modelo se ejecuta completamente en local.
+- Automatizacion de consultas cortas en escritorio Mac: uso desde linea de comandos con `litert-lm run` para tareas de pregunta-respuesta acotadas, como calculos de precio unitario o consultas factuales, donde el modelo demostro respuestas correctas en las pruebas del autor.
+- Prototipado rapido de aplicaciones de razonamiento: evaluacion de un modelo de 4B con modo de pensamiento en Mac o Android antes de decidir un despliegue mayor, con un unico fichero de 4,37 GB.
+- Educacion y tutoria offline: explicaciones paso a paso generadas localmente en dispositivos sin conectividad, con el bloque de razonamiento visible para el usuario.
+- Investigacion en inferencia edge: banco de pruebas para medir latencia, consumo de memoria y calidad de decodificacion de modelos hibridos int8 en moviles y Apple Silicon, con la salvedad de que el autor no ha publicado benchmarks de velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una medición de velocidad de decodificación:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor | Dispositivo | Fichero | Fecha |
-|---|---|---|---|---|
-| Velocidad de decodificación | 9,16 tok/s | Galaxy S26 (SM-S942Q, Android 16), CPU | `_v0190` | 2026-11-18 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar.
+Los unicos datos de rendimiento aportados por el autor son de velocidad de decodificacion: 9,16 tokens por segundo en la CPU de un Galaxy S26 (SM-S942Q, Android 16) con el fichero `_v0190` y LiteRT-LM 0.19.0 compilado para Android. La velocidad y el uso de memoria en Pixel 11 Pro y en Mac M4 Max no han sido medidas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: cada fichero `.litertlm` pesa aproximadamente 4,37 GB (4.367.990.784 bytes el `_v0200` y 4.367.794.176 bytes el `_v0190`), por lo que se necesita al menos ese espacio de memoria más el overhead del runtime. El modelo se ejecutó en un Pixel 11 Pro con 16 GB de RAM.
-- GPU recomendadas: no se especifican GPU de escritorio. La model card documenta ejecución en GPU de Apple M4 Max, GPU de Pixel 11 Pro (Android 17) y GPU de Galaxy S26 (Android 16).
-- Cabe en GPU de consumo: sí, en dispositivos móviles de gama alta (Pixel 11 Pro, Galaxy S26) y en Apple Silicon (M4 Max). No se documenta su ejecución en GPU de escritorio NVIDIA o AMD.
-- Opciones de despliegue: LiteRT-LM 0.20.0 (fichero `_v0200`) y LiteRT-LM 0.19.x (fichero `_v0190`), tanto vía CLI `litert-lm run` desde PyPI con `uvx`, como mediante el binario Android `litert_lm_main` o la app Google AI Edge Gallery 1.0.24. Requiere Python 3.10 o superior.
-- Latencia y throughput: 9,16 tok/s en decodificación sobre CPU de Galaxy S26 con `_v0190`. No se han publicado mediciones de latencia ni throughput en GPU.
+- Tamano de pesos: 4,37 GB por fichero (int8), por lo que se recomienda al menos 8 GB de RAM o VRAM disponibles en el dispositivo.
+- Dispositivos verificados por el autor: Mac con Apple M4 Max (backend GPU y CPU), Pixel 11 Pro con 16 GB (backend GPU en Google AI Edge Gallery 1.0.24 y via LiteRT-LM Android v0.19.0), Galaxy S26 (backend CPU).
+- GPU de escritorio (A100, H100, RTX 4090): no disponible; el repo esta orientado a LiteRT-LM y no documenta ejecucion en CUDA.
+- Compatibilidad consumer: encaja en moviles de gama alta con 16 GB y en Mac con Apple Silicon; no hay datos para GPUs de consumo con CUDA.
+- Opciones de despliegue: LiteRT-LM (CLI via `uvx --from litert-lm==0.20.0` o `0.19.2`, backend GPU o CPU), Google AI Edge Gallery en Android, y el binario `litert_lm_main` compilado para Android.
+- Restricciones de version: `_v0200` solo con LiteRT-LM 0.20.0; `_v0190` con LiteRT-LM 0.19.0 a 0.19.2 en GPU y 0.19.x en CPU. En LiteRT-LM 0.18.1 el backend GPU de Mac produjo una salida degenerada.
+- Python requerido: 3.10 o superior para la CLI de LiteRT-LM.
+- Latencia y throughput: 9,16 tok/s en CPU de Galaxy S26 con `_v0190`; resto no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La única referencia disponible es el modelo base del que deriva esta conversión:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT | 4B | 4.096 | `.litertlm` int8 | Apache 2.0 | Hugging Face (330 descargas) | Conversion LiteRT-LM, solo texto, modo de razonamiento |
+| Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B | 4B | No disponible | Checkpoint original | No disponible en la informacion proporcionada | Hugging Face | Modelo base del que deriva la conversion; incluye parte multimodal segun la model card de la conversion |
+| Alternativas de 4B on-device (p. ej. familias Llama 3.2 3B, Qwen 2.5/3 4B en GGUF) | 3B-4B | Variable | GGUF, safetensors | Variable | Amplia | No evaluadas en esta ficha; no hay datos comparativos publicados en la informacion disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT (este) | 4B | 4.096 tokens | Apache 2.0 | `.litertlm` (int8) | Conversión on-device, solo texto |
-| Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B (base) | 4B | no disponible | no disponible | no disponible | Modelo original con parte de texto e imagen; destilado de DeepSeek-V4-Pro |
-
-No se identifican en la información disponible otros modelos comparables de la misma categoría (modelos de razonamiento de 4B en formato LiteRT-LM para on-device).
+No hay comparativas de rendimiento publicadas entre este modelo y alternativas de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo texto: los ficheros contienen únicamente la parte de texto del checkpoint original, por lo que no acepta entrada de imagen aunque el modelo base pudiera soportarla.
-- Contexto limitado a 4.096 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
-- Incompatibilidad de versiones: el fichero `_v0190` falla en GPU con LiteRT-LM 0.20.0 y con `litert-lm-nightly` 0.20.0.dev20261112 debido a un cambio en el formato del estado de convolución corta (LiteRT #11565); el fichero `_v0200` no se ha probado en LiteRT-LM 0.19.x.
-- Versiones antiguas de LiteRT-LM (anteriores a 0.19.0) devuelven las llamadas a herramientas de Qwen3.5 como texto plano y en LiteRT-LM 0.18.1 sobre GPU de Mac producen una cadena de razonamiento de 4.074 caracteres `!` sin respuesta.
-- En builds Android de LiteRT-LM v0.18.0 y v0.18.1 sobre Pixel 8a, la GPU sufre SIGSEGV con ficheros Qwen3-0.6B cuyos pesos se almacenan en una sección TFLiteWeights separada (LiteRT-LM #3986), como ocurre con estos ficheros.
-- El modelo tiende a terminar su cadena de razonamiento con tokens peculiares (`Paris.cw` en la pregunta de prueba), comportamiento heredado del modelo base en decodificación greedy.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B, cuya licencia no está disponible en la información proporcionada.
-- No se han publicado evaluaciones de sesgos, riesgo de alucinación ni calidad multilingüe.
-- El rendimiento en GPU no está benchmarkeado; solo se conoce la velocidad en CPU de un Galaxy S26.
+- Sesgos conocidos: no disponibles; no hay documentacion sobre sesgos del modelo base ni de la destilacion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; en pruebas del autor la salida del bloque de razonamiento termina en ocasiones en tokens anomalos como `Paris.cw`, que provienen del modelo base y no de la conversion.
+- Ventana de contexto limitada a 4.096 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta garantizado.
+- El modelo no acepta imagenes: solo se ha exportado la parte de texto del checkpoint original.
+- Licencia Apache 2.0: permite uso comercial con atribucion y conservacion del aviso de licencia; no obstante, no hay informacion sobre los terminos de los datos de entrenamiento del modelo base.
+- Fragilidad de versiones del runtime: mezclar fichero y version de LiteRT-LM provoca errores o salidas degeneradas; `_v0190` falla en GPU con LiteRT-LM 0.20.0 y `_v0200` no se ha probado en 0.19.x.
+- Modo de razonamiento activado por defecto: consume tokens de pensamiento antes de cada respuesta y aumenta la latencia; no hay documentacion sobre como desactivarlo en LiteRT-LM.
+- Repositorio con 0 likes y 330 descargas: soporte comunitario minimo y sin benchmarks de velocidad o memoria publicados salvo la cifra de 9,16 tok/s en Galaxy S26.
+- En algunos fallos la CLI `litert-lm run` imprime "An error occurred" y termina con codigo de salida 0, lo que puede dificultar la deteccion de errores en scripts.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT
 - Fichero `_v0200`: https://huggingface.co/mlboydaisuke/DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT/blob/main/DeepSeek-V4-Pro-Qwen3.5-4B_int8_gpu_composite_v0200.litertlm
+- Fichero `_v0190`: https://huggingface.co/mlboydaisuke/DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT/blob/main/DeepSeek-V4-Pro-Qwen3.5-4B_int8_gpu_composite_v0190.litertlm
 - Modelo base: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B
-- LiteRT-LM (repositorio): https://github.com/google-ai-edge/LiteRT-LM
-- Commit de LiteRT-LM v0.19.0 para Android: https://github.com/google-ai-edge/LiteRT-LM/commit/771b06e1a2c7f70a399a718599109facf37e38fd
-- Pull request LiteRT #11565: https://github.com/google-ai-edge/LiteRT/pull/11565
-- Issue LiteRT-LM #3986: https://github.com/google-ai-edge/LiteRT-LM/issues/3986
-- uv (gestor de paquetes Python): https://github.com/astral-sh/uv
+- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
+- Commit de referencia del build Android: https://github.com/google-ai-edge/LiteRT-LM/commit/771b06e1a2c7f70a399a718599109facf37e38fd
+- PR relevante de LiteRT sobre estado channels-last: https://github.com/google-ai-edge/LiteRT/pull/11565
+- Utilidad uv: https://github.com/astral-sh/uv

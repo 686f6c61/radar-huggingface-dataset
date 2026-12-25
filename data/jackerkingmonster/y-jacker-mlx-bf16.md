@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Y-Jacker-MLX-BF16 es una distribucion en formato MLX Safetensors con pesos BF16 del modelo Y-Jacker v3, un modelo de lenguaje orientado a investigacion en ciberseguridad y exploracion tecnica desarrollado por YNXWEB4-TEAM (publicado bajo el usuario JACKERKINGMONSTER). No es un modelo fundacional entrenado de forma independiente, sino una conversion directa del checkpoint de referencia Y-Jacker (BF16 en Safetensors) para ejecucion nativa en Apple Silicon mediante la libreria MLX.
+Y-Jacker-MLX-BF16 es una conversión a formato MLX en precisión BF16 del modelo Y-Jacker v3, un modelo de lenguaje de tipo sparse Mixture-of-Experts orientado a ciberseguridad, análisis de vulnerabilidades, reversing y generación/revisión de código. Lo publica el usuario JACKERKINGMONSTER (identificado en la model card como YNXWEB4-TEAM) sobre Hugging Face y está pensado para inferencia nativa en Apple Silicon mediante la librería mlx-lm.
 
-El modelo emplea una arquitectura Qwen3.5 de tipo sparse MoE (mixture of experts) con 34,66B parametros totales, segun los distintivos de la model card. Su perfil de uso abarca analisis de vulnerabilidades, pentesting, reversing, analisis de malware, forense digital, seguridad de contratos inteligentes y generacion y revision de codigo. La model card destaca el soporte de contexto largo y de razonamiento tecnico, aunque no detalla la longitud exacta de la ventana.
+El modelo declara 34,66 mil millones de parámetros totales bajo una arquitectura Qwen3.5 sparse MoE, con etiquetas que apuntan a contexto largo, razonamiento técnico y soporte de conversación e instrucciones. No es un modelo base preentrenado de forma independiente: se distribuye como una de las tres derivaciones directas del checkpoint de referencia Y-Jacker v3 (junto con una versión GGUF Q4_K_M y una versión MLX 4-bit), y su fuente de verdad es el checkpoint BF16 original en safetensors.
 
-Su relevancia actual es limitada pero especifica: ofrece una via de inferencia en precision completa (BF16) sobre memoria unificada de Apple Silicon, sin recurrir a cuantizacion, para equipos Mac de alta memoria. El repositorio ocupa aproximadamente 69,3 GB y la licencia es Apache 2.0.
+Su relevancia radica en ofrecer pesos abiertos en precisión completa para macOS y Apple Silicon (Metal, memoria unificada), con licencia Apache 2.0, en un nicho —ciberseguridad aplicada y análisis de software— con poca oferta de pesos abiertos especializados. La ficha se basa únicamente en la información pública disponible: no hay resultados de benchmarks, datos de entrenamiento ni número de parámetros activos publicados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 sparse MoE (mixture of experts) |
-| Parametros totales | 34,66B (segun distintivo de la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona "long-context" sin cifra) |
-| Tipos de cuantizacion | BF16 (esta edicion); la familia incluye GGUF Q4_K_M y MLX 4-bit affine en repositorios separados |
+| Arquitectura | Sparse Mixture-of-Experts (familia Qwen3.5, tag qwen3_5_moe) |
+| Parametros totales | 34,66 B (según la model card) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (etiqueta long-context sin cifra publicada) |
+| Tipos de cuantizacion | BF16 en esta edición; el autor publica también MLX 4-bit (cuantización afín) y GGUF Q4_K_M |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX Safetensors (BF16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX Safetensors (BF16); repo de ~69,3 GB |
+
+Otros datos de interés: pipeline `text-generation`, librería `mlx`, descargas registradas 130 y 1 like en el momento de la consulta; creado el 21 de diciembre de 2026 y actualizado el 22 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo usa una arquitectura Qwen3.5 sparse MoE, con 34,66B parametros totales. No se proporcionan datos sobre el numero de expertos, la tasa de activacion, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documenta ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, etc.).
+La model card indica que la familia Y-JACKER v3 emplea una arquitectura Qwen3.5 sparse MoE. Es decir, un transformer con capas de mezcla de expertos dispersa, del que se activa solo un subconjunto de parámetros por token; no se publica el número de expertos ni la cifra de parámetros activos. Esta edición MLB-BF16 conserva los pesos en bfloat16 y los empaqueta en safetensors compatibles con mlx-lm para ejecución nativa en Apple Silicon mediante Metal y memoria unificada.
 
-La model card advierte explicitamente de que la preservacion de la arquitectura no garantiza equivalencia numerica ni de comportamiento entre conversiones. Esta edicion MLX BF16 se obtiene a partir del checkpoint de referencia Y-Jacker (BF16), y la edicion MLX 4-bit se cuantiza directamente desde ese mismo BF16 de referencia, no desde la version GGUF. No hay informacion sobre el proceso de ajuste de instrucciones ni sobre el corpus utilizado para el especializado en ciberseguridad.
+No se han publicado en la información disponible detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) más allá de la propia arquitectura MoE dispersa. La model card señala explícitamente que la preservación de la arquitectura no demuestra equivalencia numérica ni de comportamiento con el checkpoint de referencia.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con ajuste a instrucciones (etiquetas chat/instruction-tuned en los tags).
-- Razonamiento tecnico y resolucion de problemas de ingenieria.
-- Generacion, autocompletado, analisis y revision de codigo.
-- Analisis de seguridad: vulnerabilidades, pentesting, auditoria de seguridad, automatizacion de tareas de seguridad.
-- Ingenieria inversa y analisis de binarios, analisis estatico y de programas.
-- Analisis de exploits, analisis de malware, forense digital, inteligencia de amenazas y respuesta a incidentes.
-- Criptografia y analisis de protocolos.
-- Seguridad web, de red, de sistemas y de aplicaciones.
-- Seguridad de blockchain y contratos inteligentes; retos CTF.
-- Contexto largo (segun los tags, sin cifra publicada).
-- Soporte multilingue limitado a ingles y chino.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (aunque la model card menciona "reasoning" en los tags).
+- Generación de texto conversacional en inglés y chino, con ajuste para instrucciones (etiquetas instruction-following e instruction-tuned).
+- Razonamiento técnico y de varios pasos en contextos de ingeniería y seguridad.
+- Generación, autocompletado, análisis y revisión de código.
+- Contenido de ciberseguridad: análisis de vulnerabilidades, auditoría de seguridad, seguridad web, de red y de sistemas, seguridad de smart contracts y blockchain.
+- Análisis de binarios y reversing, análisis estático y de programas, análisis de exploits.
+- Forense digital, análisis de malware, inteligencia de amenazas y respuesta a incidentes.
+- Análisis de protocolos y criptografía, además de resolución de retos CTF.
+- Temáticas de sistemas operativos, con foco declarado en Linux.
+- Contexto largo (etiqueta long-context, sin longitud máxima publicada).
+- No se documentan capacidades de visión, audio, tool calling explícito ni modo de razonamiento con etiquetas think; no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Revision de codigo orientada a seguridad: el modelo puede analizar fragmentos de codigo y senalar patrones de riesgo (inyeccion, desbordamientos, validacion insuficiente) en pipelines de revision, aprovechando su especializacion en secure coding y analisis estatico.
-- Automatizacion de auditorias de aplicaciones web: generacion de listas de comprobacion, interpretacion de resultados de escaneres y redaccion de informes de hallazgos, gracias a su enfoque en web security y application security.
-- Analisis de malware y triaje forense: resumen de indicadores, clasificacion de comportamiento sospechoso y apoyo a la respuesta a incidentes en entornos SOC, alineado con los tags de malware-analysis e incident-response.
-- Ingenieria inversa asistida: explicacion de fragmentos de desensamblado o pseudocodigo y formulacion de hipotesis sobre funcionalidad, apoyandose en binary-analysis y reverse-engineering.
-- Formacion y laboratorios CTF: generacion de explicaciones paso a paso de retos de explotacion y criptografia en entornos controlados, con el modelo ejecutandose localmente en un Mac.
-- Revision de contratos inteligentes: deteccion de patrones de vulnerabilidad habituales (reentrancy, control de acceso) en codigo Solidity, dentro de flujos de auditoria de blockchain-security.
-- Asistencia a desarrolladores en Linux y sistemas: resolucion de dudas de administracion, scripting y configuracion, con generacion de codigo y explicaciones tecnicas.
-- Inferencia local en Mac de alta memoria: despliegue en estaciones de trabajo Apple Silicon para tareas sensibles donde no se desea enviar codigo o datos a la nube, en precision BF16.
+- Revisión de código orientada a seguridad en repositorios: el modelo puede analizar funciones y detectar patrones de inyección, desbordamientos o malas prácticas criptográficas, aprovechando su ajuste específico en secure-coding y code-review.
+- Auditoría de contratos inteligentes: revisión de Solidity y de patrones de reentrancy, control de acceso o manejo de fondos, encajando con las etiquetas blockchain-security y smart-contract-security.
+- Triaje de alertas de seguridad: resumir y clasificar eventos de incidentes, cruzar indicadores y proponer pasos de contención en flujos de respuesta a incidentes.
+- Análisis estático asistido de binarios y reversing: apoyar la interpretación de funciones desensambladas, cadenas y estructuras de datos en laboratorios de análisis de malware.
+- Formación y CTF: generar explicaciones de vulnerabilidades, pistas de explotación y writeups didácticos en entornos controlados de aprendizaje.
+- Documentación y análisis de protocolos de red: describir el comportamiento de protocolos personalizados a partir de capturas o especificaciones y señalar debilidades de diseño.
+- Asistente de desarrollo en macOS/Apple Silicon: al estar en formato MLX nativo, puede integrarse en herramientas locales de edición y revisión de código con memoria unificada, sin depender de GPU NVIDIA.
+- Análisis forense y de malware: correlacionar artefactos y explicar indicadores técnicos en informes preliminares, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, CyberSecEval ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa aproximadamente 69,3 GB en pesos BF16, por lo que la inferencia en precision completa requiere memoria unificada del orden de 70 GB o superior, con margen adicional para el contexto y los buffers de ejecucion.
-- GPU recomendadas: Apple Silicon de alta memoria (Mac Studio o MacBook Pro con memoria unificada de 96 GB o 128 GB o superior). No esta pensado para GPUs NVIDIA; para esas plataformas existen las ediciones GGUF Q4_K_M y el checkpoint de referencia BF16.
-- Cabe en GPU de consumo: no en GPUs consumer convencionales con 16-24 GB en BF16. La edicion MLX 4-bit del mismo modelo reduce el requisito de memoria para Macs con menos RAM.
-- Opciones de despliegue: libreria MLX / mlx-lm en macOS con Metal y memoria unificada. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para esta edicion concreta (la edicion GGUF Q4_K_M cubre el ecosistema llama.cpp).
-- Latencia y throughput: no disponible.
+- El repositorio ocupa aproximadamente 69,3 GB en BF16, de modo que la inferencia en precisión completa requiere memoria unificada o VRAM del orden de decenas de gigabytes; no se publica una estimación oficial de VRAM.
+- Orientado a Apple Silicon (macOS, Metal, memoria unificada) con mlx-lm; no está pensado para GPUs NVIDIA en esta edición.
+- Para equipos con menos memoria, el autor ofrece las ediciones MLX 4-bit (cuantización afín) y GGUF Q4_K_M, que reducen sustancialmente la huella.
+- No cabe en GPUs de consumo convencionales en BF16; para Mac de gama alta con memoria unificada amplia sería viable, aunque el autor no publica requisitos mínimos.
+- Opciones de despliegue: mlx-lm (formato de esta edición), llama.cpp/Ollama para la edición GGUF Q4_K_M. vLLM y TGI no se mencionan como soportadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato/hardware | Licencia | Notas |
 |---|---|---|---|---|---|
-| Y-Jacker-MLX-BF16 | 34,66B (MoE, activos no disponibles) | no disponible | MLX Safetensors BF16, Apple Silicon | Apache 2.0 | Especializado en ciberseguridad; derivado de Y-Jacker v3 |
-| Y-Jacker (Original BF16) | 34,66B (MoE) | no disponible | Safetensors BF16, multi-GPU | Apache 2.0 | Checkpoint de referencia de la misma familia |
-| Y-Jacker-Q4_K_M | 34,66B (MoE) | no disponible | GGUF Q4_K_M, CPU/GPU | Apache 2.0 | Misma familia, cuantizado para portabilidad |
-| Y-Jacker-MLX-4bit | 34,66B (MoE) | no disponible | MLX Safetensors 4-bit affine, Apple Silicon | Apache 2.0 | Misma familia, optimizado en memoria |
+| Y-Jacker-MLX-BF16 (este) | 34,66 B (MoE, activos no disponibles) | long-context, cifra no publicada | MLX safetensors BF16, Apple Silicon | Apache 2.0 | Derivación de Y-Jacker v3 enfocada a ciberseguridad |
+| Y-Jacker (BF16 original) | 34,66 B (MoE) | no disponible | Safetensors BF16, multi-GPU | Apache 2.0 | Checkpoint de referencia, fuente de verdad |
+| Y-Jacker-GGUF Q4_K_M | 34,66 B (MoE) | no disponible | GGUF Q4_K_M, CPU/GPU compatible | Apache 2.0 | Inferencia portátil con cuantización 4 bits |
+| Y-Jacker-MLX-4bit | 34,66 B (MoE) | no disponible | MLX safetensors 4-bit afín, Apple Silicon | Apache 2.0 | Optimizado en memoria para Mac |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan comparar rendimiento con modelos de otras familias; la comparativa se limita a las cuatro ediciones de la propia familia Y-Jacker documentadas en la model card.
+No se dispone en la información proporcionada de comparaciones numéricas con modelos de terceros de la misma categoría; no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documenta evaluacion de sesgos ni de seguridad.
-- Riesgo de alucinacion: no se han publicado evaluaciones; en un modelo orientado a ciberseguridad, las salidas sobre vulnerabilidades o exploits deben verificarse manualmente antes de su uso.
-- Limitaciones de contexto e idioma: solo se declaran ingles y chino; el espanol no figura como idioma soportado. La longitud de contexto no se especifica pese a la etiqueta "long-context".
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base Qwen3.5 si aplica.
-- Caveats para produccion: el modelo es de investigacion ("research-model" en los tags), con 0 descargas y 1 like en el momento de la consulta, sin benchmarks publicados ni documentacion de entrenamiento. La model card advierte de que la conversion a MLX no garantiza equivalencia numerica ni de comportamiento con el checkpoint de referencia. La inferencia BF16 exige hardware Apple Silicon de muy alta memoria (repositorio de ~69,3 GB). El contenido de la model card incluye solicitudes de donacion en criptomonedas ajenas al modelo; no deben interpretarse como requisito ni recomendacion.
-- Uso dual: el enfoque en pentesting, exploits y analisis de malware implica riesgo de uso indebido; se recomienda restringir su despliegue a entornos autorizados.
+- El autor indica explícitamente que la preservación de la arquitectura no garantiza equivalencia numérica ni de comportamiento con el checkpoint de referencia; conviene validar antes de sustituir la versión original.
+- No se publican detalles de entrenamiento, datos, ni evaluaciones de seguridad o sesgo; el riesgo de alucinación no está cuantificado.
+- Uso orientado a ciberseguridad: el modelo puede generar contenido de explotación o análisis ofensivo; debe emplearse en contextos legales, autorizados y con revisión humana.
+- Soporte de idiomas limitado a inglés y chino según las etiquetas; el rendimiento en castellano no está documentado.
+- La ventana de contexto larga está etiquetada pero no se especifica su longitud máxima, por lo que no se puede garantizar el comportamiento en contextos extensos.
+- No se documentan capacidades de tool calling, agentes ni visión; no asumirlas en producción.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo de investigación el autor recomienda evaluarlo antes de desplegarlo en entornos críticos.
+- La model card incluye una sección de donaciones con direcciones de criptomonedas; no debe interpretarse como instrucción de uso del modelo.
+- El tamaño de parámetros no está verificado por el recuento de la plataforma, según el propio aviso de Hugging Face.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-BF16
-- Archivos de la edicion MLX BF16: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-BF16/tree/main
-- Modelo de referencia (Original BF16): https://huggingface.co/JACKERKINGMONSTER/Y-Jacker
-- Edicion GGUF Q4_K_M: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-Q4_K_M
-- Edicion MLX 4-bit: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-4bit
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-BF16
+- Checkpoint BF16 original: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker
+- Edición GGUF Q4_K_M: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-Q4_K_M
+- Edición MLX 4-bit: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-4bit
+- Sitio oficial del proyecto: https://ai-model.ynxweb4.com/

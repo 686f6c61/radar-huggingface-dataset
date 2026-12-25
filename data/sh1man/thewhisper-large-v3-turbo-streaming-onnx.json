@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Sh1man/thewhisper-large-v3-turbo-streaming-onnx",
+  "slug": "sh1man-thewhisper-large-v3-turbo-streaming-onnx",
+  "author": "Sh1man",
+  "url": "https://huggingface.co/Sh1man/thewhisper-large-v3-turbo-streaming-onnx",
+  "created_at": "2026-12-25T12:05:36.000Z",
+  "updated_at": "2026-12-25T12:05:47.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "whisper",
+    "tensorrt",
+    "streaming",
+    "automatic-speech-recognition",
+    "multilingual",
+    "base_model:TheStageAI/thewhisper-large-v3-turbo",
+    "base_model:quantized:TheStageAI/thewhisper-large-v3-turbo",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1616915035,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "TheStageAI/thewhisper-large-v3-turbo",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

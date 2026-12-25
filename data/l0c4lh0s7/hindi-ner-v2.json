@@ -1,0 +1,166 @@
+{
+  "schema": 2,
+  "id": "l0c4lh0s7/Hindi-ner-v2",
+  "slug": "l0c4lh0s7-hindi-ner-v2",
+  "author": "l0c4lh0s7",
+  "url": "https://huggingface.co/l0c4lh0s7/Hindi-ner-v2",
+  "created_at": "2026-12-25T11:23:16.000Z",
+  "updated_at": "2026-12-25T11:23:23.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "transformers",
+    "bert",
+    "token-classification",
+    "ner",
+    "hindi",
+    "devanagari",
+    "asr",
+    "muril",
+    "hi",
+    "dataset:cfilt/HiNER-original",
+    "dataset:ai4bharat/naamapadam",
+    "dataset:Sankalp-Bahad/NER-Dataset",
+    "dataset:AmazonScience/massive",
+    "base_model:google/muril-base-cased",
+    "base_model:finetune:google/muril-base-cased",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131434,
+  "storage_human": "131434 B",
+  "context_length": null,
+  "base_model": "google/muril-base-cased",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "HiNER test (non-templated), ASR-style",
+      "metric": "Entity F1 (strict)",
+      "value": 0.8621
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "HiNER test (non-templated), ASR-style",
+      "metric": "Precision",
+      "value": 0.8533
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "HiNER test (non-templated), ASR-style",
+      "metric": "Recall",
+      "value": 0.8711
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "IL-NER Hindi test, ASR-style",
+      "metric": "Entity F1 (strict)",
+      "value": 0.802
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "IL-NER Hindi test, ASR-style",
+      "metric": "Precision",
+      "value": 0.7971
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "IL-NER Hindi test, ASR-style",
+      "metric": "Recall",
+      "value": 0.807
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Naamapadam Hindi test, ASR-style",
+      "metric": "Entity F1 (strict)",
+      "value": 0.8223
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Naamapadam Hindi test, ASR-style",
+      "metric": "Precision",
+      "value": 0.8145
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Naamapadam Hindi test, ASR-style",
+      "metric": "Recall",
+      "value": 0.8301
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "MASSIVE hi-IN test (spoken commands)",
+      "metric": "Entity F1 (strict)",
+      "value": 0.8139
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "MASSIVE hi-IN test (spoken commands)",
+      "metric": "Precision",
+      "value": 0.7869
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "MASSIVE hi-IN test (spoken commands)",
+      "metric": "Recall",
+      "value": 0.8428
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "MultiCoNER II Hindi test (unseen)",
+      "metric": "Entity F1 (strict)",
+      "value": 0.7071
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "MultiCoNER II Hindi test (unseen)",
+      "metric": "Precision",
+      "value": 0.6673
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "MultiCoNER II Hindi test (unseen)",
+      "metric": "Recall",
+      "value": 0.752
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "WikiANN Hindi test (unseen)",
+      "metric": "Entity F1 (strict)",
+      "value": 0.6516
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "WikiANN Hindi test (unseen)",
+      "metric": "Precision",
+      "value": 0.6333
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "WikiANN Hindi test (unseen)",
+      "metric": "Recall",
+      "value": 0.671
+    }
+  ],
+  "sources": []
+}

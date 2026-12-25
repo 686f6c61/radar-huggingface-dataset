@@ -2,49 +2,46 @@
 
 ## Resumen
 
-DualMind-TKD-Agentic-1.7B-GGUF es un modelo de lenguaje conversacional de 1.720.574.976 parametros (aproximadamente 1,7B), publicado por el usuario reaperdoesntknow en Hugging Face. Se distribuye exclusivamente en formato GGUF, lo que lo hace directamente ejecutable con llama.cpp y compatible con el ecosistema de inferencia local. Los metadatos del Hub lo etiquetan como derivado de la familia Qwen3, y el autor indica que el ajuste fino y la conversion a GGUF se realizaron con Unsloth.
+DualMind-TKD-Agentic-1.7B-GGUF es un modelo de lenguaje de 1.700 millones de parametros distribuido en formato GGUF por el usuario reaperdoesntknow. Segun los metadatos del Hub, deriva de la familia Qwen3 y ha sido afinado y convertido a GGUF mediante Unsloth, con la intencion declarada de servir como modelo conversacional orientado a agentes.
 
-El modelo esta orientado a tareas agenticas, segun su nombre y la etiqueta "conversational". Al tratarse de una publicacion de la comunidad, no hay model card extendida ni documentacion tecnica sobre datos de entrenamiento, regimen de licencia o evaluaciones. Su relevancia practica radica en que ofrece un checkpoint pequeno y cuantizado, ejecutable en hardware de consumo, para prototipado rapido de agentes y flujos conversacionales con llama.cpp.
-
-El repositorio ocupa 8,7 GB e incluye tres cuantizaciones: Q4_K_M, Q6_K y Q8_0. Las descargas registradas (3484) y la actualizacion mas reciente (diciembre de 2026) indican un uso activo dentro de la comunidad, aunque con muy baja interaccion social (1 like).
+La ficha no cuenta con informacion sobre datos de entrenamiento, licencia, idiomas ni evaluaciones. El repositorio ocupa 8,7 GB e incluye tres cuantizaciones (Q4_K_M, Q6_K y Q8_0). Su relevancia practica reside en que un modelo de 1,7B en GGUF puede ejecutarse en CPU o en GPU de consumo, integrarse en llama.cpp y desplegarse detras de un endpoint compatible, lo que lo hace apto para prototipos de agentes y flujos conversacionales con recursos limitados, siempre que el usuario verifique la licencia antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3 (familia indicada por etiquetas; detalles no disponibles) |
-| Parametros totales | 1.720.574.976 (aprox. 1,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer derivada de Qwen3 (inferida de la etiqueta "qwen3"); detalles internos no disponibles |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un checkpoint de la familia Qwen3, segun la etiqueta `qwen3` del Hub, y fue ajustado y convertido a GGUF con Unsloth, herramienta que optimiza el entrenamiento y la cuantizacion de modelos de lenguaje. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT especifico.
+El modelo parte de una base Qwen3 de 1,7B de parametros y ha sido afinado y convertido a GGUF con Unsloth, segun la model card. El sufijo "Agentic" y la etiqueta "conversational" indican un ajuste orientado a conversacion y uso de agentes, pero no se documenta la metodologia de fine-tuning, la composicion del dataset, el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detalla si se aplico alguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, mezcla de expertos o similar).
 
-El sufijo "TKD" y el termino "Agentic" en el nombre sugieren un ajuste orientado a razonamiento multi-paso o uso como agente, pero el autor no documenta la metodologia. Tampoco se indica si el modelo conserva las capacidades de razonamiento extendido de la familia Qwen3 (etiquetas think) o si las ha modificado durante el ajuste. No hay informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La informacion disponible permite confirmar unicamente que el modelo se ejecuta con llama.cpp y que la plantilla de chat requiere el indicador `--jinja` en llama-cli. Cualquier dato adicional sobre la arquitectura interna, el modo de razonamiento o el entrenamiento habria de consultarse en el repositorio del modelo base, que no se enlaza en la model card.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational` del Hub.
-- Orientacion a flujos agenticos y razonamiento multi-paso, inferida del nombre "Agentic" (no documentada formalmente).
-- Compatibilidad con llama.cpp mediante la interfaz `llama-cli` y el flag `--jinja` para plantillas de chat.
-- Posible soporte de plantillas de chat estructuradas al usar `--jinja`, lo que habilita tool calling si la plantilla subyacente de Qwen3 lo contempla (no confirmado en la model card).
+- Generacion de texto y conversacion multi-turno, segun la etiqueta "conversational".
+- Uso orientado a agentes, a tenor del nombre "Agentic"; no se detalla soporte de tool calling ni de function calling.
+- Compatibilidad con llama.cpp y con endpoints compatibles, segun las etiquetas del Hub.
+- Ejecucion mediante `llama-cli` con la plantilla Jinja (`--jinja`) y mediante `llama-mtmd-cli` para modelos multimodales; la model card incluye ambas instrucciones, sin aclarar si este modelo concreto es multimodal.
 - Capacidades multilingues: no disponibles.
-- Vision, audio: no disponibles; la model card menciona `llama-mtmd-cli` como ejemplo generico, pero no confirma que este checkpoint sea multimodal.
+- Modo de razonamiento o "thinking": no documentado; la model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Prototipado de agentes locales: el modelo puede ejecutarse con llama.cpp en equipos de consumo y usarse como nucleo de un agente sencillo con bucle de razonamiento y llamadas a herramientas, gracias a su tamano reducido y a la compatibilidad con `--jinja`.
-- Asistentes conversacionales en local: adecuado para chatbots de proposito general en entornos sin GPU dedicada, usando la cuantizacion Q4_K_M para minimizar el uso de memoria.
-- Automatizacion de tareas de texto en pipelines internos: generacion de resumenes, reescritura y clasificacion simple integradas en scripts mediante la CLI de llama.cpp.
-- Educacion y experimentacion: util como modelo de referencia para estudiar ajustes finos de la comunidad sobre Qwen3 y comparar cuantizaciones (Q4_K_M frente a Q6_K y Q8_0) en terminos de calidad y velocidad.
-- Despliegue en entornos con restricciones de red: al ser un GGUF autocontenido, puede distribuirse y ejecutarse sin acceso a APIs externas, util en entornos aislados.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece tres niveles de cuantizacion, lo que permite medir el impacto de la precision en tareas agenticas concretas antes de elegir un despliegue definitivo.
-- Base para ajuste adicional: al ser un modelo pequeno, puede servir como punto de partida para LoRA o ajustes especificos en dominios concretos con recursos limitados.
+- Prototipado de agentes conversacionales en local: el modelo cabe en un portatil o en una GPU de 8 GB en Q4_K_M, lo que permite iterar sobre prompts y flujos de agente sin coste de API; la ausencia de datos sobre tool calling obliga a validar manualmente esa capacidad.
+- Asistente de chat de bajo consumo: con tres cuantizaciones disponibles se puede elegir el equilibrio entre calidad y memoria (Q4_K_M para CPU, Q8_0 para GPU con VRAM suficiente) en aplicaciones de escritorio.
+- Integracion en llama.cpp y Ollama: el formato GGUF permite cargar el modelo directamente con `llama-cli -hf reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF --jinja`, util para pipelines de prueba rapida y entornos sin Python GPU.
+- Evaluacion comparativa de variantes "Agentic" de 1,7B: sirve como punto de referencia en pruebas de calidad conversacional frente a otros Qwen3 finetuneados, aunque hay que medir manualmente al no publicarse benchmarks.
+- Despliegue detras de endpoints compatibles con la API de OpenAI: la etiqueta "endpoints_compatible" sugiere que puede exponerse con servidores tipo llama-server para conectar clientes existentes; ideal para consultas internas de bajo trafico.
+- Fine-tuning posterior o destilacion: por su tamano y su procedencia Unsloth, puede reutilizarse como base en flujos de LoRA con recursos modestos, siempre que la licencia lo permita (no disponible en la ficha).
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +49,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB con Q4_K_M, 1,7-2,0 GB con Q6_K y 2,0-2,5 GB con Q8_0, incluyendo overhead de contexto (estimacion basada en el numero de parametros; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o GPUs integradas con memoria compartida pueden ejecutarlo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna y en CPU con RAM suficiente (8 GB o mas recomendables).
-- Opciones de despliegue: llama.cpp (documentado por el autor con `llama-cli --jinja`), Ollama (compatible con GGUF), y cualquier runtime que consuma GGUF como LM Studio o kobold.cpp. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 1,7B, se espera una generacion fluida en GPU de consumo, pero no hay mediciones publicadas.
+- VRAM estimada: en Q4_K_M aproximadamente 1,0-1,3 GB de pesos mas overhead de contexto; en Q6_K alrededor de 1,4-1,7 GB; en Q8_0 cerca de 1,8-2,2 GB. Cifras orientativas calculadas a partir de 1,72B parametros y no verificadas en la model card.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3050, RTX 3060, RTX 4060, RTX 4090); tambien funciona en CPU con 4 nucleos o mas, aunque con menor throughput.
+- Cabe en GPU de consumo: si; en RTX 3060 12 GB, RTX 4060 Ti o superiores es sobrado, y en GPUs de 8 GB queda espacio para contextos largos.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`), Ollama y cualquier runtime compatible con GGUF; el repo declara compatibilidad con endpoints compatibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Benchmarks publicados | Licencia | Formato |
 |---|---|---|---|---|---|
-| DualMind-TKD-Agentic-1.7B-GGUF | 1,7B | no disponible | no disponible | GGUF | Ajuste comunitario sobre Qwen3 |
-| Qwen3-1.7B | 1,7B | no disponible en esta ficha | Apache 2.0 (segun familia Qwen3) | safetensors, GGUF | Modelo base oficial de Alibaba |
-| Llama 3.2 1B | 1,2B | 128K (segun documentacion oficial) | Llama 3.2 Community License | safetensors, GGUF | Alternativa de Meta para tamano similar |
-| Gemma 3 1B | 1B | 32K (segun documentacion oficial) | Gemma Terms of Use | safetensors, GGUF | Alternativa de Google |
+| DualMind-TKD-Agentic-1.7B-GGUF | 1.720.574.976 | no disponible | no | no disponible | GGUF |
+| Qwen3 1.7B (base) | ~1.7B | 32K en la familia Qwen3 (no verificado aqui) | disponibles en la model card oficial de Qwen3 | Apache 2.0 en las variantes publicadas por Qwen (no verificado en esta ficha) | safetensors, GGUF |
+| Llama 3.2 1B Instruct | 1.2B | 128K | disponibles en la model card oficial | Llama 3.2 Community License | safetensors, GGUF |
+| Gemma 3 1B IT | ~1B | 32K | disponibles en la model card oficial | Gemma Terms of Use | safetensors, GGUF |
 
-La comparativa se basa en caracteristicas generales de la categoria; no hay datos de rendimiento del modelo evaluado para comparar numericamente.
+Los datos de las alternativas se indican solo como referencia general de categoria; no hay evaluaciones del modelo DualMind-TKD-Agentic-1.7B que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan datos de entrenamiento, sesgos, ni evaluaciones, lo que dificulta estimar su fiabilidad en produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base Qwen3 y la del ajuste antes de desplegarlo.
-- Riesgo de alucinacion: al ser un modelo de 1,7B, la tasa de errores factuales es previsiblemente alta en tareas complejas; no hay mediciones que lo cuantifiquen.
-- Contexto desconocido: no se indica la longitud de contexto soportada, por lo que no se recomienda asumir ventanas largas sin pruebas.
-- Idiomas no confirmados: aunque la familia Qwen3 es multilingue, no hay confirmacion de que el ajuste conserve esas capacidades.
-- Etiquetas think: no se confirma si el modelo mantiene el modo de razonamiento extendido de Qwen3 ni como se activa.
-- Modelo de la comunidad: no cuenta con soporte oficial ni mantenimiento garantizado; la ultima actualizacion es de diciembre de 2026 y el autor no documenta cambios.
-- Cuantizaciones limitadas: solo se ofrecen Q4_K_M, Q6_K y Q8_0; no hay versiones de menor precision (Q2, Q3) para entornos muy restringidos.
+- La licencia no esta indicada en la informacion disponible; no se debe asumir uso comercial sin consultar el repositorio original y la licencia del modelo base Qwen3.
+- No hay benchmarks, datos de entrenamiento ni descripcion de la metodologia de fine-tuning; la calidad y la adherencia a instrucciones no estan verificadas.
+- Riesgo de alucinacion inherente a modelos de 1,7B, especialmente en tareas de razonamiento largo, matematicas y datos factuales.
+- El soporte de agentes y tool calling se insinua por el nombre, pero no se documenta; las integraciones con frameworks de agentes requieren validacion propia.
+- La model card incluye la llamada `llama-mtmd-cli` para modelos multimodales, pero los tags no confirman capacidades de vision; probablemente sea texto plano.
+- Sin datos sobre idiomas: no se puede garantizar un rendimiento correcto en castellano.
+- El repositorio pesa 8,7 GB para un modelo de 1,7B, lo que sugiere la inclusion de archivos adicionales (posiblemente pesos no cuantizados o duplicados); comprobar los archivos antes de descargar.
+- El modelo solo tiene 1 like y 3.754 descargas; es un repositorio poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF
-- Listado de modelos del autor: https://huggingface.co/models?author=reaperdoesntknow
-- Unsloth (herramienta de ajuste y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (runtime de inferencia GGUF): https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF
+- Unsloth (herramienta de fine-tuning y conversion): https://github.com/unslothai/unsloth
+- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+- Modelo base de referencia Qwen3 (para consultar arquitectura y licencia): https://huggingface.co/Qwen/Qwen3-1.7B

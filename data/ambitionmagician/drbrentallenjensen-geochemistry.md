@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Geochemistry Specialist (Demo) es un modelo de lenguaje especializado en geoquímica, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un ajuste fino (fine-tune) del modelo base HuggingFaceTB/SmolLM3-3B, con un adaptador de especialista fusionado y cuantizado a GGUF Q4_K_M (aproximadamente 1,9 GB). El objetivo es ofrecer un asistente offline capaz de responder preguntas sobre la química de rocas, aguas y materiales terrestres en hardware convencional, sin necesidad de conexión a internet ni cuenta en la nube.
+`ambitionmagician/drbrentallenjensen-geochemistry` es un modelo especializado en geoquímica publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un ajuste fino de SmolLM3-3B de HuggingFaceTB al que se ha fusionado un adaptador de dominio geoquímico y que se distribuye únicamente en formato GGUF cuantizado en Q4_K_M, con un tamaño de repositorio de aproximadamente 1,9 GB.
 
-El modelo está pensado como herramienta de estudio y referencia: interpretación de tablas de ensayos, comprensión de procesos de meteorización, seguimiento de elementos en un sistema geoquímico, comparación de opciones o preparación de exámenes. Es un modelo pequeño (3B parámetros) con licencia Apache-2.0 y soporte exclusivo para inglés. El autor lo presenta explícitamente como una demo gratuita, diferenciada de una versión "Pro" de pago con un especialista más grande y una biblioteca de referencia consultable.
+El modelo está pensado como asistente de estudio y consulta offline sobre química de rocas, aguas y materiales terrestres: interpretación de tablas de ensayo, procesos de meteorización, seguimiento de elementos en un sistema y explicaciones divulgativas. Su relevancia práctica radica en que funciona en hardware convencional sin conexión ni cuenta en la nube, lo que permite usarlo en campo o en entornos sin red.
 
-Su relevancia radica en el nicho: modelos especializados de dominio, ejecutables en local, con un caso de uso claro (geoquímica de campo) y una licencia permisiva que facilita su integración y estudio.
+El autor lo presenta explícitamente como una demo gratuita de su kit "Pro", que combina un especialista mayor con una biblioteca de referencia consultable. Los datos disponibles son limitados: no hay información pública sobre la longitud de contexto, los datos de entrenamiento ni benchmarks estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de SmolLM3-3B; detalles específicos de la arquitectura base no disponibles en la información proporcionada) |
-| Parametros totales | 3B (según modelo base SmolLM3-3B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible en la información proporcionada (modelo base: SmolLM3-3B, familia de transformers; detalles de atención y capas no especificados) |
+| Parámetros totales | 3.075.098.624 (~3,08 mil millones) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (aproximadamente 1,9 GB) |
+| Tipos de cuantización | GGUF Q4_K_M (publicado); no se documentan otras variantes |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (compatible con llama.cpp y runners compatibles) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B como base y aplica un adaptador de especialista en geoquímica que posteriormente se fusiona con los pesos base. El resultado se cuantiza a GGUF Q4_K_M para su distribución. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset del ajuste fino, ni si se emplearon técnicas de RLHF o DPO.
+La información disponible indica que el modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer de 3,08 mil millones de parámetros, y que se le ha fusionado un adaptador especializado en geoquímica desarrollado por el autor antes de cuantizarlo a GGUF Q4_K_M. No se especifican el número de tokens de entrenamiento, la composición del dataset del adaptador, ni si hubo fases de RLHF o DPO.
 
-El autor reporta una métrica de evaluación propia: un delta de +0,6137 en F1 medio por conjunto de tokens (mean token-set F1) sobre el modelo base en un examen de geoquímica retenido, compuesto por ejercicios plantillados dentro de la distribución. El propio autor advierte que una puntuación en ejercicios de entrenamiento no garantiza el rendimiento en campo. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información disponible.
+El único dato cuantitativo de evaluación es un "recibo de examen sellado": una mejora de **+0,6137 en F1 medio por conjunto de tokens** sobre el modelo base en un examen de geoquímica propio mantenido fuera de entrenamiento. El autor advierte que se trata de ejercicios plantillados en distribución y que la puntuación en un simulacro no garantiza el rendimiento en campo real.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a geoquímica: química de rocas, aguas y materiales terrestres.
-- Interpretación de tablas de ensayos (assay tables) y datos analíticos.
-- Explicación de conceptos geoquímicos (meteorización, ciclos de elementos, etc.) a distintos niveles de profundidad.
-- Comparación de opciones y desarrollo de ejemplos trabajados paso a paso.
-- Generación de preguntas de estudio y modo de evaluación tipo examen.
-- Ejecución completamente offline en hardware convencional.
-- Capacidad de tool calling, function calling, agentes multi-paso, visión, audio o modo de razonamiento extendido: no disponible en la información proporcionada.
+- Generación de texto conversacional en inglés con enfoque en geoquímica.
+- Explicación de conceptos de química de rocas, aguas y materiales terrestres.
+- Interpretación y discusión de tablas de ensayo (assays).
+- Descripción de procesos de meteorización y de transporte de elementos en sistemas naturales.
+- Comparación de opciones o métodos y desarrollo de ejemplos resueltos paso a paso.
+- Función de tutor: formular preguntas de repaso antes de un examen o preparar preguntas para consultar a un experto.
+- Ejecución totalmente offline en hardware convencional.
+- No se documentan capacidades de tool calling, uso de agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Estudio de geoquímica en campo: el modelo se ejecuta offline mediante Ollama o llama.cpp, lo que permite consultar conceptos y resolver dudas en ubicaciones sin conectividad, como salidas de campo o vuelos.
-- Interpretación de tablas de ensayos geoquímicos: el modelo puede ayudar a leer y contextualizar resultados analíticos de muestras de roca o agua, explicando qué significa cada parámetro y cómo se relaciona con el sistema estudiado.
-- Preparación de exámenes: el modelo puede generar preguntas tipo test o de desarrollo sobre geoquímica y corregir respuestas, funcionando como compañero de estudio interactivo.
-- Comprensión de procesos de meteorización: el modelo explica cómo evolucionan los minerales y las aguas en contacto con la atmósfera, útil para estudiantes o profesionales que necesitan un repaso rápido.
-- Seguimiento de elementos en un sistema geoquímico: el modelo ayuda a razonar sobre el transporte, la especiación o la acumulación de elementos concretos en rocas y aguas.
-- Redacción de preguntas para un experto: el modelo puede ayudar a formular preguntas técnicas bien estructuradas antes de consultar a un especialista humano o a una fuente primaria.
-- Prototipado de asistentes especializados en local: al ser un modelo pequeño con licencia Apache-2.0, sirve como base para experimentar con ajustes finos de dominio o para integrarlo en pipelines de procesamiento de texto geoquímico sin dependencia de la nube.
+- Interpretación de tablas de ensayo geoquímico: el modelo puede explicar qué representa cada óxido o elemento y orientar sobre relaciones entre ellos, útil para estudiantes o técnicos que revisan resultados preliminares.
+- Apoyo al estudio académico: repaso de conceptos de meteorización, ciclos de elementos o petrología química, con explicaciones simplificadas y preguntas de autoevaluación.
+- Preparación de preguntas para un especialista: el modelo ayuda a redactar consultas concretas antes de contactar con un geoquímico profesional, ahorrando tiempo en revisiones preliminares.
+- Uso en campo sin conectividad: al ejecutarse offline vía Ollama o llama.cpp, permite consultas rápidas durante trabajo de campo en zonas sin cobertura.
+- Formación interna en empresas mineras o de exploración: como material de refuerzo para personal no especialista que necesita vocabulario y conceptos básicos de geoquímica.
+- Borradores de documentación técnica divulgativa: generación de explicaciones preliminares de procesos geoquímicos que después se revisan con fuentes primarias.
+- Exploración de flujos con modelos pequeños cuantizados: como referencia para desarrolladores que quieren evaluar el rendimiento de un especialista de 3B en Q4_K_M en sus propias GPUs.
 
 ## Benchmarks y rendimiento
 
-El único dato de rendimiento disponible es la métrica propia reportada por el autor:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de evaluación es el siguiente, reportado por el autor:
 
-| Evaluación | Resultado |
-|---|---|
-| Examen de geoquímica retenido (ejercicios plantillados in-distribution), delta F1 medio por conjunto de tokens frente al modelo base | +0,6137 |
+| Evaluación | Modelo base | Modelo especializado | Métrica |
+|---|---|---|---|
+| Examen de geoquímica propio (held-out, ejercicios plantillados) | Referencia | Delta +0,6137 | F1 medio por conjunto de tokens |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El autor advierte que esta métrica proviene de ejercicios en distribución y no debe interpretarse como garantía de calidad en consultas reales de campo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,9 GB en cuantización GGUF Q4_K_M, más el overhead del runtime (en torno a 2-3 GB en total).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente; también funciona en CPU.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas gracias a su tamaño reducido.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-geochemistry`), llama.cpp y cualquier runner compatible con GGUF.
+- VRAM estimada para inferencia: en Q4_K_M el archivo pesa aproximadamente 1,9 GB, por lo que se necesita alrededor de 2,5–3,5 GB de VRAM para cargar el modelo con contexto corto; el consumo crece con la longitud de contexto, que no está documentada.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM. Funciona en GPUs de consumo como RTX 3050, RTX 3060, RTX 4060, RTX 4070 o superiores; en GPUs profesionales (A100, H100) se ejecuta sin problema pero está muy infrautilizado.
+- Cabe en GPU de consumo: sí, en modelos con 4 GB o más. También es viable en CPU mediante llama.cpp u Ollama.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-geochemistry`), llama.cpp y cualquier runner compatible con GGUF. El modelo aparece marcado como `endpoints_compatible` en el Hub.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Geochemistry Specialist (Demo) | 3B | No disponible | Geoquímica (inglés) | Apache-2.0 | Hugging Face, Ollama |
-| SmolLM3-3B (modelo base) | 3B | No disponible en la información | Generalista | Apache-2.0 | Hugging Face |
-| Alternativas especializadas de dominio de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos comparativos publicados para este modelo especializado. Como referencia estructural puede compararse con su modelo base, aunque no hay resultados de benchmarks que permitan contrastarlos:
 
-La comparativa más directa es con el propio modelo base SmolLM3-3B: el especialista añade un ajuste fino de dominio con una mejora reportada de +0,6137 en F1 medio por conjunto de tokens en el examen propio del autor, a cambio de un enfoque más restringido (solo inglés, dominio geoquímico). No se dispone de información sobre otros modelos especializados comparables en la búsqueda realizada.
+| Aspecto | drbrentallenjensen-geochemistry | HuggingFaceTB/SmolLM3-3B |
+|---|---|---|
+| Parámetros totales | ~3,08 mil millones | ~3,08 mil millones |
+| Especialización | Geoquímica (adaptador fusionado) | Modelo generalista |
+| Formato publicado | GGUF Q4_K_M | Safetensors y formatos estándar del ecosistema |
+| Licencia | Apache-2.0 | Apache-2.0 |
+| Idiomas | Inglés | Inglés y multilingüe (según model card del base) |
+| Benchmarks publicados | Ninguno salvo el examen propio del autor | Sí (no incluidos aquí) |
+
+Otros modelos especializados en ciencias de la Tierra o química de tamaño similar no están identificados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo pequeño y que "puede ser fluido y estar equivocado": riesgo de alucinación relevante en un dominio técnico.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- La métrica de rendimiento reportada proviene de ejercicios plantillados dentro de la distribución, no de una evaluación en campo; el autor lo señala explícitamente.
-- No es un sustituto del juicio profesional licenciado, de la normativa vigente ni de los procedimientos de sitio.
-- No se dispone de información sobre sesgos conocidos, longitud de contexto efectiva ni limitaciones específicas de cuantización.
-- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con atribución, sin restricciones adicionales documentadas.
-- Al ser una demo con 0 descargas y 0 likes en el momento de la consulta, no existe validación comunitaria del rendimiento ni del mantenimiento del modelo.
+- Es un modelo de demostración; el propio autor advierte que "puede ser fluido y estar equivocado" y recomienda verificar todo dato crítico con fuentes primarias.
+- Riesgo alto de alucinación en cifras, reacciones, nombres de minerales y regulaciones, dado el tamaño reducido y la falta de una biblioteca de referencia integrada (reservada al kit "Pro").
+- Solo soporta inglés; no hay evidencia de calidad en castellano.
+- No hay información documentada sobre longitud de contexto, sesgos específicos ni composición del dataset de entrenamiento.
+- La evaluación reportada proviene de un examen propio del autor con ejercicios plantillados, no de benchmarks independientes; su generalización es limitada.
+- La licencia Apache-2.0 permite uso comercial, pero el autor hace una advertencia explícita de que el modelo no sustituye el juicio de un profesional licenciado, las regulaciones vigentes ni los procedimientos de sitio.
+- Es una demo gratuita: el autor remite a su kit "Pro" para casos de uso más exigentes, lo que implica funcionalidad limitada en la versión pública.
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "RDWLabz",
   "url": "https://huggingface.co/RDWLabz/Nitro-Specialists-R11",
   "created_at": "2026-12-18T23:13:52.000Z",
-  "updated_at": "2026-12-24T15:52:34.000Z",
+  "updated_at": "2026-12-25T03:58:31.000Z",
   "license": "rdw-commercial-1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "rdw-labz",
     "nitro",
     "nitro-r11",
@@ -34,11 +35,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 921083103,
+  "storage_human": "921 MB",
   "context_length": null,
   "base_model": "Egzakta/Kvark-Sparkle-2.0-35B-A3B",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

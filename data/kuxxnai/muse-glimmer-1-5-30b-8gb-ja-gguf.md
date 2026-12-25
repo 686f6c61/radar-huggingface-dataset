@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-8GB-JA-GGUF es una suite de cuantizaciones GGUF publicada por el usuario kuxxnai sobre el modelo base `meta-models/Muse-Glimmer-1.5-30B`, un transformer denso de 30.000 millones de parametros con licencia Apache-2.0. El objetivo declarado es comprimir los 55,73 GB de pesos BF16 originales hasta aproximadamente 8,21 GiB (2,53 bits por peso efectivos) para que el modelo pueda ejecutarse en portatiles con 8 GB de VRAM mediante offload hibrido de capas a CPU.
+Muse-Glimmer-1.5-30B-8GB-JA-GGUF es una suite de cuantizaciones GGUF del modelo denso Muse-Glimmer-1.5-30B (desarrollado por meta-models, licencia Apache-2.0), publicada por el usuario kuxxnai y orientada a ejecutar un modelo de 30B de parametros en GPU de consumo con 8 GB de VRAM. El modelo base es un transformer denso de 30B en BF16 (55,73 GB) especializado en japones e ingles, con ventana de contexto de 16K y soporte de tool calling estructurado mediante etiquetas `atem:function_calls`.
 
-La variante principal, `candidateC-Q4KJA-Muse-Glimmer-1.5-30B-8GB.gguf`, se cuantizo con una matriz de importancia (`imatrix`) combinada de bartowski y datos en japones, y se valido en un portatil Linux con RTX 4060 Laptop (8 GB) y 31 GiB de RAM DDR5. El repositorio incluye tambien una variante de investigacion con escalas de superbloque ajustadas tras la cuantizacion (`SBSBv2-both`) que reduce el KLD un 15,8% respecto a la referencia Q8_0 sin aumentar el tamano del archivo.
+El paquete comprime el modelo hasta 7,31-8,21 GiB (2,25-2,53 bpw efectivos) mediante cuantizacion con imatrix fusionada (bartowski + corpus japones y de herramientas), offload hibrido de capas CPU/GPU y una tecnica propia de escalado post-cuantizacion de bloques ("SBSB-v2") que reduce la divergencia KL frente a la referencia Q8_0 sin anadir bytes. Incluye decodificacion especulativa por n-gramas sin VRAM adicional, que alcanza 36-45 tok/s en tareas de herramientas y resumen sobre una RTX 4060 Laptop de 8 GB.
 
-Es relevante porque documenta de forma reproducible el compromiso entre fidelidad y huella de memoria en modelos de 30B, con metricas de perplejidad, KLD y acuerdo top-1 medidas contra una referencia Q8_0, y porque advierte explicitamente de que estas cuantizaciones no son sustitutas sin perdidas del BF16 en tareas de recuperacion de conocimiento de cola larga.
+Su relevancia actual radica en que demuestra que un modelo de 30B puede ejecutarse integramente en GPU con 8 GB de VRAM manteniendo calidad aceptable para comprension lectora, extraccion de contexto largo (13,7K tokens) y llamadas a herramientas, con metricas de KLD y evaluaciones de 24 tareas publicadas y reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base `meta-models/Muse-Glimmer-1.5-30B`) |
-| Parametros totales | 30B (segun el nombre del modelo base; recuento sin verificar) |
+| Arquitectura | Transformer denso (modelo base Muse-Glimmer-1.5-30B) |
+| Parametros totales | 30B (modelo base; recuento sin verificar) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 16K tokens probados (prompts de hasta 13,1K tokens) |
-| Tipos de cuantizacion | GGUF IQ2_XXS, IQ3_XXS, IQ2_XS y Q4_K; variantes publicadas a 2,53 bpw efectivos; variante planificada a 2,25 bpw |
+| Longitud de contexto | 16K tokens (configuracion de referencia de la suite) |
+| Tipos de cuantizacion | GGUF con imatrix fusionada (Q4KJA y variantes SBSB-v2; 2,25-2,53 bpw efectivos) |
 | Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30.000 millones de parametros en BF16 con un tamano de 55,73 GB. La informacion disponible no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, atencion, datos de entrenamiento, tokens vistos, ni si hubo RLHF o DPO); esos datos figuran como no disponibles en el repositorio de cuantizacion.
+El modelo base es un transformer denso de 30B parametros en BF16 (55,73 GB), sin datos publicados en la informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO. La suite GGUF no reentrena el modelo: aplica cuantizacion con una imatrix fusionada de 867 chunks (667 de bartowski mas 200 de corpus japones y de herramientas, fichero de 26,8 MB) y produce variantes con offload hibrido de capas entre CPU y GPU.
 
-El trabajo tecnico del repositorio se centra en el proceso de cuantizacion posterior al entrenamiento. Se empleo una matriz de importancia (`Muse-Glimmer-1.5-30B-ja-merged-imatrix.gguf`, 26,8 MB, 867 fragmentos: 667 de bartowski y 200 en japones) para cuantizar la variante `C-Q4KJA`. Sobre 312 matrices cuantizadas (265 IQ2_XXS, 24 Q4_K, 15 IQ3_XXS y 8 IQ2_XS) y 313 vectores RMSNorm en F32 se aplico un ajuste de escalas de superbloque en FP16 (`SBSB-v2`, "scale baking") con 28 pasos, rango 2 y recorte en [-0,40, 0,40]. El ajuste conjunto de normas y escalas redujo el `tail_KL` de 0,5101 a 0,3164 (-38,0%) y la perplejidad de holdout de 8,7039 a 7,3083 sin anadir bytes al archivo. La ablacion muestra que las normas aportan el 68,9% de la ganancia y las escalas de superbloque el 31,1% restante; el efecto aislado de las escalas sin normas no se completo.
+La innovacion tecnica destacada es SBSB-v2 (Super-Block Scale Baking), un escalado de bloques aplicado tras la cuantizacion que no anade bytes ni penaliza velocidad: en la variante D-FULLGPU-JA reduce la KLD media frente a la referencia Q8_0 un 23,6% (de 0,4003 a 0,3059, IC 95% [-0,1156, -0,0738]) manteniendo las 52 capas en GPU. Se anade decodificacion especulativa por n-gramas (match=4) con coste cero de VRAM, y el modelo expone modo de razonamiento interno con etiquetas think, controlable mediante `reasoning_effort`.
 
 ## Capacidades
 
 - Generacion de texto conversacional en japones e ingles.
-- Comprension lectora y resumen con contexto largo (probado hasta 13,1K tokens de prompt y 16K de contexto).
-- Llamada a herramientas estructurada mediante etiquetas `<atem:function_calls>`.
-- Razonamiento multi-paso con herramientas de busqueda externas para verificacion de hechos, nombres propios y numeros de modelo.
-- Ejecucion en escritorio con 8 GB de VRAM mediante offload hibrido de capas a CPU (`hybrid-offload`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Razonamiento interno con etiquetas think y parametro `reasoning_effort` (recomendado "low" para evitar cortes por `finish=length`).
+- Tool calling / function calling estructurado mediante etiquetas `atem:function_calls`; la variante C-Q4KJA logra 24/24 coincidencias en la evaluacion de 24 tareas.
+- Comprension lectora y extraccion en contexto largo (hasta 13,7K tokens dentro de la ventana de 16K).
+- Generacion de codigo (26,82 tok/s con especulacion n-gram en la variante D-FULLGPU-JA).
+- Resumen de documentos (36,59 tok/s con especulacion n-gram).
+- Decodificacion especulativa autocontenida por n-gramas sin VRAM adicional.
+- No se documentan capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de escritorio local en portatil con 8 GB de VRAM: el modelo se ejecuta con `llama.cpp` y offload de capas a CPU, ofreciendo generacion conversacional a unos 12,5 tokens/s con 4 capas descargadas y 8,3 tokens/s con 9 capas descargadas, sin depender de la nube.
-- Resumen y comprension lectora de documentos largos en japones e ingles: con hasta 16K de contexto probado, puede resumir articulos o informes extensos manteniendo coherencia dentro de la ventana.
-- Agente con llamada a herramientas en flujos de recuperacion: combinado con un buscador externo, el modelo emite llamadas de funcion estructuradas para consultar datos y verificar hechos antes de responder, lo que mitiga su debilidad en conocimiento de cola larga.
-- Atencion al cliente en japones en entornos con recursos limitados: su soporte nativo de japones y su tamano comprimido permiten desplegarlo en hardware de gama media para conversaciones multi-turno.
-- Prototipado e investigacion de cuantizacion: el repositorio incluye recetas, arnes de evaluacion de 24 tareas y registros crudos, utiles para reproducir experimentos de cuantizacion y offload hibrido.
-- Evaluacion comparativa de fidelidad de cuantizacion: las metricas de PPL, KLD y acuerdo top-1 frente a Q8_0 permiten usar estas variantes como caso de estudio en estudios de compresion de modelos.
-- Despliegue en estaciones de trabajo con GPU integrada Intel: la variante por defecto alcanza 12,53 tokens/s en servidor con contexto de 16K y KV en q8_0, con unos 317 MiB de VRAM libre en el pico.
+- Asistente de escritorio local en japones e ingles: con 7,31 GiB en GPU (`off0`) y 16K de contexto, el modelo cabe en una RTX 4060 Laptop de 8 GB y responde a 20,69 tok/s en decodificacion simple, adecuado para chat multi-turno sin conexion.
+- Automatizacion de tool calling en agentes: la variante C-Q4KJA obtiene 24/24 en la evaluacion de 24 tareas con cero respuestas vacias, por lo que es la opcion por defecto cuando el pipeline depende de llamadas a funciones estructuradas.
+- Extraccion de informacion de documentos largos: la ventana de 16K permite procesar contratos o informes de hasta 13,7K tokens en una sola pasada, con la salvedad de que la verificacion de hechos requiere herramientas de busqueda.
+- Generacion de codigo asistida en local: 26,82 tok/s con especulacion n-gram en la variante full-GPU, util para autocompletado y refactorizacion en entornos sin GPU de datacenter.
+- Resumen y destilacion de notas: 36,59 tok/s con n-gram en tareas de resumen, adecuado para procesar colas de documentos en un portatil.
+- Servidor de inferencia ligero con `llama-server`: las variantes son compatibles con endpoints y permiten despliegue local con `max_tokens` de 1024-2048 y `reasoning_effort: "low"` para evitar truncamientos.
+- Evaluacion comparativa de cuantizaciones: el repositorio de investigacion incluye recetas, codigo SBSB-v2, harness y registros crudos de las 24 tareas, util para reproducir estudios de KLD y throughput.
 
 ## Benchmarks y rendimiento
 
-Metricas medidas con `llama-perplexity --kl-divergence` contra la referencia `unsloth Q8_0` (29,61 GB) sobre un conjunto de prueba congelado de 32 x 512 tokens (16.384 tokens), separado del conjunto de holdout de destilacion.
+Referencia: Q8_0 de unsloth (29,61 GB, PPL base 2,039865), evaluado sobre un conjunto congelado de 32 x 512 tokens (16.384 tokens) separado por documentos.
 
-| Variante | Tamano | bpw efectivos | PPL congelada | KLD medio vs Q8_0 | Acuerdo top-1 | Tokens/s (servidor, c16384, KV q8_0) |
-|---|---:|---:|---:|---:|---:|---:|
-| Referencia `unsloth Q8_0` | 29,61 GB | 8,50 | 2,040 | 0,0000 | 100,00% | no disponible |
-| `candidateC-Q4KJA` (por defecto) | 8,82 GB (8,21 GiB) | 2,53 | 2,543 | 0,3107 | 83,51% | 12,53 |
-| `candidateC-Q4KJA-SBSBv2-both` (investigacion) | 8,82 GB | 2,53 | 2,462 | 0,2615 | 84,83% | 12,59 |
-| `candidateD-FULLGPU-JA` (planificada, no subida) | 7,85 GB (7,31 GiB) | 2,25 | 2,750 | 0,4003 | 80,88% | 17,02 (16K) / 17,11 (8K) |
+| Variante | Tamano (bpw ef.) | Offload (16K, KV q8_0) | Decodificacion simple | Cold 1st-run + ngram (match=4) | VRAM libre minima | PPL / KLD medio / Top-1 vs Q8_0 | 24 tareas (raw) |
+|---|---|---|---|---|---|---|---|
+| Referencia Q8_0 | 29,61 GB (8,50) | Solo referencia | — | — | — | 2,0399 / 0,0000 / 100,00% | — |
+| D-FULLGPU-JA-SBSBv2-both | 7,85 GB / 7,31 GiB (2,25) | off0 (52/52 GPU) | 20,69 bench / 19,97 srv (~78W) | Tool 45,08 / Sum 36,59 / Code 26,82 | 425 MiB (409 con ngram) | 2,5566 / 0,3059 (-23,6%) / 83,53% | 23/24 |
+| C-Q4KJA | 8,82 GB / 8,21 GiB (2,53) | off4 (48/52 GPU) | 12,53 srv / 12,62 bench (45W) | Tool 21,60 / Sum 17,83 (45W) | 317 MiB (309 con ngram) | 2,5434 / 0,3107 / 83,51% | 24/24 |
+| C-Q4KJA-SBSBv2-both | 8,82 GB / 8,21 GiB (2,53) | off4 (48/52 GPU) | 12,59 srv (45W) | — | 317 MiB | 2,462 / 0,2615 (-15,8%) / 84,83% | 23/24 raw (24/24 con harness) |
 
-Ablacion SBSB-v2 sobre el conjunto de holdout de destilacion (32 x 512 = 16.384 tokens, categorias JA/EN/Codigo/Herramientas):
-
-| Condicion | Parametros ajustados | Delta de tamano | tail_KL (65 bins) | Delta KL vs PTQ | PPL holdout | Acuerdo top-1 |
-|---|---|---:|---:|---:|---:|---:|
-| Stage 0 (PTQ `C-Q4KJA`) | Ninguno | 0 B | 0,5101 | — | 8,7039 | 75,10% |
-| `norms_only` | 313 RMSNorm F32 | +0 B | 0,3767 | -26,1% | 7,7455 | 78,68% |
-| `both` (`SBSBv2-both`) | 313 RMSNorm + 312 escalas FP16 | +0 B | 0,3164 | -38,0% | 7,3083 | 80,69% |
-
-Resultado negativo documentado: la decodificacion especulativa con `DFlash-2` (borrador de 888 MB) en el mismo host de 8 GB aumento el offload de capas a CPU por contencion de VRAM y solo alcanzo un 27,1% de aceptacion.
+Notas de medicion: la variante D-FULLGPU-JA-SBSBv2 reduce la KLD un 23,6% frente a D-FULLGPU-JA previo a la aplicacion de SBSB (0,400291 a 0,305894, delta -0,094400, IC 95% [-0,115583, -0,073823]). Subir el limite de potencia de 45W a ~78W aporta +28,4% de throughput (16,11 a 20,69 tok/s). Entorno de prueba: RTX 4060 Laptop 8GB, Core i9-13900HX, 31 GiB DDR5-4800, llama.cpp b13559.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 8 GB para la variante por defecto con offload de 4 a 9 capas a CPU; unos 317 MiB libres en el pico en el host de pruebas.
-- RAM: 31 GiB DDR5-4800 en la maquina de referencia; las capas descargadas a CPU residen en RAM del sistema.
-- GPU recomendadas: RTX 4060 Laptop 8 GB (verificada); GPU integrada Intel de escritorio (verificada en modo servidor); no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo de 8 GB con offload hibrido; la variante planificada `candidateD-FULLGPU` (7,31 GiB) permitiria cargar las 52 capas en GPU con 7,85 GB.
-- Opciones de despliegue: `llama.cpp` (version b13559, commit 6a72ead81), modo servidor con contexto de 16K y KV en q8_0; no se documentan vLLM, Ollama ni TGI.
-- Rendimiento: 12,53 tokens/s en servidor con GPU integrada Intel a 16K; 12,5 tokens/s con `off4` y 8,3 tokens/s con `off9` en RTX 4060 Laptop; la variante FULLGPU planificada alcanza 17,02 tokens/s a 16K y `pp512` de 550,7.
+- VRAM para inferencia: 7,31 GiB (variante D-FULLGPU-JA, off0) a 8,21 GiB (variante C-Q4KJA, off4), con KV cache en q8_0 para 16K de contexto; VRAM libre minima medida de 317-425 MiB.
+- GPU recomendadas: RTX 4060 Laptop 8GB es el entorno validado; por tamano, cabe en cualquier GPU consumer de 8 GB o mas (RTX 3060/4060/4070, RTX 4060 Ti 16GB) y en GPUs de datacenter (A100, H100) con margen amplio.
+- Cabe en GPU consumer de 8 GB con offload hibrido; la variante full-GPU requiere ~7,31 GiB, por lo que en tarjetas de 8 GB con escritorio grafico conviene mover la composicion a la iGPU.
+- Opciones de despliegue: llama.cpp (b13559 o superior), `llama-server` con endpoints compatibles, y cuantizacion GGUF reutilizable en entornos basados en llama.cpp; no se documenta soporte de vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: 20,69 tok/s en decodificacion simple a ~78W; 12,53-12,62 tok/s en la variante hibrida a 45W; 36,59-45,08 tok/s con especulacion n-gram en resumen y herramientas; 18,9-29,7 s por tarea en la evaluacion de 24 tareas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-8GB-JA-GGUF (esta ficha) | 30B densos | 16K probados | Apache-2.0 | GGUF | Publicado en Hugging Face |
-| Muse-Glimmer-1.5-30B (base) | 30B densos | no disponible | Apache-2.0 | BF16 (55,73 GB) | Publicado en Hugging Face |
-| Referencia `unsloth Q8_0` del mismo modelo | 30B densos | no disponible | Apache-2.0 | GGUF Q8_0 (29,61 GB) | Usada como referencia de fidelidad |
-| `candidateD-FULLGPU-JA` (misma familia) | 30B densos | 16K probados | Apache-2.0 | GGUF (7,85 GB) | Planificada, no subida |
+| Muse-Glimmer-1.5-30B-8GB-JA-GGUF (esta ficha) | 30B denso | 16K | KLD 0,3059 vs Q8_0; 23-24/24 en 24 tareas; 20,69 tok/s en 8 GB | Apache-2.0 | GGUF en Hugging Face |
+| Muse-Glimmer-1.5-30B Q8_0 (unsloth) | 30B denso | 16K | Referencia de fidelidad (PPL 2,0399) | Apache-2.0 | GGUF de 29,61 GB |
+| Muse-Glimmer-1.5-30B BF16 | 30B denso | 16K | Sin cuantizar (55,73 GB) | Apache-2.0 | Pesos originales |
+| Otras cuantizaciones de 30B en 8 GB | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos de otros autores para establecer comparaciones cruzadas; la comparativa se limita a variantes de la misma familia.
+La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones a 2,53 bpw no son sustitutas sin perdidas del BF16 ni de pesos QAT INT4 oficiales en tareas de recuperacion de conocimiento de cola larga.
-- El acuerdo top-1 con la referencia Q8_0 es del 83,51% en la variante por defecto y del 84,83% en la variante SBSBv2, lo que implica divergencias de prediccion en una fraccion notable de tokens.
-- La variante `SBSBv2-both` presenta una regresion de parada en llamadas a herramientas multi-paso en evaluacion sin arnes; se mantiene como variante de investigacion y requiere un arnes con estado.
-- La verificacion de hechos, nombres propios y numeros de modelo requiere herramientas de busqueda externas; se recomienda no confiar en el conocimiento parametrico del modelo para esos datos.
-- El soporte multilingue se limita a japones e ingles; no se documenta rendimiento en castellano.
-- La decodificacion especulativa con `DFlash-2` no es viable en hosts de 8 GB por contencion de VRAM.
-- El recuento de parametros de 30B proviene del nombre del modelo base y no esta verificado; no debe inferirse VRAM ni tamano de pesos a partir de el.
-- La licencia Apache-2.0 permite uso comercial, pero no se documentan condiciones adicionales del modelo base que pudieran aplicar.
-- La ablacion de escalas de superbloque sin normas no se completo, por lo que la sinergia entre ambos ajustes no esta totalmente aislada.
+- No son reemplazos sin perdida de BF16 ni de pesos INT4 QAT oficiales: el recall de trivia de cola larga sin asistencia se degrada.
+- Riesgo de alucinacion en datos facticos (nombres propios, numeros de modelo); la model card exige verificacion con herramientas de busqueda.
+- El modo de razonamiento interno puede provocar cortes con `finish=length`; es necesario fijar `max_tokens >= 1024` (recomendado 1024-2048) y `reasoning_effort: "low"`.
+- La variante C-Q4KJA-SBSBv2-both queda retenida para promocion por un bucle detectado en la evaluacion raw (23/24, aunque 24/24 con harness).
+- Idiomas limitados a japones e ingles; no se documenta cobertura de otros idiomas.
+- La cuantizacion a 2,25-2,53 bpw efectivos implica perdida de fidelidad medible (KLD 0,3059-0,3107 frente a Q8_0).
+- Las mediciones de throughput dependen del perfil de potencia (45W vs ~78W) y de si la especulacion n-gram es cold o warm; no mezclar condiciones.
+- El recuento de parametros de 30B procede del nombre del modelo y no esta verificado.
+- Licencia Apache-2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse en su repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kuxxnai/Muse-Glimmer-1.5-30B-8GB-JA-GGUF
-- Kit de reproduccion (recetas, arnes, evaluacion de 24 tareas y registros): https://github.com/KURENAI-beat/Muse-Glimmer-1.5-30B-8GB-Research
-- Modelo base: `meta-models/Muse-Glimmer-1.5-30B` (referenciado en la model card; no se proporciona URL directa)
+- Hugging Face: https://huggingface.co/kuxxnai/Muse-Glimmer-1.5-30B-8GB-JA-GGUF
+- Repositorio de investigacion (recetas, codigo SBSB-v2, harness, evaluacion de 24 tareas y logs): https://github.com/KURENAI-beat/Muse-Glimmer-1.5-30B-8GB-Research
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; no se proporciona URL directa)
+- Referencia Q8_0 de unsloth: no disponible como URL en la informacion proporcionada

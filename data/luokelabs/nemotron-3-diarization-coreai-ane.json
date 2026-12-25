@@ -5,7 +5,7 @@
   "author": "luokelabs",
   "url": "https://huggingface.co/luokelabs/Nemotron-3-Diarization-CoreAI-ANE",
   "created_at": "2026-12-25T01:18:58.000Z",
-  "updated_at": "2026-12-25T01:19:52.000Z",
+  "updated_at": "2026-12-25T06:28:32.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "voice-activity-detection",

@@ -2,80 +2,91 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-cybersecurity` es un modelo especializado en ciberseguridad defensiva desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un fine-tune de HuggingFaceTB/SmolLM3-3B con un adaptador de especialización en ciberseguridad fusionado y cuantizado en formato GGUF Q4_K_M (aproximadamente 1,9 GB), pensado para ejecutarse de forma completamente offline en hardware de consumo.
+Cybersecurity Specialist (Demo) es un modelo de lenguaje especializado en conceptos y practicas de seguridad defensiva, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y distribuido bajo el identificador `ambitionmagician/drbrentallenjensen-cybersecurity`. Parte de SmolLM3-3B de HuggingFaceTB, al que se le ha fusionado un adaptador especializado en ciberseguridad y que despues se ha cuantizado a GGUF Q4_K_M.
 
-El modelo resuelve un problema concreto: ofrecer respuestas claras y enfocadas sobre conceptos de seguridad defensiva, preparación de certificaciones y endurecimiento de redes domésticas sin depender de la nube ni de cuentas de usuario. Su relevancia radica en su portabilidad (Ollama, llama.cpp) y en su licencia Apache-2.0, que permite uso comercial y modificación.
+El modelo resuelve un caso concreto: ofrecer un asistente de estudio y referencia sobre seguridad defensiva que funciona completamente en local, sin nube ni cuenta, en hardware modesto. Es relevante ahora porque demuestra el patron de especializacion de modelos pequenos mediante adaptadores fusionados y cuantizacion GGUF, con un caso de uso declarado de formacion, hardening de redes domesticas y preparacion de certificaciones.
 
-Al estar basado en SmolLM3-3B, hereda la arquitectura y las capacidades del modelo base, pero el autor no publica detalles adicionales sobre el proceso de entrenamiento del adaptador ni sobre el dataset utilizado.
+Con 3.075.098.624 parametros y un repositorio de 1,9 GB en Q4_K_M, su huella es compatible con portatiles y equipos de gama media. El propio autor lo presenta explicitamente como un modelo de demostracion gratuito, no como un sustituto de juicio profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; detalles no disponibles) |
-| Parametros totales | 3B (aproximado, segun modelo base SmolLM3-3B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (derivada de SmolLM3-3B, transformer) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer de aproximadamente 3.000 millones de parametros. Sobre ese base se ha fusionado un adaptador especializado en ciberseguridad y el resultado se ha cuantizado a GGUF Q4_K_M. El autor no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo se construye sobre HuggingFaceTB/SmolLM3-3B: un transformer de aproximadamente 3.075 millones de parametros. Sobre ese base model se ha fusionado un adaptador especializado en ciberseguridad, segun indica el autor en la model card ("Cybersecurity specialist adapter merged in"), y el resultado se ha convertido a GGUF con cuantizacion Q4_K_M, de unos 1,9 GB.
 
-La unica metrica de entrenamiento publicada es un "sealed exam receipt" que reporta una mejora de +0,7781 en F1 medio por conjunto de tokens sobre el modelo base en un examen de ciberseguridad propio (ejercicios templados dentro de la distribucion). El propio autor advierte que esta puntuacion de simulacro no garantiza rendimiento en campo.
+No se publican detalles sobre el dataset de entrenamiento del adaptador, el numero de tokens utilizados ni la composicion del corpus. Tampoco se indica si hubo etapas de RLHF o DPO. La unica metrica de rendimiento publicada es un "sealed exam receipt" de +0,7781 de F1 por conjunto de tokens (mean token-set F1) sobre el modelo base en un examen de ciberseguridad en formato de simulacion; el propio autor advierte que una puntuacion de simulacion, con ejercicios plantillados dentro de la distribucion, no garantiza rendimiento en campo. No se menciona el control de pensamiento de SmolLM3 ni se describen tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre conceptos de ciberseguridad defensiva.
-- Explicacion de ideas tecnicas en lenguaje sencillo y comparacion entre opciones.
-- Resolucion de ejemplos guiados (worked examples) y simulacion de examenes de certificacion.
-- Ayuda para redactar preguntas dirigidas a un experto humano.
-- Ejecucion completamente offline en hardware de consumo.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
+- Generacion de texto conversacional en ingles, orientada a explicar conceptos de seguridad defensiva en lenguaje claro.
+- Apoyo al estudio: explicar una idea de forma sencilla, comparar dos opciones, desarrollar un ejemplo resuelto y generar preguntas tipo examen.
+- Aplicacion de seguridad defensiva: hardening de redes domesticas, interpretacion de amenazas y apoyo a la preparacion de certificaciones.
+- Uso en local y sin conexion: funciona en Ollama y en cualquier runner compatible con llama.cpp.
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- No se documentan tool calling, function calling, razonamiento multi-paso con agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Estudio para certificaciones de ciberseguridad: el modelo puede generar preguntas tipo examen y explicar conceptos, funcionando como companero de estudio offline en portatil.
-- Endurecimiento de red domestica: permite consultar configuraciones basicas y comparar opciones sin conexion a internet.
-- Formacion en entornos aislados: al ejecutarse con Ollama o llama.cpp, es utilizable en aulas, vuelos o instalaciones sin red.
-- Borrador de preguntas para expertos: ayuda a estructurar dudas tecnicas antes de consultar a un profesional certificado.
-- Apoyo en documentacion interna: puede redactar explicaciones preliminares de amenazas en lenguaje llano para equipos no tecnicos.
-- Simulacros de evaluacion: genera drills templados para medir progreso en conceptos de seguridad defensiva.
+- Estudio para certificaciones de seguridad: el modelo permite generar preguntas de repaso, explicar respuestas y profundizar en conceptos concretos en sesiones multi-turno, en un contexto de estudio sin dependencia de la nube.
+- Hardening de una red domestica: el modelo puede comparar alternativas de configuracion de router, segmentacion o politicas de firewall y explicar el razonamiento detras de cada una, siempre como apoyo a la decision del usuario.
+- Explicacion de amenazas en lenguaje claro: util para traducir informes tecnicos o avisos de vulnerabilidad a explicaciones comprensibles para perfiles no especializados.
+- Trabajo en campo sin conectividad: al ejecutarse en local en equipos modestos, permite consultar conceptos y procedimientos en aviones, entornos aislados o zonas sin cobertura.
+- Formulacion de preguntas para un experto: el modelo sirve para preparar preguntas bien estructuradas que el usuario llevara despues a un profesional con licencia.
+- Demostracion de especializacion de modelos pequenos: util para desarrolladores que quieran replicar el patron de fusionar un adaptador en SmolLM3-3B y cuantizar a GGUF para despliegue local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato reportado por el autor es una mejora de +0,7781 en F1 medio por conjunto de tokens sobre el modelo base en su examen interno de ciberseguridad.
+El autor publica una unica cifra: un delta de +0,7781 de F1 por conjunto de tokens sobre el modelo base en su examen de ciberseguridad de tipo simulacion, con preguntas plantilladas dentro de la distribucion. No se ha publicado una tabla con MMLU, HumanEval, GSM8K ni ninguna otra medida estandar, y no se dispone de las puntuaciones absolutas del modelo base ni del especializado en esa prueba.
+
+| Benchmark | Resultado |
+|---|---|
+| Examen de ciberseguridad del autor (simulacion) | delta +0,7781 mean token-set F1 respecto a SmolLM3-3B |
+| MMLU | no disponible |
+| HumanEval | no disponible |
+| GSM8K | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,9 GB en cuantizacion Q4_K_M (tamano del archivo GGUF).
-- Cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores; tambien puede ejecutarse en CPU.
-- Despliegue via Ollama (`ollama run ambitionmagician/drbrentallenjensen-cybersecurity`) o cualquier runner compatible con llama.cpp.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 2-2,5 GB con Q4_K_M (fichero de 1,9 GB mas sobrecarga de contexto).
+- GPU recomendadas: no se han publicado requisitos; el modelo cabe en GPUs de consumo.
+- Compatibilidad con GPU de consumo: si, cabe en tarjetas de 4 GB o more (por ejemplo, RTX 3050, GTX 1660 Super, RTX 4060) y tambien en procesos de CPU.
+- Despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cybersecurity`), llama.cpp y cualquier runner compatible con GGUF. No se indica soporte especifico de vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-cybersecurity | ~3B | no disponible | Apache-2.0 | GGUF | Especializado en ciberseguridad defensiva, offline |
-| HuggingFaceTB/SmolLM3-3B (base) | ~3B | no disponible | Apache-2.0 | safetensors / GGUF | Modelo generalista sin especializacion |
-| Modelos de ciberseguridad de mayor tamano | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la informacion proporcionada |
+| ambitionmagician/drbrentallenjensen-cybersecurity | 3.075.098.624 | no disponible | apache-2.0 | Ciberseguridad defensiva (adaptador fusionado) | GGUF en Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM3-3B | 3.075 millones aprox. | no disponible en esta informacion | no disponible en esta informacion | Generalista, modelo base | Hugging Face |
+| Otros modelos de ciberseguridad de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos que permitan una comparativa de rendimiento entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo pequeno de demostracion y que "puede ser fluido y estar equivocado".
-- Riesgo de alucinacion en conceptos tecnicos y normativos; el autor recomienda verificar contra fuentes primarias.
-- Solo soporta ingles; no se documenta multilingue.
-- No sustituye el juicio profesional licenciado, la normativa vigente ni los procedimientos de sitio.
-- La puntuacion de simulacro reportada corresponde a ejercicios dentro de la distribucion y no garantiza rendimiento en campo.
-- Al ser un fine-tune fusionado sobre SmolLM3-3B, hereda los sesgos y limitaciones del modelo base, no documentados en la ficha.
-- Licencia Apache-2.0: permite uso comercial y modificacion, con las obligaciones habituales de atribucion.
+- El propio autor advierte que es un modelo pequeno y que puede ser fluido y estar equivocado; recomienda verificar cualquier dato critico en fuentes primarias.
+- Es un apoyo para estudio y consulta, no un sustituto del juicio de un profesional con licencia, de la normativa vigente ni de procedimientos de sitio.
+- Riesgo de alucinacion en contenidos tecnicos y normativos, agravado por el tamano de 3.075 millones de parametros.
+- Unico idioma soportado: ingles. No hay soporte declarado de castellano ni de otros idiomas.
+- Longitud de contexto no documentada, por lo que no se puede garantizar el manejo de conversaciones o documentos largos.
+- La metrica de calidad publicada proviene de un examen con preguntas plantilladas dentro de la distribucion; no es una garantia de rendimiento en casos reales.
+- Licencia Apache-2.0, permisiva para uso comercial, pero sin declaraciones de garantia sobre idoneidad o exactitud.
+- El modelo se presenta como demostracion gratuita; el autor indica que existe una version Pro de pago con mayor capacidad y biblioteca de referencia, lo que introduce un sesgo de comercializacion en la documentacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-cybersecurity
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-cybersecurity
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo base en Hugging Face: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

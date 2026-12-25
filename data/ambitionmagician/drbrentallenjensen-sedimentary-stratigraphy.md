@@ -1,98 +1,87 @@
 # ambitionmagician/drbrentallenjensen-sedimentary-stratigraphy
 
 ## Resumen
+Sedimentary Stratigraphy Specialist es un modelo de generación de texto en inglés especializado en estratigrafía sedimentaria, desarrollado por Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado por el usuario ambitionmagician en Hugging Face. Está afinado sobre HuggingFaceTB/SmolLM2-1.7B y responde preguntas sobre formaciones y su sucesión, correlación, discordancias, facies, litología, tiempo geológico, secciones tipo y cartografía geológica en unas pocas frases.
 
-Sedimentary Stratigraphy Specialist es un ajuste fino (fine-tuning) del modelo base SmolLM2-1.7B de Hugging Face, publicado por el usuario ambitionmagician bajo la marca Radical Blueprinting Research y atribuido a "Dr. Brent Allen Jensen". El modelo esta especializado en responder preguntas de estratigrafia sedimentaria: sucesiones de formaciones, correlacion, discordancias, facies, litologia, tiempo geologico, secciones tipo y cartografia geologica. Se distribuye como un modelo pequeno (aproximadamente 1,1 GB en cuantizacion GGUF Q4_K_M) pensado para ejecutarse completamente offline en hardware convencional.
+El modelo se distribuye en formato GGUF (cuantización Q4_K_M, ~1.1 GB) y está pensado para ejecutarse completamente en local en hardware convencional mediante Ollama. Es una versión demo/starter, no la versión Pro anunciada por el autor, y su conocimiento procede de textos clásicos de dominio público de principios del siglo XX (Grabau, Miller, Marr), no de datos estratigráficos actuales.
 
-El modelo se presenta como una demostracion o version "starter" de un producto mayor (una version "Pro" anunciada pero no disponible). Su propuesta de valor se apoya en un examen sellado de 65 preguntas de estratigrafia retenidas, evaluadas con F1 por conjuntos de tokens y decodificacion greedy, en el que el ajuste fino obtiene una F1 media de 0,2393 frente a 0,1123 del modelo base. El conocimiento esta anclado en textos de dominio publico de finales del siglo XIX y principios del XX (Grabau 1913, Miller 1916, Marr 1898), lo que condiciona tanto su terminologia como su vigencia cientifica.
-
-Es relevante principalmente como ejemplo de ajuste fino de bajo coste sobre un modelo de 1,7 mil millones de parametros y como caso de especializacion vertical en un dominio cientifico concreto. No obstante, su adopcion en produccion debe considerar que el conocimiento es historico, que el modelo solo declara soporte de ingles y que su rendimiento absoluto en la tarea evaluada sigue siendo bajo en terminos de F1.
+Su relevancia ahora es acotada: es un caso de micro-ajuste vertical de un modelo de 1.7B para un dominio técnico concreto, con una evaluación publicada sobre 65 preguntas reservadas que muestra una mejora de F1 respecto al modelo base, y con un ecosistema de distribución orientado a ejecución offline mediante Ollama y GGUF.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B) |
-| Parametros totales | 1,7 mil millones (modelo base SmolLM2-1.7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la model card no la especifica; depende del modelo base) |
-| Tipos de cuantizacion | GGUF Q4_K_M (aproximadamente 1,1 GB); otras cuantizaciones no disponibles |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer decoder-only (heredada de HuggingFaceTB/SmolLM2-1.7B); el repositorio del autor no detalla la misma |
+| Parametros totales | 1.711.376.384 (según metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (no declarada en el repositorio; SmolLM2-1.7B base soporta hasta 8192 tokens, dato del modelo base, no confirmado para este fine-tune) |
+| Tipos de cuantizacion | GGUF Q4_K_M (única variante distribuida según la model card) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF; otros formatos no disponibles |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino del modelo base SmolLM2-1.7B de Hugging Face, un transformer decoder-only denso de 1.711.376.384 parámetros. La model card no describe la arquitectura interna ni detalles de la atención, más allá de que el modelo base es SmolLM2. La innovación destacable del repositorio no es arquitectónica, sino de dominio: se especializa en acumulación y correlación estratigráfica sedimentaria mediante ajuste de instrucciones.
 
-El modelo es un ajuste fino del modelo base SmolLM2-1.7B, un transformer decoder-only de 1,7 mil millones de parametros desarrollado por Hugging Face. La model card no detalla la arquitectura interna ni innovaciones tecnicas propias: el modelo hereda la del base. Tampoco se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset de ajuste fino, ni si se emplearon tecnicas de RLHF o DPO. Lo unico documentado sobre la procedencia del conocimiento es que se fundamenta en textos de estratigrafia de dominio publico: Grabau, *Principles of Stratigraphy* (1913); Miller, *An Introduction to Historical Geology* (1916); y Marr, *The Principles of Stratigraphical Geology* (1898).
-
-La evaluacion reportada sigue un protocolo de examen sellado: 65 preguntas de estratigrafia retenidas, decodificacion greedy, metrica F1 sobre conjuntos de tokens y el mismo evaluador para ambos modelos. El ajuste fino pasa el umbral preestablecido de +0,05 con una ganancia de +0,1270 (IC del 95 % por bootstrap emparejado: [+0,0850, +0,1697]); 50 de las 65 filas del examen mejoran y 12 empeoran. El formato de prompt documentado es `Instruction: <pregunta>` seguido de `Response:`.
+El entrenamiento se basa en textos de dominio público de estratigrafía: Grabau, *Principles of Stratigraphy* (1913); Miller, *An Introduction to Historical Geology* (1916); y Marr, *The Principles of Stratigraphical Geology* (1898). No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicó RLHF, DPO o alguna técnica de alineación. La model card sí publica un protocolo de evaluación: 65 preguntas reservadas, F1 por conjunto de tokens, decodificación greedy, con la misma métrica aplicada al modelo base y al especialista. El resultado es una mejora de F1 de 0,1123 (base) a 0,2393 (especialista), una ganancia de +0,1270 frente a un umbral predefinido de +0,05, con intervalo de confianza del 95 % por bootstrap por pares de [+0,0850, +0,1697]. 50 de las 65 filas del examen mejoran y 12 empeoran.
 
 ## Capacidades
-
-- Generacion de texto especializada en estratigrafia sedimentaria: sucesion de formaciones, correlacion, discordancias, facies, litologia, tiempo geologico, secciones tipo y cartografia geologica.
-- Respuestas concisas ("en unas pocas frases", segun la model card).
-- Ejecucion completamente offline en hardware convencional mediante GGUF Q4_K_M.
-- Integracion sencilla con Ollama mediante el comando documentado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (solo ingles declarado).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto en inglés con foco en contenido técnico de geología sedimentaria.
+- Respuesta a preguntas sobre sucesiones estratigráficas, correlación de formaciones, discordancias (por ejemplo discordancia angular), facies, litología, tiempo geológico, secciones tipo y cartografía geológica.
+- Formato de prompt de instrucción simple: "Instruction: <pregunta>" seguido de "Response:"; no se documenta chat template con roles.
+- No hay soporte documentado de tool calling, function calling ni agentes.
+- No hay capacidades multimodales, de visión, audio ni modo de razonamiento extensible ("thinking") documentadas.
+- No se documenta capacidad multilingüe más allá del inglés.
 
 ## Casos de uso
-
-- Consulta de referencia para estudiantes de geologia: el modelo responde en pocas frases a preguntas sobre discordancias, facies o sucesiones de formaciones, sirviendo como primer punto de consulta offline en un portatil sin conexion.
-- Repaso y autoevaluacion academica: con el formato `Instruction: ... / Response:`, un estudiante puede generar respuestas de referencia sobre conceptos clasicos de estratigrafia y contrastarlas con sus apuntes.
-- Asistente de campo sin conectividad: al ejecutarse offline con aproximadamente 1,1 GB en GGUF Q4_K_M, puede desplegarse en equipos modestos durante trabajo de campo para resolver dudas terminologicas basicas.
-- Prototipado de asistentes verticales en geociencias: sirve como base de bajo coste para equipos que quieran evaluar la viabilidad de un asistente especializado antes de invertir en modelos mayores.
-- Docencia y divulgacion: permite generar explicaciones breves de conceptos historicos de estratigrafia (terminologia de Grabau, Miller o Marr) para materiales didacticos, con verificacion posterior.
-- Pruebas de integracion en pipelines locales con Ollama: util para validar flujos de inferencia offline en un entorno de desarrollo antes de escalar a modelos mas capaces.
-- Referencia historica de terminologia: util para consultar como se empleaban ciertos terminos y correlaciones en la literatura clasica, consciente de que puede diferir de la practica moderna.
+- Consulta técnica de aula o autoestudio: el modelo responde preguntas concretas sobre discordancias, facies y sucesiones de capas en unas pocas frases, lo que lo hace útil como apoyo rápido para estudiantes que repasan terminología clásica de estratigrafía.
+- Prototipado de asistentes geológicos offline: su tamaño (~1.1 GB) permite incrustarlo en una aplicación local o en un equipo de campo sin conectividad, sirviendo como primera respuesta o como borrador a revisar.
+- Redacción de resúmenes históricos: al estar entrenado sobre textos de Grabau, Miller y Marr, puede resumir conceptos y terminología de la estratigrafía clásica de dominio público.
+- Evaluación académica de fine-tuning de dominio: su protocolo de examen con F1 y bootstrap sirve como plantilla reproducible para medir mejoras de especialistas pequeños sobre el modelo base.
+- Recuperación y normalización terminológica: puede servir para normalizar nombres y conceptos clásicos en notas o fichas antes de revisarlas contra publicaciones actuales.
+- Demostración en curso o taller de IA local: desplegado con Ollama en un portátil, permite ilustrar cómo un modelo de 1.7B ajustado en un dominio concreto puede ejecutarse sin GPU de datacenter.
+- Chatbots de divulgación histórica de la geología: puede generar explicaciones introductorias ambientadas en la terminología de principios del siglo XX, con la salvedad de que los datos actuales deben verificarse fuera del modelo.
 
 ## Benchmarks y rendimiento
+La única evaluación publicada en la información disponible es la del "examen sellado" de 65 preguntas de estratigrafía, con F1 por conjunto de tokens, decodificación greedy y el mismo scorer para ambos modelos:
 
-Examen sellado de 65 preguntas de estratigrafia retenidas, F1 por conjuntos de tokens, decodificacion greedy, mismo evaluador para ambos modelos:
-
-| Modelo | F1 media |
+| Modelo | Mean F1 |
 |---|---|
-| Base (SmolLM2-1.7B) | 0,1123 |
-| Sedimentary Stratigraphy Specialist | 0,2393 |
-| Ganancia | +0,1270 (IC 95 % bootstrap emparejado: [+0,0850, +0,1697]) |
+| Base (SmolLM2-1.7B) | 0.1123 |
+| Sedimentary Stratigraphy Specialist | 0.2393 |
 
-Resultado del examen: PASS frente al umbral preestablecido de +0,05. 50 de 65 filas mejoran; 12 empeoran. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Ganancia de +0.1270 frente a un umbral predefinido de +0.05; intervalo de confianza del 95 % por bootstrap por pares [+0.0850, +0.1697]. 50 de 65 filas del examen mejoran y 12 empeoran. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 1,1 GB en cuantizacion GGUF Q4_K_M, segun la model card.
-- GPU recomendadas: no disponibles de forma explicita; por tamano, cualquier GPU consumer con al menos 2 GB de VRAM libre deberia poder alojarlo.
-- Cabe en GPU consumer: si, en la mayoria de GPU consumer modernas e incluso en equipos de gama baja, dado el tamano de la cuantizacion.
-- Opciones de despliegue: Ollama (documentado en la model card), llama.cpp (por el formato GGUF); vLLM o TGI no estan documentados para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: ~1,1 GB de tamaño de archivo en GGUF Q4_K_M; la carga en memoria ronda ese orden más el contexto y las estructuras de runtime.
+- GPU recomendadas: no se especifican; por tamaño, cabe en cualquier GPU consumer con más de ~2 GB de VRAM (por ejemplo GTX 1650, RTX 3060, RTX 4090) y también en CPU.
+- Cabe en GPU consumer: sí, con amplio margen, y también en portátiles sin GPU dedicada mediante ejecución en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-sedimentary-stratigraphy`), llama.cpp y cualquier runtime compatible con GGUF; el repositorio está marcado como endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sedimentary Stratigraphy Specialist | 1,7 B | no disponible | F1 0,2393 en examen propio de 65 preguntas | Apache-2.0 | Hugging Face, Ollama |
-| SmolLM2-1.7B (base) | 1,7 B | no disponible en esta ficha | F1 0,1123 en el mismo examen | Apache-2.0 | Hugging Face |
-| Alternativas especializadas en geologia | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sedimentary Stratigraphy Specialist (este) | 1.711.376.384 | no disponible | F1 0.2393 en examen propia de 65 preguntas | Apache-2.0 | Hugging Face (GGUF) y Ollama |
+| HuggingFaceTB/SmolLM2-1.7B (base) | 1.7B | hasta 8192 tokens según el modelo base | F1 0.1123 en el mismo examen | Apache-2.0 | Hugging Face |
+| Versión Pro anunciada | no disponible | no disponible | no disponible | no disponible | no disponible (anunciada) |
+| Otros especialistas de geología de ~1.7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion documentada es contra el modelo base, que es el punto de referencia natural de este ajuste fino. No se dispone de datos frente a otros modelos especializados en geologia o estratigrafia.
+El único comparable con datos verificables es su propio modelo base SmolLM2-1.7B, sobre el que mejora la métrica de examen en +0,1270 de F1. No se han localizado en la información disponible otros modelos especializados en estratigrafía sedimentaria con los que comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
-
-- Conocimiento historico: el modelo se basa en textos de dominio publico de 1898-1916; la terminologia, los nombres de formaciones y las correlaciones siguen esas fuentes y pueden diferir de las revisiones actuales de los servicios geologicos y de la estratigrafia secuencial moderna.
-- No es un modelo de datos modernos de formaciones: el propio autor advierte que debe verificarse cualquier dato critico contra publicaciones actuales antes de un uso profesional.
-- Rendimiento absoluto modesto: una F1 media de 0,2393 en el examen propio indica margen de mejora considerable, incluso dentro de su dominio.
-- Solo ingles declarado: no hay soporte multilingue documentado.
-- Riesgo de alucinacion: como todo modelo de lenguaje de este tamano, puede generar respuestas plausibles pero incorrectas; la model card no documenta mitigaciones especificas.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Naturaleza de demostracion: es una version "starter/demo"; existe una version "Pro" anunciada pero no disponible.
-- Modelo con muy poca traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
-- Licencia Apache-2.0: permite uso comercial, pero la verificacion cientifica del contenido sigue siendo responsabilidad del usuario.
+- Es una versión demo/starter; el autor anuncia una versión Pro más potente cuyas especificaciones no están disponibles.
+- El conocimiento procede de textos de dominio público de finales del siglo XIX y principios del XX (Grabau 1913, Miller 1916, Marr 1898). Las terminologías, nombres de formaciones y correlaciones reflejan esos textos, y las revisiones actuales de los servicios geológicos y la estratigrafía de secuencias moderna pueden diferir.
+- No es un modelo de datos de formaciones modernos; cualquier dato que se use de forma crítica debe verificarse contra publicaciones de los servicios geológicos actuales antes de uso profesional.
+- El examen de validación es pequeño (65 preguntas) y usa F1 por conjunto de tokens con decodificación greedy, una métrica que puede sobreestimar o subestimar la calidad de respuesta en uso libre; en 12 de las 65 filas el modelo empeoró respecto al base.
+- Riesgo de alucinación en nombres de formaciones, edades y correlaciones no cubiertas por las fuentes clásicas; no hay documentación de mitigaciones como RAG o citación de fuentes en tiempo de inferencia.
+- Idioma único: inglés. No se documenta soporte multilingüe.
+- No se documenta soporte de tool calling ni agentes; no es adecuado para pipelines que requieran llamadas a funciones.
+- La licencia Apache-2.0 permite uso comercial, pero el contenido subyacente es un corpus clásico de dominio público y el autor advierte de la necesidad de verificación profesional.
+- La model card menciona un "starter kit" de pago en Gumroad ($9) con la biblioteca de fuentes, un runner offline y el registro completo del examen; no es necesario para usar el modelo bajo Apache-2.0, pero conviene saber que existe esa oferta.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-sedimentary-stratigraphy
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-sedimentary-stratigraphy
-- Starter kit (Gumroad): https://drbrentallenjensen.gumroad.com/l/zhsakl
+- Starter kit en Gumroad: https://drbrentallenjensen.gumroad.com/l/zhsakl
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Fuentes citadas (dominio público): Grabau, *Principles of Stratigraphy* (1913); Miller, *An Introduction to Historical Geology* (1916); Marr, *The Principles of Stratigraphical Geology* (1898). No se proporcionan enlaces directos a estas obras en la información disponible.

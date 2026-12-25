@@ -2,107 +2,104 @@
 
 ## Resumen
 
-`Taggert2222/gpt-oss-20b-antidoom` es un fine-tune del modelo abierto `openai/gpt-oss-20b` (20.914.757.184 parámetros, arquitectura MoE) al que se le ha fusionado un adaptador LoRA orientado a reducir los bucles de repetición. Lo desarrolla el usuario Taggert2222 aplicando el método Antidoom de Liquid AI, basado en un ajuste de preferencias de un solo token (FTPO): en lugar de reentrenar el modelo, se le enseña a preferir el token alternativo frente al token que inicia un bucle degenerado. El resultado se sirve exactamente igual que el modelo original, con el mismo tamaño, tokenizador, plantilla de chat harmony y velocidad.
+`gpt-oss-20b-antidoom` es un ajuste fino (fine-tune) del modelo `openai/gpt-oss-20b` publicado por el usuario Taggert2222, que incorpora el método Antidoom de Liquid AI para reducir la aparición de bucles de repetición (repetition loops) en la generación de texto, especialmente con esfuerzo de razonamiento alto. El modelo mantiene intactas las capacidades originales de la base —generación de texto, razonamiento, uso de herramientas y formato harmony—, pero corrige de forma directa uno de los fallos conocidos de la familia gpt-oss.
 
-El problema que resuelve es concreto y medible: gpt-oss-20b entra en bucles de repetición con frecuencia cuando se le pide un esfuerzo de razonamiento alto. Según las evaluaciones del autor sobre 200 prompts reservados, el modelo original loopeba en 79/200 casos (39,5 %) con effort `high` y en 17/200 (8,5 %) con effort `medium`; este fine-tune baja a 2/200 (1,0 %) y 0/200 respectivamente. Además, la precisión graduada sobre 700 ítems (GSM8K, MATH-500, MMLU, CommonsenseQA) sube del 78,4 % al 83,0 % con effort `medium`, lo que sugiere que muchos fallos del modelo base eran en realidad bucles o agotamiento de tokens.
+La intervención técnica es un LoRA de preferencia de un solo token (FTPO, por sus siglas en inglés) entrenado con 2,959 pares de preferencia minados a partir de los propios bucles del modelo base, donde el token que inicia el bucle actúa como opción rechazada. El adaptador se fusiona en las matrices de atención en precisión bf16 (96 tensores) mientras los expertos MXFP4, embeddings, router y `lm_head` conservan los bytes originales, de modo que el modelo se sirve exactamente igual que el original, con el mismo tamaño y velocidad.
 
-Es relevante ahora porque los bucles de repetición son uno de los principales lastres en producción de agentes con modelos de razonamiento: encarecen las respuestas, rompen el formato de las tool calls y obligan a timeouts agresivos. La propuesta mantiene la licencia Apache 2.0, el formato harmony y el soporte de tool calling, de modo que se puede usar como reemplazo directo en despliegues vLLM sin tocar el pipeline.
+El interés práctico es inmediato para desarrolladores que ya usan `gpt-oss-20b` en pipelines de agentes o generación con razonamiento: en las evaluaciones del autor, la tasa de bucles cae del 8,5% al 0% con esfuerzo medio y del 39,5% al 1,0% con esfuerzo alto, mejorando además la precisión evaluada del 78,4% al 83,0%. La licencia Apache 2.0 facilita su adopción comercial.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), activaciones SwiGLU y attention sinks aprendidos (heredada de gpt-oss-20b) |
-| Parámetros totales | 20.914.757.184 (20,9 B) |
-| Parámetros activos | no disponible en la información proporcionada; el modelo base es MoE, pero el número de parámetros activos no se detalla en las fuentes consultadas |
-| Longitud de contexto | no disponible en la información proporcionada; se hereda la ventana del modelo base `openai/gpt-oss-20b` (el entrenamiento del adaptador usó secuencias de 5.120 tokens) |
-| Tipos de cuantización | MXFP4 nativo en los expertos (4 bits); tag `8-bit`; tensores de atención en bf16; adaptador LoRA sin fusionar en bf16 |
-| Idiomas soportados | no disponible en la información proporcionada (los del modelo base) |
-| Licencia | Apache 2.0, con aplicación de la política de uso de gpt-oss de OpenAI |
-| Formato de pesos | safetensors (checkpoint fusionado, 14,3 GB de repo); adaptador LoRA sin fusionar en `adapter/` |
+| Arquitectura | Transformer derivada de gpt-oss-20b; el LoRA actúa sobre los tensores de atención (q_proj, k_proj, v_proj, o_proj) en las 24 capas |
+| Parametros totales | No disponible (la información proporcionada remite a la del modelo base `openai/gpt-oss-20b`) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MXFP4 en los expertos; tensores de atención en bf16; etiquetas 8-bit y mxfp4 en la model card |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (library_name: transformers); incluye adaptador LoRA sin fusionar en `adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el checkpoint original de gpt-oss-20b con un LoRA fusionado en las proyecciones de atención. El adaptador tiene rango 256 y alpha 128, se aplicó sobre `q_proj`, `k_proj`, `v_proj` y `o_proj` en las 24 capas, con learning rate 1,5e-5 y parada temprana en el paso 25. La fusión se hizo como `W + (alpha/r)·B·A` en fp32 sobre los 96 tensores de atención en bf16; los expertos MXFP4, los embeddings, el router y `lm_head` conservan los bytes originales. Por eso el tamaño y las formas de los tensores son idénticos a los del modelo stock y la velocidad de servicio no cambia.
+El modelo parte de `openai/gpt-oss-20b` (arquitectura gpt-oss con formato de chat harmony y tokenizador propios). El ajuste consiste en un LoRA de rango 256 y alpha 128 aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 24 capas, entrenado con tasa de aprendizaje 1,5e-5 y parada temprana en el paso 25. La fusión se realiza como `W + (alpha/r)·B·A` en fp32, incorporándose a los tensores de atención en bf16: 96 tensores en total. El resto de componentes —expertos MXFP4, embeddings, router y `lm_head`— mantienen los bytes originales del checkpoint base.
 
-El entrenamiento sigue el método Antidoom de Liquid AI: se minaron 2.959 pares de preferencia a partir de los prompts de `LiquidAI/antidoom-mix-v1.0` con esfuerzo `medium` y `high`, incluyendo tareas de código con tool calling renderizadas con la plantilla de chat exacta del servicio. Cada par enfrenta el token que inicia el bucle (rechazado) contra las alternativas de mayor log-probabilidad del propio modelo (elegido). El ajuste es FTPO, una preferencia de un solo token, no un SFT clásico. Se ejecutó en bf16 con atención eager y longitud máxima de 5.120 tokens sobre dos Intel Arc Pro B70, y el adaptador se fusionó de vuelta en el checkpoint MXFP4 original.
+Los datos de entrenamiento son 2,959 pares de preferencia, cada uno formado por el token que inicia un bucle de repetición (opción rechazada) frente a las alternativas de mayor log-probabilidad del propio modelo (opción elegida). Los pares se minaron a partir de `LiquidAI/antidoom-mix-v1.0`, con prompts a esfuerzo medio y alto, incluyendo tareas de programación con llamadas a herramientas renderizadas con la plantilla de chat exacta del servidor. El método Antidoom proviene de Liquid AI y se basa en Antislop (arXiv:2510.15061). El entrenamiento se ejecutó en dos Intel Arc Pro B70 en bf16, con atención eager y longitud máxima de secuencia 5,120.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con niveles de esfuerzo (`low`, `medium`, `high`) heredados del formato harmony de gpt-oss.
-- Tool calling y function calling compatibles con el parser `openai` de vLLM y con `--enable-auto-tool-choice`.
-- Sesiones de agente multi-turno en streaming: 0 fallos de formato en 2 × 16 sesiones según las pruebas del autor.
-- Generación de código dentro de tool calls: 57/72 llamadas correctas, mismo resultado que el modelo stock.
-- Razonamiento matemático y de sentido común: 83,0 % de precisión graduada en 700 ítems (GSM8K, MATH-500, MMLU, CommonsenseQA) frente al 78,4 % del stock.
-- Reducción drástica de bucles de repetición, especialmente en effort `high`, manteniendo la longitud de razonamiento.
-- Capacidades multimodales, de audio o de visión: no disponible en la información proporcionada; el modelo se etiqueta como `text-generation`.
-- Idiomas: no disponible en la información proporcionada.
+- Generación de texto con modo de razonamiento configurable (reasoning effort medium/high).
+- Razonamiento matemático y de sentido común (evaluado en GSM8K, MATH-500, MMLU y CommonsenseQA).
+- Generación de código, tanto en texto libre como dentro de llamadas a herramientas.
+- Llamada a herramientas (tool calling / function calling) compatible con el parser `--tool-call-parser openai` de vLLM.
+- Sesiones multi-turno con streaming y uso de herramientas, con 0 fallos de formato en las pruebas del autor.
+- Tareas de agente de programación con verificación en disco.
+- Formato de chat harmony compatible con el modelo base, mismo tokenizador y plantilla.
+- Corrección de bucles de repetición: 0/200 con esfuerzo medio y 2/200 con esfuerzo alto en el conjunto de prueba del autor.
+- Etiquetas think para el razonamiento interno (según la convención del modelo base).
 
 ## Casos de uso
 
-- Agentes de código de larga duración: en el arnés de agentes del autor, 20 de 28 tareas verificadas en disco pasaron frente a 17 del stock. El modelo es adecuado porque mantiene el tool calling intacto y evita que el agente se quede repitiendo el mismo comando o la misma línea de razonamiento.
-- Servicio drop-in en vLLM: basta con `vllm serve <repo> --served-model-name gpt-oss --tool-call-parser openai --enable-auto-tool-choice --reasoning-parser openai_gptoss`. Mismos tensores y formas que el original, por lo que no hay que recalibrar límites de memoria ni cambiar el tokenizador.
-- Razonamiento con esfuerzo alto sin colapso: con `high` el stock loopeba en el 39,5 % de los prompts y este modelo en el 1,0 %, así que se puede subir el esfuerzo en tareas de matemáticas o análisis sin asumir ese coste.
-- Evaluación y benchmarking de modelos: útil como baseline "sin bucles" para separar fallos reales de capacidad de fallos por degeneración, algo que el propio autor documenta (47 ítems arreglados, 15 roto, McNemar p < 0,001).
-- Chat conversacional multi-turno con contexto largo: al reducir respuestas degeneradas, la mediana de tokens de salida baja de 418 a 305 en el conjunto de bucles, lo que abarata conversaciones con historial extenso.
-- Pipelines de CI/CD con invocación de herramientas: el modelo mantiene estable el formato de las tool calls en streaming, lo que permite integrarlo en automatizaciones que parsean JSON de llamadas a funciones y abortan ante formato inválido.
-- Despliegue sobre aceleradores Intel: el autor lo entrena y sirve en Intel Arc Pro B70 con vLLM 0.31 (build XPU), una alternativa a las pilas CUDA habituales.
+- **Agentes de programación en producción**: el modelo se ha usado como `gpt-oss` activo en agentes de código desde el 17 de octubre de 2026, con 20/28 tareas aprobadas frente a 17/28 del modelo base, gracias a la reducción de bucles que atascaban sesiones largas.
+- **Atención al cliente multirronda**: las sesiones multi-turno con streaming y herramientas no registraron fallos de formato (0/16 en dos tandas), lo que permite gestionar conversaciones con llamadas a sistemas de backend sin roturas de protocolo.
+- **Generación de código dentro de herramientas**: en un sondeo de 72 llamadas a herramientas con código embebido, mantiene 57/72 aciertos, idéntico al modelo base, por lo que es sustituible sin pérdida en pipelines de ejecución de código.
+- **Razonamiento matemático de largo alcance**: con esfuerzo alto el modelo apenas entra en bucles (1,0% frente al 39,5% del base) y mejora la precisión consolidada (83,0% frente a 78,4%); encaja en problemas donde se exige cadena de razonamiento extensa y `max_tokens` generoso.
+- **Despliegue en vLLM sobre Intel XPU**: el autor lo sirvió con vLLM 0.31 y flags `--served-model-name gpt-oss --tool-call-parser openai --enable-auto-tool-choice --reasoning-parser openai_gptoss`, con 5.180 peticiones en una sesión de 4 horas y 16 flujos, un error de proxy y cero errores de servidor.
+- **Sustitución directa (drop-in) en infraestructura existente**: al conservar formato harmony, tokenizador y plantilla, y tener tensores y formas idénticos al base, el reemplazo no requiere cambios de código ni de memoria de inferencia.
+- **Evaluaciones académicas comparativas**: utilizable como baseline corregido en experimentos sobre repetición y degeneración en modelos de razonamiento, dado que documenta la tasa de bucles antes y después.
+- **Generación con plantillas de chat estrictas**: el cookbook del autor incluye un plugin `gptoss031` que añade gramática estricta de llamadas a herramientas y un tope de esfuerzo de razonamiento en vLLM 0.31.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones propias del autor, octubre de 2026, mismo servidor y mismo build de vLLM 0.31 (XPU) para ambos modelos. Muestras pequeñas: las diferencias de un dígito deben leerse como ruido.
+Resultados propios del autor, sobre una sola máquina con Intel XPU y vLLM 0.31 (octubre de 2026), con el modelo base y este modelo servidos con el mismo build y flags. Los tamaños de muestra son pequeños y las diferencias de un dígito deben leerse como ruido.
 
-| Métrica | gpt-oss-20b stock | gpt-oss-20b-antidoom |
+| Metrica | gpt-oss-20b stock | gpt-oss-20b-antidoom |
 |---|---|---|
-| Bucles de repetición, 200 prompts reservados, effort medium | 17/200 (8,5 %) | 0/200 (0,0 %) |
-| Bucles de repetición, mismos 200, effort high | 79/200 (39,5 %) | 2/200 (1,0 %) |
-| Precisión graduada, 700 ítems (GSM8K, MATH-500, MMLU, CommonsenseQA), medium | 78,4 % | 83,0 % |
-| Código dentro de tool call (sonda PTC), 72 llamadas, medium | 57/72 | 57/72 |
-| Sesiones de tool calling multi-turno en streaming (2 × 16), fallos de formato | 0 | 0 |
-| Tareas de agente de código, 28 por modelo, verificadas en disco | 17 pasan | 20 pasan |
-| Mediana de tokens de finalización en el conjunto de bucles, medium | 418 | 305 |
+| Bucles de repetición, 200 prompts reservados, effort medium | 17/200 (8,5%) | 0/200 (0%) |
+| Bucles de repetición, mismos 200, effort high | 79/200 (39,5%) | 2/200 (1,0%) |
+| Precisión evaluada, 700 ítems (GSM8K, MATH-500, MMLU, CommonsenseQA), medium | 78,4% | 83,0% |
+| Código dentro de llamada a herramienta (sonda PTC), 72 llamadas, medium | 57/72 | 57/72 |
+| Sesiones multi-turno con streaming y herramientas (2 × 16), fallos de formato | 0 | 0 |
+| Tareas de agente de código en su harness, 28 cada una, verificadas en disco | 17 aprobadas | 20 aprobadas |
 
-Datos adicionales: el análisis pareado sobre los 700 ítems indica 47 arreglados y 15 roto (McNemar p < 0,001); muchas correcciones corresponden a ítems donde el stock loopeba o agotaba tokens. En una prueba de soak de 4 horas con 16 flujos concurrentes, el modelo respondió 5.180 peticiones con un error de proxy, ningún error de servidor y aproximadamente un 0,1 % de generaciones en bucle.
+Nota estadística del autor: en la evaluación emparejada de 700 ítems, el modelo corrige 47 y rompe 15 (McNemar p < 0,001). En una sesión de 4 horas con 16 flujos (5.180 peticiones), aproximadamente el 0,1% de las generaciones entró en bucle. La longitud media de respuesta bajó a 305 tokens de finalización en el conjunto de bucles a effort medium, frente a 418 del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 14,3 GB, de modo que el checkpoint MXFP4 necesita del orden de 14-16 GB de VRAM para pesos, más overhead de KV cache. No se han publicado cifras medidas de VRAM en la información disponible.
-- GPU recomendadas: el autor solo valida Intel Arc Pro B70 (dos unidades para el entrenamiento, con vLLM 0.31 build XPU). Para el resto de GPUs no hay pruebas publicadas.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de 16 GB (RTX 4080, 4070 Ti Super) con margen ajustado y en 24 GB (RTX 4090, RTX 3090) con holgura, aunque esto no está verificado por el autor.
-- Opciones de despliegue: vLLM (opción documentada, con `--tool-call-parser openai`, `--enable-auto-tool-choice` y `--reasoning-parser openai_gptoss`) y transformers (librería declarada). No se publica GGUF, por lo que llama.cpp y Ollama no están soportados de forma nativa en este repo.
-- Throughput: 5.180 peticiones en 4 horas con 16 flujos concurrentes en el soak del autor.
-- Latencia: igual que el modelo stock, ya que los tensores y las formas son idénticos; la ganancia práctica viene de respuestas más cortas (mediana de 305 tokens frente a 418).
+- **VRAM estimada**: no disponible en la información proporcionada. El autor indica que el tamaño de pesos y la memoria de inferencia son idénticos al modelo base `openai/gpt-oss-20b` (repo de 14,3 GB).
+- **GPU recomendadas**: el autor solo reporta ejecución sobre dos Intel Arc Pro B70 (entrenamiento) y servicio sobre Intel XPU con vLLM 0.31.
+- **Otras GPU**: no se probaron otras GPU ni otros motores, según declara el autor.
+- **Opciones de despliegue**: vLLM (build XPU 0.31) con los flags `--served-model-name gpt-oss --tool-call-parser openai --enable-auto-tool-choice --reasoning-parser openai_gptoss`. El modelo se sirve igual que el gpt-oss-20b original, por lo que cualquier pipeline compatible con el base debería funcionar sin cambios, aunque el autor no aporta las especificaciones del hardware de inferencia.
+- **Latencia y throughput**: no disponibles como cifras concretas. El autor declara que la velocidad es inalterada respecto al base (tensores y formas idénticos) y que las respuestas son más cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Foco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gpt-oss-20b-antidoom | 20,9 B (MoE) | no disponible | Eliminar bucles de repetición manteniendo tool calling | Apache 2.0 | Hugging Face, 0 descargas, 0 likes en la fecha de consulta |
-| openai/gpt-oss-20b | 20,9 B (MoE) | no disponible | Modelo abierto de razonamiento de OpenAI | Apache 2.0 + política de uso | Hugging Face, ampliamente desplegado |
-| openai/gpt-oss-120b | 117 B (MoE) | no disponible | Variante grande de la misma familia | Apache 2.0 + política de uso | Hugging Face, requiere hardware de mayor capacidad |
+| Modelo | Base | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| gpt-oss-20b-antidoom | openai/gpt-oss-20b | No disponible (idéntico al base) | No disponible | 0/200 bucles en effort medium; 83,0% en 700 ítems | Apache 2.0 | HF: Taggert2222/gpt-oss-20b-antidoom |
+| openai/gpt-oss-20b (stock) | — | No disponible | No disponible | 17/200 bucles en effort medium; 78,4% en 700 ítems | Apache 2.0 | HF: openai/gpt-oss-20b |
+| Antidoom (método, Liquid AI) | Aplicable a modelos con bucles | — | — | Método de preferencia de un token (FTPO) | Apache 2.0 | github.com/Liquid4All/antidoom |
 
-No se dispone de datos verificables en la información proporcionada sobre otros fine-tunes anti-bucle comparables ni sobre modelos de terceros con la misma corrección. Frente al stock, la diferencia medida es de 17/200 a 0/200 bucles en `medium` y de 79/200 a 2/200 en `high`, con una mejora de 4,6 puntos en precisión graduada; frente a gpt-oss-120b no hay comparación directa publicada en las fuentes consultadas.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluaciones pequeñas y de una sola pasada: todas las cifras provienen de pruebas propias del autor, ejecutadas una vez, sobre Intel XPU con vLLM 0.31. No se han probado otras GPUs ni otros motores de inferencia.
-- Herencia del modelo base: conocimiento, comportamiento de seguridad y sesgos son los de gpt-oss-20b. El riesgo de alucinación no se reduce con este fine-tune.
-- Tool calls narradas: igual que el stock, en prompts de agente largos el modelo a veces escribe la llamada a herramienta o un resultado inventado como texto en lugar de invocar la herramienta. El autor identifica dos mensajes del arnés como desencadenantes (una nota de estado con rol de usuario a mitad de turno y un resultado de herramienta que suena a tarea terminada); entrenar contra ello rompió otros comportamientos.
-- Longitud de entrenamiento limitada: el adaptador se entrenó con secuencias de 5.120 tokens, por debajo de la ventana del modelo base, así que el comportamiento más allá de esa longitud no está validado.
-- Licencia: Apache 2.0 permite uso comercial, pero se aplica la política de uso de gpt-oss de OpenAI, que impone restricciones adicionales de uso aceptable.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, y una única fuente de evaluación (el propio autor). No hay validación independiente.
-- Idiomas: no se documenta qué idiomas cubre ni si el fine-tune afecta al rendimiento en idiomas distintos del inglés, que es el idioma de los prompts de entrenamiento.
-- Formato: no se publican pesos GGUF ni cuantizaciones de menor precisión que el MXFP4 nativo, lo que limita el despliegue en entornos de CPU o en GPUs con poca VRAM.
+- **Evaluaciones pequeñas y de un solo entorno**: todas las cifras provienen de evaluaciones propias del autor, ejecutadas una sola vez sobre Intel XPU con vLLM 0.31; no se probaron otras GPU ni otros motores de inferencia.
+- **Llamadas a herramientas narradas**: igual que el modelo base, dentro de un prompt de agente largo el modelo puede escribir como texto una llamada a herramienta o un resultado inventado en lugar de invocarla. El autor atribuye el disparador a dos mensajes concretos del harness (una nota de estado con rol de usuario a mitad de turno y un resultado de herramienta que sugiere que la tarea ha terminado); modificar esos dos mensajes corrige la mayor parte, pero entrenar contra ello degradó otros comportamientos. Detalles en `docs/AGENT-HARNESS.md` del cookbook.
+- **Conocimiento y comportamiento de seguridad**: son los del modelo base `openai/gpt-oss-20b`; el ajuste no introduce cambios en esas áreas.
+- **Política de uso**: aplica la política de uso de gpt-oss de OpenAI, además de la licencia Apache 2.0.
+- **Idiomas**: no se declaran idiomas soportados en la información disponible; el comportamiento multilingüe no está documentado.
+- **Contexto y sesgos**: no se han publicado datos de longitud de contexto ni de sesgos en la información disponible. El entrenamiento usó longitud máxima de secuencia 5,120.
+- **Etiquetas think**: el modelo puede seguir emitiendo bloques de razonamiento interno; conviene fijar un `max_tokens` generoso para effort alto.
+- **Muestreo**: la recomendación seguida es la de OpenAI para gpt-oss: temperatura 1,0 y top_p 1,0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Taggert2222/gpt-oss-20b-antidoom
+- Hugging Face: https://huggingface.co/Taggert2222/gpt-oss-20b-antidoom
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Repositorio del método Antidoom (Liquid AI): https://github.com/Liquid4All/antidoom
-- Cookbook del autor (receta completa, scripts y mediciones): https://github.com/Treggat/B70-Vllm-Cookbook/tree/main/gpt-oss-20b
-- Dataset de prompts antidoom-mix-v1.0: https://huggingface.co/datasets/LiquidAI/antidoom-mix-v1.0
+- Método Antidoom (Liquid AI): https://github.com/Liquid4All/antidoom
+- Cookbook de inferencia (página gpt-oss-20b, vLLM): https://github.com/Treggat/B70-Inference-Cookbook/tree/main/vllm/gpt-oss-20b
+- Dataset de prompts: https://huggingface.co/datasets/LiquidAI/antidoom-mix-v1.0
 - Paper Antislop: https://arxiv.org/abs/2510.15061
-- Model card oficial de gpt-oss (OpenAI): https://openai.com/index/gpt-oss-model-card/
-- Política de uso de gpt-oss: https://github.com/openai/gpt-oss/blob/main/USAGE_POLICY
-- Ficha de gpt-oss-20b en NVIDIA NIM: https://build.nvidia.com/openai/gpt-oss-20b/modelcard
-- Documentación de gpt-oss-20b en la API de OpenAI: https://developers.openai.com/api/docs/models/gpt-oss-20b
+- Política de uso de gpt-oss (OpenAI): https://github.com/openai/gpt-oss/blob/main/USAGE_POLICY

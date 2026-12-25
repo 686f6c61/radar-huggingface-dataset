@@ -2,109 +2,119 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF es una coleccion de cuantizaciones GGUF no uniformes del modelo multimodal denso Muse-Glimmer-1.5-30B, publicada por el Deep Algorithms and Systems Lab (DASLab) del Institute of Science and Technology Austria (ISTA). El modelo base es un transformer causal denso de 29.6B parametros con un codificador de percepcion de aproximadamente 1.8B parametros para entrada de imagen y video, ventana de contexto superior a 1M tokens y arquitectura de atencion hibrida con ventanas deslizantes.
+Muse-Glimmer-1.5-30B (GSQ-RCO GGUF) es una familia de cuantizaciones GGUF no uniformes del modelo multimodal denso Muse-Glimmer-1.5-30B, producidas por el Deep Algorithms and Systems Lab (DASLab) del Institute of Science and Technology Austria (ISTA). Se distribuyen cuatro builds de precisión mixta —IQ2_XS (2,50 bpw), IQ2_S (2,75 bpw), IQ3_XXS (3,00 bpw) e IQ3_S (3,24 bpw)— que asignan un tipo de cuantización distinto a cada matriz de proyección del modelo de lenguaje.
 
-La relevancia de esta publicacion reside en el metodo de cuantizacion: en lugar de aplicar un unico tipo de cuantizacion a todos los tensores, se asigna un tipo distinto a cada una de las 313 matrices de proyeccion del modelo de lenguaje mediante una busqueda basada en gradientes (RCO) que reparte la precision segun la sensibilidad por tensor bajo una restriccion de tamano total, combinada con GSQ para la cuantizacion escalar de cada tensor. El resultado son ficheros GGUF estandar de entre 2.50 y 3.24 bits por peso que, segun la model card, conservan entre el 98.8% y el 99.7% del rendimiento del modelo base en tareas de razonamiento, matematicas y codigo.
+El modelo base es un transformer causal denso de 29,6B parámetros con un codificador de percepción de aproximadamente 1,8B parámetros para imagen y vídeo, ventana de contexto superior a 1M de tokens y 52 capas con atención deslizante y global alternadas. La cuantización IQ3_XXS alcanza el 99,7% de la media de tareas del modelo base (93,66 frente a 93,93) según las curvas publicadas por el autor.
 
-Se ofrecen cuatro builds (IQ2_XS, IQ2_S, IQ3_XXS e IQ3_S) mas dos proyectores de vision y un modelo borrador para decodificacion especulativa, todos compatibles con llama.cpp y con licencia Apache 2.0.
+La relevancia práctica es que los builds de 2,50-3,24 bpw reducen el peso en GPU a 8,30-10,75 GB, manteniendo la calidad del modelo base dentro del ruido estadístico. Esto permite desplegar un modelo multimodal de 30B con contexto de más de 1M de tokens en tarjetas de consumo de 12-16 GB, con soporte de decodificación especulativa mediante un draft model DFlash-2 separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con atencion hibrida (3 capas de ventana deslizante de 2048 con RoPE seguidas de 1 capa de atencion global sin codificacion posicional), atencion con puertas (gated attention), 32 cabezas de consulta y 2 cabezas clave-valor, FFN SwiGLU de anchura 19.968, 52 capas |
-| Parametros totales | 27.854.794.240 (metadatos del Hub); 29.6B en el modelo base segun la model card, de los cuales ~1.8B corresponden al codificador de percepcion |
+| Arquitectura | Transformer causal denso multimodal (52 capas; patrón de 3 capas de atención deslizante con ventana 2048 y RoPE + 1 capa de atención global sin codificación posicional; atención con puerta, 32 cabezas de consulta y 2 cabezas clave-valor; SwiGLU de ancho 19.968) |
+| Parametros totales | 29,6B (modelo de lenguaje) + ~1,8B (codificador de percepción); 27.854.794.240 parámetros según metadatos del Hub |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Superior a 1M tokens |
-| Tipos de cuantizacion | IQ2_XS (2.50 bpw), IQ2_S (2.75 bpw), IQ3_XXS (3.00 bpw), IQ3_S (3.24 bpw); cuantizacion mixta no uniforme por tensor; embedding de tokens en BF16; proyector de vision en BF16 o Q8_0; borrador especulativo en Q4_K |
+| Longitud de contexto | Superior a 1M de tokens |
+| Tipos de cuantizacion | IQ2_XS (2,50 bpw), IQ2_S (2,75 bpw), IQ3_XXS (3,00 bpw) e IQ3_S (3,24 bpw); asignación por tensor mediante GSQ + RCO; embedding en BF16; proyector de visión en BF16 o Q8_0; draft model Q4_K |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF |
+
+Detalle de ficheros publicados:
+
+| Fichero | bpw | En GPU | Embedding | Tamano | Notas |
+|---|---|---|---|---|---|
+| `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf` | 2,50 | 8,30 GB | 2,69 GB | 10,99 GB | El más pequeño |
+| `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S.gguf` | 2,75 | 9,12 GB | 2,69 GB | 11,81 GB | |
+| `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf` | 3,00 | 9,94 GB | 2,69 GB | 12,63 GB | |
+| `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf` | 3,24 | 10,75 GB | 2,69 GB | 13,44 GB | El más grande |
+| `mmproj-Muse-Glimmer-1.5-30B-BF16.gguf` | No aplica | 3,85 GB | No aplica | 3,85 GB | Proyector de visión, válido para todos los builds |
+| `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf` | No aplica | 2,06 GB | No aplica | 2,06 GB | Proyector de visión en Q8_0 |
+| `dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf` | No aplica | 1,88 GB | No aplica | 1,88 GB | Draft DFlash-2 para decodificación especulativa |
+
+El bpw se calcula como media de todos los tensores del modelo de lenguaje excepto el token embedding (26,51B pesos). La columna «En GPU» corresponde a lo que llama.cpp coloca en VRAM con `-ngl 99`; el embedding, al mantenerse en BF16, llama.cpp lo deja en memoria del sistema y no consume VRAM.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso de 29.6B parametros con 52 capas que alternan un patron de tres capas de atencion de ventana deslizante (ventana de 2048, con RoPE) y una capa de atencion global sin codificacion posicional. Todas las capas emplean atencion con puertas con 32 cabezas de consulta y 2 cabezas clave-valor, y una red feed-forward SwiGLU de anchura 19.968. El codificador de percepcion, de unos 1.8B parametros, procesa entrada de imagen y video. La ventana de contexto supera el millon de tokens.
+El modelo base es un transformer causal denso de 29,6B parámetros con un codificador de percepción de aproximadamente 1,8B parámetros para entradas de imagen y vídeo. Consta de 52 capas que repiten un patrón de tres capas de atención de ventana deslizante (ventana de 2048, con RoPE) seguidas de una capa de atención global sin codificación posicional. Todas las capas emplean atención con puerta, 32 cabezas de consulta y 2 cabezas clave-valor, y una red feed-forward SwiGLU de ancho 19.968. La ventana de contexto supera 1M de tokens.
 
-Sobre el proceso de entrenamiento del modelo base no se proporciona informacion en la documentacion disponible (ni numero de tokens, ni composicion del dataset, ni si hubo RLHF o DPO). La innovacion tecnica destacable de esta publicacion es el pipeline de cuantizacion post-entrenamiento en dos etapas: GSQ (Gumbel-Softmax Quantization) aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajacion de Gumbel-Softmax, cerrando buena parte de la brecha entre cuantizacion escalar y vectorial en el rango de 2 a 3 bits; RCO (Riemannian Constrained Optimization) asigna uno de K tipos de cuantizacion a cada uno de los N tensores bajo una restriccion de presupuesto total de tamano, reformulando la restriccion como una variedad riemanniana suave en el espacio de logits que permite optimizar directamente sobre la perdida de tarea sin hiperparametros especificos de la restriccion. La busqueda cubre las 313 matrices de proyeccion del modelo de lenguaje (proyecciones query, gate y output de la atencion, y las tres proyecciones feed-forward de cada capa, mas la cabeza de salida). El embedding de tokens se mantiene en BF16 en todas las builds y llama.cpp lo coloca en memoria del sistema, por lo que no ocupa VRAM.
+La cuantización no es un proceso de redondeo uniforme. Cada uno de los 313 matrices de proyección del modelo de lenguaje (proyecciones query, gate y output de atención, las tres proyecciones feed-forward de cada capa y la cabeza de salida) recibe un tipo de cuantización independiente. El procedimiento combina dos métodos desarrollados en DASLab:
+
+- **GSQ (Gumbel-Softmax Quantization, arXiv:2604.18556)**: cuantización escalar post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación de Gumbel-Softmax. Cierra buena parte de la brecha entre cuantización escalar y vectorial en el rango de 2 a 3 bits, manteniendo formatos escalares desplegables como GGUF.
+- **RCO (Riemannian Constrained Optimization, arXiv:2605.00649)**: asignación de uno de K tipos de cuantización a cada uno de N tensores bajo un presupuesto de tamaño total. Reformula la restricción de presupuesto como una variedad riemanniana suave en el espacio de logits, lo que permite optimizar por gradiente directamente sobre la pérdida de tarea con cumplimiento exacto del presupuesto y sin hiperparámetros específicos de la restricción.
+
+No se han publicado en la información disponible detalles sobre el dataset de entrenamiento del modelo base, los tokens totales, la composición de datos, ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline declarado es image-text-to-text, con soporte de entrada de imagen y video a traves del proyector de vision.
-- Razonamiento matemático y de codigo: la model card reporta evaluaciones en AIME25, GPQA-Diamond y LiveCodeBench v6.
-- Ventana de contexto superior a 1M tokens, adecuada para documentos y conversaciones muy largas.
-- Decodificacion especulativa mediante el borrador DFlash-2 incluido como fichero separado (dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf).
-- Conversacional (tag conversational en el Hub).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el Hub no declara idiomas.
+- Generación de texto en modo conversacional (`pipeline_tag: image-text-to-text`).
+- Comprensión de imagen y vídeo mediante el codificador de percepción y el proyector `mmproj` publicado por separado.
+- Contexto extenso: ventana superior a 1M de tokens, adecuada para documentos largos, extracción sobre corpus masivos y conversaciones multi-turno con memoria amplia.
+- Razonamiento y matemáticas: las curvas del autor evalúan AIME25 y GPQA-Diamond, indicando capacidad de razonamiento avanzado y conocimiento científico de nivel de posgrado.
+- Generación de código: evaluado en LiveCodeBench v6.
+- Decodificación especulativa mediante el draft model DFlash-2 (`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`), separado de los pesos principales.
+- Despliegue compatible con llama.cpp en formato GGUF con tokens de chat; los metadatos del Hub marcan `endpoints_compatible`.
+- Soporte de tool calling y multi-step reasoning: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo se evalua en AIME25 y mantiene el 99.7% del rendimiento del base en IQ3_XXS, por lo que puede desplegarse en entornos con VRAM limitada para resolucion de problemas matematicos de competicion y verificacion de derivaciones.
-- Generacion y revision de codigo: con evaluacion en LiveCodeBench v6, es adecuado para asistencia de programacion en IDE o pipelines de revision, ejecutando la build IQ3_S (10.75 GB en GPU) en una unica GPU de 16 GB o superior.
-- Analisis de documentos largos: la ventana de mas de 1M tokens permite procesar contratos, informes tecnicos o bases de codigo completas en una sola pasada sin troceado agresivo.
-- Comprension de imagen y video: el proyector de vision (BF16, 3.85 GB, o Q8_0, 2.06 GB) habilita tareas de descripcion de imagenes, extraccion de informacion de capturas y analisis de fotogramas de video.
-- Despliegue en estaciones de trabajo con GPU de consumo: la build IQ2_XS ocupa 8.30 GB en GPU (mas 2.69 GB de embedding en RAM del sistema), lo que permite ejecutarla en tarjetas de 12 GB como una RTX 3060 o RTX 4070 mediante llama.cpp.
-- Servicio de chat de baja latencia con decodificacion especulativa: el borrador DFlash-2 (1.65 GB) acelera la generacion en configuraciones con llama.cpp, util en atencion al cliente o asistentes interactivos.
-- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar las cuatro builds (2.50 a 3.24 bpw) sobre las mismas tareas para estudiar el compromiso entre tamano y precision en cuantizacion mixta.
+- **Despliegue local de un modelo multimodal de 30B en GPU de consumo**: con el build IQ2_XS (8,30 GB en GPU) más el proyector de visión Q8_0 (2,06 GB), el conjunto cabe en tarjetas de 12-16 GB como la RTX 4090 o la RTX 4080, permitiendo asistencia visual local sin servidores externos.
+- **Análisis de documentos extensos y corpus largos**: la ventana de más de 1M de tokens permite procesar libros completos, expedientes o bases de código en una sola pasada, sin troceado agresivo ni pérdida de referencias cruzadas entre secciones.
+- **Atención al cliente multimodal con conversaciones multi-turno**: el modelo acepta imagen y texto simultáneamente y mantiene contexto amplio, útil para triaje de incidencias con capturas de pantalla, comprobantes o fotos de producto en un único hilo.
+- **Razonamiento científico y matemático asistido**: según las evaluaciones del autor (AIME25 y GPQA-Diamond), el modelo conserva casi toda la calidad del base en cuantización de 3 bits (IQ3_XXS alcanza el 99,7% de la media de tareas), adecuado para relatoría interna de problemas y verificaciones de física o química.
+- **Asistencia de código en pipelines de CI/CD**: evaluado en LiveCodeBench v6 y desplegable mediante llama.cpp con API compatible con OpenAI, se puede integrar como servicio de revisión de parches, explicación de diff o generación de pruebas unitarias.
+- **Inferencia con latencia reducida en entornos con presupuesto de memoria**: la combinación de cuantización de bajo bpw y el draft model DFlash-2 para decodificación especulativa está pensada para maximizar tokens por segundo cuando la memoria disponible es el cuello de botella.
+- **Investigación en compresión de modelos**: los builds GSQ-RCO sirven como material reproducible de los papers de cuantización escalar no uniforme, permitiendo comparar asignaciones por tensor y efectos de precisión sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-La model card reporta el promedio de tareas del modelo base frente a las builds cuantizadas. No se detallan los valores por benchmark individual en la informacion disponible.
+La información disponible solo muestra de forma explícita un resultado de la media de tareas y las gráficas de comparación, sin tabla numérica completa por benchmark. Los datos citados son:
 
-| Modelo | Promedio de tareas | Diferencia frente al base |
-|---|---|---|
-| Muse-Glimmer-1.5-30B (base) | 93.93 | referencia |
-| GSQ-RCO IQ3_XXS (3.00 bpw) | 93.66 | 99.7% del base |
-| GSQ-RCO IQ3_S (3.24 bpw) | No disponible (98.8% del base segun la model card) | 98.8% del base |
-| GSQ-RCO IQ2_XS (2.50 bpw) | No disponible | No disponible |
-| GSQ-RCO IQ2_S (2.75 bpw) | No disponible | No disponible |
+| Modelo | AIME25 | GPQA-Diamond | LiveCodeBench v6 | Media de tareas |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B (base) | Publicado solo en gráfica | Publicado solo en gráfica | Publicado solo en gráfica | 93,93 |
+| GSQ-RCO IQ3_XXS (3,00 bpw) | Publicado solo en gráfica | Publicado solo en gráfica | Publicado solo en gráfica | 93,66 (99,7% del base) |
+| GSQ-RCO IQ3_S (3,24 bpw) | Publicado solo en gráfica | Publicado solo en gráfica | Publicado solo en gráfica | 98,8% del base |
 
-Benchmarks evaluados segun la model card: AIME25, GPQA-Diamond y LiveCodeBench v6. La desviacion estandar por muestra es de 1.3 a 2.9 puntos en AIME25 y de 0.5 a 1.5 puntos en GPQA-Diamond; la model card senala que la diferencia entre IQ3_XXS e IQ3_S es ruido estadistico (una respuesta de AIME25 vale 0.21 puntos sobre 16 muestras).
+No se especifican en la información proporcionada las cifras exactas de IQ2_XS e IQ2_S. Los resultados por benchmark se publican únicamente como gráfica (`assets/plots/Muse-Glimmer-1.5-30B-benchmarks_bars.png`) y no como tabla numérica accesible. El autor señala que la diferencia entre IQ3_XXS e IQ3_S está dentro del ruido: una respuesta de AIME25 vale 0,21 puntos sobre 16 muestras y las desviaciones estándar por muestra son de 1,3 a 2,9 puntos en AIME25 y de 0,5 a 1,5 puntos en GPQA-Diamond.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (con `-ngl 99`, excluyendo el embedding de tokens que llama.cpp mantiene en RAM del sistema):
-  - IQ2_XS: 8.30 GB en GPU, 2.69 GB de embedding en RAM, fichero de 10.99 GB.
-  - IQ2_S: 9.12 GB en GPU, 2.69 GB de embedding en RAM, fichero de 11.81 GB.
-  - IQ3_XXS: 9.94 GB en GPU, 2.69 GB de embedding en RAM, fichero de 12.63 GB.
-  - IQ3_S: 10.75 GB en GPU, 2.69 GB de embedding en RAM, fichero de 13.44 GB.
-- Vision: anadir 3.85 GB (proyector BF16) o 2.06 GB (proyector Q8_0) si se usa entrada de imagen o video.
-- Decodificacion especulativa: anadir 1.65 GB para el borrador DFlash-2 Q4_K.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. Por tamano, las builds caben en GPU de consumo de 12 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) para las variantes IQ2 e IQ3 sin vision, y en GPU de 16 GB o mas con proyector de vision. En entornos de servidor, A100, H100 o L40S permiten ejecutar la build mayor con vision y borrador especulativo con holgura.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo, con `-ngl 99`); el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia, aunque no se detallan otros motores como vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada**: 8,30 GB (IQ2_XS), 9,12 GB (IQ2_S), 9,94 GB (IQ3_XXS) y 10,75 GB (IQ3_S) en GPU con `-ngl 99`. El token embedding (2,69 GB, BF16) queda en memoria del sistema y no ocupa VRAM. Hay que sumar el proyector de visión si se usa entrada de imagen (3,85 GB en BF16 o 2,06 GB en Q8_0) y, si se activa decodificación especulativa, el draft model (1,88 GB).
+- **Presupuesto total de memoria**: para la configuración multimodal completa con IQ2_XS y proyector Q8_0 se necesitarían del orden de 8,30 + 2,06 GB en GPU; con IQ3_S y proyector BF16, del orden de 10,75 + 3,85 GB.
+- **GPU recomendadas**: tarjetas de consumo de 12-16 GB (RTX 4080, RTX 4090, RTX 5070 Ti) para los builds IQ2_XS e IQ2_S; 16 GB GAX/24 GB si se añade el proyector de visión en BF16 o el draft model. Para servidores, A100 40/80 GB, H100 y L40S permiten ejecutar la configuración multimodal completa y trabajar con contexto de 1M de tokens. No se han publicado pruebas concretas por modelo de GPU en la información disponible.
+- **Opciones de despliegue**: llama.cpp es el runtime de referencia (los tamaños «En GPU» se calculan con llama.cpp y `-ngl 99`). El repositorio es GGUF estándar, por lo que otros runtimes con soporte GGUF y de atención con puerta pueden cargarlo; la compatibilidad específica con Ollama, vLLM o TGI no está documentada en la información disponible.
+- **Latencia y throughput**: no disponibles. No se publican cifras de tokens por segundo ni de latencia; únicamente se indica que el draft model DFlash-2 está pensado para decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia interna de la propia familia, las cuatro builds se diferencian asi:
+| Modelo | Parametros | Contexto | Calidad relativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B (base, BF16) | 29,6B + 1,8B | >1M tokens | 93,93 media de tareas (referencia) | Apache 2.0 | Peso base en BF16; requiere ~60 GB |
+| Muse-Glimmer-1.5-30B GSQ-RCO IQ2_XS | 29,6B + 1,8B | >1M tokens | No disponible en tabla; gráfica publicada | Apache 2.0 | 10,99 GB totales, 8,30 GB en GPU |
+| Muse-Glimmer-1.5-30B GSQ-RCO IQ3_XXS | 29,6B + 1,8B | >1M tokens | 93,66 (99,7% del base) | Apache 2.0 | 12,63 GB totales, 9,94 GB en GPU |
+| Muse-Glimmer-1.5-30B GSQ-RCO IQ3_S | 29,6B + 1,8B | >1M tokens | 98,8% del base | Apache 2.0 | 13,44 GB totales, 10,75 GB en GPU |
 
-| Build | bpw | En GPU | Tamano del fichero | Rendimiento relativo al base |
-|---|---|---|---|---|
-| IQ2_XS | 2.50 | 8.30 GB | 10.99 GB | No disponible |
-| IQ2_S | 2.75 | 9.12 GB | 11.81 GB | No disponible |
-| IQ3_XXS | 3.00 | 9.94 GB | 12.63 GB | 99.7% |
-| IQ3_S | 3.24 | 10.75 GB | 13.44 GB | 98.8% |
+No se dispone de datos sobre cuantizaciones uniformes estándar (por ejemplo, Q4_K_M) del mismo modelo base para comparar dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta sesgos del modelo base ni de las cuantizaciones.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; los benchmarks reportados (AIME25, GPQA-Diamond, LiveCodeBench v6) no miden tasas de alucinacion.
-- Las builds de 2.50 y 2.75 bpw (IQ2_XS e IQ2_S) no tienen rendimiento publicado en la model card; solo se reportan cifras para IQ3_XXS e IQ3_S, por lo que la degradacion en las variantes mas agresivas es desconocida.
-- La diferencia entre IQ3_XXS e IQ3_S esta dentro del ruido estadistico segun la propia model card, por lo que no debe interpretarse como una ventaja real de la build mayor.
-- Idiomas soportados: no disponible; no se puede garantizar calidad multilingue.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
-- El modelo base y los metodos GSQ/RCO provienen de trabajos con preprints en arXiv (2604.18556 y 2605.00649); conviene revisar su estado de revision por pares antes de adoptarlos en produccion.
-- La cuantizacion no uniforme asigna tipos distintos por tensor; el rendimiento puede variar segun la version de llama.cpp y el soporte de los tipos IQ2/IQ3 en el backend utilizado.
-- El embedding de tokens en BF16 (2.69 GB) se carga en RAM del sistema con llama.cpp; en entornos con RAM limitada debe tenerse en cuenta aunque no ocupe VRAM.
+- **Sesgos**: no disponible; no se documentan en la información proporcionada sesgos conocidos del modelo base ni del proceso de cuantización.
+- **Riesgo de alucinación**: no cuantificado; el comportamiento a 2-3 bits puede degradarse de forma distinta según la tarea. Las curvas muestran una caída mayor en los builds de menor bpw, aunque no se detallan números por benchmark.
+- **Idiomas**: la idoneidad multilingüe no está documentada; el Hub no declara lista de idiomas. No se recomienda asumir cobertura sólida fuera del inglés sin validación propia.
+- **Licencia y uso comercial**: Apache 2.0 en el repositorio de cuantización; hay que verificar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B` antes de uso comercial.
+- **Dependencia del runtime**: los tamaños de VRAM indicados asumen el comportamiento de llama.cpp; con otros motores, la gestión del embedding y la atención con puerta puede variar.
+- **Draft model y proyector separados**: el uso de imagen o vídeo requiere cargar el fichero `mmproj` correspondiente; la decodificación especulativa requiere cargar además `dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`. Sin ellos, las capacidades multimodales o especulativas no están disponibles.
+- **Contexto de 1M tokens**: no se documenta el consumo real de KV cache ni el rendimiento a esa longitud; el coste de memoria crecerá de forma adicional al peso del modelo.
+- **Validación de calidad**: las cifras por benchmark solo existen como gráfica; cualquier decisión de despliegue debería validarse con evaluaciones propias sobre el dominio objetivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Paper GSQ: https://arxiv.org/abs/2604.18556
-- Paper RCO: https://arxiv.org/abs/2605.00649
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
-- Codigo RCO: https://github.com/IST-DASLab/RCO
-- Organizacion DASLab: https://github.com/IST-DASLab
+- [Repositorio en Hugging Face](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF)
+- [Modelo base: Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+- [Paper GSQ (arXiv:2604.18556)](https://arxiv.org/abs/2604.18556)
+- [Paper RCO (arXiv:2605.00649)](https://arxiv.org/abs/2605.00649)
+- [Código GSQ](https://github.com/IST-DASLab/GSQ)
+- [Código RCO](https://github.com/IST-DASLab/RCO)
+- [Organización DASLab en GitHub](https://github.com/IST-DASLab)

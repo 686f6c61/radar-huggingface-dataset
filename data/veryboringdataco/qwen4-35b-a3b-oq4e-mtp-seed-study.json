@@ -5,7 +5,7 @@
   "author": "VeryBoringDataCo",
   "url": "https://huggingface.co/VeryBoringDataCo/Qwen4-35B-A3B-oQ4e-mtp-seed-study",
   "created_at": "2026-12-23T22:56:01.000Z",
-  "updated_at": "2026-12-23T23:22:05.000Z",
+  "updated_at": "2026-12-24T13:39:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

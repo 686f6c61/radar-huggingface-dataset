@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4",
   "created_at": "2026-12-21T07:13:39.000Z",
-  "updated_at": "2026-12-23T23:45:46.000Z",
+  "updated_at": "2026-12-24T23:25:15.000Z",
   "license": "kanana-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

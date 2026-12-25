@@ -32,8 +32,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 525300518,
+  "storage_human": "525 MB",
   "context_length": null,
   "base_model": "unsloth/Qwen3-14B-unsloth-bnb-4bit",
   "formats": [

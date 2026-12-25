@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models by Convergent Intelligence - Hugging Face",
-      "url": "https://huggingface.co/models?author=reaperdoesntknow&p=1&sort=modified",
-      "snippet": "Featherless AI · Fireworks · fal · Cohere · CoreWeave · DigitalOcean. + 12 + 14 + ... reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF. 2B • Updated about 10 hours ..."
-    }
-  ]
+  "sources": []
 }

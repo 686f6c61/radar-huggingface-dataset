@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF",
   "created_at": "2026-12-22T14:27:40.000Z",
-  "updated_at": "2026-12-23T17:10:14.000Z",
+  "updated_at": "2026-12-24T19:11:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 452,
+  "downloads_30d": 513,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

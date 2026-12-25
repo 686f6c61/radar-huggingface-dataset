@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "EmberSprix/SecOps-Agent-35B-A3B-GGUF",
+  "slug": "embersprix-secops-agent-35b-a3b-gguf",
+  "author": "EmberSprix",
+  "url": "https://huggingface.co/EmberSprix/SecOps-Agent-35B-A3B-GGUF",
+  "created_at": "2026-12-25T05:25:16.000Z",
+  "updated_at": "2026-12-25T05:30:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "cybersecurity",
+    "agentic",
+    "tool-use",
+    "secops",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 8,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34660610688,
+  "parameters_human": "34.66B",
+  "storage_bytes": 15182185280,
+  "storage_human": "15.2 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

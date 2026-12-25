@@ -2,107 +2,114 @@
 
 ## Resumen
 
-Sage-A1.5-27B es un modelo denso de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) desarrollado por Shanghai AI Laboratory (InternScience) para tareas científicas que requieren múltiples pasos de investigación, análisis y verificación. Está construido sobre Qwen3.8-27B y la generación anterior Sage-A1.5, y se orienta a flujos agénticos: descompone una pregunta de investigación en tareas independientes, las delega a subagentes con ventanas de contexto propias y contrasta los hallazgos contra la evidencia disponible.
+Sage-A1.5-27B es un modelo denso de 27.320.697.856 parámetros desarrollado por Shanghai AI Laboratory (InternScience) para tareas científicas que requieren múltiples pasos de investigación, análisis y verificación. Se construye sobre Qwen3.8-27B y sobre la generación previa Sage-A1.5, y añade orquestación de subagentes, modo de verificación y uso de herramientas.
 
-La ficha que nos ocupa corresponde a la conversión a GGUF en precisión F16 del checkpoint original Sage-A1.5-27B, publicada por el mismo autor. El modelo combina capacidades de visión (vlm), razonamiento agéntico, uso de herramientas y generación de código, con licencia Apache 2.0. Su relevancia actual radica en que ofrece un rendimiento competitivo frente a modelos de mayor escala en benchmarks de búsqueda de largo horizonte, investigación científica y tareas de ingeniería, con un formato de pesos que permite despliegue local mediante llama.cpp.
+Este repositorio concreto contiene la conversión a GGUF en precisión F16 del checkpoint original Sage-A1.5-27B, no un modelo nuevo. La conversión permite ejecutar el modelo con llama.cpp en hardware donde no es viable cargar los pesos originales, manteniendo la naturaleza de modelo de lenguaje con capacidades de visión (vlm) y de agente.
 
-## Especificaciones tecnicas
+La relevancia actual reside en su orientación a flujos agénticos de investigación científica: el modelo puede dividir una pregunta en tareas independientes, delegarlas a subagentes con ventanas de contexto propias y contrastar hallazgos contra la evidencia disponible, revisando el plan cuando aparecen conflictos. Con licencia Apache 2.0 y 65.620 descargas registradas, es una opción abierta para pipelines de análisis científico y uso de herramientas.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no MoE), según el modelo base Sage-A1.5-27B; detalles internos no disponibles |
-| Parametros totales | 27.320.697.856 (aproximadamente 27,3 B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso (modelo base Qwen3.8-27B) |
+| Parámetros totales | 27.320.697.856 |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 (esta conversión GGUF); otras cuantizaciones no disponibles en esta ficha |
+| Tipos de cuantización | F16 (este repositorio); otras cuantizaciones no disponibles |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (conversión F16); tamaño del repositorio 55,6 GB |
+| Formato de pesos | GGUF (F16); el checkpoint original en safetensors está en el repositorio base |
 
 ## Arquitectura y entrenamiento
 
-Sage-A1.5-27B es un modelo denso de 27,3 mil millones de parámetros construido sobre Qwen3.8-27B y Sage-A1.5. La model card no detalla la arquitectura interna (número de capas, dimensiones de atención, tipo de atención) ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron etapas de RLHF o DPO. Tampoco se indica la longitud de contexto soportada.
+Sage-A1.5-27B es un transformer denso de 27.320.697.856 parámetros derivado de Qwen3.8-27B y de Sage-A1.5. La ficha del autor no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos figuran en el informe técnico (arXiv:2610.28578), no en la model card de esta conversión GGUF.
 
-Las innovaciones destacadas en la documentación son de tipo procedimental y agéntico más que arquitectónico: orquestación agéntica con subagentes en paralelo con ventanas de contexto independientes, un modo de verificación que hace que el modelo revise su progreso y contraste la evidencia dentro del mismo turno, razonamiento agéntico para descomponer tareas y adaptar el plan, y uso de herramientas mediante funciones proporcionadas por el usuario (buscadores, intérpretes de código, APIs). La conversión GGUF en F16 se ha generado para inferencia de texto e imagen con llama.cpp.
+Las innovaciones destacadas por el autor son de tipo agéntico más que arquitectónico: orquestación de subagentes que investigan preguntas independientes en paralelo, cada uno con su propia ventana de contexto; modo de verificación, que instruye al modelo a revisar su progreso, comprobar la evidencia y revisar el enfoque dentro del mismo turno; razonamiento agéntico para descomponer tareas y adaptar el plan conforme llegan resultados; y uso de herramientas mediante funciones proporcionadas por el usuario (buscadores, intérpretes de código, APIs). Esta conversión F16 se genera con llama.cpp y conserva las capacidades de texto e imagen del checkpoint original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a investigación científica.
-- Capacidades de visión (modelo etiquetado como vlm) para procesar imágenes junto con texto.
-- Uso de herramientas y function calling: conexión a motores de búsqueda, intérpretes de código y APIs.
-- Orquestación agéntica: división de una pregunta en subtareas delegables a subagentes en paralelo, cada uno con su propio contexto.
-- Modo de verificación: revisión del progreso, comprobación de evidencia y revisión del plan dentro del mismo turno.
-- Razonamiento agéntico: descomposición de tareas complejas y adaptación del plan ante nuevos resultados.
-- Generación de código y tareas de ingeniería (etiqueta code y resultados en DeepSWE, ALE-CLI y MLE-Lite).
-- Seguimiento de instrucciones con múltiples requisitos simultáneos, incluidas restricciones de alcance y formato (IFBench).
+- Generación de texto conversacional y razonamiento multi-paso orientado a tareas científicas.
+- Capacidades de visión (etiquetas vlm y vision), con inferencia de imagen documentada para llama.cpp.
+- Uso de herramientas y function calling: conexión a motores de búsqueda, intérpretes de código y APIs externas.
+- Orquestación de subagentes en paralelo, cada uno con contexto independiente.
+- Modo de verificación: revisión de progreso, comprobación de evidencia y revisión del plan en el mismo turno.
+- Investigación de largo horizonte (long-horizon search) y navegación web agéntica.
+- Razonamiento agéntico con descomposición de tareas y replanificación.
+- Seguimiento de instrucciones con múltiples requisitos simultáneos, incluidas restricciones de alcance y formato.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de pensamiento: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación científica automatizada: el modelo descompone una pregunta de investigación en subtareas, las reparte entre subagentes con contexto propio y contrasta los resultados antes de responder, lo que encaja con su diseño para tareas de varios pasos y con sus resultados en FrontierScience-Research y CMT.
-- Búsqueda de largo horizonte con herramientas: integrándolo con un motor de búsqueda vía function calling, puede encadenar consultas, leer resultados y refinar la búsqueda, un escenario respaldado por sus puntuaciones en GAIA (93,2) y BrowseComp (85,6).
-- Asistente de ingeniería de software en pipelines: con soporte de tool calling y etiqueta code, puede generar parches, ejecutar pruebas mediante un intérprete de código y verificar el resultado antes de proponer cambios, coherente con sus resultados en DeepSWE y ALE-CLI.
-- Análisis de documentos científicos con imágenes: al ser un VLM, puede extraer información de figuras, gráficas y tablas de artículos junto con el texto, útil en revisión de literatura y extracción de datos experimentales.
-- Automatización de tareas de laboratorio computacional: para tareas tipo MLE-Lite (77,3, empatado en primera posición según la model card), puede plantear hipótesis, escribir y ejecutar código de análisis y validar los resultados.
-- Agentes de atención técnica especializada: el modo de verificación permite que, antes de responder, el modelo contraste la información disponible, lo que reduce respuestas sin respaldo en consultas técnicas de varios turnos.
-- Evaluación y control de calidad de respuestas: el seguimiento de instrucciones con restricciones de formato (IFBench 73,5) lo hace adecuado para generar salidas estructuradas verificables en flujos automatizados.
+- Investigación científica automatizada: el modelo descompone una pregunta de investigación en subtareas, las reparte entre subagentes con contexto propio y contrasta los resultados contra la evidencia; encaja en revisiones de literatura y síntesis de hallazgos donde hace falta trazabilidad.
+- Descubrimiento científico abierto: combinando conocimiento de dominio con herramientas de búsqueda y ejecución de código, el modelo explora preguntas de investigación y produce análisis que el investigador puede inspeccionar y ampliar.
+- Automatización de búsqueda web de largo horizonte: con métricas como BrowseComp de 85,6 y GAIA de 93,2, es adecuado para tareas de recopilación de información en varios saltos donde se requiere verificar fuentes.
+- Ingeniería y análisis de datos: los cinco benchmarks de ingeniería del informe sitúan al modelo líder entre comparables; puede usarse con un intérprete de código como herramienta para exploración de datos, cálculo numérico y depuración de scripts.
+- Resolución de problemas de machine learning (MLE-Lite): con 77,3 puntos, empatado en primera posición con GPT-5.6-sol según el autor, es útil en pipelines que requieren plantear hipótesis, entrenar modelos ligeros y validar resultados.
+- Asistentes con function calling en producción: su soporte de tool use permite integrarlo en flujos donde el modelo debe invocar APIs internas, consultar bases de datos o lanzar comandos, con verificación intermedia del resultado.
+- Evaluación de materiales y tareas de dominio (MatTools): con 59,1 puntos, 5,9 por delante de GLM-5.3 según el autor, es aplicable a consultas técnicas de ciencia de materiales con herramientas específicas.
+- Agentes CLI y automatización de terminal (ALE-CLI): puede operar tareas de línea de comandos dentro de un bucle agéntico con comprobación de resultados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al checkpoint original Sage-A1.5-27B, no a esta conversión GGUF. La model card compara seis modelos en 18 benchmarks; se muestran a continuación los datos disponibles en la información proporcionada.
+Los resultados publicados corresponden al checkpoint original Sage-A1.5-27B, no a esta conversión GGUF. El autor compara seis modelos en 18 benchmarks agrupados en seis categorías; se muestran los datos disponibles en la información proporcionada.
 
 | Benchmark | Sage-A1.5-27B | Sage-A1.5 | Qwen3.8-27B | Kimi-K3 | GLM-5.3 | GPT-5.6-sol |
 |---|---|---|---|---|---|---|
 | GAIA | 93,2 | 95,2 | 87,4 | 92,2 | 92,2 | 88,3 |
 | BrowseComp | 85,6 | 81,7 | 80,3 | 91,2 | 76,2 | 90,4 |
 | XBench-DS-2510 | 90,0 | 92,0 | 80,0 | 85,0 | 84,0 | 90,0 |
-| MatTools | 59,1 | no disponible | no disponible | no disponible | 53,2 (5,9 por debajo) | no disponible |
-| MLE-Lite | 77,3 | no disponible | no disponible | no disponible | no disponible | 77,3 (empate) |
+| MatTools | 59,1 | no disponible | no disponible | no disponible | 53,2 (inferido de "5,9 por detrás") | no disponible |
+| MLE-Lite | 77,3 | no disponible | no disponible | no disponible | no disponible | 77,3 |
 | IFBench | 73,5 | no disponible | no disponible | no disponible | no disponible | no disponible |
 | FrontierScience-Olympiad | 80,0 | no disponible | no disponible | no disponible | no disponible | no disponible |
 | FrontierScience-Research | 43,4 | no disponible | no disponible | no disponible | no disponible | no disponible |
 | CMT | 76,0 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HLE con herramientas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ALE-CLI | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSWE | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Según la model card, Sage-A1.5-27B queda primero entre modelos comparables en 10 de 18 benchmarks, supera a los tres modelos de mayor escala en seis benchmarks (MatTools, GAIA, IFBench, FrontierScience-Olympiad, FrontierScience-Research y CMT) y mejora a Qwen3.8-27B en 16 de 18, con las mayores ganancias en CMT (+64,0), FrontierScience-Research (+33,4) y HLE con herramientas (+26,2). El resto de puntuaciones de los 18 benchmarks no está disponible en la información proporcionada.
+Resumen de posiciones según el autor: primero entre modelos comparables en 10 de 18 benchmarks; supera a los tres modelos de mayor escala en seis benchmarks (MatTools, GAIA, IFBench, FrontierScience-Olympiad, FrontierScience-Research y CMT); y mejora a Qwen3.8-27B en 16 de 18, con las mayores ganancias en CMT (+64,0), FrontierScience-Research (+33,4) y HLE con herramientas (+26,2). El resto de puntuaciones de los 18 benchmarks no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en F16, los pesos ocupan aproximadamente 54,6 GB (27,32 B × 2 bytes), por lo que se necesita del orden de 56-60 GB de VRAM sumando caché KV y overhead; el repositorio completo ocupa 55,6 GB.
-- GPU recomendadas: para F16, GPU de centro de datos con 80 GB (A100 80 GB, H100 80 GB) o varias GPU con tensor parallelism; no cabe en GPU de consumo en F16.
-- GPU de consumo: no es viable en F16 en tarjetas de 24 GB (RTX 4090, RTX 3090). Esta ficha solo documenta la variante F16; no se dispone de cuantizaciones de menor precisión en la información proporcionada.
-- Opciones de despliegue: llama.cpp (soportado explícitamente por esta conversión GGUF, con inferencia de texto e imagen); otros motores como vLLM, TGI u Ollama no se mencionan en la información disponible.
+- VRAM estimada para inferencia: con 27.320.697.856 parámetros en F16 (2 bytes por parámetro), los pesos ocupan aproximadamente 54,6 GB, coherente con un repositorio de 55,6 GB; hay que añadir la caché KV y el overhead de llama.cpp.
+- GPU recomendadas para F16: no cabe en GPUs de consumo doméstico de 24 GB; requiere configuraciones como A100 80 GB, H100 80 GB, H200 o varias GPUs de 48-80 GB.
+- GPU de consumo: solo será viable con cuantizaciones inferiores a F16 (por ejemplo, 4 u 8 bits) generadas por el usuario, dado que este repositorio solo publica F16; no se dispone de datos de calidad o rendimiento de esas cuantizaciones.
+- Opciones de despliegue: llama.cpp (soportado de forma explícita, con ejemplos de inferencia de texto e imagen); Ollama y otros runners compatibles con GGUF de forma indirecta. vLLM y TGI no están indicados en la información disponible para este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sage-A1.5-27B (esta ficha, GGUF F16) | 27,3 B denso | No disponible | GAIA 93,2; BrowseComp 85,6; MatTools 59,1; MLE-Lite 77,3 | Apache 2.0 | Hugging Face, ModelScope, GitHub |
-| Sage-A1.5 | No disponible | No disponible | GAIA 95,2; XBench-DS-2510 92,0; BrowseComp 81,7 | No disponible | Hugging Face (InternScience/Sage-A1.5) |
-| Qwen3.8-27B | 27 B (según nombre) | No disponible | GAIA 87,4; BrowseComp 80,3; XBench-DS-2510 80,0 | No disponible | Hugging Face (Qwen/Qwen3.8-27B) |
-| Kimi-K3 | Mayor escala (tamaño no disponible) | No disponible | BrowseComp 91,2; GAIA 92,2; XBench-DS-2510 85,0 | No disponible | No disponible |
-| GLM-5.3 | Mayor escala (tamaño no disponible) | No disponible | GAIA 92,2; MatTools 53,2; BrowseComp 76,2 | No disponible | No disponible |
-| GPT-5.6-sol | Mayor escala (tamaño no disponible) | No disponible | BrowseComp 90,4; MLE-Lite 77,3; XBench-DS-2510 90,0 | No disponible | No disponible |
+| Sage-A1.5-27B (este GGUF F16) | 27,3B densos | No disponible | GAIA 93,2; BrowseComp 85,6; MatTools 59,1; MLE-Lite 77,3 | Apache 2.0 | GGUF F16 en Hugging Face y ModelScope; checkpoint original en Hugging Face |
+| Sage-A1.5 | No disponible | No disponible | GAIA 95,2; XBench-DS-2510 92,0; BrowseComp 81,7 | No disponible | Hugging Face |
+| Qwen3.8-27B | 27B (según nombre) | No disponible | GAIA 87,4; BrowseComp 80,3; XBench-DS-2510 80,0 | No disponible | Hugging Face |
+| Kimi-K3 | Mayor escala (según el autor) | No disponible | BrowseComp 91,2; GAIA 92,2 | No disponible | No disponible |
+| GLM-5.3 | Mayor escala (según el autor) | No disponible | GAIA 92,2; BrowseComp 76,2 | No disponible | No disponible |
+| GPT-5.6-sol | Mayor escala (según el autor) | No disponible | BrowseComp 90,4; GAIA 88,3; MLE-Lite 77,3 | Propietaria (inferido) | No disponible como pesos abiertos |
+
+Frente a Sage-A1.5, el modelo nuevo pierde en GAIA (93,2 frente a 95,2) y XBench-DS-2510 (90,0 frente a 92,0) pero gana en BrowseComp (85,6 frente a 81,7). Frente a Qwen3.8-27B, del que deriva, mejora en 16 de 18 benchmarks según el autor. Frente a los modelos de mayor escala, gana en seis benchmarks pero queda por detrás en BrowseComp frente a Kimi-K3 (91,2) y GPT-5.6-sol (90,4).
 
 ## Limitaciones y advertencias
 
+- Los benchmarks publicados corresponden al checkpoint original Sage-A1.5-27B; la conversión GGUF F16 puede presentar diferencias numéricas no cuantificadas por el autor.
+- La model card no especifica la longitud de contexto soportada; no debe asumirse una ventana concreta para planificar despliegues.
+- No se declaran los idiomas soportados; el comportamiento multilingüe no está verificado en la información disponible.
+- El modelo está orientado a tareas científicas y agénticas; su rendimiento en conversación general no está documentado.
+- Riesgo de alucinación: no hay datos publicados sobre tasas de error o calibración; en flujos de investigación con herramientas conviene mantener verificación humana de las fuentes.
 - Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se documenta una evaluación específica; el modo de verificación está diseñado para contrastar evidencia, pero no elimina el riesgo.
-- Idiomas soportados: no disponibles; no se puede garantizar el rendimiento fuera del inglés.
-- Longitud de contexto: no disponible, lo que impide planificar despliegues que dependan de ventanas largas.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base Qwen3.8-27B si se redistribuye.
-- Los benchmarks publicados corresponden al checkpoint original Sage-A1.5-27B, no a esta conversión GGUF F16; la cuantización puede introducir diferencias menores de rendimiento.
-- El tamaño en F16 (unos 55,6 GB) exige hardware de centro de datos o múltiples GPU; no es desplegable en GPU de consumo sin cuantizaciones adicionales que no se documentan aquí.
-- La información sobre arquitectura interna, datos de entrenamiento y proceso de alineación no está disponible, lo que limita la evaluación de riesgos en producción.
-- El repositorio tiene 6.733 descargas y 0 likes en el momento de la consulta; la adopción comunitaria es todavía limitada.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; no obstante, el modelo deriva de Qwen3.8-27B, cuyos términos no se detallan en esta ficha y conviene revisar antes de producción.
+- El repositorio solo ofrece F16: el despliegue en GPUs de consumo exige cuantizar por cuenta propia, sin garantías publicadas de fidelidad.
+- Requiere aproximadamente 55 GB de almacenamiento y VRAM de gama profesional para ejecutarse en F16.
 
 ## Enlaces
 
-- Hugging Face (esta conversión GGUF): https://huggingface.co/InternScience/Sage-A1.5-27B-F16-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/InternScience/Sage-A1.5-27B-F16-GGUF
 - Modelo base: https://huggingface.co/InternScience/Sage-A1.5-27B
-- Generación anterior: https://huggingface.co/InternScience/Sage-A1.5
-- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Sage-A1.5: https://huggingface.co/InternScience/Sage-A1.5
+- Qwen3.8-27B (modelo del que deriva): https://huggingface.co/Qwen/Qwen3.8-27B
 - Informe técnico (arXiv): https://arxiv.org/abs/2610.28578
 - Página del proyecto: https://alpha-innovator.github.io/Sage-A1.5-27B/
 - GitHub: https://github.com/InternScience/Agents-A1

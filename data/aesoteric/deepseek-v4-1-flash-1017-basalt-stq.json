@@ -5,7 +5,7 @@
   "author": "aesoteric",
   "url": "https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1017-Basalt-STQ",
   "created_at": "2026-12-10T09:55:36.000Z",
-  "updated_at": "2026-12-21T12:30:17.000Z",
+  "updated_at": "2026-12-24T08:38:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 10079,
+  "downloads_30d": 10086,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

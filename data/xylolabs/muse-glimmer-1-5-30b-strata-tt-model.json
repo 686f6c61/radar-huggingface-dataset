@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Strata-tt-model",
   "created_at": "2026-12-19T22:24:23.000Z",
-  "updated_at": "2026-12-22T05:46:28.000Z",
+  "updated_at": "2026-12-24T17:49:33.000Z",
   "license": "muse-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",

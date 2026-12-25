@@ -2,123 +2,104 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GGUF es la distribucion cuantizada en formato GGUF del modelo Muse-Glimmer-1.5-30B de Meta, publicada por NetProjects para su uso con llama.cpp. El modelo base es un transformer denso de 30.000 millones de parametros (27.854.794.240 segun los metadatos del Hub) disenado especificamente para tareas de programacion y flujos agente, con un limite de contexto de 1 millon de tokens y esfuerzo de razonamiento ajustable. Esta version GGUF anade soporte de entrada de imagen (pipeline image-text-to-text) y tool calling, y se publica bajo licencia Apache 2.0.
+Muse-Glimmer-1.5-30B-GGUF es la colección de cuantizaciones GGUF del modelo denso Muse-Glimmer-1.5-30B de Meta, publicada por NetProjects entre el 19 y el 24 de diciembre de 2026 para su uso con llama.cpp. El modelo base es un transformer denso de 30.000 millones de parámetros diseñado para generación de código y flujos de trabajo con agentes, con ventana de contexto de 1 millón de tokens y esfuerzo de razonamiento ajustable.
 
-La relevancia de esta ficha radica en que NetProjects ofrece una matriz de cuantizaciones muy granular (desde IQ2_XXS de 10,7 GB hasta Q8_0 de 29,6 GB) con metricas propias de fidelidad frente al BF16 original (porcentaje de mismo siguiente token y divergencia KL sobre documentos), lo que permite elegir el equilibrio entre calidad y memoria para hardware de consumo. Ademas, incluye archivos mmproj para vision y un drafter DFlash-2 para decodificacion especulativa que, segun el autor, casi duplica el throughput en tareas de codigo.
+El problema que resuelve es doble: por un lado, ofrecer una versión ejecutable en hardware de consumo o estaciones de trabajo modestas del modelo BF16 original; por otro, hacerlo con cuantizaciones de alta fidelidad medidas token a token contra el modelo completo. La receta LayerFit, propia del publicador, produce un Q4_K_M de 16,9 GB con un 98,89 % de fidelidad (94,5 % de coincidencia en el siguiente token sobre respuestas del propio modelo y 94,8 % sobre documentos), que se coloca como la mejor opción de la clase de 16 GB.
 
-El repositorio ocupa 177,1 GB y acumula 15.301 descargas en el momento de la consulta. No se dispone de datos sobre idiomas soportados ni de resultados de benchmarks estandar publicados por el autor.
+Es relevante porque combina tres capacidades poco frecuentes en un único archivo GGUF: entrada de imágenes (mediante un proyector multimodal, mmproj), tool calling y decodificación especulativa con el drafter DFlash-2 de Meta, que según las mediciones del autor casi duplica el rendimiento en edición de código (de 32 a 69 tok/s). Además, el repositorio incluye 41 builds evaluados con la metodología QuantMark, lo que permite elegir el compromiso tamaño/calidad con cifras concretas.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Muse-Glimmer-1.5-30B) |
-| Parametros totales | 27.854.794.240 (30B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.000.000 tokens (limite del modelo base) |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_M, IQ3_XXS, Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q8_0; mmproj en BF16, Q8_0 y Q4_K_M; drafter DFlash-2 en Q4_K_M y Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (modelo base Muse-Glimmer-1.5-30B de Meta), con proyector multimodal para visión |
+| Parámetros totales | 27.854.794.240 (~27,9 B) según metadatos del Hub |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantización | IQ2_XXS, IQ2_M, IQ3_XXS, Q3_K_XL, IQ4_XS, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q6_K_XL, Q8_0, más variantes LayerFit; proyector mmproj en BF16, Q8_0 y Q4_K_M; drafter DFlash-2 en Q4_K_M |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal mmproj en GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B parametros orientado a codigo y trabajo agente, con esfuerzo de razonamiento configurable y ventana de contexto de 1M tokens. Esta publicacion no incluye informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO; esos datos corresponderian al modelo base de Meta, no detallados en la model card proporcionada.
+El modelo base es un transformer denso de 30.000 millones de parámetros sin mezcla de expertos. Hereda la arquitectura multimodal de la familia Muse-Glimmer: un proyector de visión independiente (mmproj) que convierte las imágenes en tokens de entrada para el modelo de lenguaje. La model card del repositorio GGUF no documenta el número de tokens de entrenamiento, la composición del dataset ni si se emplearon fases de RLHF o DPO: esos datos no están disponibles en la información proporcionada.
 
-La contribucion tecnica de esta publicacion es el proceso de cuantizacion: conversion a BF16 GGUF desde los pesos oficiales (revision `4bc2b40`) con el conversor de llama.cpp, una matriz de importancia propia (`imatrix.gguf`) construida con texto general, codigo y respuestas generadas por el propio modelo, y la receta propietaria "LayerFit" aplicada a las variantes IQ2_XXS, IQ2_M, IQ3_XXS, Q3_K_XL, Q4_K_M y Q4_K_XL. Los layouts de tensor de esas variantes parten de los archivos de Unsloth para este mismo modelo. Se incluye ademas un drafter DFlash-2 (convertido desde `meta-models/Muse-Glimmer-1.5-30B-assistant`, revision `f8417c1`) para decodificacion especulativa, que anade unos 2 GB de memoria adicional.
+Las particularidades técnicas documentadas son de despliegue más que de entrenamiento. El modelo admite esfuerzo de razonamiento configurable y se integra con DFlash-2, un drafter de Meta que propone los siguientes tokens y el modelo principal los verifica, con un coste aproximado de 2 GB adicionales de memoria. Las cuantizaciones emplean imatrix y la receta LayerFit de NetProjects (asignación diferenciada de precisión por capas), y se han validado con llama.cpp a partir del commit `f35cbcac` (18 de diciembre de 2026). Los ajustes de muestreo recomendados por Meta son temperature 1.0, top-p 0.95 y top-k 64.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a preguntas.
-- Generacion y edicion de codigo, con enfasis declarado en programacion y tareas agente.
-- Razonamiento con esfuerzo ajustable (nivel de razonamiento configurable).
-- Entrada de imagen: el modelo acepta imagenes junto con texto mediante los archivos mmproj (pipeline image-text-to-text). Las pruebas del autor cubren conteo, formas, graficos, una factura, codigo y una tarjeta de embarque.
-- Tool calling / function calling: soportado y verificado en cada archivo cuantizado.
-- Flujos agente y razonamiento multi-paso (orientacion declarada del modelo base).
-- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y repositorios de codigo.
-- Decodificacion especulativa mediante el drafter DFlash-2, con ganancias de velocidad de aproximadamente 1,5x a 2,2x segun la tarea.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en español y otros idiomas (idiomas exactos no disponibles).
+- Razonamiento con esfuerzo ajustable, equivalente a un modo de pensamiento configurable.
+- Generación y edición de código.
+- Entrada de imágenes a través del proyector mmproj: recuento de objetos, formas, gráficos, facturas, capturas de código y tarjetas de embarque (14/14 preguntas correctas en las pruebas del publicador).
+- Tool calling y function calling, verificados en cada archivo GGUF.
+- Flujos de agente con razonamiento multi-paso, orientados a tareas de programación.
+- Contexto de hasta 1M tokens para documentos extensos y conversaciones largas.
+- Decodificación especulativa mediante el drafter DFlash-2 de Meta.
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del Hub).
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede generar y editar codigo con tool calling integrado, ejecutandose en llama.cpp sobre un portatil o estacion de trabajo con 32-48 GB de memoria unificada o VRAM. La cuantizacion Q4_K_XL (15,7 GB) es la recomendada por el autor y mantiene un 93,6% de coincidencia de siguiente token respecto al BF16.
-- Agente de edicion de repositorios: con 1M tokens de contexto y soporte de tool calling, puede cargar archivos, inspeccionar un proyecto y aplicar cambios multi-paso en pipelines de desarrollo asistido.
-- Atencion al cliente con vision: la combinacion de mmproj y contexto largo permite gestionar conversaciones multi-turno donde el usuario adjunta capturas, facturas o formularios; las pruebas del autor muestran 14/14 aciertos en preguntas visuales con todos los proyectores.
-- Analisis de documentos extensos: la ventana de 1M tokens permite procesar contratos, informes o libros completos en una sola pasada, con decodificacion especulativa para reducir la latencia en tareas de explicacion (47 tok/s frente a 32 tok/s sin drafter).
-- Generacion estructurada de JSON y salidas de API: el modelo mantiene 58 tok/s con drafter en tareas JSON, lo que lo hace apto para backends que necesitan respuestas estructuradas con baja latencia.
-- Despliegue en hardware de consumo: las variantes IQ2_XXS (10,7 GB) e IQ2_M (12,3 GB) caben en Macs de 18 GB, y Q3_K_XL (14,1 GB) o Q4_K_XL (15,7 GB) en equipos de 24-32 GB, permitiendo inferencia local sin GPU dedicada de datacenter.
-- Evaluacion de fidelidad de cuantizaciones: los datos de KL y coincidencia de siguiente token publicados permiten a investigadores comparar recetas de cuantizacion sobre un mismo modelo sin reentrenar.
+- Edición de código asistida en local: con el drafter DFlash-2 el modelo pasa de 32 a 69 tok/s en tareas de edición de código, lo que permite integrarlo en un editor o en un servidor de desarrollo personal sin depender de la nube. El archivo Q4_K_XL (15,7 GB) cabe en un Mac de 32 GB.
+- Agente de programación autónomo en CI/CD: su soporte de tool calling y de razonamiento multi-paso permite encadenar llamadas a herramientas (ejecutar tests, leer ficheros, abrir PR) como paso previo a la revisión humana.
+- Análisis de documentos largos: la ventana de 1M tokens permite cargar contratos, expedientes o bases de código completas en una sola pasada, algo viable en un servidor con la versión Q5_K_M o Q6_K y suficiente RAM.
+- Atención al cliente con contexto largo: conversaciones multi-turno de muchas horas con historial íntegro, usando el archivo LayerFit-Q4_K_M en una estación de 32 GB para evitar la pérdida de contexto por truncado.
+- Procesamiento de facturas y documentos escaneados: la entrada de imagen (mmproj Q8_0, 2,1 GB) permite extraer datos de facturas y tarjetas de embarque localmente, sin enviar documentos sensibles a terceros.
+- Interpretación de gráficos y capturas de pantalla: análisis de dashboards o capturas de código para tareas de soporte y documentación técnica.
+- Prototipado e investigación de agentes: la licencia Apache 2.0 y la disponibilidad de cuantizaciones desde 10,7 GB (IQ2_XXS) facilitan experimentar en portátiles de 18 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card proporciona metricas propias de fidelidad de cuantizacion y de velocidad con decodificacion especulativa:
+No se han publicado resultados de benchmarks en la información disponible (no hay datos de MMLU, HumanEval, GSM8K ni similares). Sí constan las métricas de fidelidad frente al BF16 de Meta en llama.cpp, medidas token a token con QuantMark:
 
-| Archivo | Tamano | Mac compatible | Mismo siguiente token (respuestas propias) | Mismo siguiente token (documentos) | KL en documentos |
-|---|---|---|---|---|---|
-| LayerFit-IQ2_XXS | 10,7 GB | 18 GB | 87,8% | 88,0% | 0,1031 |
-| LayerFit-IQ2_M | 12,3 GB | 18 GB | 91,5% | 90,0% | 0,0709 |
-| LayerFit-IQ3_XXS | 13,1 GB | 24 GB | 91,9% | 91,2% | 0,0451 |
-| LayerFit-Q3_K_XL | 14,1 GB | 24 GB | 92,7% | 92,3% | 0,0387 |
-| LayerFit-Q4_K_M | 16,9 GB | 32 GB | 94,5% | 94,8% | 0,0184 |
-| LayerFit-Q4_K_XL (recomendado) | 15,7 GB | 32 GB | 93,6% | 94,3% | 0,0223 |
-| Q5_K_M | 19,2 GB | 36 GB | 95,8% | 96,7% | 0,0070 |
-| Q6_K | 22,9 GB | 48 GB | 98,0% | 98,2% | 0,0021 |
-| Q8_0 | 29,6 GB | 64 GB o mas | 98,8% | 99,4% | 0,0003 |
+| Archivo | Tamaño | Coincidencia en respuestas | Coincidencia en documentos | KL en documentos |
+|---|---|---|---|---|
+| LayerFit-IQ2_XXS | 10,7 GB | 90,1 % | 88,3 % | 0,1002 |
+| LayerFit-IQ2_M | 12,3 GB | 91,5 % | 90,0 % | 0,0709 |
+| LayerFit-IQ3_XXS | 13,1 GB | 92,2 % | 92,0 % | 0,0453 |
+| LayerFit-Q3_K_XL | 14,1 GB | 92,7 % | 92,3 % | 0,0387 |
+| LayerFit-IQ4_XS | 15,7 GB | 94,1 % | 94,8 % | 0,0204 |
+| LayerFit-Q4_K_XL (recomendado) | 15,7 GB | 93,6 % | 94,3 % | 0,0223 |
+| LayerFit-Q4_K_M | 16,9 GB | 94,5 % | 94,8 % | 0,0184 |
+| LayerFit-Q5_K_M | 18,5 GB | 96,0 % | 97,0 % | 0,0070 |
+| Q5_K_M | 19,2 GB | 95,8 % | 96,7 % | 0,0070 |
+| Q6_K | 22,9 GB | 98,0 % | 98,2 % | 0,0021 |
+| Q6_K_XL | 23,5 GB | 98,0 % | 98,5 % | 0,0017 |
+| Q8_0 | 29,6 GB | 98,8 % | 99,4 % | 0,0003 |
 
-Las metricas se comparan con la version BF16 de Meta en llama.cpp sobre texto no usado para crear los archivos; un KL menor indica mayor cercania al original.
-
-Rendimiento con decodificacion especulativa (LayerFit-Q4_K_XL en MacBook Pro M5 Max, drafter Q4_K_M de 1,6 GB):
-
-| Tarea | Sin drafter | Con drafter |
-|---|---|---|
-| Edicion de codigo | 32 tok/s | 69 tok/s |
-| Escritura de codigo | 34 tok/s | 62 tok/s |
-| JSON | 32 tok/s | 58 tok/s |
-| Relato | 32 tok/s | 48 tok/s |
-| Explicacion | 32 tok/s | 47 tok/s |
-
-Vision: los tres proyectores (BF16 3,9 GB, Q8_0 2,1 GB recomendado, Q4_K_M 1,3 GB) obtienen 14/14 en el conjunto de preguntas visuales del autor.
+Según QuantMark, LayerFit-Q4_K_M alcanza un 98,89 % de fidelidad y es la mejor opción de la clase de 16 GB; Q8_0 obtiene un 99,93 %, a la par con el mejor build (99,94 %). Los proyectores mmproj (BF16 3,9 GB, Q8_0 2,1 GB y Q4_K_M 1,3 GB) obtuvieron 14/14 en las preguntas de imagen en los tres casos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: entre 10,7 GB (IQ2_XXS) y 29,6 GB (Q8_0) para los pesos, mas memoria para el contexto KV (la ventana de 1M tokens requiere planificacion adicional; el ejemplo de ejecucion usa `-c 32768`).
-- Vision: anadir 1,3 GB (mmproj Q4_K_M), 2,1 GB (Q8_0 recomendado) o 3,9 GB (BF16).
-- Decodificacion especulativa: anadir unos 2 GB para el drafter DFlash-2 Q4_K_M (1,6 GB) o 3,0 GB para Q8_0.
-- GPU recomendadas: el autor prueba en MacBook Pro M5 Max con memoria unificada; no se publican pruebas en A100, H100 ni RTX 4090. Por tamano, Q4_K_XL (15,7 GB) cabe en GPUs de 24 GB como RTX 4090 o A5000 con contexto moderado, y las variantes Q6_K/Q8_0 requieren 48-64 GB (A6000, A100 80GB, H100).
-- Cabe en GPU de consumo: si, desde IQ2_XXS (10,7 GB) en GPUs de 12-16 GB, hasta Q4_K_XL en GPUs de 24 GB, siempre que el contexto no consuma el margen restante.
-- Opciones de despliegue: llama.cpp (llama-server), con soporte de `--jinja`, `-ngl 99` y `-fa on`. Requiere llama.cpp del 18 de diciembre de 2026 o posterior (probado con commit `f35cbcac`). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 32-34 tok/s sin drafter y 47-69 tok/s con drafter en MacBook Pro M5 Max segun tarea; no hay datos para otras plataformas.
-- Parametros de muestreo recomendados por Meta: temperature 1.0, top-p 0.95, top-k 64.
+- VRAM/RAM según cuantización: de 10,7 GB (IQ2_XXS) a 29,6 GB (Q8_0) para los pesos, más el proyector mmproj (1,3 a 3,9 GB) si se usa visión y unos 2 GB adicionales si se activa el drafter DFlash-2.
+- Encaje por equipos, según la tabla del publicador: 18 GB de memoria unificada para IQ2_XXS e IQ2_M; 24 GB para IQ3_XXS y Q3_K_XL; 32 GB para IQ4_XS, Q4_K_M y Q4_K_XL; 36 GB para Q5_K_M; 48 GB para Q6_K y Q6_K_XL; 64 GB o más para Q8_0.
+- GPU de consumo: el modelo cabe en tarjetas consumer de 24 GB (por ejemplo, RTX 4090 o RTX 3090) con cuantizaciones Q3_K_XL o inferiores, y en tarjetas de 32 GB con Q4_K_XL o Q4_K_M. Para Q6_K y Q8_0 se necesita hardware de 48 GB o más (A6000, A100 80 GB, H100, o Mac con memoria unificada amplia).
+- Despliegue: llama.cpp con `llama-server` (probado con commit `f35cbcac`); en el repositorio no se mencionan otras opciones como vLLM u Ollama, aunque el formato GGUF es compatible con herramientas que lo consumen.
+- Rendimiento: en edición de código, 32 tok/s sin drafter y 69 tok/s con drafter DFlash-2 en el entorno de pruebas del publicador (el modelo y la cuantización empleados no se detallan en el fragmento disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Tool calling | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-GGUF (NetProjects) | 30B denso | 1M tokens | Si (mmproj) | Si | Apache 2.0 | GGUF en Hugging Face |
-| Muse-Glimmer-1.5-30B (Meta, base) | 30B denso | 1M tokens | Si (pipeline image-text-to-text) | Si | Apache 2.0 | Pesos oficiales en Hugging Face |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF | 30B denso | 1M tokens | no disponible | no disponible | Apache 2.0 | GGUF en Hugging Face |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes ni con modelos de otros fabricantes de tamano similar en la informacion proporcionada. La diferencia documentada entre esta publicacion y la de Unsloth es la receta de cuantizacion (LayerFit e imatrix propia) y la inclusion de drafter DFlash-2 y proyectores multimodales cuantizados.
+No se han publicado en la información disponible datos de modelos comparables de la misma categoría (30B densos con visión, tool calling y contexto de 1M). Las referencias disponibles dentro del propio repositorio son las cuantizaciones alternativas del mismo modelo base, resumidas en la tabla de benchmarks anterior. El modelo BF16 original de Meta (`meta-models/Muse-Glimmer-1.5-30B`) sirve como línea base de fidelidad (100 %).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta sesgos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo de lenguaje, puede generar contenido incorrecto, especialmente en tareas de codigo o datos factuales.
-- Limitaciones de contexto o idioma: el limite de 1M tokens es del modelo base, pero el ejemplo de ejecucion usa 32K tokens; contextos muy largos incrementan el consumo de memoria KV. Los idiomas soportados no estan documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base de Meta y de los archivos derivados de Unsloth (layouts de tensor) antes de redistribuir.
-- Dependencia de version: requiere llama.cpp del 18 de diciembre de 2026 o posterior; versiones anteriores pueden no cargar los archivos correctamente.
-- Calidad en cuantizaciones bajas: IQ2_XXS e IQ2_M pierden entre un 8% y un 12% de coincidencia de siguiente token y presentan KL de 0,07-0,10, lo que puede degradar tareas de razonamiento o codigo complejo.
-- Vision: las pruebas del autor son un conjunto pequeno (14 preguntas); el rendimiento en imagenes reales de produccion no esta validado.
-- Decodificacion especulativa: el drafter anade memoria y requiere flags especificos (`--spec-type draft-dflash2`, `--spec-draft-n-max 4`); las ganancias medidas son en Apple Silicon y pueden variar en otras plataformas.
-- Repositorio de gran tamano (177,1 GB): la descarga completa es costosa; conviene descargar solo el archivo cuantizado y el mmproj necesarios.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no se publican tasas; en uso de producción conviene aplicar verificaciones externas, especialmente con cuantizaciones bajas (IQ2/IQ3, con hasta un 10-12 % de discrepancia token a token respecto al BF16).
+- Idiomas: la lista de idiomas soportados no está disponible; no se garantiza cobertura fuera de los idiomas de entrenamiento del modelo base.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE y los términos del modelo base de Meta.
+- Los archivos IQ2 e IQ3 presentan degradación apreciablemente mayor (KL de 0,0453 a 0,1002 frente a 0,0184 en LayerFit-Q4_K_M); para tareas de razonamiento o código en producción se recomienda Q4_K_M o superior.
+- Requiere llama.cpp de 18 de diciembre de 2026 o posterior; versiones anteriores pueden no cargar correctamente el modelo, el proyector o la decodificación especulativa.
+- El repositorio ocupa 258,6 GB en total, por lo que descargar todos los archivos no es práctico; hay que seleccionar uno o dos builds concretos.
+- La ventana anunciada de 1M tokens no implica calidad uniforme en todo el rango; no hay evaluaciones publicadas de rendimiento con contexto largo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo asistente (origen del drafter): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Web del autor: https://netprojects.com
-- Archivo recomendado: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-LayerFit-Q4_K_XL.gguf
-- Proyector de vision recomendado: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-GGUF/blob/main/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
-- Drafter DFlash-2 recomendado: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-GGUF/blob/main/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf
+- Evaluación QuantMark del modelo: https://kindlingai.github.io/quantmark/models/muse-glimmer-30b/
+- Receta LayerFit: https://github.com/internet-projects/layerfit
+- Petición en el Local LLM Leaderboard: https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions/29
+- Local LLM Leaderboard: https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard
+- NetProjects: https://netprojects.com
+- Licencia: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-GGUF/blob/main/LICENSE

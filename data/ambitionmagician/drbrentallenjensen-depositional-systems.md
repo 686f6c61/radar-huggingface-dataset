@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Depositional Systems es un modelo de lenguaje especializado en geología sedimentaria, concretamente en el estudio de los ambientes deposicionales y los depósitos que generan. Lo desarrolla el Dr. Brent Allen Jensen como parte de una serie de pequeños modelos especialistas de ciencias de la Tierra diseñados para funcionar de forma offline. El modelo parte de HuggingFaceTB/SmolLM2-1.7B y se distribuye únicamente como cuantización GGUF Q4_K_M, pensada para ejecutarse en CPU con unos 2 GB de RAM libre.
+`drbrentallenjensen-depositional-systems` es un modelo de generacion de texto en ingles especializado en geologia sedimentaria, en concreto en sistemas deposicionales: ambientes fluviales, deltaicos, costeros, de plataforma, marinos profundos, lacustres, eolicos, glaciares y sistemas formadores de carbon y turba, ademas de modelos de facies. Lo publica el autor independiente ambitionmagician en el Hub de Hugging Face, con el contenido tecnico atribuido a Brent Allen Jensen (Radical Blueprinting Research).
 
-El modelo resuelve un problema muy acotado: responder en inglés, en pocas frases, a preguntas sobre sistemas fluviales, deltaicos, costeros, de plataforma y marino profundo, así como ambientes lacustres, eólicos, glaciares, turberas y carbón, y modelos de facies. Su conocimiento procede de textos de dominio público de 1913 y 1916 y de informes del USGS de finales del siglo XX, con un sesgo hacia sistemas carboníferos del oeste de Estados Unidos y el norte de Alaska.
+Tecnicamente es un ajuste fino de HuggingFaceTB/SmolLM2-1.7B (1.711.376.384 parametros) distribuido unicamente como archivo GGUF cuantizado Q4_K_M de 1,055,609,184 bytes, con etiquetado para ejecucion en Ollama y llama.cpp. El autor lo plantea como un asistente de preguntas y respuestas en ingles, de un solo turno y respuestas breves, pensado para funcionar sin conexion en CPU con unos 2 GB de RAM libre.
 
-Es relevante como ejemplo de ajuste fino de un modelo base pequeño para un nicho técnico muy concreto y de despliegue local, no como un asistente geológico general. El autor publica una "exam receipt" con una mejora medible sobre el modelo base en un examen retenido de 49 preguntas, lo que permite evaluar su utilidad real con transparencia, aunque el rendimiento absoluto es bajo.
+Su relevancia es acotada pero clara: demuestra el patron de "modelo especialista pequeno y offline" para dominios cientificos con fuentes en dominio publico, y publica una evaluacion reproducible de 49 preguntas con mejora de F1 frente al modelo base de +0.0807 (IC bootstrap al 95 % [+0.0301, +0.1336]). El propio autor advierte de que la calidad es baja en terminos absolutos (F1 0.2250) y de que el conocimiento proviene en buena parte de textos de 1913 y 1916.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de SmolLM2-1.7B) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B; no se detallan capas ni dimensiones en la model card) |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (solo cuantizacion Q4_K_M) |
+| Parametros activos | No es MoE (no disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer decoder-only SmolLM2-1.7B de Hugging Face, con 1.711.376.384 parámetros. No se dispone de información sobre el procedimiento de ajuste (número de tokens, composición del dataset de entrenamiento, uso de RLHF o DPO) ni sobre innovaciones técnicas específicas. La model card no detalla la longitud de contexto nativa ni la configuración de atención.
+El modelo deriva de SmolLM2-1.7B, un transformer causal decoder-only de 1,7 mil millones de parametros publicado por Hugging Face con licencia Apache-2.0. Sobre esa base se ha realizado un ajuste fino orientado a preguntas y respuestas de geologia sedimentaria; la model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO o solo ajuste supervisado.
 
-El conocimiento inyectado proviene, según el autor, de cinco fuentes: *Principles of Stratigraphy* de Amadeus W. Grabau (1913), *An Introduction to Historical Geology* de William J. Miller (1916), el informe USGS Open-File Report 88-406 de Romeo M. Flores (1988) sobre sistemas deposicionales y ambientes formadores de turba y carbón, el USGS Bulletin 1575 de Henry W. Roehler (1987) sobre ambientes deposicionales de formaciones carboníferas cretácicas en la National Petroleum Reserve de Alaska, y el USGS Professional Paper 1625-A (1999) sobre carbones Ferris y Hanna en las cuencas de Hanna y Carbon, Wyoming. El formato de conversación es ChatML, con un mensaje de sistema prescrito por el autor.
+Las fuentes declaradas de conocimiento son obras de dominio publico y publicaciones del Servicio Geologico de Estados Unidos: Grabau, *Principles of Stratigraphy* (1913); Miller, *An Introduction to Historical Geology* (1916); Flores, *Depositional Systems and Their Peat/Coal-Forming Environments*, USGS Open-File Report 88-406 (1988); Roehler, USGS Bulletin 1575 (1987); y Flores, Cavaroc y Bader, USGS Professional Paper 1625-A (1999). No se describen innovaciones tecnicas de inferencia (decodificacion especulativa, atencion lineal, etc.); el uso previsto es ChatML con temperatura 0 y parada en la etiqueta de fin de turno de ChatML.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre ambientes deposicionales y sus depósitos, en respuestas cortas de pocas frases.
-- Cobertura temática de sistemas fluviales (ríos trenzados y meandriformes, canales, barras de meandro, diques, abanicos de desbordamiento, llanuras de inundación, abanicos aluviales).
-- Sistemas deltaicos (llanura deltaica, frente deltaico, prodelta, distributarios, capas fore-set, top-set y bottom-set).
-- Líneas de costa (playas, islas de barrera, lagunas, estuarios, llanuras mareales).
-- Plataforma y marino profundo (depósitos de plataforma, fangos y arcillas de aguas profundas, arrecifes).
-- Ambientes lacustres, eólicos y glaciares.
-- Carbón y turba: pantanos y turberas donde se forma la turba, y reconocimiento de ambientes carboníferos.
-- Facies: lectura, relación y apilamiento de facies.
-- No soporta tool calling ni function calling según la información disponible.
-- No está diseñado para razonamiento multi-paso ni para agentes.
-- No mantiene conversaciones largas ni realiza cálculos; respuestas de un solo turno.
+- Generacion de texto y respuesta a preguntas abiertas en ingles sobre sistemas deposicionales.
+- Cobertura declarada de sistemas fluviales (rios trenzados y meandricos, canales, barras de meandro, diques, abanicos de rotura, llanuras de inundacion, abanicos aluviales), deltaicos (llanura deltaica, frente deltaico, prodelta, distributarios, capas fore-set, top-set y bottom-set), costeros (playas, islas barrera, lagunas, estuarios, llanuras mareales), plataforma y marino profundo (sedimentos de plataforma, oozes y arcillas, arrecifes), lagos, desiertos e hielo (lacustre, eolico, glaciar), carbon y turba, y lectura y apilamiento de facies.
+- Respuestas breves orientadas a definiciones y descripciones de ambientes y depositos.
+- Formato conversacional de un solo turno con mensaje de sistema fijo recomendado por el autor.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y flujo de despliegue via Ollama y llama.cpp.
+- No dispone de tool calling, agentes, multimodalidad, modo de razonamiento extendido, calculo ni capacidades multilingues: la model card limita explicitamente el alcance a respuestas cortas y de un turno.
 
 ## Casos de uso
 
-- Consulta rápida de glosario geológico en campo: un geólogo puede preguntar por la definición de una estructura sedimentaria concreta (por ejemplo, qué es una barra de meandro) desde un portátil sin conexión, gracias a los 2 GB de RAM que requiere la cuantización Q4_K_M.
-- Apoyo docente en asignaturas de geología sedimentaria: el modelo sirve para generar respuestas breves de repaso sobre facies y ambientes deposicionales, siempre contrastadas con el material de clase.
-- Primer filtro en la revisión de literatura histórica: al estar entrenado sobre textos de 1913 y 1916, puede ayudar a interpretar terminología antigua de estratigrafía, aunque requiere verificación.
-- Prototipado de asistentes especializados offline: su tamaño reducido y su despliegue en CPU lo hacen útil como base para experimentar con ajuste fino de nicho en entornos sin GPU.
-- Demostración de modelos especialistas pequeños: sirve como caso de estudio de hasta qué punto un modelo de 1,7 mil millones de parámetros puede adquirir vocabulario técnico concreto.
-- Consulta sobre sistemas carboníferos de EE. UU. y Alaska: dado el sesgo del corpus moderno hacia esas regiones, puede apoyar preguntas sobre ambientes formadores de carbón en esas cuencas, con verificación obligatoria.
-- Integración en un harness de preguntas y respuestas con fuentes: el kit del autor muestra los pasajes de origen junto a cada respuesta, un patrón útil para cualquier despliegue de bajo coste que exija trazabilidad.
+- Apoyo docente en geologia sedimentaria: introducir conceptos de ambientes fluviales, deltaicos o costeros mediante preguntas cortas en ingles, usando el mensaje de sistema fijado por el autor para mantener la terminologia.
+- Busqueda de vocabulario tecnico en campo sin conexion: ejecucion en portatil o en una Raspberry Pi con Ollama para consultar definiciones de facies, estructuras y terminos clasicos durante una salida geologica.
+- Prototipado de un asistente de nicho: sirve como ejemplo de referencia para construir ajustes finos pequenos sobre SmolLM2-1.7B con documentos de dominio publico.
+- Triaje inicial de lecturas de USGS: obtener una primera descripcion orientativa de un ambiente deposicional antes de consultar el informe original, siempre con verificacion posterior.
+- Comparacion de interpretaciones historicas: al estar entrenado con textos de 1913 y 1916, permite ilustrar terminologia y enfoques antiguos frente a los modernos en ejercicios de historia de la geologia.
+- Banco de pruebas de despliegue GGUF: por su tamano (1,06 GB) y ejecucion en CPU con ~2 GB de RAM libre, es util para validar pipelines de inferencia local con Ollama o llama.cpp antes de pasar a modelos mayores.
+- Generacion de borradores de texto breve para glosarios o guiones de clase, que el docente revisa contra las fuentes originales.
 
 ## Benchmarks y rendimiento
 
-El autor publica un único resultado sobre un examen retenido de 49 preguntas, con decodificación greedy y el mismo scorer para ambos modelos:
+La model card publica una evaluacion propia ("sealed exam", n = 49 preguntas) medida con F1 de conjuntos de tokens, con el mismo prompt, decodificacion greedy y evaluador para ambos modelos.
 
-| Examen retenido (n = 49) | Token-set F1 |
+| Evaluacion (n = 49) | F1 de conjuntos de tokens |
 |---|---|
 | Modelo base (SmolLM2-1.7B) | 0.1443 |
-| Depositional Systems | 0.2250 |
-| Mejora | +0.0807 (IC 95% bootstrap emparejado [+0.0301, +0.1336]) |
+| drbrentallenjensen-depositional-systems | 0.2250 |
+| Mejora | +0.0807 (IC bootstrap al 95 % emparejado: [+0.0301, +0.1336]) |
 
-El fichero del examen tiene sha256 `a2e17f9cf225022208bed539f6343f2962358e57b527b556990edef3ebda1617`. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 2 GB de RAM libre para la cuantización Q4_K_M (1.055.609.184 bytes de pesos).
-- Funciona en CPU; no requiere GPU.
-- Cabe en cualquier GPU de consumo con al menos 2-3 GB de memoria, aunque no es su objetivo principal.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-depositional-systems`) y llama.cpp.
-- Configuración recomendada: temperatura 0, parada en `<|im_end|>` y mensaje de sistema específico en formato ChatML.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: alrededor de 2 GB de RAM libre para inferencia en CPU con el archivo Q4_K_M de 1,06 GB segun el autor.
+- Cabe en GPU de consumo: al ser un GGUF Q4_K_M de ~1,06 GB, cabe con holgura en cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060 o superiores), aunque no se publican cifras de VRAM especificas por GPU.
+- GPU de datacenter: innecesarias; el caso de uso declarado es CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-depositional-systems`), llama.cpp, y cualquier runtime compatible con GGUF y etiquetas de chat ChatML; el repositorio figura como `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Depositional Systems (este modelo) | 1,71 B | no disponible | Apache-2.0 | GGUF Q4_K_M | Geología sedimentaria |
-| SmolLM2-1.7B (base) | 1,71 B | no disponible en esta ficha | Apache-2.0 | safetensors, GGUF | Propósito general |
-| Modelos especialistas de nicho comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| drbrentallenjensen-depositional-systems | 1,7 B | no disponible | Especialista en sistemas deposicionales (ingles) | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM2-1.7B (base) | 1,7 B | no disponible en la informacion proporcionada | Modelo generalista en ingles | Apache-2.0 | safetensors y GGUF en Hugging Face |
+| Otros modelos especializados en geologia del ecosistema GGUF de 1-3 B | no disponible | no disponible | Dominio geologico | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos especialistas en geología sedimentaria con los que establecer una comparación cuantitativa.
+El unico punto de comparacion con datos verificables es el modelo base: el ajuste fino mejora el F1 en la evaluacion propia del autor (+0.0807) a costa de acotar el dominio y el idioma. No se dispone de comparaciones homologas con otros especialistas en geologia.
 
 ## Limitaciones y advertencias
 
-- Precisión baja: un F1 de 0.2250 sobre el examen retenido indica que las respuestas comparten algunos términos clave con las de referencia pero a menudo omiten o deforman el punto principal, y puede afirmar cosas incorrectas con seguridad. El autor recomienda verificar cada respuesta contra una fuente.
-- Lenguaje histórico: buena parte del conocimiento proviene de textos de 1913 y 1916, por lo que parte de la terminología e interpretaciones están desactualizadas.
-- Cobertura desigual: el material moderno se centra en sistemas fluviales, deltaicos y de llanura costera carboníferos del oeste de Estados Unidos y el norte de Alaska.
-- Respuestas cortas y de un solo turno: no mantiene conversaciones largas, no hace cálculos ni cita páginas por sí mismo.
-- Solo inglés; no hay soporte multilingüe.
-- No apto para decisiones de ingeniería, recursos, regulatorias o de seguridad, según el propio autor.
-- Licencia Apache-2.0, que permite uso comercial, pero el modelo base y las fuentes imponen sus propias condiciones; conviene revisar la procedencia del corpus.
-- Riesgo de alucinación elevado dado el bajo rendimiento medido y el tamaño reducido del modelo.
+- Calidad baja en terminos absolutos: un F1 de 0.2250 implica que las respuestas comparten parte de los terminos clave con la referencia pero a menudo omiten o distorsionan la idea principal, y pueden afirmar datos erroneos con seguridad. El autor recomienda verificar cada respuesta contra una fuente.
+- Conocimiento historicamente desfasado: buena parte procede de textos de 1913 y 1916, por lo que ciertos terminos e interpretaciones estan obsoletos.
+- Cobertura desigual: el material moderno se centra en sistemas carboniferos de llanura aluvial, deltaicos y de llanura costera del oeste de Estados Unidos y del norte de Alaska.
+- Respuestas cortas y de un solo turno: no mantiene conversaciones largas, no realiza calculos y no cita paginas por si mismo.
+- Solo ingles: no soporta castellano ni otros idiomas.
+- Longitud de contexto no documentada, lo que impide planificar tareas que dependan de ventanas largas.
+- Uso prohibido para decisiones: el autor excluye explicitamente su uso en decisiones de ingenieria, de recursos, regulatorias o de seguridad.
+- Licencia Apache-2.0 permisiva para uso comercial, pero la responsabilidad sobre la verificacion de los contenidos recae en quien despliega el modelo.
+- La model card enlaza un kit de pago (9 USD) que incluye biblioteca de fuentes y un arnes de preguntas; no es necesario para ejecutar el modelo, pero conviene tenerlo en cuenta al evaluar la propuesta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-depositional-systems
-- Modelo base SmolLM2-1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Starter kit del autor (modelo, biblioteca de textos y harness de preguntas): https://drbrentallenjensen.gumroad.com/l/iddci
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-depositional-systems
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Kit de inicio del autor (Gumroad): https://drbrentallenjensen.gumroad.com/l/iddci

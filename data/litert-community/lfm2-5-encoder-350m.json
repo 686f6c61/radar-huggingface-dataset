@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/LFM2.5-Encoder-350M",
   "created_at": "2026-08-03T07:07:12.000Z",
-  "updated_at": "2026-12-23T21:06:48.000Z",
+  "updated_at": "2026-12-24T16:54:23.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
@@ -61,7 +61,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 364,
+  "downloads_30d": 368,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

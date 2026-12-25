@@ -1,95 +1,93 @@
 # litert-community/ZONOS3-Mini
 
 ## Resumen
+ZONOS3-Mini para LiteRT es la conversión del modelo de texto a voz Zyphra/ZONOS3-Mini-hf (desarrollado por Zyphra) a tres grafos LiteRT en formato `.tflite` float32 para ejecución en CPU. El paquete lo mantiene la organización litert-community en Hugging Face y añade un runner precompilado para Android arm64, un script de escritorio en Python que usa los ficheros originales de Zyphra y una librería runtime LiteRT 2.3.0.
 
-ZONOS3-Mini para LiteRT es una conversión del modelo de síntesis de voz (text-to-speech) ZONOS3-Mini de Zyphra al formato LiteRT (`.tflite`), publicada por la comunidad `litert-community`. El objetivo es permitir la inferencia de un modelo TTS directamente en dispositivos Android de gama alta sin necesidad de GPU ni de conexión a un servidor, ejecutando los grafos en la CPU del terminal. Se distribuye como tres grafos float32 (modelo de lenguaje, decodificador de códec y codificador de hablante) junto con un runner Android precompilado para arm64-v8a y un script de escritorio en Python.
+El objetivo es permitir la síntesis de voz en dispositivos móviles sin GPU: en un Galaxy S26 con Snapdragon (SM8850) cada una de las seis frases preparadas tarda entre 3,2 y 5,1 s en generar un WAV a 44,1 kHz desde el CPU, incluyendo la carga de los grafos. La ficha resulta relevante ahora porque muestra una ruta reproducible para llevar modelos TTS multi-parte (LM, códec y encoder de hablante) a Android mediante LiteRT, aunque todavía no hay front-end de texto en dispositivo y las frases quedan limitadas a entradas preparadas.
 
-La relevancia de esta ficha radica en que demuestra la viabilidad de llevar un modelo TTS de aproximadamente 3.300 millones de parámetros (el grafo del modelo de lenguaje ocupa 3,34 GB en float32) a un teléfono móvil, con un consumo de memoria pico de 2,57 a 2,85 GB y latencias de 3,2 a 5,1 s por frase en un Snapdragon Galaxy S26 y de 5,5 a 37,1 s en un Pixel 11 Pro. Es, por tanto, una pieza de infraestructura para desarrolladores que quieran integrar voz sintética local en aplicaciones Android, no un modelo nuevo entrenado desde cero.
-
-El modelo base es Zyphra/ZONOS3-Mini-hf, del que esta publicación es una cuantización/conversión (relación `quantized`). La licencia es Apache 2.0 y el idioma declarado es únicamente inglés, aunque el kit incluye una frase de prueba en japonés. La documentación es explícita sobre las limitaciones actuales: el runner Android no tiene front-end de texto y solo reproduce seis frases preparadas; para texto libre en inglés hay que usar el script de escritorio, que requiere los ficheros originales del publicador y ha sido validado en un Mac.
+El repo ocupa 8,1 GB (la descarga completa son unos 4,7 GB) y la licencia es Apache-2.0, lo que permite uso comercial y redistribución.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal basada en modelo de lenguaje autorregresivo + decodificador de códec (tres grafos LiteRT: LM, decodificador y codificador de hablante) |
-| Parámetros totales | No disponible de forma agregada; el grafo del modelo de lenguaje pesa 3.342.589.152 bytes en float32 (≈3,34 mil millones de parámetros solo en ese grafo) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | float32 (los tres grafos `.tflite` son float32); no se ofrecen variantes int8/int4 en esta publicación |
-| Idiomas soportados | Inglés (`en`); el kit incluye una frase de prueba en japonés, pero el pipeline declarado es inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT `.tflite` (tres grafos) + runner Android `zonos_host` (arm64-v8a, API 28) + script Python de escritorio |
+| Arquitectura | Modelo TTS de tres etapas: grafo LM (`graphs/lm_step_p768.tflite`), decoder de códec (`codec_dec_f150.tflite`) y encoder de hablante (`spk_enc_t998.tflite`), todos en LiteRT/TFLite float32 para CPU |
+| Parametros totales | no disponible (tamaños de fichero: LM 3,34 GB, códec 572 MB, encoder 45 MB) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (en el encoder de hablante se leen los primeros 10 s de audio; el modelo original de Zyphra lee hasta 60 s) |
+| Tipos de cuantizacion | solo float32 en los grafos publicados |
+| Idiomas soportados | inglés (tag `en`); una de las frases preparadas (`s05`) es japonesa escrita en `request.json` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | LiteRT `.tflite` (float32); el modelo base `Zyphra/ZONOS3-Mini-hf` se carga en PyTorch para el script de escritorio |
+
+Datos de salida: audio mono 16-bit a 44,1 kHz (`waveform.wav`), `waveform.f32` en float32 y `codes.i32` con diez códigos por frame. El LM está preparado para prefijo 768 (`lm_step_p768`) y el decoder para 150 (`codec_dec_f150`).
 
 ## Arquitectura y entrenamiento
+El modelo original `Zyphra/ZONOS3-Mini-hf` se convierte en tres grafos encadenados: un modelo de lenguaje autoregresivo que emite códigos de audio, un decoder de códec que transforma esos códigos en filas espectrales y un encoder de hablante que obtiene un embedding de voz a partir de una grabación (usado solo por el script de escritorio). La model card no detalla arquitectura interna (transformer, SSM, híbrida), número exacto de parámetros, tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; esos datos no están disponibles en la documentación proporcionada.
 
-La arquitectura subyacente es la del modelo ZONOS3-Mini de Zyphra, un sistema TTS que combina un modelo de lenguaje autorregresivo que genera códigos de audio con un decodificador de códec que convierte esos códigos en filas espectrales y, finalmente, en forma de onda. La conversión a LiteRT separa el pipeline en tres grafos: `lm_step_p768.tflite` (modelo de lenguaje, 3,34 GB), `codec_dec_f150.tflite` (decodificador, 572 MB) y `spk_enc_t998.tflite` (codificador de hablante, 45 MB, usado solo por el script de escritorio para clonar voz a partir de una grabación).
-
-No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO. La model card de esta conversión tampoco detalla innovaciones de decodificación especulativa ni atención lineal; se limita a describir el proceso de conversión y validación. Sí se documenta una validación de equivalencia numérica: en CPU de Mac, los grafos produjeron los mismos códigos de audio que el modelo PyTorch del publicador en 60 de 60 ejecuciones, y en un Pixel 11 Pro y un Galaxy S26 (Snapdragon SM8850) las seis frases preparadas dieron los mismos códigos que en el Mac en todos los frames. El grafo del modelo de lenguaje fue sustituido posteriormente por uno más rápido con las mismas entradas y salidas, verificado como equivalente en las seis frases.
+La innovación práctica del paquete LiteRT es la ejecución en CPU y la paridad de salida con el modelo PyTorch de Zyphra: en un Mac, los grafos generaron los mismos códigos que el modelo original en 60 de 60 ejecuciones; en Pixel 11 Pro y Galaxy S26 (Snapdragon, SM8850) las seis frases preparadas coincidieron frame a frame con las del Mac. El grafo LM fue sustituido posteriormente por uno más rápido con las mismas entradas y salidas, manteniendo la misma salida en los mismos dispositivos. La model card indica que, ejecutando en GPU, no se comprobó que la salida coincidiera, y recomienda CPU.
 
 ## Capacidades
-
-- Síntesis de voz (text-to-speech) en inglés a partir de texto, con salida WAV mono, 16 bits, 44,1 kHz.
-- Generación de códigos de audio (10 códigos por frame) y forma de onda en float32, lo que permite integrar el pipeline en herramientas propias.
-- Clonación de voz mediante el codificador de hablante: el script de escritorio acepta `--speaker-wav` para tomar la voz de una grabación (lee solo los primeros 10 s, frente a los 60 s del modelo original).
-- Reproducción de seis frases preparadas en Android sin front-end de texto, mediante el runner `zonos_host`.
-- Control de aleatoriedad mediante semilla (`--seed`, por defecto 1000) en el script de escritorio.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz.
+- Síntesis de voz (texto a audio) en inglés con la voz Savannah, con salida a 44,1 kHz.
+- Sampling determinista mediante semilla (`--seed`, por defecto 1000) en el script de escritorio.
+- Clonación/estilización de voz mediante `--speaker-wav` en escritorio, usando los primeros 10 s de la grabación.
+- Compartición de un prompt cache (`prefix.bin`) entre las seis frases preparadas para evitar recalcular el prefijo.
+- Ejecución en Android arm64-v8a (API level 28 o superior) sin GPU, mediante el runner `android/zonos_host`.
+- Ejecución en escritorio Mac con ai-edge-litert 2.3.0 sobre 4 hilos de CPU.
+- No hay front-end de texto en Android: el runner solo admite las seis frases preparadas de `kit/`.
+- No hay soporte de tool calling, agentes, visión, audio de entrada general ni capacidades multilingües documentadas más allá de las frases preparadas.
 
 ## Casos de uso
-
-- Síntesis de voz local en aplicaciones Android: el runner `zonos_host` permite reproducir frases predefinidas en un teléfono arm64 sin conexión, con un pico de memoria de 2,57 a 2,85 GB, adecuado para asistentes o avisos pregrabados dinámicos.
-- Clonación de voz para personalización: el script de escritorio con `--speaker-wav` permite generar audio con la voz de un usuario a partir de una grabación de hasta 10 s, útil en aplicaciones de accesibilidad o avatares.
-- Generación de audio para pruebas automatizadas: los ficheros `codes.npy`, `waveform.npy` y `run.json` permiten comparar salidas entre versiones del modelo o entre dispositivos, como ya se hizo en la validación de equivalencia.
-- Integración en pipelines de CI/CD para verificar regresiones de TTS: la reproducibilidad con semilla y la salida estructurada facilitan tests de comparación de códigos de audio.
-- Investigación en TTS en dispositivos: sirve como banco de pruebas para medir latencia y memoria de un modelo de ~3,3 mil millones de parámetros en CPU móvil (Snapdragon Galaxy S26 frente a Pixel 11 Pro).
-- Prototipado de interfaces de voz en escritorio: el script `desktop/speak.py` permite generar frases en inglés con la voz Savannah para demos y maquetas antes de portar a Android.
-- Evaluación de LiteRT como runtime de TTS: los tres grafos y el runner permiten comparar el rendimiento de LiteRT 2.3.0 frente a PyTorch en la misma tarea.
+- Síntesis en dispositivo en Android sin GPU: integrar `android/zonos_host` o los grafos en una app para leer en voz alta mensajes predefinidos (por ejemplo, avisos de pedido como `s04`) en hardware de gama media-alta, usando CPU y sin depender de la nube.
+- Evaluación de paridad de conversión: usar las seis frases de `kit/` como banco de regresión para comprobar que futuras versiones de LiteRT o nuevos grafos LM producen los mismos códigos y WAV que la referencia PyTorch en Mac.
+- Generación offline en escritorio: `desktop/speak.py` permite sintetizar frases inglesas arbitrarias en un Mac con 4 hilos de CPU, útil para prototipos de accesibilidad o generación de narración para contenidos.
+- Personalización de voz en prototipos: con `--speaker-wav`, evaluar cómo suena la voz de una grabación concreta (primeros 10 s) antes de llevar la voz a producción.
+- Investigación de TTS en edge: medir latencia end-to-end (3,2–5,1 s por frase en Galaxy S26) y tiempos de preparación de prompt cache (3,2–3,7 s) en distintos SoC Android para dimensionar experiencias conversacionales.
+- Base para portar otros modelos TTS de Zyphra a LiteRT: reutilizar el patrón de tres grafos (LM, códec, encoder) y el runner en C++ para adaptar el modelo a nuevos dominios o idiomas.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la documentación disponible; solo hay métricas de latencia y paridad de salida.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo TTS. Los datos de rendimiento medidos son los siguientes:
-
-| Dispositivo | Frase preparada | Tiempo hasta WAV | Paso previo (caché de prompt) |
-|---|---|---|---|
-| Snapdragon Galaxy S26 (CPU) | s00–s05 | 3,2–5,1 s | 3,2–3,7 s |
-| Pixel 11 Pro (CPU) | s00–s05 | 5,5–37,1 s | 9,8–13,1 s |
-| Mac (CPU) | validación de equivalencia | No disponible | No disponible |
-
-Cada frase preparada genera entre 3,8 y 5,1 s de audio. El runner imprime `TAKE s00 frames=62 samples=182280 wall_s=…` como métrica de tiempo. El script de escritorio usa ai-edge-litert 2.3.0 con 4 hilos de CPU.
+| Métrica | Valor |
+|---|---|
+| Latencia por frase en Galaxy S26 (CPU, con carga de grafos) | 3,2–5,1 s (frases de 3,8–5,1 s de audio) |
+| Preparación de prompt cache en Galaxy S26 | 3,2–3,7 s |
+| Paridad de códigos con PyTorch en Mac | 60/60 ejecuciones |
+| Paridad de códigos en Pixel 11 Pro y Galaxy S26 | 6/6 frases idénticas frame a frame al Mac |
+| Paridad de salida con GPU | no comprobada (ejecutar en CPU) |
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; la inferencia documentada es en CPU. El pico de memoria en Android fue de 2,57 a 2,85 GB.
-- Almacenamiento: unos 4,7 GB de descarga y aproximadamente 4,8 GB libres en el teléfono para el runner Android.
-- GPU recomendadas: no se documentan; de hecho, la model card advierte que en GPU la salida no coincidió y recomienda ejecutar los grafos en CPU.
-- ¿Cabe en GPU de consumo? No aplica según la documentación; el objetivo es CPU móvil y de escritorio.
-- Opciones de despliegue: runner Android `zonos_host` (arm64-v8a, API 28) con LiteRT 2.3.0, y script Python de escritorio `desktop/speak.py` con ai-edge-litert 2.3.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el rendimiento aún se está optimizando según el autor.
+- Inferencia solo en CPU: la model card indica explícitamente que en GPU no se comprobó la coincidencia de salida.
+- Almacenamiento: unos 4,7 GB de descarga; unos 4,8 GB libres en el teléfono para desplegar en `/data/local/tmp/zonos3`.
+- Android: teléfono arm64 con USB debugging, `adb` y API level 28 o superior (runner compilado para arm64-v8a).
+- Escritorio: Python 3.12, `trust_remote_code`, ai-edge-litert 2.3.0 y los ficheros del modelo base `Zyphra/ZONOS3-Mini-hf` en el commit `e39d30df` (2,39 GB adicionales).
+- Memoria: no se documenta un requisito mínimo de RAM; los grafos suman unos 3,9 GB en float32.
+- Despliegue: LiteRT 2.3.0 (`com.google.ai.edge.litert:litert:2.3.0`), runner Android en C++ (`host/` e `include/`) y script Python `desktop/speak.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS en `.tflite`).
+- Latencia: 3,2–5,1 s por frase preparada en Galaxy S26; un paso de preparación de 3,2–3,7 s la primera vez. El throughput no se reporta.
+- Cabe en dispositivos móviles consumer (Pixel 11 Pro, Galaxy S26) y en CPU de Mac; no se documentan requisitos para RTX 4090, A100 o H100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Tipo | Tamaño / formato | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZONOS3-Mini (LiteRT, esta ficha) | ≈3,34 mil millones en el grafo LM (float32) | No disponible | Apache 2.0 | LiteRT en CPU Android y escritorio | Solo inglés; runner Android limitado a seis frases preparadas |
-| Zyphra/ZONOS3-Mini-hf (modelo base) | No disponible en la información | No disponible | Apache 2.0 | PyTorch con `trust_remote_code` | Referencia de equivalencia; requiere 2,39 GB de ficheros del publicador |
-| Otras alternativas TTS | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de modelos comparables en la información disponible |
+| LiteRT ZONOS3-Mini (este) | TTS en CPU para Android y Mac | 3 grafos `.tflite` (3,34 GB + 572 MB + 45 MB) | inglés | Apache-2.0 | Hugging Face (`litert-community/ZONOS3-Mini`) |
+| `Zyphra/ZONOS3-Mini-hf` | Modelo original TTS (referencia) | pesos PyTorch, 2,39 GB en el commit `e39d30df` | inglés | no disponible en la información proporcionada | Hugging Face |
+| Otros modelos TTS edge comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación documentada es la paridad de salida frente al modelo original de Zyphra; no se dispone de datos de otros modelos TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El runner Android no incluye front-end de texto: solo reproduce las seis frases preparadas en `kit/`; para texto libre hay que usar el script de escritorio en un Mac.
-- El script de escritorio requiere los ficheros del publicador en el commit e39d30df (2,39 GB) y `trust_remote_code`, lo que implica ejecutar código remoto.
-- En GPU la salida no se mostró equivalente; la model card recomienda ejecutar los grafos en CPU.
-- El codificador de hablante en esta conversión lee solo los primeros 10 s de una grabación, frente a los 60 s del modelo original, lo que puede degradar la clonación de voz.
-- El modelo está declarado únicamente para inglés; la frase en japonés del kit es una prueba, no un soporte multilingüe documentado.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo TTS, el riesgo principal es la pronunciación incorrecta o la generación de audio no fiable fuera de las frases validadas.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Zyphra/ZONOS3-Mini-hf y el cumplimiento de las condiciones de `trust_remote_code`.
-- El rendimiento aún se está optimizando y las latencias publicadas corresponden a frases preparadas, no a texto arbitrario.
+- El runner Android no acepta texto libre: solo reproduce las seis frases preparadas de `kit/`; la síntesis de frases nuevas en Android no está soportada.
+- En escritorio, el encoder de hablante lee solo los primeros 10 s de una grabación, mientras que el modelo de Zyphra lee hasta 60 s; puede haber pérdida de fidelidad en voces largas.
+- El paquete está pensado para CPU; en GPU no se ha verificado que la salida coincida.
+- Los grafos son float32, sin cuantizaciones más ligeras publicadas; el consumo de memoria y almacenamiento es elevado para un modelo "Mini".
+- Idiomas: inglés documentado; una frase preparada es japonesa, pero no se garantiza soporte multilingüe general.
+- No se detallan datos de entrenamiento, sesgos, riesgo de alucinación de voz o calidad perceptual (MOS), por lo que no pueden evaluarse.
+- La latencia por frase (3,2–5,1 s) se ha medido en dispositivos concretos; en hardware inferior puede ser mayor. El estado del proyecto es temprano (0 likes, 140 descargas) y la velocidad "sigue ajustándose" según la model card.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse con Zyphra; no están detalladas en la información proporcionada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/litert-community/ZONOS3-Mini
 - Modelo base: https://huggingface.co/Zyphra/ZONOS3-Mini-hf/tree/e39d30df560125d9c434acd5cb0e83e4c2d64e0d
-- Repositorio LiteRT (runtime): no disponible en la información
-- Paper: no disponible en la información
-- Blog o demo: no disponible en la información
+- LiteRT en Google Maven: `com.google.ai.edge.litert:litert:2.3.0`
+- No se proporcionan papers, blogs, repos ni demos adicionales en la información disponible.

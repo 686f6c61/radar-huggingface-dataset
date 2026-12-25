@@ -5,7 +5,7 @@
   "author": "ai-laboratories",
   "url": "https://huggingface.co/ai-laboratories/Dory2.0-4B-GGUF",
   "created_at": "2026-12-24T13:24:25.000Z",
-  "updated_at": "2026-12-24T13:24:56.000Z",
+  "updated_at": "2026-12-24T13:25:33.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "en",
     "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
     "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
-    "license:other",
+    "license:openmdw-1.1",
     "endpoints_compatible",
     "region:us",
     "conversational"

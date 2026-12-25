@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF",
   "created_at": "2026-12-23T12:14:09.000Z",
-  "updated_at": "2026-12-23T17:10:37.000Z",
+  "updated_at": "2026-12-24T19:11:32.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 966,
   "trending_score": 0,
   "parameters": 999885952,
   "parameters_human": "999.9M",

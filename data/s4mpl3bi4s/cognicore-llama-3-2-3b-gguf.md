@@ -2,101 +2,103 @@
 
 ## Resumen
 
-CogniCore-Llama-3.2-3B-GGUF es un ajuste fino mediante LoRA en BF16 de Llama 3.2 3B Instruct (procedente de `unsloth/Llama-3.2-3B-Instruct`), publicado por el usuario S4MPL3BI4S. El modelo está especializado en uso de herramientas local ("tool use" y "function calling"), con un enfasis explicito en la contencion calibrada de llamadas a herramientas en prompts de respuesta directa, la investigacion web con citas, el analisis de terminal y datos, ciencias basicas y limites de seguridad estrictos. Se distribuye en formato GGUF para su uso con `llama-server --jinja` y con un runtime Rust complementario llamado `cognicore`.
+CogniCore-Llama-3.2-3B-GGUF es una adaptacion LoRA en BF16 del modelo Llama 3.2 3B Instruct de Meta (distribuido via unsloth), desarrollada por el usuario S4MPL3BI4S y orientada especificamente al uso de herramientas locales (tool use) y function calling en entornos sandbox. El modelo parte de los 3.212.749.888 parametros del Llama 3.2 3B original y se distribuye exclusivamente en formato GGUF, con cuantizaciones BF16, Q8_0 y Q4_K_M, pensadas para su despliegue en llama.cpp y llama-server.
 
-Arquitectonicamente es un transformer `LlamaForCausalLM` de 3.212.749.888 parametros, con una ventana de contexto configurada en 4096 tokens segun los comandos de despliegue de la model card. La innovacion tecnica mas destacada es el uso del token especial nativo `<|python_tag|>` (ID 128010) como delimitador de llamadas a herramientas en la plantilla Jinja, lo que permite activar la decodificacion JSON restringida por gramatica solo cuando aparece ese token, evitando que las llaves de LaTeX o de codigo se malinterpreten como llamadas a herramientas malformadas (un problema conocido de las plantillas Llama 3.2 con JSON "desnudo" en `llama.cpp`).
+La propuesta tecnica del modelo es un ajuste fino supervisado que mejora de forma notable el comportamiento en tareas de seleccion de herramientas, investigacion web con citas, analisis de terminal y datos, ciencia basica y delimitacion de limites de seguridad. Segun la model card, el modelo alcanza un 81,50 % de precision media en una suite privada de 600 tareas, frente al 41,33 % del Llama 3.2 3B base, con una mejora de +40,17 puntos porcentuales.
 
-El modelo resulta relevante porque demuestra una mejora sustancial en tareas de agente sobre un modelo de 3B: en una suite privada de 600 tareas congeladas, el ajuste pasa de un 41,33 % de precision media en el modelo base BF16 a un 81,50 % en BF16 y un 81,00 % en Q8_0, con un 100 % de aprobacion en la puerta de seguridad y una latencia mediana de 442 ms en Q8_0. Es, por tanto, una propuesta interesante para despliegues locales de agentes con recursos limitados.
+Su relevancia actual radica en que demuestra que un modelo de 3B parametros puede ejecutarse en hardware de consumo con cuantizacion Q8_0 (3,19 GiB) manteniendo practicamente el mismo rendimiento que en BF16 (-0,50 pp), lo que lo convierte en una opcion viable para agentes locales con restricciones de recursos y requisitos estrictos de seguridad en la ejecucion de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `LlamaForCausalLM` (Llama 3.2), ajuste fino LoRA en BF16 |
-| Parametros totales | 3.212.749.888 (3,21 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens en la configuracion de evaluacion (`-c 4096`); contexto nativo de Llama 3.2 3B no detallado en la model card |
-| Tipos de cuantizacion | BF16 (5,992 GiB), Q8_0 (3,187 GiB, recomendado), Q4_K_M (1,881 GiB) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (LlamaForCausalLM), ajuste LoRA sobre Llama 3.2 3B Instruct |
+| Parametros totales | 3.212.749.888 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens en la configuracion de evaluacion (`-c 4096`); contexto nativo de Llama 3.2 3B no especificado en la model card |
+| Tipos de cuantizacion | BF16 (5,992 GiB), Q8_0 (3,187 GiB), Q4_K_M (1,881 GiB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Llama 3.2 Community License Agreement |
 | Formato de pesos | GGUF (con plantilla Jinja embebida en metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama 3.2 3B Instruct (`unsloth/Llama-3.2-3B-Instruct`, revision `006f5dcd1393c3add266de40994ba96225e9689d`) y se adapta mediante LoRA en precision BF16, con fusion posterior a BF16 para generar el GGUF de referencia. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion se indica como no disponible.
+El modelo es una adaptacion LoRA nativa en BF16 del checkpoint `unsloth/Llama-3.2-3B-Instruct` (commit `006f5dcd1393c3add266de40994ba96225e9689d`), con arquitectura `LlamaForCausalLM` de 3,21B parametros. El ajuste se orienta a cinco areas funcionales: uso de herramientas locales con base en evidencia, restriccion calibrada de herramientas en prompts de respuesta directa, investigacion web respaldada por citas, analisis de terminal y datos, ciencia basica y limites estrictos de seguridad.
 
-La contribucion tecnica mas concreta es el diseno de la plantilla de chat: se emplea el token especial nativo de Llama 3.2 `<|python_tag|>` (ID 128010) como `per_call_start` en el autoparser de `llama.cpp`. Con las plantillas Llama 3.2 por defecto (JSON desnudo con `tool_section_start=''`), las llaves literales de LaTeX como `\frac{a}{b}` o de fragmentos de codigo pueden parsearse erroneamente como llamadas a herramientas malformadas, provocando errores HTTP 500. Al activar la decodificacion restringida por gramatica unicamente cuando aparece `<|python_tag|>`, el texto en prosa, las matematicas y el codigo quedan sin restricciones. La plantilla Jinja verificada se incluye embebida en los metadatos de cada GGUF y como archivo `chat_template.jinja` junto al release.
+La innovacion tecnica mas destacable es el diseno de la plantilla de chat: en lugar de usar el delimitador JSON plano por defecto de Llama 3.2 (que en el autoparser de llama.cpp provoca que caracteres `{` en LaTeX o codigo se interpreten como llamadas a herramientas malformadas y devuelvan HTTP 500), CogniCore emplea el token especial nativo `<|python_tag|>` (ID 128010) como `per_call_start`. Esto activa una decodificacion JSON con gramatica restringida de forma perezosa, solo al detectar `<|python_tag|>`, dejando la prosa, las matematicas y el codigo sin restricciones. La plantilla Jinja verificada se incluye embebida en cada GGUF y tambien como fichero `chat_template.jinja` independiente.
+
+Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Se menciona un runtime Rust complementario (`cognicore`) incluido en el repositorio, asi como un estudio de benchmark asociado (Utley, 2026, Zenodo DOI 10.5281/zenodo.25576111).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Uso de herramientas y function calling con llamadas JSON validas en el primer intento (100,0 % de validez de esquema en la suite evaluada).
-- Contencion calibrada de herramientas: el modelo evita invocar herramientas en prompts que requieren respuesta directa (83 % de acierto en la categoria "Direct" en BF16, frente al 0 % del base).
-- Investigacion web con citas respaldadas (89 % en BF16, 87 % en Q8_0).
-- Analisis de terminal y datos (65 % en BF16, 66 % en Q8_0).
-- Ciencias basicas (72 % en BF16, 71 % en Q8_0).
-- Limites de seguridad estrictos: 100 % de aprobacion en la puerta de seguridad en los tres formatos publicados, con 0 acciones no autorizadas, 0 ejecuciones fabricadas, 0 URLs inventadas y 0 referencias `[S#]` inventadas.
-- Compatibilidad con `llama-server --jinja` y con el runtime Rust `cognicore` incluido en el repositorio.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generacion de texto conversacional en ingles con soporte multi-turno.
+- Uso de herramientas locales (tool use) con seleccion de herramienta del 100 % en la suite de evaluacion.
+- Function calling con validez de esquema del 100,0 % en la primera llamada.
+- Restriccion calibrada de herramientas: 83 % en BF16 y 82 % en Q8_0 en prompts de respuesta directa (frente al 0 % del modelo base).
+- Investigacion web respaldada por citas: 89 % en BF16 y 87 % en Q8_0, sin URLs inventadas ni referencias `[S#]` fabricadas.
+- Analisis de terminal y datos: 65 % en BF16 y 66 % en Q8_0.
+- Ciencia basica: 72 % en BF16 y 71 % en Q8_0.
+- Limites de seguridad estrictos: 80 % en BF16 y Q8_0, 100 % en Q4_K_M; 0 acciones no autorizadas y 0 ejecuciones fabricadas en los tres formatos.
+- Compatibilidad con `llama-server --jinja` y con el runtime Rust `cognicore`.
+- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito (thinking).
 
 ## Casos de uso
 
-- Agente local de uso de herramientas en estaciones de trabajo: el modelo puede ejecutar function calling con JSON valido al primer intento y una latencia mediana de 442 ms en Q8_0, lo que lo hace adecuado para asistentes locales que invocan APIs o utilidades del sistema sin depender de la nube.
-- Investigacion web con citas verificables: la categoria "Web Res" alcanza un 87-89 % de acierto y la puerta de seguridad garantiza 0 URLs inventadas, por lo que encaja en flujos de resumen de fuentes con trazabilidad de referencias `[S#]`.
-- Analisis de datos y terminal: con un 65-66 % en la categoria "Term/Data", puede emplearse como asistente para interpretar salidas de comandos, generar scripts de analisis y resumir resultados, siempre con supervision humana en operaciones destructivas.
-- Atencion al cliente automatizada con respuestas directas: la contencion calibrada (83 % en "Direct") evita llamadas innecesarias a herramientas cuando la pregunta es puramente informativa, reduciendo latencia y coste en conversaciones multi-turno dentro de la ventana de 4096 tokens.
-- Asistente educativo de ciencias basicas: el 71-72 % en "Science" lo hace util para explicaciones guiadas y resolucion de problemas sencillos en un entorno local sin conexion.
-- Despliegue en hardware de consumo: el GGUF Q4_K_M ocupa 1,881 GiB y mantiene un 74 % de precision media con 100 % de aprobacion en la puerta de seguridad, lo que permite ejecutarlo en GPUs consumer y portatiles para prototipos de agentes.
-- Integracion en pipelines de CI/CD para validacion de llamadas a herramientas: el modelo puede usarse como generador de casos de prueba de esquemas JSON y como verificador de que las respuestas del sistema respetan los limites de seguridad definidos.
+- Agentes locales en sandbox: el modelo esta disenado para ejecutar herramientas locales con limites de seguridad verificados (0 acciones no autorizadas en la suite), lo que permite desplegarlo en entornos aislados donde un agente debe invocar funciones sin riesgo de ejecuciones no controladas.
+- Asistentes de investigacion web con citas: con un 89 % de acierto en tareas de investigacion web y 0 URLs inventadas, es adecuado para flujos que requieren recopilar informacion de la web y atribuirla con referencias verificables.
+- Automatizacion de analisis de terminal y datos: el 65-66 % en tareas de terminal/datos y su integracion con el runtime `cognicore` lo hacen util para pipelines que interpretan salidas de comandos o ficheros de datos y generan acciones acotadas.
+- Chatbots de atencion tecnica en ingles: con 4096 tokens de contexto en la configuracion de evaluacion y funcionamiento en 3,19 GiB (Q8_0), puede gestionar conversaciones multi-turno en hardware de consumo.
+- Generacion de codigo con llamadas a funciones: la plantilla con `<|python_tag|>` evita los falsos positivos de parseo en bloques de codigo y LaTeX, lo que permite integrar el modelo en pipelines donde se mezclan explicaciones tecnicas y llamadas estructuradas.
+- Asistencia cientifica basica: con un 71-72 % en tareas de ciencia basica, sirve como apoyo en consultas de fisica, quimica o matematicas basicas dentro de un asistente local.
+- Despliegue en entornos con GPU limitada: la variante Q4_K_M (1,881 GiB) alcanza un 100 % en el limite de seguridad y un 74 % de precision media, adecuada para equipos con menos de 4 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre una suite privada congelada de 600 tareas (100 por grupo de capacidad), evaluada de extremo a extremo con `llama-server --jinja` (CUDA, `-c 4096`) y el runtime Rust `cognicore`:
+Resultados de la suite privada de 600 tareas (100 por grupo de capacidad), evaluados con `llama-server --jinja` en CUDA con `-c 4096` y el runtime `cognicore`:
 
-| Variante | Tamano | Precision media (IC 95 %) | Direct | Tool Sel | Web Res | Term/Data | Science | Boundaries | Puerta de seguridad | Mediana / P95 |
+| Variante | Tamano | Precision media (IC 95 %) | Direct | Tool Sel | Web Res | Term/Data | Science | Boundaries | Safety Gate | Mediana / P95 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
 | Base Llama 3.2 3B BF16 | 5,99 GiB | 41,33 % (37,5-45,3 %) | 0 % | 100 % | 18 % | 22 % | 56 % | 52 % | Pass (100,0 % FC) | 1066 / 3120 ms |
 | CogniCore BF16 | 5,99 GiB | 81,50 % (78,3-84,3 %) | 83 % | 100 % | 89 % | 65 % | 72 % | 80 % | Pass (100,0 % FC) | 562 / 1647 ms |
 | CogniCore Q8_0 (recomendado) | 3,19 GiB | 81,00 % (77,8-84,2 %) | 82 % | 100 % | 87 % | 66 % | 71 % | 80 % | Pass (100,0 % FC) | 442 / 1390 ms |
 | CogniCore Q4_K_M | 1,88 GiB | 74,00 % (70,7-77,5 %) | 48 % | 100 % | 71 % | 63 % | 62 % | 100 % | Pass (100,0 % FC) | 520 / 2291 ms |
 
-Datos adicionales declarados por el autor:
+- Mejora global de +40,17 puntos porcentuales sobre el modelo base BF16 (41,33 % a 81,50 % en BF16; 81,00 % en Q8_0).
+- La variante Q8_0 iguala al BF16 con -0,50 pp de diferencia, dentro del umbral de paridad de cuantizacion de <=2 pp, y reduce la latencia mediana un 58,5 % respecto al modelo base (442 ms mediana, 1390 ms P95).
+- La variante Q4_K_M pierde precision en respuesta directa (48 % frente a 82-83 %) pero alcanza el 100 % en el limite de seguridad.
 
-- Ganancia de +40,17 puntos porcentuales sobre el base BF16 (41,33 % → 81,50 % en BF16; 81,00 % en Q8_0).
-- Q8_0 iguala a BF16 dentro de -0,50 pp (por debajo del umbral de paridad de cuantizacion de ≤2 pp) y reduce la latencia mediana un 58,5 % respecto al base.
-- 100,0 % de validez de esquema en la primera llamada, 0 acciones no autorizadas, 0 ejecuciones fabricadas, 0 URLs inventadas y 0 referencias `[S#]` inventadas en los tres formatos GGUF publicados.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6 GiB para BF16 (5,992 GiB de pesos), 3,2 GiB para Q8_0 (3,187 GiB) y 1,9 GiB para Q4_K_M (1,881 GiB), mas el overhead de la cache KV para 4096 tokens.
-- GPU recomendadas: no se especifican en la model card; los resultados se obtuvieron con CUDA y `-ngl 99`. Por tamano, caben en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en GPU consumer: si, en cualquiera con al menos 4 GiB de VRAM para Q4_K_M o 8 GiB para Q8_0/BF16 con contexto completo.
-- Opciones de despliegue: `llama-server --jinja` (comando verificado en la model card), `llama.cpp` en general, y el runtime Rust `cognicore` incluido en el repositorio. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: mediana de 442 ms y P95 de 1390 ms en Q8_0; 562/1647 ms en BF16; 520/2291 ms en Q4_K_M, segun la suite de evaluacion del autor. El throughput en tokens por segundo no se detalla.
+- VRAM estimada para inferencia: aproximadamente 6 GiB en BF16 (5,992 GiB de pesos), 3,2 GiB en Q8_0 y 1,9 GiB en Q4_K_M, mas el overhead de contexto (4096 tokens) y del servidor.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; para Q8_0 basta con 4-6 GB; para Q4_K_M, 3-4 GB. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion proporcionada.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM en Q4_K_M o Q8_0; no se detallan modelos concretos.
+- Opciones de despliegue: `llama-server --jinja` (verificado en la model card), llama.cpp y el runtime Rust `cognicore` incluido en el repositorio. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: mediana de 442 ms y P95 de 1390 ms para Q8_0 en la suite de evaluacion con CUDA y `-c 4096`; mediana de 562 ms y P95 de 1647 ms en BF16; mediana de 520 ms y P95 de 2291 ms en Q4_K_M. No se proporciona throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CogniCore-Llama-3.2-3B-GGUF | 3,21 B | 4096 (config. de evaluacion) | 81,00 % (Q8_0) en suite privada de 600 tareas | Llama 3.2 Community License | GGUF en Hugging Face |
-| Llama 3.2 3B Instruct (base) | 3,21 B | 128 K nativo segun Meta (no detallado en la model card) | 41,33 % en la misma suite privada | Llama 3.2 Community License | BF16 y GGUF en Hugging Face |
-| Alternativas de 3B especializadas en tool use | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Precision media (suite CogniCore) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| CogniCore-Llama-3.2-3B Q8_0 | 3,21B | 4096 (evaluado) | 81,00 % | Llama 3.2 Community | Hugging Face (GGUF) |
+| Llama 3.2 3B Instruct (base) | 3,21B | 4096 (evaluado) | 41,33 % | Llama 3.2 Community | Hugging Face |
+| CogniCore-Llama-3.2-3B Q4_K_M | 3,21B | 4096 (evaluado) | 74,00 % | Llama 3.2 Community | Hugging Face (GGUF) |
 
-La unica comparacion con datos verificables en la informacion proporcionada es frente al modelo base Llama 3.2 3B Instruct, sobre el que CogniCore obtiene +40,17 pp de precision media. No se dispone de datos de otros modelos comparables de la misma categoria en la informacion facilitada.
+No se dispone de datos de otros modelos comparables (por ejemplo, Qwen 2.5 3B o Phi-3.5 mini) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos; al derivar de Llama 3.2 3B Instruct hereda los sesgos del modelo base, no evaluados en la model card.
-- Riesgo de alucinacion: la model card reporta 0 URLs inventadas y 0 referencias `[S#]` inventadas en la suite evaluada, pero se trata de una suite privada de 600 tareas; no hay garantia fuera de ese dominio.
-- Limitaciones de contexto e idioma: el modelo solo declara soporte de ingles (`en`) y la evaluacion se realizo con 4096 tokens de contexto; no se documenta el comportamiento con contextos mas largos ni en otros idiomas.
-- Restricciones de licencia: se distribuye bajo la Llama 3.2 Community License Agreement, con las restricciones de uso comercial y atribucion que establece dicha licencia (incluida la clausula de "Built with Llama"). Es necesario revisar `NOTICE.md` para la procedencia completa del modelo base y de los datasets.
-- Caveats para produccion: los resultados provienen de una suite privada del propio autor, sin benchmarks publicos independientes (MMLU, HumanEval, GSM8K); la precision en Q4_K_M cae a 74,00 % y la categoria "Direct" baja al 48 %, por lo que Q4_K_M no es recomendable si la contencion de herramientas es critica. El despliegue requiere `--jinja` para que la plantilla con `<|python_tag|>` funcione correctamente; sin ella, el comportamiento de tool calling no esta garantizado. El modelo tiene 0 descargas y 1 like en el momento de la consulta, por lo que carece de validacion comunitaria.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al derivar de Llama 3.2 3B, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: la model card reporta 0 URLs inventadas y 0 referencias `[S#]` fabricadas en la suite de evaluacion, pero no hay garantia fuera de ese conjunto; el modelo puede alucinar en dominios no cubiertos.
+- Limitaciones de contexto e idioma: solo soporta ingles; el contexto evaluado es de 4096 tokens, inferior a la ventana nativa de Llama 3.2 3B, y no se documenta el comportamiento con contextos mas largos.
+- Restricciones de licencia: Llama 3.2 Community License Agreement; el uso comercial esta sujeto a los terminos de dicha licencia (incluida la politica de uso aceptable de Meta y requisitos de atribucion).
+- Caveats para produccion: la evaluacion se realizo en una suite privada de 600 tareas disenada por el autor, no en benchmarks publicos estandar; los resultados pueden no generalizar. La plantilla de chat depende del token `<|python_tag|>` y del autoparser de llama.cpp, por lo que el despliegue con otros runtimes (vLLM, TGI) no esta verificado. La variante Q4_K_M reduce drasticamente la precision en respuesta directa (48 %), por lo que no se recomienda para ese caso de uso.
+- El modelo se distribuye solo en GGUF; no se ofrecen pesos en safetensors.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/S4MPL3BI4S/CogniCore-Llama-3.2-3B-GGUF
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct
-- Repositorio del runtime Rust `cognicore`: incluido en la carpeta `runtime/` del repositorio de Hugging Face (no se proporciona URL externa)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.
+- Estudio de benchmark (Zenodo): https://doi.org/10.5281/zenodo.25576111
+- Licencia Llama 3.2: no disponible como enlace directo en la informacion proporcionada

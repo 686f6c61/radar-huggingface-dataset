@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) publicado por loom-fun para el checkpoint GGUF sin modificar `unsloth/Muse-Glimmer-1.5-30B-GGUF`, en su variante de cuantizacion `UD-Q4_K_XL`. No es un modelo entrenado desde cero, sino un artefacto de distribucion que empaqueta el GGUF original con una configuracion optimizada para el motor `loom-serve` sobre GPUs integradas AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom es un paquete de despliegue en formato Loom (programas `.loom` y una ficha `model.json`) generado por el usuario loom-fun a partir del checkpoint GGUF no modificado `Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf` de unsloth/Muse-Glimmer-1.5-30B-GGUF. No es un modelo nuevo ni un fine-tuning: es un empaquetado optimizado para ejecutar ese GGUF de 30.000 millones de parametros en GPUs integradas AMD Ryzen AI Max+ 395 ("Strix Halo") mediante el runtime Loom.
 
-El paquete incorpora decodificacion especulativa mediante un drafter DFlash (`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`) y una configuracion de memoria fija (`--pool_backing=fixed`) pensada para maximizar el rendimiento en ese hardware concreto. Su relevancia es practica: ofrece una via reproducible para servir un modelo de 30B en cuantizacion Q4 sobre una APU con memoria unificada, con benchmarks publicados frente a llama.cpp ROCm.
+Su relevancia radica en el rendimiento medido: con decodificacion especulativa DFlash y el preset `chat` (524.288 tokens de contexto por peticion, 4 peticiones concurrentes), Loom alcanza 44,0 tok/s de decodificacion en prompt corto y 578-616 tok/s de prefill, con margenes de entre +20 % y +93 % frente a llama.cpp ROCm (build b1414) sobre el mismo GGUF y el mismo hardware. Existe un preset `chat-64k` para maquinas de 32 GB que ocupa 21,8 GiB de memoria de GPU frente a los 54,4 GiB del preset por defecto, a cambio de un prefill un 4 % mas lento y el mismo decode.
 
-El modelo subyacente, Muse-Glimmer-1.5-30B, no dispone de informacion detallada en la documentacion proporcionada sobre arquitectura, datos de entrenamiento o capacidades; esta ficha se limita a lo verificable en el repositorio y en la model card.
+El repo ocupa 0,0 GB en el momento de la consulta (los pesos se descargan con `loom-fetch`), acumula 843 descargas y 2 likes, y se publico bajo licencia MIT el 21 de diciembre de 2026, con actualizacion el 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 30B; tipo de transformer no especificado en la informacion) |
-| Parametros totales | 30B (segun el nombre del checkpoint; cifra exacta no disponible) |
+| Arquitectura | no disponible (el paquete no describe la arquitectura del modelo base; solo indica que empaqueta un GGUF de 30B) |
+| Parametros totales | 30 mil millones (segun el nombre del checkpoint) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65 536 tokens (configurado en el benchmark con `-c 65536` en llama.cpp) |
-| Tipos de cuantizacion | Q4_K_XL (Unsloth Dynamic); drafter en Q4_K_M |
+| Longitud de contexto | 524.288 tokens por peticion en el preset `chat`; 65.536 tokens en el preset `chat-64k`; ambas con 4 peticiones concurrentes |
+| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); el borrador de decodificacion especulativa DFlash usa Q4_K_M (`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado como paquete Loom con `model.json` y programas `.loom`) |
+| Formato de pesos | GGUF de Unsloth empaquetado en formato Loom (`.loom` + `model.json`); compatible con descarga en una sola pasada via `loom-fetch` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Muse-Glimmer-1.5-30B ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es la infraestructura de inferencia: el paquete Loom ejecuta el GGUF `Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf` sin modificaciones sobre `loom-serve` (hrx-loom 0.3.0), con decodificacion especulativa DFlash y profundidad de borrador de 7 tokens.
+No se dispone de informacion sobre la arquitectura interna del modelo base Muse-Glimmer-1.5-30B, los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del paquete Loom no cubre esos detalles y el autor no los reproduce; habria que consultar la ficha original del modelo base para obtenerlos.
 
-La innovacion tecnica destacable es el propio empaquetado: un preset de memoria fija, espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`) y una puerta de drafting que decide dinamicamente cuando aplicar decodificacion especulativa, incluido el caso de 4 flujos concurrentes. El paquete se genera con el flujo `loom-skills` sobre un Ryzen AI Max+ 395.
+La innovacion tecnica del paquete es el empaquetado y la configuracion de ejecucion: programas `.loom` que fijan el preset de contexto y concurrencia, y la integracion de decodificacion especulativa DFlash con profundidad de borrador 7 y una tasa de aceptacion medida del 40 % en un hilo y del 48 % en cuatro hilos concurrentes. En los cuatro hilos, el propio paquete decide de forma dinamica si aplicar drafting. Para el preset `chat-64k` en maquinas de 32 GB se requiere ajustar el limite de memoria de GPU del kernel (`ttm.pages_limit`) a unos 24 GiB y fijar la memoria de GPU del BIOS al minimo.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Parametro `reasoning_effort` (valores como `low`) para controlar el esfuerzo de razonamiento.
-- Decodificacion especulativa con drafter DFlash: 52 % de tokens propuestos aceptados en la medicion publicada.
-- Servicio multi-flujo: 4 peticiones concurrentes con 54,8 tok/s agregados.
-- Contexto largo: rendimiento medido hasta 32k tokens de contexto y 65 536 configurados.
-- Capacidades de codigo, matematicas, vision, tool calling o agentes: no disponibles en la informacion proporcionada.
-- Soporte multilingue: no disponible.
+- Generacion de texto conversacional servida por API compatible con OpenAI (`/v1/chat/completions`).
+- Razonamiento controlable mediante el parametro `reasoning_effort` (en los ejemplos de la model card, `"low"`).
+- Procesamiento de prompts largos: prefill medido con documentos de 1k a 32k tokens, y ventana de contexto de hasta 524.288 tokens por peticion en el preset `chat`.
+- Concurrencia: 4 peticiones simultaneas en ambos presets (`chat` y `chat-64k`) con drafting activo.
+- Decodificacion especulativa integrada con DFlash, con aceptacion del 40-48 % de tokens.
+- Capacidades adicionales como tool calling, agentes, vision, audio o multilingüismo no estan documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estacion de trabajo con APU Strix Halo: el paquete se instala con `lemonade pull` o `loom-fetch` y sirve un endpoint compatible con OpenAI, adecuado para prototipos de chat sin GPU dedicada.
-- Procesamiento de documentos largos: el prefill medido a 16k y 32k tokens (522 y 497 tok/s) permite analizar documentos extensos con un modelo de 30B en memoria unificada.
-- Razonamiento con esfuerzo configurable: el parametro `reasoning_effort` permite ajustar el coste computacional por peticion en tareas de razonamiento moderado.
-- Servicio multiusuario ligero: con 4 flujos concurrentes y 54,8 tok/s agregados, es viable para equipos pequenos que comparten una unica maquina.
-- Evaluacion comparativa de motores de inferencia: el paquete incluye metodologia y datos brutos (`info.json`) para reproducir la comparacion Loom frente a llama.cpp ROCm.
-- Despliegue reproducible en CI: el flujo `loom-skills` y los runners DevLab permiten regenerar y validar el paquete de forma automatizada.
+- Analisis de documentos extensos en local: con 524.288 tokens de contexto por peticion se puede cargar un libro tecnico o un repositorio de codigo completo y hacer preguntas sobre el. Es adecuado por la relacion entre contexto y memoria (54,4 GiB en el preset `chat`) en un Strix Halo con 128 GB de RAM unificada.
+- Resumen y extraccion de informacion de documentacion de 8k-32k tokens: el prefill de 578-616 tok/s reduce el tiempo de espera inicial; un documento de 32k tokens entra en aproximadamente 54 segundos en el benchmark publicado.
+- Asistente local de programacion en maquina de desarrollo AMD: el servidor expone una API OpenAI, por lo que se conecta a extensiones como Continue o Continue.dev sin cambios de cliente. El modelo de 30B cuantizado a Q4_K_XL ocupa 21,8 GiB con `chat-64k`, que cabe en un Strix Halo de 32 GB.
+- Chat multiusuario en un nodo domestico o de oficina: 4 peticiones concurrentes con 87,1 tok/s agregados de decode permiten atender a varios usuarios simultaneamente sin servidor dedicado.
+- Investigaci6n de decodificacion especulativa en hardware AMD: el paquete es un caso reproducible con datos de aceptacion de borrador (40 % en un hilo, 48 % en cuatro) y comparativa directa frente a llama.cpp ROCm, util para experimentos sobre drafting en GPUs integradas.
+- Inferencia con presupuesto de memoria reducido: el preset `chat-64k` deja la huella en 21,8 GiB frente a 54,4 GiB, lo que permite ejecutar el modelo en un Strix Halo de 32 GB sin renunciar al decode a velocidad completa (solo 4 % menos de prefill).
+- Despliegue en contenedor: la imagen `ghcr.io/peonist-ai/halogen-flash-server:0.23.12` sirve el paquete en el puerto 8731 con acceso directo a `/dev/kfd` y `/dev/dri`, util para entornos con Podman y aislamiento por contenedor.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD Ryzen AI Max+ 395 "Strix Halo" a 85 W, Loom 0.3.0 frente a llama.cpp ROCm b1414, mismo GGUF y mismos prompts:
+Los benchmarks publicados comparan Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1414`) sobre el mismo GGUF, el mismo runner AMD DevLab Dispatch Strix Halo a 85 W, los mismos prompts, con mediana de 3 sesiones y sin barrido de tuning en ninguno de los dos motores.
 
-| Metrica | Loom | Margen vs mejor llama.cpp | % del roofline |
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp | % del roofline |
 |---|---|---|---|
-| Decode tok/s, prompt corto | 35,8 | +27 % | 71 % |
-| Decode tok/s, contexto 2k | 35,6 | +8 % | 59 % |
-| Decode tok/s, contexto 32k | 25,8 | -2 % | 49 % |
-| Prefill tok/s, documento 1k | 498,1 | +32 % | 58 % |
-| Prefill tok/s, documento 2k | 517,4 | +47 % | 60 % |
-| Prefill tok/s, documento 8k | 530,6 | +40 % | 64 % |
-| Prefill tok/s, documento 16k | 522,2 | +52 % | 64 % |
-| Prefill tok/s, documento 32k | 496,8 | +58 % | 62 % |
-| 4 flujos, decode agregado tok/s | 54,8 | +18 % | 90 % |
-| Tokens de borrador aceptados | 52 % | n/a | n/a |
+| Decode, prompt corto | 44,0 | +44 % | 76 % |
+| Decode, contexto 2k | 41,6 | +20 % | 67 % |
+| Decode, contexto 32k | 42,2 | +46 % | 75 % |
+| Prefill, documento 1k | 578,1 | +49 % | 67 % |
+| Prefill, documento 2k | 600,3 | +52 % | 70 % |
+| Prefill, documento 8k | 615,7 | +53 % | 74 % |
+| Prefill, documento 16k | 613,8 | +54 % | 75 % |
+| Prefill, documento 32k | 591,8 | +54 % | 74 % |
+| 4 streams, decode agregado | 87,1 | +93 % | 58 % |
+| Drafting, tokens aceptados | 40 % (1 hilo) / 48 % (4 hilos) | n/a | n/a |
 
-Roofline calculado para 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W. Mediciones del 2026-12-21 en runners DevLab Dispatch. No se han publicado benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Notas de metodologia: la aceptacion del 40 % corresponde al caso de un hilo; en cuatro streams la tasa es del 48 %. La fila de decode a 2k de llama.cpp usa solo 2 de los 4 prompts estandar, porque en los otros dos el modelo copiaba el documento (Loom 60,5 tok/s, llama.cpp 78,0 tok/s). La variacion entre ejecuciones del mismo runner esta estimada en +-3 %, por lo que diferencias menores son empate. No hay benchmarks de MMLU, HumanEval, GSM8K ni similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) con memoria unificada; el paquete esta optimizado para `amdgpu://` en ese entorno.
-- VRAM estimada: no disponible de forma explicita; un GGUF Q4_K_XL de 30B ocupa del orden de 17-18 GB, aunque la cifra exacta no figura en la informacion.
-- GPU recomendadas: APU Strix Halo; no se documenta compatibilidad con A100, H100 ni RTX 4090.
-- Despliegue: `loom-serve` (hrx-loom 0.3.0) o Lemonade (`lemonade pull loom-fun/Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom`). No se mencionan vLLM, Ollama ni TGI.
-- Throughput: 35,8 tok/s en decode corto, 25,8 tok/s a 32k de contexto, 496-531 tok/s en prefill; latencia no publicada.
+- Memoria de GPU: 54,4 GiB con `--pool_backing=fixed` en el preset `chat` (contexto 524.288, 4 hilos, drafting activo); 21,8 GiB en el preset `chat-64k` (contexto 65.536, 4 hilos, drafting activo).
+- Plataforma objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" con 128 GB de RAM unificada para el preset `chat`; para el preset `chat-64k` en una maquina de 32 GB hay que reservar unos 22 GiB a la GPU, fijar la memoria de GPU del BIOS al minimo y aumentar `ttm.pages_limit` a unos 24 GiB (segun la model card, medido en 128 GB, no probado aun en 32 GB).
+- GPU discretas (A100, H100, RTX 4090) no aparecen en la informacion disponible; el paquete apunta explicitamente a GPUs AMD mediante `--device=amdgpu://`.
+- Opciones de despliegue: `loom-serve` (hrx-loom 0.3.0, instalable con pipx), Lemonade (`lemonade pull loom-fun/Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom`), Gufo (puerto 8080), Halogen (`ghcr.io/peonist-ai/halogen-flash-server:0.23.12`, puerto 8731). La comparativa se hace contra llama.cpp ROCm b1414 con `-ngl 99 --spec-type draft-dflash --spec-draft-n-max 15 -c 65536 -np 1`.
+- Latencia y throughput: 44,0 tok/s de decode en prompt corto; 41,6-42,2 tok/s en contextos de 2k y 32k; 578-616 tok/s de prefill entre 1k y 32k; 87,1 tok/s agregados con 4 streams. El preset `chat-64k` mantiene la velocidad de decode y empeora el prefill en torno a un 4 %.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria; la unica comparacion documentada es de motor de inferencia (Loom frente a llama.cpp ROCm sobre el mismo GGUF), no de modelo.
+| Motor / paquete | Checkpoint | Contexto | Memoria | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Loom (este paquete) | mismo GGUF, sin modificar | 524.288 (chat) / 65.536 (chat-64k) | 54,4 GiB / 21,8 GiB | base de la comparativa | MIT | Hugging Face + roda en Strix Halo |
+| llama.cpp ROCm b1414 | mismo GGUF | 65.536 (`-c 65536`) | no disponible | 44 % menos decode en prompt corto, 46 % menos en 32k, 54 % menos prefill a 32k; 2x menos en 4 streams | MIT (herramienta) | ampliamente disponible en Linux y ROCm |
+| Muse-Glimmer-1.5-30B-GGUF original (unsloth) | UD-Q4_K_XL + borrador Q4_K_M | no disponible en la informacion | no disponible | no aplica (es el checkpoint fuente, no un motor) | MIT | Hugging Face |
+
+No se ha probado este paquete frente a otros modelos de 30B de la misma categoria (por ejemplo, Llama, Qwen u otros) en la informacion disponible, por lo que la comparativa se limita al motor de ejecucion sobre el mismo checkpoint.
 
 ## Limitaciones y advertencias
 
-- El paquete esta orientado y medido exclusivamente en AMD Strix Halo con `loom-serve`; el rendimiento en otras GPU o backends no esta documentado.
-- El margen frente a llama.cpp a 32k de contexto es ligeramente negativo (-2 %), dentro del ruido de medicion de +-3 %.
-- Los benchmarks provienen de una unica sesion por metrica (medianas de 3 a 6 muestras) y runners que varian entre sesiones.
-- El repositorio figura con 0,0 GB y 0 descargas en el momento de la consulta; la disponibilidad de los artefactos no esta verificada.
-- No hay informacion sobre sesgos, alucinacion, idiomas o calidad del modelo base.
-- Licencia MIT, sin restricciones comerciales conocidas, pero el modelo base y el drafter provienen de `unsloth/Muse-Glimmer-1.5-30B-GGUF`, cuyos terminos no se detallan.
-- El parametro `completion_spin_ns=4294967295` consume CPU mientras hay trabajo en GPU; en equipos compartidos puede ser problematico.
+- El paquete esta atado a hardware y runtime concretos: las mediciones son sobre AMD Ryzen AI Max+ 395 (Strix Halo) con `amdgpu://` y hrx-loom 0.3.0; los numeros no son extrapolables a GPUs NVIDIA ni a otros modelos AMD sin validacion.
+- El preset `chat` exige 54,4 GiB de memoria de GPU, lo que en la practica requiere una maquina de 128 GB de RAM unificada.
+- El preset `chat-64k` en maquinas de 32 GB no aparece probado en la model card; para hacerlo viable hay que ajustar el BIOS y `ttm.pages_limit`, lo que puede fallar segun la placa.
+- El borrador DFlash (Q4_K_M) es un artefacto separado; si falta o no se carga, no hay decodificacion especulativa y se pierde parte del rendimiento.
+- En el benchmark de decode a 2k de contexto, llama.cpp solo pudo ejecutar 2 de los 4 prompts estandar porque en los otros dos el modelo copiaba el documento; la ventaja publicada en esa fila (+20 %) se calcula sobre el subconjunto valido.
+- Riesgo de alucinacion, sesgos conocidos, comportamiento multilingue y calidad del razonamiento no estan documentados en la informacion disponible.
+- El parametro `reasoning_effort` no aparece explicado con valores validos ni comportamiento por defecto mas alla del ejemplo `"low"`; el nombre `meta-models/Muse-Glimmer-1.5-30B` que aparece en la peticion de ejemplo de la model card no coincide con el ID del repo y puede confundir en integraciones.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero el cumplimiento de licencias de terceros en el checkpoint subyacente (si las hay) debe verificarse en unsloth/Muse-Glimmer-1.5-30B-GGUF.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-fun/Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom
-- Modelo base GGUF: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Paquete en Hugging Face: https://huggingface.co/loom-fun/Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom
+- Checkpoint base en Hugging Face: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Flujo de generacion loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de benchmark (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/50884871495/job/157065859854
-- Medicion de aceptacion del drafter: https://github.com/loom-fun/loom-skills/actions/runs/50884871495/job/157065859807
+- Gufo (documentacion Loom): https://github.com/gufo-org/gufo/blob/main/docs/models/loom.md
+- Halogen (documentacion Loom): https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/loom.md

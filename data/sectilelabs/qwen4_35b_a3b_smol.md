@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Qwen4-35B-A3B, GInfer SMOL es un paquete de un solo fichero (`qwen4_35b_a3b_smol_mtp.ginfer`) que empaqueta una version cuantizada del modelo Qwen4-35B-A3B de Qwen (Alibaba) para ejecutarse exclusivamente sobre GInfer y GChat, el motor de inferencia de Sectile Labs para GPUs NVIDIA. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, segun indica la nomenclatura A3B del identificador.
+Qwen4-35B-A3B, GInfer SMOL es un paquete de inferencia empaquetado en un único fichero por Sectile Labs, derivado del modelo base Qwen/Qwen4-35B-A3B. No es un modelo nuevo, sino una redistribución cuantizada y optimizada para su motor propietario GInfer, orientado a GPUs NVIDIA Blackwell. El paquete combina pesos cuantizados (mayoritariamente 2 bits sin datos para los expertos enrutados, con AutoRound de 4 bits retenido en ocho capas) y un drafter de decodificación especulativa (DFlash2 en BF16 o MTP) para acelerar la generación.
 
-El paquete incluye un drafter MTP (multi-token prediction) integrado para decodificacion especulativa, con un tamano de tensor-parallel igual a 1 (una sola GPU). El fichero ocupa 27.425.345.536 bytes (unos 25,5 GiB) y esta pensado para GPUs Blackwell; en tarjetas con menos de 32 GB, el motor mantiene parte de los expertos en RAM del sistema, lo que penaliza la latencia.
+El modelo subyacente es un MoE de 35.000 millones de parámetros totales con 3.000 millones activos por token, lo que permite una inferencia mucho más económica que un modelo denso del mismo tamaño. La relevancia de este paquete radica en que reduce el peso a unos 28 GB (frente a los ~70 GB en BF16 de un modelo de 35B), permitiendo su despliegue en GPUs de consumo de gama alta como la RTX 5090 de 32 GB, aunque con desbordamiento a RAM del sistema en tarjetas por debajo de 32 GB.
 
-Su relevancia radica en que ofrece una via de despliegue compacta y de un solo fichero para un modelo MoE de 35B en hardware Blackwell de gama alta, con licencia Apache 2.0 heredada del modelo base. No obstante, la dependencia exclusiva de GInfer/GChat limita su portabilidad frente a formatos abiertos como GGUF o safetensors.
+La licencia es Apache 2.0, heredada del modelo base y del drafter, lo que facilita el uso comercial. Sin embargo, el formato propietario `.ginfer` solo funciona en GInfer y GChat, lo que limita su portabilidad frente a cuantizaciones GGUF o safetensors estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun nomenclatura del modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
+| Arquitectura | Transformer MoE (según modelo base Qwen4-35B-A3B) |
+| Parametros totales | 35.000 millones (aproximado, según nombre del modelo) |
+| Parametros activos | 3.000 millones (aproximado, según nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits sin datos (data-free) para la mayoria de expertos enrutados; AutoRound 4 bits en expertos de ocho capas |
+| Tipos de cuantizacion | 2 bits data-free en expertos enrutados + AutoRound 4 bits en 8 capas; drafter DFlash2 en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ginfer` (fichero unico propietario de GInfer) |
+| Formato de pesos | `.ginfer` (propietario, solo GInfer/GChat) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer con capas MoE en las que se activan aproximadamente 3.000 millones de parametros de un total de 35.000 millones. El paquete GInfer SMOL no reentrena el modelo: aplica una conversion de pesos que combina cuantizacion de 2 bits sin datos (data-free) para la mayoria de los expertos enrutados y pesos de expertos en AutoRound de 4 bits retenidos en ocho capas. Esta mezcla busca reducir el tamano del fichero a unos 25,5 GiB manteniendo mayor precision en un subconjunto de capas.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token. Sectile Labs no ha entrenado el modelo desde cero, sino que ha aplicado una cuantización agresiva: 2 bits data-free para la mayoría de expertos enrutados y AutoRound de 4 bits retenido en ocho capas, presumiblemente para preservar precisión en capas críticas. El paquete incorpora además un drafter de decodificación especulativa: DFlash2 en BF16 (por defecto) o MTP (versión previa). No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
-El paquete incorpora un drafter MTP (multi-token prediction) que actua como modelo borrador para decodificacion especulativa, y que segun la model card se emplea tambien en peticiones de imagen. El motor GInfer comprueba en tiempo de carga cuanto cabe en memoria de grafico y de sistema, y en GPUs con menos de 32 GB descarga parte de los expertos a RAM del sistema. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovación técnica principal de este paquete es la combinación de cuantización extrema con decodificación especulativa en un único fichero ejecutable por GInfer. El motor detecta automáticamente la memoria disponible en GPU y RAM del sistema, y en tarjetas con menos de 32 GB mantiene algunos expertos en RAM del sistema, lo que ralentiza las respuestas. Se ofrecen variantes con tensor-parallel size 1, 2 y 4 para escalar en múltiples GPU.
 
 ## Capacidades
 
-- Generacion de texto en un modelo MoE de 35B con 3B activos.
-- Procesamiento de peticiones de imagen: la model card indica que las peticiones de imagen usan el drafter MTP integrado, por lo que el paquete soporta entrada multimodal en el hardware probado (RTX PRO 6000 Blackwell).
-- Decodificacion especulativa mediante drafter MTP para acelerar la generacion.
-- Ejecucion en una sola GPU (tensor-parallel size 1).
-- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento (heredadas del modelo base Qwen4-35B-A3B).
+- Procesamiento de imágenes: el paquete se ha probado con prompts que incluyen imagen en configuraciones multi-GPU y en RTX PRO 6000 Blackwell, lo que indica soporte multimodal de entrada.
+- Decodificación especulativa mediante drafter DFlash2 o MTP para reducir latencia.
+- Ejecución en modo multi-chat: probado con ocho chats simultáneos en configuraciones de 2 y 4 GPU.
+- Soporte de tensor-parallel para escalar en 2 o 4 GPU idénticas.
+- No se dispone de información sobre tool calling, function calling, agentes, modo thinking ni capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Inferencia de texto en estacion de trabajo con RTX 5090 (32 GB): el paquete cabe integramente en la GPU y evita el volcado de expertos a RAM del sistema, lo que permite usar el modelo MoE de 35B en un equipo de sobremesa con una unica tarjeta Blackwell.
-- Servicio de generacion de texto en servidor con RTX PRO 6000 Blackwell (96 GB): con 96 GB de VRAM hay margen para el fichero de 25,5 GiB, el drafter MTP y el contexto, y es el unico hardware en el que el autor ha probado peticiones de imagen.
-- Peticiones multimodales (imagen) en entornos GInfer/GChat: el drafter MTP integrado gestiona las peticiones de imagen, por lo que el paquete sirve para flujos que combinan texto e imagen sobre la misma GPU.
-- Despliegue de un MoE de 35B en GPUs de menos de 32 GB: GInfer descarga automaticamente parte de los expertos a RAM del sistema, lo que permite ejecutar el modelo aunque con mayor latencia; util para prototipado o entornos con VRAM limitada.
-- Integracion en GChat: al ser un paquete disenado para GInfer y GChat, encaja en despliegues de chat sobre esa pila de Sectile Labs sin conversion adicional de pesos.
-- Evaluacion comparativa de cuantizacion 2 bits/4 bits AutoRound: el paquete permite medir en produccion el impacto de la mezcla de cuantizacion sobre un MoE de 35B frente al modelo base en precision completa.
-- Verificacion de integridad en pipelines de despliegue: el fichero incluye un SHA-256 publicado (`bb908073faac8732debd5a2d4225defbc1b5b72cdc15958dfa651b0578648939`) que se puede comprobar con `sha256sum` antes de cargar el modelo.
+- Despliegue en estación de trabajo con una RTX 5090 (32 GB): el fichero por defecto (`qwen4_35b_a3b_smol_df2.ginfer`, ~28 GB) cabe casi por completo en VRAM, permitiendo inferencia local de un MoE de 35B con decodificación especulativa y latencia reducida.
+- Servicio de chat multiusuario en clúster de 2 o 4 GPU: las variantes `tp2` y `tp4` están diseñadas para repartir el modelo entre tarjetas idénticas y se han validado con ocho chats concurrentes, un prompt de 2.200 tokens y una imagen, lo que encaja en un servicio de atención al cliente o asistente interno con carga moderada.
+- Procesamiento de documentos con imagen: al haberse probado con prompts que incluyen imagen, el paquete es adecuado para tareas de extracción de información de capturas, formularios o diagramas en un entorno controlado con GPU Blackwell.
+- Prototipado rápido de aplicaciones de razonamiento en local: la cuantización a 2 bits reduce el peso a ~28 GB, permitiendo experimentar con un modelo de 35B en hardware de consumo sin depender de la nube.
+- Evaluación comparativa de cuantizaciones: al convivir en el mismo repositorio las variantes DFlash2 y MTP, es posible medir el impacto del drafter en throughput y calidad sobre el mismo modelo base.
+- Integración en GChat: el paquete está pensado para ejecutarse en GChat, el cliente de Sectile Labs, lo que lo hace adecuado para despliegues internos de chat con imagen sobre GPUs NVIDIA Blackwell.
+- Inferencia en tarjetas con menos de 32 GB: aunque con penalización de latencia por el desbordamiento de expertos a RAM del sistema, permite ejecutar el modelo en GPUs de gama media cuando no hay alternativa.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de pesos ocupa 27.425.345.536 bytes (unos 25,5 GiB); a ello hay que sumar el drafter MTP, el contexto y las estructuras de ejecucion de GInfer.
-- GPU recomendadas: cualquier GPU Blackwell. El autor ha probado texto en GeForce RTX 5090 (32 GB) y RTX PRO 6000 Blackwell (96 GB), e imagen solo en la RTX PRO 6000 Blackwell.
-- En GPUs con menos de 32 GB, GInfer mantiene parte de los expertos en RAM del sistema, lo que ralentiza las respuestas.
-- Opciones de despliegue: exclusivamente GInfer y GChat (motor propietario de Sectile Labs). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `.ginfer` no es compatible con ellos segun la informacion disponible.
-- Latencia y throughput: no disponibles. La model card solo indica que el volcado de expertos a RAM del sistema en tarjetas de menos de 32 GB ralentiza las respuestas.
+- VRAM estimada: ~28 GB para el fichero por defecto (`df2`, 28.215.681.024 bytes); ~27,4 GB para la variante MTP.
+- GPU recomendadas: cualquier GPU NVIDIA Blackwell. Probado en RTX PRO 6000 Blackwell (96 GB) con texto, y en GeForce RTX 5090 (32 GB) con texto usando el fichero MTP.
+- Configuraciones multi-GPU: los ficheros `tp2` y `tp4` se probaron en NVIDIA CMP 170HX con ocho chats concurrentes, prompt de 2.200 tokens e imagen; no se han probado aún en GPUs Blackwell.
+- En tarjetas con menos de 32 GB, GInfer mantiene algunos expertos en RAM del sistema, lo que ralentiza las respuestas.
+- Opciones de despliegue: exclusivamente GInfer y GChat (formato `.ginfer` propietario). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles (no se publican cifras).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / motor | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B, GInfer SMOL (SectileLabs) | 35B / 3B | no disponible | Apache 2.0 | `.ginfer`, solo GInfer/GChat | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B / 3B | no disponible | Apache 2.0 | pesos originales del modelo base | Hugging Face (revision `849378c8db0d4537b7c6731738147378729d8920`) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B, GInfer SMOL | 35B totales / 3B activos | no disponible | `.ginfer` (propietario) | Apache 2.0 | Solo GInfer/GChat |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face, ecosistema estándar |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos + drafter | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face |
 
-La unica comparativa documentada es frente al modelo base Qwen4-35B-A3B, del que hereda arquitectura y licencia; la diferencia es la cuantizacion (2 bits data-free en la mayoria de expertos y AutoRound 4 bits en ocho capas) y el empaquetado en un unico fichero para GInfer.
+La diferencia clave frente al modelo base y al drafter de RadixArk es el formato: los originales son portables en el ecosistema estándar, mientras que el paquete de Sectile Labs solo se ejecuta en GInfer. A cambio, ofrece cuantización a 2 bits y empaquetado en un único fichero con drafter integrado.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de GInfer y GChat: el fichero `.ginfer` solo se ejecuta en el motor de Sectile Labs para GPUs NVIDIA, lo que impide usarlo con vLLM, llama.cpp, Ollama, TGI u otros motores.
-- Requiere GPU Blackwell; no se menciona soporte para generaciones anteriores (Ampere, Hopper).
-- En GPUs de menos de 32 GB se descargan expertos a RAM del sistema, con la consiguiente penalizacion de latencia.
-- La cuantizacion de 2 bits en la mayoria de los expertos enrutados puede degradar la calidad respecto al modelo base; no se publican benchmarks que cuantifiquen esa perdida.
-- Las peticiones de imagen solo se han probado en RTX PRO 6000 Blackwell (96 GB), no en RTX 5090.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
-- La licencia Apache 2.0 del modelo base se mantiene en los pesos convertidos, pero el formato y el motor de ejecucion son propietarios de Sectile Labs.
-- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay evidencia publica de uso en produccion.
-- Es imprescindible verificar el SHA-256 del fichero descargado con `sha256sum` antes de cargarlo.
+- Formato propietario `.ginfer`: solo funciona en GInfer y GChat, lo que impide su uso en vLLM, llama.cpp, Ollama, TGI u otros motores.
+- Cuantización muy agresiva (2 bits data-free en la mayoría de expertos): es previsible una degradación de calidad frente al modelo base en BF16, aunque no se publican métricas que la cuantifiquen.
+- En GPUs con menos de 32 GB, el desbordamiento de expertos a RAM del sistema ralentiza las respuestas.
+- Las variantes `tp2` y `tp4` no se han probado en GPUs Blackwell; solo en CMP 170HX.
+- El fichero MTP solo se ha probado con imágenes en RTX PRO 6000 Blackwell, no en RTX 5090.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto.
+- Aunque la licencia Apache 2.0 permite uso comercial, las licencias upstream (Qwen y RadixArk) siguen aplicando a los pesos convertidos; conviene revisar `LICENSE` y `LICENSE-DFlash2` en el repositorio.
+- Verificar la integridad del fichero con `sha256sum` antes de usarlo, comparando con la tabla de hashes de la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SectileLabs/qwen4_35b_a3b_smol
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/SectileLabs/qwen4_35b_a3b_smol
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
+- Licencia DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/blob/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8/LICENSE

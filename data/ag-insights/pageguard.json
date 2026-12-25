@@ -5,7 +5,7 @@
   "author": "ag-insights",
   "url": "https://huggingface.co/ag-insights/pageguard",
   "created_at": "2026-12-22T02:14:19.000Z",
-  "updated_at": "2026-12-22T03:17:57.000Z",
+  "updated_at": "2026-12-24T15:24:20.000Z",
   "license": "mitnc-1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 140642306,
   "parameters_human": "140.6M",

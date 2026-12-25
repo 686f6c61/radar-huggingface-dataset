@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Ember 1 Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por el usuario independiente dihazkawsar y publicado en Hugging Face bajo licencia MIT. Se trata de una implementación desde cero en PyTorch limpio de la arquitectura DeepSeek-V4.1-Flash a una escala reducida y accesible para investigación, con aproximadamente 438M de parámetros entrenados (504M en la exportación BF16 con pesos destrabados). El modelo es text-only y está entrenado únicamente en inglés.
+Ember 1 Preview es un checkpoint base de la etapa 1 (pretraining) del modelo Ember 1, desarrollado por MD Hasnat Ibn Kawsar Dihaz (usuario `dihazkawsar`, Bangladés). Se trata de un modelo de lenguaje pequeno (SLM) de arquitectura MoE tipo `DeepseekV41ForCausalLM`, entrenado desde inicializacion aleatoria sobre 1.000.079.360 tokens, con 437,89M de parametros en el backbone de la etapa 1. No es un asistente conversacional afinado por instrucciones: es un modelo de completado de siguiente token (next-token completion) en bruto.
 
-Su relevancia radica en que replica las innovaciones arquitectónicas del flagship DeepSeek-V4.1-Flash (atención dispersa comprimida CSA2, memorias condicionales Engram, hiper-conexiones mHC, MoE sin pérdida auxiliar y cuantización FP4 del KV-cache con QAT) en un tamaño que cabe en hardware de consumo. Esto lo convierte en una plataforma útil para estudiar y validar estas técnicas antes de escalar a modelos mayores.
+El modelo se publica como punto de partida para continual pretraining, adaptacion a contexto largo o SFT personalizado. La ventana de contexto es de 2.048 tokens, lo que lo situa en el rango de modelos experimentales de investigacion mas que en el de produccion conversacional. Su relevancia actual radica en que documenta un entrenamiento completo desde cero en hardware de gama alta (1x NVIDIA H100, 3,53 horas, 78.644 tokens/s de media) con innovaciones como KV-cache en FP4 QAT y arquitectura MoE con 63 expertos enrutados mas 1 compartido (top-4).
 
-El modelo es una base preentrenada (Stage 1) con una ventana de contexto entrenada de 2.048 tokens, aunque la arquitectura está diseñada para alcanzar 1.048.576 tokens mediante YaRN en una futura Stage 2. Se distribuye en safetensors BF16 y cuenta con una familia de cuantizaciones GGUF (de 1-bit a 16-bit) en un repositorio complementario.
+El checkpoint tiene 271 descargas y 1 like en Hugging Face, con licencia MIT, y esta etiquetado exclusivamente para ingles (`en`). Existe una version afinada para chat con contexto de 256K (Ember-1) y cuantizaciones GGUF de este checkpoint base (Ember-1-Preview-GGUF).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepseekV41ForCausalLM (`deepseek_v41`, text-only), Causal Encoder-Decoder con CSA2 |
-| Parametros totales | 437,89M entrenados; 504,08M en exportación BF16 destrabada |
-| Parametros activos | 4 expertos enrutados + 1 compartido por token (63+1 MoE) |
-| Longitud de contexto | 2.048 tokens entrenados (Stage 1); diseño para 1.048.576 tokens vía YaRN en Stage 2 |
-| Tipos de cuantizacion | GGUF de 1-bit a 16-bit (IQ1_S a BF16, 10 cuantizaciones verificadas); FP4 KV-cache QAT nativo |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | DeepseekV41ForCausalLM (12 capas, MoE con 63 expertos enrutados + 1 compartido, top-4) |
+| Parametros totales | 437,89M (backbone etapa 1); 504.079.388 segun metadatos del Hub |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | BF16 (pesos); FP4 E2M1/E4M3 para KV-cache con QAT; GGUF disponible en repo separado |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16), GGUF (repositorio complementario) |
+| Formato de pesos | safetensors (BF16), GGUF (repo separado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer Causal Encoder-Decoder de 12 capas (6 encoder + 6 decoder) con hidden size de 512. La atención CSA2 (Compressed Sparse Attention 2) opera con 8 cabezas (head_dim 64, rope_head_dim 32), ventana deslizante de 128 y ratios de compresión variables. Las capas 2-5 comprimen estados KV globales 2x y destilan un Indexer disperso de 4 cabezas (top-k 256) mediante divergencia KL; las capas 6-11 reutilizan los KV comprimidos y los índices dispersos. El modelo incorpora 4-stream Single-Pass mHC (hiper-conexiones con Sinkhorn-Knopp FP32 de 20 iteraciones), memorias condicionales Engram en las capas 1 y 4 (n-gramas N=2..4 con tablas hash de ~937k filas) y un MoE de 63 expertos enrutados + 1 compartido con enrutamiento sqrtsoftplus y sesgo dinámico sin pérdida auxiliar. El KV-cache usa cuantización FP4 E2M1 con escalado E4M3 por bloque de 16 canales, con QAT activo desde el primer paso.
+Ember 1 Preview emplea la arquitectura `DeepseekV41ForCausalLM`, un transformer con mezcla de expertos (MoE): 12 capas, 63 expertos enrutados mas 1 experto compartido, con top-4 expertos activos por token. Incluye componentes etiquetados como `engram`, `csa2`, `mhc` y una cabeza DSpark MTP (multi-token prediction) que, segun la model card, no se entrena en esta etapa Preview. El entrenamiento se realizo desde inicializacion aleatoria sobre 1.000.079.360 tokens en 3.815 pasos, usando 1x NVIDIA H100 durante 3,53 horas a una media de 78.644 tokens/s.
 
-El entrenamiento se realizó sobre 1.000.079.360 tokens (1.0B) en 3.815 pasos, con una pérdida de validación final de 3,0033 (perplejidad 21,34 verificada en llama.cpp). Los datasets utilizados son FineWeb-Edu, OpenCoder fineweb-code-corpus, codeparrot-clean, finemath y smollm-corpus. El tokenizador es el BPE de DeepSeek-V4.1 con 129.280 tokens. La ventana de entrenamiento fue de 2.048 tokens con `use_yarn = False`; no se incluyeron pesos DSpark/MTP en esta exportación (reservados para Stage 2).
+Los datos de entrenamiento provienen de cinco datasets publicos: `HuggingFaceFW/fineweb-edu`, `OpenCoder-LLM/opc-fineweb-code-corpus`, `codeparrot/codeparrot-clean`, `HuggingFaceTB/finemath` y `HuggingFaceTB/smollm-corpus`. La perdida final de entrenamiento fue 3,0799 y la de validacion 3,0033. Se aplico QAT (quantization-aware training) con KV-cache en FP4 (E2M1/E4M3) mientras los pesos se mantienen en BF16. No se menciona RLHF ni DPO: es un checkpoint base sin alineamiento por preferencias.
 
 ## Capacidades
 
-- Generación de texto en inglés: modelo base de lenguaje con capacidad de continuación y generación condicionada.
-- Razonamiento y código: entrenado sobre corpus de código (opc-fineweb-code-corpus, codeparrot-clean) y matemáticas (finemath).
-- Memoria condicional Engram: recuperación determinista de n-gramas mediante tablas hash, útil para patrones repetitivos y consistencia léxica.
-- Eficiencia de contexto: la atención CSA2 con índice disperso permite manejar ventanas largas con menor coste de KV-cache, aunque el contexto entrenado es de 2.048 tokens.
-- Cuantización FP4 del KV-cache: reduce el coste de memoria en inferencia con pérdida mínima por QAT.
-- No se ha verificado soporte de tool calling, function calling, agentes ni capacidades multimodales (visión o audio) en la información disponible.
-- Capacidad multilingüe limitada: solo inglés declarado.
+- Generacion de texto mediante completado de siguiente token (next-token completion) en ingles.
+- Razonamiento y matematicas basicas derivadas del corpus de entrenamiento (fineweb-edu, finemath).
+- Generacion de codigo (corpus opc-fineweb-code-corpus y codeparrot-clean).
+- Contexto corto de 2.048 tokens, adecuado para tareas de completado puntual.
+- NO incluye tool calling ni function calling documentado.
+- NO incluye soporte de agentes ni razonamiento multi-paso afinado.
+- Soporte multilingue limitado a ingles segun metadatos.
+- Sin capacidades de vision ni audio.
+- Etiquetas think: no se mencionan en la model card.
+- Es un modelo base, no un asistente de chat: requiere SFT o instrucciones para uso conversacional.
 
 ## Casos de uso
 
-- Investigación de arquitecturas MoE a pequeña escala: permite estudiar el comportamiento de enrutamiento 63+1, sqrtsoftplus y sesgo dinámico sin pérdida auxiliar en un modelo que cabe en una GPU de consumo.
-- Validación de atención CSA2: útil para experimentar con compresión de KV e indexación dispersa y medir su impacto en perplejidad y latencia antes de escalar.
-- Estudio de memorias Engram: permite analizar cómo las tablas hash de n-gramas afectan a la coherencia en dominios con vocabulario repetitivo (código, fórmulas).
-- Despliegue en CPU con llama.cpp u Ollama: las cuantizaciones GGUF (desde IQ1_S de 164,9 MiB) permiten ejecutar el modelo en equipos sin GPU a 50-71 tok/s.
-- Fine-tuning experimental: al ser una base preentrenada de 438M con licencia MIT, sirve como punto de partida para adaptaciones de dominio en inglés con recursos limitados.
-- Pruebas de cuantización FP4 en producción: el KV-cache FP4 con QAT nativo permite evaluar el impacto de esta técnica en calidad y memoria en pipelines reales.
-- Educación y divulgación: implementación desde cero en PyTorch limpio que documenta cada innovación de DeepSeek-V4.1-Flash de forma reproducible.
+- Continual pretraining en dominio especifico: iniciar desde este checkpoint base y continuar el entrenamiento con corpus propios (legal, medico, tecnico) permite ahorrar el coste del pretraining inicial sobre 1.000M de tokens.
+- Investigacion de arquitecturas MoE pequenas: su tamano (~438M) y configuracion (63 expertos enrutados + 1 compartido, top-4) lo hacen util para estudiar enrutamiento de expertos y eficiencia computacional en modelos pequenos.
+- Experimentacion con KV-cache FP4: al incorporar QAT con KV-cache en FP4, sirve para validar tecnicas de cuantizacion en entornos de investigacion con memoria reducida.
+- Adaptacion a contexto largo: como punto de partida para long-context adaptation sobre datasets de secuencias extensas antes de desplegar en produccion.
+- SFT para asistentes de dominio acotado: construir un modelo especializado en una tarea concreta (clasificacion de texto, resumen en ingles) mediante fine-tuning supervisado sobre un backbone ya preentrenado.
+- Generacion de codigo en pipelines de investigacion: el corpus incluye datos de codigo (`opc-fineweb-code-corpus`, `codeparrot-clean`), por lo que puede servir para experimentos de completado de codigo en ingles.
+- Benchmark interno de entrenamiento: su perdida de validacion (3,0033) y velocidad (78.644 tokens/s en H100) sirven como referencia para calibrar nuevas ejecuciones de pretraining desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida de validación final de 3,0033 (perplejidad 21,34) y una velocidad de 50-71 tok/s en CPU con cuantizaciones GGUF.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta perdidas de entrenamiento y validacion (3,0799 y 3,0033 respectivamente), velocidad de entrenamiento y horas de hardware, sin metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo BF16 de 504M parámetros ocupa aproximadamente 1,0 GB en disco; en FP16/BF16 requiere ~1 GB de VRAM, y las cuantizaciones GGUF reducen esto hasta ~165 MiB (IQ1_S).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este tamaño y permiten lotes grandes.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU.
-- Opciones de despliegue: transformers (safetensors), llama.cpp, Ollama, Unsloth; el repositorio GGUF complementario incluye 10 cuantizaciones verificadas.
-- Latencia y throughput: 50-71 tok/s en CPU según el autor con cuantizaciones GGUF; no se dispone de datos de throughput en GPU.
+- VRAM estimada para inferencia en BF16: el repo pesa 1,0 GB y los parametros completos son ~504M, por lo que la carga en BF16 requiere aproximadamente 1-1,5 GB de VRAM (pesos + activaciones minimas para contexto de 2.048 tokens).
+- GPU recomendadas: cualquier GPU consumer reciente es sobrada; entrenamiento original uso 1x NVIDIA H100, pero la inferencia cabe en RTX 3060, RTX 4060, RTX 4090 o incluso iGPU con memoria suficiente.
+- Cabe en consumer GPU: si, con amplio margen; incluso puede ejecutarse en CPU con cuantizaciones GGUF del repo Ember-1-Preview-GGUF.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por `custom_code`), llama.cpp / Ollama mediante el repo GGUF separado; no se documenta compatibilidad con vLLM o TGI.
+- Latencia y throughput estimados: no se publican datos de inferencia; el dato de entrenamiento (78.644 tokens/s en H100) no es extrapolable a inferencia en generacion autoregresiva.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ember 1 Preview | 438M (504M BF16) | 2.048 (diseño 1M) | MIT | Hugging Face, GGUF |
-| SmolLM2-360M | 360M | 8.192 | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Hugging Face |
-| DeepSeek-V4.1-Flash | 552B (flagship) | 1M | no disponible | no disponible |
+| Ember 1 Preview | 437,89M backbone (~504M en Hub) | 2.048 | MIT | Hugging Face, GGUF separado |
+| SmolLM (base) | no disponible en la informacion | no disponible | no disponible | Hugging Face (dataset `HuggingFaceTB/smollm-corpus` referenciado) |
+| Ember 1 (Stage 2 chat) | no disponible | 256K + DSpark MTP | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos para Ember 1 Preview, por lo que la comparación se limita a parámetros, contexto y licencia.
+No se dispone de datos de rendimiento comparado (benchmarks) para Ember 1 Preview ni para los modelos alternativos en la informacion proporcionada; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo base preentrenado: no ha pasado por RLHF ni DPO, por lo que puede generar contenido incoherente o inapropiado sin fine-tuning adicional.
-- Riesgo de alucinación elevado: con solo 1.000M de tokens de entrenamiento, la cobertura de conocimiento es limitada.
-- Contexto entrenado corto: 2.048 tokens; el soporte de 1M tokens es solo arquitectónico y no está validado en esta exportación.
-- Solo inglés: no soporta otros idiomas de forma fiable.
-- Sin capacidades multimodales: la visión fue eliminada respecto al flagship.
-- Sin datos de benchmarks: no hay evidencia publicada de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K).
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Escala de investigación: no recomendado para producción crítica sin evaluación exhaustiva.
+- Es un modelo base, NO un asistente: no responde a instrucciones de chat ni soporta tool calling sin SFT previo.
+- Riesgo de alucinacion alto: solo fue entrenado con 1.000M de tokens, muy por debajo de modelos de tamano similar de produccion.
+- Ventana de contexto muy corta (2.048 tokens), que limita tareas que requieran documentos largos o multi-turno prolongado.
+- Exclusivamente en ingles: no hay soporte multilingue documentado.
+- El tag `custom_code` exige `trust_remote_code=True` en transformers, lo que implica ejecutar codigo del autor del modelo; conviene revisar el codigo antes de usarlo en produccion.
+- No hay datos de sesgos ni evaluaciones de seguridad publicadas.
+- Licencia MIT: permite uso comercial, pero al ser un checkpoint sin alineamiento (sin RLHF/DPO) no se recomienda su despliegue directo en aplicaciones de cara al usuario sin evaluacion y filtrado adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dihazkawsar/Ember-1-Preview
-- Repositorio GGUF: https://huggingface.co/dihazkawsar/Ember-1-Preview-GGUF
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset OpenCoder code corpus: https://huggingface.co/datasets/OpenCoder-LLM/opc-fineweb-code-corpus
-- Dataset codeparrot-clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean
-- Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Modelo en Hugging Face: https://huggingface.co/dihazkawsar/Ember-1-Preview
+- Ember 1 (chat, 256K contexto): https://huggingface.co/dihazkawsar/Ember-1
+- Cuantizaciones GGUF: https://huggingface.co/dihazkawsar/Ember-1-Preview-GGUF
+- Datasets de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu , https://huggingface.co/datasets/OpenCoder-LLM/opc-fineweb-code-corpus , https://huggingface.co/datasets/codeparrot/codeparrot-clean , https://huggingface.co/datasets/HuggingFaceTB/finemath , https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus

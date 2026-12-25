@@ -2,98 +2,103 @@
 
 ## Resumen
 
-drbrentallenjensen-fishing es un ajuste fino (fine-tune) del modelo SmolLM2-1.7B de Hugging Face, publicado por el usuario ambitionmagician bajo la linea de investigacion "Radical Blueprinting Research" atribuida a Dr. Brent Allen Jensen. El modelo esta especializado en conocimiento practico e historico sobre pesca, en particular pesca con mosca (fly fishing), y ha sido entrenado exclusivamente sobre textos de dominio publico de los siglos XVII a XX: clasicos como *The Complete Angler* de Izaak Walton (1653), *Salmonia* de Humphry Davy (1828), los ensayos de pesca del presidente Grover Cleveland, los libros sobre black bass de James A. Henshall y el catalogo de moscas de Mary Orvis Marbury (1892).
+drbrentallenjensen-fishing es un modelo de lenguaje especializado en pesca y angling (especialmente mosca), derivado mediante fine-tuning de SmolLM2-1.7B de HuggingFaceTB. Lo publica el usuario ambitionmagician bajo la linea "Deep Archives" de Radical Blueprinting Research, atribuida a Dr. Brent Allen Jensen. Resuelve un nicho concreto: responder preguntas sobre conocimiento historico practico de pesca extraido de clasicos de dominio publico (The Complete Angler, Salmónia, libros de Henshall, catalogos de moscas de Marbury, etc.).
 
-El problema que resuelve es acotado: ofrecer respuestas especializadas y estilisticamente coherentes sobre tecnicas de pesca historica, especies, aparejos y moscas, alli donde un modelo generalista de 1.700 millones de parametros carece de profundidad. Con 1.711.376.384 parametros y una ventana de contexto heredada de SmolLM2 (2.048 tokens, segun la arquitectura del modelo base), no compite en capacidades generales sino en dominio.
-
-Su relevancia es principalmente documental y experimental: es, segun el propio autor, el primer modelo de lenguaje publicado sobre esta materia, y su interes tecnico reside en la metodologia de curacion del dataset (911 pares pregunta-respuesta de entrenamiento y 166 de validacion, con auditoria de fuga de datos) y en la evaluacion mediante un examen sellado de 50 preguntas con metrica token-set F1. No obstante, el modelo tiene cero descargas y cero likes en el momento de redactar esta ficha, y su validacion externa es inexistente.
+El modelo tiene 1.711.376.384 parametros (1,7B) en formato GGUF, con un repo de 1,1 GB, y se distribuye con licencia Apache 2.0. Su relevancia es limitada pero ilustrativa: es un ejemplo de fine-tuning de nicho sobre un modelo pequeno, con un protocolo de evaluacion propio ("sealed exam" de 50 preguntas), y el autor afirma que es el primer modelo publicado sobre este tema. Carece de contexto extendido declarado, de soporte multilingue declarado (solo se etiqueta `en`) y de capacidades de tool calling o agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B) |
-| Parametros totales | 1.711.376.384 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base SmolLM2-1.7B emplea 2.048 tokens) |
-| Tipos de cuantizacion | GGUF (el repo se distribuye en formato GGUF; no se detallan los niveles concretos) |
-| Idiomas soportados | ingles (etiqueta `en`); el resto no disponible |
-| Licencia | Apache 2.0 (pesos); textos fuente en dominio publico |
+| Arquitectura | Transformer (derivado de SmolLM2-1.7B; arquitectura interna no detallada en la informacion disponible) |
+| Parametros totales | 1.711.376.384 (aproximadamente 1,7B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (formato GGUF; no se detallan variantes concretas en la informacion disponible) |
+| Idiomas soportados | Ingles (`en` segun tags y metadatos; el campo `language` de la model card declara `en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+| Tamano del repo | 1,1 GB |
+| Modelo base | HuggingFaceTB/SmolLM2-1.7B |
+| Libreria | gguf |
+| Pipeline | text-generation |
+| Descargas / likes | 113 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-1.7B, un transformer decoder-only de Hugging Face con atencion causal estandar y 1.700 millones de parametros, disenado originalmente para ejecucion en dispositivos de borde. El ajuste fino no altera la arquitectura: se aplica entrenamiento supervisado sobre un corpus de preguntas y respuestas construido a partir de siete obras de dominio publico obtenidas de Project Gutenberg y archive.org. El pack de entrenamiento consta de 911 pares para entrenamiento y 166 para validacion, minados con un pipeline propio denominado "QA Miner" y sometidos a una auditoria de fuga contra el examen sellado, con solapamiento cero declarado.
+El modelo es un fine-tuning de SmolLM2-1.7B, un transformer denso de 1,7B de parametros desarrollado por HuggingFaceTB. La model card no detalla hiperparametros de entrenamiento (learning rate, epocas, LoRA/full fine-tuning), ni la composicion exacta en tokens del dataset, ni si se aplico RLHF o DPO. Lo que si se documenta es el proceso de datos: un pack de entrenamiento de 911 pares pregunta-respuesta de train y 166 de validacion, minado con el pipeline "QA Miner" del autor y sometido a una auditoria de fuga ("leakage audit") contra un examen sellado de 50 preguntas, con cero solapamiento declarado.
 
-El formato de entrenamiento es instruccion-respuesta plano, no formato de chat conversacional: el prompt debe presentarse como `Instruction: <pregunta>` seguido de `Response:`. No se documenta en la informacion disponible el uso de RLHF, DPO, numero de tokens de entrenamiento, hiperparametros, composicion exacta del dataset ni innovaciones arquitectonicas adicionales (no hay decodificacion especulativa, atencion lineal ni modulos hibridos). La seleccion del checkpoint final se realizo mediante un examen sellado de 50 preguntas con metrica token-set F1 y una regla de aceptacion: superar la puntuacion del modelo base en al menos 0,05 y que ninguna obra fuente puntue por debajo del base.
+Las fuentes son clasicos de dominio publico de Project Gutenberg y archive.org: The Complete Angler de Izaak Walton (1653), Salmónia de Humphry Davy (1828), Fishing and Shooting Sketches de Grover Cleveland (1906), Favorite Fish and Fishing (1908) y Bass, Pike, Perch, and Others (1903) de James A. Henshall, Fishing with Floating Flies (1913) de Samuel G. Camp, Fly Fishing in Wonderland (1910) de Klahowya y Favorite Flies and Their Histories (1892) de Mary Orvis Marbury.
+
+El entrenamiento se realizo en un formato simple de instruccion/respuesta, no de chat: se debe prompear como `Instruction: <pregunta>` seguido de `Response:`. El checkpoint publicado es ckpt-250, seleccionado sobre ckpt-275 porque, aunque este puntuaba algo menos, cumplia la regla de "ningun libro por debajo del base".
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre pesca historica: tecnicas de pesca con mosca, mosca ahogada y mosca flotante, especies de agua dulce y salada, aparejos, cebos y tradicion angler.
-- Recuperacion de conocimiento enciclopedico de las obras fuente: citas, autores, especies descritas por Henshall, historia de las moscas de Marbury.
-- Estilo y registro historico: reproduce vocabulario y construcciones de los siglos XVII a XX presentes en el corpus.
-- Respuesta a preguntas formuladas en formato instruccion (no conversacional).
-- No dispone de tool calling ni function calling documentado.
-- No dispone de capacidades de agente ni razonamiento multi-paso documentadas.
-- No dispone de vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue no disponible; el modelo esta etiquetado unicamente como ingles.
+- Generacion de texto en ingles con conocimiento especializado en pesca y angling: tecnicas de pesca con mosca, historia de la pesca, catalogo de moscas, especies de agua dulce (bass, pike, perch), etc.
+- Responder en formato instruccion/respuesta sobre el corpus de dominio publico cargado.
+- Capacidad de generacion general heredada del base SmolLM2-1.7B (no reforzada por el fine-tuning).
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso explicito.
+- No se declara capacidad multilingue; solo se etiqueta ingles.
+- No se declaran capacidades de vision, audio ni modo de razonamiento ("thinking mode").
 
 ## Casos de uso
 
-- Consulta especializada sobre pesca con mosca historica: un aficionado o investigador pregunta por patrones de mosca de finales del siglo XIX y el modelo responde a partir del catalogo de Mary Orvis Marbury, con el vocabulario y las convenciones de la epoca.
-- Preservacion y divulgacion del patrimonio angler: museos, bibliotecas y clubes de pesca pueden desplegar el modelo como interfaz de consulta sobre sus fondos de dominio publico, traduciendo textos arcaicos a respuestas directas.
-- Asistente educativo para escuelas de pesca: responde dudas sobre especies, aparejos y tecnicas descritas en Henshall o Walton, adecuado porque el corpus cubre tanto pesca de black bass como salmonidos.
-- Generacion de material editorial tematico: redaccion de fichas, glosarios o articulos de divulgacion con terminologia historica coherente, gracias al ajuste estilistico sobre las fuentes.
-- Prototipo de bajo coste en dispositivos locales: al ser un modelo de 1.700 millones de parametros en GGUF, puede ejecutarse en CPU o GPU de consumo para demos interactivas en ferias, clubes o puntos de informacion turistica sin infraestructura cloud.
-- Investigacion sobre ajuste fino de dominio: sirve como caso de estudio reproducible de curacion de dataset pequeno (911 pares), auditoria de fuga y evaluacion con examen sellado para equipos que quieran replicar la metodologia en otros dominios historicos.
-- Base para experimentos de recuperacion aumentada (RAG): al ser un modelo pequeno y especializado, puede combinarse con un indice documental de las obras fuente para responder con citas verificables.
+- Asistente de referencia historica para pescadores: consultar tecnicas, aparejos y especies tal como se describian en los clasicos del siglo XIX y principios del XX (Walton, Henshall, Camp), util para investigacion historica o recreacion de metodos antiguos.
+- Chatbot de nicho para una web o comunidad de pesca con mosca en ingles: responde preguntas sobre catalogos de moscas de Marbury o sobre el Salmónia de Davy, con base en textos de dominio publico, sin riesgo de licencia por derechos de autor del material fuente.
+- Herramienta educativa de historia de la pesca: para profesores o divulgadores que quieran demostrar como evoluciono el conocimiento piscicola entre 1653 y 1913, formulando preguntas directas sobre fuentes historicas concretas.
+- Motor de "Q&A sobre archivo" en una biblioteca digital: el corpus son obras de dominio publico de Project Gutenberg; el modelo permite preguntas directas sobre esas obras sin montar un RAG ni un indice vectorial complejo.
+- Demostracion de fine-tuning de nicho sobre modelos pequenos: util como caso de estudio metodologico (pack de instruccion/respuesta, leakage audit, examen sellado) para investigadores que quieran replicar el enfoque.
+- Generacion de guiones o fichas para un podcast o newsletter historica sobre pesca: genera textos en ingles con terminologia y referencias de epoca.
+- Pruebas de despliegue local con GGUF en entornos modestos: por su tamano (1,7B) y formato GGUF puede servir como banco de pruebas de infraestructura (llama.cpp, Ollama) antes de pasar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los del examen sellado del autor (50 preguntas retenidas, metrica token-set F1, protocolo que puntua primero el modelo base y despues cada checkpoint candidato):
+Unico benchmark documentado: examen sellado de 50 preguntas reservadas, metrica token-set F1, con protocolo propio del autor.
 
-| Modelo | Token-set F1 |
+| Modelo | Token-set F1 (examen sellado) |
 |---|---|
 | SmolLM2-1.7B (base) | 0,2602 |
 | ckpt-250 (modelo publicado) | 0,3262 |
-| ckpt-275 | 0,3183 |
+| ckpt-275 (no publicado) | 0,3183 |
 
-El umbral de aceptacion era base + 0,05 (0,3102) sin que ninguna obra fuente puntuase por debajo del base. El ckpt-250 lo cumplio en todos los criterios; el ckpt-275 obtuvo mejor puntuacion global que el base pero incumplio la regla de no-book (una obra por debajo del base), por lo que no se publico. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Umbral exigido por el autor: base + 0,05 (0,3102), con la regla adicional de que ninguna obra fuente puntuase por debajo del base. ckpt-250 cumple ambos criterios; ckpt-275 incumple la regla "ningun libro por debajo del base".
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB para el archivo GGUF de cuantizacion mas baja disponible en el repo (tamano total del repositorio: 1,1 GB); entre 3,5 y 4 GB en FP16 (1.711 millones de parametros x 2 bytes).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones de 4-5 bits; RTX 3060, RTX 4060, RTX 4090 o superiores funcionan con holgura. En entornos de servidor, A100 o H100 no aportan ventaja significativa dado el tamano del modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 20xx en adelante) e incluso en CPU gracias al formato GGUF.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con la API de endpoints de Hugging Face (la etiqueta `endpoints_compatible` figura en el repo); vLLM y TGI son viables si se dispone de pesos en safetensors, extremo no confirmado en la informacion disponible.
+- VRAM estimada para inferencia: no se detalla cuantizacion concreta; con 1,7B de parametros en GGUF, las variantes Q4/Q5 rondan tipicamente 1-1,3 GB de peso y las Q8 en torno a 1,8 GB (estimacion no confirmada por datos del repo).
+- GPU recomendadas: cualquiera con 4 GB o mas de VRAM para cuantizaciones bajas; no se hace recomendacion especifica en la informacion disponible.
+- Cabe en GPU consumer: si, previsiblemente en GTX/RTX con 4 GB o mas, y en ejecucion CPU por el formato GGUF; no hay pruebas publicadas en la informacion disponible.
+- Opciones de despliegue: llama.cpp y Ollama por ser GGUF; vLLM y TGI no estan declarados; los tags incluyen `endpoints_compatible`.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento en dominio | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-fishing | 1,71 B | no disponible | Dominio: pesca historica | Apache 2.0 | GGUF en Hugging Face, 0 descargas |
-| SmolLM2-1.7B (base) | 1,71 B | 2.048 tokens | Generalista, edge | Apache 2.0 | Ampliamente disponible |
-| SmolLM2-1.7B-Instruct | 1,71 B | 2.048 tokens | Generalista con instrucciones | Apache 2.0 | Ampliamente disponible |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Generalista multilingue | Apache 2.0 | Ampliamente disponible |
+| drbrentallenjensen-fishing | 1,7B | No disponible | Apache 2.0 | 0,3262 F1 en examen sellado propio (vs 0,2602 base) | GGUF en HF |
+| SmolLM2-1.7B (base) | 1,7B | No disponible | Apache 2.0 | 0,2602 F1 en el mismo examen | HF |
+| Otros modelos de pesca o angling | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion relevante es con su propio modelo base: el fine-tune mejora el F1 en el examen de dominio (0,3262 frente a 0,2602) a costa de degradar previsiblemente las capacidades generales, no medidas por el autor. Frente a alternativas generalistas del mismo orden de parametros, este modelo solo es preferible si la tarea es estrictamente de pesca historica en ingles.
+Longitud de contexto de los modelos comparados no detallada en la informacion disponible. El autor no menciona alternativas especificas del mismo nicho; afirma no haber encontrado otro modelo publicado sobre el tema.
 
 ## Limitaciones y advertencias
 
-- Riesgo elevado de alucinacion fuera del dominio: el corpus de entrenamiento es de 911 pares y el modelo conserva los sesgos del base; cualquier pregunta ajena a la pesca historica producira respuestas no fiables.
-- Sesgo historico y cultural: las fuentes abarcan los siglos XVII a XX y reflejan concepciones de la epoca sobre especies, tecnicas y conservacion; pueden aparecer afirmaciones desactualizadas o no alineadas con la pesca deportiva contemporanea.
-- Idioma: solo ingles etiquetado; el rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
-- Formato estricto: no es un modelo de chat; usarlo con plantillas conversacionales puede degradar la calidad de las respuestas.
-- Validacion externa nula: cero descargas y cero likes, benchmarks limitados al examen interno del autor y sin replicacion independiente.
-- Contexto limitado: la ventana heredada de SmolLM2 (2.048 tokens) restringe conversaciones multi-turno y documentos largos; no se documenta extension de contexto en el fine-tune.
-- Licencia: los pesos son Apache 2.0 y las fuentes son de dominio publico, por lo que el uso comercial esta permitido; no obstante, la atribucion de la compilacion y el entrenamiento a Radical Blueprinting Research conviene verificarla antes de un despliegue comercial.
-- Advertencia de procedencia: la fecha de creacion del repositorio (diciembre de 2026) y la ausencia de historial de uso aconsejan tratar el modelo como experimental y no como base de produccion.
+- Modelo de nicho extremadamente estrecho: fuera de preguntas sobre pesca historica en ingles su utilidad es la del base SmolLM2-1.7B, sin refuerzo alguno.
+- Riesgo de alucinacion: es un modelo de 1,7B con 911 pares de entrenamiento; puede inventar citas, tecnicas o nombres de moscas no presentes en las fuentes, especialmente si se le pregunta por pesca moderna o contemporanea no cubierta en el corpus.
+- Tono y conocimiento historicistas: las fuentes van de 1653 a 1913; las practicas descritas pueden ser obsoletas, y el modelo puede reproducir terminologia, actitudes y recomendaciones de epoca.
+- Idiomas: solo ingles; no hay garantia de respuestas correctas en castellano.
+- Contexto: longitud no disponible; no asumir ventanas largas ni tareas de documento extenso.
+- Formato de prompt obligatorio: formato instruccion/respuesta, no chat; usarlo con plantillas de chat puede degradar la calidad.
+- Licencia: pesos Apache 2.0 (siguiendo el base), lo que permite uso comercial, pero la compilacion, el pack de entrenamiento y el propio entrenamiento se atribuyen en copyright a Dr. Brent Allen Jensen / Radical Blueprinting Research; conviene verificar terminos si se redistribuye.
+- Entrenamiento y benchmarks autoinformados: el examen sellado, la auditoria de fuga y la regla del bar se documentan solo en la model card del autor, sin evaluacion independiente.
+- Trazabilidad del autor: el modelo se publica desde la cuenta `ambitionmagician` y atribuye la obra a "Dr. Brent Allen Jensen — Radical Blueprinting Research"; no hay verificacion externa en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-fishing
-- Modelo base SmolLM2-1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Project Gutenberg (fuente de los textos): https://www.gutenberg.org
-- Internet Archive (fuente de *Favorite Flies and Their Histories*): https://archive.org
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales del autor.
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-fishing
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Fuentes de dominio publico: Project Gutenberg (https://www.gutenberg.org) y archive.org (https://archive.org)
+- Papers, blogs, demos o repos adicionales: no disponibles en la informacion proporcionada.

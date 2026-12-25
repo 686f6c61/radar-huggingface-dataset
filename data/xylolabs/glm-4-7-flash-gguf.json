@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/GLM-4.7-Flash-GGUF",
   "created_at": "2026-11-14T17:19:19.000Z",
-  "updated_at": "2026-12-22T07:13:27.000Z",
+  "updated_at": "2026-12-24T09:08:27.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 7881,
+  "downloads_30d": 7839,
   "trending_score": 0,
   "parameters": 31221488576,
   "parameters_human": "31.22B",

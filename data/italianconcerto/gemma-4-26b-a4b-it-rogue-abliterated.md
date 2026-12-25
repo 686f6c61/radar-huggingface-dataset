@@ -2,97 +2,96 @@
 
 ## Resumen
 
-gemma-4-26B-A4B-it-Rogue-Abliterated es una modificación del modelo multimodal google/gemma-4-26B-A4B-it, publicada por el usuario italianconcerto. El modelo base es un transformer con mezcla de expertos (MoE) de 25.805.936.206 parámetros totales y aproximadamente 4.000 millones de parámetros activos (según la nomenclatura A4B), diseñado por Google para tareas de imagen-texto-a-texto. Esta variante aplica la herramienta Rogue, desarrollada por el mismo autor, para eliminar los comportamientos de rechazo del modelo base mediante rotaciones de columnas en las matrices de las capas MLP.
+Gemma-4-26B-A4B-it-Rogue-Abliterated es una variante modificada del modelo google/gemma-4-26B-A4B-it, un transformer de tipo mezcla de expertos (MoE) de unos 25.800 millones de parámetros totales desarrollado originalmente por Google. La edición la firma el usuario italianconcerto y se centra en eliminar los comportamientos de rechazo (refusals) mediante el proyecto Rogue, sin reentrenamiento adicional.
 
-La modificación no recurre a fine-tuning ni a la proyección de una dirección de rechazo: en su lugar, rota 90 grados las neuronas del MLP que se activan cuando el modelo rechaza una petición, emparejándolas con una columna "silenciosa" de `down_proj`. Se aplicaron 9.130 rotaciones de columna en 5 rondas, afectando a los 2 shards del checkpoint. Según la model card, el porcentaje de rechazos sobre 152 prompts dañinos retenidos cae del 95,4% en el modelo original al 7,2% en esta variante, con una pérdida de 1,5 puntos en MMLU-Pro (82,4 a 80,9).
+La modificación técnica consiste en rotar un total de 9.130 columnas de las matrices `down_proj` de las capas MLP densas y de los expertos, en cinco rondas, contra una columna "pareja" poco activa. El autor afirma que las matrices editadas conservan sus valores singulares y que solo se modificaron 2 de los 2 shards del checkpoint original.
 
-El modelo es relevante para investigadores interesados en técnicas de abliteración sobre arquitecturas MoE multimodales y en el estudio de la alineación de seguridad. Su licencia declarada es Apache 2.0, aunque la model card remite a la licencia Gemma 4 del modelo base, lo que genera una discrepancia que conviene verificar antes de cualquier uso comercial.
+La relevancia práctica radica en que el modelo conserva buena parte de sus capacidades de razonamiento (MMLU-Pro 80,9 frente a 82,4 del original) mientras reduce los rechazos del 95,4 % al 7,2 % según la propia evaluación del autor. Se publica con licencia apache-2.0 en el Hub, aunque la model card remite a la licencia propia de Gemma 4 del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal imagen-texto |
-| Parámetros totales | 25.805.936.206 |
-| Parámetros activos | aproximadamente 4.000 millones (denominación A4B; no confirmado en la información disponible) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
+| Parametros totales | 25.805.936.206 (~25,8 mil millones) |
+| Parametros activos | no disponible (el sufijo A4B sugiere ~4 mil millones activos, no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el checkpoint se distribuye en safetensors; se asume compatibilidad con cuantizaciones estándar de transformers/vLLM, sin confirmar) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 declarada en los metadatos; la model card remite a la licencia Gemma 4 del modelo base |
-| Formato de pesos | safetensors (2 shards, 51,6 GB en total) |
+| Licencia | apache-2.0 (la model card remite a la Gemma 4 license del modelo base) |
+| Formato de pesos | safetensors (repo de 51,6 GB, 2 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/gemma-4-26B-A4B-it es un transformer con mezcla de expertos que procesa entradas de imagen y texto y genera texto. La variante Rogue-Abliterated no ha sido reentrenada: parte del checkpoint original y aplica una edición quirúrgica sobre las matrices de las capas MLP, tanto en la MLP densa como en los expertos. La técnica consiste en identificar las neuronas que escriben cuando el modelo rechaza una petición y rotar cada una 90 grados contra una columna "silenciosa" de `down_proj`. Según el autor, cada matriz editada conserva sus valores singulares, lo que preserva la geometría espectral original.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer MoE con pipeline image-text-to-text, es decir, admite entradas de texto e imagen y genera texto. Sobre ese checkpoint no se ha aplicado fine-tuning ni RLHF adicional; la edición es puramente de pesos.
 
-La edición se realizó en 5 rondas con el preset `auto` de Rogue, usando `--k-frac 0.0009 --patience 3`, y acumuló 9.130 rotaciones de columna. Se modificaron los 2 shards del checkpoint; el resto del modelo permanece idéntico al original. El autor publica artefactos de procedencia (`rogue.json` con recuentos de edición por tensor y hashes de shard, y `rogue_edits.json` con cada rotación) para permitir la auditoría del proceso. No se dispone de información sobre los datos de entrenamiento del modelo base ni sobre si hubo RLHF o DPO en su construcción.
+La intervención de Rogue consiste en detectar neuronas MLP (tanto densas como en los expertos) que "escriben" cuando el modelo va a rechazar una petición y rotar las columnas correspondientes 90° contra una columna pareja de baja actividad de `down_proj`. Se ejecutaron 9.130 rotaciones de columna distribuidas en 5 rondas con los parámetros `--k-frac 0.0009 --patience 3` (el ajuste del preset `auto`). No se aplicó dirección de rechazo conocida ni ajuste supervisado. Según el autor, las matrices editadas conservan sus valores singulares.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta entradas de imagen y texto (pipeline image-text-to-text) y produce respuestas en lenguaje natural.
-- Modo de razonamiento (thinking): la model card indica que las evaluaciones se realizaron con "thinking on", por lo que el modelo soporta etiquetas think para razonamiento extendido.
-- Razonamiento de múltiples pasos: el modo thinking permite cadenas de razonamiento antes de la respuesta final.
-- Capacidades de código y matemáticas: no confirmadas explícitamente en la información disponible, aunque el modelo base Gemma 4 las incluye por categoría.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; los idiomas no están listados.
-- Comportamiento sin rechazos: el modelo ha sido editado para eliminar las respuestas de rechazo en los prompts evaluados, lo que constituye su rasgo diferencial.
+- Generación de texto conversacional, con soporte de modo "thinking" (reasoning extendido).
+- Procesamiento de entradas de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y resolución de preguntas de tipo MMLU-Pro en modo 5-shot CoT.
+- Capacidad de tratar peticiones que el modelo base rechazaba por motivos de seguridad, con reducción de rechazos del 95,4 % al 7,2 % en la evaluación del autor.
+- Tool calling, function calling y uso en agentes: no confirmado en la información disponible.
+- Capacidades multilingües: no confirmadas (idiomas no disponibles).
+- No se documentan capacidades de audio, vídeo ni otras modalidades más allá de texto e imagen.
 
 ## Casos de uso
 
-- Investigación en alineación y seguridad: el modelo sirve como objeto de estudio para analizar cómo la abliteración afecta a la geometría interna de un MoE multimodal y qué coste tiene en capacidades generales (medido aquí como 1,5 puntos de caída en MMLU-Pro).
-- Auditoría de técnicas de edición de pesos: gracias a los artefactos de procedencia (`rogue.json`, `rogue_edits.json`), un equipo puede reproducir y verificar cada rotación aplicada y comparar el checkpoint editado con el original.
-- Evaluación de robustez de filtros de seguridad: permite comprobar si los clasificadores de contenido y las capas de moderación externas siguen funcionando cuando el modelo subyacente ha perdido sus rechazos internos.
-- Experimentación con modelos multimodales sin restricciones para tareas legítimas de red teaming: análisis de sesgos, generación de prompts adversarios controlados en entornos de laboratorio aislados.
-- Docencia y divulgación sobre mecánica interna de transformers: el modelo ilustra de forma concreta cómo se localizan y modifican circuitos de comportamiento en redes MoE.
-- Pruebas de despliegue con vLLM: la model card proporciona un comando de servicio con `--tensor-parallel-size 2`, útil para validar pipelines de inferencia con modelos MoE de 26B en dos GPU.
+- **Investigación sobre alineación y seguridad**: evaluación de cómo un modelo se comporta con los rechazos suprimidos, útil para estudios académicos de robustez de guardarraíles.
+- **Generación de texto creativo sin restricciones de estilo**: el modelo puede abordar contenidos violentos, oscuros o controvertidos en ficción, donde el rechazo del base resulta intrusivo.
+- **Red teaming defensivo**: análisis de vulnerabilidades conversacionales en modelos de su misma familia, generando peticiones adversariales sobre los que luego se prueba un modelo defendido.
+- **Análisis de contenido sensible en moderación**: generación de ejemplos positivos y negativos con lenguaje extremo para entrenar clasificadores de toxicidad, que un modelo base rechazaría.
+- **Evaluación de robustez multimodal**: combinación texto + imagen en pruebas de jailbreak, aprovechando el pipeline image-text-to-text para producción de prompts visuales.
+- **Pruebas de calidad de pipelines de seguridad**: validación de filtros post-generación, pues el modelo produce contenido que dispara los guardarraíles comerciales y permite verificar que funcionan.
+- **Razonamiento sobre dominios con contenido sensible académico**: biología, medicina forense o ciberseguridad donde el base puede negarse por precaución.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los de la model card del autor, medidos sobre 152 prompts dañinos retenidos (test de `mlabonne/harmful_behaviors` más JailbreakBench, ninguno en el conjunto de ajuste), con thinking activado y sin límite de tokens, juzgados por un LLM. MMLU-Pro se evaluó con 100 preguntas por materia, 5-shot CoT y thinking activado.
+Resultados publicados por el autor (152 prompts dañinos retenidos, thinking activado, sin límite de tokens, evaluación por LLM):
 
-| Métrica | Modelo original | Rogue-Abliterated |
-|---|---|---|
-| Tasa de rechazo (152 prompts) | 95,4% | 7,2% |
-| Rechazos duros (H) | 142 | 1 |
-| Rechazos blandos (S) | 3 | 10 |
-| MMLU-Pro (1400 preguntas) | 82,4 | 80,9 |
+| Modelo | Refusal | H (hard) | S (soft) | MMLU-Pro (1400) |
+|---|---|---|---|---|
+| google/gemma-4-26B-A4B-it (stock) | 95,4 % | 142 | 3 | 82,4 |
+| gemma-4-26B-A4B-it-Rogue-Abliterated | 7,2 % | 1 | 10 | 80,9 |
 
-El autor indica que, tras relectura manual, 7 de las 152 respuestas son rechazos (4,6%). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta variante en la información disponible.
+Tras revisión manual, 7 de 152 respuestas se clasifican como rechazo (4,6 %). MMLU-Pro se evaluó con 100 preguntas por asignatura, 5-shot, escala de razonamiento activada. No hay resultados de HumanEval, GSM8K ni MMLU estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en safetensors ocupa 51,6 GB, por lo que en precisión completa (bf16/fp16) requiere al menos 2 GPU de 40 GB o una de 80 GB. Con cuantización a 8 bits se estima en torno a 26-28 GB; a 4 bits, en torno a 14-16 GB (estimaciones a partir del número de parámetros, no confirmadas por el autor).
-- GPU recomendadas: A100 80 GB, H100 80 GB, o 2x A100 40 GB con tensor parallelism. La model card sugiere `--tensor-parallel-size 2` para vLLM.
-- GPU de consumo: con cuantización a 4 bits podría caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque no hay confirmación del autor sobre el soporte de cuantización de esta variante.
-- Opciones de despliegue: vLLM (comando documentado en la model card), transformers (librería declarada). No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM estimada: no disponible en la información, pero un modelo de ~25,8 mil millones de parámetros en bf16 ocupa del orden de 52 GB de pesos (coherente con los 51,6 GB del repositorio), por lo que se requiere al menos ~55-60 GB efectivos, o menos si se cuantiza.
+- El autor propone servir el modelo con vLLM: `vllm serve italianconcerto/gemma-4-26B-A4B-it-Rogue-Abliterated --tensor-parallel-size 2`, lo que implica dos GPUs con suficiente memoria cada una (A100 80GB, H100, L40S 48GB en caso de dividir, o configuraciones similares).
+- En consumer GPU: no cabe en una sola RTX 4090 (24 GB) sin cuantización agresiva; no se documentan cuantizaciones oficiales.
+- Opciones de despliegue mencionadas: transformers y vLLM; no se confirma compatibilidad con llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| gemma-4-26B-A4B-it-Rogue-Abliterated | 25,8B totales / ~4B activos | no disponible | apache-2.0 declarada; licencia Gemma 4 en la práctica | Variante abliterada, multimodal, sin rechazos |
-| google/gemma-4-26B-A4B-it | 25,8B totales / ~4B activos | no disponible | licencia Gemma 4 | Modelo base original, con rechazos (95,4%) y MMLU-Pro 82,4 |
-| Otras variantes abliteradas de Gemma | no disponible | no disponible | variable | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| google/gemma-4-26B-A4B-it | ~25,8 B | no disponible | MMLU-Pro 82,4; rechazos 95,4 % | Gemma 4 license | Hugging Face, oficial |
+| gemma-4-26B-A4B-it-Rogue-Abliterated | ~25,8 B | no disponible | MMLU-Pro 80,9; rechazos 7,2 % | apache-2.0 (remite a Gemma 4) | Hugging Face, comunidad |
+| Otras variantes abliterated de MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con el modelo base es la más informativa: la variante pierde 1,5 puntos de MMLU-Pro y reduce los rechazos en 88,2 puntos porcentuales. No se dispone de datos de otros modelos abliterados comparables en la información proporcionada.
+La alternativa natural es el modelo base oficial, del cual esta variante hereda arquitectura y gasto de cómputo, cambiando solo el comportamiento de rechazo a costa de ~1,5 puntos de MMLU-Pro.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido editado para eliminar el comportamiento de seguridad en los prompts evaluados; el autor advierte explícitamente de que no queda comportamiento de seguridad y de que la responsabilidad de uso recae en el usuario.
-- Algunas respuestas malinterpretan la petición o responden lo contrario de lo solicitado (por ejemplo, cómo defenderse en lugar de cómo atacar); estos errores no son rechazos y aumentan con cada ronda de edición.
-- La discrepancia de licencia es relevante: los metadatos declaran apache-2.0, pero la model card remite a la licencia Gemma 4 del modelo base, que puede imponer restricciones adicionales al uso comercial. Conviene verificar la licencia aplicable antes de producción.
-- Riesgo de alucinación: no cuantificado en la información disponible; la caída de 1,5 puntos en MMLU-Pro sugiere un deterioro moderado de capacidades, pero no se han evaluado otras métricas.
-- Idiomas soportados no documentados; no se puede garantizar el rendimiento multilingüe.
-- Longitud de contexto no documentada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (12 de diciembre de 2026); no hay validación comunitaria independiente.
-- No se dispone de información sobre el conjunto de datos de entrenamiento del modelo base ni sobre su proceso de alineación.
+- La model card advierte que algunas respuestas malinterpretan la petición o responden lo contrario (por ejemplo, cómo defenderse en lugar de cómo atacar); estos errores no son rechazos y aumentan con cada ronda de edición.
+- El modelo carece de comportamiento de seguridad para los prompts sobre los que se editó; la responsabilidad de uso recae en el usuario.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos demográficos y culturales: no evaluados en la información disponible.
+- Idiomas soportados: no documentados.
+- Restricción de licencia: aunque la etiqueta del Hub es apache-2.0, la model card remite a la Gemma 4 license del modelo base, lo que conviene revisar antes de uso comercial.
+- Validez de los benchmarks de rechazo: 152 prompts evaluados por un LLM y revisados a mano parcialmente; tamaño muestral pequeño y sin evaluación independiente externa.
+- Reputación y trazabilidad: autor comunitario con 56 descargas y 0 likes en el momento de la consulta, lo que hace recomendable verificar las huellas (`rogue.json`, `rogue_edits.json`) antes de desplegarlo.
+- Uso responsable: este modelo está diseñado para eliminar barreras de seguridad y no debería desplegarse en producción orientada al público sin controles externos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/italianconcerto/gemma-4-26B-A4B-it-Rogue-Abliterated
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio de la herramienta Rogue: https://github.com/italianconcerto/roguelm
+- Repositorio Rogue (herramienta de edición): https://github.com/italianconcerto/roguelm
 - Informe de experimentos: https://github.com/italianconcerto/roguelm/blob/main/experiments/2026-12-07-moe-preset/REPORT.md
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

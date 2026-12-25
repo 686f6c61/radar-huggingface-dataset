@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "PGRG/Ling-3.0-tiny-FinQA-Joint-step150",
+  "slug": "pgrg-ling-3-0-tiny-finqa-joint-step150",
+  "author": "PGRG",
+  "url": "https://huggingface.co/PGRG/Ling-3.0-tiny-FinQA-Joint-step150",
+  "created_at": "2026-12-25T04:43:23.000Z",
+  "updated_at": "2026-12-25T05:12:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bailing_hybrid",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "base_model:inclusionAI/Ling-3.0-tiny",
+    "base_model:finetune:inclusionAI/Ling-3.0-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7893392800,
+  "parameters_human": "7.89B",
+  "storage_bytes": 15800214940,
+  "storage_human": "15.8 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.0-tiny",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wembanyama rejoint Gervin avec 16 matchs à 25 points, dont un …",
+      "url": "https://wesportfr.com/wembanyama-serie-25-points-record-gervin-spurs/",
+      "snippet": "1 day ago · Victor Wembanyama a marqué 25 points et pris 16 rebonds lors de la victoire des San Antonio Spurs chez les Brooklyn …"
+    }
+  ]
+}

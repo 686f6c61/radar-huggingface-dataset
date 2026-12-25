@@ -20,12 +20,12 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",
-  "storage_bytes": 127872532322,
-  "storage_human": "127.9 GB",
+  "storage_bytes": 119710864630,
+  "storage_human": "119.7 GB",
   "context_length": 262144,
   "base_model": null,
   "formats": [

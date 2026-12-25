@@ -2,58 +2,56 @@
 
 ## Resumen
 
-LLaVA-OneVision-2.5-4B-Instruct es un modelo vision-lenguaje (VLM) de 4B parámetros desarrollado por el equipo lmms-lab-encoder, dentro de la línea LLaVA-OneVision. Está diseñado para tareas de comprensión de imagen única, múltiples imágenes y vídeo, con una novedad destacada: soporta tanto inferencia offline clásica como **streaming de vídeo**, donde los fotogramas llegan uno a uno y el modelo decide en cada paso si permanecer en silencio o responder.
+LLaVA-OneVision-2.5-4B-Instruct (OV2.5-4B) es un modelo multimodal de 4B parámetros efectivos (5.253.089.792 parámetros totales según los metadatos del Hub) desarrollado por el grupo lmms-lab-encoder dentro del ecosistema LMMs-Lab. Resuelve un problema doble: unificar la comprensión de vídeo offline y en streaming con los mismos pesos, y mantener ese rendimiento en un tamaño que cabe en una GPU de consumo.
 
-El modelo combina un tower de visión con patch-16 y fusión 3×3 que logra una compresión espacial de 9× (un token visual por cada 48×48 píxeles), lo que permite procesar vídeos largos dentro de una ventana de contexto de 262k tokens. Además incorpora un modo "codec" que utiliza el coste de bits del codificador para empaquetar las regiones informativas del vídeo en unos pocos lienzos, y un esquema de ocho tokens de protocolo para las decisiones por fotograma en modo streaming.
+Su innovación principal es la tokenización alineada con códecs de vídeo: combina un muestreo uniforme de fotogramas con un modo "codec" que usa el coste de bits del encoder para empaquetar las regiones informativas de un vídeo en unos pocos lienzos, permitiendo streaming a plena tasa de fotogramas de hasta 30 FPS. Gracias a una torre de visión patch-16 con fusión 3×3 (un token visual por cada 48×48 píxeles, 9× de compresión espacial), los vídeos largos caben en una ventana de contexto de 262k tokens.
 
-Es relevante ahora porque unifica en un solo conjunto de pesos y una sola plantilla de chat los modos offline y streaming, algo poco común en modelos de esta escala, y ofrece licencia Apache 2.0 con pesos en safetensors. Los resultados publicados en benchmarks de vídeo (VideoMME, MVBench, LongVideoBench, TimeLens, entre otros) lo sitúan por delante de alternativas de tamaño similar como Qwen3.5-4B en varias tareas de vídeo y grounding temporal.
+Es relevante ahora porque demuestra que un modelo de 4B puede competir con alternativas de tamaño similar (Qwen3.5-4B) en benchmarks de vídeo largo, grounding temporal y streaming, y porque el cambio entre modo offline y streaming se hace con un simple flag en `apply_chat_template(..., streaming=True)`.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje multimodal tipo LLaVA-OneVision (tower de visión patch-16 con fusión 3×3 + LLM; detalles internos del LLM no disponibles) |
-| Parámetros totales | 5.253.089.792 (metadatos del Hub); el nombre comercial indica 4B |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262k tokens (según la model card) |
-| Tipos de cuantización | No disponible en la información proporcionada |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 10,5 GB) |
+| Arquitectura | Multimodal transformer (LLaVA-OneVision 2.5): torre de visión patch-16 con fusión 3×3 + LLM; definición exacta del backbone de texto no disponible |
+| Parametros totales | 5.253.089.792 (metadatos del Hub); tamaño nominal de la serie: 4B |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262k tokens |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, sin cifras oficiales de cuantización) |
+| Idiomas soportados | No disponible (la model card está en inglés y chino, pero no se declara lista de idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (biblioteca transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un modelo vision-lenguaje para entrada de imagen única, múltiples imágenes y vídeo. El componente de visión es un tower con patch-16 y fusión 3×3 que produce un token visual por cada 48×48 píxeles, lo que supone una compresión espacial de 9× y permite encajar vídeos largos en el contexto de 262k tokens. El modelo soporta dos modos de procesamiento de vídeo: muestreo uniforme de fotogramas y un modo *codec* que emplea el coste de bits del codificador para empaquetar las regiones informativas del vídeo en unos pocos lienzos.
+OV2.5-4B es un modelo multimodal de tipo LLaVA-OneVision 2.5 con dos componentes: una torre de visión de patch-16 con fusión espacial 3×3 y un modelo de lenguaje como decodificador. La fusión 3×3 reduce la densidad de tokens visuales a un token por cada 48×48 píxeles, lo que permite procesar vídeos largos dentro de los 262k tokens de contexto. Para vídeo, el modelo admite dos modos: muestreo uniforme de fotogramas y un modo codec que aprovecha el coste de bits del encoder H.264/HEVC para seleccionar las regiones informativas y empaquetarlas en lienzos compactos.
 
-En cuanto a la modalidad streaming, el modelo está entrenado para recibir fotogramas de uno en uno y decidir en cada paso si permanecer en silencio, responder o generar una descripción. Esta decisión se controla mediante ocho tokens de protocolo y se activa con `apply_chat_template(..., streaming=True)`, sin cambiar el resto de la entrada. No se proporcionan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se detalla la arquitectura interna del LLM base.
+El punto técnico distintivo es la unificación de offline y streaming con pesos compartidos. Ocho tokens de protocolo codifican la decisión por fotograma (permanecer en silencio, responder o describir), de modo que el modelo puede operar como asistente de vídeo en directo a hasta 30 FPS sin cambiar el resto de la entrada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se usaron RLHF o DPO.
 
 ## Capacidades
 
-- Comprensión de imagen única y de múltiples imágenes.
-- Comprensión de vídeo offline con muestreo uniforme de fotogramas.
-- Comprensión de vídeo en modo *codec*, empaquetando regiones informativas según el coste de bits.
-- Streaming de vídeo: procesamiento fotograma a fotograma con decisión por paso de permanecer en silencio, responder o describir.
-- Grounding temporal en vídeo (métricas mIoU/mAP en benchmarks TimeLens y JumpScore).
-- Comprensión de vídeo largo gracias al contexto de 262k tokens y la compresión espacial de 9×.
-- Generación de texto conversacional (pipeline `image-text-to-text`, etiqueta `conversational`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Capacidades especiales: modo streaming con tokens de protocolo; no se mencionan visión de audio ni modo thinking.
+- Comprensión de imagen única, múltiples imágenes y vídeo.
+- Vídeo offline y en streaming con el mismo modelo; cambio de modo mediante `apply_chat_template(..., streaming=True)`.
+- Streaming a plena tasa de fotogramas de hasta 30 FPS mediante tokenización basada en códecs.
+- Seis modos de protocolo por fotograma: permanecer en silencio, responder o describir (ocho tokens de protocolo).
+- Comprensión de vídeo largo: hasta 1024+ fotogramas en benchmarks de vídeo largo (LVBench, MLVU, LongVideoBench).
+- Localización temporal (grounding) en vídeo: tareas de tipo TimeLens y JumpScore.
+- Generación de texto conversacional con `pipeline_tag: image-text-to-text`.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling, function calling y uso como agente: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- **Vigilancia y análisis de vídeo en tiempo real**: el modo streaming permite alimentar fotogramas uno a uno y que el modelo decida cuándo emitir una alerta o descripción, lo que encaja en pipelines de cámaras donde no interesa generar texto en cada fotograma.
-- **Resumen y búsqueda en vídeos largos**: con 262k tokens de contexto y compresión 9×, el modelo puede procesar vídeos de larga duración (hasta cientos o miles de fotogramas según el benchmark) para responder preguntas sobre su contenido, como en tareas de LongVideoBench o LVBench.
-- **Grounding temporal en edición y postproducción**: los resultados en TimeLens (mIoU/mAP) indican que puede localizar eventos concretos en el tiempo, útil para generar marcas de corte o índices de escenas automáticamente.
-- **Análisis de vídeo egocéntrico**: los resultados en EgoSchema subset (80,0 en modo frames) lo hacen adecuado para aplicaciones de primera persona, como asistencia en grabaciones de acción o wearable.
-- **Comprensión de documentos con múltiples imágenes**: al soportar multi-imagen, puede emplearse para responder preguntas sobre conjuntos de capturas, diapositivas o páginas escaneadas en una misma conversación.
-- **Modo codec para transmisión con ancho de banda limitado**: en escenarios donde el vídeo se codifica con un códec estándar, el modo codec aprovecha el coste de bits para priorizar regiones informativas, reduciendo el número de tokens visuales necesarios.
-- **Asistente conversacional multimodal**: con la etiqueta `conversational` y pipeline `image-text-to-text`, puede integrarse en chats que combinen texto e imágenes en múltiples turnos.
+- Vigilancia y análisis de vídeo en directo: el modelo puede recibir fotogramas a 30 FPS y decidir por fotograma si mantener silencio o emitir una respuesta, lo que permite alertar de eventos concretos (intrusos, caídas, objetos abandonados) sin procesar el vídeo en diferido.
+- Indexación y búsqueda de archivos de vídeo largos: con 262k tokens de contexto y el modo codec, se pueden resumir o responder preguntas sobre grabaciones de varias horas (reuniones, clases, partidos) sin trocear el contenido.
+- Etiquetado temporal de contenidos para broadcast y publicidad: las tareas de grounding temporal (TimeLens, JumpScore) permiten localizar el instante exacto de una acción o de un patrón publicitario en el vídeo.
+- Asistentes accesibles para personas con discapacidad visual: descripción continua de escenas en tiempo real a través del streaming a 30 FPS, con la decisión por fotograma de describir o no para no saturar al usuario.
+- Análisis de vídeo ego (cámaras deportivas, gafas inteligentes): los buenos resultados en EgoSchema subset (80,0) lo hacen adecuado para resúmenes de primera persona en entornos de alta densidad temporal.
+- Revisión de calidad en producción audiovisual: detección de planos defectuosos, cortes o contenido fuera de guion mediante preguntas concretas sobre el vídeo con ventana de contexto amplia.
+- Integración en pipelines de búsqueda multimodal: extracción de descripciones y metadatos temporales para alimentar un índice vectorial, usando el modelo como generador de captions estructurados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan OV2.5-4B en modo codec y modo frames frente a Qwen3.5-4B:
+Los resultados publicados en la model card comparan OV2.5-4B en modo codec (TC) y modo fotogramas frente a Qwen3.5-4B.
 
 | Benchmark | OV2.5-4B (codec) | OV2.5-4B (frames) | Qwen3.5-4B |
 |---|---|---|---|
@@ -67,48 +65,52 @@ Los resultados publicados en la model card comparan OV2.5-4B en modo codec y mod
 | Video-MME-v2 | 17,2 | 16,4 | 15,5 |
 | EgoSchema subset | 79,8 | 80,0 | 68,2 |
 | Video-Index | 23,1 | 20,0 | 19,6 |
-| LVBench | 61,6 | 62,0 | 56,5 |
+| LVBench (vídeo largo) | 61,6 | 62,0 | 56,5 |
 | MLVU dev | 77,1 | 75,3 | 73,8 |
 | LongVideoBench val | 71,1 | 69,0 | 62,7 |
 | VideoEval-Pro | 64,6 | 64,4 | 62,8 |
 | TimeLens ActivityNet | 59,1 | 58,8 | 53,8 |
 | TimeLens Charades | 61,3 | 60,6 | 48,1 |
 | TimeLens QVHighlights | 70,3 | 68,4 | 67,5 |
+| JumpScore (mAP) | 85,1 | 82,0 | 33,6 |
 
-La model card incluye además la fila JumpScore (mAP), pero el valor queda truncado en la información proporcionada y no puede reproducirse. No se han publicado en la información disponible resultados de benchmarks de imagen o de texto puro (MMLU, HumanEval, GSM8K, etc.).
+La model card incluye además una tabla de streaming video cuyo contenido no estaba disponible en la información proporcionada. No hay resultados publicados de benchmarks de texto puro (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el repo pesa 10,5 GB en safetensors (parámetros totales 5.253.089.792). En precisión completa (fp32) serían unos 21 GB; en bf16/fp16, unos 10,5 GB solo de pesos, más overhead de activaciones y caché KV para contexto largo. Con cuantización de 8 bits o 4 bits podría reducirse a rangos aproximados de 5-6 GB y 3-4 GB respectivamente, aunque no se proporcionan cifras oficiales de cuantización.
-- **GPU recomendadas**: no disponibles en la información proporcionada. Por tamaño de pesos, cabría esperar que una GPU consumer de 16-24 GB (por ejemplo RTX 4090) pueda ejecutar bf16 con contexto moderado, y GPUs de datacenter (A100, H100) para contextos de 262k tokens; estas estimaciones no están confirmadas por la model card.
-- **Cabe en consumer GPU**: no confirmado oficialmente; por el tamaño de los pesos (10,5 GB en safetensors) es plausible en GPUs de 16 GB o más en bf16, y en GPUs de 8-12 GB con cuantización, pero requiere verificación.
-- **Opciones de despliegue**: la librería indicada es `transformers` con `custom_code`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- **Latencia y throughput estimados**: no disponibles.
+- VRAM estimada para inferencia: con 5.253.089.792 parámetros, en bf16 el peso ocupa unos 10,5 GB (coincide con el tamaño del repo, 10,5 GB) más el coste de activaciones y KV cache para hasta 262k tokens, que es el factor dominante en vídeo largo.
+- GPU recomendadas: A100 40/80 GB y H100 para contexto largo y streaming a 30 FPS; RTX 4090 (24 GB) es suficiente en bf16 para contexto moderado.
+- GPU de consumo: cabe en RTX 4090 y en tarjetas de 16 GB con cuantización de 8 bits; en 4 bits podría entrar en 8-10 GB, aunque no se publican cuantizaciones oficiales.
+- Opciones de despliegue: transformers (librería declarada, con `custom_code`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. El streaming a 30 FPS se anuncia como capacidades de la arquitectura, pero no se publican cifras de latencia evaluadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento destacado |
-|---|---|---|---|---|
-| LLaVA-OneVision-2.5-4B-Instruct | 4B (5,25B en metadatos) | 262k | Apache 2.0 | MVBench 75,5; LongVideoBench 71,1; TimeLens Charades 61,3 (codec) |
-| Qwen3.5-4B | 4B (según nombre) | No disponible | No disponible | MVBench 64,0; LongVideoBench 62,7; TimeLens Charades 48,1 |
-| Alternativas adicionales | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | VideoMME (sin subs) | LVBench | LongVideoBench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| LLaVA-OneVision-2.5-4B-Instruct | 4B (5,25B totales) | 262k | 71,9 (codec) | 61,6 | 71,1 | Apache-2.0 | Hugging Face (transformers) |
+| Qwen3.5-4B | 4B | no disponible | 71,7 | 56,5 | 62,7 | no disponible | referenciado en la model card |
+| Otras alternativas de ~4B multimodal | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparativa directa publicada en la model card es frente a Qwen3.5-4B, con ventaja de OV2.5-4B en la mayoría de benchmarks de vídeo y grounding temporal, salvo en VideoMME con subtítulos y TOMATO (modo codec). No se dispone de datos de otros modelos comparables en la información proporcionada.
+Frente a Qwen3.5-4B, OV2.5-4B gana en vídeo largo (LVBench +5,1; LongVideoBench +8,4), grounding temporal (Charades +13,2; JumpScore +51,5) y NextQA (+5,7); pierde ligeramente en VideoMME con subtítulos (74,7 frente a 75,9).
 
 ## Limitaciones y advertencias
 
-- No se especifican los idiomas soportados, por lo que el rendimiento multilingüe es desconocido.
-- No se detalla la composición del dataset de entrenamiento ni si hubo RLHF/DPO, lo que dificulta evaluar sesgos y alineación.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo VLM, puede generar descripciones plausibles pero incorrectas de imágenes o vídeos.
-- El contexto de 262k tokens es amplio, pero el coste de atención y memoria crece con la longitud; en vídeos muy largos el rendimiento puede degradarse (los benchmarks muestran configuraciones variables de fotogramas y resolución).
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos de los componentes base del LLM y del tower de visión, no detallados aquí.
-- La etiqueta `custom_code` implica que la carga requiere `trust_remote_code=True` en transformers, con el riesgo de seguridad asociado a ejecutar código del repositorio.
-- El modo streaming depende de tokens de protocolo específicos y de la plantilla de chat; cambios en la plantilla o en el pipeline pueden romper el comportamiento.
-- No se han publicado resultados de benchmarks de imagen o de texto puro en la información disponible, por lo que su rendimiento en esas tareas es desconocido.
+- Sesgos conocidos: no disponibles en la model card; al ser un modelo multimodal entrenado con datos web, cabe esperar sesgos de género, etnia y contexto cultural, pero no se documentan.
+- Riesgo de alucinación: no se documenta; en tareas de descripción de vídeo en streaming el riesgo de inventar contenido por fotograma es relevante y no hay evaluación publicada de ello.
+- Rendimiento en texto puro y en tareas de lenguaje, matemáticas o código: sin benchmarks publicados.
+- Idiomas: la lista de idiomas soportados no está declarada; la model card solo existe en inglés y chino.
+- Contexto: los 262k tokens son un techo teórico; con vídeo a 30 FPS la ventana se agota en pocos minutos, por lo que el streaming sostenido requiere ventanas deslizantes.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene revisar las licencias de los componentes de visión y del backbone de texto, que no se detallan.
+- `custom_code` en transformers: requiere confiar en código remoto al cargar el modelo (`trust_remote_code=True`), lo que implica revisión de seguridad en producción.
+- Resultados de la tabla de streaming video no disponibles para verificación.
+- Requiere el entorno de evaluación exacto (resoluciones y número de tokens indicados en la tabla, p. ej. TC128×313.600) para reproducir las cifras.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lmms-lab-encoder/LLaVA-OneVision-2.5-4B-Instruct
-- GitHub del proyecto: https://github.com/EvolvingLMMs-Lab/LLaVA-OneVision-2.5
-- Página del proyecto: próximamente (según la model card)
-- Informe técnico: próximamente (según la model card)
+- Modelo en Hugging Face: https://huggingface.co/lmms-lab-encoder/LLaVA-OneVision-2.5-4B-Instruct
+- Repositorio de código: https://github.com/EvolvingLMMs-Lab/LLaVA-OneVision-2.5
+- Página del proyecto: https://evolvinglmms-lab.github.io/LLaVA-OneVision-2.5/
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.38897
+- Página del paper en HF: https://huggingface.co/papers/2612.38897
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

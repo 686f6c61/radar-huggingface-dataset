@@ -2,93 +2,84 @@
 
 ## Resumen
 
-FLAN-T5 Large es un modelo de lenguaje encoder-decoder basado en la arquitectura T5, desarrollado originalmente por Google Research y publicado en el paper "Scaling Instruction-Finetuned Language Models" (Chung et al., 2022). Este repositorio concreto, `SafaaYaseer/flan-t5-large-colab`, es una copia del modelo original `google/flan-t5-large` subida por un estudiante como parte de un experimento de curso en Google Colab. No contiene ningún ajuste fino ni modificación respecto al original: es un reupload con fines didácticos.
+flan-t5-large-colab es una réplica no modificada del modelo FLAN-T5 Large de Google, subida a Hugging Face por el usuario SafaaYaseer como parte de un experimento de curso de Data Science en Google Colab. No se ha realizado ningún tipo de ajuste fino ni entrenamiento adicional: el autor confirma que se trata del modelo preentrenado original, cargado y probado para tareas de resumen y respuesta a preguntas.
 
-El modelo resuelve tareas de procesamiento del lenguaje natural en formato texto-a-texto: resumen, respuesta a preguntas, traducción, clasificación y razonamiento sencillo. Con 783 millones de parámetros, se sitúa en la gama media de la familia T5 y es adecuado para entornos con recursos limitados. Su relevancia actual es principalmente educativa y como referencia de un modelo instruction-tuned clásico, no como una alternativa de vanguardia frente a los LLM decoder-only contemporáneos.
+FLAN-T5 Large es un modelo encoder-decoder basado en la arquitectura T5 (Text-to-Text Transfer Transformer) con 783 millones de parámetros, ajustado mediante instrucciones sobre el checkpoint T5 original. Su relevancia radica en su robustez en tareas de generación condicionada a instrucciones con un coste computacional moderado, aunque este repositorio concreto aporta poco valor añadido frente al repositorio oficial de Google.
 
-El repositorio tiene 43 descargas y 0 likes, fue creado el 27 de noviembre de 2026 y ocupa 3,1 GB. No dispone de pipeline declarado, licencia especificada ni idiomas indicados en los metadatos de Hugging Face.
+El modelo está orientado a inglés, se distribuye bajo licencia Apache 2.0 y se puede cargar directamente con la librería `transformers`. Su pipeline declarado en el Hub es `summarization`, aunque el modelo original soporta múltiples tareas de text-to-text.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5) |
-| Parametros totales | 783.150.080 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el T5 original soporta 512 tokens de entrada/salida) |
-| Tipos de cuantizacion | no disponible en el repositorio; el modelo original admite fp32, fp16 y bf16, y cuantizaciones GGUF/ONNX de terceros |
-| Idiomas soportados | no disponibles en los metadatos; el modelo original esta entrenado principalmente en ingles con capacidad multilingue limitada |
-| Licencia | no disponible en los metadatos del repositorio; el modelo original google/flan-t5-large se distribuye bajo Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | T5 (encoder-decoder transformer) |
+| Parámetros totales | 783.150.080 (~783 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo original T5 admite típicamente hasta 512 tokens de entrada) |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones derivadas como int8/4bit no están publicadas en el repo) |
+| Idiomas soportados | inglés (`language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 3,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura T5 (Text-to-Text Transfer Transformer): un transformer encoder-decoder con mecanismo de atencion completo, normalizacion RMSNorm y embeddings relativos de posicion. FLAN-T5 Large cuenta con 24 capas de encoder y 24 de decoder, dimensión de modelo de 1024 y 16 cabezas de atencion, sumando 783 millones de parametros. El entrenamiento original combina preentrenamiento sobre el corpus C4 con un proceso de instruction fine-tuning (FLAN) sobre una mezcla de mas de 1.800 tareas formuladas como texto-a-texto, incluyendo tareas de razonamiento, QA, resumen y clasificacion.
+El modelo es una instancia del FLAN-T5 Large original de Google, que a su vez deriva de la arquitectura T5: un transformer encoder-decoder con mecanismo de atención completo (no lineal ni híbrido), normalización de capas y embeddings relativos de posición. El preentrenamiento original de T5 se realizó con un objetivo span-corruption sobre grandes corpus multilingües, y el ajuste posterior de FLAN convirtió el modelo en un modelo instruccional mediante una mezcla de tareas supervisadas formuladas como texto-a-texto.
 
-El autor de este repositorio indica explicitamente que no realizo ningun ajuste fino ni entrenamiento adicional: solo cargo el modelo y el tokenizer en Google Colab y probo tareas de resumen y respuesta a preguntas. Por tanto, los pesos son identicos a los del checkpoint original de Google. No se documentan innovaciones tecnicas adicionales ni procesos de RLHF/DPO en este repositorio.
+En este repositorio no se ha realizado entrenamiento, ajuste fino, RLHF, DPO ni ninguna modificación de los pesos. El autor documenta únicamente la carga del modelo y el tokenizador en Google Colab y la ejecución de pruebas de resumen y pregunta-respuesta (por ejemplo, "What is the capital of France?" → "Paris"). No hay innovaciones técnicas adicionales ni cambios en el vocabulario o en la configuración.
 
 ## Capacidades
 
-- Generacion de texto condicionada a una instruccion en formato texto-a-texto.
-- Resumen de documentos (probado por el autor en Colab).
-- Respuesta a preguntas extractiva y generativa (ejemplo documentado: "What is the capital of France?" → "Paris").
-- Traduccion entre idiomas, heredada del preentrenamiento multilingue parcial del T5 original.
-- Clasificacion de texto y analisis de sentimiento mediante formulacion como tarea generativa.
-- Razonamiento de sentido comun y tareas de inferencia linguistica (NLI) gracias al instruction tuning FLAN.
-- No dispone de tool calling, function calling ni soporte nativo de agentes.
-- No dispone de modo thinking, vision ni audio.
-- Capacidades multilingues limitadas y no documentadas en este repositorio.
+- Generación de texto condicionada a instrucciones (text-to-text).
+- Resumen de documentos en inglés (pipeline declarado: `summarization`).
+- Respuesta a preguntas extractiva y generativa en inglés.
+- Traducción y reformulación básica dentro del formato instruccional de FLAN.
+- Razonamiento lingüístico y tareas de clasificación reformuladas como texto.
+- Integración con la librería `transformers` y con text-generation-inference (etiqueta `text-generation-inference` presente en el repo).
+- No soporta tool calling, agentes, visión ni audio de forma nativa.
+- Capacidad multilingüe: no documentada en este repositorio; el campo de idioma declara únicamente inglés.
 
 ## Casos de uso
 
-- Resumen automatico de articulos y documentos: el modelo puede recibir un texto y generar un resumen condensado en una sola pasada, adecuado para pipelines de procesamiento por lotes donde no se requiere contexto largo.
-- Respuesta a preguntas sobre dominios cerrados: formulado como "responde a la pregunta dado el contexto", sirve para construir sistemas de QA extractiva sobre bases documentales pequenas.
-- Clasificacion de tickets de soporte: convirtiendo cada ticket en una instruccion de clasificacion, el modelo asigna categorias con bajo coste computacional.
-- Generacion de pares pregunta-respuesta para aumentar datasets de entrenamiento: util en proyectos de anotacion automatica donde se necesita volumen y no precision absoluta.
-- Traduccion asistida de textos cortos: para frases o parrafos de hasta unas pocas centenas de tokens, con calidad aceptable en pares de idiomas bien representados.
-- Prototipado educativo y experimentacion en Colab: al ser un modelo de 783 M de parametros, cabe en GPU gratuita de Colab (T4, 16 GB) en fp16 y permite iterar rapidamente en cursos y talleres.
-- Analisis de sentimiento en resenas de producto: formulando la tarea como generacion de una etiqueta, se integra en pipelines de monitorizacion de opinion.
+- Resumen automático de artículos o informes en inglés: el modelo se invoca con el prefijo "summarize:" y devuelve un resumen condensado; su tamaño de 783 M permite ejecutarlo en una GPU de gama media para procesar lotes de documentos.
+- Respuesta a preguntas sobre documentos cortos: mediante el prefijo "question:" y el contexto en el prompt, útil para sistemas de FAQ o extracción de datos en formularios.
+- Prototipado docente en Google Colab: el repositorio está pensado para experimentación académica, por lo que sirve como punto de partida para ejercicios de NLP sin requerir descarga del checkpoint oficial.
+- Clasificación y extracción de entidades reetiquetadas como tareas de texto: al ser un modelo instruccional, se le puede pedir "extract the names from: ..." para pipelines simples de procesamiento documental.
+- Generación aumentada por recuperación (RAG) ligera: como generador de respuestas a partir de fragmentos recuperados, con la ventaja de que el coste de inferencia es bajo para un modelo encoder-decoder.
+- Traducción y paráfrasis dentro del inglés: reformulación de textos o adaptación de estilo en contenidos editoriales.
+- Fine-tuning posterior sobre datos propios: al estar en formato safetensors y bajo Apache 2.0, se puede reentrenar para dominios específicos (legal, sanidad) con recursos moderados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias ni el autor reporta metricas mas alla de pruebas cualitativas en Colab. Los resultados del modelo original FLAN-T5 Large pueden consultarse en el paper de Chung et al. (2022), pero no se reproducen aqui para no atribuir datos no verificados a este repositorio.
+No se han publicado resultados de benchmarks en la información disponible. El autor no incluye tablas de MMLU, GSM8K, HumanEval ni métricas equivalentes; el modelo es idéntico al checkpoint oficial `google/flan-t5-large`, cuyos resultados pueden consultarse en la documentación original de Google.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 3,1 GB solo para pesos, mas activaciones y cache; en la practica unos 4-6 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 1,6 GB para pesos; en la practica 2-3 GB con batch pequeno.
-- Cabe en GPU de consumo: si, en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB) y en la GPU T4 gratuita de Google Colab.
-- GPU recomendadas para produccion: T4, L4, A10G para throughput moderado; A100/H100 no son necesarias para este tamano.
-- Opciones de despliegue: transformers con PyTorch, Text Generation Inference (TGI), vLLM (soporte encoder-decoder limitado), ONNX Runtime y llama.cpp mediante conversion a GGUF de terceros.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; para 783 M de parametros en una T4 se espera un throughput del orden de decenas de peticiones por segundo con batch pequeno, pero no se aporta medicion verificada.
+- VRAM estimada en pesos fp32: aproximadamente 3,1 GB; en fp16/bf16: aproximadamente 1,6 GB; en int8: aproximadamente 0,8 GB.
+- GPU recomendadas: NVIDIA A100, H100, L4, V100 o RTX 3090/4090 para inferencia y fine-tuning moderado.
+- Cabe en GPU de consumo: sí, en modelos con al menos 4 GB de VRAM (GTX 1660 Ti, RTX 3050, RTX 4060) en fp16, y en cuantización int8 en GPUs de 2 GB con restricciones.
+- Opciones de despliegue: `transformers` (carga estándar con `AutoModelForSeq2SeqLM`), text-generation-inference (soporte declarado en las etiquetas), ONNX Runtime y, en general, cualquier runtime compatible con T5; no se indica compatibilidad con llama.cpp ni Ollama en la información del repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SafaaYaseer/flan-t5-large-colab | 783 M | no disponible (T5 original: 512) | Encoder-decoder T5 | no disponible en el repo (original Apache 2.0) | Hugging Face, 43 descargas |
-| google/flan-t5-large | 783 M | 512 | Encoder-decoder T5 | Apache 2.0 | Hugging Face, ampliamente usado |
-| google/flan-t5-base | 248 M | 512 | Encoder-decoder T5 | Apache 2.0 | Hugging Face |
-| google/flan-t5-xl | 3 B | 512 | Encoder-decoder T5 | Apache 2.0 | Hugging Face |
-
-La diferencia principal frente a `google/flan-t5-large` es unicamente la procedencia del repositorio: los pesos son los mismos, pero el repositorio original ofrece documentacion completa, licencia declarada y mantenimiento. Frente a modelos decoder-only modernos de tamano similar (por ejemplo, variantes de 1-3 B parametros), FLAN-T5 Large carece de contexto largo y de soporte de tool calling, pero es mas eficiente en tareas seq2seq clasicas.
+| SafaaYaseer/flan-t5-large-colab | 783 M | no disponible (T5: 512) | Apache 2.0 | Hugging Face | Réplica del checkpoint oficial, sin modificaciones |
+| google/flan-t5-large | 783 M | 512 | Apache 2.0 | Hugging Face | Repositorio oficial de referencia |
+| google/flan-t5-base | 250 M | 512 | Apache 2.0 | Hugging Face | Versión reducida, menor calidad |
+| google/flan-t5-xl | 3 B | 512 | Apache 2.0 | Hugging Face | Versión más grande de la misma familia |
 
 ## Limitaciones y advertencias
 
-- Es un reupload sin ajuste fino: no aporta ninguna mejora sobre `google/flan-t5-large`.
-- La licencia no esta declarada en los metadatos del repositorio, lo que genera incertidumbre legal para uso comercial aunque el original sea Apache 2.0.
-- No se documentan idiomas soportados; el modelo original esta centrado en ingles y su rendimiento en castellano es limitado.
-- Riesgo de alucinacion en tareas generativas abiertas, especialmente en QA sin contexto.
-- Ventana de contexto corta (512 tokens en el original), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Sin soporte de tool calling, agentes ni razonamiento multi-paso nativo.
-- Sesgos heredados del corpus C4 y de las tareas FLAN, no evaluados en este repositorio.
-- Repositorio con 0 likes y 43 descargas: no hay garantia de mantenimiento ni de integridad a largo plazo; para produccion se recomienda usar el repositorio oficial de Google.
-- El autor indica que solo probo el modelo; no hay validacion de calidad mas alla de ejemplos anecdoticos.
+- Sesgos heredados del modelo original FLAN-T5: los corpus de entrenamiento de T5 y las tareas instruccionales pueden introducir sesgos de género, culturales y geográficos.
+- Riesgo de alucinación: como todo modelo generativo de tamaño medio, puede producir respuestas plausibles pero incorrectas, especialmente en preguntas factuales.
+- Limitación de idioma: el repositorio declara únicamente inglés; no hay evidencia de rendimiento multilingüe en esta versión.
+- Restricción de contexto: aunque el repositorio no lo documenta, el modelo original T5 está limitado a 512 tokens de entrada, lo que limita documentos de entrada extensos.
+- Licencia: Apache 2.0 permite uso comercial y modificación con atribución; sin embargo, el modelo no incluye garantías ni cláusulas de responsabilidad.
+- Es un repositorio de curso: no hay mantenimiento activo ni soporte del autor; para uso en producción es preferible el repositorio oficial `google/flan-t5-large`.
+- Advertencia de producción: verificar el hash y la integridad de los pesos frente al checkpoint oficial si se va a desplegar en un entorno real.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SafaaYaseer/flan-t5-large-colab
-- Modelo original: https://huggingface.co/google/flan-t5-large
-- Paper de FLAN-T5 (Chung et al., 2022): https://arxiv.org/abs/2210.11416
-- Paper original de T5 (Raffel et al., 2019): https://arxiv.org/abs/1910.10683
-- Repositorio de transformers: https://github.com/huggingface/transformers
+- Modelo original de Google: https://huggingface.co/google/flan-t5-large

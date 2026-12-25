@@ -2,90 +2,129 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-31b-translate-en-nl-GGUF` es una coleccion de cuantizaciones GGUF estaticas del modelo `yhavinga/gemma-4-31b-translate-en-nl`, un ajuste fino de Gemma 4 de 31 mil millones de parametros especializado en traduccion de ingles a neerlandes. Lo publica mradermacher, autor conocido por convertir modelos de Hugging Face a formatos cuantizados para inferencia local con llama.cpp y derivados.
+El modelo `gemma-4-31b-translate-en-nl-GGUF` es una colección de cuantizaciones GGUF del modelo `yhavinga/gemma-4-31b-translate-en-nl`, un modelo de traducción inglés-holandés afinado sobre la arquitectura Gemma 4 de Google. Lo publica el cuantizador mradermacher, que convierte los pesos originales en formato GGUF para facilitar la ejecución en entornos locales con llama.cpp, Ollama u otros motores compatibles. El modelo está pensado para traducciones del inglés al holandés dentro de la categoría de modelos de traducción.
 
-El modelo base parte de la familia Gemma 4 (desarrollada por Google) y ha sido entrenado con un corpus paralelo y bilingue compuesto por datasets como FineWeb-2, Europarl, OPUS Books, transcripciones parlamentarias neerlandesas y datos sinteticos generados con Gemma 4. La ficha del autor menciona un modo dual ("dual-mode") y el uso de MaxText/JAX sobre TPU en el proceso de entrenamiento, aunque no se detallan los hiperparametros.
+Con 30.697.345.596 parámetros (aproximadamente 30,7 mil millones), se trata de un modelo de gran tamaño que antes requería infraestructura de servidor o GPU de gama alta, pero que gracias a las cuantizaciones GGUF puede ejecutarse en configuraciones de consumo extremas o en servidores con memoria adecuada. El repositorio incluye 13 variantes de cuantización, desde Q2_K (12,0 GB) hasta Q8_0 (32,7 GB), más dos suplementos multimodales (mmproj). La licencia declarada en los metadatos es Apache 2.0, con enlace a la licencia oficial de Gemma 4, y los idiomas soportados son inglés y holandés.
 
-Su relevancia practica radica en ofrecer una alternativa de traduccion EN-NL de alta calidad, ejecutable en hardware local o en servidores modestos mediante cuantizaciones que van desde 12 GB (Q2_K) hasta 32,7 GB (Q8_0), con licencia Apache 2.0 declarada en el repositorio.
+Es relevante ahora porque permite desplegar un traductor inglés-holandés de 30,7B parámetros en local con memoria asequible (a partir de 12 GB de pesos), algo imposible sin las cuantizaciones GGUF estáticas de calidad. El modelo base fue entrenado probablemente con MaxText/JAX sobre TPU y soporta etiquetas de modo dual (según los tags "dual-mode"), aunque la model card no detalla cómo activarlo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4; detalles internos no disponibles) |
-| Parametros totales | 30.697.345.596 (aproximadamente 30,7 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (Gemma 4); detalles exactos no disponibles |
+| Parámetros totales | 30.697.345.596 (≈30,7B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en, nl |
-| Licencia | apache-2.0 (enlace a licencia Gemma 4 en la model card) |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en safetensors/transformers |
-| Tamano del repositorio | 213,9 GB |
-| Pipeline | translation |
-| Modelo base | yhavinga/gemma-4-31b-translate-en-nl |
+| Licencia | Apache 2.0 (metadatos); enlace a Gemma 4 license |
+| Formato de pesos | GGUF |
+
+Otras especificaciones relevantes:
+
+- Tamaño del repositorio: 213,9 GB (todos los archivos).
+- Librería: transformers.
+- Pipeline declarado: translation.
+- Modelo base: `yhavinga/gemma-4-31b-translate-en-nl`.
+- Etiquetas técnicas: `maxtext`, `jax`, `tpu`, `dual-mode`, `conversational`, `endpoints_compatible`.
+- Descargas registradas: 3566; likes: 0.
+- Creado: 2026-12-21; actualizado: 2026-12-22.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Gemma 4 de 31B orientado a traduccion ingles-neerlandes. La model card del cuantizador no describe la arquitectura interna mas alla de la etiqueta `gemma-4` y las menciones a `maxtext`, `jax` y `tpu`, lo que sugiere que el entrenamiento del modelo base se realizo sobre infraestructura TPU con el framework MaxText de Google. No se especifican numero de capas, dimensiones de atencion, tipo de atencion (global/local, GQA, etc.) ni si existe mezcla de expertos.
+El modelo deriva de la arquitectura Gemma 4 de Google, un transformer con aproximadamente 30,7 mil millones de parámetros totales. La model card no detalla la arquitectura interna (número de capas, dimensiones, mecanismos de atención, si es denso o MoE), por lo que ese desglose no está disponible. Los tags indican que el entrenamiento o conversión del modelo base involucró MaxText sobre JAX y TPU, lo que sugiere un pipeline de entrenamiento propio del ecosistema Google y no una simple reutilización del checkpoint oficial.
 
-Los datos de entrenamiento listados incluyen: `yhavinga/dutch-prose-refined-bt-en-nl-gemma4`, `yhavinga/fineweb-2-bt-en-nl-gemma4`, `yhavinga/handelingen-tweede-kamer-bt-en-nl-gemma4`, `HuggingFaceFW/fineweb-2`, `yhavinga/dutch-handelingen-modern`, `Helsinki-NLP/europarl`, `Helsinki-NLP/opus_books`, `sentence-transformers/parallel-sentences-global-voices` y `yhavinga/flan-nl`. Varios de estos datasets tienen el sufijo `bt-en-nl-gemma4`, lo que indica traducciones inversas generadas con Gemma 4 (back-translation). No se indica el numero total de tokens, la composicion exacta ni si hubo RLHF, DPO o SFT posterior. La etiqueta "dual-mode" sugiere que el modelo podria aceptar dos formatos de prompt o modos de operacion (traduccion directa y quizas otro), pero no se documenta en la informacion disponible.
+El modelo fue afinado específicamente para traducción inglés-holandés. Los conjuntos de datos declarados en la ficha son una mezcla de corpus bilingües y monolingües: `yhavinga/dutch-prose-refined-bt-en-nl-gemma4` y `yhavinga/handelingen-tweede-kamer-bt-en-nl-gemma4` (traducciones retro-traducidas generadas con Gemma 4), `HuggingFaceFW/fineweb-2`, `yhavinga/dutch-handelingen-modern`, `Helsinki-NLP/europarl`, `Helsinki-NLP/opus_books`, `sentence-transformers/parallel-sentences-global-voices` y `yhavinga/flan-nl`. No se informa del número total de tokens de entrenamiento ni de si hubo RLHF o DPO. El tag `dual-mode` sugiere que el modelo admite dos modos de funcionamiento, probablemente un modo generativo estándar y otro orientado a traducción, pero la model card no lo documenta; tampoco se detalla la activación de ese modo.
+
+Las cuantizaciones son estáticas (cuantización de tensor de salida, `output_tensor_quantised: 1`) y no se ofrecen variantes con imatrix/weighted, según indica el cuantizador. La model card recomienda Q4_K_S o Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality".
 
 ## Capacidades
 
-- Traduccion de texto de ingles a neerlandes, tarea principal del ajuste fino.
-- Generacion de texto conversacional (etiqueta `conversational` en los metadatos).
-- Soporte multimodal implicito: el repositorio incluye ficheros `mmproj-Q8_0.gguf` y `mmproj-f16.gguf` (proyector multimodal), lo que indica que el modelo base Gemma 4 tiene capacidad de vision, aunque no se detalla su uso en traduccion.
-- Modo dual segun las etiquetas del repositorio (funcionamiento exacto no documentado).
-- Capacidades de tool calling, agentes, razonamiento multi-paso o matemáticas: no disponibles en la informacion proporcionada.
+- Traducción directa del inglés al holandés en tareas generales y de dominio especializado (prosa, debates parlamentarios modernos, Europarl, libros).
+- Generación de texto conversacional (tag `conversational`), presumiblemente orientada a tareas de traducción en flujo de chat.
+- Modos de funcionamiento duales (tag `dual-mode`); no se detalla el mecanismo ni los modos concretos.
+- Soporte multimodal declarado mediante los archivos mmproj-Q8_0 y mmproj-f16, aunque la ficha no describe las entradas (imagen, audio) ni tareas soportadas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), pensado para despliegue con formatos estándar.
+- No se documenta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades de código, matemáticas ni razonamiento general fuera del dominio de traducción.
 
 ## Casos de uso
 
-- Traduccion automatica de documentacion tecnica EN-NL: el modelo puede traducir manuales, articulos y guias manteniendo terminologia gracias a su ajuste fino sobre corpus paralelos como Europarl y OPUS Books.
-- Localizacion de sitios web y aplicaciones: integrado via llama.cpp o servidor compatible con la API de OpenAI, permite traducir cadenas de interfaz y contenido dinamico en entornos con requisitos de soberania de datos.
-- Traduccion de actas parlamentarias y textos administrativos: el entrenamiento incluye `handelingen-tweede-kamer` y `dutch-handelingen-modern`, lo que lo hace adecuado para dominios institucionales neerlandeses.
-- Procesamiento por lotes en infraestructura propia: las cuantizaciones Q4_K_M (18,8 GB) permiten ejecutar traduccion masiva en una unica GPU de 24 GB, sin depender de APIs externas.
-- Traduccion asistida en entornos sin conexion: al ser GGUF, puede desplegarse en estaciones de trabajo con llama.cpp u Ollama para traducir documentos confidenciales sin salida a Internet.
-- Generacion de datos paralelos sinteticos: el modelo puede producir pares EN-NL para aumentar datasets de entrenamiento de otros sistemas de traduccion o de clasificacion multilingue.
-- Traduccion de conversaciones y soporte al cliente en neerlandes: la etiqueta `conversational` y el pipeline de traduccion permiten usarlo en pipelines de atencion al cliente que reciben texto en ingles y responden en neerlandes.
+- Traducción de documentación técnica inglés-holandés en local: el modelo de 30,7B en Q4_K_S (17,9 GB) puede ejecutarse en una máquina con 24 GB de VRAM o con descarga en RAM, y traducir READMEs, manuales y guías manteniendo la terminología; adecuado cuando no se quiere enviar contenido a servicios en la nube.
+- Localización de sitios web y aplicaciones: con pipeline de traducción y el tag `conversational`, se puede integrar en un sistema que reciba segmentos en inglés y devuelva holandés para actualizar cadenas de i18n, aprovechando la especialización del modelo en prosa holandesa.
+- Traducción de actas parlamentarias y textos administrativos: los datasets de entrenamiento incluyen `handelingen-tweede-kamer-bt-en-nl-gemma4` y `dutch-handelingen-modern`, por lo que el modelo está expuesto a registro formal y terminología política; útil para digitalizar colecciones de actas o archivos de gobierno.
+- Traducción de libros y textos literarios: la inclusión de `Helsinki-NLP/opus_books` sugiere exposición a prosa literaria; el modelo puede usarse para traducir capítulos y revisar por humano, con tamaño Q5_K_M o Q6_K para reducir pérdida de calidad.
+- Investigación en traducción automática: el modelo es un punto de partida para experimentos de ajuste fino o destilación sobre pares inglés-holandés, y las cuantizaciones GGUF permiten evaluar el efecto de la cuantización en BLEU/COMET con la misma base.
+- Despliegue soberano o privado para instituciones neerlandesas: al estar bajo licencia Apache 2.0 en los metadatos y poder ejecutarse con llama.cpp, encaja en entornos con requisitos de residencia de datos, sin depender de APIs externas.
+- Traducción en flujos con guías de estilo: gracias al tag `dual-mode`, se podría preparar un modo instructivo con prompts que impongan terminología o registro, aunque el mecanismo exacto debe validarse contra la model card original (no disponible en la información proporcionada).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): aproximadamente 12 GB con Q2_K, 17,9-18,8 GB con Q4_K_S/Q4_K_M, 21,4-21,9 GB con Q5, 25,3 GB con Q6_K y 32,7 GB con Q8_0. Hay que sumar el proyector multimodal (0,9-1,3 GB) si se usa vision y el espacio para la cache KV.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para cuantizaciones Q6_K/Q8_0; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M/Q5_K_M; GPUs de 16 GB solo con Q2_K/Q3_K_S y contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB solo con cuantizaciones muy agresivas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`), y el modelo base en formato transformers con vLLM o TGI si se dispone de VRAM suficiente (mas de 60 GB en fp16).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos; añadir margen para KV cache y overhead):
+  - Q2_K: ~12,0 GB.
+  - Q3_K_S: ~13,9 GB.
+  - Q3_K_M: ~15,4 GB.
+  - Q3_K_L: ~16,7 GB.
+  - IQ4_XS: ~17,0 GB.
+  - Q4_K_S: ~17,9 GB.
+  - Q4_K_M: ~18,8 GB.
+  - Q5_K_S: ~21,4 GB.
+  - Q5_K_M: ~21,9 GB.
+  - Q6_K: ~25,3 GB.
+  - Q8_0: ~32,7 GB.
+  - Suplementos multimodales: mmproj-Q8_0 (~0,9 GB), mmproj-f16 (~1,3 GB).
+- GPU recomendadas: para Q4_K_S/Q4_K_M, RTX 3090/4090 (24 GB) o A6000/L40S; para Q5_K_M, GPU de 24 GB con margen ajustado o 32 GB; para Q6_K y Q8_0, A100/H100 (40-80 GB) o RTX 5090/A6000 dual.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con Q4_K_S (17,9 GB) o Q4_K_M (18,8 GB) dejando espacio para contexto; Q5_K_M y superiores pueden no caber con contextos largos. En GPUs de 16 GB solo caben configuraciones muy limitadas o requieren descarga parcial a RAM (slow).
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, vLLM (con backend GGUF), TGI si soporta GGUF. El tag `endpoints_compatible` indica compatibilidad con servidores de endpoints estándar.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependen fuertemente de la GPU, la cuantización y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mradermacher/gemma-4-31b-translate-en-nl-GGUF | 30,7B | no disponible | Traduccion EN-NL | Apache 2.0 | GGUF en HF |
-| yhavinga/gemma-4-31b-translate-en-nl | 30,7B | no disponible | Traduccion EN-NL | Apache 2.0 | Transformers en HF |
-| Helsinki-NLP/opus-mt-en-nl | no disponible | no disponible | Traduccion EN-NL | no disponible | HF (modelo Marian) |
-| Modelos NLLB de Meta | hasta 54B en variantes grandes | no disponible | Traduccion multilingue | CC-BY-NC (no comercial en algunas variantes) | HF |
+No hay datos de benchmarks publicados que permitan comparar el rendimiento con modelos de traducción inglés-holandés. Comparativa estructural con alternativas conocidas de traducción de tamaño similar o menor:
 
-La comparativa se limita a la informacion disponible; no se han encontrado datos de benchmarks que permitan comparar calidad de traduccion entre estas alternativas.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| gemma-4-31b-translate-en-nl-GGUF | ≈30,7B | no disponible | Apache 2.0 (metadatos) / Gemma 4 license | GGUF | Especializado en en→nl; cuantizado por mradermacher |
+| Modelo base yhavinga/gemma-4-31b-translate-en-nl | ≈30,7B | no disponible | Apache 2.0 (metadatos) | safetensors (presumible) | Referencia sin cuantizar del mismo autor |
+| NLLB-200 (variantes 3.3B / 54.5B) | 3,3B a 54,5B | 512 tokens | CC-BY-NC 4.0 (restricción comercial) | safetensors | Multilingüe, no especializado solo en en→nl |
+| Opus-MT / Helsinki-NLP en-nl | decenas a cientos de millones | variable | Apache 2.0 o CC-BY (según variante) | safetensors, ONNX | Mucho menores; menor fluidez y capacidad de contexto |
+
+La comparación de rendimiento (BLEU, COMET, chrF) con estas alternativas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos generativos; en traduccion puede manifestarse como omisiones, adiciones o cambios de sentido, especialmente con cuantizaciones agresivas (Q2_K, Q3).
-- Limitaciones de contexto o idioma: solo se declaran ingles y neerlandes; no se especifica la longitud de contexto soportada.
-- Restricciones de licencia: el repositorio declara Apache 2.0, pero la model card enlaza a la licencia de Gemma 4 de Google, que puede imponer condiciones adicionales de uso; conviene revisar ambos documentos antes de uso comercial.
-- Caveats para produccion: las cuantizaciones estaticas no tienen versiones imatrix/weighted disponibles segun el autor, lo que puede afectar la calidad en cuantizaciones bajas; el repositorio ocupa 213,9 GB, por lo que la descarga selectiva de una unica cuantizacion es recomendable; el modo dual no esta documentado y requiere validacion empirica.
+- El modelo está especializado únicamente en inglés→holandés; no es un modelo general y su uso fuera de ese par de idiomas no está validado.
+- Riesgo de alucinación en traducciones de textos largos o con terminología poco frecuente; no hay benchmarks publicados que acoten la tasa de error.
+- La model card no documenta la longitud de contexto soportada; imponer contextos largos puede degradar la calidad o provocar errores.
+- La licencia declarada en los metadatos es Apache 2.0, pero la propia ficha enlaza a la licencia de Gemma 4; conviene verificar cuál se aplica al uso comercial.
+- Las cuantizaciones Q2_K y Q3_K_S pueden producir pérdida notable de calidad; el cuantizador recomienda Q4_K_S/Q4_K_M o superiores para uso serio.
+- No hay cuantizaciones imatrix/weighted por el momento; las estáticas pueden ofrecer peor relación calidad/tamaño que las ponderadas.
+- No se documentan sesgos conocidos; el entrenamiento sobre Europarl, Opus Books y actas parlamentarias puede introducir sesgos de registro formal y terminología política.
+- Los archivos mmproj están presentes, pero la model card no describe las capacidades multimodales; no asumir que el modelo procesa imágenes o audio sin validarlo.
+- Los tags indican `dual-mode`, pero no se documenta cómo activarlo; un despliegue en producción debe validar el comportamiento real.
+- No se han publicado benchmarks: cualquier afirmación de calidad debe validarse con una evaluación propia sobre el dominio de interés.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-31b-translate-en-nl-GGUF
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/gemma-4-31b-translate-en-nl-GGUF
 - Modelo base: https://huggingface.co/yhavinga/gemma-4-31b-translate-en-nl
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#gemma-4-31b-translate-en-nl-GGUF
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Ejemplo de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#gemma-4-31b-translate-en-nl-GGUF
+- Licencia enlazada en la ficha: https://ai.google.dev/gemma/docs/gemma_4_license
+- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Datasets de entrenamiento declarados:
+  - https://huggingface.co/datasets/yhavinga/dutch-prose-refined-bt-en-nl-gemma4
+  - https://huggingface.co/datasets/yhavinga/handelingen-tweede-kamer-bt-en-nl-gemma4
+  - https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+  - https://huggingface.co/datasets/yhavinga/dutch-handelingen-modern
+  - https://huggingface.co/datasets/Helsinki-NLP/europarl
+  - https://huggingface.co/datasets/Helsinki-NLP/opus_books
+  - https://huggingface.co/datasets/sentence-transformers/parallel-sentences-global-voices
+  - https://huggingface.co/datasets/yhavinga/flan-nl

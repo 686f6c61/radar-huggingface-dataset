@@ -2,92 +2,106 @@
 
 ## Resumen
 
-Looped-DeepSeek-V4.1-Flash-Adapter-NInfer.all es un adaptador LoRA de bucle (looped transformer) publicado por WaveCut sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017. No es un modelo independiente: es un conjunto de dos checkpoints de 35,4 M de parámetros en FP32 cada uno que se acoplan en tiempo de carga a un artefacto DeepSeek-V4.1-Flash para hacer que los bloques 24-35 se ejecuten dos veces por token (recurrent depth), además de aplicar actualizaciones de rango 16 a las proyecciones de atención y al experto compartido.
+Looped-DeepSeek-V4.1-Flash-Adapter-NInfer.all es un adaptador en formato nativo de NInfer-all que convierte el checkpoint base DeepSeek-V4.1-Flash-1017 en una variante "looped" (transformer recurrente en profundidad). El adaptador proviene del checkpoint `v41-000060` de Jason Titus, empaquetado por WaveCut como overlay de 126.009.344 bytes (0,12 GiB) con 428 tensores en FP32. Al cargarse con `--loop-adapter`, los bloques 24 a 35 del modelo base se ejecutan dos veces por token: la segunda pasada reentra en el núcleo desde el estado que dejó la primera, mediante una entrada sobre cada uno de los cuatro streams de hiperconexión, y añade actualizaciones de rango 16 a las proyecciones query, key/value y output de la atención y al experto compartido (en el núcleo y en los bloques 36 y 37). Los bloques 38 y 39 permanecen intactos.
 
-El adaptador está empaquetado en formato `.ninfer` y solo funciona con NInfer-all, el fork de NInfer mantenido por el autor (rama `master`, build `2026-12-03.1` o posterior). El NInfer estándar no lee estos ficheros. Su relevancia radica en que permite experimentar con profundidad recurrente sobre un MoE de DeepSeek sin reentrenar el modelo base, con un coste de almacenamiento de apenas 0,13 GiB por checkpoint.
+La relevancia de este artefacto es de nicho: no es un modelo autónomo, sino un complemento específico para el motor NInfer-all (build 2026-12-17.1 o posterior, imagen `ghcr.io/iamwavecut/ninfer-all:cuda13.4`). Su interés técnico reside en que permite evaluar decodificación recurrente en profundidad sobre un MoE de DeepSeek sin necesidad de reentrenar el modelo base, a costa de un sobrecoste de cómputo controlado por `--loop-passes`. No contiene pesos base ni tokenizador, y los pesos del adaptador son solo 31,5 millones de parámetros FP32.
 
-El repositorio no contiene pesos base ni tokenizador: solo los 488 tensores del adaptador (entrada, actualizaciones del núcleo y de la coda), sus informes de conversión, `SHA256SUMS` y `NOTICE`. Licencia MIT.
+Para la variante DeepSeek-V4.1-Flash-1214 existe un adaptador específico en el repositorio hermano `WaveCut/Looped-DeepSeek-V4.1-Flash-1214-Adapter-NInfer-all`. El repositorio conserva además dos overlays de checkpoints obsoletos (`r5a-000300` y `r5a-000250`) que el autor desaconseja porque, sobre pesos de baja precisión, el razonamiento puede no terminar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de bucle sobre transformer MoE (DeepSeek-V4.1-Flash); profundidad recurrente en bloques 24-35 |
-| Parametros totales | 35,4 M por checkpoint (FP32); 488 tensores por fichero |
-| Parametros activos | No aplica al adaptador; hereda los del modelo base (no disponible) |
-| Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | No aplica: adaptador en FP32; los pesos base se sirven en IQ1_M, IQ2_XXS o IQ4_NL segun el artefacto |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Adaptador sobre transformer MoE (DeepSeek-V4.1-Flash) con profundidad recurrente ("looped"): bloques 24-35 repetidos 2 veces por token |
+| Parametros totales | 31,5 M en el adaptador (FP32, 428 tensores); el modelo base no está incluido |
+| Parametros activos | No aplica al adaptador; el MoE base no está cuantificado en este dato |
+| Longitud de contexto | No disponible en el adaptador; heredada del modelo base DeepSeek-V4.1-Flash-1017 |
+| Tipos de cuantizacion | Adaptador en FP32 (sin cuantizar); el modelo base soporta artefactos IQ1_M e IQ2_XXS de ISTA-DASLab, y tabla Engram en IQ4_NL |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.ninfer` (NInfer v3); dos ficheros de 141.725.696 bytes (0,13 GiB) cada uno |
+| Formato de pesos | `.ninfer` (formato nativo de NInfer-all, 126.009.344 bytes, SHA-256 `5a87fcb15b41869b28ad7fb54774c2c84c2b4b8ac7ecdc8122eb82b86fa37d50`); no contiene pesos base ni tokenizador |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa un esquema de profundidad recurrente: con `--loop-adapter`, los bloques 24-35 del modelo base se ejecutan dos pasadas por token. La segunda pasada reentra en el núcleo desde el estado que dejó la primera, mediante una entrada sobre cada uno de los cuatro flujos de hiperconexión (hyper-connection streams), y suma actualizaciones de rango 16 a las proyecciones query, key/value y output de la atención, así como al experto compartido, tanto en el núcleo como en los bloques 36-39.
+El adaptador implementa un mecanismo de repetición de bloques (recurrent depth) sobre el núcleo de DeepSeek-V4.1-Flash. Concretamente, reentra en los bloques 24-35 del MoE base añadiendo una entrada adicional en cada uno de los cuatro streams de hiperconexión y actualizaciones de rango 16 (LoRA de rango 16) en las proyecciones query, key/value y output de la atención, así como en el experto compartido, tanto en el núcleo como en los bloques 36 y 37. Los bloques 38 y 39 mantienen los pesos del modelo base sin modificar. Los expertos enrutados no se alteran, lo que permite aplicar el adaptador también sobre la variante Coder con expertos podados.
 
-Se publican dos checkpoints: `r5a-000250` (opción de la release para la receta de 1,75 bits, con dos pasadas y LoopCD 0,3) y `r5a-000300` (opción para pesos a precisión completa, con dos pasadas y sin LoopCD). No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO. El adaptador no modifica ningún experto enrutado, por lo que es compatible con builds podados de expertos como la versión Coder IQ2_XXS. El autor referencia la documentación matemática y las mediciones en `docs/looped-qwen.md#looped-deepseek-v41` del repositorio ninfer-all.
+El checkpoint `v41-000060` es el recomendado por el autor original (Jason Titus) para todos los motores. Los datos de entrenamiento específicos del adaptador (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Sí se documentan mediciones sobre LiveCodeBench v6 (53 problemas, hasta 64K tokens cada uno, pesos en precisión completa con vLLM): el modelo base resolvió 47 problemas, 46 con dos pasadas y 48 con tres pasadas y LoopCD a 0,3, mientras que la longitud media de la respuesta con razonamiento cayó de 18.121 tokens a 14.350 (dos pasadas) y 14.014 (tres pasadas con LoopCD).
 
 ## Capacidades
 
-- Hereda las capacidades del modelo base DeepSeek-V4.1-Flash (generación de texto, razonamiento, código, matemáticas), aunque el repositorio no las detalla.
-- Modo de razonamiento reforzado implícito: la segunda pasada sobre los bloques 24-35 aumenta la profundidad computacional efectiva sin añadir parámetros al base.
-- Compatible con el drafter STQ DSpark y la torre de visión presentes en los artefactos base IQ1_M e IQ2_XXS.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada (depende del base).
-- Capacidades multilingües: no disponibles.
-- Modo thinking: no disponible en la información proporcionada.
-- Servidor compatible con API de OpenAI y Anthropic (según el texto de la model card, que se corta en ese punto).
+- Razonamiento de tipo "thinking" heredado del modelo base DeepSeek-V4.1-Flash, con etiquetas think en la model card del checkpoint original.
+- Generación de código con razonamiento extendido; el autor reporta mejoras en problemas difíciles de LiveCodeBench v6 con `--loop-passes 3 --loop-cd-omega 0.3`.
+- Configuración de pasadas de bucle: 2 pasadas por defecto para velocidad, chat, agentes y borradores DSpark; 3 pasadas con LoopCD a 0,3 para problemas de programación difíciles; 1 pasada (o sin `--loop-adapter`) para el comportamiento del modelo base.
+- Soporte de agentes y razonamiento multi-paso heredado del modelo base.
+- Integración con el borrador especulativo DSpark del repositorio base (STQ drafter).
+- Capacidades de visión heredadas del modelo base cuando se combina con el artefacto GSQ-RCO IQ1_M, que incluye torre de visión.
+- Multilingüe: no disponible.
 
 ## Casos de uso
 
-- Investigación en profundidad recurrente: permite comparar el rendimiento de DeepSeek-V4.1-Flash con y sin doble pasada en los bloques 24-35 usando el mismo artefacto base y `--loop-adapter`, sin reentrenar.
-- Evaluación de recetas de cuantización extrema: el checkpoint `r5a-000250` está ajustado para la receta de 1,75 bits (IQ1_M), útil para medir cuánto recupera el adaptador en modelos muy comprimidos.
-- Despliegue con memoria de expertos en host: combinado con `--expert-residency host`, permite servir el MoE en GPUs con VRAM limitada manteniendo los expertos enrutados en RAM.
-- Pruebas de razonamiento multi-paso: la segunda pasada añade cómputo por token, adecuado para tareas de cadena de pensamiento donde interesa más profundidad que velocidad.
-- Integración en pipelines compatibles con API OpenAI/Anthropic: el servidor `ninfer-serve` expone el modelo con `--model-id looped`, facilitando pruebas A/B frente al base.
-- Experimentación con builds podados: al no tocar expertos enrutados, el adaptador funciona sobre el build Coder IQ2_XXS con expertos podados, útil para prototipos de código en hardware reducido.
-- Reproducción de mediciones del autor: los dos checkpoints y sus informes de conversión permiten replicar los resultados documentados en el repositorio ninfer-all.
+- Razonamiento en profundidad para problemas complejos de programación: configurar `--loop-passes 3 --loop-cd-omega 0.3` sobre un artefacto DeepSeek-V4.1-Flash-1017 para problemas que requieran razonamiento extenso, aprovechando que el autor reporta 48 problemas resueltos frente a 47 del modelo base en LiveCodeBench v6.
+- Chat y agentes de baja latencia: usar la configuración por defecto (dos pasadas, sin LoopCD) cuando el objetivo es interacción rápida; el autor la recomienda explícitamente para chat, agentes y borradores DSpark.
+- Producción con borradores especulativos: combinar el adaptador con el drafter STQ DSpark incluido en los artefactos base IQ1_M o IQ2_XXS para reducir latencia de generación en motores de decodificación especulativa.
+- Investigación sobre decodificación recurrente en profundidad: evaluar el efecto de `--loop-passes` y `--loop-cd-omega` sobre el comportamiento del núcleo de un MoE de DeepSeek sin modificar los pesos base, útil en estudios de dinámica de profundidad de transformers.
+- Despliegue de código con expertos podados: aplicar el adaptador sobre la variante GSQ-RCO Coder IQ2_XXS (que incluye el mismo drafter y torre de visión), ya que el adaptador no modifica los expertos enrutados.
+- Reproducción de benchmarks propios: usar el adaptador como overlay reversible (basta con omitir `--loop-adapter`) para comparar la misma infraestructura con y sin bucle, controlando el efecto de la recursión.
+- Prototipado de flujos de razonamiento con reducción de tokens: aprovechar que la longitud media de respuesta con razonamiento cae de 18.121 a 14.014 tokens en la configuración de tres pasadas, relevante para controlar costes de generación en servicios con cuotas por token.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados del autor original sobre LiveCodeBench v6 (53 problemas, hasta 64K tokens cada uno, pesos en precisión completa en vLLM):
+
+| Configuración | Problemas resueltos | Tokens medios de respuesta (con razonamiento) |
+|---|---|---|
+| Modelo base (sin bucle) | 47 | 18.121 |
+| Dos pasadas (valor por defecto) | 46 | 14.350 |
+| Tres pasadas con LoopCD 0,3 | 48 | 14.014 |
+
+No se han publicado resultados de benchmarks en la información disponible para los artefactos cuantizados de NInfer-all; el autor indica explícitamente que la calidad de respuesta sobre pesos cuantizados no fue medida.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: 0,13 GiB por checkpoint en FP32; el requisito real lo marca el modelo base DeepSeek-V4.1-Flash.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el autor menciona alquiler de GPUs para NInfer-all, lo que sugiere requisitos superiores a una GPU de consumo para el base.
-- Despliegue: exclusivamente NInfer-all (release build o imagen Docker `ghcr.io/iamwavecut/ninfer-all` desde `2026-12-03.1`). No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Opciones de memoria: `--expert-residency host` (expertos en RAM con caché en GPU) o `disk` (lectura desde los ficheros del artefacto).
-- Latencia y throughput: no disponibles; la doble pasada sobre 12 bloques incrementa el coste por token respecto al base.
+- Adaptador: 126.009.344 bytes (0,12 GiB) en FP32; el requisito dominante es el del modelo base DeepSeek-V4.1-Flash-1017 sobre el que se aplica.
+- VRAM del modelo base: no disponible en la información proporcionada; depende del artefacto (IQ1_M o IQ2_XXS) y de la tabla Engram IQ4_NL.
+- GPU recomendadas: no disponibles como dato explícito; la imagen Docker documentada usa CUDA 13.4, orientada a GPU NVIDIA.
+- Motores compatibles: exclusivamente NInfer-all (build 2026-12-17.1 o posterior, binario Linux/Windows o imagen `ghcr.io/iamwavecut/ninfer-all:cuda13.4`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput: no disponibles. El coste computacional del bucle es controlable mediante `--loop-passes` (1, 2 o 3 pasadas sobre bloques 24-35).
+- Advertencia de compatibilidad: el adaptador apunta a DeepSeek-V4.1-Flash-1017; para la variante 1214 existe un adaptador separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Looped-DeepSeek-V4.1-Flash-Adapter-NInfer.all | Adaptador LoRA de bucle | 35,4 M por checkpoint | No disponible | MIT | HF, solo NInfer-all |
-| Looped-DeepSeek-V4.1-Flash (sliderforthewin) | Adaptador original | 35,4 M por checkpoint | No disponible | No disponible | HF |
-| DeepSeek-V4.1-Flash-1017 (base) | MoE completo | No disponible | No disponible | No disponible | HF |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (LCB v6) | Licencia | Motor |
+|---|---|---|---|---|---|---|
+| Looped-DeepSeek-V4.1-Flash (adaptador NInfer.all, este) | Adaptador recurrente sobre MoE | 31,5 M en adaptador | Heredado (no disponible) | 48/53 con 3 pasadas y LoopCD 0,3 | MIT | NInfer-all |
+| DeepSeek-V4.1-Flash-1017 (sin adaptador) | MoE transformer | No disponible | No disponible | 47/53 | No disponible | NInfer-all, vLLM (vía pesos) |
+| Looped-DeepSeek-V4.1-Flash-1214-Adapter-NInfer.all | Adaptador recurrente sobre MoE | No disponible | Heredado | No disponible | No disponible | NInfer-all |
+| Looped-DeepSeek-V4.1-Flash (checkpoint original de Jason Titus) | Adaptador recurrente | No disponible | No disponible | 48/53 (medida en precisión completa con vLLM) | No disponible | NInfer-all (vivido vía overlay), vLLM en producción |
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada.
+La diferencia operativa clave frente al checkpoint original es el formato: este artefacto está empaquetado para NInfer-all (`.ninfer`, sobre los pesos cuantizados IQ1_M/IQ2_XXS del repositorio WaveCut), mientras que las mediciones publicadas del autor original se realizaron con pesos en precisión completa en vLLM.
 
 ## Limitaciones y advertencias
 
-- Dependencia dura de NInfer-all: el NInfer estándar y las releases anteriores a `2026-12-03.1` no leen los ficheros `.ninfer`.
-- El repositorio contiene dos checkpoints con el mismo nombre de extensión; `--loop-adapter` exige indicar el fichero tras dos puntos.
-- Requiere descargar por separado el artefacto base (IQ1_M o IQ2_XXS) y la tabla Engram IQ4_NL; el adaptador no incluye pesos ni tokenizador.
-- Sin datos de benchmarks, idiomas ni sesgos publicados; el riesgo de alucinación es el del modelo base.
-- Las mediciones del autor se hicieron con IQ1_M; el comportamiento sobre IQ2_XXS no está documentado.
-- El proyecto depende de un único mantenedor que solicita patrocinio para costear GPUs; riesgo de continuidad.
-- Licencia MIT del adaptador, pero la del modelo base debe verificarse por separado antes de uso comercial.
+- Es un adaptador, no un modelo: no contiene pesos base ni tokenizador y no produce salida por sí solo.
+- Dependencia total de NInfer-all: requiere la versión 2026-12-17.1 o posterior; no funciona con los motores habituales del ecosistema.
+- Solo para DeepSeek-V4.1-Flash-1017: aplicarlo a DeepSeek-V4.1-Flash-1214 no es correcto según la documentación del autor.
+- Calidad no medida sobre cuantización: las cifras de LiveCodeBench v6 se obtuvieron con pesos en precisión completa en vLLM, no sobre los artefactos IQ1_M/IQ2_XXS de NInfer-all.
+- Riesgo de bucles infinitos: los overlays de checkpoints obsoletos (`r5a-000300` y `r5a-000250`) pueden producir razonamiento que no termina en pesos de baja precisión; el autor recomienda no usarlos.
+- Riesgo de alucinación: heredado del modelo base; no hay evaluación específica del adaptador sobre sesgos o alucinación.
+- El rendimiento con dos pasadas es ligeramente inferior al del modelo base en LiveCodeBench v6 (46 frente a 47 problemas), por lo que el bucle no mejora de forma universal.
+- Idiomas soportados: no disponibles; imposible garantizar calidad multiclenguaje.
+- Licencia MIT del adaptador: permisiva, pero los derechos sobre el modelo base DeepSeek-V4.1-Flash-1017 y los artefactos de ISTA-DASLab deben verificarse por separado antes de uso comercial.
+- Limitación de recursos de mantenimiento: el autor de NInfer-all solicita patrocinio para costear GPU; la sostenibilidad a largo plazo del motor no está garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WaveCut/Looped-DeepSeek-V4.1-Flash-Adapter-NInfer.all
-- Adaptador original: https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Documentación Looped DeepSeek-V4.1: https://github.com/iamwavecut/ninfer-all/blob/master/docs/looped-qwen.md#looped-deepseek-v41
-- Base IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all
-- Base Coder IQ2_XXS: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-all
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Checkpoint original: https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash
+- Adaptador para la variante 1214: https://huggingface.co/WaveCut/Looped-DeepSeek-V4.1-Flash-1214-Adapter-NInfer-all
+- Artefacto base GSQ-RCO IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all
+- Artefacto base GSQ-RCO Coder IQ2_XXS: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-NInfer-all
 - Tabla Engram IQ4_NL: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
+- Documentación matemática y opciones: https://iamwavecut.github.io/ninfer-all/docs/looped-deepseek.html
+- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases: https://github.com/iamwavecut/ninfer-all/releases/latest
 - Contacto del autor: https://selit.ski/#contact

@@ -9,7 +9,7 @@
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "en",
     "es",
@@ -38,10 +38,10 @@
     "uk"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "automatic-speech-recognition",
     "asr",
-    "onnx-asr",
     "int8",
     "en",
     "es",

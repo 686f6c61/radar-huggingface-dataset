@@ -2,104 +2,120 @@
 
 ## Resumen
 
-Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT es un ajuste fino de Qwen/Qwen3.5-4B desarrollado por el usuario cliff003 para resolver puzles logicos de Murdoku, un juego en el que hay que colocar *n* personas en un plano de *n*×*n* (una por fila y columna) de forma que se cumplan pistas en lenguaje natural y se identifique al asesino. El modelo se entrena como agente que utiliza herramientas: `murdoku` (mostrar y manipular el tablero, validar reglas y enviar respuesta), `memory` (notas persistentes al limpiar el contexto) y `run_python` (entorno aislado con NumPy, SciPy y OR-Tools).
+Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT es un ajuste fino de Qwen/Qwen3.5-4B orientado a resolver los puzles lógicos de Murdoku como agente que usa herramientas. Lo publica el usuario cliff003 en Hugging Face bajo licencia Apache-2.0 y se distribuye en un único archivo safetensors en bf16 de 4,54 mil millones de parámetros (el repositorio ocupa 9,1 GB). El problema que aborda es muy concreto: convertir un modelo generalista de 4B en un solucionador fiable de puzles con solución única, usando las herramienta murdoku, memory y run_python a través de prompts y un entorno de laboratorio específicos.
 
-La relevancia del modelo es doble. Por un lado, demuestra que un modelo pequeno de 4B puede adquirir una habilidad estrecha y verificable mediante destilacion de trayectorias de un profesor mayor (Qwen3.8-27B), pasando de 41 a 753 puzles resueltos sobre 1.000 en el conjunto de test de Murdoku Bench. Por otro lado, sirve como caso de estudio de SFT de parametros completos sobre trayectorias filtradas por un verificador exacto, con un coste de computo modesto (18,6 horas de una porcion de GPU de 48 GB).
-
-El modelo base es Qwen3.5-4B, con 4,66B parametros (incluido un codificador visual de 0,33B) y ventana de contexto de 131.072 tokens segun el protocolo de evaluacion. Los pesos liberados suman 4.539.265.536 parametros en bf16 safetensors. La licencia es Apache-2.0 y el idioma declarado es unicamente ingles.
+La relevancia del modelo está en su validación cuantitativa. Entrenado con un ajuste fino supervisado de parámetros completos sobre 984 trayectorias de Qwen/Qwen3.8-27B aceptadas por un verificador exacto, resuelve 753 de los 1.000 puzles clásicos de test de MurdokuBench, frente a 41 del Qwen3.5-4B sin ajustar y 987 del modelo maestro de 27B. Es un especialista estrecho: acepta solo texto en inglés, espera el entorno de herramientas y los prompts de Murdoku Lab y no se ha evaluado su rendimiento general. Su contexto de trabajo en evaluación llega a 131.072 tokens, con borrado parcial periódico manteniendo las notas de la herramienta memory.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-4B); no se detalla en la model card |
-| Parametros totales | 4.539.265.536 (4,54B en los pesos liberados); 4,66B en el modelo base, incluido un codificador visual de 0,33B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (segun protocolo de evaluacion); limpieza a 32.768 cuando supera 49.152 |
-| Tipos de cuantizacion | no disponible (pesos liberados en bf16) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16, un unico archivo) |
+| Arquitectura | Transformer (Qwen3.5-4B); según la model card, el base incluye un codificador de visión de 0,33B, que no recibió ninguna entrada durante el entrenamiento |
+| Parametros totales | 4.539.265.536 (metadatos del Hub); la model card indica 4,66B para el base incluyendo el codificador de visión y 4,54B para los pesos publicados |
+| Parametros activos | No disponible (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens en el protocolo de evaluación; las trayectorias de entrenamiento tienen como máximo 49.152 tokens (la más larga, 46.353) |
+| Tipos de cuantizacion | No disponible en la model card (los pesos se publican en bf16; no hay versiones GGUF oficiales) |
+| Idiomas soportados | Inglés (texto únicamente) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, bf16, un único archivo de 4,54B de parámetros |
+| Modelo base | Qwen/Qwen3.5-4B (revisión 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a) |
+| Modelo maestro | Qwen/Qwen3.8-27B (Apache-2.0) |
+| Pipeline declarado | image-text-to-text (en la práctica, la evaluación y el entrenamiento son solo texto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B en la revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, con todos los pesos entrenables. El ajuste es un SFT de parametros completos sobre 984 trayectorias generadas por Qwen3.8-27B, una por puzle de entrenamiento. El profesor jugo cada puzle en modo thinking con las mismas herramientas y prompts que en test, con un maximo de 20 turnos por episodio, y un verificador exacto conservo unicamente las trayectorias que resolvian el puzle al reproducirlas. El conjunto de datos totaliza 23,0M tokens por pasada, con trayectorias de hasta 49.152 tokens (la mas larga, 46.353).
+El modelo hereda la arquitectura del base Qwen3.5-4B, un transformer denso de 4,54 mil millones de parámetros exportados, en el que todos los pesos se entrenaron. El procedimiento fue un ajuste fino supervisado de parámetros completos sobre 984 trayectorias generadas por el maestro Qwen3.8-27B, una por puzle de entrenamiento. El maestro jugó cada puzle en modo thinking con las mismas herramientas y prompts que en evaluación, con un máximo de 20 turnos por episodio, y un verificador solo conservó las trayectorias que resolvían el puzle al reproducirlas. Los puzles provienen de una generación nueva del setter de Murdoku Lab (6×6 a 9×9, casi todos en dificultad media y alta), separada de MurdokuBench; el conjunto dev de 300 puzles está separado de entrenamiento.
 
-La perdida es entropia cruzada sobre los tokens del profesor (razonamiento y llamadas a herramientas); el prompt de sistema, el puzle y los resultados de las herramientas estan enmascarados. Se usa AdamW con tasa de aprendizaje 1e-5, calentamiento lineal del 5% y luego constante, weight decay 0,01 y recorte de gradiente 1,0; 4 pasadas sobre los datos, 4 trayectorias por paso (246 pasos por pasada). El entrenamiento se hizo en fp32 con checkpointing de gradiente, porque una actualizacion a lr 1e-5 queda por debajo de la resolucion bf16 de la mayoria de pesos; los pesos liberados son la exportacion bf16 del paso final. Se uso el entrenador FSDP de veRL, PyTorch 2.11 y Transformers 5.9.0, sobre una porcion de 48 GB de una NVIDIA RTX PRO 6000 Blackwell, con 18,6 horas-porcion en dos trabajos. El checkpoint se eligio sobre el conjunto de desarrollo antes de ejecutar test: la pasada 4 supero a la 2 (225 frente a 198 de 300; 68 frente a 41 puzles resueltos solo por uno, p ≈ 0,01). El entrenamiento uso solo texto: el codificador visual nunca recibio entrada.
+Los datos suman 23,0 millones de tokens por pasada, con cada trayectoria de 49.152 tokens como máximo. La pérdida es entropía cruzada sobre los tokens del maestro únicamente (razonamiento y llamadas a herramientas); el prompt de sistema, el puzle y los resultados de las herramientas están enmascarados. Se entrenó con AdamW, learning rate de 1e-5 (5 % de warm-up lineal y luego constante), weight decay 0,01, gradiente recortado a 1,0 y 4 pasadas sobre los datos (246 pasos por pasada). La precisión fue fp32 para pesos y estado del optimizador con gradient checkpointing, por debajo de la resolución en bf16 de muchos pesos; los pesos publicados son la exportación en bf16 del paso final. Software y hardware: entrenador FSDP de veRL, PyTorch 2.11 y Transformers 5.9.0, sobre un slice de 48 GB de una NVIDIA RTX PRO 6000 Blackwell, con 18,6 horas-slice repartidas en dos trabajos. El checkpoint se eligió en dev tras la pasada 4 (225 de 300 frente a 198 de la pasada 2).
 
 ## Capacidades
 
-- Resolucion de puzles logicos Murdoku mediante razonamiento multi-paso y uso de herramientas.
-- Uso de herramientas (tool calling): `murdoku` para mostrar el tablero, colocar, quitar y marcar personas, comprobar reglas basicas y enviar respuesta; `memory` para notas persistentes; `run_python` para codigo en sandbox con NumPy, SciPy y OR-Tools.
-- Razonamiento en modo thinking, con etiquetas think, heredado del modelo base y del profesor.
-- Ejecucion de codigo Python en sandbox para resolver subproblemas (por ejemplo, busqueda con OR-Tools).
-- Comportamiento de agente con multiples turnos (hasta 50 turnos por puzle en evaluacion).
-- Capacidad multilingue: solo ingles declarado.
-- Capacidad visual: el modelo base incluye un codificador visual de 0,33B, pero no fue entrenado ni evaluado con imagenes en este ajuste.
+- Resolución de puzles lógicos de Murdoku: colocar *n* personas en un plano *n*×*n*, una por fila y columna, cumpliendo pistas en lenguaje natural e identificando al asesino, que es la única persona sola con la víctima.
+- Uso de herramientas específicas: murdoku (mostrar el tablero, colocar, quitar y marcar personas, comprobar reglas básicas y enviar la respuesta) y memory (notas que sobreviven al borrado de contexto).
+- Ejecución de código en sandbox mediante run_python, con NumPy, SciPy y OR-Tools y un tiempo máximo de 120 s por llamada, lo que permite reformular el puzle como problema de satisfacción.
+- Razonamiento en modo thinking, con un máximo de 50 turnos por puzle, 81.920 tokens generados por turno y 300.000 tokens generados por puzle en evaluación.
+- Comportamiento agéntico multi-turno con gestión de contexto: el contexto se borra hasta 32.768 tokens cuando supera 49.152, conservando las notas de memory.
+- No se ha evaluado ninguna capacidad general (redacción, código general, matemáticas o vision); el modelo entrenó solo con texto y el codificador de visión no recibió ni una entrada.
 
 ## Casos de uso
 
-- Investigacion en destilacion de agentes: reproducir el pipeline (trayectorias de un profesor mayor filtradas por verificador exacto y SFT de parametros completos) para trasladar habilidades verificables a modelos de 4B con coste reducido.
-- Evaluacion de agentes con herramientas: usar el modelo como referencia en bancos de puzles logicos con verificacion exacta, donde la metrica es binaria y no depende de jueces LLM.
-- Generacion de datos sinteticos de razonamiento: emplear las trayectorias aceptadas como material para estudiar formatos de tool calling, uso de memoria persistente y limpieza de contexto.
-- Prototipos de agentes con sandbox de codigo: el modelo demuestra un patron de uso de `run_python` con OR-Tools para resolver problemas de busqueda combinatoria, reutilizable en otros dominios de planificacion.
-- Estudio de limpieza de contexto: su uso de `memory` para sobrevivir a la limpieza de contexto (de 131.072 a 32.768 tokens) sirve como caso practico para disenar agentes de contexto largo.
-- Comparacion de profesores: junto con las variantes Murdoku-Qwen3.5-4B-Muse-Glimmer-30B-SFT y Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR, permite analizar el efecto del profesor y del RLVR sobre la misma base y datos.
-- Docencia y divulgacion: ejemplo compacto de SFT con enmascarado de perdida, eleccion de checkpoint en dev y evaluacion con intervalos de Wilson.
+- Solución automática de puzles de Murdoku: el modelo es un agente completo sobre el entorno de Murdoku Lab, con 753 de 1.000 puzles de test resueltos, por lo que puede usarse para generar soluciones verificadas de nuevos puzles de dificultad media y alta en tableros de 6×6 a 9×9.
+- Generación de datos sintéticos para entrenamiento: las trayectorias aceptadas por el verificador que produce el modelo sirven como datos de destilación hacia maestros o hacia otros modelos de 4B, replicando el método con el que él mismo se entrenó.
+- Investigación sobre destilación de agentes con herramientas: el ejemplo aislado del efecto de sustituir el maestro es directo, ya que el mismo base con otro maestro (Muse-Glimmer-30B) alcanza 929; permite comparar maestros con coste común.
+- Banco de pruebas de entornos de herramientas: sus tasas de cierre (765 episodios con respuesta, 234 por agotar turnos y 1 por límite de generación en 1.000 puzles) son un indicador concreto de fallos del arnés y de la gestión de contexto en agentes pequeños.
+- Estudio de la variabilidad de enunciados: el autor repitió un subconjunto lite de 200 puzles con distinto redactado (149 con los temas del test, 142 con packs manuales, 120 con nombres de preset), por lo que el modelo sirve para medir la sensibilidad de agentes a la redacción de las pistas.
+- Validación de una línea base de RLVR: el piloto de 25 pasos RLVR sobre este checkpoint (781 en test, sin diferencia significativa) muestra que el modelo puede usarse como punto de partida para experimentos de refuerzo con recompensa verificable.
 
 ## Benchmarks y rendimiento
 
-Murdoku Bench, pista de texto; cada modelo juega cada puzle una vez. Un puzle cuenta como resuelto solo si la colocacion enviada y el asesino coinciden con la solucion unica. Intervalo de Wilson al 95% entre parentesis.
+MurdokuBench, pista de texto: cada modelo juega cada puzle una vez; se cuenta como resuelto solo si la colocación y el asesino coinciden con la solución única. Intervalo de Wilson al 95 % entre paréntesis.
 
-| Conjunto | Este modelo | Qwen3.5-4B sin entrenar | Profesor Qwen3.8-27B |
+| Conjunto | Este modelo | Qwen3.5-4B sin entrenar | Maestro Qwen3.8-27B |
 |---|---|---|---|
-| Test: 1.000 puzles clasicos, 6×6 a 9×9 | 753 (72,5–77,9%) | 41 | 987 |
+| Test: 1.000 puzles clásicos, 6×6 a 9×9 | 753 (72,5–77,9 %) | 41 | 987 |
 | 6×6 (de 300) | 261 | 25 | 296 |
 | 7×7 (de 300) | 229 | 14 | 297 |
 | 8×8 (de 200) | 145 | 2 | 195 |
 | 9×9 (de 200) | 118 | 0 | 199 |
 | Escalera: 60 tableros grandes, 10×10 a 24×24 | 2 (ambos en 10×10) | 0 | 35 |
-| Dev: 300 puzles reservados de la generacion de entrenamiento | 225 (72 / 73 / 42 / 38 por tamano) | 12 | – |
+| Dev: 300 puzles retenidos de la generación de entrenamiento | 225 (72 / 73 / 42 / 38 por tamaño) | 12 | No disponible |
 
-Otros datos de la model card: frente a Qwen3.5-4B sin entrenar en los mismos 1.000 puzles de test, 717 fueron resueltos solo por este modelo y 5 solo por la base. En el subconjunto lite de 200 puzles del test, rejugado con otra redaccion, obtuvo 149 con los temas escritos por LLM del test, 142 con los paquetes manuales de Murdoku Play (p = 0,43 frente a 149) y 120 con los nombres predefinidos del creador. Con la misma base y ajustes pero otro profesor, Murdoku-Qwen3.5-4B-Muse-Glimmer-30B-SFT resuelve 929. Un piloto de 25 pasos de RLVR sobre este checkpoint (Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR) alcanza 781 en test, sin diferencia significativa. En test envio respuesta en 765 episodios, agoto turnos en 234 y alcanzo el limite de generacion en 1.
+Datos adicionales de la model card:
+
+| Medida | Resultado |
+|---|---|
+| Puzles resueltos solo por este modelo frente al base | 717 de 1.000 |
+| Puzles resueltos solo por el base frente a este modelo | 5 de 1.000 |
+| Subconjunto lite de 200 puzles, redactado original | 149 |
+| Subconjunto lite con packs manuales de Murdoku Play | 142 (p = 0,43 frente a 149) |
+| Subconjunto lite con nombres de preset sin adornos | 120 |
+| Mismo base, maestro Muse-Glimmer-30B (modelo hermano) | 929 |
+| Piloto de 25 pasos RLVR sobre este checkpoint | 781 (sin diferencia significativa) |
+| Episodios con respuesta enviada / por agotar turnos / por límite de generación | 765 / 234 / 1 |
+
+No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos bf16 ocupan aproximadamente 9,1 GB (tamano del repo); en fp16/bf16 se necesita una GPU con al menos 12–16 GB para dejar margen de contexto y cache KV. Con cuantizacion de 8 bits o 4 bits el requisito baja, pero no se publican conversiones oficiales.
-- GPU recomendadas: el entrenamiento se hizo en una porcion de 48 GB de NVIDIA RTX PRO 6000 Blackwell; para inferencia, una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberia bastar en bf16 para contextos moderados; A100/H100 para contextos largos (131.072 tokens) y mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB en bf16 con contexto moderado; en 16 GB probablemente requiera cuantizacion o contextos mas cortos.
-- Opciones de despliegue: vLLM 0.31.0 con `--enable-auto-tool-choice --tool-call-parser qwen3_xml` (configuracion usada en la evaluacion); al ser pesos transformers/safetensors, tambien es compatible con TGI y con llama.cpp/Ollama si se generan conversiones GGUF, aunque no se publican.
-- Latencia y throughput: no disponibles. La evaluacion permite hasta 81.920 tokens generados por turno, 300k tokens generados por puzle y episodios de hasta 4 horas, lo que indica un regimen de inferencia largo y costoso.
+- VRAM estimada para inferencia: pesos en bf16 de 4,54B de parámetros, aproximadamente 9,1 GB (el repositorio ocupa 9,1 GB), más la caché KV; con cuantización disponible, el consumo bajaría, pero la model card no publica cuantizaciones.
+- Cabe en GPU de consumo: el peso en bf16 excede los 12 GB de tarjetas como la RTX 3060 de 12 GB si se suma la caché, pero encaja en tarjetas de 16 GB o más (RTX 4080, RTX 4090); en cuantización de 8 bits, en tarjetas de 8 GB.
+- Durante la evaluación, el contexto de 131.072 tokens y hasta 50 turnos con 81.920 tokens generados por turno implican volúmenes de caché KV muy superiores al peso; conviene reservar más memoria de la que sugiere el tamaño del modelo.
+- Entrenamiento: el autor usó un slice de 48 GB de una NVIDIA RTX PRO 6000 Blackwell; el ajuste fino de parámetros completos que produjo el modelo consumió 18,6 horas-slice en dos trabajos.
+- Opciones de despliegue: la model card declara la librería transformers y el tag endpoints_compatible; no se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos GGUF.
+- Latencia y throughput: no disponibles. El protocolo permite episodios de hasta 4 horas por puzle y llama run_python con tiempo máximo de 120 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Murdoku Bench (test) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MurdokuBench test (1.000) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT | 4,54B | 131.072 | 753 / 1.000 | Apache-2.0 | Hugging Face |
-| Qwen3.5-4B sin entrenar | 4,66B (0,33B vision) | no disponible | 41 / 1.000 | no disponible en la informacion | Hugging Face (Qwen) |
-| Murdoku-Qwen3.5-4B-Muse-Glimmer-30B-SFT | 4,54B (misma base) | no disponible | 929 / 1.000 | no disponible en la informacion | Hugging Face (cliff003) |
-| Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR | 4,54B (misma base) | no disponible | 781 / 1.000 (no significativo) | no disponible en la informacion | Hugging Face (cliff003) |
-| Profesor Qwen3.8-27B | 27B (aprox.) | no disponible | 987 / 1.000 | Apache-2.0 | Hugging Face (Qwen) |
+| Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT (este modelo) | 4,54B | 131.072 tokens en evaluación | 753 | Apache-2.0 | Hugging Face, safetensors, 88 descargas |
+| Qwen/Qwen3.5-4B (base sin entrenar) | 4,66B (0,33B de visión) | 131.072 tokens en el protocolo | 41 | Apache-2.0 | Hugging Face |
+| Murdoku-Qwen3.5-4B-Muse-Glimmer-30B-SFT | 4,54B | No disponible | 929 | Apache-2.0 | Hugging Face |
+| Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR | 4,54B | No disponible | 781 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (maestro) | 27B | No disponible | 987 | Apache-2.0 | Hugging Face |
+
+La conclusión de la comparativa es clara: el formato de 4B es capaz de acercarse al maestro de 27B con este método (753 frente a 987), pero el maestro elegido condiciona mucho el resultado, como muestra el 929 del modelo hermano entrenado con otro maestro.
 
 ## Limitaciones y advertencias
 
-- Es un especialista estrecho: solo se entreno con episodios de Murdoku y espera el arnes de herramientas y los prompts de Murdoku Lab; sus capacidades generales no fueron evaluadas.
-- Entrada solo texto en ingles; el codificador visual del modelo base nunca recibio entrada durante el entrenamiento, por lo que no debe asumirse capacidad de vision.
-- Riesgo de alucinacion en pistas y colocaciones: el modelo puede enviar respuestas incorrectas; en test agoto turnos en 234 de 1.000 episodios y alcanzo el limite de generacion en 1.
-- Rendimiento degradado en tableros grandes: solo resuelve 2 de 60 en la escalera de 10×10 a 24×24, ambos en 10×10.
-- Sensibilidad a la redaccion de las pistas: baja de 149 a 120 aciertos en el subconjunto lite al usar los nombres predefinidos del creador en lugar de los temas escritos por LLM.
-- Dependencia de herramientas externas: requiere `murdoku`, `memory` y `run_python` con el entorno de Murdoku Lab; sin ese arnes el comportamiento no esta caracterizado.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B y el profesor Qwen3.8-27B tienen sus propias condiciones que deben verificarse por separado.
-- Murdoku Bench no es publico todavia, por lo que los resultados no son reproducibles de forma independiente.
-- Entrenamiento con solo 984 trayectorias y 4 pasadas: riesgo de sobreajuste al formato y a la distribucion de puzles de Murdoku Lab (6×6 a 9×9, casi todos de dificultad media y alta).
-- No se publican datos de sesgos, robustez adversarial ni evaluaciones de seguridad.
+- Es un especialista estrecho: se entrenó solo con episodios de Murdoku, espera el arnés de herramientas y los prompts de Murdoku Lab, y sus capacidades generales no se evaluaron. No debe usarse como modelo de propósito general.
+- Solo texto y solo inglés: no hubo entradas de visión en entrenamiento ni evaluación, a pesar del pipeline image-text-to-text declarado en el Hub, y la model card indica explícitamente que la entrada es texto en inglés.
+- Escasa escalabilidad a tableros grandes: solo resuelve 2 de 60 puzles de la escalera (10×10 a 24×24), ambos en 10×10, frente a 35 del maestro.
+- Alta tasa de cierre incompleto: 234 episodios de 1.000 agotan los 50 turnos y 1 alcanza el límite de generación, lo que implica un coste de cómputo elevado en los puzles difíciles; además, el agente puede gastar hasta 300.000 tokens generados por puzle.
+- Sensibilidad a la redacción de las pistas: con nombres de preset sin adornos el número de aciertos en el subconjunto lite baja de 149 a 120.
+- Riesgo de alucinación y de respuestas incorrectas: el verificador solo se aplicó a las trayectorias de entrenamiento; en inferencia, el modelo puede enviar respuestas erróneas dentro del turno de respuesta, por lo que se recomienda verificar la solución con un comprobador externo.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los pesos y el código del juego original de Murdoku no se han usado; los puzles y el código de Murdoku Lab tienen su propia licencia, que hay que consultar.
+- Datos ausentes: no hay benchmarks generales, no hay cuantizaciones publicadas, no hay datos de rendimiento en producción y el modelo tiene solo 88 descargas y 0 me gusta en el Hub.
+- Riesgo de confusión en el Hub: el pipeline declarado (image-text-to-text) contradice el uso real (solo texto).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT
+- Hugging Face: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Profesor: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante con otro profesor: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Muse-Glimmer-30B-SFT
-- Variante con RLVR: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR
-- Juego original: https://murdoku.com
-- Implementacion de reglas Murdoku Lab: https://github.com/EverywhereSafety/murdoku-lab
+- Modelo maestro: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo hermano con maestro Muse-Glimmer-30B: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Muse-Glimmer-30B-SFT
+- Piloto RLVR: https://huggingface.co/cliff003/Murdoku-Qwen3.5-4B-Qwen3.8-27B-RLVR
+- Código y resultados de MurdokuBench: https://github.com/cliff003/murdoku-bench
+- Conjuntos de problemas: https://huggingface.co/datasets/EverywhereSafety/murdoku-bench
+- Murdoku Lab (implementación independiente del juego): https://github.com/EverywhereSafety/murdoku-lab
+- Juego original Murdoku: https://murdoku.com

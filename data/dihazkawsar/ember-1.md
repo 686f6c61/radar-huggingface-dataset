@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Ember 1 es un modelo de lenguaje experimental de tipo Mixture-of-Experts (MoE) desarrollado desde cero por MD Hasnat Ibn Kawsar Dihaz en Bangladesh. Con 462,49 millones de parámetros totales (437,89M en el backbone y 24,60M en una cabeza especulativa DSpark/MTP), se posiciona en la categoría de small language model, pero incorpora elementos arquitectónicos propios de modelos mucho mayores, como atención dispersa comprimida (CSA2), memoria condicional por n-gramas (Engram) y predicción multi-token de 5 tokens.
+Ember 1 es un modelo de lenguaje de solo texto de tipo Mixture-of-Experts (MoE) con 462,49 M de parámetros totales (~120 M activos por token), entrenado desde cero por MD Hasnat Ibn Kawsar Dihaz (`dihazkawsar`, Bangladés). Emplea una disposición compacta inspirada en DeepSeek-V4.1-Flash: una columna vertebral de 437,89 M de parámetros, una cabeza de predicción multi-token DSpark de 5 tokens (24,60 M), tablas de búsqueda N-gram Engram y una ventana de contexto de 262.144 tokens.
 
-El modelo adopta la arquitectura DeepSeek-V4.1-Flash (`deepseek_v41`), un esquema encoder-decoder causal con 12 bloques transformer (6 encoders y 6 decoders), 63 expertos enrutados más uno compartido con top_k=4, y una ventana de contexto nominal de 262.144 tokens alcanzada mediante YaRN 8x y recuperación jerárquica por bloques candidatos. El entrenamiento se realizó en cuatro etapas sobre 1.000 millones de tokens, seguido de extensión progresiva de contexto y un SFT multi-dominio de unas 5.200 conversaciones verificadas.
+El modelo está pensado para tareas de razonamiento, generación de código, uso de herramientas (tool calling) y cargas agénticas dentro de un presupuesto de hardware muy reducido, lo que lo hace interesante como banco de pruebas para arquitecturas MoE modernas (atención dispersa comprimida CSA2, hiper-conexiones Sinkhorn mHC, predicción multi-token) en un tamaño que cabe en una única GPU de consumo.
 
-Su relevancia radica en explorar técnicas de modelos frontera (atención comprimida, MoE sin pérdida auxiliar, decodificación especulativa, memoria condicional) en un presupuesto de parámetros muy reducido y con licencia MIT, lo que lo convierte en un banco de pruebas interesante para investigadores, aunque con capacidades prácticas limitadas por su escala.
+Es relevante ahora porque combina un contexto de 256K (ampliado con YaRN 8x) y decodificación especulativa con MTP en un modelo de menos de 500 M de parámetros, licencia MIT y artefactos de cuantización GGUF desde 1,5 bits hasta 16 bits, además de compatibilidad declarada con transformers, vLLM, llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepseekV41ForCausalLM (`deepseek_v41`): encoder-decoder causal con CSA2, MoE sin pérdida auxiliar y Engram |
-| Parametros totales | 462,49M (437,89M backbone + 24,60M cabeza DSpark/MTP); el repo safetensors reporta 528,68M |
-| Parametros activos | ~120M por token (4 expertos enrutados + 1 compartido de 64) |
-| Longitud de contexto | 262.144 tokens (256K) via YaRN 8x + CSA2; `original_max_position_embeddings = 32768` |
-| Tipos de cuantizacion | BF16 nativo; FP4 KV-cache QAT (E2M1/E4M3); GGUF de 1,5 a 16 bits en repo aparte |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer MoE híbrido (`DeepseekV41ForCausalLM` / `deepseek_v41`), 12 bloques (6 encoder, 6 decoder) + 1 bloque DSpark MTP |
+| Parametros totales | 462,49 M (437,89 M backbone + 24,60 M cabeza DSpark) |
+| Parametros activos | ~120 M por token (top-4 de 63 expertos enrutados + 1 experto compartido) |
+| Longitud de contexto | 262.144 tokens (YaRN 8x desde 32.768 base, capa candidata 6) |
+| Tipos de cuantizacion | BF16 nativo con QAT en KV-cache FP4 E2M1/E4M3; GGUF de 1,5 bits a 16 bits en el repo `Ember-1-GGUF` |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); GGUF disponible en `dihazkawsar/Ember-1-GGUF` |
+| Formato de pesos | safetensors (transformers) y GGUF externo |
+
+Otras especificaciones: hidden size 512; atención CSA2 (compressed sparse attention) con 8 cabezas de consulta, 1 cabeza KV comprimida, dimensión de cabeza 64, ventana deslizante 128 y selección de índices top-256; flujo residual con 4 flujos de hiper-conexiones Sinkhorn (mHC); memoria condicional Engram N-gram en capas 1 y 4 (99.092 tokens comprimidos); cabeza especulativa DSpark de 5 tokens con 16 expertos enrutados y top-2.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina 12 bloques transformer (6 encoders + 6 decoders) con `d_model = 512`, 8 cabezas de consulta y una única cabeza KV comprimida (MQA) con `head_dim = 64`. La capa MoE emplea 63 expertos enrutados más uno compartido, con top_k=4 y activación `sqrtsoftplus` junto a `noaux_tc` (sin pérdida auxiliar). Incorpora tablas Engram de memoria condicional por n-gramas en las capas 1 y 4 con un vocabulario comprimido de 99.092 entradas, y una cabeza especulativa DSpark de predicción multi-token de 5 tokens (`mtp.0.*`, 16 expertos enrutados, top_k=2) que permite decodificación especulativa.
+Ember 1 usa una arquitectura MoE compacta derivada del diseño DeepSeek-V4.1-Flash. Cada bloque combina atención CSA2 (atención dispersa comprimida con una única cabeza KV comprimida y selección top-256 de índices sobre ventana deslizante de 128), 63 expertos enrutados más uno compartido con top-4 y puerta sqrtsoftplus con balanceo de carga basado en sesgo, y un flujo residual de cuatro secuencias acopladas mediante Sinkhorn (mHC). Dos capas (1 y 4) incorporan tablas Engram de n-gramas como memoria condicional. La cabeza DSpark permite predicción multi-token de 5 posiciones, utilizable como borrador para decodificación especulativa. El contexto base es de 32.768 tokens, extendido a 262.144 mediante YaRN 8x. Los pesos se almacenan en BF16, con cuantización entrenada (QAT) en formato FP4 E2M1/E4M3 para la caché KV.
 
-El entrenamiento se estructuró en cuatro fases: (1) preentrenamiento desde inicialización aleatoria sobre 1.000 millones de tokens en H100 con BF16 y FP4 KV QAT, alcanzando `val_loss = 3,0033` y perplejidad 21,34; (1.5) extensión progresiva de contexto de 2K a 8K, 32K y 64K con YaRN 8x y poda jerárquica de candidatos CSA2 (`candidate_source_layer_id = 6`, bloques de 512x8) hasta 262.144 tokens; (2) SFT multi-dominio con unas 5.200 conversaciones verificadas, incluyendo destilación multi-profesor (Qwen4-35B-A3B, OrcaSAQ-2-Cyber-27B, MedGemma-2-E4B), datos de código, tool calling nativo con etiquetas DSML, prevención de alucinaciones y diseño web/UI, con entrenamiento dual en modo pensamiento y modo chat directo; y (3) entrenamiento de la cabeza DSpark con el backbone congelado (`backbone_max_diff = 0.0`).
+El entrenamiento se dividió en cuatro fases: pretraining desde cero con 1.000 M de tokens en una H100 (pérdida de validación final 3,0033); extensión de contexto progresiva a 8K y 16K con YaRN 8x; SFT de 3 épocas (924 pasos, LR pico 1,5e-4, pérdida de validación 1,6372) sobre 5.065 conversaciones mezcladas del dataset `dihazkawsar/Ember-1-Distill-5K`, con máscara de pérdida solo en turnos del asistente según la plantilla `chat_template.jinja`; y una fase de entrenamiento MTP de 1.000 pasos (LR 3e-4, pérdida final DSpark 2,1834) con el backbone congelado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés con plantilla de chat dual (modo pensamiento con etiquetas think y modo chat directo).
-- Razonamiento y planificación guiada mediante destilación de profesores orientados a razonamiento.
-- Generación y depuración de código (Python y otros), con datos de CodeFeedback y Magicoder.
-- Tool calling nativo mediante el formato `<｜DSML｜ calls>`, entrenado con datasets de function calling de Hermes.
-- Capacidades agénticas multi-paso y razonamiento con uso de herramientas.
-- Prevención de alucinaciones y rechazo fundamentado (grounded refusal) entrenado con TruthfulQA y SQuAD v2.
-- Diseño de interfaces: HTML, CSS, Tailwind, React y SVG.
-- Conocimiento de dominio médico y de ciberseguridad por destilación de profesores especializados.
-- Contexto largo de hasta 256K tokens con recuperación jerárquica CSA2.
-- Decodificación especulativa acelerada mediante la cabeza DSpark de 5 tokens.
+- Generación de texto conversacional en inglés con plantilla de chat y modo de razonamiento opcional activable con `enable_thinking=True` (etiquetas think).
+- Razonamiento multi-paso y modo de «pensamiento» integrado en la plantilla.
+- Generación de código (Python y otros lenguajes habituales de pretrain), matemáticas básicas y notas de seguridad, con fiabilidad limitada por el tamaño.
+- Tool calling / function calling y soporte para flujos agénticos declarados en las etiquetas del modelo.
+- Predicción multi-token (DSpark) pensada para decodificación especulativa con modelo borrador externo (`Ember-1-Preview` como drafter).
+- Ventana de contexto larga de hasta 262.144 tokens para documentos extensos.
+- Caché KV cuantizada en FP4 para reducir memoria en contextos largos.
+- Solo texto: no hay visión ni audio declarados.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en inglés: el modelo puede gestionar diálogos multi-turno con plantilla de chat nativa y parada limpia de turnos, adecuado para chatbots de bajo coste en entornos con recursos limitados.
-- Generación de código en pipelines de CI/CD: su soporte de tool calling y su entrenamiento en depuración permiten integrarlo como asistente de revisión o generación de parches en flujos automatizados, aunque conviene validar la salida.
-- Agentes con uso de herramientas: el formato DSML y los datos de function calling lo hacen apto para prototipos de agentes que invocan APIs externas en tareas acotadas.
-- Diseño de interfaces web: puede generar maquetas en HTML/CSS/Tailwind/React y gráficos SVG para prototipado rápido de frontend.
-- Procesamiento de documentos largos en inglés: con 256K de contexto puede resumir o responder preguntas sobre documentos extensos, aunque la calidad en contextos muy largos no está validada con benchmarks.
-- Investigación en arquitecturas eficientes: sirve como banco de pruebas reproducible (licencia MIT, pesos abiertos) para estudiar MoE, Engram, CSA2 y decodificación especulativa en un modelo pequeño.
-- Filtrado y clasificación de contenido de ciberseguridad o médico en inglés: por su destilación de profesores especializados, puede usarse en tareas auxiliares de etiquetado, siempre con supervisión humana.
+- Asistente conversacional ligero en local: al ser un MoE de ~120 M parámetros activos con licencia MIT, puede ejecutarse en portátiles y en dispositivos de borde con Ollama o llama.cpp para chat en inglés sin conexión.
+- Análisis de documentos extensos: su ventana de 256K tokens (con YaRN 8x) permite pasar contratos, informes o bases de código grandes en una sola petición, útil para resumen y extracción de entidades en inglés.
+- Prototipado de agentes y tool calling: las etiquetas del modelo declaran soporte de tool calling y flujos agénticos; puede servir como herramienta de bajo coste para validar pipelines de agentes (ReAct, uso de APIs) antes de migrar a modelos mayores.
+- Investigación de arquitecturas MoE y decodificación especulativa: reproducible y con solo 1.000 M de tokens de pretraining, es un banco de pruebas para CSA2, mHC, Engram y DSpark con coste de entrenamiento mínimo.
+- Generación de código asistida en entornos de recursos limitados: integrable en editores locales o en pipelines de CI/CD para autocompletado, generación de tests y explicaciones de código en inglés, siempre con revisión humana.
+- Educación y demos técnicas: sirve para ilustrar cómo funcionan MoE, ya que los pesos son pequeños (repo de 2,1 GB) y el código de inferencia es estándar en transformers.
+- Primer filtro de triaje en seguridad: puede usarse para etiquetar correos o logs sospechosos en inglés en entornos de baja criticidad, con escalado a un modelo mayor cuando marque riesgo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de preentrenamiento: `val_loss = 3,0033` y perplejidad 21,34 sobre el corpus de 1.000 millones de tokens.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, el modelo de ~0,46B parámetros ocupa aproximadamente 1 GB de pesos; con el repo completo (528,68M) alrededor de 1,1 GB. Las cuantizaciones GGUF de 1,5 a 8 bits reducen el requisito por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060 de 12 GB o superior permite inferencia en BF16 con contexto amplio. Para contextos de 256K, la caché KV FP4 y CSA2 reducen el coste, pero se recomienda GPU con 24 GB o más (RTX 4090, A100, H100) para servir ventanas largas.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más usando GGUF cuantizado; en BF16 con 2 GB o más para contexto corto.
-- Opciones de despliegue: transformers con `trust_remote_code`, vLLM (`--trust-remote-code`), llama.cpp y Ollama mediante los GGUF de `dihazkawsar/Ember-1-GGUF`, además de Unsloth según los tags.
-- Latencia y throughput: no disponibles. La cabeza DSpark de decodificación especulativa está diseñada para acelerar la generación, pero no se publican cifras de tokens por segundo.
+- En BF16, el modelo (462,49 M parámetros más caché KV) ocupa aproximadamente 1,0-1,5 GB de VRAM con contextos cortos; el repo pesa 2,1 GB.
+- En GGUF (1,5 a 16 bits según `Ember-1-GGUF`), la huella puede bajar de ~200 MB con cuantizaciones muy bajas.
+- El contexto de 262.144 tokens requiere caché KV FP4 y aumenta mucho la memoria; en la práctica hay que dimensionar según la ventana utilizada (vLLM se lanza en el ejemplo con `--max-model-len 32768`).
+- Cabe holgadamente en GPUs de consumo: RTX 3060/4060, RTX 3090, RTX 4090, incluso portátiles con GPU integrada de gama media; en CPU con llama.cpp es viable aunque más lento.
+- Para entrenamiento o experimentos grandes se usó una H100 durante el pretraining de 1.000 M de tokens.
+- Despliegue: transformers con `trust_remote_code=True`, vLLM (`--trust-remote-code --dtype bfloat16`), llama.cpp, Ollama y GGUF.
+- Para decodificación especulativa se recomienda el archivo borrador DSpark externo del repo GGUF.
+- Latencia y throughput estimados: no disponibles (el autor no publica mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Ember 1 | 462,49M (MoE, ~120M activos) | 256K | MIT | Hugging Face (safetensors + GGUF) | Arquitectura experimental DeepSeek-V4.1-Flash |
-| Qwen2.5-0.5B | 494M (denso) | 32K | Apache 2.0 | Hugging Face, amplia integración | Denso, sin MoE ni contexto largo |
-| SmolLM2-360M | 362M (denso) | 8K | Apache 2.0 | Hugging Face | Entrenado con más tokens, benchmarks públicos |
-| Gemma 2 2B | 2,6B (denso) | 8K | Gemma license | Hugging Face | Mayor escala y rendimiento validado |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|
+| Ember 1 | 462,49 M / ~120 M | 262.144 (YaRN 8x) | MIT | MoE con CSA2, mHC, Engram, DSpark MTP; solo inglés; entrenado con 1.000 M de tokens |
+| SmolLM2-360M | ~360 M densos | 8.192 | Apache 2.0 | Modelo denso de Hugging Face; más tokens de entrenamiento y mejor base empírica, pero contexto mucho menor |
+| Qwen2.5-0.5B | ~500 M densos | 32.768 | Apache 2.0 | Multilingüe, base sólida en código y matemáticas; sin MoE ni MTP |
+| DeepSeek-V4.1-Flash (referencia de diseño) | No disponible | No disponible | No disponible | Ember 1 adopta su disposición, pero no hay cifras comparables en la información disponible |
 
-La comparación se basa en datos públicos de cada modelo; no se dispone de benchmarks de Ember 1 que permitan contrastar rendimiento directamente.
+La comparación cuantitativa de rendimiento no está disponible porque Ember 1 no publica resultados de benchmarks; cualquier comparación con estos modelos es cualitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental entrenado solo con 1.000 millones de tokens, muy por debajo de los estándares de modelos de producción; la calidad esperada es limitada.
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Riesgo elevado de alucinación por la escala reducida, pese al entrenamiento de rechazo fundamentado.
-- El contexto de 256K es nominal; la calidad en ventanas muy largas no está validada con benchmarks.
-- Requiere `trust_remote_code=True` por el código personalizado de la arquitectura `deepseek_v41`.
-- Discrepancia entre los parámetros declarados en la model card (462,49M) y los del repo safetensors (528,68M); conviene verificar el conteo real antes de desplegar.
-- Licencia MIT permite uso comercial, pero al ser un modelo experimental no se recomienda para producción sin evaluación propia.
-- Sesgos no documentados; al entrenarse con destilación de profesores, puede heredar sesgos de esos modelos.
-- El soporte de herramientas y agentes se basa en formatos específicos (DSML) que requieren adaptar el pipeline de integración.
+- Con 462,49 M de parámetros y 1.000 M de tokens de pretraining, el conocimiento del mundo y la fiabilidad en código son muy inferiores a los de modelos mayores; el propio autor pide revisar código, matemáticas, notas de seguridad y textos médicos.
+- Riesgo de alucinación alto en dominios fuera del dataset de SFT (5.065 conversaciones), que puede sesgar además el estilo de respuesta.
+- Solo inglés: no hay soporte multilingüe declarado, por lo que el uso en castellano dará resultados pobres.
+- El contexto anunciado de 262.144 tokens depende de YaRN 8x y de la cuantización FP4 de la caché KV; el comportamiento real a máxima longitud no está verificado con benchmarks públicos.
+- Requiere `trust_remote_code=True` en transformers y vLLM por usar arquitectura personalizada (`deepseek_v41`), lo que implica ejecutar código del repositorio.
+- El modelo es una versión muy reciente (publicada en diciembre de 2026) con 132 descargas y 1 like: el ecosistema y la validación comunitaria son mínimos.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías de idoneidad; la responsabilidad de validar resultados en producción recae en el integrador.
+- La decodificación especulativa con DSpark requiere cargar el archivo borrador externo; no está claro su impacto real sin mediciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dihazkawsar/Ember-1
-- Cuantizaciones GGUF: https://huggingface.co/dihazkawsar/Ember-1-GGUF
-- Base preentrenada Stage-1: https://huggingface.co/dihazkawsar/Ember-1-Preview
+- Quantizaciones GGUF y archivo DSpark externo: https://huggingface.co/dihazkawsar/Ember-1-GGUF
+- Checkpoint base pretrained: https://huggingface.co/dihazkawsar/Ember-1-Preview
+- Dataset de SFT: https://huggingface.co/datasets/dihazkawsar/Ember-1-Distill-5K
+- Scripts de entrenamiento y exportación: https://huggingface.co/datasets/dihazkawsar/ember-1-toolkit

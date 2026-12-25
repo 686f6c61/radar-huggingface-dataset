@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-0.6B-CustomVoice-Tenstorrent-Tensix es una version cuantizada del modelo de sintesis de voz Qwen3-TTS-12Hz-0.6B-CustomVoice, adaptada por Xylolabs para ejecutarse en aceleradores NPU Tensix de Tenstorrent. Se trata de un modelo text-to-speech de 0,6 mil millones de parametros que genera audio a partir de texto, con soporte para voces predefinidas (speakers integrados) y seleccion de idioma.
+Qwen3-TTS-12Hz-0.6B-CustomVoice-Tenstorrent-Tensix es una versión cuantizada del modelo de síntesis de voz Qwen3-TTS-12Hz-0.6B-CustomVoice, publicada por Xylolabs y optimizada para ejecutarse en aceleradores NPU de Tenstorrent basados en la arquitectura Tensix. El modelo original lo desarrolla Qwen y resuelve el problema de conversión de texto a voz (text-to-speech) con soporte de hablantes integrados y selección de idioma.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo, sino una conversion de formato y cuantizacion orientada a hardware no convencional: en lugar de GPU de NVIDIA, el modelo se despliega sobre chips Blackhole p300c de Tenstorrent mediante el stack tt-metal/ttnn y la herramienta tensix-runner. El repositorio incluye dos variantes cuantizadas en block floating point (bfloat4_b y bfloat8_b) empaquetadas como tiles Tensix.
+La relevancia de esta publicación radica en que traslada un modelo TTS de 0,6B de parámetros a hardware no convencional (Tenstorrent Blackhole y Wormhole) mediante cuantización en coma flotante por bloques (block-floating-point, formatos bfloat4_b y bfloat8_b) y empaquetado de tiles propietarios de TT-NN. El repositorio ocupa 1,9 GB e incluye dos variantes empaquetadas (`bfp4-packed` y `bfp8-packed`) que se cargan con la herramienta `tensix-runner` o se desempaquetan con `tensix-bfp-gptq`.
 
-El modelo base tiene 0,6B de parametros, licencia Apache 2.0 y pipeline text-to-speech. El repo ocupa 1,9 GB e incluye pesos en formato safetensors, con carpetas separadas para las variantes bfp4-packed y bfp8-packed.
+La licencia es Apache 2.0, lo que permite uso comercial, y el proyecto se presenta como una iniciativa comunitaria independiente, sin afiliación con Tenstorrent Inc. La publicación es reciente (diciembre de 2026) y aún no registra descargas ni valoraciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3-TTS-12Hz-0.6B-CustomVoice; la model card no detalla la arquitectura interna) |
-| Parametros totales | 0,6B (segun nombre del modelo base) |
-| Parametros activos | No disponible |
+| Arquitectura | Modelo TTS basado en transformer (Talker, code predictor y decoder de voz); pesos empaquetados en tiles Tensix de TT-NN |
+| Parametros totales | 0,6B (según el nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Block floating point: bfloat4_b (Talker attention/MLP) y bfloat8_b (code predictor, speech decoder, y en bfp8 tambien Talker); heads, text proj y resto en bf16; tiles Tensix empaquetados |
-| Idiomas soportados | No disponible (la model card menciona seleccion de idioma con `--language`, por defecto auto, pero no lista idiomas) |
+| Tipos de cuantizacion | Block-floating-point: bfloat4_b (Talker attention/MLP) y bfloat8_b (code predictor y decoder de voz); heads, proyección de texto y resto en bf16 |
+| Idiomas soportados | No disponible (el parámetro `--language` se autodetecta por defecto; la calibración GPTQ de `bfp4-packed` usa texto en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados como tiles TT-NN Tensix (`tensix_pack.json`, `quant4.json`) |
+| Formato de pesos | safetensors empaquetados en tiles Tensix (`tensix_pack.json`, `quant4.json`), no estándar; requieren `tensix-runner` v0.2.0+ o `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. La model card indica que el modelo original es Qwen3-TTS-12Hz-0.6B-CustomVoice, un sistema text-to-speech de 0,6B de parametros, y que esta version es una cuantizacion del mismo. La nomenclatura "12Hz" sugiere una tasa de generacion de tokens de audio de 12 Hz, pero no se confirma en la informacion disponible.
+El modelo base Qwen3-TTS-12Hz-0.6B-CustomVoice es un sistema de texto a voz de 0,6B de parámetros con una arquitectura que el repositorio desglosa en tres componentes principales: un Talker (atención y MLP), un code predictor y un decoder de voz. El sufijo "12Hz" hace referencia a la frecuencia de tokens de audio del modelo base.
 
-El proceso de cuantizacion realizado por Xylolabs emplea block floating point (BFP) con dos precisiones: bfloat4_b para las capas de atencion y MLP del Talker en la variante bfp4-packed, y bfloat8_b para el code predictor y el speech decoder; en la variante bfp8-packed, todas las capas de atencion y MLP de Talker, code predictor y speech decoder usan bfloat8_b. Las cabezas (heads), la proyeccion de texto (text proj) y el resto de capas permanecen en bf16. La calibracion GPTQ para bfp4-packed se realizo con texto en ingles. Los pesos se empaquetan como tiles Tensix para su carga directa en el hardware.
+La versión de Xylolabs no reentrena el modelo, sino que aplica cuantización post-entrenamiento mediante GPTQ con calibración en texto inglés y empaquetado en tiles Tensix propietarios. Los formatos disponibles son dos: `bfp4-packed` (Talker en bfloat4_b, code predictor y decoder en bfloat8_b, resto en bf16) y `bfp8-packed` (Talker, code predictor y decoder en bfloat8_b, resto en bf16). El repositorio no documenta detalles sobre la composición del dataset de entrenamiento original del modelo base, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto.
-- Seleccion de voz predefinida mediante el parametro `--speaker` (voces integradas, como "Ryan" en los benchmarks).
-- Seleccion de idioma mediante `--language`, con valor por defecto auto.
-- Generacion de audio en formato WAV como salida.
-- Ejecucion en hardware Tenstorrent Tensix (Blackhole p300c) mediante tensix-runner.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
+- Síntesis de voz (text-to-speech) a partir de texto de entrada, con salida en fichero WAV.
+- Selección de hablante integrado mediante el parámetro `--speaker`.
+- Detección automática de idioma o selección explícita con `--language`.
+- Ejecución en aceleradores NPU de Tenstorrent (Blackhole y Wormhole) mediante `tensix-runner`.
+- Dos variantes de precisión cuantizada (bfp4 y bfp8) para ajustar memoria y rendimiento.
+- Decodificación codiciosa (greedy) y modo trazado (`--kernels`) con resultados bit-exactos frente al modo eager en equivalentes desempaquetados.
+- No se documentan capacidades de tool calling, agentes, visión ni razonamiento multi-paso, dado que se trata de un modelo TTS.
 
 ## Casos de uso
 
-- Sintesis de voz en dispositivos con NPU Tenstorrent: el modelo se ejecuta sobre un chip Blackhole p300c con un consumo de 35-47 W, lo que lo hace adecuado para despliegues en hardware de bajo consumo energetico donde no hay GPU.
-- Generacion de narraciones en ingles con voces predefinidas: la calibracion GPTQ de bfp4-packed se realizo con texto en ingles y los benchmarks usan frases en ingles con la voz Ryan, por lo que es el escenario mejor validado.
-- Prototipado de pipelines TTS en entornos Tenstorrent: el repo incluye instrucciones de descarga y ejecucion con `tensix-runner speak`, util para validar la cadena tt-metal/ttnn/tt-forge antes de integrarla en produccion.
-- Evaluacion de cuantizacion BFP en modelos de audio: las dos variantes (bfp4 y bfp8) permiten comparar precision y rendimiento (RTF 0,312 vs 0,325 en modo traced) para decidir el compromiso entre tamano y calidad.
-- Servicios de lectura de texto en aplicaciones embebidas: con RTF de 0,312 en modo traced (mas rapido que tiempo real), el modelo puede generar audio en tiempo real en un solo chip.
-- Investigacion en inferencia sobre hardware no NVIDIA: sirve como referencia para portar modelos TTS a arquitecturas Tensix y comparar con despliegues en GPU.
+- Generación de audiolibros y narración: el modelo convierte texto en voz con hablantes predefinidos, adecuado para volúmenes de producción donde se ejecuta sobre hardware Tenstorrent de bajo consumo (34-47 W medidos).
+- Asistentes de voz embebidos en dispositivos con NPU Tenstorrent: el modelo cabe en un chip Blackhole p300c y permite síntesis local sin depender de la nube.
+- Prototipado de interfaces conversacionales: la selección de hablante y la detección automática de idioma facilitan la generación de respuestas de voz en aplicaciones de agentes conversacionales.
+- Sistemas de accesibilidad (lectura de pantalla): el bajo consumo energético y la ejecución local resultan prácticos para dispositivos asistidos por NPU.
+- Generación de avisos y locuciones automatizadas en entornos industriales o de kiosco: la latencia medida (2,37-2,47 s hasta el primer audio en modo trazado) permite respuestas casi en tiempo real.
+- Evaluación e investigación en cuantización de modelos TTS: las dos variantes bfp4 y bfp8 con métricas RTF y potencia permiten comparar el impacto de la precisión en calidad y rendimiento.
+- Integración en pipelines de CI/CD de audio: la herramienta de línea de comandos `tensix-runner speak` permite automatizar la generación de muestras para pruebas de regresión de voz.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona benchmarks en un chip Tenstorrent Blackhole p300c con `tensix-runner speak` (eager: 4 frases en ingles, voz Ryan, seed 0; traced dual-stack `--kernels`: greedy bit-exact frente a eager en equivalentes desempaquetados, 1520/1520 codigos).
+Datos de rendimiento publicados por el autor en un chip Blackhole p300c (4 frases en inglés, hablante Ryan, semilla 0):
 
-| Variante | Modo | Warm RTF | Wall / First audio (s) | Audio (s) | Potencia del chip (W) |
+| Variante | Modo | Warm RTF | Wall / Primer audio (s) | Audio (s) | Potencia del chip (W) |
 |---|---|---:|---:|---:|---:|
-| bfp4 | traced `--kernels` | 0,312 | 2,37 | 7,60 | 47,2 |
-| bfp8 | traced `--kernels` | 0,325 | 2,47 | 7,60 | 43,4 |
-| bfp4-packed | eager | 2,6908 | 17,69 | 26,32 | 41,6 |
-| bfp8-packed | eager | 2,4564 | 16,24 | 26,48 | 35,0 |
+| `bfp4` | traced `--kernels` | 0,312 | 2,37 | 7,60 | 47,2 |
+| `bfp8` | traced `--kernels` | 0,325 | 2,47 | 7,60 | 43,4 |
+| `bfp4-packed` | eager | 1,5170 | 9,97 | 26,32 | 34,1 |
+| `bfp8-packed` | eager | 1,5383 | 10,17 | 26,48 | 34,1 |
 
-No se han publicado resultados de benchmarks de calidad de audio (MOS, WER, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MOS, WER, MMLU u otros) en la información disponible. Los únicos datos numéricos disponibles son las métricas de rendimiento anteriores y la verificación de decodificación bit-exacta (1520/1520 códigos) frente a los equivalentes desempaquetados.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent Blackhole p300c (chip Tensix). No se documenta soporte para GPU.
-- VRAM estimada: no aplica; el modelo se ejecuta en la memoria del chip Tensix. Tamano de las variantes: bfp4-packed 1368,13 MiB y bfp8-packed 1578,12 MiB.
-- GPU recomendadas: no disponible (el modelo esta orientado a NPU Tenstorrent, no a GPU NVIDIA/AMD).
-- Consumo: 35,0-47,2 W segun variante y modo, medido en el chip.
-- Despliegue: tensix-runner (`e4361257`+) para carga directa de tiles empaquetados; tensix-bfp-gptq para desempaquetar. Requiere el stack tt-metal/ttnn/tt-forge.
-- Latencia y throughput: en modo traced, RTF 0,312 (bfp4) y 0,325 (bfp8), con 2,37-2,47 s hasta el primer audio para 7,60 s de audio generado. En modo eager, RTF 2,69 (bfp4) y 2,46 (bfp8), con 16-18 s hasta el primer audio para ~26 s de audio.
+- VRAM/memoria: no se especifica RAM total requerida; el repo ocupa 1,9 GB y las variantes empaquetadas pesan 1368,13 MiB (`bfp4-packed`) y 1578,12 MiB (`bfp8-packed`).
+- Hardware objetivo: NPU de Tenstorrent (Blackhole p300c y compatible con Wormhole). No se documenta soporte para GPU NVIDIA, AMD ni CPU.
+- No cabe en consumer GPU convencionales porque los pesos están empaquetados en formato de tiles Tensix y no son cargables con vLLM, llama.cpp, Ollama ni TGI.
+- Despliegue: mediante `tensix-runner` (v0.2.0 o superior) o desempaquetado con `tensix-bfp-gptq`.
+- Latencia y consumo: primer audio en 2,37 s (bfp4 traced) o 9,97 s (bfp4-packed eager); potencia del chip entre 34,1 W y 47,2 W según variante y modo.
+- Throughput: RTF de 0,312 (bfp4 traced) y 0,325 (bfp8 traced), lo que indica generación más rápida que tiempo real en el modo trazado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia, el modelo base sin cuantizar es Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, con el mismo numero de parametros (0,6B) y licencia Apache 2.0, pero orientado a ejecucion en GPU/hardware convencional en lugar de Tensix.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Hardware |
+|---|---|---|---|---|---|
+| Qwen3-TTS-12Hz-0.6B-CustomVoice-Tenstorrent-Tensix | 0,6B | No disponible | RTF 0,312-1,538 (Blackhole p300c) | Apache 2.0 | NPU Tenstorrent |
+| Qwen3-TTS-12Hz-0.6B-CustomVoice (base) | 0,6B | No disponible | No disponible | Apache 2.0 | GPU/CPU convencional |
+| Modelos TTS alternativos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| Qwen3-TTS-12Hz-0.6B-CustomVoice-Tenstorrent-Tensix (bfp4/bfp8) | 0,6B | No disponible | Apache 2.0 | Tenstorrent Blackhole p300c |
-| Qwen3-TTS-12Hz-0.6B-CustomVoice (base) | 0,6B | No disponible | Apache 2.0 | No disponible |
+No se dispone en la información proporcionada de comparativas con modelos TTS de terceros (por ejemplo, de Kokoro, XTTS o Piper), por lo que los resultados no se contrastan con alternativas.
 
 ## Limitaciones y advertencias
 
-- La calibracion GPTQ de bfp4-packed se realizo solo con texto en ingles; el rendimiento en otros idiomas puede degradarse.
-- Los benchmarks de calidad de audio no estan publicados; solo se reportan metricas de velocidad y potencia.
-- El modelo requiere hardware Tenstorrent Tensix y el stack tt-metal/ttnn; no es ejecutable en GPU convencional sin conversion adicional.
-- El modo eager es notablemente mas lento (RTF 2,46-2,69) que el modo traced (RTF 0,312-0,325); en produccion conviene usar `--kernels`.
-- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc. Las marcas Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- La lista de idiomas soportados no esta documentada; `--language` por defecto es auto.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse los avisos de cambios en `NOTICE`.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
+- El modelo es de texto a voz, no un LLM general: no debe esperarse capacidad de razonamiento, código ni tool calling.
+- Los formatos de pesos son específicos de Tenstorrent (tiles Tensix); no hay versión GGUF ni safetensors estándar cacheable directamente en herramientas convencionales.
+- La calibración GPTQ de `bfp4-packed` usa únicamente texto en inglés, lo que puede degradar la calidad en otros idiomas.
+- No se publica la lista de idiomas soportados ni evaluaciones de calidad (MOS, naturalidad, fidelidad).
+- Las métricas reportadas solo cubren un chip (Blackhole p300c) y un conjunto de 4 frases; no hay datos de generalización.
+- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente y no está respaldado por Tenstorrent Inc.
+- Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.; su uso debe respetarse.
+- Riesgo de alucinación lingüística o prosódica no evaluado; en sistemas de producción de voz conviene validar las muestras generadas.
+- Repositorio sin descargas ni validación comunitaria en el momento de la consulta (0 descargas, 0 likes).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-TTS-12Hz-0.6B-CustomVoice-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3-tts-12hz-0.6b-customvoice-tenstorrent-tensix/
 - Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -5,7 +5,7 @@
   "author": "mlboydaisuke",
   "url": "https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM",
   "created_at": "2026-12-22T09:55:06.000Z",
-  "updated_at": "2026-12-22T10:11:53.000Z",
+  "updated_at": "2026-12-24T13:07:33.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

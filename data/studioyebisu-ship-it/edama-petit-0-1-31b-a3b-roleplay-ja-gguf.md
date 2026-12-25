@@ -2,103 +2,112 @@
 
 ## Resumen
 
-`edama-petit-0.1-31b-a3b-roleplay-ja-gguf` es un paquete de cuantizaciones GGUF del modelo `edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja`, publicado por el usuario `StudioYebisu-ship-it`. Se trata de un modelo de 31.000 millones de parametros totales con 3.000 millones activos (arquitectura MoE de tipo `nemotron_h_moe`, que combina capas Mamba/SSM con mezcla de expertos) especializado en roleplay y chat de personajes en japones, con soporte secundario de ingles.
+`edama-petit-0.1-31b-a3b-roleplay-ja-gguf` es un paquete de cuantizaciones GGUF del modelo `StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja`, publicado por el usuario `StudioYebisu-ship-it`. Se trata de un modelo de generacion de texto especializado en roleplay y chat de personajes en japones (con soporte secundario de ingles), orientado a que el usuario inyecte la personalidad mediante prompt de sistema (`-sys`) en lugar de fijarla en los pesos.
 
-Su relevancia practica esta en el empaquetado: el repositorio ofrece cuatro variantes GGUF ejecutables en `llama.cpp` sin modificaciones, incluida una cuantizacion ternaria estricta (`TQ2_0-Ternary`, valores `{-1, 0, +1}`) de solo 9,55 GiB que cabe en una GPU T4 gratuita de Google Colab. El autor documenta una auditoria completa de los 29.374.808.064 elementos de expertos enrutados, verificando que no existe ningun codigo ilegal en la cuantizacion ternaria.
+El modelo tiene 31.224.242.496 parametros totales con arquitectura `nemotron_h_moe` (hibrida Mamba/MoE), lo que indica aproximadamente 3B de parametros activos por token segun el sufijo `a3b`, y una longitud de contexto declarada de 262.144 tokens. El paquete incluye cinco variantes de cuantizacion (Q8_0, MXFP4_MOE, Q4_0 y dos generaciones de una version ternaria estricta `TQ2_0-Ternary`), desde 30,9 GiB hasta 9,55 GiB, lo que permite ejecutarlo en GPUs de consumo como una T4 de Colab.
 
-El modelo base declara una longitud de contexto de 262.144 tokens, licencia Apache 2.0 y tokenizador GPT-2 con pre-tokenizador `starcoder`. El repositorio incluye un notebook de Colab listo para ejecutar.
+Su relevancia practica esta en la combinacion de contexto muy largo, un modo ternario estricto de ~2,6 bits por peso con auditoria de codigos verificada y un ecosistema de herramientas propio (Edama Studio) para inferencia hibrida CPU/GPU con presupuestos de VRAM ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h_moe` (hibrida Mamba/SSM + MoE), 401 tensores |
-| Parametros totales | 31B (denominacion del modelo; 29.374.808.064 elementos en expertos enrutados) |
-| Parametros activos | 3B (denominacion `a3b`) |
+| Arquitectura | `nemotron_h_moe` (hibrida Mamba / MoE), verificado en metadatos GGUF |
+| Parametros totales | 31.224.242.496 |
+| Parametros activos | no disponible (el sufijo `a3b` sugiere ~3B activos, no confirmado en la informacion) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | `Q8_0` (8,507 bpw), `MXFP4_MOE` (4,508 bpw), `Q4_0` (4,551 bpw), `TQ2_0-Ternary` (2,627 bpw); KV cache opcional `A4W8` (4 bits) |
-| Idiomas soportados | Japones (`ja`), ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, compatible con `llama.cpp`) |
+| Tipos de cuantizacion | Q8_0, MXFP4_MOE, Q4_0 (con Q4_1 en `blk.1` y `blk.3`), TQ2_0-Ternary (v1 y v2) |
+| Idiomas soportados | ja, en |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (401 tensores, tipo `GGML_TYPE_Q2_0`, type 42, para la variante ternaria) |
 
-Dimensiones internas declaradas: `hidden_size = 2688`, `moe_intermediate_size = 1856`. Tokens especiales: `bos_token_id = 0`, `eos_token_id = 65001` (`<|im_end|>`), `padding_token_id = 1`.
+Detalles adicionales verificados en metadatos: tokenizer `gpt2` con pre-tokenizador `starcoder`, `bos_token_id = 0`, `eos_token_id = 65001` (`<|im_end|>`), `padding_token_id = 1`. En la variante ternaria, las capas no expertas (Attention, SSM, Shared Expert, Embedding, Output) se mantienen en Q8_0 y los Norm y Router en F32.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `nemotron_h_moe`, un diseno hibrido que combina capas de espacio de estados (Mamba/SSM) con capas de mezcla de expertos. El modelo tiene 31B parametros totales y 3B activos por token, lo que reduce el coste de inferencia frente a un denso equivalente. Los expertos enrutados son el bloque dominante en numero de elementos (29.374.808.064), mientras que las capas no expertas (atencion, SSM, experto compartido, embeddings y salida) se mantienen en `Q8_0` y las normas y routers en `F32` en todas las variantes cuantizadas.
+La arquitectura es `nemotron_h_moe`, una combinacion de capas Mamba (SSM) y capas MoE con atencion, tal como declaran las etiquetas y los metadatos del GGUF. `hidden_size = 2688` y `moe_intermediate_size = 1856`, dimensiones que no son multiplos de 256, por lo que las cuantizaciones estandar por bloques de 256 (`TQ1_0`, `TQ2_0`, `Q*_K`, `IQ*`) caen en un fallback silencioso dentro de `llama.cpp`. El autor resuelve esto empleando un formato de bloque de 64 (`GGML_TYPE_Q2_0`, type 42, `llama_ftype=41`) en el que todas las dimensiones son divisibles.
 
-El ajuste fino es de tipo roleplay y chat de personajes en japones, derivado de un kit de LoRA de personajes (`roleplay-character-lora-kit-ja`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos figuran como no disponibles en la informacion proporcionada.
-
-La innovacion tecnica destacada es la cuantizacion ternaria estricta. Como `hidden_size = 2688` y `moe_intermediate_size = 1856` no son multiplos de 256, las cuantizaciones estandar de bloque 256 (`TQ1_0`, `TQ2_0`, `Q*_K`, `IQ*`) caen silenciosamente a otro formato dentro de `llama.cpp`. El autor resuelve esto usando el formato de bloque 64 `GGML_TYPE_Q2_0` (tipo 42, `llama_ftype=41`), divisible por todas las dimensiones, con optimizacion de grupo 64 ponderada por imatrix. La auditoria reporta: codigo 0 (`-1`) en el 25,380%, codigo 1 (`0`) en el 49,288%, codigo 2 (`+1`) en el 25,332% y codigo 3 (ilegal `+2`) en 0 elementos.
+La variante ternaria v2 se obtuvo mediante GPTQ ternario secuencial por bloques de 64 (`{-1, 0, +1}`) seguido de una destilacion por KL self-distillation Top-128 con datos auto-generados por el modelo profesor BF16, sin uso de datos externos. La auditoria sobre los 29.374.808.064 elementos de expertos enrutados reporta 8.028.699.042 con codigo `-1` (27,332 %), 13.330.506.290 con codigo `0` (45,381 %), 8.015.602.732 con codigo `+1` (27,287 %) y 0 codigos ilegales (`+2`). No se indica en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones con control de personaje mediante prompt de sistema.
-- Roleplay multi-turno y chat de personajes con consistencia de personalidad (el ejemplo de la model card define un personaje con nombre, edad, ocupacion y estilo de habla).
-- Razonamiento desactivable mediante el parametro `--reasoning off` en `llama.cpp`, lo que sugiere soporte de etiquetas think en el modelo base.
-- Soporte de plantilla de chat Jinja en `llama-server` (`--jinja`).
-- Capacidad multilingue limitada a japones e ingles.
-- No se documentan capacidades de vision, audio, tool calling ni uso como agente en la informacion disponible.
+- Generacion de texto conversacional en japones (foco principal) e ingles.
+- Roleplay y chat de personajes: la personalidad no esta fijada en los pesos y se define mediante prompt de sistema (`-sys`) en `llama.cpp`, LM Studio o KoboldCpp.
+- Contexto de 262.144 tokens, util para conversaciones multi-turno largas y fijacion de rasgos de personaje en hilos extensos.
+- Personalizacion en tres niveles: prompt de sistema (0 min), memoria externa `EngramEdit` en formato JSON (minutos) y LoRA de personaje entrenada sobre el kit PyTorch (10-30 min).
+- Compatibilidad con el formato de produccion `apache-2.0` y endpoint-compatible segun las etiquetas del Hub.
+- Cuantizacion extrema (2,627 bits por peso) con decodificacion hibrida CPU/GPU mediante el motor Edama Studio.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Roleplay de personajes en japones en local: el modelo acepta un prompt de sistema con ficha de personaje (nombre, edad, tono, pronombres) y mantiene la voz en conversaciones multi-turno. La variante `TQ2_0-Ternary` de 9,55 GiB permite ejecutarlo en una T4 gratuita de Colab con `-c 4096`.
-- Prototipado de videojuegos o novelas visuales: integracion via `llama-server` con `--jinja` y `--port 8080` para servir dialogos de PNJ con contexto de 8.192 tokens o mas, usando `MXFP4_MOE` o `Q4_0` en GPUs de 16 GiB.
-- Evaluacion de tecnicas de cuantizacion extrema: el repositorio sirve como caso de estudio reproducible de cuantizacion ternaria estricta con auditoria de codigos, util para investigadores que comparan `Q2_0` frente a `MXFP4` y `Q4_0` con perplejidad medida sobre `val_rp_ja`.
-- Generacion de ficcion y novelas ligeras en japones: el ecosistema del autor incluye un repositorio hermano `edama-petit-0.1-31b-a3b-novel-ja` para narrativa, y este modelo de roleplay puede usarse para dialogos de personajes dentro de esas obras.
-- Despliegue en entornos con VRAM limitada: con `TQ2_0-Ternary` (9,55 GiB) y KV cache cuantizada a 4 bits (`-ctk q4_0 -ctv q4_0`), el modelo cabe en GPUs consumer de 12-16 GiB y mantiene velocidades de generacion de 77-84 tokens/s segun las mediciones del autor.
-- Ajuste de personajes mediante LoRA: al derivar de un kit de LoRA de personajes, el modelo base BF16 puede adaptarse a nuevos personajes sin reentrenar el modelo completo, y luego re-cuantizarse con los scripts del repositorio.
+- Chat de personajes en japones sobre Colab gratuito: la variante `TQ2_0-Ternary` (9,55 GiB) cabe en una T4 de 15 GiB y permite cargar un personaje con `-sys` sin entrenamiento adicional, con un coste de inferencia muy bajo en memoria.
+- Personajes persistentes con memoria externa: mediante `EngramEdit` en formato JSON se pueden inyectar nombres propios, objetos y tics de habla sin tocar los pesos, adecuado para personajes curados con fichas estructuradas.
+- Sistemas de chat multicanal con contexto extenso: los 262.144 tokens de ventana permiten mantener historiales largos y notas de ambientacion sin truncar, en servicios de conversacion tematica o juegos de texto.
+- Prototipado de personajes para videojuegos o novelas visuales: el modelo responde con estilo conversacional y permite iterar sobre el prompt de sistema o generar una LoRA especifica con el kit PyTorch cuando se necesita consistencia en el habla.
+- Inferencia con presupuesto estricto de VRAM: con Edama Studio (`--vram-budget-gib 7.3`) solo se residente en GPU ~3,46 GiB (capas no expertas) y los expertos ternarios se calculan en CPU con kernels AVX2+FMA, lo que documenta picos de 5,201 GiB de VRAM y 6,307 GiB tras `EngramEdit`.
+- Evaluacion comparativa de tecnicas de cuantizacion extrema: el paquete ofrece variantes Q8_0 (8,507 bpw), MXFP4_MOE (4,508 bpw), Q4_0 (4,551 bpw) y ternaria (2,627 bpw) con perplejidad medida en un conjunto comun de 8 escenas de roleplay, lo que permite reproducir el escalado de calidad frente a compresion.
 
 ## Benchmarks y rendimiento
 
-El autor publica perplejidad sobre un corpus de validacion japones de roleplay (`val_rp_ja`, 8 chunks, `-c 512`) y velocidad de generacion en `CUDA0` para dos personajes (Serina / Tsundere):
+| Variante | Tamano (GiB) | bpw | Formato expertos | PPL 8 escenas (`-c 512`) |
+|---|---:|---:|---|---:|
+| Q8_0 | 30,924 | 8,507 | Q8_0 (46) | 3,7076 ± 0,3686 |
+| MXFP4_MOE | 16,391 | 4,508 | MXFP4 (46) | 1,2394 ± 0,02591 |
+| Q4_0 | 16,546 | 4,551 | Q4_0 (44), Q4_1 (2) | 1,2567 ± 0,02786 |
+| TQ2_0-Ternary v1 (PTQ, sustituida) | 9,551 | 2,627 | Strict Q2_0 `{-1,0,+1}` (46) | 4,2691 ± 0,4284 |
+| TQ2_0-Ternary v2 (destilada) | 9,551 | 2,627 | Strict Q2_0 `{-1,0,+1}` (46) | 4,1591 ± 0,4067 |
 
-| Variante | Tamano (GiB) | bpw | Formato de expertos | PPL (`val_rp_ja`) | Velocidad (t/s) |
-|---|---:|---:|---|---:|---|
-| BF16 (base) | 58,17 | 16,00 | BF16 (46) | 1,2462 ± 0,02645 | no disponible |
-| `Q8_0` | 30,924 | 8,507 | `Q8_0` (46) | 1,2438 ± 0,02605 | 88,1 / 107,8 |
-| `Q8_0` + KV 4 bits | 30,924 | 8,507 | `Q8_0` (46) | 1,2457 ± 0,02608 | 87,0 / 74,3 |
-| `MXFP4_MOE` | 16,391 | 4,508 | `MXFP4` (46) | 1,2394 ± 0,02591 | 76,5 / 78,0 |
-| `Q4_0` | 16,546 | 4,551 | `Q4_0` (44), `Q4_1` (2) | 1,2567 ± 0,02786 | 88,2 / 80,6 |
-| `TQ2_0-Ternary` | 9,551 | 2,627 | `Q2_0` estricto (46) | 1,2198 ± 0,02250 | 77,8 / 83,8 |
+Mejora documentada de v2 frente a v1:
 
-El propio autor advierte que el corpus de validacion es pequeno (8 chunks) y que las diferencias entre 1,22 y 1,25 estan dentro del error estadistico; los valores confirman que el dialogo de personajes en japones se mantiene sin degradacion apreciable en todas las variantes, no que la cuantizacion ternaria sea mas precisa que BF16. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | v1 (PTQ directo) | v2 (Block-64 GPTQ + KL) |
+|---|---:|---:|
+| KL de logits del profesor (32 conversaciones, 1.933,7 tokens) | 0,2620 | 0,0722 (-72,44 %) |
+| Coincidencia Top-1 con el profesor | 71,41 % | 83,90 % (+12,49 pp) |
+| Coincidencia Top-5 con el profesor | 94,85 % | 99,23 % (+4,38 pp) |
+| Superacion de 10 escenarios de estres en japones (`llama-server`) | 10/10 | 10/10 |
+
+Notas del autor: los intervalos de error de la PPL en 8 escenas se solapan parcialmente entre v1 y v2. No se publican MMLU, HumanEval, GSM8K ni resultados en benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,55 GiB (`TQ2_0-Ternary`), 16,39 GiB (`MXFP4_MOE`), 16,55 GiB (`Q4_0`), 30,92 GiB (`Q8_0`), mas el espacio de KV cache segun contexto.
-- GPU recomendadas: T4 de 15 GiB para `TQ2_0-Ternary` (caso validado en Colab Free); GPUs de 16-24 GiB para `MXFP4_MOE` y `Q4_0`; A100 40/80 GiB o H100 para `Q8_0` con contextos largos.
-- Cabe en GPU consumer: si, en tarjetas de 12-16 GiB con `TQ2_0-Ternary` y KV cache cuantizada a 4 bits (`-fa on -ctk q4_0 -ctv q4_0`).
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`), descarga con `huggingface-cli`, y notebook de Google Colab incluido en el repositorio.
-- Latencia y throughput: 76-88 tokens/s en el primer personaje y 74-108 tokens/s en el segundo, medidos en `CUDA0` por el autor. El throughput mas alto corresponde a `Q8_0` (107,8 t/s) y el mas bajo a `Q8_0` con KV de 4 bits (74,3 t/s).
+- Variante `TQ2_0-Ternary`: archivo de 9,55 GiB, ejecutable en Colab Free T4 (15 GiB) con `-ngl 99`.
+- Variantes `MXFP4_MOE` y `Q4_0`: archivos de 16,391 y 16,546 GiB; requieren GPU de 24 GiB (por ejemplo A10G, L4 o RTX 3090/4090) para cargar completamente en VRAM.
+- Variante `Q8_0`: 30,924 GiB; necesita 32 GiB de VRAM o mas (A100 40 GB, H100, o particion completa de una GPU de 48 GB).
+- Modo hibrido con Edama Studio: solo las capas no expertas (~3,46 GiB) residen en GPU; con `--vram-budget-gib 7.3` el autor mide un pico de 5,201 GiB en conversacion y 6,307 GiB tras `EngramEdit`. Requiere AVX2+FMA en CPU (x86 moderno).
+- Throughput medido en ese modo hibrido: 9,26-14,07 tok/s en decodificacion de un token en fase caliente.
+- Opciones de despliegue mencionadas: `llama.cpp`, LM Studio, KoboldCpp y el motor propio Edama Studio (GitHub, Apache-2.0). No se mencionan vLLM, TGI ni Ollama.
+- Instalacion de Edama Studio: `sudo apt-get update && sudo apt-get install -y build-essential python3-dev` en Ubuntu/WSL2; `uv pip install --torch-backend=cu128 -e .` en Windows.
+- Descarga: `huggingface-cli download` con `--force-download`; ejecucion con `llama-cli -m ... -ngl 99 -c 4096 --temp 0.7`.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas frente a modelos de la misma categoria en la informacion proporcionada. La unica comparativa interna disponible es entre las variantes del propio repositorio, recogida en la tabla de benchmarks.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `edama-petit-0.1-31b-a3b-roleplay-ja-gguf` | 31B totales / 3B activos | 262.144 | Apache 2.0 | GGUF en Hugging Face |
-| `edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja` (base BF16) | 31B totales / 3B activos | 262.144 | Apache 2.0 | BF16 + LoRA en Hugging Face |
-| `edama-petit-0.1-31b-a3b-roleplay-ja-w4a8` (hermano PyTorch) | 31B totales / 3B activos | no disponible | Apache 2.0 | PyTorch `W4A8` en Hugging Face |
-| Otros modelos de roleplay japones | no disponible | no disponible | no disponible | no disponible |
+|---|---:|---:|---|---|
+| edama-petit-0.1-31b-a3b-roleplay-ja-gguf | 31,22 B totales, ~3 B activos (sufijo `a3b`) | 262.144 | Apache-2.0 | Hugging Face, 6.025 descargas |
+| edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja (base) | 31,22 B | no disponible | Apache-2.0 | Hugging Face, misma casa |
+| Modelo nemotron-h MoE original (base arquitectonico) | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de roleplay en japones de 7B-14B | no disponible | no disponible | no disponible | no disponible |
+
+No hay en la informacion disponible datos de modelos comparables concretos ni resultados de benchmarks cruzados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada; al ser un ajuste sobre roleplay japones, es previsible una fuerte especializacion que puede degradar el rendimiento en tareas generales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el modelo esta orientado a dialogo creativo, no a tareas de precision.
-- Cobertura de idiomas limitada a japones e ingles; el rendimiento en castellano no esta documentado.
-- La evaluacion de perplejidad se realizo sobre un corpus sintetico pequeno de 8 chunks que comparte plantillas con el entrenamiento, por lo que las cifras no son comparables con benchmarks estandar.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar las obligaciones de atribucion del modelo base y de los datos de entrenamiento no documentados.
-- Caveat tecnico: las cuantizaciones de bloque 256 (`TQ1_0`, `TQ2_0`, `Q*_K`, `IQ*`) caen silenciosamente a otro formato en `llama.cpp` con estas dimensiones; solo la variante `TQ2_0-Ternary` del repositorio usa el bloque 64 correcto.
-- En `Q4_0`, `llama.cpp` promociona automaticamente las capas `blk.1`/`blk.3` `ffn_down_exps` y `ffn_down_shexp` a `Q4_1`, por lo que el formato efectivo no es homogeneo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de terceros.
+- No se documentan sesgos conocidos; el entrenamiento del modelo base y la composicion de datos no se detallan.
+- Riesgo de alucinacion propio de un modelo generativo sin datos de evaluacion de factualidad; el foco declarado es roleplay, no conocimiento factual.
+- Idiomas: solo ja y en; no se garantiza calidad en castellano ni otras lenguas.
+- En la variante ternaria v2, el autor advierte que persisten perdidas de matiz en expresiones finas (mantenimiento de dialectos como kansai-ben o transiciones entre tres interlocutores) respecto a Q8_0.
+- Los intervalos de perplejidad de v1 y v2 se solapan; la mejora de calidad en tareas abiertas no esta garantizada fuera de los escenarios evaluados.
+- Las cuantizaciones estandar por bloques de 256 (`Q*_K`, `IQ*`, `TQ1_0`, `TQ2_0` clasico) aplican fallback silencioso sobre esta arquitectura: hay que usar las variantes provistas o formatos con bloques divisibles.
+- La licencia Apache-2.0 permite uso comercial, pero no se aportan clausulas adicionales sobre el contenido del modelo base ni sobre derechos de personajes generados.
+- Requisito especifico del motor hibrido Edama Studio: Python 3-dev y compiladores en Ubuntu/WSL2, o backend CUDA 12.8 en Windows; no es un despliegue de un clic.
+- Se recomienda `www` con `765570b` o version posterior del repositorio Edama Studio, segun indica el autor.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-gguf
-- Modelo base (BF16 + LoRA de personajes): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja
-- Notebook de Colab: https://colab.research.google.com/huggingface/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-gguf/blob/main/colab/edama_quantized_colab_ja.ipynb
-- Repositorio hermano de novela (BF16 + LoRA): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja
-- Repositorio hermano de novela (GGUF `Q8_0`): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-gguf
-- Repositorio hermano PyTorch `W4A8`: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-w4a8
+- Modelo en Hugging Face: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-gguf
+- Modelo base (kit LoRA de personaje): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja
+- Repositorio Edama Studio: https://github.com/yebisu0529-ship-it/edama-studio
+- Notebook de cuadernizacion en Colab: https://colab.research.google.com/huggingface/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-gguf/blob/main/colab/edama_quantized_colab_ja.ipynb
+- Guia de personaje: `CHARACTER_GUIDE_JA.md` (en el repositorio del modelo)
+- Guia para agentes de IA: `AI_AGENT_HOWTO_JA.md` (en el repositorio del modelo)

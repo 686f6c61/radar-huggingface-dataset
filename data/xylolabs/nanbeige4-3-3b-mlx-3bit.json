@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-3bit",
   "created_at": "2026-12-13T02:11:54.000Z",
-  "updated_at": "2026-12-22T10:24:16.000Z",
+  "updated_at": "2026-12-24T12:24:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 403,
+  "downloads_30d": 404,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",

@@ -2,86 +2,89 @@
 
 ## Resumen
 
-RobotDLSS es un renderizador neuronal de un solo paso desarrollado por Ai2 (Allen Institute for AI) junto con investigadores de la Universidad de Tecnología de Núremberg, Stanford, NUS y otros centros. Resuelve el problema del gap sim-to-real en robótica: dado un vídeo generado por un simulador físico y unas pocas fotografías de referencia de la escena real, produce fotogramas fotorrealistas que mantienen la alineación de píxeles con la simulación original. Esto permite entrenar políticas sobre datos simulados que transfieran mejor al robot físico, o evaluar políticas reales dentro del simulador.
+RobotDLSS es un renderizador de difusion de un solo paso desarrollado por Ai2 (Allen Institute for AI) junto con investigaciones de la Universidad de Tecnologia de Nuremberg, Stanford, NUS y otros centros, disenado para convertir video de simulacion robotica en imagenes fotorrealistas alineadas pixel a pixel con la simulacion. El modelo resuelve el problema del gap sim-to-real: los politicas entrenadas con datos simulados suelen fallar en robots reales porque las imagenes sinteticas no se parecen al mundo fisico. RobotDLSS toma unos pocos fotogramas RGB simulados (y opcionalmente profundidad, ids de instancia y poses de camara) junto con unas pocas fotos de referencia de la escena, el robot y los objetos reales, y devuelve fotogramas con la apariencia de las referencias pero la geometria exacta de la simulacion.
 
-Arquitectura en dos etapas: un backbone transformer de aproximadamente 1.0B parámetros (encoder de parches DINOv3 ViT-L/16 más 18 bloques de atención) que hace que cada parche del fotograma simulado lea su apariencia de las imágenes de referencia, y una cabeza de renderizado basada en FLUX.2 [klein] 4B congelado, adaptado mediante LoRA y módulos adicionales, que genera el fotograma final en un único paso de difusión. El checkpoint publicado contiene 1.213.187.162 parámetros entrenados (1,19B); el transformer FLUX.2 y su VAE se descargan por separado.
+Tecnicamente, es un modelo de imagen a imagen con dos componentes: un backbone transformer de unos 1.0B de parametros (encoder DINOv3 ViT-L/16 mas 18 bloques de atencion) que permite que cada parche del fotograma simulado lea su apariencia de las imagenes de referencia, y una cabeza de renderizado basada en FLUX.2 [klein] 4B congelado con adaptadores LoRA que genera el fotograma en un unico paso de difusion. El checkpoint publicado contiene 1.213.187.162 parametros entrenados, mientras que el transformer FLUX.2 y su VAE se descargan por separado. Es relevante ahora porque ofrece renderizado fotorrealista en un solo paso (frente a decenas de pasos de difusion estandar), con variantes destiladas que alcanzan entre 44 y 131 fotogramas por segundo a 512x512 en una GPU NVIDIA L40S.
 
-Es relevante ahora porque propone un enfoque de renderizado neuronal condicionado por referencias que evita el coste de pipelines de difusión multi-paso y mantiene la geometría exacta del simulador, algo crítico para pipelines de datos sintéticos a escala en robótica. No procesa lenguaje natural: es puramente imagen a imagen.
+El modelo no procesa ni genera lenguaje natural: el prompt de texto de la cabeza FLUX.2 no se utiliza. Esta orientado exclusivamente a investigacion y educacion bajo la licencia DINOv3, y su publicacion incluye tambien el dataset RobotDLSS-MolmoSpaces y el codigo de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: backbone transformer (DINOv3 ViT-L/16 + 18 bloques de atención) + cabeza de difusión de un paso sobre FLUX.2 [klein] 4B congelado con LoRA |
-| Parámetros totales | 1.213.187.162 (checkpoint liberado); el backbone FLUX.2 4B y el VAE se descargan aparte |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto; opera por fotograma y secuencia de vídeo) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica: no lee ni produce lenguaje natural; la entrada de texto de FLUX.2 no se usa |
-| Licencia | dinov3-license (uso de investigación y educativo según las Responsible Use Guidelines de Ai2) |
+| Arquitectura | Backbone transformer (DINOv3 ViT-L/16 + 18 bloques de atencion, ~1.0B) mas cabeza de renderizado de difusion de un paso basada en FLUX.2 [klein] 4B (congelada, con LoRA) |
+| Parametros totales | 1.213.187.162 parametros entrenados en el checkpoint (FLUX.2 [klein] 4B congelado y VAE se descargan aparte) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de imagen a imagen, sin contexto textual; resuelve 512x512 en las variantes destiladas) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ninguno: el modelo no procesa ni genera lenguaje natural |
+| Licencia | DINOv3 License (uso de investigacion y educativo segun las Responsible Use Guidelines de Ai2) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos componentes. El backbone es un transformer de parches que parte de DINOv3 ViT-L/16 (encoder preentrenado por Meta, afinado junto al resto del modelo) y añade 18 bloques de atención entrenados desde cero, sumando alrededor de 1.0B parámetros. Su función es que cada parche del fotograma simulado agregue información de apariencia a partir de las imágenes de referencia de la escena, el robot y los objetos. La cabeza de renderizado se construye sobre FLUX.2 [klein] 4B, cuyos pesos y VAE permanecen congelados; se entrenan adaptadores LoRA y pequeños módulos añadidos que transforman las características del backbone en el fotograma de salida en un único paso de difusión.
+RobotDLSS es un modelo de aprendizaje supervisado de imagen a imagen sobre pares de renderizados. Consta de dos partes. La primera es un backbone transformer compuesto por un encoder de parches DINOv3 ViT-L/16 (preentrenado en LVD-1689M y ajustado junto con el resto del modelo) y 18 bloques de atencion entrenados desde cero, que suman aproximadamente 1.0B de parametros. Su funcion es que cada parche del fotograma simulado lea su apariencia directamente de las imagenes de referencia, imponiendo la condicion de alineacion con la geometria de entrada.
 
-El entrenamiento es aprendizaje supervisado imagen a imagen sobre pares de renders (simulación y realidad), con el objetivo de mantener la alineación de píxeles con la entrada simulada. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la existencia del dataset asociado RobotDLSS-MolmoSpaces. La innovación principal es el renderizado de un solo paso condicionado por referencias, que evita la decodificación iterativa típica de los modelos de difusión y preserva la geometría del simulador (RGB, profundidad, identificadores de instancia y poses de cámara opcionales).
+La segunda parte es una cabeza de renderizado construida sobre FLUX.2 [klein] 4B. El transformer y el VAE de FLUX.2 permanecen congelados y se adaptan mediante adaptadores LoRA y pequenos modulos anadidos, de modo que las caracteristicas del backbone se convierten en el fotograma de salida en un unico paso de difusion. El modelo tambien dispone de variantes destiladas mas pequenas en tres tamanos (carpetas `distilled-l/`, `distilled-m/` y `distilled-s/`), con menor calidad de imagen pero mayor velocidad.
+
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Renderizado fotorrealista de fotogramas simulados a partir de vídeo de simulación y fotografías de referencia.
-- Alineación de píxeles con la entrada simulada, conservando la geometría de la escena.
-- Condicionamiento por múltiples cámaras (vistas con nombre, p. ej. "front").
-- Uso opcional de profundidad, identificadores de instancia y poses de cámara como entradas auxiliares.
-- Generación de vídeo a una tasa de fotogramas configurable (el ejemplo de la model card usa 15 fps).
-- Difusión de un solo paso para el renderizado, lo que reduce el coste computacional frente a pipelines multi-paso.
-- Transferencia de apariencia desde referencias reales (escena, robot, objetos).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no hay entrada ni salida de texto.
+- Renderizado de imagen a imagen (pipeline `image-to-image`) con alineacion pixel a pixel respecto al fotograma simulado de entrada.
+- Generacion de video fotorrealista a partir de secuencias de simulacion robotica.
+- Condicionamiento por imagenes de referencia de la escena, el robot y los objetos, sin necesidad de texto.
+- Entradas opcionales de profundidad, ids de instancia y poses de camara para mejorar la fidelidad geometrica.
+- Salida RGB compatible con la camara o camaras de la simulacion.
+- Difusion de un solo paso, lo que habilita renderizado de alta tasa de fotogramas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision generica ni audio.
 
 ## Casos de uso
 
-- Generación de datos de entrenamiento para políticas: se renderizan demostraciones simuladas a imágenes fotorrealistas que sirven para entrenar políticas que luego se ejecutan en robots reales, aprovechando que el modelo conserva la geometría del simulador.
-- Evaluación de políticas reales en simulación: se sustituyen las imágenes del simulador por renders realistas para evaluar políticas entrenadas en el mundo real dentro del entorno simulado de forma controlada.
-- Aumento de datasets sintéticos: se amplía la variedad de apariencias (iluminación, texturas, materiales) a partir de unas pocas fotos de referencia sin volver a simular la física.
-- Cierre del gap visual sim-to-real: se alinean visualmente los dominios para reducir la discrepancia de distribución entre datos simulados y reales antes del entrenamiento.
-- Prototipado rápido de escenas: con unas pocas referencias se obtienen renders realistas de una escena simulada para inspección visual o validación de diseño.
-- Pipelines de datos a escala: al ser un renderizador de un solo paso, se integra como una etapa del pipeline de simulación para procesar grandes volúmenes de fotogramas con menor coste que la difusión iterativa.
+- Entrenamiento de politicas sim-to-real: se renderizan demostraciones simuladas en imagenes fotorrealistas para entrenar politicas que luego se despliegan en robots reales, reduciendo el gap de dominio.
+- Evaluacion de politicas reales en simulacion: se sustituyen las imagenes del simulador por fotogramas realistas generados por el modelo, de modo que una politica entrenada en el robot real se evalua con apariencia realista pero geometria simulada reproducible.
+- Generacion de datos sinteticos fotorrealistas para percepcion robotica: se procesan grandes volumenes de trayectorias simuladas para producir datasets mas realistas sin coste de captura fisica.
+- Aumento de datos con multiples camaras: el modelo acepta varias camaras simultaneas y mantiene la alineacion por camara, lo que permite entrenar politicas multi-vista con apariencia coherente.
+- Prototipado rapido de escenas: con unas pocas fotos de referencia del robot y los objetos se pueden visualizar escenas simuladas con apariencia realista para validar disenos antes de construirlos.
+- Renderizado en tiempo casi real para bucles de investigacion: las variantes destiladas alcanzan 44, 69 y 131 fps a 512x512 en una L40S, adecuadas para iteracion interactiva o generacion masiva de datasets por lotes.
+- Validacion de fidelidad geometrica: gracias a la alineacion pixel a pixel con la simulacion, se pueden comparar predicciones de modelos de vision directamente contra la geometria simulada sin artefactos de desplazamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta el rendimiento de las variantes destiladas en una NVIDIA L40S para una camara a 512x512: 44 fps (`distilled-l`), 69 fps (`distilled-m`) y 131 fps (`distilled-s`), con "calidad de imagen ligeramente inferior".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo ocupa 10,0 GB y requiere además descargar el transformer FLUX.2 [klein] 4B y su VAE, por lo que el consumo total será superior al del checkpoint liberado.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: la librería oficial `robotdlss` (con `RobotDLSS.from_pretrained`); no se indican integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible; el renderizado es de un solo paso de difusión, lo que en principio reduce el coste frente a pipelines multi-paso, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. El repo ocupa 15.4 GB e incluye los 1.19B parametros entrenados, pero el modelo requiere descargar ademas FLUX.2 [klein] 4B y su VAE, de modo que el consumo real dependera del backbone y de la cabeza.
+- GPU de referencia reportada por los autores: NVIDIA L40S, usada para las mediciones de las variantes destiladas a 512x512.
+- GPU recomendadas especificas (A100, H100, RTX 4090, etc.): no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo usa la libreria `robotdlss` (`from robotdlss import RobotDLSS, View`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 44, 69 y 131 fotogramas por segundo para `distilled-l`, `distilled-m` y `distilled-s` respectivamente, una camara a 512x512 en L40S. Para el modelo completo no se proporcionan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible: la información proporcionada no incluye modelos comparables de la misma categoría (renderizado neuronal sim-to-real condicionado por referencias).
+No se han identificado en la informacion disponible modelos comparables de la misma categoria (renderizado neural sim-to-real). La model card cita como modelos base a FLUX.2 [klein] 4B (Black Forest Labs) y DINOv3 ViT-L/16 (Meta), pero ambos cumplen funciones distintas y no se ofrecen comparativas de rendimiento frente a ellos.
 
 ## Limitaciones y advertencias
 
-- El modelo no procesa ni genera lenguaje natural; el prompt de texto de la cabeza FLUX.2 no se utiliza.
-- Requiere fotografías de referencia de la escena, el robot y los objetos; la calidad del render depende de esas referencias.
-- Está orientado a investigación y uso educativo según las Responsible Use Guidelines de Ai2; la licencia dinov3-license puede restringir el uso comercial.
-- Hereda las limitaciones de sus modelos base (FLUX.2 [klein] 4B y DINOv3 ViT-L/16), incluidos posibles sesgos visuales de los datos de preentrenamiento.
-- Riesgo de artefactos o alucinaciones visuales en regiones con poca información de referencia o geometría ambigua.
-- No se documentan métricas de fidelidad, sesgo ni robustez en la información disponible.
-- La alineación de píxeles depende de que las entradas auxiliares (profundidad, identificadores, poses) sean correctas.
+- Sesgos: no se han documentado sesgos especificos, pero al depender de imagenes de referencia, la apariencia generada hereda los sesgos visuales presentes en esas referencias.
+- Riesgo de alucinacion visual: la difusion puede introducir detalles no presentes en la simulacion o en las referencias; la alineacion geometrica declarada reduce, pero no garantiza la ausencia de artefactos.
+- El modelo no procesa ni genera lenguaje: no acepta prompts de texto (el prompt de FLUX.2 no se usa) y no debe emplearse en tareas de lenguaje.
+- Licencia: DINOv3 License, orientada a investigacion y uso educativo segun las Responsible Use Guidelines de Ai2; debe verificarse antes de cualquier uso comercial.
+- Dependencias: requiere descargar por separado FLUX.2 [klein] 4B y su VAE ademas del checkpoint, lo que amplia el repositorio y el consumo de recursos.
+- Las variantes destiladas sacrifican calidad de imagen a cambio de velocidad.
+- No se especifican tamanos de entrada o resolucion maxima mas alla del 512x512 usado en las mediciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/allenai/RobotDLSS
 - Paper: https://arxiv.org/abs/2612.14021
-- Web del proyecto: https://allenai.github.io/RobotDLSS
-- Código: https://github.com/allenai/RobotDLSS
+- Website: https://allenai.github.io/RobotDLSS
+- Codigo: https://github.com/allenai/RobotDLSS
 - Dataset: https://huggingface.co/datasets/allenai/RobotDLSS-MolmoSpaces
-- Modelo base (cabeza de renderizado): https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Modelo base (encoder de parches): https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
+- Modelo base FLUX.2 [klein] 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- DINOv3 ViT-L/16: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
 - Licencia DINOv3: https://github.com/facebookresearch/dinov3?tab=License-1-ov-file
 - Responsible Use Guidelines de Ai2: https://allenai.org/responsible-use
-- Ai2: https://allenai.org

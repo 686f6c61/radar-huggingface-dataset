@@ -5,7 +5,7 @@
   "author": "jnjn",
   "url": "https://huggingface.co/jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti",
   "created_at": "2026-12-24T18:40:29.000Z",
-  "updated_at": "2026-12-24T19:07:03.000Z",
+  "updated_at": "2026-12-24T19:28:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,8 +36,8 @@
     "conversational",
     "en",
     "zh",
-    "base_model:Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128",
-    "base_model:quantized:Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128",
+    "base_model:ukisai/Swift-Qwen4-35B-A3B",
+    "base_model:quantized:ukisai/Swift-Qwen4-35B-A3B",
     "license:apache-2.0",
     "compressed-tensors",
     "region:us"
@@ -50,7 +50,7 @@
   "storage_bytes": 41053443763,
   "storage_human": "41.1 GB",
   "context_length": null,
-  "base_model": "ukisai/Swift-Qwen4-35B-A3B, Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128",
+  "base_model": "ukisai/Swift-Qwen4-35B-A3B",
   "formats": [
     "safetensors"
   ],

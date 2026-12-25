@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Ternary Bonsai 2.5 27B PTQ1_0 NInfer-all es un artefacto de inferencia en formato `.ninfer` (versión v3) generado por el usuario WaveCut a partir del modelo cuantizado Ternary Bonsai 2.5 27B de PrismML, en su variante PTQ1_0 de 1,75 bits por peso. Se trata de un modelo multimodal de tipo imagen-texto-a-texto derivado de la familia Qwen3.8-27B, con proyecciones de texto ternarias (64 capas) y una torre de visión heredada de Qwen3.8-27B. El artefacto empaqueta en un único fichero de 6,17 GiB el modelo de texto ternario, la torre de visión, la cabeza MTP (multi-token prediction) y una cabeza de propuesta para decodificación especulativa.
+Ternary Bonsai 2.5 27B PTQ1_0-NInfer-all es un artefacto de cuantización ternaria extrema (1,75 bits por peso) del modelo PrismML Ternary Bonsai 2.5 27B, empaquetado en el formato propietario `.ninfer` para el motor de inferencia NInfer-all, un fork de NInfer mantenido por iamwavecut. El modelo base es un transformer multimodal derivado de la familia Qwen3.8-27B (con torre de visión Qwen3.8-27B), pero el artefacto se distribuye únicamente como fichero NInfer v3 de 6,17 GiB, listo para ejecutarse en GPUs de consumo como la RTX 3090, 4090, 5090 y RTX PRO 6000.
 
-Su relevancia radica en que permite ejecutar un modelo de 27.000 millones de parámetros en GPUs de consumo (RTX 3090, RTX 4090, RTX 5090) y de estación de trabajo (RTX PRO 6000) gracias a la cuantización ternaria extrema combinada con rotaciones de Hadamard. La contrapartida es que el artefacto solo funciona con NInfer-all, un fork del motor NInfer mantenido por el propio autor, que añade el soporte del formato `gguf_ptq1_0` y del auxiliar `hadamard_signs`; las compilaciones estándar de NInfer rechazan el fichero. La licencia declarada es Apache 2.0.
+La relevancia de esta ficha radica en que comprime un modelo de 27B a un peso de ~6,17 GiB mediante bloques ternarios PTQ1_0 (128 valores ternarios en 28 bytes, con rotación Hadamard y una escala binary16), lo que permite inferencia local con ventanas de contexto muy largas en tarjetas consumer. A cambio, el artefacto no es portable: el formato `gguf_ptq1_0` y el uso auxiliar `hadamard_signs` solo existen en la rama `master` de `iamwavecut/ninfer-all`, y las compilaciones estándar de NInfer rechazan el fichero. El modelo se publica bajo licencia Apache 2.0 y soporta pipeline image-text-to-text.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión) con cabeza MTP; 64 capas en las proyecciones de texto |
-| Parámetros totales | 27B (según la denominación del modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | PTQ1_0 ternario (1,75 bits por peso, bloques de 128 valores ternarios en 28 bytes con escala binary16); MTP en Q4_0; torre de visión en Q4/Q5/Q6/Q8; controles GDN A/B en BF16 y FP32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` v3 (fichero único de 6.625.487.872 bytes, 6,17 GiB); modelo base en GGUF |
+| Arquitectura | Transformer multimodal (Qwen3.8-27B) con capas GDN y bloque MTP para decodificacion especulativa; cuantizacion ternaria Hadamard-rotada PTQ1_0 |
+| Parametros totales | 27B (tamano nominal del modelo base) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (la model card menciona "las ventanas mas largas", sin cifra explicita; el cabeza de propuesta usa los 131.072 tokens mas frecuentes del ranking de tokens de NInfer) |
+| Tipos de cuantizacion | PTQ1_0 ternario (1,75 bits/peso) para proyecciones de texto, cabeza de salida y tabla de tokens; BF16/FP32 para controles GDN, normas, convolucion, `A_log` y `dt_bias`; Q4_0 para la cabeza MTP; Q4/Q5/Q6/Q8 para la torre de vision |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.ninfer` (NInfer v3, 6.625.487.872 bytes, 6,17 GiB); no es GGUF ni safetensors directamente |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Ternary Bonsai 2.5 27B de PrismML, una variante ternaria de Qwen3.8-27B. Las proyecciones de texto (64 capas), la cabeza de salida y la tabla de tokens se almacenan en bloques PTQ1_0: 128 valores ternarios comprimidos en 28 bytes mediante cinco dígitos en base 3 por byte más una escala binary16. Las proyecciones están rotadas con Hadamard tal como las almacena PrismML, y cada proyección incluye el vector de signos correspondiente a su anchura de entrada; el motor restaura cada fila de token con los signos de la anchura oculta. Los controles GDN A/B, las normalizaciones, la convolución, `A_log` y `dt_bias` se guardan en BF16 y FP32, restaurados según las convenciones del exportador de llama.cpp (cabezas de valor agrupadas, `w` en lugar de `1 + w`, `A_log` a partir de `-exp(A_log)`).
+El modelo subyacente es PrismML Ternary Bonsai 2.5 27B, una derivacion de Qwen3.8-27B. Segun la model card del artefacto, conserva 64 capas de proyecciones de texto, cabeza de salida y tabla de tokens en formato `gguf_ptq1_0`: 128 valores ternarios empaquetados en 28 bytes (cinco digitos en base 3 por byte) mas una escala binary16, con rotacion Hadamard aplicada y vectores de signos por anchura de entrada (`hadamard_signs`). Los controles GDN (`A_log`, `dt_bias`, normas, convolucion) se almacenan en BF16/FP32, y la torre de vision es la `mmproj` de Qwen3.8-27B en cuantizaciones grupales Q4/Q5/Q6/Q8.
 
-La cabeza MTP procede del bloque 64 del GGUF `-mtp` de PrismML, con matrices en bloques Q4_0 copiadas byte a byte; PrismML la ajustó a partir de la cabeza de Bonsai 2. La cabeza de propuesta reutiliza las filas de la cabeza de salida para los 131.072 tokens más frecuentes del ranking de NInfer, con la rotación de la cabeza, y se usa para el borrador MTP salvo que se pase `--full-draft-head`. La torre de visión es el `mmproj` de Qwen3.8-27B en formatos Q4/Q5/Q6/Q8. La plantilla de chat es la `qwen3_8.jinja` fijada por NInfer. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Bonsai 2.5 no incluye adaptador DFlash2.
+El artefacto incluye una cabeza MTP (multi-token prediction) tomada del bloque 64 del GGUF `-mtp` de PrismML, con matrices en bloques Q4_0, y una cabeza de propuesta derivada de las filas de la cabeza de salida para los 131.072 tokens mas frecuentes del ranking de NInfer, usada por MTP para redactar borradores salvo que se indique `--full-draft-head`. La plantilla de chat es `qwen3_8.jinja`. No se proporcionan detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO. Como dato de calidad, la model card cita perplejidad 6.667 para este artefacto PTQ1_0, frente a 6.665 de PQ2_0 y 5.631 de Ternary Bonsai 2 27B.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo de 27B con ventana de 262.144 tokens.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante la torre de visión de Qwen3.8-27B.
-- Decodificación especulativa con cabeza MTP y cabeza de propuesta, que acelera la generación de un único request sin necesidad de un modelo borrador externo.
-- Soporte de plantilla de chat Qwen3.8, lo que implica compatibilidad con el formato de conversación de la familia Qwen3.8.
-- Ejecución en GPUs de consumo y de estación de trabajo (RTX 3090, RTX 4090, RTX 5090, RTX PRO 6000) gracias a la cuantización ternaria.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes o capacidades multilingües específicas.
+- Generacion de texto y razonamiento sobre modelos de la familia Qwen3.8-27B.
+- Comprension de imagen y texto (pipeline image-text-to-text), gracias a la torre de vision Qwen3.8-27B incluida en el artefacto.
+- Decodificacion especulativa con cabeza MTP y cabeza de propuesta de 131.072 tokens, orientada a acelerar la generacion de un unico flujo.
+- Procesamiento de contexto largo (la model card indica que PTQ1_0 "deja espacio para las ventanas mas largas"), aunque la cifra exacta no se publica.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling, function calling y agentes multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades de vision, thinking mode o audio: solo vision confirmada; el resto no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de 27B en una RTX 4090 o RTX 5090: el fichero de 6,17 GiB cabe en la VRAM de estas tarjetas, lo que permite ejecutar un modelo de gran tamaño sin infraestructura de servidor.
-- Análisis de documentos largos: la ventana de 262.144 tokens permite procesar informes, contratos o bases de código extensas en una sola pasada sin técnicas de troceado.
-- Procesamiento multimodal de capturas y documentos: la torre de visión de Qwen3.8-27B permite extraer texto e interpretar imágenes en pipelines de digitalización.
-- Generación de código asistida en local: un modelo de 27B con contexto largo y cuantización ternaria es adecuado para autocompletado y refactorización en entornos sin conexión.
-- Despliegue en estación de trabajo con RTX PRO 6000: la combinación de 6,17 GiB de pesos y decodificación especulativa MTP reduce la latencia en uso interactivo de un solo usuario.
-- Evaluación de técnicas de cuantización extrema: el artefacto sirve como banco de pruebas para medir la pérdida de calidad de PTQ1_0 frente a PQ2_0 y frente al modelo en BF16.
-- Investigación en decodificación especulativa: la cabeza MTP y la cabeza de propuesta permiten estudiar el rendimiento de draft-and-verify sin un modelo borrador separado.
+- Inferencia local de un modelo de 27B en una unica GPU de consumo: con 6,17 GiB de pesos en ternario, el modelo cabe holgadamente en una RTX 3090 (24 GB), 4090 (24 GB), 5090 (32 GB) o RTX PRO 6000, dejando VRAM libre para KV cache y ventanas largas.
+- Analisis de documentos e imagenes en local: al ser image-text-to-text, puede describir capturas, extraer informacion de graficos o analizar pantallas sin enviar datos a la nube.
+- Generacion de texto en un unico flujo en tiempo real: PTQ1_0 es, segun la model card, la variante que decodifica mas rapido para una sola peticion sin drafter en todas las tarjetas medidas, adecuada para chat interactivo.
+- Evaluacion de extremos de cuantizacion: util para investigadores que quieran medir la degradacion de un 27B a 1,75 bits/peso frente a variantes como PQ2_0 o Bonsai 2, y comparar perplejidad y velocidad en hardware consumer.
+- Prototipado multimodal con ventana larga: la combinacion de torre de vision y contexto extenso permite resumir documentos escaneados o series de imagenes en un portatil con GPU de gama alta.
+- Pipeline de investigacion reproducible: el artefacto se acompaña de `SHA256SUMS`, `NOTICE` y el informe de conversion, lo que facilita auditorias de integridad y reproducibilidad en proyectos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona comparativas cualitativas entre PTQ1_0 y PQ2_0 (PTQ1_0 decodifica un request más rápido sin borrador en todas las tarjetas medidas y deja espacio para ventanas más largas; PQ2_0 es más rápido con MTP, con varios requests simultáneos y en prompts), pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval ni GSM8K). Los unicos datos numericos son las velocidades de decodificacion de la variante hermana Ternary Bonsai 2 27B con drafter DFlash2: 201,4 tok/s en RTX 3090, 244,8 tok/s en RTX 4090, 368,2 tok/s en RTX 5090 y 361,7 tok/s en RTX PRO 6000 (septiembre de 2026). Para PTQ1_0 la model card indica que decodifica mas rapido que PQ2_0 en una sola peticion sin drafter en todas las tarjetas medida, pero sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de pesos ocupa 6,17 GiB; con caché KV para 262.144 tokens y el resto de componentes, el consumo real será mayor, pero no se dispone de cifras exactas.
-- GPUs mencionadas en la model card: RTX 3090, RTX 4090, RTX 5090 y RTX PRO 6000.
-- Cabe en GPU de consumo: sí, según los tags y la model card, en las tarjetas citadas.
-- Opciones de despliegue: exclusivamente NInfer-all (rama `master` del fork de iamwavecut), disponible en releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las compilaciones estándar de NInfer rechazan el fichero.
-- Latencia y throughput: no se han publicado cifras concretas; la model card indica que PTQ1_0 es más rápido que PQ2_0 en decodificación de un único request sin borrador, pero sin números.
+- VRAM: el fichero `.ninfer` ocupa 6,17 GiB; se debe sumar KV cache, torre de vision cuantizada y overhead del runtime, por lo que 24 GB son suficientes para ventanas largas.
+- GPUs objetivo declaradas: RTX 3090, RTX 4090, RTX 5090 y RTX PRO 6000.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB), RTX 5090 (32 GB) y tarjetas con 16-24 GB segun ventana de contexto.
+- Despliegue: exclusivamente con NInfer-all (`github.com/iamwavecut/ninfer-all`), rama `master` o imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (`cuda12.9` para Pascal y Volta). No compatible con llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput: la model card indica que PTQ1_0 decodifica mas rapido que PQ2_0 sin drafter en un solo flujo, pero no publica tok/s propios; el modelo base avecinado alcanza 201-368 tok/s segun tarjeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2.5 27B PTQ1_0 (este) | 27B | 262.144 | Ternaria PTQ1_0 (1,75 bits/peso) | Apache 2.0 | NInfer-all |
-| Ternary Bonsai 2.5 27B PQ2_0 | 27B | 262.144 | PQ2_0 | Apache 2.0 | NInfer-all |
-| Ternary Bonsai 2.5 27B GGUF (base) | 27B | no disponible | GGUF (PTQ1_0, MTP, mmproj) | Apache 2.0 | llama.cpp y otros |
-| Qwen3.8-27B | 27B | no disponible | BF16 y cuantizaciones estándar | no disponible | múltiples |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| Ternary Bonsai 2.5 27B PTQ1_0-NInfer-all (este) | 27B | no disponible | perplejidad 6.667; decodificacion rapida sin drafter | apache-2.0 | solo NInfer-all, `.ninfer` 6,17 GiB |
+| Ternary Bonsai 2.5 27B PQ2_0-NInfer-all | 27B | no disponible | perplejidad 6.665; mas rapido con MTP, varias peticiones y prompts | apache-2.0 | solo NInfer-all, mismo formato |
+| Ternary Bonsai 2 27B-NInfer-all | 27B | no disponible | perplejidad 5.631; 201-368 tok/s con DFlash2 | no disponible | solo NInfer-all, `.ninfer` 8,87 GiB |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (base) | 27B | no disponible | no disponible | no disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de NInfer-all: el fichero no funciona con NInfer estándar ni con llama.cpp, vLLM, Ollama o TGI, ya que el formato `gguf_ptq1_0` y el auxiliar `hadamard_signs` solo existen en ese fork.
-- La cuantización ternaria de 1,75 bits por peso implica una pérdida de precisión frente al modelo en BF16; no se han publicado evaluaciones cuantitativas de esa pérdida.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni idiomas soportados.
-- La licencia Apache 2.0 permite uso comercial, pero el mantenimiento del motor depende de un único desarrollador que solicita patrocinio para costear las GPUs de prueba.
-- El artefacto está vinculado a una compilación concreta de NInfer-all (2026-12-17.4); cambios en el motor pueden romper la compatibilidad.
-- Bonsai 2.5 no incluye adaptador DFlash2, lo que limita las opciones de aceleración disponibles.
-- No se dispone de información sobre el soporte de tool calling ni de agentes, lo que debe verificarse antes de usarlo en pipelines que dependan de esas capacidades.
+- Portabilidad nula: compilaciones estandar de NInfer rechazan este fichero por el formato `gguf_ptq1_0` y el uso `hadamard_signs`; solo funciona en la rama `master` de `iamwavecut/ninfer-all` o en su imagen Docker.
+- No es compatible con ecosistemas establecidos como llama.cpp, Ollama, vLLM o TGI, lo que limita su integracion en produccion.
+- Perplejidad mas alta que la variante Bonsai 2 (6.667 frente a 5.631), con posible degradacion en tareas sensibles a la cuantizacion ternaria.
+- Riesgo de alucinacion: no se publican tasas; la cuantizacion a 1,75 bits/peso suele aumentar el riesgo.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
+- No hay adaptador DFlash2 para Bonsai 2.5, lo que limita la aceleracion especulativa a la cabeza MTP y a la cabeza de propuesta de 131.072 tokens.
+- Licencia Apache 2.0 heredada, pero el proyecto depende de una GPU altruista mantenida por un unico desarrollador con costes de cientos de dolares mensuales; riesgo de abandono del runtime.
+- No se dispone de datos de sesgo, seguridad ni evaluaciones formales; no recomendable en produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/Ternary-Bonsai-2.5-27B-PTQ1_0-NInfer-all
-- Modelo base GGUF: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Hugging Face del artefacto: https://huggingface.co/WaveCut/Ternary-Bonsai-2.5-27B-PTQ1_0-NInfer-all
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
 - Variante PQ2_0: https://huggingface.co/WaveCut/Ternary-Bonsai-2.5-27B-PQ2_0-NInfer-all
-- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Variante Bonsai 2 27B: https://huggingface.co/WaveCut/Ternary-Bonsai-2-27B-NInfer-all
+- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
 - NInfer upstream: https://github.com/Neroued/ninfer
-- Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/312a964da666fbc9b4ea9c5fbdcb488116c4fe3e
 - Contacto del autor: https://selit.ski/#contact
+- Imagen Docker: ghcr.io/iamwavecut/ninfer-all:cuda13.4 (cuda12.9 para Pascal y Volta)

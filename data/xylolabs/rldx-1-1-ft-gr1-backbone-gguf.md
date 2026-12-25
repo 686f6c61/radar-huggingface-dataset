@@ -2,104 +2,111 @@
 
 ## Resumen
 
-RLDX-1.1-FT-GR1-Backbone-GGUF es una cuantizacion en formato GGUF de los pesos del tronco (backbone) del modelo RLWRLD/RLDX-1.1-FT-GR1, publicada por Xylolabs para su uso con llama.cpp en tareas de extraccion de caracteristicas (feature extraction). El modelo base esta construido sobre una arquitectura Qwen3-VL, con un decodificador de 18 capas y una torre de vision de 27 bloques, y esta orientado a politicas de robotica.
+RLDX-1.1-FT-GR1-Backbone-GGUF es una cuantizacion en formato GGUF de los pesos "backbone-only" del modelo RLWRLD/RLDX-1.1-FT-GR1, publicada por Xylolabs. Se trata de la parte troncal de una politica robotica multimodal construida sobre Qwen3-VL: un decodificador de 18 capas y una torre de vision de 27 bloques, sin las cabezas especificas de politica. El modelo esta pensado para extraccion de caracteristicas con llama.cpp, concretamente para obtener embeddings de la capa 17.
 
-El repositorio contiene unicamente los pesos del backbone, es decir, sin las cabezas de politica ni el resto de componentes no troncales (listados en OMITTED-TENSORS.tsv). Su proposito principal es obtener embeddings de la capa 17, por lo que la pipeline declarada es feature-extraction y no generacion de texto. Incluye cuantizaciones desde Q8_0 (5,035 GB) hasta Q2_K (2,010 GB), con metricas de divergencia KL y similitud coseno de embeddings frente al backbone en BF16.
+El modelo base agrupa 4.732.314.112 parametros y la familia de ficheros GGUF cubre cuantizaciones desde Q2_K (2,010 GB) hasta Q8_0 (5,035 GB), con variantes de calibracion mediante imatrix. La metodologia es una cuantizacion tipo BFP-GPTQ de Xylolabs aplicada sobre el checkpoint BF16, con evaluacion en una H200 mediante llama.cpp frente al backbone BF16 sobre WikiText-2, chat, texto reservado y 12 sondas de embeddings de la capa 17.
 
-Con 4.732.314.112 parametros en los metadatos del Hub y un tamano de repositorio de 31,6 GB, el modelo resulta relevante para quienes necesitan desplegar el tronco de una politica robotica multimodal en entornos con memoria limitada usando llama.cpp, sin depender de las cabezas completas del modelo original.
+Es relevante en el momento actual porque permite ejecutar un backbone visio-linguistico de Qwen3-VL en infraestructura sencilla con llama.cpp (`llama-server --embeddings`), obteniendo fidelidad casi exacta en Q8_0 (coseno de 0,99997) con una reduccion de tamano sustancial respecto al BF16. La licencia RLWRLD Model License v2.0 restringe el uso comercial sin permiso escrito, mientras que los componentes heredados de Qwen3-VL permanecen bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL (decodificador de 18 capas y torre de vision de 27 bloques) |
+| Arquitectura | Transformer multimodal tipo Qwen3-VL: decodificador de 18 capas y torre de vision de 27 bloques (backbone-only, sin cabezas de politica) |
 | Parametros totales | 4.732.314.112 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M, IQ3_M, IQ3_XXS, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | RLWRLD Model License v2.0 (componentes Qwen3-VL bajo Apache-2.0) |
-| Formato de pesos | GGUF (llama.cpp), con sidecars mmproj en Q8_0 y BF16 e imatrix |
+| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M, IQ3_M, IQ3_XXS, Q2_K; calibracion con imatrix |
+| Idiomas soportados | No disponible |
+| Licencia | RLWRLD Model License v2.0 (no comercial sin permiso escrito); componentes Qwen3-VL heredados bajo Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) con sidecars mmproj GGUF Q8_0/BF16 e imatrix GGUF |
+| Tamano del repositorio | 31,6 GB |
+| Pipeline declarado | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del backbone de RLWRLD/RLDX-1.1-FT-GR1, que a su vez se basa en Qwen3-VL. La arquitectura combina un decodificador transformer de 18 capas con una torre de vision de 27 bloques, lo que habilita el procesamiento conjunto de texto e imagen. Al tratarse de una version "backbone-only", se han eliminado las cabezas no troncales (documentadas en OMITTED-TENSORS.tsv), de modo que el modelo no genera texto ni acciones de politica: su salida son representaciones internas, en particular los embeddings de la capa 17.
+La arquitectura subyacente es la de Qwen3-VL, con un decodificador de 18 capas y una torre de vision de 27 bloques. Esta publicacion conserva unicamente el backbone, de modo que los tensores asociados a las cabezas no troncales se han omitido (documentados en `OMITTED-TENSORS.tsv`). El uso previsto es la extraccion de caracteristicas en llama.cpp, tomando los embeddings de la capa 17 con pooling mean.
 
-Las cuantizaciones se han generado con imatrix (RLDX-1.1-FT-GR1-Backbone.imatrix.gguf) y se acompanan de sidecars mmproj en Q8_0 (1,16 GB) y BF16 (0,75 GB) para el componente de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO y detalles del fine-tuning GR1 sobre el modelo base) no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable es el proceso de cuantizacion de Xylolabs (pipeline tensix-bfp-gptq), con fichero de calibracion imatrix y evaluacion cuantitativa del impacto en el backbone BF16. La validacion publicada se realizo en una NVIDIA H200 con llama.cpp (`-ngl 99`), midiendo divergencia KL media y similitud coseno de los embeddings de la capa 17.
 
 ## Capacidades
 
-- Extraccion de caracteristicas y embeddings de la capa 17 mediante llama.cpp con soporte `qwen3vl`.
-- Procesamiento multimodal texto-imagen gracias a la torre de vision de 27 bloques y a los sidecars mmproj.
-- Pooling configurable en el servidor de embeddings (`--pooling mean` en el ejemplo de la model card).
-- Compatible con endpoints (`endpoints_compatible`) y con el pipeline de feature-extraction.
-- No incluye generacion de texto, tool calling, razonamiento multi-paso ni modo de pensamiento, al haberse eliminado las cabezas no troncales.
-- Capacidades multilingues: no disponible.
+- Extraccion de embeddings de texto e imagen procedentes de la capa 17 del decodificador.
+- Procesamiento multimodal visio-linguistico mediante la torre de vision de 27 bloques y los sidecars `mmproj`.
+- Generacion de texto en modo conversacional (tag `conversational` y compatibilidad con endpoints).
+- Integracion con llama.cpp: `llama-server --embeddings --pooling mean` y compatibilidad con la familia de herramientas LLM en formato GGUF.
+- No incluye las cabezas de politica robotica, por lo que no puede ejecutar la politica completa sin el modelo complementario.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Extraccion de embeddings para politicas roboticas: el modelo permite obtener representaciones de la capa 17 que alimentan cabezas de politica o controladores externos, manteniendo la fidelidad del backbone en BF16 con cuantizaciones de 3 a 5 GB.
-- Servidor de embeddings multimodal en produccion: con `llama-server --embeddings --pooling mean` se puede exponer un endpoint HTTP que procese pares texto-imagen y devuelva vectores para busqueda o recuperacion.
-- Busqueda semantica de imagenes y texto: los embeddings de la capa 17 permiten indexar y recuperar contenido multimodal en sistemas de RAG o catalogos visuales.
-- Clasificacion y deteccion sobre representaciones preentrenadas: al congelar el backbone y entrenar cabezas ligeras, se reutiliza el conocimiento de Qwen3-VL en tareas downstream sin cargar el modelo completo.
-- Despliegue en entornos con memoria limitada: las variantes IQ4_XS (2,714 GB) o Q3_K_M (2,464 GB) permiten ejecutar el backbone en GPUs de consumo o en CPU, con una similitud coseno de embeddings superior a 0,999.
-- Evaluacion comparativa de cuantizaciones: las metricas de KL y coseno por cuantizacion facilitan elegir el compromiso entre tamano y fidelidad en pipelines de investigacion.
-- Integracion en pipelines de robotica con llama.cpp: al usar el formato GGUF y el soporte `qwen3vl`, el modelo se integra en flujos existentes de llama.cpp sin requerir frameworks adicionales.
+- Indexacion semantica y busqueda vectorial: extraer embeddings de la capa 17 con `llama-server --embeddings --pooling mean` y almacenarlos en una base vectorial para recuperacion de documentos o imagenes.
+- Filtrado y deduplicacion near-duplicate a escala: usar la similitud coseno de embeddings con Q4_K_M (2,957 GB), cuya fidelidad de embeddings es 0,99976 frente al BF16, como umbral de duplicidad.
+- Re-ranking multimodal: puntuar pares texto-imagen con las representaciones del backbone antes de pasar por un modelo generador mas grande.
+- Prototipado sobre hardware de consumo: ejecutar expeirmientos de extraccion de caracteristicas en una GPU consumer con cuantizaciones Q3_K_M o IQ3_M (2,3-2,5 GB) en escenarios con restriccion de memoria.
+- Sustituir el backbone original en un pipeline de investigacion sobre politicas roboticas: alimentar la capa 17 al modelo completo `Xylolabs/RLDX-1.1-FT-GR1-Tenstorrent-Tensix` o a cabezas de politica propias.
+- Clasificacion de bajo coste por k-NN sobre embeddings: etiquetar imagenes o textos usando vecinos mas cercanos en el espacio de la capa 17 sin necesidad de fine-tuning.
+- Base para distillation o probing: entrenar sondas lineales sobre las representaciones extraidas para tareas concretas en el dominio de robotica.
 
 ## Benchmarks y rendimiento
 
-Medido en NVIDIA H200 con llama.cpp (`-ngl 99`) frente al backbone en BF16 sobre WikiText-2, chat, texto reservado y 12 sondas de embeddings de la capa 17:
+Evaluacion del backbone GGUF frente al backbone BF16 en NVIDIA H200 con llama.cpp (`-ngl 99`), sobre WikiText-2, chat, texto reservado y 12 sondas de embeddings de la capa 17:
 
-| Cuantizacion | Tamano | KL media | Coseno emb. capa 17 (nRMSE) |
+| Cuantizacion | Tamano | KL media | Coseno embeddings capa 17 (nRMSE) |
 |---|---:|---:|---:|
 | Q8_0 | 5,035 GB | 0,00789 | 0,99997 (0,0081) |
 | Q6_K | 3,888 GB | 0,01063 | 0,99997 (0,0078) |
 | Q5_K_M | 3,409 GB | 0,01758 | 0,99993 (0,0115) |
 | Q4_K_M | 2,957 GB | 0,04786 | 0,99976 (0,0212) |
 | IQ4_NL | 2,840 GB | 0,05968 | 0,99967 (0,0245) |
-| IQ4_XS* | 2,714 GB | 0,06125 | 0,99968 (0,0243) |
-| Q3_K_M* | 2,464 GB | 0,14137 | 0,99924 (0,0373) |
-| IQ3_M* | 2,349 GB | 0,20126 | 0,99889 (0,0451) |
-| IQ3_XXS* | 2,044 GB | 0,38057 | 0,99785 (0,0631) |
-| Q2_K* | 2,010 GB | 0,42027 | 0,99728 (0,0718) |
+| IQ4_XS | 2,714 GB | 0,06125 | 0,99968 (0,0243) |
+| Q3_K_M | 2,464 GB | 0,14137 | 0,99924 (0,0373) |
+| IQ3_M | 2,349 GB | 0,20126 | 0,99889 (0,0451) |
+| IQ3_XXS | 2,044 GB | 0,38057 | 0,99785 (0,0631) |
+| Q2_K | 2,010 GB | 0,42027 | 0,99728 (0,0718) |
 
-Las variantes marcadas con asterisco estan por debajo de 4,5 bpw y estan pensadas para entornos con memoria limitada. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las variantes por debajo de 4,5 bits por peso (marcadas con asterisco en la model card) estan indicadas para entornos con memoria limitada. No hay resultados publicados de benchmarks tipo MMLU, HumanEval o GSM8K, ya que el modelo es un backbone de extraccion de caracteristicas. Detalle por split en `BENCHMARKS.md` y `accuracy-by-size.csv`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre aproximadamente 2 GB (Q2_K) y 5 GB (Q8_0) para los pesos del backbone, mas 0,75-1,16 GB para el sidecar mmproj en BF16 o Q8_0.
-- GPU recomendadas: el autor ha medido con NVIDIA H200 (`-ngl 99`); cualquier GPU con al menos 4-6 GB de VRAM puede ejecutar las cuantizaciones bajas.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores para Q4_K_M e inferiores; las variantes IQ3 y Q2 amplian el margen en GPUs de 4 GB.
-- Opciones de despliegue: llama.cpp (llama-server con `--embeddings --pooling mean`), y cualquier runtime compatible con GGUF y `qwen3vl`; requiere sidecars mmproj para la parte de vision.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: aproximadamente igual al tamano del fichero GGUF mas el overhead de contexto y del sidecar `mmproj` (0,75 GB en Q8_0 o 1,16 GB en BF16). Rango de pesos de 2,010 GB (Q2_K) a 5,035 GB (Q8_0).
+- GPU recomendadas: H200 o A100/H100 para evaluacion de referencia; RTX 4090 o similares de 24 GB para cuantizaciones altas con contexto amplio y `mmproj`.
+- GPU consumer: cabe en tarjetas de 8 GB con Q4_K_M o inferior (por ejemplo, RTX 3060 12 GB, RTX 4060 8 GB con Q3_K_M/IQ3_M); en 6 GB, limitarse a Q2_K o IQ3_XXS y reducir el contexto.
+- Despliegue: llama.cpp con soporte `qwen3vl` (por ejemplo `llama-server -m RLDX-1.1-FT-GR1-Backbone-Q4_K_M.gguf --embeddings --pooling mean --port 8080`). No se documentan recetas para vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; las mediciones publicadas son de precision (KL y coseno), no de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Uso previsto |
 |---|---|---|---|---|---|
-| RLDX-1.1-FT-GR1-Backbone-GGUF | 4,73 B | no disponible | GGUF | RLWRLD v2.0 (no comercial sin permiso) | Solo backbone, feature extraction |
-| RLWRLD/RLDX-1.1-FT-GR1 | no disponible | no disponible | no disponible | RLWRLD v2.0 | Modelo base completo con cabezas de politica |
-| Xylolabs/RLDX-1.1-FT-GR1-Tenstorrent-Tensix | no disponible | no disponible | no disponible | no disponible | Politica robotica completa para Tenstorrent Tensix |
+| RLDX-1.1-FT-GR1-Backbone-GGUF | 4.732.314.112 | No disponible | GGUF (llama.cpp) | RLWRLD Model License v2.0 + Apache-2.0 en componentes Qwen3-VL | Extraccion de caracteristicas (capa 17) |
+| RLWRLD/RLDX-1.1-FT-GR1 | No disponible | No disponible | No disponible | No disponible | Modelo base completo |
+| Xylolabs/RLDX-1.1-FT-GR1-Tenstorrent-Tensix | No disponible | No disponible | No disponible | No disponible | Politica robotica completa (Tenstorrent Tensix) |
 
-No se dispone de datos suficientes para comparar el rendimiento frente a otros modelos de la misma categoria.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas de Qwen3-VL cuantizadas de terceros ni con backbones de extraccion similares en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Al ser "backbone-only", no genera texto ni acciones: no debe usarse como modelo conversacional ni como politica completa.
-- La licencia RLWRLD Model License v2.0 prohibe el uso comercial sin permiso escrito; los componentes Qwen3-VL heredados permanecen bajo Apache-2.0.
-- Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, Q3_K_M, IQ3_M, IQ3_XXS, Q2_K) degradan notablemente la KL media (hasta 0,42 en Q2_K) y estan destinadas a entornos con memoria limitada.
-- Requiere llama.cpp con soporte `qwen3vl` y los sidecars mmproj para el procesamiento de vision; sin ellos la parte multimodal no funciona.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion, al no ser un modelo generativo.
-- El repositorio ocupa 31,6 GB en total, aunque cada archivo de cuantizacion individual es mucho menor.
-- La fecha de creacion y actualizacion del repositorio es de diciembre de 2026, por lo que el ecosistema de soporte puede estar en evolucion.
+- Los pesos son "backbone-only": faltan las cabezas no troncales listadas en `OMITTED-TENSORS.tsv`. No es posible ejecutar la politica robotica completa solo con este repositorio; se necesita `Xylolabs/RLDX-1.1-FT-GR1-Tenstorrent-Tensix`.
+- Licencia RLWRLD Model License v2.0: uso no comercial sin permiso escrito del titular. Verificar los terminos completos en `LICENSE.md` antes de cualquier despliegue en produccion. Los componentes Qwen3-VL heredados son Apache-2.0.
+- Las cuantizaciones por debajo de 4,5 bits por peso degradan notablemente el KL medio (Q2_K: 0,42027; IQ3_XXS: 0,38057), lo que afecta a la fidelidad de la extraccion de caracteristicas.
+- La evaluacion de precision se ha hecho en una unica GPU (H200) con llama.cpp; no se han medido latencia, throughput ni comportamiento en otras plataformas.
+- La longitud de contexto, los idiomas soportados y los sesgos conocidos no estan documentados.
+- Riesgo de alucinacion: el modelo es un backbone de extraccion; el riesgo aparece si se usa para generacion de texto sin la cabecera o el pipeline adecuado. No dispone de informacion sobre politicas de seguridad o alineado.
+- Requiere una version de llama.cpp con soporte `qwen3vl`; versiones anteriores no cargaran los ficheros.
+- El repositorio ocupa 31,6 GB, por lo que conviene descargar solo la cuantizacion necesaria y los sidecars `mmproj` correspondientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF
 - Modelo base: https://huggingface.co/RLWRLD/RLDX-1.1-FT-GR1
-- Politica completa: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Tenstorrent-Tensix
-- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Licencia: LICENSE.md (en el repositorio de Hugging Face)
-- Licencia Apache-2.0 de componentes Qwen3-VL: LICENSE-APACHE-2.0 y NOTICE (en el repositorio)
-- Benchmarks detallados: BENCHMARKS.md y accuracy-by-size.csv (en el repositorio)
-- Tensiones omitidas: OMITTED-TENSORS.tsv (en el repositorio)
+- Checkpoint base usado (revision): https://huggingface.co/RLWRLD/RLDX-1.1-FT-GR1/tree/f239edbf3330573660af136295a5476c0db6df6c
+- Politica robotica completa: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Tenstorrent-Tensix
+- Pipeline de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF/blob/main/LICENSE.md
+- Licencia Apache-2.0 de componentes heredados: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF/blob/main/LICENSE-APACHE-2.0
+- Avisos de licencia: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF/blob/main/NOTICE
+- Tensores omitidos: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF/blob/main/OMITTED-TENSORS.tsv
+- Benchmarks detallados: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/RLDX-1.1-FT-GR1-Backbone-GGUF/blob/main/accuracy-by-size.csv

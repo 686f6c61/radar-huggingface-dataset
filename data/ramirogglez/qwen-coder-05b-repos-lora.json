@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "ramirogglez/qwen-coder-05b-repos-lora",
+  "slug": "ramirogglez-qwen-coder-05b-repos-lora",
+  "author": "ramirogglez",
+  "url": "https://huggingface.co/ramirogglez/qwen-coder-05b-repos-lora",
+  "created_at": "2026-12-25T09:42:52.000Z",
+  "updated_at": "2026-12-25T09:42:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20097999,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

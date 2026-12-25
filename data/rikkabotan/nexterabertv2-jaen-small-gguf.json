@@ -5,7 +5,7 @@
   "author": "RikkaBotan",
   "url": "https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-gguf",
   "created_at": "2026-12-18T16:11:18.000Z",
-  "updated_at": "2026-12-18T16:11:26.000Z",
+  "updated_at": "2026-12-24T12:17:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",

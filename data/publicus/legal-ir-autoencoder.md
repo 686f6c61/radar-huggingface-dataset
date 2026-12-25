@@ -2,88 +2,108 @@
 
 ## Resumen
 
-`legal-ir-autoencoder` es un checkpoint experimental de 384 dimensiones publicado por Publicus dentro de un proyecto de compilación simbólica para dominios legales y de seguridad. No es un modelo de lenguaje generativo: es un autoencoder que opera sobre embeddings de 384 dimensiones producidos por `thenlper/gte-small` (commit `17e1f347d17fe144873b1201da91788898c639cd`) y devuelve fragmentos tipados locales, no programas verificados ni documentos nativos. El paquete se distribuye como artefacto de desarrollo opcional y explícitamente no constituye el compilador simbólico por defecto del proyecto.
+`Publicus/legal-ir-autoencoder` es un repositorio de autoencoders experimentales de la organización Publicus que emparejan texto legal del código de EE. UU. (U.S. Code, edición 119-102) con representaciones en Lean 4, dentro de una tarea de formalización automática restringida a una gramática de atribución y definición controlada. No es un modelo generativo de propósito general, sino un conjunto de checkpoints de tipo autoencoder que aprenden a codificar enunciados legales en términos de Lean 4 y a reconstruir el texto original a partir de esos términos, con verificación de pruebas asociada.
 
-El interés del artefacto es metodológico más que de rendimiento: documenta con hashes inmutables la procedencia de los pesos heredados, los manifiestos de entrenamiento y la validación medida, y separa con claridad las cabezas Legal, Security, Intent y UI/UX. Cada cabeza nativa se entrenó con 12 filas de entrenamiento y 2 de ajuste, 500 épocas y 1000 actualizaciones del optimizador, seleccionando por pérdida de ajuste. No se declara ninguna métrica de precisión sobre un conjunto held-out nuevo.
+El repositorio (11,4 GB, safetensors) agrupa varias variantes: `graph-w24-s1729` para gramática de atribución, un modelo de definiciones de ancho 16 y ancho 32, y un modelo de cadenas ("chains"). Los materiales describen cifras concretas de cobertura: 771.908 fragmentos no vacíos del U.S. Code edición 119-102, con candidatos devueltos por índices para 688.559 (seis índices) o 694.872 (siete índices) de esos fragmentos, y reconstrucción exacta de 11.097 paquetes fuente en el diagnóstico restringido.
 
-La relevancia práctica es limitada y muy acotada: sirve como pieza de investigación reproducible para quien quiera auditar el pipeline de embeddings a fragmentos tipados, no como componente listo para producción. Todas las banderas de cualificación, admisión y autoridad de prueba permanecen en falso, y no existe fallback a ningún LLM o proveedor externo.
+La relevancia es metodológica: muestra un enfoque verificable (Lean 4) para formalizar y auditar texto normativo, con guías de entrenamiento reproducible, hashes de pesos reproducidos en GB10 y clientes descargables. El autor advierte explícitamente de que la disponibilidad de candidatos no implica aplicabilidad jurídica ni resuelve interpretaciones en competencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder sobre embeddings de 384 dimensiones (entrada `thenlper/gte-small`), con cabezas separadas Legal, Security, Intent y UI/UX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens de entrada como máximo; se rechazan entradas superiores sin truncar |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no se concede nueva licencia sobre los pesos heredados; el código de runtime conserva AGPL-3.0 y la exportación de fixtures nueva declara Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Autoencoder (decodificadores emparejados texto legal ↔ Lean 4); variantes `graph-w24-s1729`, definiciones ancho 16/32 y chains |
+| Parametros totales | no disponible (el repo ocupa 11,4 GB en safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (operación por fragmento/paquete, no por ventana de chat) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (etiqueta `language: en`) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors; ejemplos y artefactos auxiliares en Lean 4 (`.lean`) y JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un autoencoder que consume vectores de 384 dimensiones generados por el encoder `thenlper/gte-small` y produce fragmentos tipados locales. Las cabezas Security, Intent y UI/UX heredan todos los tensores no léxicos compatibles de una cabeza Legal 384D ya entrenada; las filas léxicas nuevas se inicializan con las medias de filas del padre entrenado, de modo que no quedan parámetros aleatorios en su estado transferido inicial. La cabeza Legal conserva su núcleo disperso propio y una cabeza de fórmulas aprendida con características derivadas del parser.
+La arquitectura es un autoencoder con dos direcciones de decodificación: codifica texto legal en un término de Lean 4 bajo una gramática restringida (atribución o definición entrecomillada) y decodifica ese término de vuelta al texto original. Las variantes documentadas incluyen `graph-w24-s1729` (ancho 24, 1.729 pasos de cadena de inferencia según la nomenclatura), un modelo de definiciones de ancho 16 y otro de ancho 32, y un modelo de cadenas para pasajes con múltiples indicios modales (se menciona un pasaje de Title 2 con cinco indicios).
 
-El entrenamiento de cada cabeza nativa usó 12 filas de entrenamiento y 2 de ajuste, 500 épocas y 1000 actualizaciones del optimizador, con selección basada únicamente en la pérdida de ajuste. Los checkpoints no se entrenaron sobre los corpus completos CVEFixes ni SkillCenter, y el experimento separado de familias estructurales (rutas 15/9/8/6) no mide este decodificador de 384D ni constituye su pérdida de entrenamiento o cobertura. Las ablaciones de pesos y condicionamiento demuestran dependencia numérica, no significado correcto. El runtime exige que la implementación instalada de `ipfs_datasets_py` coincida con los hashes de origen del checkpoint y rechaza fuentes incompatibles; no se ejecuta Python suministrado por el repositorio durante la descarga.
+El entrenamiento se apoya en el dataset `Publicus/autoformalization-artifacts` y en el corpus del U.S. Code edición 119-102. La model card reporta 14 recetas de entrenamiento cuyos hashes de pesos se reproducen en una GB10, y un entrenamiento de 24 épocas (ancho 16) que reproduce las 434 lecturas de desarrollo bajo su gramática de definiciones entrecomilladas. En términos de eficiencia, el paso a formatos de grafo CUDA reduce el tiempo de 3.072 actualizaciones de 76,53 s a 7,24 s (mediana de tres ajustes emparejados) en una GB10. Los artefactos de verificación incluyen pruebas en Lean 4, caché de pruebas y reconstrucción de 144 módulos Lean.
 
 ## Capacidades
 
-- Codificación y reconstrucción de fragmentos tipados locales a partir de embeddings de 384 dimensiones.
-- Producción de fragmentos de operador de seguridad, que requieren su programa contenedor y contexto de referencia de código fuente.
-- Cabeza Legal con núcleo disperso y cabeza de fórmulas aprendida con características del parser.
-- Cabeza Intent y cabeza UI/UX derivadas por transferencia de la cabeza Legal.
-- Inferencia desde texto mediante `model.infer_texts`, con una instantánea verificada de `gte-small` y rechazo de entradas de más de 512 tokens.
-- Inferencia desde vectores precalculados mediante `model.infer`.
-- Sin capacidad de tool calling, sin razonamiento multi-paso, sin modo de pensamiento, sin visión ni audio y sin generación de lenguaje natural.
-- Sin fallback a LLM ni a proveedor externo.
+- Traducción texto legal → Lean 4 bajo gramática controlada (atribución y definición entrecomillada).
+- Decodificación inversa Lean 4 → texto, con recuperación exacta del contexto en los casos reportados.
+- Reconstrucción exacta de fragmentos: 11.097 paquetes fuente en el diagnóstico restringido, incluidos 3.756 ejemplos de TRAIN.
+- Resolución de referencias mediante índices (seis o siete índices) que devuelven candidatos para 688.559 / 694.872 de 771.908 fragmentos no vacíos.
+- Soporte de lecturas múltiples: el modelo de atribución conserva varias interpretaciones de instrucción; el de definiciones permite lectura opaca del cuerpo completo como un predicado.
+- Inferencia por lotes y cliente descargable con reproducción de entrenamiento y decodificación inversa separada.
+- Verificación de pruebas en Lean 4 y trazabilidad de cada ocurrencia a su grafo y pruebas.
+- No soporta tool calling, agentes multi-paso, visión, audio ni conversación multi-turno; no es un modelo de chat.
 
 ## Casos de uso
 
-- Auditoría de reproducibilidad de checkpoints: el manifiesto con SHA256 `34794ea4bbf128678eafdd8ba1862b58c8d0bf36b8ae83e20de75abf57e9debc` y la revisión inmutable `releases/20261002-384-development-v1/` permiten reproducir la inferencia en frío y verificar que los hashes de origen coinciden.
-- Investigación sobre transferencia de cabezas: las cabezas Security, Intent y UI/UX heredan tensores no léxicos de la cabeza Legal, lo que permite estudiar cómo se comporta la transferencia con tan solo 12 filas de entrenamiento por cabeza.
-- Evaluación de pipelines de embeddings legales: sirve para probar la integración entre `thenlper/gte-small` y un decodificador que devuelve fragmentos tipados, verificando el rechazo de entradas de más de 512 tokens.
-- Pruebas de compatibilidad de dependencias: el runtime rechaza implementaciones de `ipfs_datasets_py` cuyos hashes no coinciden con los del checkpoint, lo que resulta útil para validar entornos de despliegue cerrados y offline.
-- Estudio de esquemas JSON tipados: la release `structured_native_v3` emplea un esquema JSON tipado fijo y un vocabulario escalar aprendido, y distingue entre reconstrucción cruda, normalización AST híbrida y compilación.
-- Docencia y divulgación sobre compiladores simbólicos híbridos: el artefacto ilustra de forma concreta la separación entre reconstrucción, normalización y compilación, y por qué una salida tipada local no equivale a un programa verificado.
-- Reproducción de la cabeza Legal original: la release `legal-source-binding-v2` conserva sin cambios la cabeza entrenada, el optimizador, el binding de origen y el núcleo, tras replicar las 32 entradas de entrenamiento y las 8 de ajuste.
+- Formalización y auditoría de definiciones legales: el modelo de definiciones convierte un encabezado entrecomillado con su lectura en un predicado Lean 4 y permite auditar 932 predicciones y reconstruir 144 módulos Lean.
+- Trazabilidad normativa: dado un fragmento del U.S. Code, los índices devuelven candidatos de definiciones relevantes (cobertura del 89,2 % con seis índices) para alimentar herramientas de consulta jurídica interna.
+- Análisis de conflictos definicionales: las sondas de uso/definición del dataset permiten detectar conflictos aparentes y comprobar cómo cambian al fijar supuestos de activación.
+- Prueba de concepto de formalización verificable: equipos de investigación pueden ejecutar las 14 recetas de entrenamiento y comprobar hashes de pesos en una GPU GB10, usando el repositorio como referencia reproducible.
+- Detección de ambigüedad en pasajes con múltiples indicios modales: el modelo de cadenas compara la predicción directa (texto → Lean) con la inversa (Lean → texto) para señalar lecturas incompatibles; ejemplo documentado en un pasaje de Title 2 con cinco indicios.
+- Extracción de contexto de una ocurrencia legal: el modelo de definiciones genera Lean en CUDA y recupera el contexto exacto para trazarlo hasta su grafo y sus pruebas.
+- Integración en pipelines de análisis documental: la decodificación inversa desde archivos Lean permitiría reconstruir texto desde formalizaciones existentes y validar su fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se formula ninguna afirmación de precisión sobre un conjunto held-out nuevo para este paquete, y que la replicación de las 32 entradas de entrenamiento y las 8 de ajuste solo confirma coincidencia con los manifiestos históricos retenidos, no capacidad de generalización.
+No se han publicado resultados de benchmarks de uso general (MMLU, HumanEval, GSM8K) en la información disponible. Los datos cuantitativos reportados son de reconstrucción y eficiencia:
+
+| Metrica | Valor |
+|---|---|
+| Tiempo para 3.072 actualizaciones (GB10, mediana de 3 ajustes) | 7,24 s con grafo CUDA frente a 76,53 s en modo eager |
+| Reconstrucción exacta en diagnóstico restringido (modelo de atribución con gramática) | 11.097 de 11.097 paquetes fuente (incluye 3.756 TRAIN) |
+| Lecturas de desarrollo reproducidas (definiciones, ancho 16, 24 épocas) | 434 de 434 |
+| Cobertura de candidatos en U.S. Code 119-102 (771.908 fragmentos no vacíos) | 688.559 con seis índices; 694.872 con siete índices |
+| Ocurrencias fuente adicionales del lector de siete índices | 6.313 |
+| Recetas de entrenamiento con hash de pesos reproducido en GB10 | 14 de 14 |
+| Predicciones auditadas / módulos Lean reconstruidos (modelo de definiciones) | 932 / 144 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,5 GB, pero ese tamaño incluye pesos, manifiestos y evidencias; la model card no desglosa el tamaño de los tensores del autoencoder.
-- GPU recomendadas: no disponible. El runtime es una implementación de Python sobre `ipfs_datasets_py` y la model card no especifica aceleración por GPU.
-- Encoder de embeddings: se requiere una instantánea verificada local de `thenlper/gte-small` en el commit `17e1f347d17fe144873b1201da91788898c639cd`; los pesos del encoder no se incluyen en el paquete.
-- Cabe en GPU de consumo: no disponible, al no publicarse el tamaño efectivo de los pesos del decodificador.
-- Opciones de despliegue: la vía documentada es la API `ipfs_datasets_py.logic.legal_ir.open_autoencoder`, que fija un commit completo del Hub y su SHA256 desde el catálogo de la biblioteca. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con que no es un modelo generativo.
-- Latencia y throughput: no disponibles. La model card solo menciona verificación de replay numérico en frío y offline, sin cifras de rendimiento.
+- El repositorio pesa 11,4 GB en safetensors, sin distribución de pesos por variante publicada; no se especifica VRAM por checkpoint.
+- Los tiempos reportados se midieron en una GPU GB10 (NVIDIA), tanto para entrenamiento (14 recetas verificadas) como para inferencia con grafos CUDA.
+- Se documentan rutas de ejecución en CUDA ("Generate Lean on CUDA", "Train and run the CUDA graph checkpoints"); no se mencionan backends alternativos como llama.cpp, Ollama o vLLM.
+- No hay datos de latencia o throughput de inferencia más allá del tiempo de entrenamiento por actualizaciones.
+- No se documenta compatibilidad con GPU de consumo (RTX 4090 u otras); el requisito de CUDA y el tamaño del repo sugieren hardware profesional, pero es una inferencia no confirmada en la información disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría (autoencoders sobre embeddings para compilación simbólica legal), y las diferencias de naturaleza frente a modelos de lenguaje generativo harían engañosa cualquier tabla de parámetros o contexto.
+No disponible. No se describen en la información modelos comparables de autoencoders legales o de formalización U.S. Code → Lean 4.
 
 ## Limitaciones y advertencias
 
-- No es el compilador simbólico por defecto del proyecto, no es un formalizador verificado y no es una política de reparación de seguridad; todas las banderas de cualificación, admisión y autoridad de prueba permanecen en falso.
-- No se formula ninguna afirmación de precisión sobre datos held-out nuevos; la validación se limita a la coincidencia con manifiestos históricos retenidos.
-- Las ablaciones de pesos y condicionamiento demuestran dependencia numérica, no significado correcto de las salidas.
-- Las salidas son fragmentos tipados locales, no programas completos verificados ni documentos nativos; los fragmentos de operador de seguridad siguen necesitando su programa contenedor y el contexto de referencia de código fuente.
-- El modelo no se entrenó sobre los corpus completos CVEFixes ni SkillCenter, y el experimento de familias estructurales (rutas 15/9/8/6) no mide este decodificador de 384D.
-- Límite estricto de 512 tokens de entrada, con rechazo sin truncamiento de entradas superiores.
-- El encoder `gte-small` no se incluye: la inferencia desde texto exige activos locales verificados del encoder, lo que añade una dependencia externa al despliegue.
-- La implementación de `ipfs_datasets_py` debe coincidir con los hashes de origen del checkpoint; las fuentes incompatibles se rechazan y el runtime no está confirmado en ninguna release de PyPI, solo en el checkout del espacio de trabajo correspondiente.
-- Licencia ambigua para uso comercial: no se concede nueva licencia sobre los pesos heredados, el código de runtime conserva AGPL-3.0 y la exportación de fixtures nueva declara Apache-2.0; la model card advierte que la licencia de un corpus no debe asumirse como licencia de los pesos.
-- Riesgo de alucinación y sesgos: no disponible; la model card no documenta evaluación de sesgos ni comportamiento ante entradas fuera de distribución.
-- Idiomas soportados: no disponible, lo que impide garantizar cobertura multilingüe.
-- El artefacto es de desarrollo y opt-in; no debe integrarse en flujos de producción con expectativas de corrección formal.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de desplegar en producción.
+- Es un modelo experimental y de dominio muy restringido: traduce bajo gramáticas controladas (atribución, definiciones entrecomilladas, cadenas), no es un asistente jurídico general.
+- El corpus es únicamente el U.S. Code edición 119-102 en inglés; no hay soporte multilingüe ni de otras jurisdicciones.
+- La disponibilidad de candidatos (688.559–694.872 de 771.908 fragmentos) no equivale a aplicabilidad jurídica; el autor lo advierte explícitamente.
+- La reconstrucción exacta del texto no resuelve interpretaciones en competencia: varias lecturas pueden ajustarse al mismo texto.
+- Los casos no soportados se marcan en la guía de pruebas, pero existen "failed cases" documentados.
+- Al ser un autoencoder, no hay garantía de generalización fuera del vocabulario y la gramática de entrenamiento; el uso como generador libre de Lean o de texto no está validado.
+- Requiere verificación humana de cualquier salida con efecto jurídico; no se reportan evaluaciones de sesgo ni de robustez frente a entradas adversariales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Publicus/legal-ir-autoencoder
-- Release `structured_native_v3`: https://huggingface.co/Publicus/legal-ir-autoencoder/tree/249b2267b0115743320822af069de58790528e29/releases/20261001-structured-native-v3-experimental
-- Release `legal-source-binding-v2`: https://huggingface.co/Publicus/legal-ir-autoencoder/tree/51522f1e1594a790facfa87d4c57cf932e53a824/releases/20261001-legal-source-binding-v2
-- Código de runtime y descriptores de release: https://github.com/endomorphosis/ipfs_datasets_py/blob/f4e28be225455add0f29259fa6ecf238d23c6316/docs/autoencoders/experimental_structured_checkpoints.md
-- Encoder `thenlper/gte-small` (commit referenciado): https://huggingface.co/thenlper/gte-small/tree/17e1f347d17fe144873b1201da91788898c639cd
+- Repositorio Hugging Face: https://huggingface.co/Publicus/legal-ir-autoencoder
+- Dataset de artefactos: https://huggingface.co/datasets/Publicus/autoformalization-artifacts
+- Entrenamiento y ejecución de checkpoints con grafo CUDA: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/543cc639cd26f1431e3b5f8ab23a0cde5454d99f/releases/uslm-119-102-files-v1/attribution/v1/graph/README.md
+- Comparativa de checkpoints eager: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/ad6de1d977af4c972cf64460858765b83621742d/releases/uslm-119-102-files-v1/attribution/v1/scale/README.md
+- Ejecución texto legal → Lean 4 → texto en CUDA: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/5b846726ce78ba5f4dee1329629c0d7dda90c9fd/releases/uslm-119-102-files-v1/attribution/v1/README.md
+- Localización del texto original y pruebas: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/a06da5c98931fe320c24b94e52751c0f2892a670/releases/uslm-119-102-files-v1/attribution/v1/README.md
+- Ejemplo Lean autocontenido: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/8970a6da011d3f9a9310d6f618e0c729777e1c8d/releases/uslm-119-102-files-v1/attribution/v1/examples/Tomato.lean
+- Recetas de entrenamiento y verificación de hashes: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/79e53d0115d244fa666e9836553860184cbdb514/releases/uslm-119-102-files-v1/attribution/v1/replay/verification.json
+- Sondas de definición y uso: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/0d3fda67f75f2225b19f8e55a81532e42eef1485/releases/uslm-119-102-files-v1/definitions/v1/uses/README.md
+- Generación de Lean y recuperación de contexto: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/ab1d9a76a8eb469188ed29a915bae37da656a511/releases/uslm-119-102-files-v1/definitions/v1/context/README.md
+- Trazado de ocurrencias a grafo y pruebas: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/54400cef6b0c4059dc0c73ca510926f2857c5532/releases/uslm-119-102-files-v1/definitions/v1/context/README.md
+- Archivo Lean generado (contexto): https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/375341268e399666cb91d797a6f14cd5543cef89/releases/uslm-119-102-files-v1/definitions/v1/context/examples/Fruit.lean
+- Entrenamiento y ejecución del modelo de definiciones: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/ccb70b1498901207bc5afca16798ec259e3a02ae/releases/uslm-119-102-files-v1/definitions/v1/README.md
+- Auditoría de predicciones y módulos Lean: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/19c6951b0d7e8454e301a37f90e92a2c419239a9/releases/uslm-119-102-files-v1/definitions/v1/README.md
+- Ejemplo Fruit.lean: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/25e7ea4b0cbd2770e5e90d80c3802533378f9f26/releases/uslm-119-102-files-v1/definitions/v1/examples/Fruit.lean
+- Modelo de cadenas (generación y reconstrucción de pasaje): https://huggingface.co/Publicus/legal-ir-autoencoder/blob/56bda89e9a0740caf26c352b50549b0defde738b/releases/uslm-119-102-files-v1/chains/v1/README.md
+- Pruebas del modelo de cadenas: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/63c5a26d951af155faa5073185057a0c1d55480b/releases/uslm-119-102-files-v1/chains/v1/README.md
+- Ejemplo Lean del modelo de cadenas: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/a3f239988746c5e0af50f978d0c75580c43494f5/releases/uslm-119-102-files-v1/chains/v1/examples/Five.lean
+- Pasaje de Title 2: https://huggingface.co/datasets/Publicus/autoformalization-artifacts/blob/a3f239988746c5e0af50f978d0c75580c43494f5/releases/uslm-119-102-files-v1/chains/v1/examples/Wording.txt
+- Predicción bidireccional del modelo de cadenas: https://huggingface.co/Publicus/legal-ir-autoencoder/blob/b50d8d78e5362178ce86601d57721af6fda29d81/releases/uslm-119-102-files-v1/chains/v1/examples/from-text.json

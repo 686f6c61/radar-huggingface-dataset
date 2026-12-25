@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/Xiaomi-OCR-0",
   "created_at": "2026-11-02T22:07:02.000Z",
-  "updated_at": "2026-12-18T12:10:38.000Z",
+  "updated_at": "2026-12-25T05:14:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 783,
+  "downloads_30d": 967,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

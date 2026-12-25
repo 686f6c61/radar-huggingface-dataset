@@ -5,7 +5,7 @@
   "author": "ghostcitadel",
   "url": "https://huggingface.co/ghostcitadel/factory-scheduling-agent",
   "created_at": "2026-12-18T12:40:04.000Z",
-  "updated_at": "2026-12-18T13:07:27.000Z",
+  "updated_at": "2026-12-24T09:08:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -16,6 +16,7 @@
     "job-shop-scheduling",
     "graph-neural-networks",
     "ppo",
+    "dataset:ghostcitadel/the-last-bolt",
     "arxiv:2010.12367",
     "license:apache-2.0",
     "region:us"

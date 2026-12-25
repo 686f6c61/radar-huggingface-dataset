@@ -5,7 +5,7 @@
   "author": "fishaudio",
   "url": "https://huggingface.co/fishaudio/realtime1-mini-atd",
   "created_at": "2026-12-11T07:22:26.000Z",
-  "updated_at": "2026-12-16T09:21:38.000Z",
+  "updated_at": "2026-12-25T03:43:06.000Z",
   "license": "fish-audio-community-license-v1.1",
   "license_family": "non-commercial",
   "pipeline_tag": "feature-extraction",
@@ -40,9 +40,9 @@
     "license:other",
     "region:us"
   ],
-  "likes": 349,
+  "likes": 350,
   "downloads_30d": 2916,
-  "trending_score": 29,
+  "trending_score": 27,
   "parameters": 4864492416,
   "parameters_human": "4.86B",
   "storage_bytes": 9752871611,
@@ -68,9 +68,14 @@
       "snippet": "Create expressive speech with Fish Audio and other voice models. Clone voices you have permission to use, compare results, and …Read more"
     },
     {
-      "title": "Kitta Audio — Clonage vocal IA et synthèse vocale en ligne",
-      "url": "https://fishaudio.org/fr",
-      "snippet": "Kitta Audio est une plateforme de clonage vocal et de synthèse vocale basée sur la technologie Fish Audio. Clonez une voix en …Read more"
+      "title": "Voix Fish Audio : parole IA expressive et clonage | Fishaudio",
+      "url": "https://fishaudio.art/fr/",
+      "snippet": "Les voix Fish Audio avec de vraies émotions : synthèse vocale expressive, clonage vocal en quelques secondes et une bibliothèque …Read more"
+    },
+    {
+      "title": "Fish Audio : Voix IA expressives et clonage vocal",
+      "url": "https://fishaudio.pro/fr/",
+      "snippet": "La bibliothèque Fish Audio contient plus de deux millions de voix, adaptées à la narration, aux publicités percutantes, aux livres …Read more"
     }
   ]
 }

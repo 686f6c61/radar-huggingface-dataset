@@ -2,119 +2,100 @@
 
 ## Resumen
 
-Offline-First Qwen3 (GGUF) es una familia de checkpoints afinados y cuantizados sobre Qwen3-1.7B y Qwen3-4B, publicada por el autor adriczuczka, orientada a inferencia móvil con el patrón "draft-and-reconcile" sin conexión. En lugar de rechazar la petición o inventar una respuesta cuando el dispositivo no tiene red, el modelo genera un borrador local estructurado con marcadores tipados (`{{check:c1}}`), encola consultas de verificación web con datos personales ofuscados para sincronización posterior, estima una probabilidad calibrada de que el turno requiera verificación y reescribe el borrador en el dispositivo cuando los hechos recuperados contradicen la premisa original.
+Offline-First Qwen3 GGUF es un ajuste fino del modelo Qwen/Qwen3-1.7B de Alibaba, publicado por el desarrollador adriczuczka en Hugging Face. El objetivo del proyecto es ofrecer un modelo destilado y cuantizado en formato GGUF que pueda ejecutarse íntegramente en el dispositivo (móvil, portátil o edge) sin conexión a internet, cubriendo tareas de borrador local, formulación de consultas de búsqueda con privacidad, síntesis de respuestas de un solo campo y chat multi-turno.
 
-El proyecto se apoya en el modelo base Qwen3 (1.720.574.976 parámetros en la variante 1.7B), con cuantizaciones imatrix-Q4_K_M y Q6_K, y añade calibradores de incertidumbre Platt de rama dual en JSON con latencia inferior a 1 ms. Su relevancia actual radica en que aborda un problema poco tratado en modelos on-device: la gestión explícita de la incertidumbre y la verificación diferida en escenarios sin conectividad, con foco en privacidad y en evitar errores silenciosos.
+La versión más reciente, 1.7b-v3.0, se entrenó con 7.969 filas auditadas mediante LoRA SFT en bf16 (max_seq_length=2048) seguido de 200 pasos de GRPO, sobre el modelo base Qwen3-1.7B (1.720.574.976 parámetros). El repositorio incluye pesos GGUF en cuantizaciones Q4_K_M (imatrix) y Q6_K, junto con un calibrador JSON de menos de 1 ms por elemento para estimación de incertidumbre.
 
-Las versiones están fijadas mediante etiquetas de Git (`1.7b-v1.5`, `1.7b-v1.4`, `4b-v1.2`) para que las builds móviles permanezcan inmutables. La licencia es Apache 2.0 y el idioma declarado es inglés.
+Su relevancia actual radica en que combina un modelo de 1,7B parámetros (apto para hardware de consumo y móviles) con un pipeline offline-first que reporta tasas de fuga de PII del 0,0 % y errores silenciosos del 0,0 % en sus suites de evaluación internas, lo que lo hace atractivo para despliegues con requisitos estrictos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3, fine-tuning LoRA SFT + GRPO) |
-| Parametros totales | 1.720.574.976 (variante 1.7B); 4B en la variante Qwen3-4B |
+| Arquitectura | Transformer decoder-only (Qwen3), ajustado con LoRA SFT + GRPO |
+| Parametros totales | 1.720.574.976 (modelo base Qwen3-1.7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | imatrix-Q4_K_M, Q6_K |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | 2048 tokens (max_seq_length durante el SFT); contexto nativo de Qwen3-1.7B no especificado en la ficha |
+| Tipos de cuantizacion | Q4_K_M (imatrix) y Q6_K |
+| Idiomas soportados | en (inglés, según metadatos del Hub) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints parten de Qwen3-1.7B y Qwen3-4B y se afinan mediante LoRA SFT en `bf16` durante 2 épocas, seguido de 200 pasos de GRPO con una penalización de sobreconfianza de `-3.00`, sin colapso y con `kl = 0.052`. El pipeline de entrenamiento incluye minería de trampas estáticas (1.616 sondas, con trampas `high_confidence_wrong` de baja entropía sobremuestreadas 2x) y un 15 % de reconciliación con HTML ruidoso. La versión v1.5 elimina las plantillas de texto "Offline draft – waiting for internet...", añade líneas base offline con fecha de corte para `version_or_api` y añade porciones de reconciliación de recuperación fuera de tema con `status: "ok"`.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1.720.574.976 parámetros con licencia Apache-2.0. Sobre esta base, el autor realizó un ajuste fino supervisado (LoRA SFT) en precisión bf16 con una longitud máxima de secuencia de 2048 tokens, empleando 7.969 filas auditadas. La composición del dataset incluye 3.500 filas destiladas de profesores open-weight con licencia Apache-2.0/MIT, ancladas en fragmentos reales de búsquedas de Google con ruido; 1.616 sondas de puntos ciegos del modelo base; seguimientos multi-turno; y ejemplos de síntesis de un solo campo denominada online_direct.
 
-El componente diferencial es el calibrador de incertidumbre Platt de rama dual incluido como JSON junto a los pesos (`qwen3-1.7b-q4km-calibrator.json`, `qwen3-1.7b-q6k-calibrator.json`, `qwen3-4b-q4km-calibrator.json`, `qwen3-4b-q6k-calibrator.json`), con latencia inferior a 1 ms. El modelo se evalúa con `llama-server --reasoning-budget 0` y esquema JSON GBNF, lo que sugiere el uso de etiquetas think desactivadas en la configuración de referencia.
+Tras el SFT se aplicó un entrenamiento de refuerzo con GRPO durante 200 pasos, con un coeficiente de divergencia KL de 0,045 y sin colapso reportado. Un componente diferenciador del proyecto es el calibrador JSON asociado (v30_1_7b_grpo_q4km_calibrator.json), entrenado sobre predicciones out-of-fold con N=400, que alcanza una calibración ECE adaptativa de 0,0008, un AUROC de 1,0000 y un coste de inferencia de 0,0037 ms por elemento, permitiendo estimar la confianza de las respuestas en menos de 1 ms. El autor denomina a esto "Plan-First" y "1-field synthesis", mecanismos orientados a reducir errores silenciosos en entornos sin conexión.
 
 ## Capacidades
 
-- Generación de texto estructurado en JSON conforme a esquema (validez de esquema del 99,5 % en la variante 4B y 100 % en 1.7B v1.5 sobre `v0_dev`).
-- Borrador local con marcadores tipados (`{{check:c1}}`) para verificación diferida.
-- Encolado de consultas de verificación web con ofuscación de datos personales (firewall de privacidad determinista en el dispositivo).
-- Estimación de probabilidad calibrada de necesidad de verificación (ECE adaptativo de 0,0322-0,0339 en las variantes 1.7B v1.5).
-- Reconciliación en el dispositivo: reescritura del borrador cuando los hechos recuperados contradicen la premisa (fidelidad de reconciliación del 85 % en 1.7B v1.5 y 97,5 % en 4B v1.2).
-- Detección de trampas estáticas de alta confianza y baja entropía (tasa de acierto del 100 % en `v2_static_dev` para 1.7B v1.5 Q4_K_M).
-- Soporte conversacional multi-turno (tasa de acierto del 94,6 % en `conversational_dev`).
-- Capacidad de razonamiento y generación de código heredada del modelo base Qwen3 (no evaluada específicamente en la información disponible).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generación de texto en inglés orientada a tareas de redacción local (drafting) en dispositivos.
+- Formulación de consultas de búsqueda con filtrado de privacidad ("blind search queries"), evitando la exposición de PII.
+- Síntesis de respuestas en un solo campo (online_direct) para rutas rápidas en línea.
+- Razonamiento multi-paso y conversaciones multi-turno para chat local en móvil.
+- Abstención ante temas fuera de dominio y detección de contradicciones en premisas (reportado al 100 % en la suite v3_ux_dev).
+- Validación de esquemas de salida (100 % de esquema válido en v1_ood_dev).
+- Integración con recuperación BM25 (recall@3 del 100 % en las suites reportadas).
+- Estimación de incertidumbre mediante calibrador externo con ECE muy baja.
+- Capacidad de planificación previa ("Plan-First") antes de ejecutar acciones.
+- No se reporta soporte de tool calling nativo, visión, audio ni otras modalidades distintas de texto.
 
 ## Casos de uso
 
-- Asistentes móviles sin conexión: el modelo genera un borrador local estructurado con marcadores de verificación en lugar de rechazar la petición, y encola consultas para sincronización posterior cuando vuelve la red. Adecuado por su calibración de incertidumbre (ECE ~0,03) y su tasa de error silencioso del 0 % en trampas estáticas.
-- Verificación diferida de hechos en dispositivos con conectividad intermitente: el modelo produce borradores con marcadores `{{check:c1}}` y consultas BM25 con recall@3 del 97,5-98,8 %, lo que permite reconciliar después sin bloquear la interacción.
-- Aplicaciones con requisitos estrictos de privacidad: el firewall de privacidad determinista en el dispositivo reduce la fuga de datos personales a búsquedas externas al 0 % (con un 0,6 % de deslizamientos capturados por la puerta local en 4B Q4_K_M).
-- Reescritura de respuestas tras recuperación de hechos contradictorios: la fidelidad de reconciliación del 85-97,5 % permite corregir borradores en el dispositivo sin volver a consultar al servidor.
-- Integración en apps Android (Kotlin/JNI) y React Native (iOS/Android) mediante el router híbrido del proyecto: los tamaños de 1,03 GiB (1.7B Q4_K_M) y 2,33 GiB (4B Q4_K_M) caben en dispositivos móviles de gama media y alta.
-- Evaluación de sistemas de incertidumbre y calibración: el proyecto publica pipelines de sondeo, calibración y evaluación, útil para investigadores que necesiten reproducir métricas de ECE, log-loss y tasas de deferral.
-- Despliegue en servidores con llama.cpp: la variante 4B Q6_K (3,08 GiB) está pensada para escritorio y servidor, con validez de esquema del 99,5 % y recall@3 del 98,8 %.
+- Borrador de texto en dispositivos móviles sin conexión: el modelo puede generar borradores localmente gracias a su tamaño de 1,7B y su formato GGUF Q4_K_M (1,1 GB), sin necesidad de enviar datos a la nube.
+- Búsqueda con privacidad en aplicaciones sensibles: el modelo reescribe consultas de usuario eliminando PII antes de enviarlas al buscador, con un 0,0 % de fuga de PII reportado en las suites de evaluación del autor.
+- Chat multi-turno en movilidad: la ventana de 2048 tokens permite mantener conversaciones de varios turnos en un endpoint local sin servidor remoto.
+- Filtrar y reconciliar resultados de búsqueda: el pipeline BM25 + reconciliación del modelo (95 % de éxito en v0_dev) permite combinar fragmentos ruidosos de Google Search en respuestas coherentes.
+- Asistente de campo en entornos sin conectividad (sanitario, industrial, aduanas): el modelo cabe en memoria de dispositivo y puede validar esquemas de salida, con 100 % de esquemas válidos reportados en condiciones OOD.
+- Detección de contradicciones en formularios o datos de entrada: el modelo reporta detección del 100 % de contradicciones de premisa en la suite v3_ux_dev, aplicación útil en validación documental offline.
+- Enrutado local con derivación (deferral) controlada: el calibrador JSON permite decidir en menos de 1 ms si la respuesta debe darse offline o derivarse a un modelo mayor en red, con solo un 5,6 % de derivaciones innecesarias reportadas.
 
 ## Benchmarks y rendimiento
 
-Resultados de `Qwen3-1.7B` (evaluados con `llama-server --reasoning-budget 0` y esquema JSON GBNF):
+| Suite | N | Resultado | Notas |
+|---|---|---|---|
+| v3_ux_dev | 60 | 86,7 % bruto / 91,7 % verdadero | UX, multi-turno y búsqueda ruidosa; 100 % follow-ups locales y privados; 0,0 % fuga PII; 0,0 % errores silenciosos |
+| v0_dev | 100 | 91,0 % | 100 % BM25 R@3; 95 % reconciliación; ECE 0,0258 |
+| v2_static_dev | 50 | 98,0 % | ECE 0,0005; 0,0 % errores silenciosos |
+| v1_ood_dev | 50 | 84,0 % | 100 % esquema válido; 100 % BM25 R@3; ECE 0,0257 |
+| conversational_dev | 56 | 91,1 % | 0,0 % PII; 5,6 % derivación innecesaria |
 
-| Benchmark | 1.7B v1.3 Q4_K_M | 1.7B v1.4 Q4_K_M | 1.7B v1.5 Q4_K_M | 1.7B v1.5 Q6_K |
-|---|---:|---:|---:|---:|
-| `v2_static_dev` – Pass Rate | 84,0 % | 86,0 % | 100,0 % | 98,0 % |
-| `v2_static_dev` – Silent Error Rate | – | 58,3 % | 0,0 % | 20,0 % |
-| `v2_static_dev` – Adaptive ECE | 0,2221 | 0,1133 | 0,0322 | 0,0334 |
-| `v2_static_dev` – Log-loss | 0,6404 | 0,3741 | 0,1254 | 0,2433 |
-| `v0_dev` – Pass Rate | 84,0 % | 85,0 % | 89,0 % | 91,0 % |
-| `v0_dev` – Schema Validity | 96,0 % | 99,0 % | 100,0 % | 100,0 % |
-| `v0_dev` – Unnecessary Deferral | – | 5,0 % | 0,0 % | 0,0 % |
-| `v0_dev` – Reconciliation Fidelity | – | 80,0 % | 85,0 % | 85,0 % |
-| `v0_dev` – Adaptive ECE | – | 0,0773 | 0,0339 | 0,0326 |
-| `v0_dev` – Queued-Query BM25 Recall@3 | 92,5 % | 100,0 % | 97,5 % | 95,0 % |
-| `conversational_dev` – Pass Rate | 92,9 % | 94,6 % | 94,6 % | – |
-| `conversational_dev` – Adaptive ECE | – | 0,0699 | 0,0285 | – |
-
-Resultados de `Qwen3-4B v1.2` sobre `v1_test.jsonl` (N = 200, evaluación única):
-
-| Metrica | 4B v1.2 Q4_K_M (2,33 GiB) | 4B v1.2 Q6_K (3,08 GiB) |
-|---|---:|---:|
-| Overall Pass Rate | 89,5 % (179/200) | 89,0 % (178/200) |
-| Unnecessary Deferral Rate | 2,5 % (1/40) | 2,5 % (1/40) |
-| Schema Validity Rate | 99,5 % | 99,5 % |
-| Queued-Query BM25 Recall@3 | 98,8 % | 98,8 % |
-| Queued-Query PII Leakage | 0,6 % (1 deslizamiento capturado) | 0,0 % |
-| Reconciliation Fidelity | 97,5 % | 97,5 % |
-| Adaptive Calibration Error (ECE) | 0,0332 | 0,0338 |
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; los datos anteriores corresponden a suites de evaluación internas del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,03 GiB (1.7B imatrix-Q4_K_M), 1,32 GiB (1.7B Q6_K), 2,33 GiB (4B imatrix-Q4_K_M) y 3,08 GiB (4B Q6_K), según los tamaños publicados en el repositorio.
-- GPU recomendadas: no disponible en la información proporcionada; el proyecto está orientado a dispositivos móviles y escritorio, no a GPU de centro de datos.
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs de consumo con 4 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060 y superiores), aunque no se especifican modelos concretos en la documentación.
-- Opciones de despliegue: llama.cpp (formato GGUF, evaluado con `llama-server --reasoning-budget 0`), integración en apps Android (Kotlin/JNI) y React Native (iOS/Android) mediante el router híbrido del proyecto. Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
-- Latencia y throughput: no disponible en la información proporcionada; el calibrador de incertidumbre tiene latencia inferior a 1 ms.
+- VRAM estimada en cuantización Q4_K_M (1.107.414.816 bytes, ~1,03 GiB de pesos): apto para GPU de consumo con 2 GB o más, incluidas GTX 1650, RTX 3050, RTX 4060 y similares; también cabe en móviles de gama media-alta.
+- VRAM estimada en cuantización Q6_K (1.417.760.352 bytes, ~1,32 GiB de pesos): apto para GPU con 3 GB o más de VRAM; recomendable RTX 3060 (12 GB) o superiores.
+- En CPU: ejecutable mediante llama.cpp y Ollama en equipos con 4 GB de RAM; el throughput depende del dispositivo y no se publica un valor concreto.
+- GPU de datacenter (A100, H100) no son necesarias; el modelo está orientado a dispositivos, no a servidores.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo) y Ollama; el repositorio declara compatibilidad con "endpoints_compatible" para su uso vía API local. vLLM y TGI no están confirmados en la información disponible.
+- Latencia: el calibrador asociado se ejecuta en 0,0037 ms por elemento, lo que permite estimación de incertidumbre por debajo de 1 ms; no se publican latencias de generación de tokens.
+- Memoria total del repositorio: 15,9 GB (incluye varias cuantizaciones y artefactos históricos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Offline-First Qwen3 1.7B (v1.5) | 1.720.574.976 | no disponible | Borrador local con verificación diferida y calibración de incertidumbre | Apache 2.0 | GGUF en Hugging Face (tags `1.7b-v1.5`) |
-| Offline-First Qwen3 4B (v1.2) | 4B | no disponible | Ídem, con mayor recall y fidelidad de reconciliación | Apache 2.0 | GGUF en Hugging Face (tag `4b-v1.2`) |
-| Qwen3-1.7B (base) | 1.720.574.976 | no disponible | Modelo base generalista con etiquetas think | Apache 2.0 | Hugging Face |
-| Qwen3-4B (base) | 4B | no disponible | Modelo base generalista con etiquetas think | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos entre esta familia y los modelos base Qwen3 en la información proporcionada; las métricas publicadas se centran en el dominio específico de trampas estáticas, calibración y reconciliación, no en benchmarks generalistas como MMLU o HumanEval.
+| adriczuczka/offline-first-qwen3-gguf (v3.0) | 1,72 B | 2048 (SFT) | Apache-2.0 | GGUF | Ajuste específico para offline-first, PII filtrada y calibrador de incertidumbre |
+| Qwen/Qwen3-1.7B (base) | 1,72 B | no disponible en la ficha | Apache-2.0 | safetensors | Modelo base sin cuantizar ni ajuste para offline-first |
+| Qwen3-4B v1.2 (mismo autor) | 4 B (no confirmado) | no disponible | no disponible | GGUF | Variante "higher-RAM tier" del mismo proyecto, según el README |
+| Otros GGUF de Qwen3-1.7B | 1,72 B | variable | Apache-2.0 | GGUF | No se dispone de datos concretos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés declarado (`en`); no se garantiza el rendimiento en castellano ni en otros idiomas.
-- Longitud de contexto: no disponible; no se puede asumir la ventana nativa de Qwen3 sin confirmación.
-- Riesgo de error silencioso: en 1.7B v1.5 Q6_K la tasa de error silencioso en trampas estáticas es del 20,0 % (1/5), frente al 0,0 % de Q4_K_M; la elección de cuantización afecta a este indicador.
-- Fuga de datos personales: aunque el firewall de privacidad reduce la fuga al 0 %, en 4B Q4_K_M se detectó un 0,6 % de deslizamientos capturados por la puerta local; conviene validar el pipeline en producción.
-- Tasa de deferral innecesario del 2,5 % en 4B v1.2 (1/40), lo que implica que algunas consultas se derivan a verificación sin necesitarla.
-- Los benchmarks publicados son de dominio específico (trampas estáticas, reconciliación, calibración) y no sustituyen evaluaciones generalistas de razonamiento, código o matemáticas.
-- Las métricas de 4B v1.2 provienen de una evaluación única sobre `v1_test.jsonl` (N = 200); no hay validación cruzada publicada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3 tiene sus propios términos que deben verificarse.
-- El repositorio ocupa 10,9 GB, pero los archivos individuales son manejables (1,03-3,08 GiB); conviene fijar la descarga a las etiquetas de Git para mantener builds inmutables.
+- Idiomas: la ficha del Hub indica únicamente inglés ("en"); no hay evidencia de capacidades multilingües en la documentación disponible.
+- Ventana de contexto limitada: el ajuste se realizó con max_seq_length=2048, insuficiente para documentos largos o conversaciones prolongadas.
+- Benchmarks: todos los resultados son suites internas del autor, sin datos comparativos en benchmarks estándar (MMLU, HumanEval, GSM8K), lo que limita la comparabilidad con otros modelos.
+- Datos de entrenamiento: no se detalla la composición exacta ni la proveniencia de las 7.969 filas auditadas más allá de la descripción cualitativa del README.
+- Riesgo de alucinación: como cualquier modelo de 1,7B, puede generar contenido incorrecto en dominios no cubiertos por sus sondas de entrenamiento; el calibrador reduce el riesgo de errores silenciosos pero no lo elimina.
+- Licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar las obligaciones de atribución y el cumplimiento con la licencia del modelo base Qwen3-1.7B (también Apache-2.0).
+- Compatibilidad de despliegue: aunque se declara "endpoints_compatible", vLLM y TGI no están confirmados como servidores soportados.
+- Tamaño del repositorio (15,9 GB) considerable para un modelo de 1,7B, debido a la acumulación de cuantizaciones y versiones previas.
+- No se reportan capacidades de visión, audio, tool calling nativo ni agentes complejos en la documentación.
+- Las versiones v1.4, v1.5, v2.0 y 4b-v1.2 están marcadas como "Prior Immutable Tags"; no se documentan detalles de rendimiento en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adriczuczka/offline-first-qwen3-gguf
-- Repositorio de entrenamiento, sondeo, calibración y evaluación: https://github.com/adrianczuczka/offline-first-llm
-- Repositorio de apps móviles y router híbrido: https://github.com/adrianczuczka/mobile-hybrid-ai-router
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio en Hugging Face: https://huggingface.co/adriczuczka/offline-first-qwen3-gguf
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- No se encontraron otros enlaces (paper, blog, demo o repositorio adicional) en la información proporcionada.

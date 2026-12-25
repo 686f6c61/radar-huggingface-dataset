@@ -1,89 +1,76 @@
 # ggufvault/Ministral-3-3B-Instruct-2512-i1-GGUF
 
 ## Resumen
+Ministral-3-3B-Instruct-2512-i1-GGUF es la version cuantizada en formato GGUF del modelo Ministral-3-3B-Instruct-2512, desarrollado originalmente por Mistral AI y cuantizado por el usuario ggufvault. El modelo base pertenece a la familia Ministral-3 de Mistral AI, una serie de modelos de lenguaje de ~3.85B de parametros con arquitectura Mistral3 orientada a generacion de texto conversacional, tool calling y despliegue local eficiente.
 
-Ministral-3-3B-Instruct-2512-i1-GGUF es la version cuantizada en formato GGUF del modelo Ministral-3-3B-Instruct-2512 de Mistral AI, publicada por el usuario ggufvault. Se trata de un modelo de generacion de texto de 3,43 mil millones de parametros (etiquetado como 3.85B en la model card) orientado a despliegue local en entornos con recursos limitados, con soporte para llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Esta ficha concreta corresponde a la edicion "i1-GGUF" con cuantizaciones no lineales iMatrix (IQ4_NL, IQ4_XS, IQ3_M) disenadas para reducir el tamano de los pesos manteniendo calidad mediante proteccion de tensores de salida y embeddings con Q8_0. El repositorio incluye plantilla de chat Mistral completa con soporte de herramientas, lo que permite su uso directo en llama.cpp, Ollama, LM Studio o vLLM.
 
-El modelo base pertenece a la familia Ministral 3 de Mistral AI y emplea la arquitectura Mistral3ForConditionalGeneration, con licencia Apache 2.0 y soporte para ocho idiomas (ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino). Esta variante i1-GGUF aplica cuantizaciones no lineales IQ (IQ4_NL, IQ4_XS, IQ3_M) generadas con llama.cpp y calibradas con el corpus bartowski_v6, que combina conversacion multi-turno, tool calling, razonamiento matematico y codigo.
-
-Su relevancia actual radica en que ofrece un modelo instructivo de Mistral con licencia permisiva y tamano reducido, cuantizado especificamente para inferencia en CPU y GPU de consumo, lo que facilita su integracion en aplicaciones de produccion con requisitos de privacidad o despliegue on-premise.
+Su relevancia actual reside en que ofrece un modelo de ~3.4-3.9B parametros con licencia Apache-2.0, soporte multilingue para 8 idiomas y opciones de cuantizacion de hasta ~3 bits, permitiendo inferencia local en GPU de consumo o incluso CPU con requisitos de memoria reducidos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral3ForConditionalGeneration (transformer) |
-| Parametros totales | 3.429.006.336 (3,43B); la model card indica 3.85B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Mistral3 (`Mistral3ForConditionalGeneration`) |
+| Parametros totales | 3.429.006.336 (metadatos del Hub); la model card indica 3.85B |
+| Parametros activos | no disponible (no es un MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (con proteccion de tensores de salida/embedding en Q8_0) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (edicion i1-GGUF con iMatrix); K-quants estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repo separado |
 | Idiomas soportados | en, fr, es, de, it, pt, nl, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien disponible en safetensors en el repo base) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo base sigue la arquitectura Mistral3 tal como se identifica en la model card (`Mistral3ForConditionalGeneration`), un transformer decoder-only de ~3.4-3.85B de parametros orientado a generacion de texto y conversacion. La cuantizacion de esta edicion se realizo con llama.cpp empleando cuantizaciones no lineales del tipo IQ (IQ4_NL, IQ4_XS, IQ3_M) con proteccion de tensores de salida y embeddings en Q8_0 mediante un perfil "sota_protect".
 
-El modelo sigue la arquitectura Mistral3ForConditionalGeneration, una familia de transformers decoder-only de Mistral AI. La model card no detalla el numero de capas, dimensiones de atencion ni mecanismos especificos de atencion (como sliding window attention o GQA), por lo que esos datos figuran como no disponibles en la informacion proporcionada.
-
-Esta variante concreta es una cuantizacion post-entrenamiento generada con llama.cpp mediante el metodo i1-GGUF (iMatrix), que aplica cuantizaciones no lineales IQ4_NL, IQ4_XS e IQ3_M con proteccion de tensores criticos (salida y embeddings) en Q8_0. La calibracion se realizo con el corpus bartowski_v6, compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico y codigo. No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO).
+El corpus de calibracion utilizado es `bartowski_v6` (GGUFVault v6 Hybrid), una mezcla estratificada que combina chat multi-turno, tool calling, codigo y cadenas de razonamiento, construida a partir de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. No se proporciona informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion completa del dataset original ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
-
 - Generacion de texto conversacional multi-turno con plantilla de chat Mistral.
-- Soporte de tool calling / function calling mediante el formato [AVAILABLE_TOOLS] y [TOOL_CALLS] documentado en la model card.
-- Razonamiento y matematicas, reforzado por la inclusion de GSM8K en el corpus de calibracion.
-- Generacion de codigo, con python_code_instructions_18k_alpaca en la calibracion.
-- Capacidades multilingues en ocho idiomas: ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino.
-- Compatibilidad con plantilla Jinja2 embebida en el GGUF (tokenizer.chat_template) y con el flag --jinja de llama.cpp.
-- Compatibilidad con endpoints y runtimes: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (segun tags).
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible, pese a que la arquitectura se denomine ConditionalGeneration.
+- Soporte de tool calling / function calling mediante etiquetas `[AVAILABLE_TOOLS]` y `[TOOL_CALLS]` en la plantilla de chat.
+- Razonamiento tipo chain-of-thought, reflejado en el corpus de calibracion (q
+- Generacion de codigo, orientada por ejemplos de instrucciones de Python presentes en la calibracion.
+- Capacidades matematicas basicas, con ejemplos de GSM8K en el corpus.
+- Soporte multilingue en 8 idiomas: ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino.
+- Compatibilidad con los runtimes llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (etiqueta `vllm`).
+- No se mencionan capacidades de vision, audio ni modos de razonamiento explicito (tipo thinking mode) en la informacion disponible.
 
 ## Casos de uso
-
-- Asistente conversacional local: el modelo puede gestionar conversaciones multi-turno con la plantilla Mistral y ejecutarse en portatiles o estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama, manteniendo los datos en local.
-- Atencion al cliente automatizada: con soporte de tool calling, puede invocar funciones para consultar pedidos, estado de cuentas o bases de conocimiento y responder en varios idiomas (es, fr, de, it, pt, nl, en, zh).
-- Generacion de codigo asistida en IDE: integrable en LM Studio o extensiones que consuman GGUF, con capacidad para completar y explicar fragmentos de codigo gracias a su calibracion con instrucciones de Python.
-- Razonamiento matematico y resolucion de problemas paso a paso: util en entornos educativos o herramientas de calculo asistido, apoyado en la calibracion con GSM8K.
-- Agentes ligeros con function calling: adecuado para pipelines donde el modelo decide que herramienta invocar (busqueda, calculadora, APIs internas) en entornos con restricciones de memoria.
-- Despliegue en dispositivos edge o contenedores: al ser un GGUF de ~3,4B con cuantizacion IQ3/IQ4, puede ejecutarse en Raspberry Pi, mini-PC o contenedores Docker con Open WebUI para prototipos y demos.
-- Traduccion y procesamiento multilingue: soporte nativo de ocho idiomas para tareas de resumen, reescritura o clasificacion en entornos europeos.
+- Asistentes conversacionales locales: el modelo puede gestionar conversaciones multi-turno en 8 idiomas con una huella de memoria reducida gracias a las cuantizaciones IQ, ideal para ejecucion en portatiles o estaciones de trabajo sin GPU dedicada.
+- Automatizacion con tool calling: al incluir plantilla de chat con `[AVAILABLE_TOOLS]` y `[TOOL_CALLS]`, puede integrarse en agentes que invocan APIs, consultas a bases de datos o funciones externas desde llama.cpp o vLLM.
+- Generacion de codigo asistida en IDE local: con ~3.4B de parametros cuantizados a IQ4_NL o IQ4_XS, es viable como autocompletado o chat en herramientas tipo LM Studio o continuacion en Open WebUI.
+- Atencion al cliente multilingue de bajo coste: soporta espanol, frances, aleman, italiano, portugues, neerlandes, ingles y chino, lo que permite desplegar un unico modelo para varios mercados europeos.
+- Prototipado rapido de agentes en entornos sin conectividad: al ejecutarse con Ollama o llama.cpp, sirve para validar flujos de razonamiento multi-paso antes de migrar a modelos mayores.
+- Investigacion sobre cuantizacion: la disponibilidad de IQ3_M, IQ4_XS e IQ4_NL con iMatrix permite comparar perdida de calidad frente a K-quants estandar en tareas de chat, codigo y matematicas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el corpus de calibracion (`bartowski_v6`), sin cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 2 GB con IQ3_M, 2,5-3 GB con IQ4_XS y 3-3,5 GB con IQ4_NL (estimacion basada en el tamano de pesos de un modelo de 3,43B; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090); en entornos de servidor, A100 o H100 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, vLLM (segun tags del repositorio).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada; el tamano del repositorio completo es de 6.1 GB, por lo que las variantes individuales IQ3_M, IQ4_XS e IQ4_NL ocupan fracciones de ese total.
+- GPU recomendadas: no disponible; el modelo esta marcado como compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM, por lo que es desplegable tanto en GPU de consumo como en GPU de datacenter.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 6-8 GB de VRAM en cuantizaciones IQ3_M/IQ4_XS (dato no confirmado en la informacion disponible).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Ministral-3-3B-Instruct-2512-i1-GGUF (este) | 3,43B | no disponible | apache-2.0 | GGUF (IQ) | Cuantizacion iMatrix con proteccion Q8_0 |
-| Ministral-3-3B-Instruct-2512 (base) | 3,43B | no disponible | apache-2.0 | safetensors | Modelo original de Mistral AI |
-| Ministral-3-3B-Instruct-2512-GGUF (ggufvault) | 3,43B | no disponible | apache-2.0 | GGUF (K-quants) | Variante con Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Ministral-3-3B-Instruct-2512-i1-GGUF (esta ficha) | 3.429.006.336 (Hub) / 3.85B (model card) | no disponible | Apache-2.0 | GGUF iMatrix (IQ4_NL, IQ4_XS, IQ3_M), 8 idiomas, tool calling |
+| Ministral-3-3B-Instruct-2512 (base original) | ~3.4B | no disponible | Apache-2.0 | Pesos originales sin cuantizar; misma arquitectura Mistral3 |
+| ggufvault/Ministral-3-3B-Instruct-2512-GGUF (K-quants) | ~3.4B | no disponible | Apache-2.0 | Variante con Q8_0, Q6_K, Q5_K_M y Q4_K_M estandar |
+| no disponible | no disponible | no disponible | no disponible | No se han identificado otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado por Mistral AI, puede heredar sesgos del corpus de entrenamiento del modelo base.
-- Riesgo de alucinacion: la plantilla de sistema del modelo indica explicitamente que debe usar herramientas cuando no este seguro y evitar inventar informacion, lo que sugiere que el riesgo de alucinacion existe y se mitiga con instrucciones.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte multilingue se limita a los ocho idiomas listados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se han identificado restricciones adicionales en la informacion disponible.
-- Caveatas para produccion: al ser una cuantizacion IQ3/IQ4, puede haber perdida de calidad respecto al modelo en safetensors, especialmente en tareas de razonamiento y codigo; se recomienda validar en el caso de uso concreto. La fecha de creacion del repositorio (2026-12-21) y el numero reducido de descargas (1175) sugieren que la cuantizacion es reciente y con poca validacion comunitaria.
-- La model card no documenta el proceso de entrenamiento del modelo base ni datos de benchmarks, lo que limita la evaluacion objetiva de su rendimiento.
+- Sesgos conocidos: no disponible; la model card no documenta sesgos especificos.
+- Riesgo de alucinacion: la plantilla de sistema por defecto instruye al modelo a reconocer cuando no dispone de informacion, pero el modelo carece de datos actualizados tras la fecha de corte indicada (2023-10-01) y puede alucinar hechos recientes.
+- Limitaciones de contexto o idioma: la longitud de contexto no se especifica en la model card; el multilingue esta limitado a los 8 idiomas declarados y no se ha evaluado el rendimiento en el resto.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion con atribucion y inclusion de aviso de licencia; no se identifican restricciones adicionales.
+- Caveats para produccion: la cuantizacion IQ3_M puede degradar tareas de razonamiento y codigo comparado con el modelo base; conviene validar en el caso de uso concreto. La fecha de creacion (2026-12-21) y el bajo numero de descargas (1931) sugieren un modelo reciente con poca validacion comunitaria.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-i1-GGUF
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
-- Modelo base upstream: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
-- Variante K-quants: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-i1-GGUF
+- Modelo base original: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
+- Linea base upstream: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Variante con K-quants estandar: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-GGUF
+- Runtime llama.cpp: https://github.com/ggml-org/llama.cpp

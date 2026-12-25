@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.8-27B-Uncensored-GGUF",
   "created_at": "2026-11-23T12:48:25.000Z",
-  "updated_at": "2026-12-23T23:53:48.000Z",
+  "updated_at": "2026-12-24T08:36:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 20668,
+  "downloads_30d": 23244,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

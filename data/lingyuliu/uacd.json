@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "lingyuliu/uacd",
+  "slug": "lingyuliu-uacd",
+  "author": "lingyuliu",
+  "url": "https://huggingface.co/lingyuliu/uacd",
+  "created_at": "2026-12-20T05:49:00.000Z",
+  "updated_at": "2026-12-25T05:31:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "arxiv:2609.39132",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 33,
+  "trending_score": 0,
+  "parameters": 1539041408,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3078230288,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

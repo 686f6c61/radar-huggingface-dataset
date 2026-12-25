@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "kusurichan/qwen4-gemma4-transplant-hf",
+  "slug": "kusurichan-qwen4-gemma4-transplant-hf",
+  "author": "kusurichan",
+  "url": "https://huggingface.co/kusurichan/qwen4-gemma4-transplant-hf",
+  "created_at": "2026-12-25T12:07:43.000Z",
+  "updated_at": "2026-12-25T12:12:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 80015145363,
+  "parameters_human": "80.02B",
+  "storage_bytes": 160783068730,
+  "storage_human": "160.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

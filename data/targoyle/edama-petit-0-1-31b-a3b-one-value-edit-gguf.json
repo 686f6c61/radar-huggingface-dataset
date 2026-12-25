@@ -5,7 +5,7 @@
   "author": "Targoyle",
   "url": "https://huggingface.co/Targoyle/edama-petit-0.1-31b-a3b-one-value-edit-GGUF",
   "created_at": "2026-12-24T12:24:31.000Z",
-  "updated_at": "2026-12-24T12:29:30.000Z",
+  "updated_at": "2026-12-25T03:38:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

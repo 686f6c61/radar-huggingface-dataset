@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Krea-2-QuantFunc-4bit es una cuantizacion INT4 del modelo de generacion de imagenes Krea-2-Turbo, desarrollada por QuantFunc. El modelo base, Krea-2-Turbo, es un modelo de difusion text-to-image destilado (tipo turbo) publicado por Krea, que a su vez deriva del checkpoint preentrenado Krea-2-Raw. Esta version cuantizada reduce el peso del modelo a aproximadamente una cuarta parte de su tamano en 16 bits, manteniendo, segun el autor, una calidad visual cercana al original en composicion, detalle, color y estilo.
+Krea-2-QuantFunc-4bit es una cuantización de 4 bits del modelo de generación de imágenes Krea-2-Turbo, desarrollada por QuantFunc. El modelo base pertenece a Krea y está diseñado para texto-a-imagen (text-to-image) mediante la librería `diffusers` y el pipeline `Krea2Pipeline`.
 
-La relevancia de esta ficha radica en el ahorro de VRAM y el aumento de velocidad que permite la cuantizacion INT4. Segun las mediciones del autor en una RTX 4090, la fase de denoising pasa de 5,0 s (FP8) a 1,6 s (INT4), y el pipeline completo de 6,5 s a 2,5 s. En configuraciones con poca VRAM (8 GB / 12 GB), el autor reporta aceleraciones de hasta aproximadamente 11x.
+La relevancia de esta versión reside en su reducción de huella: los pesos cuantizados ocupan entre 7,51 y 8,21 GiB, lo que supone una reducción de aproximadamente el 40 % frente a la variante `INT8 ConvRot` nativa (12,57 GiB) y unas 4 veces menos que en 16 bits. Incluye dos formatos: INT4 v3 para GPUs NVIDIA Turing, Ampere y Ada (SM75/SM86/SM89) y NVFP4 para Blackwell (SM120).
 
-El modelo se distribuye en dos variantes de pesos (r128, orientada a calidad, y r32, orientada a tamano/VRAM) en formato safetensors propietario de QuantFunc, y requiere el plugin ComfyUI-QuantFunc o el motor de inferencia de QuantFunc para cargarse. No es un checkpoint compatible de forma directa con el paquete `diffusers`, pese a que el repositorio declara esa libreria.
+El objetivo es habilitar inferencia rápida y con fidelidad fotorealista en GPUs de consumo, incluidas tarjetas de 8 GB, reduciendo la latencia de inferencia del DiT hasta un factor de 3,49× respecto a la línea base INT8.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion text-to-image (base Krea-2-Turbo, destilado tipo turbo); detalles de arquitectura interna no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; no disponible la longitud de prompt maxima) |
-| Tipos de cuantizacion | INT4 (4-bit); variantes r128 y r32 |
-| Idiomas soportados | no disponible |
-| Licencia | krea-2-community-license (Krea 2 Community License) |
-| Formato de pesos | safetensors en formato propio de QuantFunc (no compatible como checkpoint directo de diffusers) |
-
-Datos adicionales: tamano del repositorio 17,2 GB; fichero r128 de aproximadamente 8,3 GB; fichero r32 de aproximadamente 7,8 GB; pipeline declarado text-to-image; modelo base krea/Krea-2-Turbo; relacion con el modelo base: quantized.
+| Arquitectura | DiT (Diffusion Transformer) del base model Krea-2-Turbo; cuantización 4-bit |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (modelo texto-a-imagen, no LLM) |
+| Tipos de cuantización | INT4 v3 (`SM75`/`SM86`/`SM89`) y Blackwell NVFP4 (`SM120`) |
+| Idiomas soportados | no disponibles |
+| Licencia | krea-2-community-license (categoría other) |
+| Formato de pesos | safetensors (dos variantes: `krea2_turbo_quantfunc_int4.safetensors` de 7,51 GiB y `krea2_turbo_quantfunc_nvfp4.safetensors` de 8,21 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de pesos de Krea-2-Turbo, un modelo de difusion para generacion de imagenes a partir de texto. Krea-2-Turbo es un modelo destilado de tipo turbo, lo que implica que esta disenado para generar imagenes con pocos pasos de muestreo y sin classifier-free guidance (CFG desactivado, guidance 1.0). El checkpoint preentrenado del que deriva es Krea-2-Raw.
+Krea-2-QuantFunc-4bit es una conversión cuantizada del modelo Krea-2-Turbo, etiquetado como `base_model_relation: quantized`. El pipeline declarado es `text-to-image` con `diffusers:Krea2Pipeline` y soporte de ComfyUI a través del plugin `QuantFunc PC Engine >= 0.0.30`. La arquitectura subyacente es un Diffusion Transformer (DiT) denominado en la documentación como "DiT inference", con cuantización de pesos a 4 bits.
 
-La innovacion tecnica de esta version es el esquema de cuantizacion INT4 de QuantFunc, que comprime los pesos a 4 bits con dos granularidades (r128 y r32). El autor afirma que la calidad resultante se mantiene proxima a la linea base de 16 bits y aproximadamente a la par de FP8 e INT8 ConvRot en comparaciones visuales. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO, ya que se trata de pesos derivados y no de un modelo entrenado desde cero en este repositorio. La aceleracion proviene de la reduccion del ancho de banda de pesos; el autor indica que el text encoder y el VAE no forman parte de la ruta de aceleracion del plugin.
+La cuantización emplea dos formatos distintos según la arquitectura GPU: INT4 v3 para SM75/SM86/SM89 y NVFP4 nativo con Tensor Cores para SM120. Según la model card, no existe sobrecoste por ramas auxiliares ("zero auxiliary-branch overhead") y el proceso persigue una fidelidad fotorealista casi sin pérdidas, preservando composición, nitidez de textura, iluminación y color. No se dispone de datos sobre tokens de entrenamiento, dataset ni etapas de RLHF/DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image).
-- Estilos variados: el autor muestra ejemplos de fotografia de retrato, escena de ciencia ficcion, arte impasto y acuarela.
-- Generacion rapida con pocos pasos de muestreo, propia de un modelo turbo destilado.
-- Compatibilidad con flujos de trabajo de ComfyUI mediante el loader de QuantFunc, manteniendo el resto de nodos y parametros.
-- Aceleracion en GPUs NVIDIA SM75/SM86/SM89/SM120 (RTX 20/30/40/50, T4, A10/A40, L4/L40, RTX 6000 Ada y PRO 6000 Blackwell).
-- Soporte de configuraciones de baja VRAM (8 GB / 12 GB) mediante menor demanda de ancho de banda de pesos.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision de entrada; es un modelo puramente generativo de imagen.
+- Generación de imágenes a partir de texto (text-to-image) en resolución declarada de 1024×1024 con 8 pasos de muestreo (T2I de 8 pasos).
+- Fidelidad fotorealista en composición, texturas finas, iluminación y color, según la model card.
+- Inferencia optimizada por arquitectura GPU: kernels INT4 v3 en SM75–SM89 y kernels NVFP4 con Tensor Cores en SM120.
+- Integración con `diffusers` (Krea2Pipeline) y con ComfyUI mediante el nodo/plugin QuantFunc.
+- Compatibilidad orientada a GPUs de consumo de 8 GB, con pico de VRAM de 5,53 GiB en RTX 5060 Ti.
+- No disponible: soporte de tool calling, agentes, capacidades multilingües, visión o audio (no aplicable a un modelo de texto-a-imagen).
 
 ## Casos de uso
 
-- Generacion rapida de imagenes en produccion: el modelo permite pipelines text-to-image con tiempos de extremo a extremo de aproximadamente 2,5 s en RTX 4090, adecuado para prototipado visual y generacion por lotes.
-- Despliegue en GPUs de consumo con poca VRAM: en equipos de 8 GB o 12 GB, la cuantizacion INT4 reduce la demanda de memoria y ancho de banda, permitiendo ejecutar el modelo donde una version de 16 bits no cabria.
-- Integracion en ComfyUI: al sustituir solo el loader por el de QuantFunc, se conservan los flujos existentes, lo que facilita migrar proyectos ya construidos en ComfyUI.
-- Generacion de arte e ilustracion: los ejemplos del autor cubren retrato, ciencia ficcion, impasto y acuarela, utiles para equipos creativos que necesitan variedad estilistica.
-- Iteracion rapida de conceptos: los pocos pasos de muestreo y la baja latencia de denoising permiten explorar muchas variaciones en poco tiempo.
-- Servicios de generacion de imagenes en la nube con GPUs de gama media (T4, L4, A10): el soporte de estas arquitecturas permite ofrecer inferencia a coste contenido.
-- Investigacion sobre cuantizacion de modelos de difusion: sirve como referencia practica para evaluar la perdida de calidad INT4 frente a FP8 e INT8 en tareas visuales.
+- Generación de imágenes fotorealistas en estaciones de trabajo con GPU de consumo: el modelo cabe en tarjetas de 8 GB (pico de 5,53 GiB en RTX 5060 Ti 8 GB) con latencia de 24,31 s por imagen a 1024×1024 y 8 pasos, lo que permite crear imágenes sin depender de servicios en la nube.
+- Prototipado rápido de conceptos visuales en pipelines de diseño: con 8 pasos de muestreo y latencias de 0,78 s en Blackwell SM120 o 1,25 s en Ada SM89, es apto para iterar prompts de forma interactiva.
+- Automatización de contenido para marketing y publicidad: la variante NVFP4 en GPUs Blackwell reduce el tiempo de inferencia frente a INT8 (2,03 s → 0,78 s en SM120), lo que facilita lotes de generación en producción.
+- Flujos de trabajo en ComfyUI para artistas y estudios: el plugin ComfyUI-QuantFunc expone los pesos cuantizados con carga en frío más rápida (por ejemplo, 4,76 s frente a 6,62 s en Ada SM89), útil en entornos colaborativos con recarga frecuente de modelos.
+- Desarrollo de aplicaciones con la Python SDK de QuantFunc: permite integrar la generación de imágenes en servicios backend que corren sobre GPUs Ampere o Ada con menor consumo de VRAM (hasta 5,29 GiB menos de pico en Ada).
+- Investigación en cuantización de modelos de difusión: el modelo sirve como referencia para comparar INT4 v3 frente a NVFP4 y frente a líneas base INT8 en hardware real (Turing, Ampere, Ada, Blackwell).
 
 ## Benchmarks y rendimiento
 
-El autor no publica metricas de calidad objetivas (FID, CLIP score, etc.), sino comparaciones visuales cualitativas y mediciones de velocidad. Se recogen aqui los datos de velocidad proporcionados.
+Datos de la model card medidos frente a ComfyUI `UNETLoader` nativo con `INT8 ConvRot` (12,57 GiB de pesos) en 1024×1024 y 8 pasos:
 
-| Escenario | Metrica | QuantFunc INT4 | FP8 | Aceleracion |
-|---|---|---:|---:|---:|
-| RTX 4090, alta VRAM | Denoising | 1,6 s | 5,0 s | 3,13x |
-| RTX 4090, alta VRAM | Extremo a extremo (text encoder + denoising + VAE) | 2,5 s | 6,5 s | 2,6x |
-| 8 GB / 12 GB, baja VRAM | Aceleracion global | hasta ~11x | no disponible | no disponible |
+| GPU / arquitectura | Formato 4-bit | DiT INT8 nativo | DiT QuantFunc 4-bit | Aceleración | VRAM pico | Carga en frío |
+|---|---|---:|---:|---:|---:|---:|
+| Turing (SM75) | INT4 v3 | 31,96 s | 10,65 s | 3,00× | 14,1 → 9,95 GiB (−4,18) | 14,43 s → 8,50 s |
+| Ampere (SM86) | INT4 v3 | 9,89 s | 3,97 s | 2,49× | 14,2 → 10,1 GiB (−4,11) | 7,53 s → 5,34 s |
+| Ada (SM89) | INT4 v3 | 3,47 s | 1,25 s | 2,78× | 14,4 → 9,15 GiB (−5,29) | 6,62 s → 4,76 s |
+| Blackwell (SM120) | NVFP4 | 2,03 s | 0,78 s | 2,61× | 14,7 → 9,61 GiB (−5,12) | no disponible |
+| RTX 5060 Ti 8 GB (SM120) | NVFP4 | 84,92 s | 24,31 s | 3,49× | 6,55 → 5,53 GiB (−1,01) | no disponible |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de generacion de imagen. El autor senala que la aceleracion real varia con resolucion, pasos, driver, version de software y hardware.
+Mejoras E2E declaradas: 2,87× (Turing), 2,40× (Ampere), 2,60× (Ada) y 2,67× (Blackwell). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan aproximadamente 8,3 GB (r128) y 7,8 GB (r32); a ello hay que sumar text encoder y VAE, por lo que en la practica se necesita algo mas de VRAM que el tamano del fichero. El autor menciona escenarios funcionales en 8 GB y 12 GB.
-- GPUs recomendadas: RTX 4090 para el mejor rendimiento medido; tambien soportadas T4, A10/A40, L4/L40, RTX 6000 Ada y PRO 6000 Blackwell, asi como RTX 20/30/40/50.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o 12 GB con el plugin de QuantFunc, y con mayor holgura en 16 GB o mas.
-- Opciones de despliegue: ComfyUI con el plugin ComfyUI-QuantFunc o el motor de inferencia de QuantFunc. No es cargable como checkpoint directo del paquete `diffusers`.
-- Latencia y throughput: en RTX 4090, denoising de 1,6 s y extremo a extremo de 2,5 s con los ajustes del autor; en baja VRAM, hasta aproximadamente 11x de aceleracion frente a la referencia.
+- VRAM estimada para inferencia: pico de 5,53 GiB en RTX 5060 Ti 8 GB (NVFP4) y entre 9,15 y 10,1 GiB en GPUs de gama más alta con INT4 v3/NVFP4, según la tabla de rendimiento.
+- GPUs recomendadas: RTX 20/30/40 series, Tesla T4 15 GB, NVIDIA A10 24 GB y L40S 48 GB para INT4 v3 (SM75/SM86/SM89); RTX 50 series (5060 Ti, 5070, 5080, 5090) y RTX PRO 6000 para NVFP4 (SM120).
+- Cabe en GPU de consumo de 8 GB (RTX 5060 Ti 8 GB), con 5,53 GiB de pico.
+- Opciones de despliegue: `diffusers` con `Krea2Pipeline`, ComfyUI con el plugin `QuantFunc PC Engine >= 0.0.30`, Python SDK de QuantFunc. No se menciona soporte de vLLM, llama.cpp o TGI (no aplicables a un modelo de difusión).
+- Latencia y throughput estimados: latencias DiT por imagen de 0,78 s (SM120), 1,25 s (SM89), 3,97 s (SM86), 10,65 s (SM75) y 24,31 s en RTX 5060 Ti 8 GB; no se indica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / tipo | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Krea-2-QuantFunc-4bit | no disponible | text-to-image, INT4 | 2,5 s extremo a extremo en RTX 4090 (autor) | Krea 2 Community License | Hugging Face (QuantFunc) |
-| Krea-2-Turbo (16 bits) | no disponible | text-to-image, turbo | linea base de calidad; 6,5 s extremo a extremo en FP8 segun el autor | Krea 2 Community License | Hugging Face (krea) |
-| Krea-2-Raw | no disponible | text-to-image, preentrenado | no disponible | Krea 2 Community License | Hugging Face (krea) |
+| Modelo | Tipo / formato | Tamaño de pesos | Licencia | Disponibilidad |
+|---|---|---:|---|---|
+| Krea-2-QuantFunc-4bit (INT4 v3) | DiT cuantizado 4-bit | 7,51 GiB | krea-2-community-license | Hugging Face (QuantFunc) |
+| Krea-2-QuantFunc-4bit (NVFP4) | DiT cuantizado 4-bit | 8,21 GiB | krea-2-community-license | Hugging Face (QuantFunc) |
+| Krea-2-Turbo (base) | Modelo original | no disponible | no disponible | Hugging Face (krea) |
+| Línea base ComfyUI INT8 ConvRot | DiT cuantizado 8-bit | 12,57 GiB | no disponible | ComfyUI nativo |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; la comparativa se limita a las variantes del propio linaje Krea-2.
+No se dispone de comparativas con otros modelos de texto-a-imagen de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia: se rige por la Krea 2 Community License; es imprescindible leer los terminos del modelo original antes de cualquier uso, incluido el comercial.
-- Compatibilidad: los pesos no se cargan con el paquete `diffusers` pese a la etiqueta `library_name: diffusers`; requieren ComfyUI-QuantFunc o el motor de QuantFunc.
-- Calidad: la cuantizacion INT4 puede introducir diferencias frente a 16 bits; el autor solo aporta comparaciones visuales cualitativas, sin metricas objetivas.
-- Rendimiento variable: las aceleraciones reportadas dependen de resolucion, pasos, driver, version de software, VRAM y comportamiento de offload.
-- El text encoder y el VAE no se aceleran con el plugin, por lo que el ahorro en el pipeline completo es menor que en la fase de denoising.
-- Modelo turbo: requiere pocos pasos y CFG desactivado (guidance 1.0); usarlo con ajustes de un modelo no destilado puede degradar el resultado.
-- Sesgos y alucinacion visual: no se documentan analisis de sesgos; como todo modelo generativo, puede producir contenido inexacto o estereotipado.
-- Idiomas: no se especifican idiomas soportados para los prompts.
-- Sin datos publicos de benchmarks de calidad ni de parametros totales.
+- Licencia `krea-2-community-license` (categoría `other`): es necesario revisar sus términos antes de cualquier uso comercial, ya que la model card no detalla las restricciones.
+- Es una cuantización del modelo base Krea-2-Turbo: los resultados dependen de las capacidades y sesgos del modelo original, que no se detallan en la información disponible.
+- La documentación afirma fidelidad "near-lossless", pero no cuantifica métricas objetivas (FID, CLIP score, etc.) frente al modelo de 16 bits.
+- Los benchmarks se han medido con `QuantFunc PC Engine >= 0.0.30`; el rendimiento puede variar con otras versiones del plugin o con ComfyUI sin dicho plugin.
+- Requiere GPU NVIDIA de las arquitecturas indicadas (SM75 a SM120): no hay soporte declarado para GPUs AMD, Apple Silicon u otras plataformas.
+- No disponibles: sesgos conocidos, riesgos específicos de alucinación visual, limitaciones de idioma de los prompts y requisitos de memoria del modelo base sin cuantizar.
+- El repositorio pesa 34,1 GB en total, por lo que es necesario descargar solo el archivo safetensors correspondiente a la GPU objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/QuantFunc/Krea-2-QuantFunc-4bit
 - Modelo base Krea-2-Turbo: https://huggingface.co/krea/Krea-2-Turbo
-- Modelo preentrenado Krea-2-Raw: https://huggingface.co/krea/Krea-2-Raw
-- Repositorio ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
-- Web de QuantFunc: https://www.quantfunc.com/
+- Web oficial de QuantFunc: https://www.quantfunc.com/
+- Plugin ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
+- Python SDK: https://github.com/QuantFunc/Quantfunc-Python-SDK
 - Perfil de QuantFunc en Hugging Face: https://huggingface.co/QuantFunc
-- Perfil de QuantFunc en ModelScope: https://www.modelscope.cn/profile/QuantFunc
-- Perfil de QuantFunc en Civitai: https://civitai.com/user/quantfunc
-- Discord de QuantFunc: https://discord.gg/jCp9TpFWcn
-- Documentacion de HF sobre estadisticas de descargas: https://huggingface.co/docs/hub/models-download-stats
+- Perfil en ModelScope: https://www.modelscope.cn/profile/QuantFunc
+- Perfil en Civitai: https://civitai.com/user/quantfunc
+- Discord: https://discord.gg/jCp9TpFWcn

@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix",
   "created_at": "2026-11-13T10:33:55.000Z",
-  "updated_at": "2026-12-19T01:43:32.000Z",
+  "updated_at": "2026-12-24T10:04:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1174,
+  "downloads_30d": 1170,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

@@ -5,10 +5,10 @@
   "author": "hstolte",
   "url": "https://huggingface.co/hstolte/DeepSeek-V4.1-Flash-1214-HTR-1.55BPW",
   "created_at": "2026-12-18T00:03:51.000Z",
-  "updated_at": "2026-12-24T09:02:39.000Z",
+  "updated_at": "2026-12-25T04:32:04.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [
     "en",
@@ -33,7 +33,7 @@
     "dspark",
     "engram",
     "custom-runtime",
-    "text-generation",
+    "image-text-to-text",
     "conversational",
     "en",
     "zh",
@@ -63,5 +63,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "如何评价 Gemini 3.6 Flash？ - 知乎",
+      "url": "https://www.zhihu.com/question/2063036425445042100",
+      "snippet": "正在 Antigravity 里面码字呢，看到 Gemini 3.6 Flash 上线了，这是什么水平的模型？大家实测效果怎么样？"
+    }
+  ]
 }

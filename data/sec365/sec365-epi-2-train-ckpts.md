@@ -2,95 +2,104 @@
 
 ## Resumen
 
-Sec365 EPI-2 (checkpoints de entrenamiento) es un conjunto de pesos y exportaciones generados durante el entrenamiento del detector de objetos EPI-2, basado en la arquitectura RF-DETR Small a resolución 512. Lo desarrolla Sec365 dentro de su campaña de detección de equipos de protección individual (EPI/PPE) y se distribuye como repositorio de checkpoints intermedios: el archivo `last.ckpt` de PyTorch Lightning, variantes EMA y nano en `.pth` y un export ONNX FP32 de aproximadamente 114 MB. No es un modelo listo para producción, sino el material de entrenamiento a partir del cual se publica el modelo de inferencia `Sec365/sec365-epi-2`.
+Sec365 EPI-2 (checkpoints de entrenamiento) es un repositorio de Hugging Face publicado por Sec365 Tecnologia em Cibersegurança Ltda. que contiene los checkpoints brutos del detector de objetos EPI-2, orientado a la detección de equipos de protección individual (EPI) en imágenes: guantes, gafas y botas, además de sus clases negativas (sin guante, sin gafas, sin bota). El modelo se basa en RF-DETR Small a resolución 512 y se entrenó sobre el dataset BIDJOE/ppe-14classes, con 28.800 imágenes en formato YOLO remapeadas a 6 clases en formato COCO.
 
-El modelo resuelve la detección y clasificación de seis clases relacionadas con seguridad laboral: presencia de guantes, gafas y botas, y sus correspondientes ausencias (`sem_luva`, `sem_oculos`, `sem_bota`). Se entrenó sobre el dataset BIDJOE/ppe-14classes, compuesto por 28.800 imágenes en formato YOLO, remapeadas a un esquema de seis clases compatible con COCO. El checkpoint seleccionado corresponde a la época 2 de 16, escogido por el mejor mAP50:95 en validación con pesos EMA.
+Este repositorio no es el artefacto de inferencia final, sino el archivo de entrenamiento: checkpoints de PyTorch Lightning (.ckpt), variantes EMA/nano (.pth) y una exportación ONNX FP32 de aproximadamente 114 MB. La versión lista para inferencia se publica por separado en Sec365/sec365-epi-2. El checkpoint seleccionado corresponde a la época 2 de 16, elegido por mejor mAP50:95 con pesos EMA, y alcanza mAP50 0,599 y mAP50:95 0,301 en validación.
 
-Es relevante para equipos que quieran reproducir o afinar el pipeline de detección de EPI, ya que expone los pesos intermedios y el export ONNX con licencia Apache-2.0, lo que permite inspeccionar, reentrenar o desplegar el detector sin restricciones de uso comercial. El repositorio ocupa 0,9 GB y está etiquetado para portugués.
+Su relevancia es acotada: se trata de un modelo de nicho, en portugués y con fines de seguridad laboral, publicado bajo licencia CC-BY-NC-4.0, lo que restringe el uso comercial sin licencia adicional. Es útil para equipos que quieran reproducir el entrenamiento, ajustar el detector o auditar los pesos, más que para desplegarlo directamente en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Small @512 (transformer detector, Apache-2.0) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen a 512 px) |
-| Tipos de cuantizacion | no disponible (export principal en ONNX FP32) |
-| Idiomas soportados | portugués (etiqueta `language: pt`) |
-| Licencia | Apache-2.0 (RF-DETR base + pesos Sec365) |
-| Formato de pesos | `.ckpt` (PyTorch Lightning), `.pth` (EMA/nano), ONNX FP32 |
+| Arquitectura | RF-DETR Small @512 (detector de objetos basado en transformer, Apache-2.0) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión para detección de objetos) |
+| Tipos de cuantización | ONNX FP32; no se documentan otras cuantizaciones |
+| Idiomas soportados | portugués (etiqueta de idioma del repositorio: pt) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | PyTorch Lightning (.ckpt), PyTorch (.pth, variantes EMA/nano), ONNX (.onnx) |
+| Tamaño del repositorio | 0,9 GB |
+| Resolución de entrada | 512 |
+| Clases | luva, oculos, bota, sem_luva, sem_oculos, sem_bota |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en RF-DETR Small, un detector de objetos de tipo transformer (DETR) con resolución de entrada de 512 píxeles. La arquitectura DETR emplea un backbone y un decoder transformer que predice conjuntos de cajas y clases de forma directa, sin necesidad de anchors ni de supresión no máxima clásica en la etapa de propuesta. El entrenamiento se realizó con PyTorch Lightning sobre una única GPU RTX 3060 de 12 GB.
+El modelo emplea RF-DETR Small a resolución 512, una arquitectura de detección de objetos basada en transformer (DETR) publicada bajo Apache-2.0. El entrenamiento se realizó sobre el dataset BIDJOE/ppe-14classes, compuesto por 28.800 imágenes en formato YOLO que fueron remapeadas a 6 clases en formato COCO: tres clases de presencia de EPI (guante, gafas, bota) y tres clases de ausencia (sin guante, sin gafas, sin bota).
 
-El dataset de partida es BIDJOE/ppe-14classes, con 28.800 imágenes en formato YOLO que fueron remapeadas a seis clases COCO (luva, oculos, bota, sem_luva, sem_oculos, sem_bota). El entrenamiento cubrió 16 épocas y el checkpoint publicado como mejor se seleccionó en la época 2 según el mAP50:95 con pesos EMA. Se incluyen además una variante EMA (`checkpoint_best_ema.pth`) y una variante nano (`checkpoint_nano_e7.pth`), así como el export ONNX FP32. No se documentan detalles sobre aumento de datos, función de pérdida ni estrategia de optimización más allá de lo indicado.
+La campaña de entrenamiento duró 16 épocas y se ejecutó en una única RTX 3060 de 12 GB. El checkpoint publicado como mejor modelo se seleccionó en la época 2 según mAP50:95 con pesos EMA, lo que sugiere un ajuste temprano y un posible sobreajuste posterior en el resto de épocas. No se documenta el número total de tokens ni la composición detallada del dataset, ni si hubo técnicas de alineación como RLHF o DPO (no aplicables habitualmente a detección de objetos). Tampoco se describe ninguna innovación técnica adicional más allá del uso de RF-DETR y la exportación a ONNX FP32.
 
 ## Capacidades
 
-- Detección de objetos en imágenes con seis clases: guante, gafas, bota, sin guante, sin gafas y sin bota.
-- Clasificación de presencia y ausencia de EPI, lo que permite alertar tanto de la falta de protección como de su uso correcto.
-- Inferencia sobre imágenes a resolución 512 px mediante el export ONNX FP32.
-- Exportación a ONNX para despliegue en runtimes compatibles (ONNX Runtime, TensorRT, etc.).
-- Pesos intermedios reutilizables para reentrenamiento o fine-tuning sobre otros datasets de EPI.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking; es un detector de objetos puro.
+- Detección de objetos en imágenes con 6 clases: luva (guante), oculos (gafas), bota (bota) y sus negativas sem_luva, sem_oculos y sem_bota.
+- Identificación simultánea de presencia y ausencia de EPI, lo que permite generar alertas de cumplimiento.
+- Exportación a ONNX FP32 para despliegue en entornos con runtime ONNX.
+- Pesos en formato PyTorch Lightning y PyTorch (.pth EMA/nano) para reentrenamiento y ajuste fino.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión general ni tool calling: es exclusivamente un detector de objetos.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada a las etiquetas en portugués del dataset; no hay comprensión de lenguaje natural.
+- No dispone de modo de pensamiento (thinking) ni capacidades de audio.
 
 ## Casos de uso
 
-- Monitorización de seguridad en obra: el detector se integra en cámaras fijas para comprobar en tiempo real si los operarios llevan guantes, gafas y botas, y genera alertas cuando detecta las clases `sem_*`.
-- Control de acceso a zonas de riesgo: antes de permitir la entrada a un área restringida, se procesa una imagen del trabajador con el export ONNX y se valida la presencia de los tres EPI.
-- Auditoría de cumplimiento: se ejecuta el modelo por lotes sobre grabaciones o capturas archivadas para generar informes de uso de EPI por turno y zona.
-- Fine-tuning sobre un dataset propio: los checkpoints `.ckpt` y `.pth` permiten reentrenar el detector con las clases o la iluminación específicas de una planta concreta.
-- Despliegue en dispositivos de borde: el export ONNX FP32 (~114 MB) se puede ejecutar en mini-PC o Jetson con ONNX Runtime para inspección local sin enviar vídeo a la nube.
-- Investigación en detección de EPI: sirve como línea base reproducible (mAP50 0,599) para comparar nuevas estrategias de aumento de datos o arquitecturas.
-- Integración en pipelines de vídeo: el modelo se puede encadenar con un tracker para contar episodios de incumplimiento por trabajador a lo largo del tiempo.
+- Auditoría de cumplimiento de EPI en obra: el detector puede procesar imágenes o fotogramas de vídeo para identificar si un trabajador lleva guantes, gafas y botas, y emitir alertas cuando aparecen las clases negativas (sem_luva, sem_oculos, sem_bota).
+- Control de acceso en plantas industriales: integrado en cámaras de entrada, el modelo verifica el equipamiento antes de permitir el paso a zonas de riesgo.
+- Revisión posterior de grabaciones de seguridad: el ONNX FP32 permite ejecutar el detector en lotes sobre archivos de vídeo para generar informes de incidentes.
+- Investigación y reproducción académica: los checkpoints de PyTorch Lightning permiten reproducir el entrenamiento, analizar la evolución por épocas y comparar variantes EMA/nano.
+- Ajuste fino con datos propios: los pesos .pth y .ckpt sirven como punto de partida para adaptar el detector a otros EPI o a dominios específicos (por ejemplo, cascos o arneses).
+- Despliegue en dispositivos con runtime ONNX: la exportación ONNX FP32 (~114 MB) facilita la integración en pipelines de visión por computador con ONNX Runtime en CPU o GPU.
+- Validación de proveedores de EPI: análisis de imágenes de catálogo o de campo para verificar la presencia de los tres tipos de protección.
 
 ## Benchmarks y rendimiento
 
-Métricas de validación publicadas en la model card:
+Los únicos datos publicados en la información disponible son las métricas de validación del checkpoint seleccionado:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | mAP50 | 0,599 |
 | mAP50:95 | 0,301 |
 | Precisión | 0,678 |
 | Recall | 0,591 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento realizado en una RTX 3060 de 12 GB, lo que indica que el fine-tuning cabe en GPU de consumo.
-- Inferencia con el export ONNX FP32 (~114 MB): VRAM estimada por debajo de 2 GB, apta para GPU de consumo (GTX 1650, RTX 3050, RTX 4060) y para CPU.
-- Despliegue recomendado en GPU para tiempo real; en CPU la latencia será mayor y no se dispone de cifras concretas.
-- Opciones de despliegue: ONNX Runtime, TensorRT, OpenCV DNN; los `.ckpt`/`.pth` requieren PyTorch y, para el checkpoint Lightning, PyTorch Lightning.
-- No se documentan latencia ni throughput medidos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento se realizó en una RTX 3060 de 12 GB, y la exportación ONNX FP32 ocupa aproximadamente 114 MB en disco.
+- GPU recomendadas: no disponible; el autor documenta una RTX 3060 12 GB para el entrenamiento.
+- Compatibilidad con GPU de consumo: el entrenamiento cupo en una RTX 3060 12 GB, por lo que la inferencia es viable en GPU de consumo similares o inferiores.
+- Opciones de despliegue: ONNX Runtime (exportación ONNX FP32), PyTorch (checkpoints .ckpt y .pth). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un detector de objetos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Resolución | Clases | mAP50 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sec365 EPI-2 | RF-DETR Small | 512 | 6 (EPI) | 0,599 | Apache-2.0 | Hugging Face |
-| YOLOv8n/s (genérico) | CNN (YOLO) | 640 | 80 (COCO) | no disponible | AGPL-3.0 | Ultralytics |
-| DETR / RT-DETR | Transformer | variable | 80 (COCO) | no disponible | Apache-2.0 | Hugging Face |
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia estructural, el propio autor indica que la arquitectura base es RF-DETR Small @512 bajo licencia Apache-2.0, pero no se ofrecen métricas de otros detectores para comparar.
 
-No se dispone de resultados de benchmarks comparativos directos entre estos modelos en la información proporcionada; la comparación se limita a arquitectura, licencia y disponibilidad.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sec365 EPI-2 (checkpoints) | no disponible | no aplica | mAP50 0,599; mAP50:95 0,301 | CC-BY-NC-4.0 | Hugging Face |
+| RF-DETR Small @512 (base) | no disponible | no aplica | no disponible | Apache-2.0 | upstream |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Son checkpoints de entrenamiento, no un modelo de inferencia pulido; para producción debe usarse el modelo publicado `Sec365/sec365-epi-2`.
-- El checkpoint seleccionado es de la época 2 de 16, por lo que el rendimiento puede ser inferior al de un entrenamiento completo.
-- Métricas moderadas (mAP50:95 de 0,301 y recall de 0,591): puede haber falsos negativos en condiciones de poca luz, oclusión o EPI de colores similares al fondo.
-- El dataset de origen tiene 14 clases remapeadas a 6; el remapeo puede introducir ambigüedad en clases limítrofes.
-- Solo se declara portugués como idioma; no hay evaluación multilingüe ni de robustez en otros contextos.
-- Riesgo de sesgo por el dataset BIDJOE/ppe-14classes: distribución demográfica, de iluminación y de tipos de EPI desconocida.
-- Licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar la licencia del dataset de origen y de RF-DETR.
-- No se documentan limitaciones de contexto (no aplica) ni restricciones adicionales de uso.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial sin licencia separada de los titulares de los derechos; el uso comercial requiere negociación adicional.
+- El repositorio contiene checkpoints de entrenamiento, no un modelo de inferencia listo para producción; para inferencia debe usarse Sec365/sec365-epi-2.
+- El checkpoint seleccionado corresponde a la época 2 de 16, lo que indica un ajuste temprano y sugiere que las épocas posteriores no mejoraron la métrica; conviene validar el comportamiento real antes de desplegar.
+- Las métricas de validación son moderadas (mAP50:95 de 0,301 y recall de 0,591), lo que implica falsos negativos frecuentes en la detección de EPI.
+- El modelo está orientado a un dominio muy específico (EPI en imágenes de seguridad laboral) y no generaliza a otras tareas de visión.
+- Las etiquetas están en portugués y el dataset es de origen brasileño; puede haber sesgos de dominio en condiciones de iluminación, ángulo o vestimenta no representadas.
+- No se documentan sesgos demográficos ni análisis de robustez; el riesgo de alucinación no aplica en el sentido de generación de texto, pero sí el riesgo de detecciones falsas o ausencias no detectadas.
+- Los componentes upstream (RF-DETR, dataset BIDJOE/ppe-14classes) mantienen sus propias licencias, que no quedan cubiertas por la CC-BY-NC-4.0 del repositorio.
+- No se autoriza el uso de datos personales o protegidos por secreto según la propia model card.
 
 ## Enlaces
 
 - Repositorio de checkpoints: https://huggingface.co/Sec365/sec365-epi-2-train-ckpts
 - Modelo de inferencia: https://huggingface.co/Sec365/sec365-epi-2
 - Dataset: https://huggingface.co/datasets/BIDJOE/ppe-14classes
-- RF-DETR (arquitectura base): no disponible en la información proporcionada
+- DOI: https://doi.org/10.57967/hf/12701
+- Licencia CC-BY-NC-4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- ORCID de los autores: https://orcid.org/0000-0002-4542-3926 , https://orcid.org/0000-0002-7068-8889 , https://orcid.org/0009-0006-6665-536X , https://orcid.org/0009-0002-4479-1337 , https://orcid.org/0009-0007-7839-0749 , https://orcid.org/0009-0004-4840-0932 , https://orcid.org/0009-0002-9263-4299 , https://orcid.org/0009-0003-2352-5942 , https://orcid.org/0009-0008-9204-9122

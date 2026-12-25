@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Echo Vision 1 es un modelo vision-language multimodal en formato GGUF, desarrollado por deegoo, especializado en localizacion de elementos de interfaz grafica (GUI grounding) y comprension de pantallas de escritorio. Se construye fusionando un adaptador LoRA propio de grounding de escritorio (rango 32, 252 tensores de atencion y FFN fusionados) directamente sobre el modelo base openbmb/MiniCPM-o-4_5, de modo que el usuario carga un unico GGUF junto con un proyector de vision (mmproj) en llama.cpp sin necesidad de configurar el LoRA por separado.
+Echo Vision 1 es un modelo vision-lenguaje multimodal en formato GGUF, desarrollado por el usuario de Hugging Face deegoo, especializado en "grounding" de interfaz gráfica (identificar elementos de UI y devolver sus coordenadas) y comprensión general de pantallas para uso local en Windows. Se construye fusionando un adaptador LoRA de grounding de escritorio (rango 32, 252 tensores de atención y FFN fusionados) directamente sobre el modelo base openbmb/MiniCPM-o-4_5.
 
-El modelo resuelve el problema de la automatizacion local de escritorio: dado un screenshot y una descripcion textual de un elemento, devuelve coordenadas normalizadas en una rejilla de 000 a 999 para hacer clic sobre el. Con 8.189.195.264 parametros (aproximadamente 8,2 mil millones) y un repositorio de 14,8 GB, esta pensado para ejecutarse en GPUs de consumo de 8 a 16 GB de VRAM, lo que lo hace relevante para agentes de computer-use que necesitan privacidad y baja latencia sin depender de APIs en la nube.
+Al estar fusionado en un único GGUF más un proyector visual (mmproj), el usuario carga un solo archivo en llama.cpp sin configurar LoRA aparte, lo que simplifica el despliegue en entornos de escritorio. El modelo tiene 8.189.195.264 parámetros de pesos completos y una ventana de contexto de trabajo de hasta 8192 tokens (ampliable a 16384 en configuraciones de doble slot), y es relevante porque ofrece precisión competitiva (hasta 83,3 % en 72 objetivos reales de escritorio) en GPUs de consumo de 8-16 GB, compitiendo con modelos como GUI-Owl-1.5-8B.
 
-La ficha se basa exclusivamente en la informacion publicada en la model card y los metadatos de Hugging Face; los datos no presentes se marcan como no disponibles.
+La licencia Apache-2.0 del checkpoint y del modelo base facilita su uso comercial, y el modelo está orientado explícitamente a agentes de "computer use" que hacen clic y observan la pantalla en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer multimodal (derivada de MiniCPM-o-4_5; detalles internos no disponibles) |
-| Parametros totales | 8.189.195.264 (aproximadamente 8,2 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens en la configuracion de referencia de llama.cpp (`-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q4_K_M; proyector de vision mmproj en F16 |
-| Idiomas soportados | Ingles (en), espanol (es) |
+| Arquitectura | Transformer multimodal vision-lenguaje (base MiniCPM-o-4_5) con LoRA de grounding fusionado |
+| Parametros totales | 8.189.195.264 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens por defecto; hasta 16384 en configuracion clicks + stream (-np 3) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, IQ4_XS (con imatrix); proyectores mmproj-F16 y mmproj-Q8_0 |
+| Idiomas soportados | en, es |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (un solo archivo de modelo mas un archivo mmproj separado) |
+| Formato de pesos | GGUF (llama.cpp) + GGUF mmproj |
 
 ## Arquitectura y entrenamiento
 
-Echo Vision 1 parte de openbmb/MiniCPM-o-4_5, un modelo multimodal de tipo image-text-to-text. Sobre ese modelo base se entrena un adaptador LoRA de rango 32 orientado a grounding de escritorio, con 252 tensores de atencion y FFN, que posteriormente se fusiona en los pesos del modelo para producir un unico checkpoint GGUF. El resultado se distribuye junto con un proyector de vision independiente (mmproj-F16.gguf, 1,02 GB) que es obligatorio para ambas cuantizaciones.
+Echo Vision 1 parte de openbmb/MiniCPM-o-4_5, un modelo multimodal de 8.190 millones de parámetros que procesa entradas de imagen y texto. Sobre esta base se fusionan los pesos de un adaptador LoRA de grounding de escritorio de rango 32 (252 tensores de atención y FFN) directamente en el checkpoint, de modo que la inferencia con llama.cpp no requiere cargar un adaptador separado: solo el GGUF principal y el proyector visual (mmproj). El formato de prompt de "click grounding" espera una rejilla de coordenadas normalizada de 000 a 999, con la imagen redimensionada a 1280 px de ancho, y devuelve dos enteros de tres dígitos que representan las coordenadas relativas.
 
-Los datos de ajuste fino provienen de un conjunto de datasets de grounding de GUI, todos con licencias permisivas: GroundCUA (MIT), VideoCUA (MIT), GroundGUI_RL (MIT), GUI-360 (MIT), OmniAct (MIT), Roboflow UI (MIT), Aria-UI (Apache-2.0), OS-Atlas (Apache-2.0), Multimodal-Mind2Web (CC-BY-4.0), pares sinteticos propios de Windows UI Automation (win / pc_*, MIT) y agentsea/wave-ui (incluyendo muestras js0nwu/webui). No se especifica el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-Como innovacion practica, el modelo incorpora un esquema de "zoom-pass": si la primera prediccion de clic tiene baja confianza o el control es pequeno, se recorta una ventana a resolucion nativa alrededor de la primera coordenada y se vuelve a consultar con el mismo prompt, lo que mejora la precision en interfaces densas.
+El entrenamiento de ajuste fino se apoyó en múltiples conjuntos de datos de agentes y grounding de GUI con licencias permisivas: GroundCUA (MIT), VideoCUA (MIT), GroundGUI_RL (MIT), GUI-360 (MIT), OmniAct (MIT), Roboflow UI (MIT), Aria-UI (Apache-2.0), OS-Atlas (Apache-2.0), Multimodal-Mind2Web (CC-BY-4.0) y pares sintéticos propios de Windows UI Automation (licencia MIT). No se detalla el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO en la información disponible. La cuantización emplea imatrix, y el modelo soporta un modo de "zoom-pass" con recorte nativo alrededor de la primera predicción para refinar clics de baja confianza.
 
 ## Capacidades
 
-- Localizacion de elementos de interfaz (GUI grounding): devuelve coordenadas normalizadas en una rejilla 000-999 a partir de una descripcion textual del elemento y una imagen de pantalla.
-- Comprension general de pantallas y vision: descripcion de pantallas, VQA visual y respuestas coherentes sobre contenido de escritorio.
-- Modo de razonamiento controlable: la plantilla de chat admite el parametro `enable_thinking` (false para descripciones rapidas de una frase).
-- Compatibilidad con endpoints OpenAI: expone `/v1/chat/completions` con mensajes de imagen mas texto mediante llama-server.
-- Soporte multimodal image-text-to-text con imagen redimensionada a 1280 px de ancho y JPEG q90 en el prompt de grounding.
-- Capacidad de refinamiento iterativo mediante recorte a resolucion nativa (zoom-pass) para controles pequenos.
-- Idiomas: ingles y espanol.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni audio en la informacion disponible.
+- Grounding de clics en interfaz gráfica: devuelve coordenadas normalizadas 000-999 de elementos descritos en lenguaje natural.
+- Comprensión general de pantallas y VQA multimodal sobre capturas de escritorio.
+- Streaming de pantalla en vivo: responde preguntas sí/no sobre un flujo de un fotograma por segundo a 1024 px.
+- Modo de pensamiento desactivable: permite respuestas rápidas de una frase con `enable_thinking: false`.
+- Comprensión de imagen y texto en tareas conversacionales estándar.
+- Multilingüe en inglés y español.
+- Doble slot de servidor: un mismo archivo atiende peticiones de clic y de stream en paralelo (`-np 2` o `-np 3`).
+- Soporte de API compatible con OpenAI (`/v1/chat/completions`) mediante `llama-server --jinja`.
 
 ## Casos de uso
 
-- Automatizacion de escritorio local en Windows: el modelo recibe un screenshot y una descripcion de control ("boton Guardar", "campo de busqueda") y devuelve coordenadas para que un agente ejecute el clic. Su precision del 77,8 % en un solo pase y 83,3 % con zoom-pass sobre 72 objetivos reales lo hace adecuado para flujos de automatizacion con confirmacion humana.
-- Agentes de computer-use con privacidad: al ejecutarse en llama.cpp sobre GPU de consumo (8-16 GB), las capturas de pantalla no salen del equipo, lo que encaja en entornos corporativos con requisitos de confidencialidad.
-- Asistentes de accesibilidad: descripcion de pantallas y localizacion de controles para usuarios con dificultades visuales, usando el modo de vision general con `enable_thinking` desactivado para respuestas rapidas.
-- Testing automatizado de interfaces: generacion de coordenadas de clic para suites de pruebas de UI que validan que los elementos interactivos son localizables y clicables en distintas resoluciones.
-- Soporte remoto y documentacion visual: analisis de capturas de pantalla para explicar al usuario donde pulsar en una aplicacion, combinando VQA y grounding.
-- Integracion en pipelines de automatizacion RPA: exposicion como endpoint OpenAI-compatible en llama-server (`--host 127.0.0.1 --port 8081`) para que scripts existentes de RPA consuman el modelo sin cambiar su cliente HTTP.
-- Prototipado de agentes en macOS y Linux: aunque el ajuste se centra en Windows, la model card indica uso en clientes llama.cpp compatibles en Windows, macOS y Linux para grounding visual generico.
+- Automatización de escritorio en Windows: un agente describe un botón o campo y el modelo devuelve sus coordenadas exactas para que el sistema haga clic, con latencias de 209-345 ms por clic.
+- Asistentes de accesibilidad: el modelo puede responder preguntas sobre lo que hay en pantalla en español e inglés, ayudando a usuarios con discapacidad visual a localizar controles.
+- Agentes de computer use multi-paso: integrado en un bucle planificar-actuar-observar, el modelo localiza elementos tras cada acción sin enviar capturas a la nube.
+- Monitorización de pantallas en vivo: usando el modo stream a ~0,2-0,3 s por respuesta, se pueden lanzar comprobaciones periódicas sobre una aplicación abierta.
+- Pruebas E2E de interfaz: verificar que un elemento aparece en la posición esperada tras una acción, como alternativa a selectores frágiles.
+- Automatización de flujos administrativos en escritorio: rellenar formularios identificando campo por campo con el prompt de ground-cua.
+- Inferencia local en hardware de consumo: despliegue en GPUs de 8-16 GB sin depender de servicios externos, adecuado para entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion local sobre 72 objetivos reales de escritorio Windows 11, en AMD Radeon RX 7800 XT (16 GB VRAM) con llama.cpp Vulkan (`-dev Vulkan0 -ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 8192 -np 2`), decodificacion determinista a temperatura cero, con tolerancia de +-4 px dentro del bounding box real:
+Evaluación realizada en una AMD Radeon RX 7800 XT (16 GB VRAM) con llama.cpp Vulkan, decodificación determinista a temperatura cero, con tolerancia ±4 px sobre 72 objetivos reales de escritorio de Windows 11.
 
-| Variante | Tamano | Tiempo de carga | Precision un pase (72) | Latencia mediana un pase | Precision zoom-pass (72) | Latencia mediana zoom-pass | Integridad vision general |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Echo Vision 1 (Q8_0) | 8,11 GB | 5,16 s | 56/72 (77,8 %) | 345 ms (p90 365 ms) | 60/72 (83,3 %) | 1.142 ms (p90 1.286 ms) | Preservada |
-| Echo Vision 1 (Q4_K_M) | 4,68 GB | 5,23 s | 51/72 (70,8 %) | 220 ms (p90 236 ms) | 58/72 (80,6 %) | 825 ms (p90 965 ms) | Preservada |
-| Referencia: GUI-Owl-1.5-8B (Q6_K, zoom) | 7,34 GB | no disponible | no disponible | no disponible | 57/72 (79,2 %) | ~1.500 ms | no disponible |
+| Variante | Tamaño | Carga | Precisión 1 pasada | Latencia mediana 1 pasada | Precisión zoom-pass | Latencia mediana zoom |
+|---|---:|---:|---:|---:|---:|---:|
+| Echo Vision 1 Q8_0 | 8,11 GB | 5,16 s | 56/72 (77,8 %) | 345 ms (p90 365 ms) | 60/72 (83,3 %) | 1.142 ms (p90 1.286 ms) |
+| Echo Vision 1 Q4_K_M | 4,68 GB | 5,23 s | 51/72 (70,8 %) | 220 ms (p90 236 ms) | 58/72 (80,6 %) | 825 ms (p90 965 ms) |
+| Echo Vision 1 IQ4_XS + mmproj-Q8_0 | 4,25 GB | 3,8 s | 56/72 (77,8 %) | 209 ms | 59/72 (81,9 %) | 779 ms |
+| GUI-Owl-1.5-8B Q6_K (referencia, zoom) | 7,34 GB | — | — | — | 57/72 (79,2 %) | ~1.500 ms |
 
-Conclusiones declaradas por el autor: la fusion en Q8_0 conserva practicamente el 100 % de la precision del LoRA en F16 (+7,0 pp en un pase frente a Q4_K_M, +2,7 pp con zoom-pass), igualando al LoRA F16 sin fusionar (83,3 %) con unos 10,6 GB de VRAM. Q4_K_M es la opcion compacta para GPUs de 8 GB (80,6 % con zoom a 825 ms de mediana).
+Streaming de pantalla (32 preguntas sí/no sobre grabaciones reales):
+
+| Modelo | Aciertos | Tiempo/fotograma | Tiempo/respuesta | VRAM con clics + stream |
+|---|---:|---:|---:|---:|
+| Echo Vision 1 Q8_0 | 28/32 | 0,77 s | 0,29 s | 10,1 GB (`-c 16384 -np 3`) |
+| Echo Vision 1 Q4_K_M | 29/32 | 0,72 s | 0,23 s | 6,9 GB |
+| Echo Vision 1 IQ4_XS + mmproj-Q8_0 | 28/32 | 0,61 s | 0,20 s | 5,6 GB (`-c 8192 -kvu -np 3`) |
+| MiniCPM-o 4.5 Q8_0 sin fine-tuning | 29/32 | 0,75 s | 0,28 s | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (configuracion `-c 8192 -np 2 -ctk q8_0 -ctv q8_0`): aproximadamente 10,6 GB con Q8_0 mas mmproj-F16; aproximadamente 7,1 GB con Q4_K_M mas mmproj-F16.
-- GPU recomendadas: Q8_0 para GPUs con 12 GB o mas de VRAM (RX 7800 XT de 16 GB, RTX 4070 Ti, 4080, 4090); Q4_K_M para GPUs de 8-10 GB.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB (Q4_K_M) y de 12-16 GB (Q8_0).
-- Opciones de despliegue: llama.cpp (llama-server) con backend Vulkan o CUDA; compatible con endpoints OpenAI (`/v1/chat/completions`) y con `--jinja` para la plantilla de chat. No se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput: en RX 7800 XT, 345 ms de mediana por pase (Q8_0) y 220 ms (Q4_K_M) en un solo pase; con zoom-pass, 1.142 ms (Q8_0) y 825 ms (Q4_K_M). Tiempo de carga de 5,16-5,23 s. No se publica throughput en tokens por segundo.
+- Q8_0: ~10,6 GB de VRAM con mmproj-F16 y `-c 8192 -np 2 -ctk q8_0 -ctv q8_0`; GPUs de 12 GB o más.
+- Q4_K_M: ~7,1 GB de VRAM; GPUs de 8-10 GB.
+- IQ4_XS + mmproj-Q8_0: ~5,6 GB de VRAM con `-c 8192 -kvu -np 3`; GPUs de 8-11 GB (modo "Light" de Echo).
+- GPUs recomendadas: RX 7800 XT, RTX 4070 Ti, 4080, 4090 (16 GB o más para Q8_0); GPUs de 8 GB para Q4_K_M e IQ4_XS.
+- Despliegue: llama.cpp (`llama-server`) con backend Vulkan o CUDA; soporte de API compatible con OpenAI mediante `--jinja`.
+- Rendimiento medido: 345 ms mediana por clic en Q8_0 y 209 ms en IQ4_XS; en zoom-pass 779-1.142 ms; streaming ~0,2-0,3 s por respuesta.
+- Tiempo de carga medido: 3,8-5,23 s según cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision grounding | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Echo Vision 1 (Q8_0) | ~8,2 B | 8192 (config. referencia) | 77,8 % un pase / 83,3 % zoom (72 objetivos) | Apache-2.0 | GGUF en Hugging Face, llama.cpp |
-| Echo Vision 1 (Q4_K_M) | ~8,2 B | 8192 (config. referencia) | 70,8 % un pase / 80,6 % zoom (72 objetivos) | Apache-2.0 | GGUF en Hugging Face, llama.cpp |
-| GUI-Owl-1.5-8B (Q6_K, zoom) | ~8 B | no disponible | 79,2 % zoom (72 objetivos) | no disponible | referenciado en la model card |
-| openbmb/MiniCPM-o-4_5 (modelo base) | ~8 B (familia MiniCPM-o) | no disponible | no disponible | Apache-2.0 | Hugging Face, pesos originales |
+| Modelo | Parametros | Contexto | Grounding 72 objetivos | Latencia zoom | Licencia |
+|---|---|---:|---:|---:|---|
+| Echo Vision 1 Q8_0 | 8,19B | 8192 | 60/72 (83,3 %) | 1.142 ms | Apache-2.0 |
+| GUI-Owl-1.5-8B Q6_K | no disponible (8B nominal) | no disponible | 57/72 (79,2 %) | ~1.500 ms | no disponible |
+| MiniCPM-o-4_5 Q8_0 (base) | 8,19B | no disponible | no disponible | no disponible (29/32 en stream) | Apache-2.0 |
 
-La comparativa directa con GUI-Owl-1.5-8B solo esta disponible en precision con zoom-pass (83,3 % frente a 79,2 %) y latencia mediana (~1.142 ms frente a ~1.500 ms). No hay datos publicados de otros benchmarks como MMLU, HumanEval o GSM8K en la informacion disponible.
+La comparativa muestra que Echo Vision 1 Q8_0 supera a GUI-Owl-1.5-8B en precisión y velocidad de zoom-pass, y que en el modo streaming las cuantizaciones mantienen resultados cercanos a la base sin ajuste (28-29 aciertos de 32). No hay más modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado principalmente con interfaces de escritorio de 1080p-1440p; las barras de herramientas muy densas en 4K (por ejemplo, ScreenSpot-Pro) requieren zoom-pass a resolucion nativa o resolucion previa mediante arbol de accesibilidad (UIA).
-- Solo devuelve coordenadas de punto; nunca ejecuta entrada del sistema operativo. Debe combinarse con puertas de seguridad a nivel de aplicacion y confirmacion humana para acciones destructivas o irreversibles.
-- No esta destinado a decisiones visuales de alto riesgo en ambitos medico, legal o de seguridad critica.
-- Riesgo de alucinacion en descripciones de pantallas y en la localizacion de elementos ausentes no cuantificado en la informacion disponible; la evaluacion de grounding mide aciertos dentro de +-4 px sobre objetivos existentes.
-- Sesgos conocidos no documentados en la model card.
-- Cobertura de idiomas limitada a ingles y espanol.
-- Licencia Apache-2.0 en el checkpoint y en el modelo base verificado (commit fb09628e); el autor recomienda revisar igualmente la declaracion y licencia del repositorio upstream. Los datasets de ajuste tienen licencias MIT, Apache-2.0 y CC-BY-4.0.
-- La evaluacion se realizo en una unica GPU (RX 7800 XT, Vulkan) con 72 objetivos; el rendimiento en otras GPU, backends (CUDA) o resoluciones puede variar.
-- El uso de la plantilla de chat requiere `--jinja` en llama-server y el parametro `enable_thinking` para el modo de vision general rapido.
+- Las cifras de precisión dependen de la cuantización: Q4_K_M baja 7,0 puntos porcentuales en precisión de primera pasada respecto a Q8_0.
+- El prompt de grounding exige un formato concreto (coordenadas 000-999 e imagen redimensionada a 1280 px); usarlo con otros formatos puede degradar el resultado.
+- Los clics de baja confianza o controles pequeños requieren el zoom-pass con recorte nativo para mejorar la exactitud.
+- El modelo está afinado específicamente para UI de escritorio en Windows; su rendimiento en otros entornos o plataformas no está verificado.
+- El modelo es multimodal de 8,19B parámetros, por lo que no cabe en GPUs de menos de 8 GB salvo cuantizaciones muy agresivas no documentadas.
+- Riesgo de alucinación en descripciones de pantalla y en elementos inexistentes: no se han publicado tasas de error de falsos positivos.
+- Sesgos de idioma y de temática: solo inglés y español documentados, y probablemente sesgo hacia interfaces de Windows.
+- Aunque la licencia es Apache-2.0, el autor recomienda revisar el repositorio del modelo base para confirmar los términos de MiniCPM-o-4_5 antes de uso en producción comercial.
+- No se especifican datos de entrenamiento en cuanto a tamaño o composición detallada más allá de la lista de datasets.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/deegoo/echo-vision-1
-- Modelo base: https://huggingface.co/openbmb/MiniCPM-o-4_5
-- Repositorio MiniCPM-V (licencia y codigo): https://github.com/OpenBMB/MiniCPM-V
-- Licencia del modelo base: https://github.com/OpenBMB/MiniCPM-V/blob/main/LICENSE
-- Dataset agentsea/wave-ui: https://huggingface.co/datasets/agentsea/wave-ui
-- Dataset js0nwu/webui: https://huggingface.co/datasets/js0nwu/webui
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, demos ni repositorios adicionales del modelo.
+- Modelo base MiniCPM-o-4_5: https://huggingface.co/openbmb/MiniCPM-o-4_5
+- Licencia del proyecto MiniCPM-V: https://github.com/OpenBMB/MiniCPM-V/blob/main/LICENSE

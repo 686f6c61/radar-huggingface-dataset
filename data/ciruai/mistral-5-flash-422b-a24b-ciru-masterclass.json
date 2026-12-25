@@ -5,7 +5,7 @@
   "author": "ciruai",
   "url": "https://huggingface.co/ciruai/Mistral-5-Flash-422B-A24B-Ciru-MASTERCLASS",
   "created_at": "2026-12-24T14:12:11.000Z",
-  "updated_at": "2026-12-24T14:33:13.000Z",
+  "updated_at": "2026-12-24T16:39:34.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -59,7 +59,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 3,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

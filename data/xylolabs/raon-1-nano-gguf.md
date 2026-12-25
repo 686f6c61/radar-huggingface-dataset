@@ -1,92 +1,97 @@
 # Xylolabs/Raon-1-nano-GGUF
 
 ## Resumen
-Raon-1-nano GGUF es la versión cuantizada en formato GGUF del modelo KRAFTON/Raon-1-nano, publicada por Xylolabs para su uso con llama.cpp y entornos compatibles. Se trata de un modelo de generación de texto conversacional con 3.130.811.440 parámetros totales (aproximadamente 3,13 mil millones) y soporte declarado para coreano (ko) e inglés (en). La ficha se centra en los ficheros cuantizados, no en el modelo original, del que este repositorio es una conversión derivada sin el bloque MTP.
 
-La relevancia de esta publicación radica en que ofrece cuantizaciones calibradas con imatrix (sidecar `Raon-1-nano.imatrix`, 5,49 MB) con métricas de fidelidad frente a BF16 (KL y top-1) para cada nivel de cuantización, desde Q2_K hasta Q8_0. Además, el autor documenta que los ficheros caben en GPUs de 8 GB o más y en Macs con Apple Silicon con contextos de hasta 256K usando Q8_0 (3,4 GB).
+Raon-1-nano-GGUF es la distribucion cuantizada en formato GGUF del modelo KRAFTON/Raon-1-nano, publicada por Xylolabs. El modelo original, desarrollado por KRAFTON, es un modelo de lenguaje de 3.130.811.440 parametros (unos 3,13 mil millones) orientado a generacion de texto conversacional en coreano e ingles, con un bloque MTP (multi-token prediction) que se elimina en esta conversion.
 
-Un caveat técnico importante: estos GGUF requieren el fork de llama.cpp de KRAFTON (rama `raon-1-nano`, commit `b6626358828007d0140d42399705b73bb7a6444b` o posterior) compilado con CUDA, ya que la build solo CPU falla con una aserción al cargar los ficheros. La licencia es Apache 2.0.
+La relevancia de esta ficha radica en que Xylolabs ofrece un conjunto completo de cuantizaciones (de Q8_0 a Q2_K) con curvas de degradacion medidas frente a BF16 en tres conjuntos de evaluacion (WikiText-2, chat y held-out), lo que permite elegir el compromiso precision/tamano con datos objetivos. Las cuantizaciones van de 3,39 GB (Q8_0) a 1,58 GB (Q2_K), de modo que el modelo cabe en GPUs de 8 GB o superiores y en Macs con Apple Silicon con hasta 256K de contexto segun la model card.
+
+Es importante senalar que estos ficheros no funcionan con el llama.cpp oficial: requieren el fork de KRAFTON (krafton-ai/llama.cpp), rama `raon-1-nano`, compilado con CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base KRAFTON/Raon-1-nano; se menciona la eliminación del bloque MTP en la conversión a GGUF) |
-| Parametros totales | 3.130.811.440 (~3,13B) |
+| Arquitectura | no disponible (el modelo base emplea un bloque MTP eliminado en esta conversion; familia y detalles no especificados en la informacion) |
+| Parametros totales | 3.130.811.440 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 256K segun el autor (ejemplo de ejecucion con `-c 32768`) |
+| Longitud de contexto | hasta 256K segun la model card (ejemplo de ejecucion con `-c 32768`) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Idiomas soportados | coreano (ko) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); sidecar imatrix `Raon-1-nano.imatrix` |
-| Tamano del repo | 17,7 GB (todos los ficheros cuantizados) |
-| Libreria | gguf |
-| Modelo base | KRAFTON/Raon-1-nano |
-| Descargas / likes | 9.552 descargas, 0 likes |
+| Formato de pesos | GGUF (safetensors para el modelo base KRAFTON/Raon-1-nano) |
 
 ## Arquitectura y entrenamiento
-La información disponible no detalla la arquitectura interna del modelo base KRAFTON/Raon-1-nano: no se especifica si es un transformer denso, MoE, híbrido o SSM, ni el número de capas, cabezas de atención o dimensión de embeddings. Lo único que se indica en la model card es que la conversión a GGUF se realizó "without the MTP block" (sin el bloque MTP), lo que sugiere que el modelo original incorpora un bloque de predicción multi-token que no se incluye en estos ficheros cuantizados.
 
-Tampoco se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. La cuantización se realizó con calibración imatrix (se adjunta el fichero `Raon-1-nano.imatrix` de 5,49 MB) y el autor publica métricas de divergencia KL y acuerdo top-1 frente a BF16 en tres conjuntos (WikiText-2, Chat y Held-out), lo que permite evaluar la pérdida de calidad por nivel de cuantización.
+No se dispone de detalles de arquitectura interna ni del proceso de entrenamiento del modelo base en la informacion proporcionada: no se especifican tipo de transformer, datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplico RLHF o DPO. Lo unico documentado es que KRAFTON/Raon-1-nano incluye un bloque MTP que Xylolabs elimina al generar los GGUF, y que el modelo se describe como conversacional en las etiquetas del Hub.
+
+La contribucion tecnica de esta publicacion es el proceso de cuantizacion: se usa un fichero imatrix (`Raon-1-nano.imatrix`, 5,49 MB) y se publican metricas de divergencia KL y acuerdo top-1 frente a BF16 en tres conjuntos (WikiText-2, chat y held-out), lo que permite auditar la perdida de fidelidad de cada nivel de cuantizacion.
 
 ## Capacidades
-- Generación de texto conversacional en coreano e inglés (tags `conversational`, `text-generation`).
-- Razonamiento y generación de código: no disponible (no se documenta de forma explícita en la información proporcionada).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a coreano e inglés según los metadatos de idioma.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; la model card no menciona ninguna.
-- Ejecución con contextos largos (hasta 256K según el autor) mediante llama.cpp con `--jinja` y `-ngl 99`.
+
+- Generacion de texto conversacional en coreano e ingles (etiqueta `conversational`).
+- Conversaciones multi-turno con contexto largo: la model card indica soporte de hasta 256K de contexto.
+- Ejecucion local en llama.cpp mediante `llama-server` con plantilla Jinja (`--jinja`).
+- Compatible con endpoints del Hub (`endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, razonamiento extendido, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
-- Asistente conversacional en coreano e inglés: el modelo está etiquetado como `conversational` y soporta ambos idiomas, por lo que puede desplegarse con `llama-server` para gestionar diálogos multi-turno con ventanas de contexto configurables (el ejemplo del autor usa 32.768 tokens).
-- Despliegue en hardware modesto: con cuantizaciones Q4_K_M (2,08 GB) o IQ4_XS (1,88 GB) cabe en GPUs de 8 GB o en Macs con Apple Silicon, lo que permite servir el modelo en equipos de desarrollo o estaciones de trabajo sin GPU de datacenter.
-- Evaluación de fidelidad de cuantización: las métricas KL y top-1 publicadas por el autor (por ejemplo, Q8_0 con KL 0,001190 y top-1 97,98% en WikiText-2) permiten a un equipo elegir el nivel de cuantización según su presupuesto de memoria y tolerancia a la pérdida de calidad.
-- Integración en pipelines llama.cpp existentes: los ficheros son compatibles con el ecosistema GGUF (llama.cpp, llama-server) usando el fork de KRAFTON, lo que facilita su incorporación a infraestructuras que ya usan esta librería.
-- Experimentación con contextos largos: el autor indica soporte de hasta 256K de contexto con Q8_0 en GPUs de 8 GB o más, útil para tareas de resumen o recuperación sobre documentos extensos en coreano o inglés.
-- Fine-tuning o destilación sobre el modelo base: al estar bajo Apache 2.0, los pesos pueden reutilizarse en investigación y desarrollo comercial, aunque para entrenamiento convendría partir del modelo original KRAFTON/Raon-1-nano en BF16 y no de los GGUF.
+
+- Asistente conversacional local en coreano: el modelo puede Ejecutarse en una GPU de 8 GB con Q8_0 (3,39 GB) y gestionar dialogos multi-turno con contexto de decenas de miles de tokens.
+- Despliegue en portatiles con Apple Silicon: con Q4_K_M (2,08 GB) se obtiene un equilibrio razonable entre memoria y calidad (top-1 del 92,49% en chat frente a BF16) para prototipos y demos.
+- Servicio de chat en servidor con llama.cpp: `llama-server -m Raon-1-nano-Q8_0.gguf --jinja -ngl 99 -c 32768` ofrece una API compatible con endpoints para integrar en aplicaciones.
+- Procesamiento de documentos largos en ingles y coreano: con ventanas de hasta 256K tokens (segun la model card) se pueden resumir o consultar documentos extensos siempre que la VRAM lo permita.
+- Evaluacion de cuantizaciones en investigacion: las curvas KL/top-1 publicadas permiten estudiar el impacto de cada nivel de cuantizacion con una referencia BF16 concreta.
+- Entornos con restricciones de memoria (edge/embebido con GPU): Q3_K_M (1,69 GB) o Q2_K (1,58 GB) permiten ejecutar el modelo donde no caben versiones mayores, asumiendo una caida de calidad documentada (top-1 del 84,37% y 73,55% respectivamente en WikiText-2).
+- Base para fine-tuning o destilacion sobre pesos cuantizados: al ser licencia Apache 2.0, el uso comercial y la modificacion estan permitidos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de cuantización frente a BF16 (divergencia KL y acuerdo top-1) en tres conjuntos:
+
+Metricas de fidelidad de cuantizacion frente a BF16 publicadas en la model card (KL y acuerdo top-1):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 3,39 GB | 0,001190 | 97,98% | 0,001486 | 98,29% | 0,001247 | 97,53% |
-| Q6_K | 2,65 GB | 0,004322 | 95,72% | 0,005693 | 96,55% | 0,004300 | 95,41% |
-| Q5_K_M | 2,36 GB | 0,008291 | 94,22% | 0,011795 | 94,72% | 0,007685 | 94,08% |
-| Q4_K_M | 2,08 GB | 0,021528 | 91,47% | 0,030931 | 92,49% | 0,018727 | 91,61% |
-| Q4_K_S | 2,06 GB | 0,025219 | 90,99% | 0,034254 | 91,86% | 0,021622 | 91,47% |
-| IQ4_XS | 1,88 GB | 0,034674 | 89,72% | 0,046046 | 90,35% | 0,030148 | 89,59% |
-| Q3_K_M | 1,69 GB | 0,083391 | 84,37% | 0,112255 | 85,00% | 0,075470 | 84,18% |
-| Q2_K | 1,58 GB | 0,281645 | 73,55% | 0,348756 | 73,55% | 0,259067 | 72,45% |
+| Xylolabs Q8_0 | 3,39 GB | 0,001190 | 97,98% | 0,001486 | 98,29% | 0,001247 | 97,53% |
+| Xylolabs Q6_K | 2,65 GB | 0,004322 | 95,72% | 0,005693 | 96,55% | 0,004300 | 95,41% |
+| Xylolabs Q5_K_M | 2,36 GB | 0,008291 | 94,22% | 0,011795 | 94,72% | 0,007685 | 94,08% |
+| Xylolabs Q4_K_M | 2,08 GB | 0,021528 | 91,47% | 0,030931 | 92,49% | 0,018727 | 91,61% |
+| Xylolabs Q4_K_S | 2,06 GB | 0,025219 | 90,99% | 0,034254 | 91,86% | 0,021622 | 91,47% |
+| Xylolabs IQ4_XS | 1,88 GB | 0,034674 | 89,72% | 0,046046 | 90,35% | 0,030148 | 89,59% |
+| Xylolabs Q3_K_M | 1,69 GB | 0,083391 | 84,37% | 0,112255 | 85,00% | 0,075470 | 84,18% |
+| Xylolabs Q2_K | 1,58 GB | 0,281645 | 73,55% | 0,348756 | 73,55% | 0,259067 | 72,45% |
 
-Estas cifras miden la degradación respecto al modelo en BF16, no el rendimiento absoluto del modelo en tareas. El autor remite a `BENCHMARKS.md` del repositorio para la comparativa completa con otros ficheros y rivales.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras anteriores miden unicamente la fidelidad de la cuantizacion respecto a BF16, no la calidad absoluta del modelo.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: entre 1,58 GB (Q2_K) y 3,39 GB (Q8_0) solo para los pesos; hay que añadir el espacio de la caché KV según el contexto configurado.
-- GPU recomendadas: el autor indica que los ficheros caben en GPUs de 8 GB o más y en Macs con Apple Silicon; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB o superiores con cuantizaciones Q8_0 o inferiores (3,4 GB en Q8_0).
-- Opciones de despliegue: llama.cpp / llama-server del fork `krafton-ai/llama.cpp` (rama `raon-1-nano`, commit `b6626358828007d0140d42399705b73bb7a6444b` o posterior), compilado con CUDA; la build solo CPU falla con una aserción al cargar estos ficheros. Ejemplo del autor: `llama-server -m Raon-1-nano-Q8_0.gguf --jinja -ngl 99 -c 32768`.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+
+- VRAM estimada: de 1,58 GB (Q2_K) a 3,39 GB (Q8_0) solo para los pesos; hay que anadir la cache KV para el contexto elegido.
+- La model card indica compatibilidad con GPUs de 8 GB o superiores y con Apple Silicon, con hasta 256K de contexto usando Q8_0 (3,4 GB).
+- GPU recomendadas: no se especifican modelos concretos; cualquier GPU con 8 GB o mas (por ejemplo, gama RTX xx60 en adelante) es suficiente en teoria, pero la ejecucion requiere compilacion CUDA del fork de KRAFTON.
+- La compilacion solo-CPU del fork de KRAFTON falla con una asercion al cargar estos ficheros, por lo que no se recomienda el despliegue en CPU.
+- Opciones de despliegue: llama.cpp en el fork `krafton-ai/llama.cpp`, rama `raon-1-nano`, commit `b6626358828007d0140d42399705b73bb7a6444b` o posterior, via `llama-server` con `--jinja -ngl 99`. vLLM, Ollama y TGI no estan documentados como soportados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de datos comparativos frente a otros modelos en la información proporcionada. El autor menciona una comparativa con "rivals" en `BENCHMARKS.md`, pero no se incluyen en la información disponible los nombres ni las cifras de esos modelos. Como referencia estructural, el modelo base KRAFTON/Raon-1-nano tiene ~3,13B parámetros y soporte para coreano e inglés, lo que lo sitúa en la categoría de modelos pequeños multilingües; no obstante, no se puede confirmar su rendimiento relativo frente a alternativas sin los datos de benchmarks.
+
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada. El unico punto de referencia documentado es el propio modelo base KRAFTON/Raon-1-nano en BF16, frente al que se miden las divergencias de cuantizacion.
 
 ## Limitaciones y advertencias
-- Los ficheros GGUF no incluyen el bloque MTP del modelo original, por lo que pueden comportarse de forma distinta a KRAFTON/Raon-1-nano en BF16 en tareas que se beneficien de predicción multi-token.
-- Requieren un fork específico de llama.cpp (`krafton-ai/llama.cpp`, rama `raon-1-nano`) y una build con CUDA; la build solo CPU falla con una aserción. Esto limita la portabilidad frente a GGUF estándar.
-- Idiomas soportados únicamente coreano e inglés; el rendimiento en español u otros idiomas no está documentado y probablemente sea deficiente.
-- La cuantización introduce degradación medible: Q2_K baja el acuerdo top-1 hasta el 73,55% en WikiText-2 y Q3_K_M al 84,37%; para uso en producción conviene Q5_K_M o superior.
-- No se han publicado benchmarks de tareas (MMLU, HumanEval, GSM8K), por lo que no hay evidencia pública del rendimiento absoluto del modelo en razonamiento, código o matemáticas.
-- Riesgo de alucinación y sesgos: no disponible (no se documentan en la información proporcionada).
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el fichero `LICENSE` del repositorio y las condiciones del modelo base KRAFTON/Raon-1-nano.
-- El repositorio tiene 0 likes y fue creado en noviembre de 2026; la adopción y el mantenimiento del fork de llama.cpp necesario son un riesgo operativo a considerar.
+
+- Estos GGUF no funcionan con el llama.cpp oficial: dependen de una rama concreta del fork de KRAFTON y de una compilacion con CUDA; la compilacion solo-CPU falla al cargar los ficheros.
+- El bloque MTP del modelo base se ha eliminado en la conversion, por lo que no se dispone de las capacidades que dicho bloque pudiera ofrecer.
+- Idiomas limitados a coreano e ingles; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion: no se publican evaluaciones de veracidad ni de benchmarks de tareas; las unicas cifras disponibles miden fidelidad a BF16.
+- Las cuantizaciones bajas degradan la calidad de forma notable: Q2_K cae al 73,55% de top-1 en WikiText-2 y Q3_K_M al 84,37%; debe evitarse su uso en produccion si la calidad es critica.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero deben conservarse los avisos de licencia y atribucion correspondientes.
+- La ficha del Hub muestra 0 likes y no incluye informacion sobre el proceso de entrenamiento ni sobre limites concretos de contexto verificados experimentalmente.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-GGUF
+
+- Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-GGUF
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/raon-1-nano-gguf/
-- llama.cpp (ggml-org): https://github.com/ggml-org/llama.cpp
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/raon-1-nano-gguf/
+- llama.cpp oficial: https://github.com/ggml-org/llama.cpp
 - Fork de llama.cpp de KRAFTON: https://github.com/krafton-ai/llama.cpp (rama `raon-1-nano`)
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: `BENCHMARKS.md` dentro del repositorio de Hugging Face
+- Fichero de benchmarks ampliado: `BENCHMARKS.md` en el repositorio de Hugging Face
+- Repositorio de Xylolabs con recursos: https://github.com/XylolabsInc/tensix-bfp-gptq

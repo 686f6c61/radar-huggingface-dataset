@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-12B-it-GGUF",
   "created_at": "2026-11-14T13:50:04.000Z",
-  "updated_at": "2026-12-24T06:28:15.000Z",
+  "updated_at": "2026-12-24T07:18:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 60734,
+  "downloads_30d": 62752,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

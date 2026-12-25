@@ -1,101 +1,83 @@
 # litert-community/CCORE-Web-Coder-4B
 
 ## Resumen
+CCORE-Web-Coder-4B es un modelo de generacion de texto especializado en codigo web, desarrollado por CCORE como un fine-tune de Qwen/Qwen3.5-4B-Base. Su proposito concreto es transformar una breve descripcion en un unico fichero HTML con React: sitios web, presentaciones de diapositivas o infografias web. El modelo tiene 4.000 millones de parametros y una arquitectura hibrida de 24 capas Gated DeltaNet y 8 capas de atencion completa, lo que combina mecanismos de estado con atencion clasica.
 
-CCORE-Web-Coder-4B es un modelo de lenguaje especializado en generación de código web, desarrollado por CCORE como un fine-tune de Qwen/Qwen3.5-4B-Base. Su tarea concreta es convertir una instrucción breve (un "brief") en un único archivo HTML con React, ya sea un sitio web, una presentación de diapositivas o una infografía web. El modelo original ha sido convertido por litert-community al formato LiteRT-LM (`.litertlm`) para su ejecución en dispositivos edge, incluyendo teléfonos Android y equipos de escritorio con CPU.
+Esta ficha corresponde a la conversion a LiteRT-LM publicada por la comunidad litert-community, pensada para ejecucion en dispositivo (edge) en Android y en CPU de ordenador. Los pesos se distribuyen en formato `.litertlm` cuantizados a int8, con dos variantes que difieren en la longitud de la cache KV: 16.384 tokens para moviles Android y 32.768 tokens para CPU de escritorio. Es relevante ahora porque permite ejecutar un generador de front-end React completamente local en telefonos de gama alta y portatiles, sin depender de APIs en la nube.
 
-La arquitectura combina 24 capas Gated DeltaNet con 8 capas de atención completa, lo que da un total de 32 capas. Esta conversión incluye únicamente el decodificador de texto (texto entra, texto sale), con soporte declarado para modo "thinking" controlable mediante un interruptor. Se distribuye en dos variantes: una para escritorio con caché KV de 32.768 tokens y otra para teléfonos con 16.384 tokens, ambas con cuantización int8 y un tamaño de archivo de aproximadamente 4,35 GB.
-
-El modelo es relevante porque demuestra la viabilidad de ejecutar un generador de código web de 4B parámetros directamente en hardware móvil de gama alta (Galaxy S26, Pixel 11 Pro) con velocidades de decodificación de aproximadamente 12,7-12,9 tokens por segundo en GPU. Su licencia Apache 2.0 facilita la integración en productos comerciales.
+La model card indica que las respuestas completas, incluyendo razonamiento, suelen consumir alrededor de 20.000 tokens de salida, un dato clave para planificar la ventana de contexto y los costes de computo en inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 24 capas Gated DeltaNet + 8 capas de atención completa (total 32 capas) |
-| Parametros totales | 4B (heredados de Qwen3.5-4B-Base) |
+| Arquitectura | Transformer hibrido con 24 capas Gated DeltaNet y 8 capas de atencion completa (decoder de texto) |
+| Parametros totales | 4.000 millones (segun el nombre del modelo; no se detalla desglose en la model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (variante escritorio); 16.384 tokens (variante teléfono) |
-| Tipos de cuantizacion | int8 |
+| Longitud de contexto | 16.384 tokens (variante movil) / 32.768 tokens (variante escritorio) |
+| Tipos de cuantizacion | int8 (pesos y cache KV) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Formato de pesos | `.litertlm` (LiteRT-LM 0.20.0); modelo base en safetensors en ccore/CCORE-Web-Coder-4B |
 
 ## Arquitectura y entrenamiento
+El modelo es un fine-tune de Qwen/Qwen3.5-4B-Base orientado a la generacion de apliaciones web de un solo fichero HTML con React. La arquitectura es hibrida: 24 capas Gated DeltaNet, un mecanismo de estado lineal recurrente, combinadas con 8 capas de atencion completa. Este diseno reduce el coste de atencion en secuencias largas, algo especialmente util dado que las respuestas completas pueden alcanzar unos 20.000 tokens de salida.
 
-El modelo base es Qwen/Qwen3.5-4B-Base, un transformer de 4B parámetros. El fine-tune de CCORE conserva la arquitectura híbrida del base: 24 capas Gated DeltaNet (un mecanismo de atención lineal recurrente) combinadas con 8 capas de atención completa. Esta mezcla busca reducir el coste computacional y de memoria del caché KV en contextos largos, algo crítico para la ejecución en dispositivos edge. La conversión a LiteRT-LM se realizó con litert-torch en el commit 7b614004 para LiteRT-LM 0.20.0.
+Los ficheros publicados en este repositorio contienen unicamente el decoder de texto del modelo base: entrada de texto, salida de texto, sin capacidad de vision ni audio. Los detalles del dataset de entrenamiento, el numero de tokens, la composicion de los datos y si hubo etapas de RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el fine-tune. La model card del conversor indica que el editor original afirma que una respuesta completa, incluyendo el razonamiento, consume típicamente alrededor de 20.000 tokens de salida, lo que sugiere que el modelo está entrenado para generar archivos HTML extensos con React. El template de chat incluye etiquetas think para el modo de razonamiento, que puede desactivarse mediante `enable_thinking`.
+La conversion a LiteRT-LM se realizo con litert-torch en el commit 7b614004 para la version 0.20.0 del runtime. Esta version es la primera estable que incluye LiteRT #11565, necesario para que la GPU gestione el layout channels-last del estado de convolucion de estos ficheros. El modelo declara soporte de modo de pensamiento (etiquetas think) con control mediante interruptor. La model card indica que, con `enable_thinking` desactivado, el template del conversor genera los mismos tokens de prompt que el template del modelo original sin pensamiento, terminando el bloque vacio con etiquetas think.
 
 ## Capacidades
-
-- Generación de código HTML y React a partir de instrucciones breves, produciendo un único archivo autocontenido.
-- Creación de sitios web, presentaciones de diapositivas e infografías web.
-- Modo "thinking" declarado y controlable mediante interruptor (`enable_thinking`), con etiquetas think en el template.
-- Generación de texto general (pipeline text-generation).
-- Ejecución en dispositivos edge: CPU y GPU en Android, CPU en macOS.
-- No soporta visión ni audio (declarado explícitamente en el manifiesto LiteRT-LM).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de texto especializada en codigo: produce un unico fichero HTML con React a partir de una descripcion textual.
+- Creacion de sitios web, presentaciones de diapositivas e infografias web en un solo archivo.
+- Modo de razonamiento con etiquetas think activable o desactivable mediante interruptor.
+- Ejecucion en dispositivo (edge) en Android (CPU y GPU) y en CPU de macOS y escritorio.
+- Decodificacion local con LiteRT-LM 0.20.0 e integracion con Python 3.10 o superior.
+- No dispone de capacidades de vision ni audio segun la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
-
-- Generación de prototipos web en el dispositivo: un desarrollador puede dictar un brief en su teléfono Android y obtener un archivo HTML con React listo para previsualizar, sin conexión a la nube, gracias a la variante de 16.384 tokens y la ejecución en GPU.
-- Creación de presentaciones rápidas: a partir de una descripción textual, el modelo genera un archivo HTML con diapositivas navegables, adecuado para reuniones o demos internas donde no se requiere un diseño pulido.
-- Infografías web bajo demanda: periodistas o equipos de marketing pueden generar infografías HTML autocontenidas para incrustar en artículos, aprovechando la capacidad de producir un solo archivo sin dependencias externas.
-- Asistente de código offline en el editor: integrado mediante LiteRT-LM en un portátil Mac, el modelo puede generar fragmentos de HTML/React para complementar el autocompletado sin enviar código a servidores externos.
-- Educación y formación en desarrollo web: estudiantes pueden experimentar con prompts y ver resultados HTML inmediatos en su propio dispositivo, con la ventana de 32.768 tokens que permite incluir contexto de ejercicios previos.
-- Pruebas de concepto en CI/CD para maquetación: el modelo puede generar variantes de una página a partir de descripciones en un pipeline, sirviendo como generador de fixtures HTML para tests de renderizado.
-- Demos en ferias o entornos sin conectividad: la ejecución local en teléfonos de gama alta permite mostrar generación de webs en tiempo real sin depender de red.
+- Generacion de landing pages en local desde un movil: en un telefono Android de gama alta con 12 GB de memoria, el usuario describe una pagina y el modelo produce el HTML con React sin salir del dispositivo, utiles para prototipado offline y demos.
+- Prototipado rapido de interfaces web para desarrolladores: el modelo convierte un brief de diseno en una pagina compilable, acelerando la iteracion inicial antes de integrar la interfaz en un proyecto mayor.
+- Creacion de infografias web para presentaciones comerciales: con una descripcion del contenido, se obtiene un fichero HTML autocontenido que puede mostrarse en navegador sin dependencias externas.
+- Generacion de presentaciones tipo slide deck en HTML: se pueden producir decks navegables a partir de un esquema y desplegarlos desde cualquier navegador.
+- Asistentes de codigo front-end sin conexion: integrado en aplicaciones Android con LiteRT-LM, permite sugerir fragmentos HTML/React cuando no hay conectividad.
+- Generacion asistida de plantillas en pipelines de documentacion: en equipos que necesitan maquetar documentacion o demos tecnicas, el modelo puede producir plantillas base con estructura React.
+- Experimentacion educativa en ambito edge: permite estudiar las diferencias entre decodificacion codiciosa con y sin modo de pensamiento en un modelo compacto int8 ejecutado localmente.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card del conversor únicamente reporta métricas de velocidad y fidelidad de la conversión:
-
-| Metrica | Valor |
-|---|---|
-| Decodificacion en GPU Galaxy S26 (SM8850) | 12,734–12,861 tok/s tras prompt de 1.024 tokens (256 tokens generados) |
-| Fidelidad vs. modelo float32 en Transformers (7 preguntas) | Respuesta token a token idéntica |
-| Fidelidad en la 8.ª pregunta | Primeros 15 tokens idénticos |
-| Memoria residente pico en Mac (primera ejecución) | ~12,4 GB (incluye caché de pesos de ~4,2 GB) |
-| Memoria residente pico en Mac (ejecución con caché) | ~7,5 GB |
+Los unicos datos de rendimiento publicados son de velocidad de decodificacion: en la GPU de un Galaxy S26 (Snapdragon SM8850), el fichero movil decodifico 256 tokens a 12,734-12,861 tokens por segundo tras un prompt de 1.024 tokens (fecha 2026-11-30). La model card senala que la velocidad esta en proceso de optimizacion.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: el archivo pesa ~4,35 GB; en Mac se observó un pico de ~12,4 GB de memoria residente en la primera ejecución (incluyendo caché de pesos de ~4,2 GB) y ~7,5 GB en ejecuciones posteriores con caché.
-- GPU recomendadas: GPU integrada de Snapdragon SM8850 (Galaxy S26) y PowerVR GPU del Tensor G6 (Pixel 11 Pro) para la variante de teléfono; en escritorio, CPU de Apple silicon (macOS 27.0).
-- ¿Cabe en GPU consumer? No se dispone de datos para GPUs de escritorio dedicadas (RTX 4090, etc.). El formato `.litertlm` está orientado a LiteRT-LM, no a ecosistemas como CUDA/vLLM.
-- Opciones de despliegue: LiteRT-LM 0.20.0 (paquete `litert-lm` en PyPI, Python ≥3.10) mediante el comando `litert-lm run`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~12,7-12,9 tok/s en GPU de Galaxy S26 con la variante de teléfono; no se reportan cifras para CPU de teléfono ni para Mac.
+- VRAM y memoria: cada fichero `.litertlm` ocupa 4.354.719.744 bytes (aproximadamente 4,35 GB). Se recomienda un telefono Android con al menos 12 GB de memoria para la variante movil int8_kv16384.
+- GPU recomendadas en movil: Galaxy S26 con Snapdragon SM8850 y Pixel 11 Pro con GPU PowerVR (SoC Tensor G6), ambos con backend GPU validados. El backend CPU tambien esta validado en esos dispositivos.
+- Escritorio: la variante int8_kv32768 se ha validado en CPU de Mac con Apple silicon y macOS 27.0.
+- GPU de escritorio (A100, H100, RTX 4090): no disponible en la informacion proporcionada.
+- Opciones de despliegue: LiteRT-LM 0.20.0, ejecutable el fichero con `litert-lm run` y backend cpu o gpu. El modelo base ccore/CCORE-Web-Coder-4B esta disponible en Transformers en formato float32.
+- Latencia y throughput: aproximadamente 12,8 tok/s en GPU del Galaxy S26; el resto de plataformas no tiene cifras publicadas.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Se puede señalar que el modelo base es Qwen/Qwen3.5-4B-Base (4B parámetros, licencia no disponible en esta ficha) y que la variante original sin convertir es ccore/CCORE-Web-Coder-4B. No se conocen alternativas directas de generación de HTML/React en formato LiteRT-LM con las que comparar parámetros, contexto o rendimiento.
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| CCORE-Web-Coder-4B (LiteRT-LM) | 4B | 32.768 / 16.384 | Apache 2.0 | `.litertlm` |
-| ccore/CCORE-Web-Coder-4B (original) | 4B | no disponible | no disponible | no disponible |
-| Qwen/Qwen3.5-4B-Base | 4B | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye datos de modelos comparables en la misma categoria (generacion de codigo web de 4B ejecutable en edge).
 
 ## Limitaciones y advertencias
-
-- Solo incluye el decodificador de texto: no procesa imágenes ni audio, pese a que el modelo base podría tener otras capacidades.
-- El modo "thinking" puede consumir hasta ~20.000 tokens de salida por respuesta completa, lo que agota rápidamente la ventana de 16.384 tokens de la variante de teléfono; es necesario gestionar el truncamiento.
-- La variante de teléfono (16.384 tokens) no soporta backend GPU según el manifiesto (solo CPU), aunque la model card reporta pruebas en GPU; verificar compatibilidad antes de desplegar.
-- Requiere LiteRT-LM 0.20.0 o superior; versiones anteriores no incluyen el soporte de layout channels-last necesario para la GPU (LiteRT #11565).
-- En macOS con el `python3` del sistema (3.9.6) la instalación falla; se necesita Python ≥3.10.
-- No se han publicado evaluaciones de sesgos, alucinación o calidad de código; el modelo podría generar HTML con errores o dependencias no deseadas.
-- La licencia Apache 2.0 permite uso comercial, pero se desconoce la licencia del modelo base Qwen3.5-4B-Base y del fine-tune original de CCORE; verificar antes de producción.
-- Idiomas soportados no declarados; no se garantiza un rendimiento adecuado en castellano.
-- El tamaño del repo (8,7 GB) incluye ambos archivos; descargar solo el necesario para el dispositivo.
+- El repositorio contiene unicamente el decoder de texto; no soporta vision ni audio.
+- La ventana de contexto util depende del fichero: 16.384 tokens en moviles y 32.768 en escritorio. Dado que las respuestas completas pueden consumir unos 20.000 tokens, la variante movil puede quedarse corta si se incluye razonamiento en la salida.
+- El runtime requiere LiteRT-LM 0.20.0 o superior. La GPU necesita esa revision por el soporte channels-last de LiteRT #11565.
+- La model card apunta que la velocidad esta en proceso de ajuste; conviene prever cambios en las conversiones publicadas.
+- Requiere Python 3.10 o superior para el paquete `litert-lm`; en macOS 27.0 el python3 del sistema es 3.9.6 y pip falla.
+- No hay informacion sobre sesgos, riesgos de alucinacion ni comportamiento multilingue en la informacion proporcionada.
+- Licencia Apache 2.0 en el modelo original y en la conversion; no se indican restricciones adicionales de uso comercial, aunque el modelo base pudiera tener condiciones propias que no figuran en la informacion disponible.
+- Uso en produccion: los ficheros se han validado con decodificacion codiciosa (top_k=1, temperature=0) y una sola ejecucion por dispositivo; no hay datos de estabilidad en produccion con muestreo.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/litert-community/CCORE-Web-Coder-4B
-- Modelo base original: https://huggingface.co/ccore/CCORE-Web-Coder-4B
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Hugging Face (conversion LiteRT-LM): https://huggingface.co/litert-community/CCORE-Web-Coder-4B
+- Modelo base: https://huggingface.co/ccore/CCORE-Web-Coder-4B
+- Fichero movil: https://huggingface.co/litert-community/CCORE-Web-Coder-4B/blob/main/CCORE-Web-Coder-4B_int8_kv16384.litertlm
+- Fichero escritorio: https://huggingface.co/litert-community/CCORE-Web-Coder-4B/blob/main/CCORE-Web-Coder-4B_int8_kv32768.litertlm
 - Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Herramienta de conversión litert-torch: https://github.com/google-ai-edge/litert-torch
+- Repositorio litert-torch: https://github.com/google-ai-edge/litert-torch
 - Pull request LiteRT #11565: https://github.com/google-ai-edge/LiteRT/pull/11565
+- Modelo base de referencia: https://huggingface.co/Qwen/Qwen3.5-4B-Base

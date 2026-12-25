@@ -2,47 +2,51 @@
 
 ## Resumen
 
-StoryGen-12B-It-i1-GGUF es una cuantizacion en formato GGUF del modelo StoryGen-12B-It, publicada por el usuario mradermacher. El modelo base, alojado en el repositorio turtle0001/StoryGen-12B-It, cuenta con 11.907.350.576 parametros (aproximadamente 12B) segun los datos de safetensors. Esta version i1 aplica cuantizacion con imatrix (importance matrix), una tecnica que calibra los pesos cuantizados para reducir la perdida de calidad respecto a la cuantizacion estandar.
+StoryGen-12B-It-i1-GGUF es la version cuantizada en formato GGUF del modelo StoryGen-12B-It, un modelo de lenguaje de 11.907.350.576 parametros (~12B) afinado para instrucciones y orientado a generacion de historias, escritura creativa y guiones para YouTube Shorts. El modelo base original ha sido desarrollado por el usuario turtle0001 y esta etiquetado con licencia Gemma, lo que sugiere que deriva de la familia Gemma de Google, aunque la model card no lo confirma explicitamente. La cuantizacion la realiza mradermacher mediante el metodo imatrix (i1), con conversion desde pesos Hugging Face a GGUF.
 
-El proposito declarado del modelo base es la generacion de historias y narrativa conversacional, segun se deduce del nombre "StoryGen" y de la etiqueta "conversational". La publicacion de esta variante GGUF facilita la ejecucion local en hardware de consumo mediante llama.cpp y herramientas compatibles, sin necesidad de GPU de datacenter. El repositorio ocupa 87,1 GB e incluye un amplio conjunto de cuantizaciones que abarcan desde IQ1_S hasta Q6_K.
+El modelo resuelve el problema de ejecutar un LLM de ~12B especializado en narrativa en hardware de consumo: los pesos cuantizados permiten desplegar el modelo en GPUs con entre 4 GB y 10 GB de VRAM segun el nivel de cuantizacion, desde IQ1_S (3,1 GB) hasta Q6_K (9,9 GB). La relevancia actual radica en que ofrece una alternativa local y privada para tareas de storytelling y generacion de contenido corto, sin depender de APIs externas, y con soporte para el ecosistema llama.cpp/Ollama mediante el formato GGUF.
 
-La informacion disponible es escasa: no se especifican licencia, idiomas, arquitectura detallada ni resultados de benchmarks. Esta ficha documenta lo que consta en la model card y los metadatos de Hugging Face, indicando explicitamente cuando un dato no esta disponible.
+La model card solo documenta el proceso de cuantizacion; no aporta detalles sobre contexto, datos de entrenamiento ni benchmarks. Toda la informacion tecnica adicional debe considerarse no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de 12B, inferido del tamano; no confirmado en la model card) |
+| Arquitectura | Transformer (no confirmado en detalle; derivado de pesos de 12B con licencia Gemma) |
 | Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en safetensors |
+| Parametros activos | No es un modelo MoE segun la informacion disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Ingles (tag `en` en la model card) |
+| Licencia | Gemma |
+| Formato de pesos | GGUF (imatrix); pesos originales en safetensors disponibles en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, atencion, capas, dimensiones ocultas) ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card del repositorio GGUF solo documenta el proceso de cuantizacion.
+La informacion disponible no detalla la arquitectura interna del modelo base: no se especifica tipo de atencion, ponderacion de sinptic, capas, etc. Se conoce unicamente el conteo total de parametros (11.907.350.576), lo que situa al modelo en la categoria de ~12B. La licencia Gemma y el hecho de ser un modelo "merged" (fusionado) apuntan a que probablemente deriva de un modelo de la familia Gemma, aunque esto no se afirma de forma explicita en la model card. El modelo esta etiquetado como `instruction-tuned` y se menciona `unsloth` en los tags, lo que sugiere un proceso de ajuste fino realizado con la libreria Unsloth, pero no hay documentacion sobre el dataset, numero de tokens de entrenamiento, ni si hubo RLHF o DPO.
 
-La innovacion tecnica documentada es el uso de cuantizacion con imatrix (importance matrix), indicada en los metadatos de la model card (`imatrix` en los tags y la mencion "weighted/imatrix quants"). Esta tecnica calcula una matriz de importancia a partir de datos de calibracion para ponderar los pesos durante la cuantizacion, lo que suele mejorar la fidelidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) respecto a la cuantizacion uniforme. La model card incluye metadatos de la version de cuantizacion (`quantize_version: 2`) y del tipo de conversion (`convert_type: hf`), lo que indica que los pesos se convirtieron desde el formato Hugging Face original.
+La model card de esta version se centra exclusivamente en la cuantizacion: los pesos se cuantizan con el metodo imatrix (i1), generando una amplia gama de niveles de cuantizacion desde ~3,1 GB hasta ~9,9 GB. Se incluye un archivo imatrix (0,1 GB) para quien quiera crear sus propias cuantizaciones, y se recomienda IQ4_XS, Q4_K_M o Q5_K_M segun el equilibrio calidad/velocidad. Existe tambien una version con cuantizaciones estaticas en `mradermacher/StoryGen-12B-It-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto narrativo: el nombre del modelo ("StoryGen") sugiere especializacion en generacion de historias y ficcion, aunque no se documentan detalles en la model card.
-- Conversacion: la etiqueta "conversational" indica capacidad de dialogo multi-turno.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el modelo puede desplegarse mediante la infraestructura de endpoints de Hugging Face.
-- Ejecucion local: al estar en formato GGUF, es compatible con llama.cpp y derivados (Ollama, LM Studio, etc.).
-- Tool calling, function calling, agentes, vision, audio y modo thinking: no disponible (no documentado).
+- Generacion de texto narrativo y escritura creativa, con especializacion en storytelling.
+- Generacion de guiones para YouTube Shorts, segun los tags de la model card.
+- Modo conversacional e instrucciones (instruction-tuned), aunque no se detalla el formato de prompt.
+- Capacidades multilingues: solo ingles declarado; cualquier otro idioma es no disponible.
+- Tool calling / function calling: no disponible.
+- Razonamiento agente o multi-step: no disponible.
+- Capacidades de vision, audio o thinking mode: no disponible.
+- Razonamiento matematico o generacion de codigo: no disponible (sin confirmacion en la informacion).
 
 ## Casos de uso
 
-- Generacion de ficcion y narrativa: el modelo puede emplearse para redactar relatos, capitulos o borradores narrativos, dado su nombre y orientacion declarada hacia la generacion de historias.
-- Asistencia creativa para escritores: generacion de ideas, continuaciones de trama o dialogos en un entorno local, sin enviar material creativo a servicios en la nube.
-- Prototipado de chatbots conversacionales: la etiqueta "conversational" permite usarlo como base para asistentes de dialogo en pruebas de concepto.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPU de gama alta para consumidores o en CPU con RAM suficiente, util para experimentacion sin infraestructura de datacenter.
-- Investigacion sobre cuantizacion: el repositorio incluye 24 variantes de cuantizacion, lo que permite comparar la degradacion de calidad entre niveles (IQ1_S frente a Q6_K) en tareas narrativas.
-- Entornos con requisitos de privacidad: al ejecutarse localmente mediante llama.cpp, los datos no salen del equipo, adecuado para prototipos con contenido sensible.
+- Generacion de guiones para YouTube Shorts: el modelo esta explicitamente orientado a este proposito y puede producir guiones breves con giros narrativos a partir de una premisa en ingles.
+- Escritura creativa y brainstorming narrativo: util para generar borradores de cuentos, tramas, personajes y dialogos de forma local sin enviar propuestas a servidores externos.
+- Prototipado de videojuegos de texto o narrativos: generacion on-the-fly de descripciones, respuestas de NPCs o eventos narrativos en tiempo real, ejecutandose en una GPU de consumo.
+- Asistentes narrativos en linea sin conexion: aplicaciones de escritura o journaling que sugieren continuaciones o desarrollos de historia en dispositivos locales con cuantizaciones IQ2/IQ3.
+- Storytelling educativo: creacion de historias y ejercicios de escritura en ingles para plataformas educativas, desplegable en infraestructura propia.
+- Generacion de contenido para redes sociales: produccion rapida de microrelatos o guiones cortos que luego se revisan y adaptan manualmente.
+- Experimentacion con LLMs por investigadores: comparacion de cuantizaciones GGUF (i1 vs estaticas) sobre un modelo de ~12B para estudiar el impacto de la cuantizacion en calidad narrativa.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa basada en el tamano de los ficheros GGUF tipicos para 12B, las cuantizaciones Q4 rondarian los 7-8 GB, las Q6 en torno a 10 GB y las Q2/IQ2 en el rango de 4-5 GB. Estas cifras son estimaciones y no constan en la model card.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si en cuantizaciones Q4 o inferiores en tarjetas con 8-12 GB de VRAM, aunque no se documenta oficialmente.
-- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio); el tag `endpoints_compatible` sugiere soporte en endpoints de Hugging Face.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: aproximadamente entre 4 GB (i1-IQ1_S, 3,1 GB de pesos) y 12 GB (i1-Q6_K, 9,9 GB de pesos), sumando el overhead de contexto y activaciones.
+- Cuantizaciones de calidad recomendada (i1-Q4_K_M, 7,5 GB; i1-Q5_K_M, 8,6 GB) requieren GPUs con 8-12 GB de VRAM.
+- GPUs de consumo compatibles: RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080, RTX 4090 pueden ejecutar las cuantizaciones Q4/Q5/Q6 con comodidad. GPUs de 8 GB pueden ejecutar IQ3/IQ4 con contexto moderado o descarga de capas a RAM.
+- GPUs de datacenter: A100, H100 y similares pueden cargar el modelo en fp16 o bf16 (pesos originales de ~12B), aunque no es necesario para el formato GGUF.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui (oobabooga) y cualquier frontend compatible con GGUF. Tambien es compatible con `transformers` en su version original (no GGUF).
+- Latencia y throughput: no disponibles; dependen del hardware y del nivel de cuantizacion. Como referencia general, las cuantizaciones Q4_K_M en una RTX 4090 suelen alcanzar decenas de tokens por segundo, pero no hay datos oficiales para este modelo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| StoryGen-12B-It-i1-GGUF | ~12B | No disponible | No disponible | Gemma | Hugging Face (GGUF) |
+| Alternativa 1 (modelos despues del corte) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativa 2 | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion comparativa fiable en la documentacion proporcionada sobre modelos de la misma categoria (storytelling/creative writing ~12B). Se recomienda comparar con otros modelos de 12B con licencia permisiva y cuantizaciones GGUF disponibles, pero no hay datos numericos que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del modelo base ni de la cuantizacion, por lo que no puede confirmarse el uso comercial. Es imprescindible consultar el repositorio original turtle0001/StoryGen-12B-It antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce que idiomas soporta y con que calidad.
-- Contexto desconocido: no se especifica la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no se documentan evaluaciones de fidelidad.
-- Sesgos: no se documenta ninguna evaluacion de sesgos.
-- Degradacion por cuantizacion: las variantes IQ1 e IQ2 pueden presentar perdida notable de calidad respecto al modelo original; conviene validar la variante elegida en la tarea concreta.
-- Modelo derivado: esta publicacion es una cuantizacion de terceros (mradermacher) y no el modelo oficial; los problemas de calidad deben contrastarse con el modelo base.
+- Sesgos: no documentados en la informacion disponible; al ser un modelo afinado en ingles y orientado a storytelling, puede introducir sesgos culturales o narrativos propios del dataset no publicado.
+- Riesgo de alucinacion: como todo LLM generativo, puede inventar hechos, personajes o continuaciones no deseadas; especialmente relevante en guiones de contenido que deban ser factuales.
+- Limitaciones de idioma: la model card solo declara ingles; el uso en castellano u otros idiomas no esta garantizado y puede degradar la calidad.
+- Restricciones de licencia: la licencia Gemma implica terminos de uso especificos (Gemma Terms of Use) que deben revisarse antes de uso comercial; incluye politicas de uso aceptable y requisitos de atribucion/ redistribucion.
+- Cuantizaciones extremas (IQ1, IQ2, Q2_K_S) sacrifican notablemente la calidad; la propia model card advierte "very low quality" en Q2_K_S y "for the desperate" en IQ1_S.
+- Ausencia de documentacion: no hay datos de contexto, benchmark ni dataset de entrenamiento, lo que dificulta evaluar su idoneidad para produccion.
+- Al ser un modelo "merged" y cuantizado por un tercero (mradermacher), la trazabilidad del afinado original (turtle0001) no esta documentada en detalle.
+- No se ha confirmado soporte de tool calling ni de razonamiento agente; no debe asumirse para pipelines automatizados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/StoryGen-12B-It-i1-GGUF
+- Repositorio GGUF (esta ficha): https://huggingface.co/mradermacher/StoryGen-12B-It-i1-GGUF
 - Modelo base: https://huggingface.co/turtle0001/StoryGen-12B-It
-- Variante GGUF alternativa del mismo autor: https://huggingface.co/mradermacher/StoryGen-12B-It-GGUF
-- Discusiones del repositorio: https://huggingface.co/mradermacher/StoryGen-12B-It-GGUF/discussions
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/StoryGen-12B-It-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#StoryGen-12B-It-i1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

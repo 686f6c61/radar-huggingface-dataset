@@ -2,114 +2,101 @@
 
 ## Resumen
 
-`litert-community/granite-embedding-311m-multilingual-r2` es la conversión a LiteRT (`.tflite` y `.litertlm`) del modelo de embeddings `ibm-granite/granite-embedding-311m-multilingual-r2` de IBM, un bi-encoder basado en ModernBERT de 311 millones de parámetros que produce vectores de 768 dimensiones normalizados en L2 para tareas de recuperación, búsqueda y RAG multilingüe. La conversión la mantiene la comunidad LiteRT y está pensada para inferencia totalmente offline en CPU, tanto en móvil como en escritorio.
+`litert-community/granite-embedding-311m-multilingual-r2` es la conversion a LiteRT (`.tflite` y `.litertlm`) del modelo bi-encoder multilingue `ibm-granite/granite-embedding-311m-multilingual-r2` de IBM, orientada a inferencia en dispositivo (movil, edge y escritorio) completamente offline. Resuelve el problema de generar embeddings de frases para recuperacion, busqueda semantica y RAG sin depender de servidores externos ni de GPU, produciendo vectores de 768 dimensiones normalizados en L2.
 
-El interés de esta versión radica en que el pooling CLS y la normalización L2 están integrados dentro del grafo: una llamada de entrada devuelve un embedding listo para usar, sin código de post-procesado en el host. Se publican dos recetas (int8 dynamic-range de 336 MB y fp16 de 629 MB) con firmas estáticas de 64, 128, 256 y 512 tokens, más ficheros `.litertlm` para el runtime `litert-lm` a partir de la versión 0.17.0. La verificación reportada por el autor indica resultados bit-exactos frente a escritorio en un iPhone 17 Pro (coseno 1.000000, diferencia máxima 0.0).
+El modelo es relevante ahora porque combina una arquitectura ModernBERT de 311 millones de parametros con recetas de cuantizacion int8 y fp16 exportadas a un grafo estatico con formas de 64, 128, 256 y 512 tokens. El pooling CLS y la normalizacion L2 estan dentro del grafo, de modo que una sola llamada devuelve el embedding final, y los resultados son identicos bit a bit entre las distintas longitudes de firma.
 
-Es relevante ahora porque permite desplegar búsqueda semántica y RAG multilingüe en dispositivos sin GPU dedicada ni conexión de red, con un coste de memoria contenido (518 MiB de pico en int8 para las cuatro firmas) y latencias de decenas de milisegundos en aceleradores móviles.
+La publicacion incluye ademas ficheros `.litertlm` para `litert-lm` 0.17.0 o superior, que permiten cargar el modelo mediante `EmbeddingEngine` en Python, C y Kotlin sin codigo de tokenizacion ni pooling en el host.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT bi-encoder (encoder transformer) |
-| Parametros totales | 311 M (según el nombre del modelo; no se detalla desglose) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens en el grafo on-device (firmas 64/128/256/512); el modelo base acepta 32768 |
-| Tipos de cuantizacion | int8 dynamic-range (linears + tabla de embeddings) y fp16 |
-| Idiomas soportados | Multilingüe (el campo `language` no está poblado en la ficha de HF) |
+| Arquitectura | ModernBERT bi-encoder (encoder transformer) con pooling CLS y normalizacion L2 dentro del grafo |
+| Parametros totales | 311 millones (segun el nombre del modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en el grafo estatico (64, 128, 256 y 512 como firmas); el modelo base acepta hasta 32768 tokens |
+| Tipos de cuantizacion | int8 dynamic-range (lineares y tabla de embedding) y fp16; ficheros `.litertlm` con tabla de embedding int8 y encoder int8 o fp16 |
+| Idiomas soportados | multilingue (lista concreta no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.tflite` (LiteRT) y `.litertlm` (LiteRT-LM EmbeddingEngine, litert-lm ≥ 0.17.0) |
-
-Tamaños de fichero publicados:
-
-| Fichero | Receta | Firmas | Tamano |
-|---|---|---|---|
-| `granite-embedding-311m-r2_wi8fc.tflite` | int8 dynamic-range | 64, 128, 256, 512 | 336 MB |
-| `granite-embedding-311m-r2_fp16.tflite` | fp16, cómputo float | 64, 128, 256, 512 | 629 MB |
-| `granite-embedding-311m-r2_wi8fc.litertlm` | tabla int8 + encoder int8 | 64/128/256/512 | 332 MB |
-| `granite-embedding-311m-r2_fp16.litertlm` | tabla int8 + encoder fp16 | 64/128/256/512 | 436 MB |
+| Formato de pesos | LiteRT (`.tflite`) y LiteRT-LM (`.litertlm`); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un bi-encoder ModernBERT multilingüe de IBM, con 311 millones de parámetros, que genera embeddings de 768 dimensiones. La conversión a LiteRT mantiene la arquitectura del encoder y añade dentro del grafo dos operaciones: pooling sobre el token CLS y normalización L2 del vector resultante. Las firmas son de batch 1 y forma estática: `input_ids` int32 `[1, S]` y `attention_mask` int32 `[1, S]` (1 = token real, 0 = pad), con salida `output_0` float32 `[1, 768]`.
+El modelo es un bi-encoder basado en ModernBERT con 311 millones de parametros, derivado de `ibm-granite/granite-embedding-311m-multilingual-r2`. La exportacion de LiteRT fija formas estaticas de batch 1 y longitud 64, 128, 256 o 512 tokens, con `input_ids` y `attention_mask` en int32 y una salida `output_0` float32 de dimension `[1, 768]` que corresponde al token CLS ya normalizado en L2. El padding se realiza a la derecha y los ids de la region de padding no influyen en la salida.
 
-Un detalle técnico destacado por el autor es que el resultado es independiente de la firma utilizada: el mismo texto procesado por `embed_64`, `embed_128`, `embed_256` o `embed_512` devuelve vectores idénticos bit a bit, y los tokens de la zona de padding no pueden influir en la salida. El modelo no requiere prefijos de consulta o documento (`query:` / `passage:`): su `config_sentence_transformers.json` declara prompts vacíos y ese es el contrato usado en todas las mediciones publicadas. IBM documenta truncamiento Matryoshka sobre el modelo base (recortar las primeras 256 dimensiones y renormalizar), aunque el autor de la conversión indica que no lo ha verificado de forma independiente.
-
-No se proporcionan en la información disponible datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si hubo etapas de ajuste con RLHF o DPO.
+No se dispone de informacion detallada sobre el corpus de entrenamiento, el numero de tokens vistos ni el uso de tecnicas de alineacion como RLHF o DPO en la informacion proporcionada. El modelo base documenta truncamiento Matryoshka (posibilidad de recortar a 256 dimensiones y renormalizar), aunque la model card indica que este extremo no fue verificado en la conversion LiteRT. El contrato de uso es texto plano sin prefijo: los campos `query` y `document` de `config_sentence_transformers.json` estan vacios, a diferencia de modelos tipo E5 que exigen prefijos.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 768 dimensiones, normalizados en L2 (la similitud coseno equivale a producto escalar).
-- Recuperación y búsqueda semántica multilingüe, incluyendo coincidencia entre consulta y documento en idiomas distintos.
-- Soporte de RAG: el modelo está etiquetado para recuperación y RAG en la model card.
-- Funcionamiento totalmente offline en CPU, sin dependencia de red ni GPU.
-- Ejecución en móvil y escritorio mediante LiteRT (`.tflite`) y LiteRT-LM EmbeddingEngine (`.litertlm`) con APIs en Python, C y Kotlin.
-- Firmas estáticas de 64, 128, 256 y 512 tokens con resultados bit-exactos entre ellas.
-- Truncamiento Matryoshka documentado en el modelo base (256 dimensiones, no verificado en esta conversión).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo de extracción de características, no generativo.
+- Generacion de embeddings de frases multilingues con vectores de 768 dimensiones normalizados en L2 (similitud coseno equivalente a producto escalar).
+- Recuperacion de informacion, busqueda semantica y RAG completamente offline sobre CPU.
+- Coincidencia entre idiomas (cross-lingual): la model card muestra un ejemplo de consulta en ingles frente a un documento en japones.
+- Pooling CLS y normalizacion L2 integrados en el grafo: una llamada devuelve el embedding final.
+- Firmas estaticas de 64, 128, 256 y 512 tokens con resultados identicos bit a bit entre longitudes.
+- Ejecucion en movil, escritorio y aceleradores como el NPU Hexagon de Snapdragon.
+- No soporta tool calling ni agentes: es un modelo de extraccion de caracteristicas, no generativo.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles: el modelo permite indexar y consultar documentos localmente en el dispositivo con el fichero int8 de 336 MB, sin enviar datos a la nube, usando las firmas de 128 o 256 tokens para fragmentos cortos.
-- RAG offline en escritorio: integrado en un pipeline de recuperación con el runtime `litert-lm`, se puede construir un índice vectorial local y recuperar pasajes relevantes antes de pasarlos a un LLM, manteniendo todo el proceso en CPU.
-- Deduplicación y agrupamiento de documentos multilingües: al producir vectores L2-normalizados, la similitud coseno se calcula con un producto escalar, lo que facilita el clustering y la detección de duplicados en corpus con varios idiomas.
-- Filtrado y enrutado de consultas en atención al cliente: el modelo puede clasificar o enrutar tickets y mensajes por similitud con ejemplos de referencia, ejecutándose en el propio dispositivo del agente o en un servidor sin GPU.
-- Búsqueda entre idiomas en bases de conocimiento internas: la model card demuestra coincidencia cross-lingual (consulta en inglés contra documento en japonés), útil para organizaciones con documentación en varios idiomas.
-- Indexación en el borde para dispositivos con recursos limitados: con un pico de 518 MiB en int8 para las cuatro firmas, es viable en móviles de gama alta y en equipos de escritorio sin acelerador dedicado.
-- Verificación de similitud en pipelines de moderación o recomendación: la independencia bit-exacta entre firmas permite cachear embeddings sin preocuparse por la longitud de la firma elegida.
+- Busqueda semantica offline en aplicaciones moviles: indexar y consultar documentos locales con embeddings de 768 dimensiones generados en CPU, sin conexion ni servidor, gracias a los 336 MB del fichero int8.
+- RAG en dispositivos edge: fragmentar documentos en trozos de hasta 512 tokens, vectorizarlos con el grafo `.tflite` y almacenar los embeddings en un indice local para recuperacion posterior.
+- Deduplicacion y agrupamiento de textos multilingues: usar la similitud coseno entre vectores para detectar duplicados o clasificar contenidos en varios idiomas sin preprocesado de prefijos.
+- Integracion con `litert-lm` 0.17.0 mediante `EmbeddingEngine`: cargar los ficheros `.litertlm` en Python, C o Kotlin sin escribir tokenizacion ni pooling en el host, adecuado para apps Android.
+- Aceleracion en NPU: en un Galaxy S26, el fichero fp16 se compila de forma anticipada para el NPU Hexagon y produce embeddings en 49,37 ms, valido para interfaces de busqueda en tiempo real.
+- Verificacion de calidad de recuperacion: el ejemplo de la model card mide nDCG@10 de 0,836 y recall@5 de 0,900 con texto plano, util como linea base para comparar estrategias de chunking en pipelines propios.
+- Clustering de petabytes en escritorio: el fichero fp16 (629 MB) permite procesar lotes en equipos sin GPU usando el modelo completo en fp16 con calculo en float.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son mediciones propias del autor de la conversión, no benchmarks estándar completos:
-
-| Metrica | Resultado | Contexto |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| en-en STS17 | 0.783 | Texto plano, sin prefijo (contrato del modelo) |
-| en-en STS17 con prefijo `query: ` | 0.826 | Medición no oficial, solo similitud simétrica |
-| nDCG@10 (recuperación) | 0.836 | Texto plano |
-| nDCG@10 con prefijo `query: ` | 0.832 | El prefijo empeora la recuperación |
-| recall@5 (recuperación) | 0.900 | Texto plano |
-| recall@5 con prefijo `query: ` | 0.860 | El prefijo empeora la recuperación |
-| Coseno frente a escritorio (iPhone 17 Pro) | 1.000000 | Diferencia máxima 0.0, cinco scripts y ambas longitudes de firma |
-| Latencia en Hexagon NPU (Galaxy S26) | 49.37 ms | Fichero fp16 tras compilación ahead-of-time |
+| en-en STS17 (similitud) | 0,783 | Texto plano, sin prefijo |
+| en-en STS17 con prefijo `query: ` | 0,826 | Medicion no oficial con prefijo en ambos lados |
+| nDCG@10 (recuperacion) | 0,836 | Texto plano |
+| nDCG@10 con prefijo `query: ` | 0,832 | Prefijo perjudica la recuperacion |
+| recall@5 (recuperacion) | 0,900 | Texto plano |
+| recall@5 con prefijo `query: ` | 0,860 | Prefijo perjudica la recuperacion |
+| Exactitud bit a bit en iPhone 17 Pro | coseno 1,000000, diferencia maxima 0,0 | Frente a escritorio, cinco scripts y dos longitudes de firma |
+| Latencia en Hexagon NPU (Galaxy S26, fp16) | 49,37 ms | Tras compilacion anticipada |
+| Memoria pico en CPU/XNNPACK (int8) | 518 MiB | Todas las firmas |
+| Memoria pico en CPU/XNNPACK (fp16) | 3700 MiB | Hasta 6 veces mas lento por expansion a fp32 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es de embeddings y no generativo.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no aplican a un modelo de embeddings. Los datos anteriores son los unicos disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: en int8 dynamic-range, pico de 518 MiB para las cuatro firmas en CPU/XNNPACK, sin necesidad de permisos especiales de memoria; en fp16, pico de 3700 MiB y hasta 6 veces más lento en XNNPACK, que expande los pesos fp16 a fp32 al empaquetar cada subgrafo de firma.
-- GPU recomendadas: no aplica; el modelo está orientado a CPU y aceleradores móviles. No se mencionan requisitos de GPU de escritorio.
-- Cabe en consumer GPU: sí, pero el diseño objetivo es CPU; no se reportan datos de ejecución en GPU de consumo.
-- Aceleradores móviles: en un Galaxy S26 el fichero int8 no compila en ninguno de los dos aceleradores, mientras que el fp16 sí se ejecuta en la NPU Hexagon con 49.37 ms tras compilación ahead-of-time.
-- Opciones de despliegue: LiteRT Interpreter (`ai_edge_litert`) en Python con `num_threads` configurable; LiteRT-LM EmbeddingEngine (Python, C, Kotlin) desde `litert-lm` 0.17.0 con ficheros `.litertlm`.
-- Latencia y throughput: solo se publica la latencia de 49.37 ms en Hexagon NPU con fp16; no hay datos de throughput para CPU.
+- VRAM/ RAM para inferencia: el fichero int8 ocupa 336 MB y alcanza un pico de 518 MiB en CPU con XNNPACK; el fichero fp16 ocupa 629 MB y alcanza un pico de 3700 MiB en XNNPACK por la expansion a fp32 de los pesos durante el empaquetado de subgrafos.
+- Ficheros `.litertlm`: 332 MB para la variante int8 (tabla de embedding int8 y encoder int8 dynamic-range) y 436 MB para la variante fp16 (tabla de embedding int8 y encoder fp16).
+- GPU recomendadas: no aplica, el diseno es para CPU y aceleradores dedicados; no se indican GPU CUDA en la informacion disponible.
+- Cabe en hardware consumer: si, en CPU de escritorio y moviles. En XNNPACK conviene usar int8 para evitar el pico de 3700 MiB de fp16. En un Galaxy S26, el fichero int8 no compila en ningun acelerador y el fp16 es el que funciona en el NPU Hexagon.
+- Opciones de despliegue: `ai_edge_litert.interpreter` en Python, `EmbeddingEngine` de `litert-lm` 0.17.0 o superior (Python, C, Kotlin) con ficheros `.litertlm`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta conversion.
+- Latencia y throughput: 49,37 ms por embedding en NPU Hexagon de un Galaxy S26 con fp16 compilado de forma anticipada. No se proporcionan cifras de throughput en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension del embedding | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| `litert-community/granite-embedding-311m-multilingual-r2` | 311 M | 512 en grafo on-device (32768 en el base) | 768 (truncable a 256 según IBM) | Apache 2.0 | LiteRT `.tflite` y `.litertlm` |
-| `ibm-granite/granite-embedding-311m-multilingual-r2` | 311 M | 32768 | 768 | Apache 2.0 | Pesos originales (safetensors) en HF |
-| `nvidia/Nemotron-3-Embed` | No disponible | No disponible | No disponible | No disponible | Mencionado en la model card como modelo de estilo E5 con prefijos obligatorios |
+| `litert-community/granite-embedding-311m-multilingual-r2` | 311 M | 512 tokens en grafo estatico (base: 32768) | Apache 2.0 | `.tflite`, `.litertlm`; LiteRT en CPU y NPU | Enfocado en on-device, int8 y fp16, salida de 768 dimensiones |
+| `ibm-granite/granite-embedding-311m-multilingual-r2` | 311 M | 32768 tokens | Apache 2.0 | Safetensors; sentence-transformers, PyTorch | Modelo base del anterior; mayor contexto pero sin conversion a LiteRT |
+| `nvidia/Nemotron-3-Embed` | no disponible | no disponible | no disponible | no disponible | Requiere prefijos `query: ` y `passage: ` obligatorios; la model card lo cita como contraste |
 
-La comparativa se limita a las referencias presentes en la información proporcionada; no hay datos de rendimiento de los modelos alternativos para contrastar. La diferencia operativa señalada por el autor es que `granite-embedding-311m-multilingual-r2` no exige prefijos `query:` / `passage:`, mientras que los modelos de estilo E5 como `nvidia/Nemotron-3-Embed` sí los requieren.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Textos de más de 512 tokens deben trocearse: aunque el modelo base acepta 32768 tokens, un grafo on-device estático a esa longitud no es práctico.
-- El prefijo `query: ` mejora la similitud simétrica (STS17 de 0.783 a 0.826) pero degrada la recuperación (nDCG@10 de 0.836 a 0.832 y recall@5 de 0.900 a 0.860); para recuperación debe usarse texto plano.
-- En el fichero `.litertlm` hay que mantener `insert_special_tokens` en su valor por defecto (`True`): el fichero declara `<bos>` como el token que lee la posición CLS y el tokenizador del runtime no ejecuta el post-procesador del tokenizador, por lo que desactivar la opción devuelve vectores incorrectos de forma silenciosa.
-- En XNNPACK, el fichero fp16 consume hasta 3700 MiB y es hasta 6 veces más lento que int8; en un Galaxy S26 el int8 no compila en los aceleradores y solo funciona el fp16.
-- El truncamiento Matryoshka a 256 dimensiones está documentado por IBM pero no verificado de forma independiente en esta conversión.
-- No se han publicado datos sobre sesgos, tasas de alucinación (no aplica a un modelo de embeddings, pero sí la calidad de recuperación), cobertura de idiomas concreta ni composición del entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de IBM por si añade requisitos adicionales.
-- La ficha de HF no tiene el campo de idiomas poblado, por lo que el alcance multilingüe concreto no está documentado en la información disponible.
+- Los textos de mas de 512 tokens deben trocearse: el grafo estatico no admite longitudes mayores, aunque el modelo base llegue a 32768.
+- Los prefijos tipo `query: ` no forman parte del contrato del modelo; la model card indica que pueden mejorar la similitud simetrica (STS17 de 0,783 a 0,826) pero empeoran la recuperacion (recall@5 de 0,900 a 0,860), por lo que para RAG debe usarse texto plano.
+- No es un modelo generativo: no produce texto, respuestas ni codigo; solo vectores.
+- No se documenta el conjunto de idiomas exacto soportado ni los sesgos conocidos.
+- En `litert-lm`, `insert_special_tokens` debe mantenerse en `True`: el fichero declara el token de inicio de secuencia como posicion CLS y desactivar la opcion devuelve vectores incorrectos sin aviso.
+- La cuantizacion int8 requiere CPU o XNNPACK: en un Galaxy S26 no compila en ningun acelerador, mientras que fp16 en XNNPACK consume hasta 3700 MiB y es hasta 6 veces mas lento.
+- El truncamiento Matryoshka a 256 dimensiones esta documentado en el modelo base pero no verificado en la conversion LiteRT.
+- La licencia Apache 2.0 no impone restricciones adicionales para uso comercial segun la informacion disponible, pero conviene revisar los terminos del modelo base de IBM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/granite-embedding-311m-multilingual-r2
-- Modelo base de IBM: https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2
-- Repositorio LiteRT (runtime): no se proporciona URL en la información disponible
-- Paquete `litert-lm` (pip, versión ≥ 0.17.0): no se proporciona URL en la información disponible
-- Paper, blog o demo oficiales: no disponibles en la información proporcionada
+- Hugging Face (conversion LiteRT): https://huggingface.co/litert-community/granite-embedding-311m-multilingual-r2
+- Modelo base (IBM): https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2
+- Fichero `granite-embedding-311m-r2_wi8fc.litertlm`: https://huggingface.co/litert-community/granite-embedding-311m-multilingual-r2/blob/main/granite-embedding-311m-r2_wi8fc.litertlm

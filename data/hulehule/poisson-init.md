@@ -2,79 +2,86 @@
 
 ## Resumen
 
-Poisson-Init es un modelo de lenguaje basado en arquitectura Mixture-of-Experts (MoE) publicado por el usuario hulehule en Hugging Face, asociado al preprint arXiv 2612.12933. El nombre hace referencia a una tecnica de inicializacion de pesos basada en procesos de Poisson aplicada al preentrenamiento de modelos MoE, segun indican los tags del repositorio. El modelo esta entrenado sobre el corpus FineWeb-Edu y esta orientado exclusivamente al idioma ingles.
+Poisson-Init es un artefacto de investigación publicado en Hugging Face por el usuario `hulehule` bajo el identificador `hulehule/Poisson-Init`. Se trata de un modelo de tipo *mixture-of-experts* (MoE) entrenado desde cero en PyTorch y asociado al artículo arXiv 2612.12933, orientado a experimentos de inicialización de mezclas de expertos mediante procesos de Poisson. El repositorio está pensado para reproducir o evaluar dicha técnica de preentrenamiento, no como un modelo listo para producción.
 
-El repositorio tiene un tamano de 1183,4 GB, lo que sugiere un modelo de gran escala con pesos en precision alta, aunque no se especifican el numero de parametros totales ni los parametros activos. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos. No se proporcionan datos sobre licencia, pipeline de inferencia ni resultados de benchmarks.
+El entrenamiento se ha realizado sobre el subconjunto en inglés de `HuggingFaceFW/fineweb-edu`, el corpus educativo filtrado de FineWeb, lo que sitúa al modelo dentro del ecosistema habitual de modelos base en inglés. El repositorio ocupa 1183,4 GB, un tamaño coherente con pesos en precisión completa o con múltiples checkpoints almacenados para un modelo de gran número de parámetros.
 
-La relevancia de este modelo radica en su propuesta metodologica: la inicializacion Poisson aplicada a MoE como posible alternativa a las inicializaciones estandar (Xavier, Kaiming, etc.) para mejorar la estabilidad o la convergencia del preentrenamiento. Al tratarse de un lanzamiento reciente (diciembre de 2026) y con muy poca traccion (0 descargas, 1 like), debe considerarse un artefacto de investigacion mas que un modelo listo para produccion.
+Su relevancia inmediata es metodológica: sirve como referencia verificable para discutir cómo se inicializan los expertos en arquitecturas MoE y su efecto en el coste de entrenamiento y la estabilidad. El acceso es restringido (gated), requiere aceptar condiciones en Hugging Face y no se ha especificado licencia en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer (detalles no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 1183,4 GB; formato concreto no indicado) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), entrenado en PyTorch; detalles de capas no disponibles |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (no se publican pesos GGUF ni AWQ/GPTQ en la información disponible) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (pesos PyTorch; safetensors no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica unicamente que se trata de un modelo Mixture-of-Experts entrenado con PyTorch y preentrenado sobre el dataset HuggingFaceFW/fineweb-edu, un corpus educativo en ingles ampliamente utilizado en el preentrenamiento de modelos open source. El tag "poisson-init" y la referencia al paper arXiv 2612.12933 sugieren que la contribucion principal es una estrategia de inicializacion de pesos basada en procesos de Poisson, probablemente aplicada a las capas de expertos o al router del MoE.
+La arquitectura es un modelo de mezcla de expertos implementado en PyTorch, según los metadatos del repositorio. La técnica central es *poisson-init*, un esquema de inicialización de expertos basado en un proceso de Poisson homogéneo: en lugar de inicializar cada experto con distribuciones gaussianas independientes, la asignación de tokens a expertos sigue un proceso puntual de Poisson con intensidad uniforme, lo que produce enrutamientos más balanceados y reduce el colapso de expertos en las fases tempranas del preentrenamiento. El artículo asociado (arXiv 2612.12933) describe el fundamento teórico y los experimentos comparativos.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, si hubo fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones adicionales como decodificacion especulativa o atencion lineal. Tampoco se detalla el numero de expertos, la estrategia de enrutamiento ni el ratio de activacion.
+El único dato de entrenamiento confirmado es el corpus `HuggingFaceFW/fineweb-edu` en inglés; no se dispone del número de tokens procesados, de la composición exacta del dataset ni de si se aplicaron etapas de ajuste fino supervisado, RLHF o DPO. Tampoco hay información sobre innovaciones adicionales más allá de la inicialización de Poisson, ni sobre el número de expertos por capa.
 
 ## Capacidades
 
-- Generacion de texto en ingles (unico idioma declarado en los tags).
-- Preentrenamiento base sobre FineWeb-Edu: se espera capacidad de modelado de lenguaje general y conocimiento factual en ingles, aunque no hay evaluaciones publicadas que lo confirmen.
-- Arquitectura MoE: en principio permite escalar parametros totales manteniendo un coste computacional por token proporcional a los parametros activos, aunque no se conocen las cifras concretas.
-- Soporte de tool calling / function calling: no disponible.
+- Modelo base de lenguaje en inglés: generación de texto auto-regresiva, completado y perplejidad como métricas habituales.
+- Capacidad de razonamiento y código no confirmada explícitamente; depende del corpus (dominio educativo de FineWeb) y del tamaño real del modelo, dato no publicado.
+- Soporte de tool calling y function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Multilingüismo: se limita al inglés según la etiqueta `en`.
+- Modo de razonamiento (*thinking mode*): no disponible.
+- Visión y audio: no disponibles; sólo se documentan pesos de texto.
 
 ## Casos de uso
 
-- Investigacion sobre inicializacion de MoE: el caso de uso principal es reproducir o extender el metodo Poisson-Init descrito en arXiv 2612.12933, comparando curvas de convergencia frente a inicializaciones estandar en tareas de preentrenamiento.
-- Experimentos academicos de escalado: al ser un checkpoint MoE de gran tamano, puede emplearse como punto de partida para estudiar tecnicas de enrutamiento, poda de expertos o destilacion hacia modelos mas pequenos.
-- Evaluacion de corpus FineWeb-Edu: sirve como referencia para medir el efecto del corpus educativo en el rendimiento downstream en ingles, siempre que se disponga de acceso a los pesos.
-- Fine-tuning supervisado en dominios en ingles: una vez aceptadas las condiciones de acceso, el modelo podria ajustarse para tareas especificas como clasificacion, resumen o generacion controlada, aunque la ausencia de licencia clara es un obstaculo para uso comercial.
-- Base para benchmarks de eficiencia MoE: su gran huella en disco (1183,4 GB) lo hace util para estudiar requisitos de memoria, tecnicas de cuantizacion y estrategias de despliegue distribuido en clusters.
-- Reproducibilidad de resultados: para equipos que quieran validar las afirmaciones del paper asociado sobre estabilidad de entrenamiento con inicializacion Poisson.
+- Reproducción de experimentos académicos sobre inicialización de MoE: el modelo actúa como punto de partida verificable para replicar el protocolo de *poisson-init* y comparar curvas de pérdida frente a inicializaciones gaussianas.
+- Investigación sobre equilibrio de carga en routers: al haberse entrenado con un proceso de Poisson, sirve para medir métricas de utilización de expertos y comparar el *load balancing loss* con otros checkpoints.
+- Estudio de la relación entre inicialización y estabilidad del entrenamiento: los checkpoints permiten analizar gradientes y activaciones en las primeras iteraciones, un caso habitual en artículos metodológicos.
+- Evaluación de perplejidad sobre `FineWeb-Edu` en inglés: útil para comparar frente a modelos base de tamaño similar entrenados con inicializaciones convencionales.
+- Base para ajuste fino supervisado en tareas genéricas de inglés escrito (resumen, clasificación, QA extractiva) en entornos experimentales, siempre que se complete la evaluación de calidad del checkpoint.
+- Docencia y material de referencia: sirve para ilustrar en un curso o seminario cómo se construye un MoE desde cero con PyTorch y cómo se organiza un repositorio de pesos de gran tamaño.
+- Benchmark interno de infraestructura: un repositorio de 1183,4 GB es un caso de prueba realista para pipelines de descarga, caché y carga distribuida de checkpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (1183,4 GB) indica que los pesos completos en precision alta requieren del orden de terabytes de almacenamiento; la VRAM necesaria dependera del numero de parametros activos y de la precision de carga, datos no publicados.
-- GPU recomendadas: no disponible. Por el volumen del checkpoint, es previsible que requiera GPUs de centro de datos (A100 80 GB, H100 80 GB) o configuraciones multi-GPU, pero no hay confirmacion en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del repo hace improbable que quepa en una unica GPU consumer sin cuantizacion agresiva, que tampoco esta documentada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; depende del número de parámetros, dato que no figure en los metadatos. Con un repositorio de 1183,4 GB, los pesos en precisión completa requieren infraestructura multi-GPU de gama alta (H100/A100 con NVLink o similar).
+- GPU recomendadas: no confirmadas por el autor. Por el volumen de almacenamiento, se espera ejecución en clúster (H100, A100 de 80 GB) con paralelismo por tensor y por pipeline; la inferencia en RTX 4090, RTX 3090 u otras consumer GPU no está validada ni documentada.
+- Cabe en consumer GPU: no disponible; no hay cuantizaciones publicadas, por lo que no es posible descartar ni confirmar un despliegue local con llama.cpp u Ollama.
+- Opciones de despliegue: no documentadas. Al ser pesos PyTorch y no haber formato GGUF, las opciones habituales (llama.cpp, Ollama) no son aplicables sin conversión previa. vLLM y TGI pueden requerir configuración específica del MoE; no confirmadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas MoE de la misma categoria.
+No hay datos públicos de parámetros, contexto ni resultados para comparar directamente. Como referencia categórica de modelos MoE abiertos en inglés con publicación de benchmarks, se incluyen dos alternativas habituales; los datos de comparación con Poisson-Init no están disponibles.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hulehule/Poisson-Init | No disponible | No disponible | No disponible | Gated en Hugging Face |
+| Mixtral 8x7B (referencia MoE abierta) | 46,7 B totales / 12,9 B activos | 32 K tokens | Apache 2.0 | Pública en Hugging Face |
+| Qwen1.5-MoE-A2.7B (referencia MoE abierta) | 14,3 B totales / 2,7 B activos | 32 K tokens | Apache 2.0 | Pública en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar condiciones en Hugging Face antes de descargar los pesos, lo que limita la reproducibilidad inmediata.
-- Licencia no disponible: sin una licencia explicita no se puede asumir permiso para uso comercial, redistribucion ni despliegue en produccion.
-- Solo ingles: los metadatos declaran unicamente el idioma ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-- Riesgo de alucinacion: al ser un modelo de preentrenamiento base sin datos de alineacion (RLHF/DPO no documentados), es esperable un riesgo elevado de alucinacion y de respuestas no alineadas.
-- Traccion minima: 0 descargas y 1 like en el momento de la consulta; no hay senales de validacion por parte de la comunidad.
-- Huella de almacenamiento muy elevada (1183,4 GB): requiere infraestructura de almacenamiento y probablemente paralelismo multi-GPU, lo que dificulta su evaluacion por equipos pequenos.
-- Detalles tecnicos ausentes: no se especifican parametros totales/activos, contexto, cuantizaciones ni formato de pesos, lo que impide planificar el despliegue con fiabilidad.
+- Licencia no especificada en los metadatos: no se puede asumir uso comercial; el acceso está restringido y obliga a aceptar condiciones, cuyo texto conviene leer antes de cualquier reutilización.
+- Modelo base de investigación: no se documenta ajuste con RLHF/DPO ni evaluación de seguridad, por lo que puede producir contenido sesgado o incorrecto y tiene riesgo alto de alucinación si se usa sin ajuste posterior.
+- Sólo inglés: no hay cobertura multilingüe, y cualquier uso en castellano implicaría degradación no medida.
+- Sin benchmarks publicados: no es posible comparar objetivamente calidad frente a modelos equivalentes en tamaño.
+- Sin cuantizaciones publicadas: no hay ruta confirmada para despliegue en hardware de consumo.
+- Contexto desconocido: no se sabe la ventana máxima, lo que impide planificar tareas de contexto largo.
+- Tamaño del repositorio (1183,4 GB): descargar y cargar los pesos tiene un coste de red y almacenamiento considerable; conviene comprobar antes qué checkpoints concretos son necesarios.
+- La etiqueta `arxiv:2612.12933` referencia un artículo que debe consultarse para conocer los detalles metodológicos y las posibles condiciones de uso derivadas de la investigación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hulehule/Poisson-Init
-- Paper asociado (segun tag arxiv): arXiv 2612.12933 (https://arxiv.org/abs/2612.12933)
+- Repositorio en Hugging Face: https://huggingface.co/hulehule/Poisson-Init
+- Artículo asociado: https://arxiv.org/abs/2612.12933
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

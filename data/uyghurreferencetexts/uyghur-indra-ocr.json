@@ -5,7 +5,7 @@
   "author": "UyghurReferenceTexts",
   "url": "https://huggingface.co/UyghurReferenceTexts/uyghur-indra-ocr",
   "created_at": "2026-12-23T06:53:42.000Z",
-  "updated_at": "2026-12-23T06:57:07.000Z",
+  "updated_at": "2026-12-24T15:19:29.000Z",
   "license": "datalab-openrail-m",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

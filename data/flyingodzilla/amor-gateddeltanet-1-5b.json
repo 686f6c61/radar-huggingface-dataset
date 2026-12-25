@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "FlyinGodzilla/AMOR-GatedDeltaNet-1.5B",
+  "slug": "flyingodzilla-amor-gateddeltanet-1-5b",
+  "author": "FlyinGodzilla",
+  "url": "https://huggingface.co/FlyinGodzilla/AMOR-GatedDeltaNet-1.5B",
+  "created_at": "2026-09-21T01:06:28.000Z",
+  "updated_at": "2026-12-25T07:14:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "amor",
+    "custom-code",
+    "pretrained",
+    "research",
+    "arxiv:2602.13215",
+    "gateddeltanet",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 33,
+  "trending_score": 0,
+  "parameters": 1524025472,
+  "parameters_human": "1.52B",
+  "storage_bytes": 12205039377,
+  "storage_human": "12.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

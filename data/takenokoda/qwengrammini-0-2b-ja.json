@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "takenokoda/QwengramMini-0.2B-JA",
+  "slug": "takenokoda-qwengrammini-0-2b-ja",
+  "author": "takenokoda",
+  "url": "https://huggingface.co/takenokoda/QwengramMini-0.2B-JA",
+  "created_at": "2026-12-25T11:42:43.000Z",
+  "updated_at": "2026-12-25T11:45:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "japanese",
+    "conversational",
+    "engram",
+    "full-scratch",
+    "ja",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 195868928,
+  "parameters_human": "195.9M",
+  "storage_bytes": 407324302,
+  "storage_human": "407 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

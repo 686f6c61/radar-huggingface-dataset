@@ -2,96 +2,119 @@
 
 ## Resumen
 
-LFM2-2.6B es un modelo de lenguaje de 2.569 millones de parametros desarrollado por Liquid AI, disenado especificamente para ejecucion en dispositivo (on-device) y entornos edge. Su arquitectura hibrida combina 22 capas de convolucion con 8 capas de atencion en un total de 30 capas, lo que reduce el coste computacional frente a un transformer puro manteniendo capacidades de generacion de texto y razonamiento.
+LFM2-2.6B es un modelo de lenguaje de 2.569.272.320 parametros desarrollado por Liquid AI, disenado para ejecucion en dispositivo (on-device) y entornos edge. Esta ficha concreta corresponde a la conversion realizada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`) de Google, pensada para el runtime LiteRT-LM, lo que permite desplegarlo en GPU de telefonos Android, Mac y CPU sin depender de infraestructura en la nube.
 
-Esta ficha corresponde a la conversion del modelo original al formato LiteRT-LM (`.litertlm`) realizada por la comunidad litert-community para el runtime LiteRT-LM de Google. La relevancia de esta version radica en que permite desplegar el modelo en moviles Android, Macs con GPU y otros dispositivos con aceleracion GPU/CPU mediante un runtime ligero, con cuantizaciones int4 e int8 que reducen el peso a 1,53 GB y 2,73 GB respectivamente.
+El modelo emplea una arquitectura hibrida con 30 capas: 22 de convolucion y 8 de atencion, lo que reduce el coste computacional frente a un transformer puramente atencional. Liquid AI lo orienta a tareas agenticas, extraccion de datos, RAG, escritura creativa y conversaciones multi-turno, y desaconseja explicitamente su uso en tareas intensivas en conocimiento o programacion.
 
-Liquid AI posiciona LFM2 para tareas agenticas, extraccion de datos, RAG, escritura creativa y conversaciones multiturno, y desaconseja su uso en tareas intensivas en conocimiento o programacion. Es el unico modelo de la familia LFM2 que incorpora razonamiento hibrido dinamico mediante etiquetas think.
+Su relevancia actual radica en que es el unico modelo de la familia LFM2 que incorpora razonamiento hibrido dinamico (etiquetas think) para prompts complejos o multilingues, y en que la version int4 ocupa solo 1,53 GB, lo que lo hace viable en hardware de consumo y movil. El contexto declarado es de 32.768 tokens, aunque los ficheros de este repositorio estan limitados a 4096.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 22 capas de convolucion + 8 capas de atencion (30 capas totales) |
+| Arquitectura | Hibrida: 22 capas de convolucion y 8 de atencion (30 capas) |
 | Parametros totales | 2.569.272.320 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens segun Liquid AI; 4.096 tokens en estos archivos LiteRT-LM |
-| Tipos de cuantizacion | int4 (blockwise-32 + OCTAV) e int8 (dinamica en linears + embedding int8) |
-| Idiomas soportados | Ingles, arabe, chino, frances, aleman, japones, coreano y espanol |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens segun Liquid AI; 4096 tokens en estos ficheros |
+| Tipos de cuantizacion | int4 (blockwise-32 + OCTAV en linears, int8 en lm_head y embedding) e int8 (dynamic en linears y embedding, convs en float) |
+| Idiomas soportados | Ingles, arabe, chino, frances, aleman, japones, coreano y espanol (segun Liquid AI) |
+| Licencia | lfm1.0 (etiquetada como "other") |
+| Formato de pesos | litertlm (LiteRT-LM) |
+
+Ficheros disponibles:
+
+| Fichero | Receta | Tamano | sha256 |
+|---|---|---|---|
+| `LFM2-2.6B_int4_v0200.litertlm` (recomendado para LiteRT-LM 0.20.0 en GPU) | int4 con export y composites de GPU, ShortConv state channels-last | 1.53 GB | `7fe785dbbac4ac33d4af225b0de7eee179d21094467d62618d083e2bac17bbe8` |
+| `LFM2-2.6B_int8_v0200.litertlm` | int8 en linears y embedding, filtros ShortConv en float | 2.73 GB | `1a90bcdd9e61ef0145e908f90cf7830293e209d17bde64260d05430a5867e90f` |
+| `LFM2-2.6B_int8.litertlm` | int8 dynamic en linears y embedding, convs en float | 2.72 GB | `a3dadf41fdb0165149ec2e226125ff65b37e605b09c4763267b652ff64802220` |
+| `LFM2-2.6B_int4.litertlm` | int4 blockwise-32 + OCTAV en linears, int8 en lm_head y embedding | 1.53 GB | `7fd5dc3f31f6dcddf9ceaad02c0dee90195e65c431b45668e7d238fe10428879` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura hibrida que alterna capas de convolucion (ShortConv) con capas de atencion, lo que reduce el coste de atencion cuadratica en secuencias largas. La version LiteRT-LM mantiene los 2.569 millones de parametros distribuidos en 30 capas. Los archivos de cuantizacion aplican recetas especificas: el int4 usa cuantizacion blockwise-32 con OCTAV en las capas lineales, int8 en lm_head y embedding; el int8 usa cuantizacion dinamica en linears con embedding int8 y convoluciones en float.
+La arquitectura es una hibrida lineal-atencional: de las 30 capas, 22 son convolucionales ShortConv y 8 son de atencion, lo que reduce el coste frente a una atencion completa en todos los niveles y favorece la inferencia con memoria acotada en dispositivos limitados. El modelo incluye razonamiento hibrido dinamico, es decir, un rastro de razonamiento entre etiquetas think que se activa para prompts complejos o multilingues; segun Liquid AI, es el unico LFM2 que incorpora esta capacidad.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card original de Liquid AI no se incluye en la informacion proporcionada. Como innovacion destacable, Liquid AI indica que LFM2-2.6B es el unico modelo de la familia que usa razonamiento hibrido dinamico, generando una traza entre etiquetas think para prompts complejos o multilingues.
+La conversion a LiteRT-LM se realizo con litert-torch. Las recetas de cuantizacion combinan int4 o int8 en proyecciones lineales y embedding, manteniendo en float los filtros ShortConv y optimizando el estado de la convolucion en formato channels-last en las variantes `_v0200`. Sobre los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO) no hay informacion disponible en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en ocho idiomas (ingles, arabe, chino, frances, aleman, japones, coreano y espanol).
-- Razonamiento hibrido dinamico con etiquetas think para prompts complejos o multilingues.
-- Extraccion de datos estructurados (fechas, entidades) a partir de texto.
-- Conversaciones multiturno con contexto de hasta 4.096 tokens en estos archivos.
-- Tareas agenticas y RAG segun las recomendaciones de Liquid AI.
+- Generacion de texto y conversaciones multi-turno con contexto de hasta 4096 tokens en estos ficheros (32.768 en el modelo original).
+- Razonamiento dinamico: traza entre etiquetas think activada para prompts complejos o multilingues.
+- Tareas agenticas y flujos de varios pasos.
+- Extraccion de datos estructurados (por ejemplo, fechas, entidades) y soporte de pipelines RAG.
 - Escritura creativa.
-- No se menciona soporte explicito de tool calling ni function calling en la informacion disponible.
-- No se menciona soporte de vision ni audio.
+- Multilingue: ocho idiomas declarados (ingles, arabe, chino, frances, aleman, japones, coreano y espanol).
+- Ejecucion on-device en GPU de telefonos Android y Mac, y en CPU.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Extraccion de fechas y entidades en dispositivo: el modelo puede procesar texto libre y devolver campos estructurados, como demuestra el ejemplo de la model card extrayendo fechas de una frase sobre una reunion. Es adecuado por su tamano reducido (1,53 GB en int4) y su capacidad de ejecucion local sin conexion.
-- Asistente conversacional en moviles Android: con 4.096 tokens de contexto y cuantizacion int4, cabe en telefonos de gama alta (probado en Galaxy S26) y permite conversaciones multiturno sin depender de la nube.
-- RAG local en edge: Liquid AI recomienda LFM2 para RAG; el modelo puede responder preguntas sobre documentos recuperados localmente en dispositivos con recursos limitados.
-- Escritura creativa asistida en aplicaciones de escritorio: en Mac M4 Max con GPU, el archivo int4 v0200 alcanza 219,9 tok/s, lo que permite generacion interactiva de texto en tiempo real.
-- Clasificacion y etiquetado de texto multilingue: al soportar ocho idiomas, puede usarse para tareas de clasificacion o extraccion en pipelines locales sin enviar datos a servidores externos.
-- Prototipado rapido de agentes con LiteRT-LM: el runtime permite ejecutar el modelo via `uvx` con un solo comando, lo que facilita pruebas de conceptos agenticos en entornos de desarrollo.
+- Extraccion de datos en movil: el modelo responde a tareas del tipo "extrae las fechas de este texto" con un fichero int4 de 1,53 GB; en una prueba en Galaxy S26 con GPU respondio 7 de 8 preguntas de control con una build de LiteRT-LM main.
+- Asistente conversacional offline en Android: el fichero `LFM2-2.6B_int4_v0200.litertlm` esta pensado para la GPU del telefono, lo que permite conversaciones multi-turno sin conexion a red.
+- RAG en dispositivos: con contexto de 4096 tokens se pueden incorporar fragmentos documentales reducidos para responder preguntas locales sin mover datos a la nube.
+- Escritura creativa en Mac: la decodificacion de 219,9 tok/s en M4 Max con LiteRT-LM 0.20.0 permite tareas interactivas de generacion de texto.
+- Agente de pasos multiples en aplicaciones edge: Liquid AI lo orienta a tareas agenticas; su tamano permite incrustarlo en aplicaciones de escritorio o moviles.
+- Procesamiento en CPU en entornos sin GPU: la variante int8 en CPU sirve para servidores ligeros o portatiles; en M4 Max procesa prefill de 1024 tokens mas 256 decodificados en 9,10 s.
+- Fine-tuning para casos de uso concretos: Liquid AI recomienda ajustarlo en dominios acotados en lugar de usarlo como modelo de proposito general.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados parciales de evaluacion en GSM8K (n=100) e IFEval-lite (n=120), indicando que los archivos int8 e int4 quedan a menos de dos items del modelo bf16. No se incluyen los valores numericos concretos en la informacion proporcionada.
+| Prueba | int4 | int8 | bf16 | Nota |
+|---|---|---|---|---|
+| GSM8K (n=100) | A menos de 2 items del bf16 | A menos de 2 items del bf16 | Referencia | Segun la model card |
+| IFEval-lite (n=120) | A menos de 2 items del bf16 | A menos de 2 items del bf16 | Referencia | Segun la model card |
 
-| Metrica | Resultado |
-|---|---|
-| GSM8K (n=100) | int8 e int4 a menos de 2 items del bf16 (valores no disponibles) |
-| IFEval-lite (n=120) | int8 e int4 a menos de 2 items del bf16 (valores no disponibles) |
-| Throughput Mac M4 Max GPU (int4 v0200) | 219,9 tok/s |
-| Throughput Mac M4 Max GPU (int4 anterior) | 174,0 tok/s |
-| Throughput Galaxy S26 GPU (int4 _v0190) | 31,1 tok/s |
-| Throughput Galaxy S26 GPU (int4 anterior) | 26,8 tok/s |
+Tiempos para 1024 tokens de prefill mas 256 decodificados (contexto 2048):
+
+| Segundos | Mac M4 Max | Galaxy S26 |
+|---|---|---|
+| int4 GPU | 1.98 | 10.70 |
+| int8 GPU | 2.45 | 13.47 |
+| int8 CPU | 9.10 | 18.17 |
+| int4 CPU | 10.75 | 23.54 |
+
+Throughput en Mac M4 Max GPU con LiteRT-LM 0.20.0 (2026-11-25): `LFM2-2.6B_int4_v0200.litertlm` decodifica a 219,9 tok/s frente a 174,0 tok/s de una version anterior de `LFM2-2.6B_int4.litertlm`.
+
+No se han publicado resultados de MMLU, HumanEval u otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: 1,53 GB para los archivos int4 y 2,72-2,73 GB para los int8.
-- GPU recomendadas: Mac M4 Max (GPU), Snapdragon Galaxy S26 (GPU). No se especifican otras GPU de escritorio.
-- Cabe en consumer GPU y en moviles de gama alta; probado en Galaxy S26 y Mac M4 Max.
-- Opciones de despliegue: LiteRT-LM 0.20.0 (GPU y CPU), LiteRT-LM 0.19.0-0.19.2 (GPU con archivo `_v0190`, CPU con int8/int4). Se ejecuta via `uvx --from litert-lm==0.20.0 litert-lm run`.
-- Latencia y throughput: 219,9 tok/s en Mac M4 Max GPU con int4 v0200; 31,1 tok/s en Galaxy S26 GPU con int4 _v0190.
-- Requisito de Python: 3.10 o superior para litert-lm 0.20.0 desde PyPI.
+- VRAM/memoria: int4 requiere aproximadamente 1,53 GB de peso y int8 aproximadamente 2,72 a 2,73 GB.
+- GPU recomendadas: GPU de Mac (medido en M4 Max) y GPU de telefono Android con Snapdragon (medido en Galaxy S26). No hay datos para GPU de escritorio tipo A100, H100 o RTX 4090, ya que el formato litertlm esta orientado a dispositivo y no a servidor.
+- Cabe en GPU de consumo y movil: si, en las variantes int4 e int8, al menos en el hardware probado (Mac M4 Max y Galaxy S26).
+- Despliegue: runtime LiteRT-LM. Se recomienda `LiteRT-LM 0.20.0` con GPU para `_v0200`; en CPU se usa `LFM2-2.6B_int4.litertlm`; en LiteRT-LM 0.19.0 a 0.19.2 en CPU, `LFM2-2.6B_int8.litertlm` o `LFM2-2.6B_int4.litertlm`. litert-lm 0.20.0 desde PyPI lee Python 3.10 o superior. Ejemplo: `uvx --from litert-lm==0.20.0 litert-lm run --from-huggingface-repo=litert-community/LFM2-2.6B LFM2-2.6B_int4_v0200.litertlm --backend gpu --cache no --prompt "..."`.
+- Latencia y throughput: 219,9 tok/s en M4 Max GPU (int4, v0200); 1,98 s para 1024 prefill mas 256 decode en M4 Max GPU (int4) y 10,70 s en Galaxy S26 GPU (int4).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada. Como referencia estructural, el modelo base es LiquidAI/LFM2-2.6B, del que esta version es una conversion cuantizada al formato LiteRT-LM.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2-2.6B (LiteRT-LM, este repo) | 2.569.272.320 | 4096 en estos ficheros; 32.768 en LiquidAI/LFM2-2.6B | 219,9 tok/s en M4 Max GPU con int4 v0200 | lfm1.0 | Hugging Face, litert-community |
+| LiquidAI/LFM2-2.6B | 2.569.272.320 | 32.768 | No disponible | lfm1.0 | Hugging Face, LiquidAI |
+| LFM2.5-2.6B (litert-community) | No disponible | No disponible | No disponible | No disponible | Hugging Face, litert-community |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| litert-community/LFM2-2.6B | 2.569 M | 4.096 (en estos archivos) | lfm1.0 | LiteRT-LM |
-| LiquidAI/LFM2-2.6B | 2.569 M | 32.768 | lfm1.0 | safetensors (no confirmado) |
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Liquid AI desaconseja su uso en tareas intensivas en conocimiento y programacion; recomienda fine-tuning para casos de uso concretos.
-- El contexto en estos archivos LiteRT-LM esta limitado a 4.096 tokens, frente a los 32.768 del modelo original.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Restricciones de licencia: licencia lfm1.0 (other); es necesario revisar los terminos en el enlace de licencia antes de uso comercial.
-- Problemas conocidos del runtime: en litert-lm 0.19.2 con GPU, los archivos `_v0200` imprimen texto corrupto sin error; en 0.19.0-0.19.2 debe usarse `LFM2-2.6B_int4_gpu_composite_v0190.litertlm` en GPU; en 0.17.1 el int8 respondio de forma incorrecta a una pregunta sobre la capital de Francia.
-- `LFM2-2.6B_int4_v0200.litertlm` no se ha probado en iOS ni en telefonos con LiteRT-LM 0.20.0; en Galaxy S26 GPU respondio 7 de 8 preguntas de control con un build main que incluye LiteRT #11565.
-- El archivo int8 de 2026-12-13 no se ha probado en GPU.
+- Liquid AI desaconseja su uso en tareas intensivas en conocimiento y en programacion.
+- El contexto real en estos ficheros es de 4096 tokens, frente a los 32.768 declarados para el modelo original.
+- Riesgo de alucinacion: no se documenta; el modelo esta orientado a extraccion y RAG, tareas sensibles a este problema.
+- Problemas de runtime conocidos: con LiteRT-LM 0.19.2 en GPU (Mac M4 Max), `_v0200` imprimio texto corrupto sin error y con codigo de salida 0; para GPU en 0.19.0 a 0.19.2 debe usarse `LFM2-2.6B_int4_gpu_composite_v0190.litertlm`; en 0.20.0 se recomienda `_v0200` en GPU.
+- `LFM2-2.6B_int4_v0200.litertlm` no se ha probado en iOS ni en telefonos con LiteRT-LM 0.20.0.
+- En litert-lm 0.17.1, versiones antiguas de `LFM2-2.6B_int8.litertlm` respondieron de forma incorrecta a preguntas simples.
+- `LFM2-2.6B_int8.litertlm` (2,72 GB) no se ha medido en iOS.
+- Licencia lfm1.0: revisar las condiciones comerciales en el enlace de licencia antes de usarlo en produccion; la etiqueta del repositorio es "other".
+- El modelo requiere ajuste fino para dominios concretos segun las recomendaciones del autor.
+- No se han determinado sesgos conocidos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2-2.6B
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/LFM2-2.6B
 - Modelo base: https://huggingface.co/LiquidAI/LFM2-2.6B
 - Licencia: https://huggingface.co/LiquidAI/LFM2-2.6B/blob/main/LICENSE
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- PR LiteRT #11565: https://github.com/google-ai-edge/LiteRT/pull/11565
+- PR de LiteRT: https://github.com/google-ai-edge/LiteRT/pull/11565
+- Modelo relacionado: https://huggingface.co/litert-community/LFM2.5-2.6B
+- Fichero recomendado para GPU: https://huggingface.co/litert-community/LFM2-2.6B/blob/main/LFM2-2.6B_int4_v0200.litertlm
+- Fichero para CPU: https://huggingface.co/litert-community/LFM2-2.6B/blob/main/LFM2-2.6B_int4.litertlm

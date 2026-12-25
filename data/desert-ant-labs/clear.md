@@ -2,103 +2,90 @@
 
 ## Resumen
 
-Clear es un modelo de mejora de voz (speech enhancement) para ejecución en dispositivo, desarrollado por Desert-Ant-Labs. Resuelve tres tareas sobre audio de voz ruidoso: reducción de ruido, eliminación de reverberación (dereverberation) y normalización de sonoridad, con salida a 48 kHz. Su propuesta diferencial es ofrecer calidad de "estudio" sin depender de servicios en la nube, orientado a podcasters, creadores de vídeo y aplicaciones de voz.
+Clear es un modelo de mejora de voz (speech enhancement) orientado a la inferencia en el dispositivo, desarrollado por Desert Ant Labs. Su función es tomar audio de voz grabado en condiciones acústicas deficientes (ruido ambiental, reverberación de salas sin tratar) y devolver una señal con calidad de estudio: elimina ruido, aplica dereverberación y normaliza la sonoridad, con salida a 48 kHz.
 
-Técnicamente se distribuye como pesos en formatos TFLite y ONNX, con ejecución nativa mediante Core ML en Apple (iOS, macOS, tvOS, visionOS) y mediante los "Ant Kernels" en Android, Linux, Windows y navegador (WebAssembly), además de Node. El repositorio ocupa 0,4 GB, lo que indica un modelo compacto pensado para inferencia local y en tiempo real. La información pública no detalla arquitectura interna, número de parámetros ni datos de entrenamiento.
+El modelo se distribuye a través del SDK propio de la compañía (Desert Ant Core, versión 7.1.1 o superior) con bindings nativos para Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android) y JavaScript/TypeScript (navegador mediante WebAssembly y Node con builds nativos para linux-x64, linux-arm64 y darwin-arm64). El repositorio de pesos ocupa aproximadamente 0,4 GB y el paquete incluye formatos TFLite, ONNX y Core ML.
 
-Su relevancia actual radica en el despliegue móvil y en el procesado de audio en tiempo real sin coste de nube: la SDK descarga los pesos desde Hugging Face en el primer uso y los cachea, y expone métricas de calidad como LUFS medidos y pico real (true peak) en dBFS.
+Su relevancia actual radica en que cubre un caso de uso muy concreto —podcast, grabación de voz en movilidad, aplicaciones de voz— sin depender de servicios en la nube ni de GPUs: el modelo se ejecuta en CPU y aceleradores móviles, y la propia documentación reporta un coste de 1,8x en una pasada mono cuando se preserva estéreo. Cuenta con 15.522 descargas y 73 likes en Hugging Face, con pesos etiquetados como v0.4.1 y actualización del repositorio el 23 de diciembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (procesado de audio por ventanas; no se especifica tamaño) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (es un modelo de audio, independiente del idioma de la voz) |
-| Licencia | desert-ant-labs-source-available ("other", enlace: https://license.desertant.com/) |
-| Formato de pesos | TFLite, ONNX, Core ML (SDK con builds nativos para Linux x64, Linux arm64 y Darwin arm64) |
-| Frecuencia de salida | 48 kHz |
-| Canales | Mono por defecto; estéreo opcional (coste ~1,8x respecto a mono) |
-| Versión de pesos | v0.4.1 |
-| Tamaño del repositorio | 0,4 GB |
-| Plataformas | iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador, Node |
-| Pipeline | audio-to-audio |
+| Arquitectura | no disponible (modelo de audio-to-audio; no se detalla en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no aplica (modelo de audio; no se especifica ventana de procesamiento) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos TFLite, ONNX y Core ML) |
+| Idiomas soportados | no disponible (procesa voz; no se lista cobertura por idioma) |
+| Licencia | desert-ant-labs-source-available (source-available, enlace a license.desertant.com) |
+| Formato de pesos | TFLite, ONNX, Core ML (repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo (tipo de red, capas, mecanismo de atención o diseño de dominio temporal/frecuencial). Tampoco hay datos sobre el conjunto de entrenamiento, número de horas de audio, composición del dataset ni uso de técnicas de ajuste fino o preferencias.
+No se han publicado detalles de la arquitectura interna en la información disponible. La model card no documenta el tipo de red (transformer, SSM, U-Net espectral, etc.), el número de parámetros ni la composición del dataset de entrenamiento. Sí se explicita que el modelo procesa un canal a la vez (una pasada de inferencia por canal), lo que motiva el coste de 1,8x medido al preservar estéreo frente al modo mono.
 
-Los elementos técnicos documentados son de despliegue y post-procesado más que de arquitectura: el modelo procesa un canal por pasada, la SDK aplica un máster conjunto de los canales con una única ganancia y una única envolvente de limitador, y ofrece presets de sonoridad (por ejemplo, `LoudnessPreset.SPOTIFY` y `targetLUFS: "spotify"`) junto con medición de pico real (`measuredTruePeakDBFS`). Existen dos variantes del modelo, de igual tamaño y velocidad, diferenciadas por su perfil sonoro; solo la SDK de Swift permite seleccionarlas (`Clear(variant: .clearNatural)`).
+Sí están documentadas las características funcionales del procesado: reducción de ruido (HVAC, teclado, clics, hum de sala, ventiladores de portátil), dereverberación sin añadir reverberación sintética, realce de medios-graves para dar cuerpo a la voz y masterización conjunta de canales con una única ganancia y una única envolvente de limitador, de modo que la imagen estéreo grabada se mantiene. La salida se masteriza a 48 kHz y se reportan métricas de True Peak (dBFS) y de sonoridad medida en LUFS. No se mencionan RLHF/DPO ni etapas de ajuste con preferencias, algo esperable en un modelo de señal.
 
 ## Capacidades
 
-- Reducción de ruido de fondo: HVAC, clics de teclado, ruido de ratón, golpes de micrófono, zumbido de sala, ventiladores de portátil y ambiente de cafetería.
-- Eliminación de reverberación de espacios no tratados (habitaciones, oficinas, habitaciones de hotel), sin añadir reverberación propia.
-- Normalización de sonoridad con presets configurables y medición de LUFS y true peak en dBFS.
-- Realce tonal: refuerza los medios-graves para que la voz no suene fina ni distante.
-- Preservación de textura vocal: respiraciones, plosivas y consonantes S, T y F sin picos duros.
-- Salida a 48 kHz, mono por defecto y estéreo opcional con modo `preserve`.
-- Procesado en tiempo real con métrica `realtimeFactor` y desglose de tiempos por fase (`phaseTimings.modelPredictSec`).
-- Ejecución en dispositivo (Core ML en Apple, Ant Kernels en Android, Linux, Windows y WebAssembly en navegador).
-- API en Swift, Kotlin y JavaScript/TypeScript, con variante nativa de Node para Linux x64, Linux arm64 y Darwin arm64.
-- No dispone de generación de texto, tool calling, agentes, visión ni capacidades multilingües de lenguaje: es un modelo exclusivamente de audio-a-audio.
+- Mejora de voz audio-to-audio: reducción de ruido ambiental y supresión de ruido de fondo.
+- Dereverberación: elimina el eco de habitaciones sin tratar (dormitorios, oficinas, habitaciones de hotel).
+- Normalización de sonoridad: presets de mastering dirigidos, incluido `spotify`, con medición de LUFS y True Peak en dBFS.
+- Salida a 48 kHz independientemente de la frecuencia de entrada.
+- Modo mono por defecto y modo estéreo opcional (`channelMode: preserve`) con masterización conjunta de canales y opción de balanceado por canal (`balanceChannelsLUFS`).
+- Ejecución en el dispositivo: Core ML en Apple, Ant Kernels/WebAssembly en navegador, builds nativos en Android, Linux y Windows.
+- Procesado por fichero (ruta de entrada/salida) y en memoria (devuelve bytes WAV en Swift; arrays Float32 en JS/Kotlin).
+- Informes de diagnóstico por llamada: factor de tiempo real (`realtimeFactor`), `phaseTimings.modelPredictSec`, picos medidos.
 
 ## Casos de uso
 
-- Producción de pódcast en movilidad: grabar en una cafetería o habitación sin tratar y obtener una señal limpia con sonoridad normalizada a 48 kHz, sin subir el audio a un servicio en la nube.
-- Edición de vídeo para creadores: limpiar pistas de voz captadas con micrófonos Bluetooth o micrófonos integrados de portátil antes de mezclarlas, aprovechando el realce de medios-graves para que la voz encaje en la mezcla.
-- Aplicaciones de voz en iOS y Android: integrar la SDK (Swift o Kotlin) para preprocesar la entrada del micrófono en llamadas, notas de voz o asistentes, con inferencia local y sin coste por minuto.
-- Grabadoras de reuniones: eliminar ruido de sala y reverberación en audio captado con micrófonos de teléfono, manteniendo respiraciones y plosivas para que la transcripción posterior sea más fiable.
-- Procesado por lotes en servidor: usar el subpath nativo de Node (`@desert-ant-labs/clear/native`) para limpiar archivos subidos por usuarios en un backend Linux, con pesos cacheados tras la primera descarga.
-- Limpieza en el navegador: emplear el build WebAssembly para ofrecer mejora de voz en una aplicación web sin enviar el audio al servidor, útil por privacidad y latencia.
-- Normalización por plataforma de distribución: aplicar presets de sonoridad (por ejemplo, Spotify) para publicar episodios con niveles consistentes y control del true peak.
-- Restauración de material de archivo con reverberación: aplicar dereverberation a grabaciones realizadas en habitaciones de hotel u oficinas para acercarlas a un sonido de estudio tratado.
+- Edición de podcast en movilidad: el creador graba con un micrófono Bluetooth o el micrófono del portátil y pasa el audio por Clear para obtener un sonido cercano, sin sala y con la voz presente en la mezcla.
+- Aplicaciones de grabación en Android/iOS: integrar el SDK Kotlin o Swift para aplicar la mejora al cerrar la grabación, sin subir el audio a un servidor; la salida a 48 kHz se puede usar directamente como máster.
+- Atención al cliente con voz en tiempo real: limpiar la señal de entrada del usuario (auriculares, altavoz) antes de enviarla a un sistema de ASR, lo que reduce errores de transcripción en entornos ruidosos.
+- Vídeo y content creators: limpiar el audio de grabaciones con la cámara del móvil (viento, tráfico, reverberación de habitación) y normalizar la sonoridad al preset de la plataforma antes de publicar.
+- Producción de audio en automoción o entornos industriales: aplicar la limpieza en dispositivos embebidos con Linux o Android sin uso de GPU, aprovechando la ejecución por CPU con los Ant Kernels.
+- Herramientas de accesibilidad: mejorar la inteligibilidad de grabaciones de voz en aplicaciones para personas con dificultades auditivas, usando la dereverberación y la normalización de volumen.
+- Procesado de pipelines en Node.js: usar el subpath nativo `@desert-ant-labs/clear/native` para limpiar lotes de audios en un backend sin GPU (linux-x64, linux-arm64, darwin-arm64).
+- Demos y pruebas en navegador: ejecución en WebAssembly para validar la calidad de un fichero antes de integrar el SDK en producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas operativas cualitativas (el modo estéreo cuesta aproximadamente 1,8 veces una pasada mono) y métricas de salida medibles en tiempo de ejecución (LUFS y true peak en dBFS), sin valores numéricos de referencia ni comparaciones con otros sistemas.
+No se han publicado resultados de benchmarks en la información disponible. La model card no reporta métricas objetivas (PESQ, STOI, DNSMOS, ni latencias en milisegundos); solo se cita un coste relativo de 1,8x al procesar estéreo frente a mono, que es un dato de ingeniería, no un benchmark de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio completo ocupa 0,4 GB, por lo que el peso en memoria de los pesos es del orden de cientos de megabytes, pero no se especifica el consumo exacto por runtime.
-- GPU recomendadas: no disponible. El despliegue documentado es en dispositivo (Core ML en Apple, Ant Kernels en Android, Linux, Windows y WebAssembly), no en GPU de servidor.
-- Cabe en hardware de consumo: sí, por diseño; se ejecuta en iPhone, Android, portátiles y navegador. No se enumeran modelos concretos de GPU.
-- Opciones de despliegue: SDK de Desert-Ant-Labs para Swift (Core ML), Kotlin (Android), JavaScript/TypeScript (navegador vía WebAssembly y Node nativo para linux-x64, linux-arm64 y darwin-arm64). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no se publican cifras absolutas. La SDK expone `realtimeFactor` y `phaseTimings.modelPredictSec` para medirlos en cada dispositivo; el estéreo se mide en 1,8 veces el coste de una pasada mono.
-- Descarga de pesos: la SDK descarga los pesos desde Hugging Face en el primer uso y los cachea localmente.
+- VRAM: no aplica en la inferencia documentada; el modelo está orientado a CPU y aceleradores móviles (Core ML en Apple, Ant Kernels en el resto).
+- GPU recomendadas: no se especifican; el modelo no requiere GPU.
+- Consumer GPU / móvil: ejecución en iPhone, iPad, Mac, Apple TV, Android, Linux, Windows y navegador. No se detalla modelo mínimo de dispositivo.
+- Opciones de despliegue: SDK Desert Ant Core 7.1.1+ (Swift Package Manager, Maven con BOM `ai.desertant:bom:7.1.1`, npm `@desert-ant-labs/clear`), ejecución en WebAssembly y builds nativos para linux-x64, linux-arm64 y darwin-arm64. Pesos TFLite y ONNX disponibles en el repositorio.
+- Latencia y throughput: no se publican cifras absolutas; el SDK expone `realtimeFactor` y `phaseTimings.modelPredictSec` para medirlas en cada ejecución. El coste estéreo se mide en 1,8x respecto a la pasada mono.
+- Los pesos se descargan de Hugging Face en el primer uso y quedan en caché local.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas en la información disponible. Como referencia de categoría, Clear se posiciona frente a otros sistemas de mejora de voz en dispositivo, pero la documentación proporcionada no incluye parámetros, contexto, rendimiento ni licencia de alternativas, por lo que no es posible establecer una tabla comparativa con datos verificables.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto / ventana | Licencia | Ejecución | Notas |
 |---|---|---|---|---|---|
-| Clear (desert-ant-labs) | no disponible | no disponible | sin benchmarks publicados | desert-ant-labs-source-available | Hugging Face, SDK Swift/Kotlin/JS |
-| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Clear (desert-ant-labs) | Mejora de voz audio-to-audio | No disponible | Source-available (desert-ant-labs) | On-device: Core ML, ONNX, TFLite, JS/WASM, Kotlin, Swift | 0,4 GB de repo, salida 48 kHz, dereverberación y normalización de sonoridad |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | No se han proporcionado alternativas en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia source-available con términos propios (https://license.desertant.com/): no es una licencia open source estándar; hay que revisar las condiciones antes de uso comercial o redistribución.
-- No se documentan sesgos, pero al ser un modelo de mejora de voz puede degradar voces atípicas, acentos poco representados en el entrenamiento o audio con ruido no visto; no hay datos para cuantificarlo.
-- Riesgo de artefactos: la model card afirma que no introduce pumping, ruido musical ni picos duros en consonantes, pero son afirmaciones del autor sin benchmarks públicos que las respalden.
-- El procesado es por canal: el modo estéreo duplica aproximadamente el coste de inferencia (1,8x) y el máster conjunto puede alterar la imagen estéreo si los canales se grabaron a niveles muy distintos, salvo que se use `Mastering.balanceChannelsLUFS`.
-- Solo la SDK de Swift permite elegir variante del modelo; en Kotlin y JavaScript se usa la variante por defecto.
-- No hay información sobre longitud máxima de audio procesable, tamaño de ventana ni comportamiento en streaming continuo más allá de la métrica `realtimeFactor`.
-- No se especifican requisitos mínimos de versión de sistema operativo ni de hardware; hay que consultar la documentación de la SDK.
-- Los pesos se descargan en el primer uso desde Hugging Face, lo que implica una dependencia de red y de caché local en el arranque de la aplicación.
+- Licencia source-available (`desert-ant-labs-source-available`), no open source estricta: hay que revisar el texto de license.desertant.com antes de usar en producción comercial o de redistribuir los pesos.
+- La model card está truncada en la información disponible (corta en la sección "Two models"), por lo que pueden existir restricciones o matices adicionales de la licencia y de las dos variantes (`clear-studio` y `clear-natural`) que no se han podido verificar aquí.
+- No se documenta arquitectura, número de parámetros ni datos de entrenamiento: la evaluación técnica queda limitada a pruebas empíricas propias.
+- No se especifica cobertura de idiomas; el modelo procesa señal de voz, pero no hay garantía publicada de comportamiento sobre idiomas concretos ni sobre voces no presentes en el set de entrenamiento.
+- Riesgo de artefactos en casos límite (señales muy degradadas, ruido no estacionario o voz superpuesta) no cuantificado: la card afirma que no introduce artefactos de "musical noise" ni pumping, pero no hay métricas públicas que lo respalden.
+- Procesado por canal: el modo estéreo duplica el coste (1,8x); en dispositivos con presupuesto de cómputo ajustado conviene planificar el modo mono.
+- Puede eliminar componentes deseables de la señal (respiración, textura) según los ajustes de masterización, y la normalización automática de sonoridad puede no coincidir con el target de una plataforma concreta si no se ajusta el preset.
+- No se han publicado benchmarks objetivos de calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/clear
+- Hugging Face: https://huggingface.co/desert-ant-labs/clear
 - Pesos v0.4.1: https://huggingface.co/desert-ant-labs/clear/tree/v0.4.1
 - Demo: https://desertant.com/models/clear/
 - Licencia: https://license.desertant.com/
-- Repositorio de la SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
-- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Descarga y caché de modelos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
-- Documentación fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core (ruta docs/models/clear.md)
+- Repositorio SDK (Desert Ant Core): https://github.com/Desert-Ant-Labs/desert-ant-core
+- Documentación del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md
+- Paquete npm: https://www.npmjs.com/package/@desert-ant-labs/clear (referenciado en la model card como `@desert-ant-labs/clear`)

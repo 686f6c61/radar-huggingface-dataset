@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix",
   "created_at": "2026-12-20T11:46:02.000Z",
-  "updated_at": "2026-12-20T11:48:59.000Z",
+  "updated_at": "2026-12-24T20:29:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

@@ -5,7 +5,7 @@
   "author": "Outlier-Ai",
   "url": "https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit",
   "created_at": "2026-04-20T12:41:08.000Z",
-  "updated_at": "2026-12-22T05:40:21.000Z",
+  "updated_at": "2026-12-25T04:38:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

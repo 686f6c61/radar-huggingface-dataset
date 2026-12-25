@@ -2,120 +2,125 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD es una cuantización de muy baja precisión (1,83 bits por peso) del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario Pearcenator bajo el formato propietario Radiance (`.rad`). El paquete combina un tronco de 40 bloques cuantizados en IQR-V4 de tasa mixta con un drafter especulativo nativo MXFP4 (bloques 40 a 42), cabezal de lenguaje en IQ8R, torre de visión en BF16 completa y una tabla Engram en IQ4_NL, todo dentro de un contenedor de 236,09 GiB.
+DeepSeek-V4.1-Flash-1214-IQR-V4 es una cuantización de bajo rango de bits (1,83 bits por peso) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, realizada y distribuida por el usuario Pearcenator. El paquete emplea el formato propietario `.rad` (Radiance) e incluye el tronco del modelo en IQR-V4 de tasa mixta ponderada por tráfico, junto con un borrador especulativo DSpark nativo en MXFP4 y la torre de visión en BF16. El objetivo es ejecutar un modelo de gran tamaño en hardware consumer/prosumer de AMD RDNA4 (tarjetas R9700 de 32 GiB) sin recurrir a VRAM de NVIDIA ni a paginación a NVMe.
 
-Su relevancia radica en que demuestra que un modelo de la familia DeepSeek V4.1 puede servirse íntegramente en VRAM y RAM de consumo profesional: el autor lo verifica en 4 GPU RDNA4 de 32 GiB (128 GiB de VRAM, 256 GiB de RAM) y en 2 GPU de 32 GiB (64 GiB de VRAM, 128 GiB de RAM), sin derrame a NVMe. Incluye receta de cuantización reproducible, perfiles de enrutamiento de expertos por capa, configuración YAML probada y benchmarks BetterBench.
+El contenedor ocupa 236,09 GiB (tamaño de repo de 253,6 GB) y está verificado en configuraciones de 4x R9700 (128 GiB de VRAM, 256 GiB de RAM, contexto de hasta 400K) y 2x R9700 (64 GiB de VRAM, 128 GiB de RAM, contexto de 128K), con la pila de software RadianceTP4-Lab. La cuantización mantiene una fidelidad cercana al original en E4M3 (KLD medio de 0,0116 y 94,71 % de acuerdo en top-1 sobre 16K tokens de contexto largo), lo que resulta relevante para quien quiera desplegar modelos tipo DeepSeek en clústeres AMD locales con cuantizaciones extremas pero medidas empíricamente.
 
-El modelo base es un MoE de DeepSeek; el autor no publica en esta ficha el número de parámetros totales ni activos, ni la longitud de contexto nativa, aunque las configuraciones verificadas operan con 400K y 128K tokens de contexto respectivamente.
+La licencia es MIT y el modelo está orientado a desarrolladores e investigadores que trabajan en inferencia local a baja latencia, con soporte de razonamiento, visión, tool calling y modo especulativo DSpark. El repo se creó el 21 de diciembre de 2026 y acumula más de 11.000 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base DeepSeek-V4.1-Flash-1214) con tronco cuantizado IQR-V4, MLA y expertos compartidos en INT8 rotado (i8a8h), torre de visión BF16 y drafter especulativo DSpark nativo MXFP4 |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer tipo DeepSeek (MoE) con MLA y expertos compartidos; torre de visión BF16; drafter especulativo DSpark (capas blk.40..42) |
+| Parametros totales | no disponible (el modelo base es DeepSeek-V4.1-Flash-1214; la model card no explicita el recuento) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 400K tokens en config TP4 (4x32 GiB); 128K tokens en config TP2 (2x32 GiB) |
-| Tipos de cuantizacion | 1,83 bpw en tronco (IQR-V4 de tasa mixta ponderada por tráfico), MXFP4 nativo en drafter, INT8 rotado (i8a8h) en MLA y expertos compartidos, IQ8R en cabezal LM, IQ4_NL en tabla Engram, BF16 en torre de visión |
+| Longitud de contexto | Hasta 400K en 4x R9700 (256 GiB RAM) y 128K en 2x R9700 (128 GiB RAM); 14,2 contextos completos de 400K caben en KV cache de 4x R9700 |
+| Tipos de cuantizacion | IQR-V4 mixto a 1,83 bpw (tronco), MXFP4 nativo (drafter DSpark), INT8 rotado i8a8h (MLA y expertos compartidos), IQ8R (cabeza LM), BF16 (torre de visión), IQ4_NL (tabla Engram) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.rad` (Radiance), contenedor de 236,09 GiB; incluye `dspark-conf.bin` y plantilla de chat minja `.jinja` |
+| Formato de pesos | Contenedor `.rad` (Radiance); archivos auxiliares `dspark-conf.bin`, plantilla Jinja y receta `.recipe` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un modelo nuevo: cuantiza el checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214`. La arquitectura subyacente es un transformer con mezcla de expertos (MoE) y atención multi-cabezal latente (MLA), más una torre de visión que se conserva en BF16 sin cuantizar. La cuantización divide el modelo en bloques: los bloques 0 a 39 forman el tronco en IQR-V4 a 1,83 bpw de tasa mixta, mientras que los bloques 40 a 42 constituyen un drafter especulativo DSpark en MXFP4 nativo, descrito por el autor como sin pérdida. El cabezal de lenguaje usa IQ8R y la tabla Engram (memoria de contexto extendido) se cuantiza a IQ4_NL y reside en RAM.
+El modelo es una cuantización del DeepSeek-V4.1-Flash-1214 original (autor deepseek-ai). La estructura preserva el esquema DeepSeek con Multi-head Latent Attention (MLA) y modelo de mezcla de expertos (MoE) con expertos compartidos, más una torre de visión completa en BF16. La cuantización se realiza con IQR-V4 de tasa mixta ponderada por tráfico: cada bloque del tronco (blk.0..39) recibe una tasa de bits ajustada según la frecuencia de activación observada en un perfil de enrutamiento de 43 capas (archivo `ds41-1214-live-expert-profile-43l.json`). Las capas MLA y los expertos compartidos se cuantizan en INT8 rotado (`i8a8h`), la cabeza del modelo en `IQ8R`, la tabla Engram en `IQ4_NL` y el drafter especulativo DSpark en MXFP4 nativo (sin pérdida).
 
-La innovación técnica principal es el uso de decodificación especulativa con un drafter cuantizado en MXFP4 y un cabezal de confianza estático entrenado (`dspark-conf.bin`, 526 KB) que ajusta la profundidad de verificación por token. Se acompaña de cinco optimizaciones para RDNA4 habilitadas por defecto en RadianceTP4-Lab (`PREFETCH_KB=16384`, `CHAIN_MAX_ROWS=64`, `DEC_MAP_MIN=64`, `ENGRAM_AHEAD`, `EP_BALANCE`) y de un perfil de enrutamiento de expertos por capa (43 capas) usado para fijar expertos en VRAM. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+El paquete incorpora un drafter especulativo DSpark en las capas blk.40..42, junto con una cabeza estática de confianza (`dspark-conf.bin`, 526 KB) que ajusta dinámicamente la profundidad de verificación por token. La cuantización se verificó mediante KLD sobre 16.812 posiciones de 13 documentos largos (media 0,011615; mediana 0,005215; p99 0,089795; acuerdo top-1 del 94,71 %; perplejidad 6,0148, 0,99789x respecto al original E4M3). No constan detalles sobre el dataset de entrenamiento del modelo base, RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento configurable mediante `reasoning_effort` (niveles low, medium, high y max; por defecto medium y high se mapean ambos a 75, y con `RADIANCE_DS41_EFFORT_TIERS=1` se desbloquean cuatro niveles distintos: 25, 50, 75 y 100).
-- Razonamiento multi-paso y modo de pensamiento extendido, con etiquetas think gestionadas por la plantilla de chat minja incluida.
-- Generación y edición de código, matemáticas y edición de ficheros, medidos en los benchmarks BetterBench (categorías code, math, file_edit, json).
-- Capacidades de visión mediante la torre BF16 conservada sin cuantizar.
-- Memoria de contexto extendido mediante la tabla Engram residente en RAM, con ventanas verificadas de hasta 400K tokens en TP4.
-- Decodificación especulativa integrada mediante DSpark y cabezal de confianza adaptativo.
-- Soporte de tool calling y function calling: no disponible explícitamente en la información proporcionada.
-- Soporte de agentes: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto, razonamiento y matemáticas (evaluado con cargas de tipo `reasoning`, `math` y `prose` en BetterBench).
+- Generación y edición de código (`code`, `file_edit` en los benchmarks reportados).
+- Capacidades de visión: la torre de visión se mantiene íntegra en BF16, por lo que el modelo conserva la capacidad multimodal del DeepSeek-V4.1-Flash base.
+- Decodificación especulativa nativa con DSpark y cabeza de confianza adaptativa (`dspark-conf.bin`), lo que permite acelerar generación en configuraciones multi-GPU.
+- Modo de razonamiento configurable mediante `reasoning_effort` (correcciones incluidas en `v2.13.0 + TP4-Lab`).
+- Plantilla de chat minja embebida (DeepSeek-V4.1-Flash minja chat template), lista para servidores compatibles con Radiance.
+- Soporte de stepping GLP v3 mediante vectores de control (requiere `num-speculative-tokens: 0`, incompatible con DSpark simultáneamente).
+- Soporte multi-GPU con paralelismo de tensor TP2 y TP4 verificado.
+- Tool calling / function calling: no disponible explícitamente en la información proporcionada; heredado del modelo base si este lo soporta.
 
 ## Casos de uso
 
-- Servicio de inferencia local en estaciones de trabajo con GPU RDNA4: el paquete está verificado en 4x Radeon AI PRO R9700 (128 GiB VRAM) y 2x R9700 (64 GiB VRAM) con configuraciones YAML listas, lo que permite desplegar un modelo de la familia DeepSeek V4.1 sin GPU de centro de datos.
-- Procesamiento de documentos largos: con 400K tokens de contexto en TP4 y Engram residente en RAM, el modelo puede resumir, extraer y razonar sobre contratos, informes o bases de código completas en una sola pasada; el benchmark de summarization rinde 130,4 t/s en TP4.
-- Generación y edición de código asistida: las categorías code (123,9 t/s) y file_edit (163,0 t/s) en TP4 muestran un rendimiento adecuado para asistentes de edición de ficheros en IDE o pipelines de revisión de código.
-- Razonamiento matemático y resolución de problemas: la categoría math alcanza 150,6 t/s en TP4 y 70,6 t/s en TP2, útil para tutores automáticos o verificación de cálculos.
-- Atención al cliente multi-turno con contexto largo: la categoría chat rinde 104,8 t/s en TP4 y 46,3 t/s en TP2, con TTFT p50 de 114 ms en TP4, suficiente para conversaciones interactivas con historial extenso.
-- Servicio concurrente en producción: con 16 peticiones simultáneas el throughput agregado es de 277,8 t/s en TP4 (32/32 ok), adecuado para backends de API con varias sesiones activas.
-- Procesamiento de imágenes con descripción textual: la torre de visión en BF16 permite tareas de visión-lenguaje sin degradación por cuantización en esa parte del modelo.
-- Evaluación de cuantizaciones de baja precisión: el paquete incluye receta reproducible, JSON de KLD a 16K y benchmarks crudos, útil para investigadores que comparan esquemas de cuantización sub-2 bpw.
+- Inferencia local en clústeres AMD RDNA4: el paquete está optimizado para 2x o 4x R9700, lo que permite servir DeepSeek-V4.1-Flash en estaciones de trabajo con 64-128 GiB de VRAM y sin VRAM NVIDIA. Es el escenario principal documentado por el autor.
+- Agentes de programación con contexto largo: con hasta 400K de contexto en 4x R9700 y decodificación especulativa DSpark, el modelo puede mantener conversaciones de edición de código de varias iteraciones sin truncar el historial, útil para asistentes tipo `file_edit` y `code` medidos en BetterBench.
+- Atención al cliente multi-turno de larga duración: la combinación de KV cache de 9,51 GiB por tarjeta y 14,2 contextos completos de 400K permite atender muchas sesiones simultáneas sin eviction; útil en contact centers con historial extenso.
+- Procesamiento de documentos largos y resúmenes: el prefill medido a 64K (7.444 t/s en 4x R9700) y la calidad KLD cercana al original (0,0116) permiten clasificar, resumir y extraer información de documentos técnicos o legales de decenas de miles de tokens.
+- Razonamiento matemático y análisis estructurado: la carga `math` (148,2 t/s en 4x R9700, 70,6 t/s en 2x R9700) lo hace adecuado para pipelines de resolución de problemas paso a paso con salida JSON (163,5 t/s en `json`).
+- Investigación en cuantización extrema: el paquete incluye la receta completa (`ds41-phaseb-tp4-mxfp4-draft.recipe`), la matriz de 20 configuraciones y los JSON crudos de BetterBench y KLD, por lo que sirve como banco de pruebas reproducible para técnicas IQR-V4, MXFP4 y decodificación especulativa.
+- Sistemas multimodales con torre de visión en BF16: útil para tareas de inspección visual, OCR y descripción de imágenes manteniendo la calidad original de la visión mientras el tronco text se comprime a 1,83 bpw.
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantización (KLD a 16K frente a E4M3 nativo, 16.812 posiciones de token en 13 documentos):
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). En su lugar, reporta métricas de fidelidad de cuantización y de rendimiento de inferencia en BetterBench 26.12.2.2.
+
+### Fidelidad de cuantización (KLD 16K frente a E4M3 nativo; 16.812 posiciones, 13 documentos)
 
 | Metrica | Valor |
 |---|---|
-| KLD medio | 0,011615 |
-| KLD mediano | 0,005215 |
-| KLD p99 | 0,089795 |
-| Acuerdo top-1 | 94,71% |
-| Perplejidad | 6,0148 (0,99789x frente a E4M3 nativo) |
+| Mean KLD | 0,011615 |
+| Median KLD | 0,005215 |
+| p99 KLD | 0,089795 |
+| Top-1 Token Agreement | 94,71 % |
+| Perplexity | 6,0148 (0,99789x vs E4M3 nativo) |
 
-BetterBench 26.12.2.2 en 4x R9700 (128 GiB VRAM, 256 GiB RAM, 20 pasadas por categoría, 360/360 ok):
+### Rendimiento en 4x AMD Radeon AI PRO R9700 (v2.12.1 + TP4-Lab, 20 pasadas)
 
-| Metrica | Resultado |
-|---|---|
-| Decode combinado | 125,4 t/s (+10,1 t/s frente a V1) |
-| Update p99 | 25,3 ms |
-| TTFT p50 | 114 ms (-65 ms frente a V1) |
-| Agregado a 16 concurrentes | 277,8 t/s (+18,0% frente a baseline de dic. 18) |
-| Prefill en frío a 64.000 tok | 6.404,7 t/s (+29,7% frente a baseline) |
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Combined Decode | 121,2 t/s | 123,4 t/s en 5 pasadas (json 163,5; file_edit 150,7; math 148,2; summarization 132,6; code 121,6; chat 98,8; reasoning 97,0; prose 83,2) |
+| Update p99 | 26,6 ms | decodificación de baja latencia |
+| TTFT p50 | 97,3 ms | mejora frente a 114 ms de v2.12.0 |
+| Cold Prefill | 3.686 / 5.311 / 6.467 / 7.070 / 7.441 t/s | a 2K/8K/16K/32K/64K; +16,2 % a 64K vs staging on |
+| KV Cache | 9,51 GiB/card | +1,0 GiB/card; 14,2 contextos de 400K completos |
+| Concurrencia (c=1/2/4/8) | 106,8 / 154,8 / 203,8 / 225,6 t/s | 48/48 ok, staging on |
+| Verificación v2.13.0 | 118,9 t/s decode; 26,7 ms p99; 96 ms TTFT; 6.517/7.059/7.444 t/s a 16K/32K/64K | 5 pasadas |
+| Baseline v2.12.0 | 125,4 t/s decode; 25,3 ms p99; 114 ms TTFT | staging on, 20 pasadas; 277,8 t/s a 16 concurrentes |
 
-Desglose por categoría en TP4: json 171,3; file_edit 163,0; math 150,6; summarization 130,4; code 123,9; chat 104,8; reasoning 100,5; prose 87,2 t/s.
+### Rendimiento en 2x AMD Radeon AI PRO R9700 (64 GiB VRAM, 128 GiB RAM, 5 pasadas, 120/120 ok, cero spill a NVMe)
 
-BetterBench en 2x R9700 (64 GiB VRAM, 128 GiB RAM, 5 pasadas, 120/120 ok, sin derrame a NVMe):
-
-| Metrica | Resultado |
-|---|---|
-| Decode combinado | 58,3 t/s (+24,5% en prose frente a V1 TP2) |
-| Prefill en frío a 16K | 3.040,0 t/s (+32,6% frente a V1 TP2) |
-| Concurrencia c=1 / c=2 / c=4 | 56,7 / 64,6 / 60,4 t/s |
-
-No se han publicado resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Combined Decode | 58,3 t/s | 59,4 t/s con page cache v2.12.1; math 70,6; file_edit 69,4; json 69,2; summarization 63,1; code 60,8; reasoning 48,0; chat 46,3; prose 45,7 |
+| Cold Prefill | 3.127 / 3.569 / 3.629 t/s | a 16K/32K/64K; O_DIRECT off gana a odirect (-31 % PF) |
+| Concurrencia (c=1/2/4) | 56,7 / 64,6 / 60,4 t/s | 16/16 ok en cada nivel |
 
 ## Requisitos de hardware
 
-- VRAM: 128 GiB en configuración TP4 (4x32 GiB) para 400K de contexto y 16 secuencias; 64 GiB en configuración TP2 (2x32 GiB) para 128K de contexto y 4 secuencias; el contenedor `.rad` ocupa 236,09 GiB en disco.
-- RAM del sistema: 256 GiB en TP4 (Engram residente en RAM); 128 GiB en TP2; la matriz de presets cubre tp1 a tp4 con 64, 96, 128, 192 y 256 GiB de RAM.
-- GPU recomendadas: AMD Radeon AI PRO R9700 (RDNA4, 32 GiB), verificadas en configuraciones de 2 y 4 unidades. No hay datos de compatibilidad con NVIDIA (A100, H100, RTX 4090) en la información disponible.
-- GPU de consumo: no disponible; el paquete está orientado a GPU RDNA4 de 32 GiB, no a tarjetas de consumo de 24 GiB o menos.
-- Despliegue: motor Radiance v2.12.0 (build recomendado `bf947001` en la rama main) dentro del repositorio Pearcenator/RadianceTP4-Lab, con configuraciones YAML listas para TP4 y TP2 y una matriz de 20 celdas para otros niveles de RAM. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT p50 de 114 ms y update p99 de 25,3 ms en TP4; decode combinado de 125,4 t/s en TP4 y 58,3 t/s en TP2; prefill en frío de 6.404,7 t/s a 64K en TP4.
+- VRAM mínima verificada: 64 GiB (2x R9700 de 32 GiB) con 128 GiB de RAM; 128 GiB (4x R9700) con 256 GiB de RAM para contexto de 400K.
+- RAM mínima verificada: 128 GiB (2x R9700, 128K de contexto) o 256 GiB (4x R9700, 400K).
+- GPU recomendadas: AMD Radeon AI PRO R9700 (RDNA4). No se reportan configuraciones verificadas para NVIDIA A100, H100 ni RTX 4090.
+- No cabe en una única GPU consumer de 24 GiB (el contenedor `.rad` ocupa 236,09 GiB).
+- Almacenamiento: 253,6 GB de repo; el modelo exige al menos 256 GiB de RAM para la configuración top con Engram residente en RAM.
+- Despliegue: pila Radiance y RadianceTP4-Lab (versión recomendada `v2.13.0 + TP4-Lab`, ABI 53). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Paralelismo: TP2 y TP4 verificados.
+- Latencia y throughput estimados: 121,2 t/s de decode en 4x R9700; 58,3 t/s en 2x R9700; TTFT p50 de 97,3 ms en 4x R9700. Consumo de referencia en el bench: 210 W y -70 mV con MCLK a stock (1258/1259 MHz) y PCIe 4.0 x16.
+- Configuraciones detalladas en `configs/tp4-4x32gb-256gib-400k.yaml`, `configs/tp2-2x32gb-128gib-128k.yaml` y la matriz de 20 celdas en `configs/matrix/` (tp1..tp4 × 64/96/128/192/256 GiB RAM).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD (este) | no disponible | 400K (TP4) / 128K (TP2) | 125,4 t/s TP4; 58,3 t/s TP2; KLD medio 0,0116 | MIT | Hugging Face, formato `.rad` |
-| DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
-| DeepSeek-V4.1-Flash-1214 V1 RAD (versión anterior del mismo autor) | no disponible | no disponible | 115,3 t/s TP4 (inferido de +10,1 t/s de V2); TTFT p50 179 ms | MIT | Hugging Face (referenciada en la model card) |
+| DeepSeek-V4.1-Flash-1214-IQR-V4 (este repo) | no disponible (base DeepSeek-V4.1-Flash-1214) | 400K en 4x R9700 / 128K en 2x R9700 | 121,2 t/s decode 4x R9700; KLD 0,0116 (16K) frente a E4M3 | MIT | Hugging Face, 11.289 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base sin cuantizar) | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face (referenciado como base) |
+| DeepSeek-V4.1-Flash-1214 V1 (cuantización IQR-V4 RAD previa) | no disponible | no disponible | no disponible | MIT (según tags del repo) | No referenciado en la información proporcionada |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos comparativos de otros modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,83 bpw introduce pérdida de calidad medible: KLD medio de 0,0116 y acuerdo top-1 del 94,71% frente a E4M3 nativo, con un p99 de KLD de 0,0898 que indica colas de degradación en algunos tokens.
-- El formato `.rad` y el motor Radiance son específicos del autor; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- Requiere builds recientes de RadianceTP4-Lab: versiones anteriores a `bf947001` tienen errores en `reasoning_effort` que pueden rebajar silenciosamente los niveles max, xhigh o los valores por defecto de YAML a high (75), manejar mal valores enteros 1 a 100 o filtrar `RADIANCE_DS41_EFFORT_TIERS=1` a modelos que no son DeepSeek.
-- La verificación se ha realizado exclusivamente en GPU RDNA4 (R9700); no hay datos de funcionamiento en NVIDIA u otras arquitecturas.
-- El modelo base es un MoE de DeepSeek; no se documentan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas específicas en la información disponible.
-- La licencia MIT del paquete de cuantización no necesariamente cubre el modelo base; conviene verificar la licencia de `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación por la comunidad es mínima.
-- Los benchmarks publicados son del autor (BetterBench propio) y no incluyen evaluaciones académicas estándar, lo que dificulta la comparación independiente.
+- El repositorio solo aporta la cuantización; no documenta sesgos conocidos, alucinación ni restricciones de idioma. Las limitaciones heredadas del DeepSeek-V4.1-Flash base no están descritas.
+- Solo se han verificado configuraciones AMD RDNA4 con RadianceTP4-Lab; ejecutarlo fuera de esa pila (vLLM, llama.cpp, Ollama, TGI) no está soportado en la documentación y exigiría conversiones no triviales.
+- Requiere versiones específicas del software (ABI 53, `v2.13.0 + TP4-Lab`) y recompilar plugins; versiones anteriores del frontend pueden funcionar con métricas distintas a las publicadas.
+- El modo GLP v3 (steering `hc_fold_pre_engram`) no puede ejecutarse simultáneamente con DSpark: requiere `num-speculative-tokens: 0`.
+- La cuantización a 1,83 bpw reduce la fidelidad frente al modelo base (acuerdo top-1 del 94,71 % en la ventana medida); en tareas sensibles a errores de token raro conviene validar localmente.
+- El tamaño del repo (253,6 GB) y los requisitos de RAM (128-256 GiB) hacen inviable el despliegue en estaciones sin memoria masiva, aunque haya GPU.
+- La model card no detalla idiomas soportados ni el modelo base, por lo que no se puede garantizar comportamiento en castellano sin pruebas.
+- Licencia MIT: permite uso comercial, redistribución y modificación sin restricciones, siempre que se conserve el aviso de copyright.
+- Uso productivo: se recomienda fijar la configuración exacta de la matriz (4x/2x R9700, 128-256 GiB RAM) y evitar ajustes no documentados que cambien el perfil de pinning de expertos, ya que los valores de KLD y throughput solo están verificados en las configuraciones publicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD
+- Repositorio Hugging Face: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio del motor: https://github.com/Pearcenator/RadianceTP4-Lab
+- Pila Radiance y RadianceTP4-Lab: https://github.com/Pearcenator/RadianceTP4-Lab
+- Configuración rápida TP4 (referenciada en la model card): https://github.com/Pearcenator/RadianceTP4-Lab/blob/main/configs/tp4-ds41-256gib.yaml

@@ -2,98 +2,106 @@
 
 ## Resumen
 
-tiny-voca es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado originalmente por n4ze3m y redistribuido por litert-community como conversión a LiteRT para su ejecución en dispositivos Android. Se trata de un modelo extremadamente compacto, con solo 4,5 millones de parámetros, que genera audio a 24 kHz con dos voces disponibles (F2 femenina y M2 masculina). Su reducido tamaño lo hace apto para inferencia en CPU de teléfonos móviles, sin necesidad de aceleración por GPU.
+tiny-voca for LiteRT es una conversión a LiteRT (`.tflite`) del modelo de texto a voz inglés `n4ze3m/tiny-voca`, publicada por la comunidad `litert-community` para su ejecución en CPU en dispositivos Android y en macOS. El modelo original tiene 4,5 millones de parámetros, dos voces (F2 femenina y M2 masculina) y genera audio a 24 kHz, y aquí se distribuye como tres grafos float32 autocontenidos que incluyen tanto el modelo como el generador de forma de onda.
 
-La relevancia de esta versión concreta reside en su empaquetado: el repositorio contiene tres ficheros `.tflite` que encapsulan el modelo completo (incluido el generador de forma de onda) con operadores nativos de LiteRT, lo que permite integrarlo en aplicaciones Android sin dependencias de PyTorch. Cada llamada al grafo sintetiza una emisión de hasta 16,4 segundos con el fichero de 256 ids de fonema, o emisiones más cortas (9,6 s y 6,8 s) con las variantes reducidas, que además son más rápidas.
+La relevancia de esta publicación no está en la calidad del modelo subyacente, sino en el empaquetado: una red TTS de 4,5 M de parámetros que ocupa 23,4 MB en disco y que sintetiza una locución en 40-148 ms (según la variante) con 8 hilos en un Snapdragon, lo que la hace apta para TTS on-device sin GPU. Los tres grafos difieren solo en los tamaños fijos de entrada: 256/128/64 ids de fonema y 1.536/896/640 tramas, para locuciones de hasta 16,4 s, 9,6 s y 6,8 s respectivamente.
 
-El modelo no incluye el front-end de texto a fonemas: la conversión la realiza el paquete Python `dizione` en el host, fuera de los ficheros `.tflite`. Por tanto, el despliegue requiere un paso previo de fonemización antes de invocar el grafo. La licencia es Apache 2.0 y el idioma soportado es únicamente inglés.
+La model card es explícita sobre el alcance: el front-end texto-fonema (el paquete Python `dizione`) no está incluido en los `.tflite`, debe ejecutarse en el host, y en las pruebas con LiteRT 2.3.0 el acelerador GPU falló al crear el `CompiledModel` en ambos teléfonos, por lo que la única vía soportada es CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS neuronal; el repositorio no detalla la topología interna) |
+| Arquitectura | no disponible (red neuronal generadora de forma de onda con etapa de duraciones por fonema; los dos grafos LiteRT usan operadores integrados de LiteRT) |
 | Parametros totales | 4,5 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; límite por llamada: 256 ids de fonema y 1536 frames (16,4 s) en el fichero principal; 128 ids/896 frames (9,6 s) y 64 ids/640 frames (6,8 s) en las variantes |
-| Tipos de cuantizacion | float32 únicamente (los tres ficheros son fp32) |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica; limite por llamada segun fichero: 256 ids / 1.536 tramas = hasta 16,4 s; 128 ids / 896 tramas = hasta 9,6 s; 64 ids / 640 tramas = hasta 6,8 s) |
+| Tipos de cuantizacion | no disponible; los tres ficheros publicados son float32 (`tiny-voca_fp32.tflite`, `tiny-voca_fp32_128.tflite`, `tiny-voca_fp32_64.tflite`) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT `.tflite` (tres grafos); modelo base original en PyTorch |
-| Frecuencia de muestreo de audio | 24 kHz |
-| Voces | 2 (0 = F2 femenina, 1 = M2 masculina) |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | LiteRT `.tflite` (grafo float32 con operadores integrados de LiteRT); el modelo base `n4ze3m/tiny-voca` esta en otro formato no detallado en la informacion disponible |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo original más allá de describirlo como un modelo TTS con generador de forma de onda integrado. La conversión a LiteRT encapsula todo el pipeline de síntesis (desde los ids de fonema hasta la forma de onda de 24 kHz) en un único grafo con firma `serving_default` y operadores nativos de LiteRT. Las entradas del grafo son `tokens` (ids de fonema, int32, tamaño fijo), `stress` (valores de acentuación por id), `voice` (selector de voz), `speed` (velocidad), `pitch_shift` (desplazamiento de F0 en escala logarítmica; 0,058 equivale aproximadamente a un semitono), `pitch_range` (escala del movimiento de F0) y `noise` (ruido normal estándar para el generador de forma de onda). Las salidas son `audio` (forma de onda float32), `durations` (frames por fonema) y `total_frames`.
+Los tres ficheros publicados comparten modelo y pesos; solo cambian las dimensiones fijas del grafo. La firma de ejecucion es `serving_default` y cada llamada procesa una unica locucion con entradas de tamano constante: `tokens` (int32, ids de fonema con token de inicio y de fin), `stress` (int32, 0 sin acento, 1 primario, 2 secundario), `voice` (int32, 0 = F2 femenina, 1 = M2 masculina), `speed` (float32, 1.0 es el valor predicho), `pitch_shift` (float32, suma sobre log F0; 0,058 equivale aproximadamente a un semitono), `pitch_range` (float32, escala el recorrido de log F0 alrededor de su media en las tramas sonoras) y `noise` (float32, ruido normal estandar para el generador de forma de onda). Las salidas son `audio` (float32, 393.216 muestras a 24 kHz), `durations` (int32, tramas por fonema) y `total_frames` (int32, suma de `durations`; si supera el limite del fichero, la locucion no cabe).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El front-end de fonemización (`dizione`) es externo a los ficheros `.tflite` y debe ejecutarse en el host; convierte el texto en ids de fonema con tokens de inicio y fin, más un valor de acentuación por id. La innovación técnica destacable es la compilación a LiteRT con tamaños de tensor fijos, lo que permite una inferencia determinista y reproducible en CPU móvil.
+En las variantes reducidas las dimensiones cambian a [1, 128] y 896 tramas, o [1, 64] y 640 tramas, con salida de audio de 229.376 o 163.840 muestras. El front-end texto-fonema es externo: `dizione`, con datos del directorio `phonemizer/` del modelo original, convierte cada frase en ids de fonema y valores de acento. No hay informacion disponible sobre los datos de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO. Como innovaciones tecnicas destacables figuran la fijacion de tamanos para permitir un grafo estatico sin recompilacion en LiteRT y la verificacion de equivalencia numerica frente al modelo PyTorch original (ver benchmarks).
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto, con audio de salida a 24 kHz.
-- Dos voces seleccionables: F2 (femenina) y M2 (masculina).
-- Control de velocidad de habla mediante el parámetro `speed`.
-- Control de tono: desplazamiento de F0 (`pitch_shift`) y rango de entonación (`pitch_range`).
-- Generación determinista dado un ruido de entrada fijo, lo que facilita la reproducibilidad.
-- Segmentación automática de texto largo en frases y, si es necesario, en fragmentos por puntuación o por palabras.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- Capacidad multilingüe: únicamente inglés.
-- No dispone de modo de razonamiento, visión ni audio de entrada.
+- Sintesis de voz en ingles a 24 kHz a partir de texto, con salida de forma de onda mel/espectral convertida en audio en el mismo grafo (generador de forma de onda incluido en el `.tflite`).
+- Dos voces seleccionables por entrada: F2 femenina (`voice=0`) y M2 masculina (`voice=1`).
+- Control fino de prosodia y ritmo: factor de velocidad (`speed`), desplazamiento de tono en log F0 (`pitch_shift`) y rango de tono (`pitch_range`).
+- Control determinista de la forma de onda mediante inyeccion de ruido (`noise`), de forma que una misma semilla produce el mismo audio.
+- Particionado automatico de texto largo: `speak_tiny_voca.py` divide por frases y, si una frase excede los limites del fichero, por comas, punto y coma, dos puntos o raya, o en dos mitades por palabras.
+- No es un modelo de conversacion ni de generacion de texto: no tiene ventana de contexto textual, ni tool calling, ni modo pensamiento, ni capacidades multimodales de entrada.
+- No incluye el paso texto-fonema: `dizione` debe ejecutarse en el host.
 
 ## Casos de uso
 
-- Lectura de notificaciones y mensajes en aplicaciones Android: el modelo cabe en el repositorio de 0,1 GB y se ejecuta en CPU, por lo que puede integrarse como motor TTS local sin conexión a red, con latencias de 40 a 148 ms por llamada en un Snapdragon Galaxy S26 con 8 hilos.
-- Accesibilidad para personas con discapacidad visual: la síntesis local en el dispositivo permite leer texto de la pantalla sin depender de servicios en la nube, con dos voces y control de velocidad para adaptarse a preferencias del usuario.
-- Asistentes de voz embebidos: el modelo puede generar respuestas habladas en inglés dentro de un asistente local, con control de tono y velocidad para dar naturalidad, siempre que el texto se fonemice previamente en el host o en el dispositivo.
-- Audiolibros y contenido largo: el script `speak_tiny_voca.py` segmenta el texto en frases y las sintetiza secuencialmente, uniendo el audio en un WAV; es adecuado para generar narraciones en inglés de forma por lotes.
-- Pruebas de integración continua de pipelines TTS: al ser determinista con un ruido fijo y reproducible en CPU, sirve para validar regresiones en sistemas de síntesis sin depender de GPUs.
-- Prototipado rápido de interfaces de voz en Android: los tres ficheros `.tflite` permiten elegir el equilibrio entre duración máxima por llamada y latencia (148,4 ms, 64,7 ms y 40,0 ms en el Snapdragon Galaxy S26 con 8 hilos), lo que facilita ajustar la experiencia de usuario.
-- Generación de avisos pregrabados en aplicaciones de domótica o automoción: con frases cortas que caben en el fichero de 64 ids (6,8 s), la latencia de 40 ms en el dispositivo permite respuestas casi instantáneas.
+- WhatsApp o mensajes de voz en Android: la aplicacion llama a `tiny-voca_fp32_64.tflite` o `tiny-voca_fp32_128.tflite` en la CPU del telefono y obtiene una locucion en 40-65 ms por llamada (Snapdragon con 8 hilos), sin conexion de red y con tan solo 22 MB de almacenamiento.
+- Lectura de notificaciones del sistema: la duracion maxima por llamada (6,8-9,6 s) encaja con avisos cortos; el script divide automaticamente por puntuacion si el texto es mas largo.
+- Interfaces de accesibilidad: salida de voz para personas con discapacidad visual, con control de velocidad y de tono para adaptar la locucion al usuario.
+- Navegacion y avisos de automocion: mensajes cortos fijos con baja latencia determinista (partiendo de la misma semilla de ruido, el mismo aviso produce exactamente el mismo audio, util para pruebas y homologacion).
+- Lectura de alertas de IoT o de lineas de produccion: frases generadas dinamicamente en un dispositivo embebido que solo dispone de CPU.
+- Prototipado de voces en investigacion de TTS ligero: al estar el generador de forma de onda dentro del grafo y ser el ruido una entrada, sirve para estudiary comparar la sensibilidad de la prosodia a `speed`, `pitch_shift` y `pitch_range` sin dependencias de PyTorch en tiempo de ejecucion.
+- Despliegue en macOS como host de pruebas: `speak_tiny_voca.py` convierte texto a WAV con un comando usando `ai-edge-litert`, lo que permite integrar la sintesis por lotes en pipelines locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, MOS, UTMOS, WEST) en la informacion disponible. La model card si reporta medidas de fidelidad frente al modelo PyTorch del autor y tiempos de ejecucion:
 
-La model card incluye mediciones de latencia y fidelidad de audio, que se recogen a continuación:
+| Metrica | Valor |
+|---|---|
+| Fidelidad frente al modelo PyTorch (32 locuciones de test) | igual duracion por fonema y SNR >= 50,8 dB, en ambos telefonos probados |
+| Subconjunto de 30 y 16 locuciones (<= 128 y <= 64 ids de fonema) | equivalente al modelo PyTorch con la misma entrada de ruido |
+| Latencia, `tiny-voca_fp32.tflite`, Snapdragon Galaxy S26, 8 hilos | 148,4 ms por llamada (medido el 2026-11-30) |
+| Latencia, `tiny-voca_fp32_128.tflite`, mismas condiciones | 64,7 ms por llamada |
+| Latencia, `tiny-voca_fp32_64.tflite`, mismas condiciones | 40,0 ms por llamada |
+| Equivalencia entre tramas | `total_frames` es la suma de `durations`; si supera 1.536, 896 o 640 el audio no cabe en la llamada |
 
-| Metrica | Snapdragon Galaxy S26 (8 hilos) | Pixel 11 Pro (1 hilo) |
-|---|---|---|
-| `tiny-voca_fp32.tflite` (256 ids) | 148,4 ms | 464,2 ms |
-| `tiny-voca_fp32_128.tflite` (128 ids) | 64,7 ms | 204,4 ms |
-| `tiny-voca_fp32_64.tflite` (64 ids) | 40,0 ms | 127,2 ms |
-
-En las 32 emisiones de prueba (30 con hasta 128 ids y 16 con hasta 64 ids), el audio generado en ambos teléfonos coincide con el del modelo PyTorch del publicador para el mismo ruido de entrada: cada fonema tiene la misma duración y la relación señal-ruido frente al audio del publicador es de al menos 50,8 dB.
+No hay comparisons con otros modelos TTS en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; los ficheros están pensados para CPU. El tamaño de cada `.tflite` es de aproximadamente 22-23 MB, por lo que la memoria necesaria es del orden de decenas de MB.
-- GPU recomendadas: no se requiere GPU. De hecho, con LiteRT 2.3.0 el acelerador GPU no ejecutó `tiny-voca_fp32.tflite` en ninguno de los dos teléfonos probados (falló la creación del `CompiledModel` con el acelerador GPU); los ficheros reducidos no se probaron en GPU. Se recomienda ejecutar en CPU.
-- Cabe en cualquier GPU de consumo y en dispositivos móviles; no se necesita A100, H100 ni RTX 4090.
-- Opciones de despliegue: LiteRT (ai-edge-litert) en Android y en Python; el script `speak_tiny_voca.py` usa `ai-edge-litert` y `dizione` para la fonemización. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: según la tabla anterior, entre 40 y 148 ms por llamada en un Snapdragon Galaxy S26 con 8 hilos y entre 127 y 464 ms en un Pixel 11 Pro con 1 hilo. El throughput depende del tamaño de la emisión y del número de hilos.
+- VRAM: no aplica; la ejecucion documentada es en CPU y no requiere GPU. Tamano del repositorio completo: 0,1 GB; ficheros individuales: 23.375.628 bytes (`tiny-voca_fp32.tflite`), 22.547.396 bytes (`tiny-voca_fp32_128.tflite`) y 22.213.832 bytes (`tiny-voca_fp32_64.tflite`).
+- GPU recomendadas: no disponibles; con LiteRT 2.3.0 la creacion del `CompiledModel` con el acelerador GPU fallo para `tiny-voca_fp32.tflite` en ambos telefonos probados. Las variantes reducidas no se probaron en GPU.
+- Consumer GPU: el modelo no las necesita; en una RTX 4090, A100 o H100 solo tendria sentido como ejecucion CPU, no documentada.
+- Dispositivos probados: dos telefonos Android (se menciona un Snapdragon Galaxy S26 con 8 hilos) y un Mac.
+- Opciones de despliegue: LiteRT (`ai-edge-litert` en Python; ficheros `.tflite` con firma `serving_default` en apps Android). No hay informacion de soporte en vLLM, llama.cpp, Ollama ni TGI: no son aplicables a un grafo LiteRT de texto a voz.
+- Latencia y throughput: 148,4 / 64,7 / 40,0 ms por llamada para los tres ficheros en el Snapdragon Galaxy S26 con 8 hilos. No se publica throughput sostenido ni consumo de memoria en dispositivo.
+- Front-end adicional: `dizione` (paquete Python) y el directorio `phonemizer/` del modelo `n4ze3m/tiny-voca` (revision `5fe06641d0afecb3c04bc9faca2cf64d9b2b1600`) deben obtenerse por separado; en las pruebas en telefono los ids de fonema se generaron previamente en un Mac.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base es `n4ze3m/tiny-voca`, del que esta versión es una conversión cuantizada a LiteRT. No se han encontrado en la información disponible otros modelos TTS de tamaño y licencia comparables para establecer una comparativa rigurosa.
+No se han publicado comparaciones con modelos TTS de la misma categoria en la informacion disponible. Los unicos dos elementos que la documentacion permite relacionar directamente son el modelo original y su version LiteRT:
+
+| Aspecto | n4ze3m/tiny-voca | litert-community/tiny-voca |
+|---|---|---|
+| Parametros | 4,5 millones | 4,5 millones (mismos pesos) |
+| Formato | no disponible | `.tflite` float32, grafos estaticos |
+| Limites por llamada | 500 ids y 3.000 tramas (32 s) | 256/128/64 ids y 1.536/896/640 tramas (16,4 / 9,6 / 6,8 s) |
+| Front-end | incluido como parte del flujo (`speak_text`) | externo (`dizione` en el host) |
+| Licencia | Apache 2.0 | Apache 2.0 |
+| Idiomas | ingles | ingles |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües.
-- El front-end de texto a fonemas (`dizione`) no está incluido en los ficheros `.tflite`; debe ejecutarse en el host, lo que añade una dependencia externa al despliegue.
-- Cada llamada tiene un límite fijo de duración: 16,4 s con el fichero principal, 9,6 s y 6,8 s con las variantes reducidas. Las frases más largas deben segmentarse; una sola palabra que exceda el límite provoca un error en el script.
-- Con LiteRT 2.3.0, la GPU no funciona con el fichero principal en los dispositivos probados; es necesario usar la CPU.
-- El modelo es determinista con un ruido fijo, pero la calidad y naturalidad del audio no se han evaluado con métricas subjetivas (MOS) en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la fonemización incorrecta de palabras ambiguas puede producir pronunciaciones erróneas.
-- Sesgos: no se documentan sesgos conocidos, pero al ser un modelo entrenado únicamente en inglés, la pronunciación de nombres propios o términos extranjeros puede ser incorrecta.
-- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el fichero de licencia del publicador incluido en el repositorio.
-- El repositorio tiene solo 52 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
-- No se dispone de información sobre el proceso de entrenamiento, los datos utilizados ni posibles sesgos demográficos en las voces.
+- Solo ingles; no hay cobertura multilingue documentada.
+- Solo dos voces (F2 y M2); no hay clonacion de voz, ni control de estilo, ni emocion.
+- El front-end texto-fonema no va incluido en los `.tflite`: cualquier despliegue autonomo exige portar o precalcular los ids con `dizione`, cuyo comportamiento en dispositivo no esta documentado.
+- Los grafos tienen tamanos fijos: una locucion que exceda los ids o las tramas del fichero no cabe en la llamada. El script de Python parte por puntuacion o por palabras, pero una sola palabra demasiado larga detiene la ejecucion con un error.
+- La division en frases del modo automatico puede diferir del comportamiento por defecto del modelo original (`speak_text` permite 500 ids y 3.000 tramas, por lo que esta version puede trocear frases que el original pronuncia en una sola llamada), lo que afecta a la prosodia entre trozos.
+- El acelerador GPU de LiteRT 2.3.0 no funciona para el fichero completo en los dispositivos probados: no conviene disenar despliegues que dependan de GPU.
+- El audio se recorta a un pico de 0,99 cuando la senal lo supera, igual que en el codigo del autor: puede introducir ligera distorsion en locuciones con picos.
+- Riesgo de alucinacion en sentido estricto no aplica (no es un modelo generativo de texto), pero si existe riesgo de errores de pronunciacion cuanto mas largo y menos comun sea el texto, sin datos cuantitativos publicados.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia. El fichero `LICENSE` publicado es el del autor original, sin modificar.
+- El SNR minimo reportado frente al modelo PyTorch es de 50,8 dB con la misma entrada de ruido: es una medida de equivalencia numerica, no una metrica de calidad perceptual del audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/tiny-voca
+- Modelo en Hugging Face: https://huggingface.co/litert-community/tiny-voca
 - Modelo base: https://huggingface.co/n4ze3m/tiny-voca
-- Repositorio del front-end dizione: https://github.com/n4ze3m/dizione/tree/8cd889e4de7be6bd1dd2e6891344a0729fa14dd4
-- Configuración del modelo base (vocabulario): https://huggingface.co/n4ze3m/tiny-voca/blob/5fe06641d0afecb3c04bc9faca2cf64d9b2b1600/config.json
+- Revision de datos del front-end (`phonemizer/`): https://huggingface.co/n4ze3m/tiny-voca/blob/5fe06641d0afecb3c04bc9faca2cf64d9b2b1600/config.json
+- Paquete `dizione`: https://github.com/n4ze3m/dizione/tree/8cd889e4de7be6bd1dd2e6891344a0729fa14dd4
+- Ficheros del repositorio: https://huggingface.co/litert-community/tiny-voca/tree/main

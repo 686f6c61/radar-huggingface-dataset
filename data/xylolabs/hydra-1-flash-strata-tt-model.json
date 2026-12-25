@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/hydra-1-flash-Strata-tt-model",
   "created_at": "2026-12-17T02:38:06.000Z",
-  "updated_at": "2026-12-22T06:06:49.000Z",
+  "updated_at": "2026-12-24T15:43:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

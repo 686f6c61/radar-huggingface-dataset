@@ -2,83 +2,95 @@
 
 ## Resumen
 
-`khaytbaev/DeepSeek-V4.1-Flash-1214-Uncensored-Sushi-STQ-1.75bpw` es una cuantizacion extrema de un modelo derivado de la familia DeepSeek V4.1 Flash, publicada por el usuario khaytbaev. Se trata de un checkpoint MoE (mixture of experts) con capacidad de procesamiento image-text-to-text, obtenido a partir del modelo base `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`, que a su vez es una variante "abliterated" (sin los mecanismos de rechazo habituales) del modelo original.
+DeepSeek-V4.1-Flash-1214-Uncensored-Sushi-STQ-1.75bpw es un derivado cuantizado del modelo base OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored, una variante sin censura ("abliterated") de la familia DeepSeek V4.1 Flash. Lo publica el usuario khaytbaev en Hugging Face dentro de su serie "Sushi-STQ", orientada a cuantizaciones de muy baja precisión (1,75 bits por peso) con el objetivo de ejecutar modelos MoE de gran tamaño en hardware con memoria limitada, en particular Apple Silicon.
 
-El interes de esta publicacion reside en el formato de cuantizacion: la nomenclatura "Sushi STQ" y el valor de 1.75 bpw (bits por peso) apuntan a una cuantizacion sub-2 bits orientada a Apple Silicon, lo que permite ejecutar un modelo de gran tamano en memoria unificada de equipos Mac. El acceso esta restringido (gated) en Hugging Face y el repositorio no registra descargas ni likes en el momento de la consulta.
+El modelo conserva la modalidad image-text-to-text del original (procesamiento conjunto de imagen y texto) y se distribuye bajo licencia MIT, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. La relevancia actual reside en que permite explorar inferencia de un MoE grande en equipos de escritorio mediante una compresión extrema, a costa de una pérdida de calidad cuantitativa no documentada en la información disponible.
 
-La ficha se elabora con la informacion disponible en la pagina de Hugging Face; al tratarse de una cuantizacion derivada de un modelo no oficial, muchos parametros tecnicos no estan documentados.
+El repositorio ocupa 461,2 GB, lo que refleja el tamaño del modelo original en coma flotante o semi-precisión; el artefacto cuantizado a 1,75 bpw reduce drásticamente ese peso, pero los detalles exactos de parámetros totales y activos no están disponibles en la ficha proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), segun tag `moe`; arquitectura de base no detallada |
+| Arquitectura | MoE (mezcla de expertos), familia DeepSeek V4.1, tag `deepseek_v41`; soporte image-text-to-text |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ (Sushi STQ) a 1.75 bpw |
+| Tipos de cuantizacion | STQ a 1,75 bits por peso (bps); el repo menciona `fp8` entre sus etiquetas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | cuantizado STQ (no se especifica safetensors ni GGUF) |
+| Formato de pesos | safetensors (cuantizacion STQ) |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 461,2 GB |
+| Pipeline | image-text-to-text |
+| Descargas / likes | 239 descargas, 6 likes |
+| Fecha de creacion | 2026-12-15 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-El tag `moe` indica que el modelo emplea una arquitectura de mezcla de expertos, y el tag `deepseek_v41` sugiere que deriva de la familia DeepSeek V4.1 Flash. El pipeline declarado es `image-text-to-text`, por lo que el modelo base incorpora un componente de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La arquitectura corresponde a un transformer de mezcla de expertos (MoE) de la familia DeepSeek V4.1, según la etiqueta `deepseek_v41`. El modelo base, OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored, es una versión "abliterated" y "uncensored": se ha eliminado o reducido el comportamiento de rechazo del modelo original mediante técnicas de abliteración, es decir, la supresión selectiva de direcciones en el espacio de activaciones asociadas al rechazo de peticiones. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases de RLHF o DPO en el proceso de alineamiento original.
 
-La variante base `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored` es una version "abliterated", es decir, con las direcciones de rechazo eliminadas o modificadas. Sobre ella se aplica una cuantizacion STQ a 1.75 bits por peso, etiquetada como "Sushi" y orientada a Apple Silicon. No hay documentacion publicada sobre el metodo de cuantizacion, la perdida de calidad asociada ni el proceso de calibracion.
+La innovación destacable de esta ficha es el método de cuantización STQ (presumiblemente "Sushi Tensor Quantization", según el nombre de la serie) a 1,75 bits por peso, una compresión muy agresiva que supera la de cuantizaciones típicas de 4 o 2 bits. Esta técnica busca hacer viable la inferencia de un MoE de gran tamaño en plataformas Apple Silicon, tal como refleja la etiqueta `apple-silicon`. No hay información pública en la ficha sobre el algoritmo exacto de cuantización, el impacto medido en calidad ni el soporte de kernel o motor de inferencia específico.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento image-text-to-text (segun el pipeline declarado).
-- Razonamiento y generacion de codigo: presumible por la familia DeepSeek, aunque no documentado en esta ficha.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "uncensored"/abliterated: el modelo base elimina los mecanismos de rechazo, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generación de texto conversacional multiacturno (etiqueta `conversational`).
+- Procesamiento conjunto de imagen y texto (`image-text-to-text`), heredado del modelo base.
+- Razonamiento y generación de código según la naturaleza de la familia DeepSeek V4.1, aunque no se detallan capacidades concretas en la información disponible.
+- Comportamiento "uncensored": el modelo base ha sido modificado para reducir rechazos en temas sensibles.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido ("thinking mode"): no confirmado en la información disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato STQ a 1.75 bpw esta pensado para ejecutarse en memoria unificada de equipos Mac, permitiendo cargar un modelo MoE de gran tamano en hardware de consumo.
-- Experimentacion con cuantizacion sub-2 bits: util para investigadores que estudian la degradacion de calidad de modelos MoE a bits por peso muy bajos.
-- Prototipado de aplicaciones image-text-to-text en local: el pipeline declarado permite probar tareas de descripcion de imagenes o razonamiento visual sin depender de la nube.
-- Investigacion sobre modelos "abliterated": permite estudiar el comportamiento de modelos sin mecanismos de rechazo en entornos controlados.
-- Evaluacion de despliegue en memoria unificada: sirve para medir latencia y throughput de un MoE cuantizado en Mac frente a GPU dedicada.
-- Base para fine-tuning o destilacion: al estar bajo licencia MIT, puede usarse como punto de partida en proyectos derivados, siempre que se respete la restriccion de acceso del repositorio.
+- Inferencia local en Apple Silicon: la cuantización a 1,75 bpw y la etiqueta `apple-silicon` apuntan a ejecutar el modelo en Macs con memoria unificada (M3 Max, M4 Max, Mac Studio), permitiendo uso offline sin GPU dedicada.
+- Investigación sobre cuantización extrema: evaluar el impacto de STQ a 1,75 bpw en calidad de generación, comparando outputs frente al modelo base en fp8 o en precisión completa.
+- Estudio de modelos sin censura: análisis de cómo la abliteración afecta a la tasa de rechazo y a la calidad en tareas sensibles o de seguridad.
+- Prototipado multimodal: uso de la capacidad image-text-to-text para experimentos con descripción de imágenes y diálogo sobre contenido visual en entornos locales.
+- Generación de datos sintéticos en dominios sin restricciones de contenido, donde un modelo "uncensored" evita rechazos sistemáticos.
+- Evaluación de despliegue en memoria limitada: medir latencia y throughput de un MoE grande en entornos de un solo nodo con menos de 64 GB de memoria unificada.
+- Educación e investigación sobre decodificación cuantizada: referencia práctica para estudiar cómo se comporta un MoE cuantizado a menos de 2 bits en tareas conversacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: no disponible; el formato de 1.75 bpw sugiere un requisito muy bajo por parametro, pero se desconoce el numero total de parametros.
-- GPU recomendadas: no disponible; el tag `apple-silicon` indica orientacion a chips Apple M-series con memoria unificada.
-- Cabe en GPU de consumo: probablemente si, dado el nivel de cuantizacion, pero no confirmado.
-- Opciones de despliegue: no se especifican; el formato STQ no es compatible de forma estandar con vLLM, llama.cpp u Ollama, por lo que requerira el runtime especifico de Sushi/STQ.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no es posible calcularla a partir de los datos proporcionados (los parámetros totales y activos no están disponibles). El tamaño del repositorio (461,2 GB) corresponde al modelo base sin cuantizar; el artefacto STQ a 1,75 bpw sería mucho más pequeño, pero su tamaño real no se detalla en la ficha.
+- GPU recomendadas: no disponible. La etiqueta `apple-silicon` sugiere diseñado para memoria unificada de Apple (M-series con 64 GB o más), pero no hay confirmación.
+- Cabe en consumer GPU: no se puede afirmar sin conocer el tamaño cuantizado exacto. Con la compresión a 1,75 bpw es plausible en GPUs de 24 GB o superiores si el modelo es del orden de decenas de miles de millones de parámetros, pero es una inferencia no verificada.
+- Opciones de despliegue: no disponible. No se menciona soporte de vLLM, llama.cpp, Ollama, TGI ni MLX/Apple Silicon nativo.
+- Latencia y throughput: no disponibles.
+- Acceso: al ser gated, requiere aceptar condiciones y autenticación con token de Hugging Face antes de descargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (STQ 1.75 bpw) | no disponible (MoE) | no disponible | no disponible | MIT | Gated en HF |
-| Modelo base `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored` | no disponible | no disponible | no disponible | no disponible | HF |
-| DeepSeek V4.1 Flash original | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214-Uncensored-Sushi-STQ-1.75bpw (esta ficha) | MoE, DeepSeek V4.1, image-text-to-text | no disponible | STQ 1,75 bpw | MIT | Gated, HF |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (modelo base) | MoE, DeepSeek V4.1, image-text-to-text | no disponible | no cuantizado / fp8 | no disponible | HF |
+| Alternativas cuantizadas de la familia DeepSeek V4.1 | MoE | no disponible | GGUF / fp8 | según repositorio | HF |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento ni de contexto para establecer comparativas cuantitativas con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1.75 bpw implica una perdida de calidad potencialmente significativa frente al modelo base; no hay evaluaciones publicadas que la cuantifiquen.
-- El modelo es "abliterated"/"uncensored": puede generar contenido inapropiado o danino y no cuenta con filtros de seguridad estandar.
-- Riesgo de alucinacion: no evaluado; los modelos MoE cuantizados a muy bajos bits suelen degradar la coherencia.
-- Idiomas y contexto: no documentados.
-- Licencia MIT: permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- El formato STQ no es un estandar abierto ampliamente soportado; la portabilidad a otros runtimes puede ser limitada.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
+- La cuantización a 1,75 bpw es extremadamente agresiva; es esperable una degradación notable en coherencia, razonamiento y fidelidad factual, pero no se ha documentado ni medido en la ficha.
+- El modelo está "abliterated" y "uncensored": puede generar contenido sensible, ofensivo o potencialmente inseguro sin rechazo, lo que exige filtros o supervisión en producción.
+- Licencia MIT: permite uso comercial, pero el modelo base podría tener términos adicionales no detallados aquí; conviene revisar la licencia del repositorio base antes de producción.
+- Acceso restringido (gated): no es directamente descargable sin aceptar condiciones, lo que complica pipelines automatizados.
+- No se indican idiomas soportados, longitud de contexto ni parámetros totales/activos; estas cifras son imprescindibles para planificar despliegue.
+- Riesgo de alucinación inherente a los modelos de lenguaje; mayor aún con cuantizaciones extremas.
+- No hay información sobre sesgos conocidos ni sobre el proceso de entrenamiento.
+- Ficha con muy poca información técnica verificable: cualquier uso en producción debe ir precedido de evaluación propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/khaytbaev/DeepSeek-V4.1-Flash-1214-Uncensored-Sushi-STQ-1.75bpw
 - Modelo base: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Perfil del autor: https://huggingface.co/khaytbaev
+- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.

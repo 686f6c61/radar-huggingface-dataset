@@ -1,53 +1,53 @@
 # Xylolabs/gemma-4-12B-GGUF
 
 ## Resumen
+`Xylolabs/gemma-4-12B-GGUF` es un conjunto de cuantizaciones GGUF del modelo base `google/gemma-4-12B`, publicadas por Xylolabs Inc. para su uso con `llama.cpp`. El paquete cubre un rango amplio de precisiones, desde `IQ1_S` (3,117 GB) hasta `Q8_0` (12,670 GB), calibradas con un fichero imatrix (`gemma-4-12B.imatrix`, 15 MB) para minimizar la perdida de calidad en cuantizaciones agresivas. Incluye ademas proyectores de vision en `Q8_0` y BF16, lo que habilita entrada multimodal mediante `llama-mtmd-cli`.
 
-`Xylolabs/gemma-4-12B-GGUF` es un repositorio de cuantizaciones GGUF del modelo `google/gemma-4-12B`, preparadas por Xylolabs Inc. para su uso con `llama.cpp`. Incluye un rango completo de cuantizaciones calibradas con imatrix, desde `IQ1_S` (3,117 GB) hasta `Q8_0` (12,670 GB), además de proyectores de visión en `Q8_0` y BF16 para entrada multimodal.
+El modelo base tiene 11.907.350.576 parametros (aproximadamente 11,9 mil millones) y se distribuye bajo licencia Apache 2.0. La relevancia practica de esta ficha es que permite ejecutar un modelo de ~12B en GPU de consumo (12 GB o mas) o en Apple Silicon de 16 GB usando `Q4_K_M` (7,381 GB), con datos de divergencia KL y top-1 medidos frente a la referencia BF16 sobre WikiText-2.
 
-El modelo base tiene 11.907.350.576 parámetros (aproximadamente 12B) y está orientado a generación de texto con soporte de entrada multimodal (visión). Su relevancia práctica radica en que permite ejecutar un modelo de ~12B parámetros en GPUs de consumo de 12 GB o en Macs Apple Silicon de 16 GB con cuantizaciones `Q4_K_M`, manteniendo una fidelidad medible frente a BF16 mediante métricas de divergencia KL y acuerdo top-1 publicadas por el autor.
+La ficha se centra en el paquete cuantizado y en las metricas de fidelidad publicadas por el autor; los datos de arquitectura interna, entrenamiento y benchmarks de tareas del modelo base no aparecen en la informacion disponible.
 
-El repositorio declara licencia Apache 2.0 y soporte de idiomas inglés (`en`) y coreano (`ko`). El tamaño total del repo es de 109,4 GB, lo que refleja la inclusión de todas las variantes de cuantización y los proyectores de visión.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `google/gemma-4-12B`; no se detalla en la información proporcionada) |
-| Parametros totales | 11.907.350.576 (~11,9B) |
+| Arquitectura | no disponible (modelo base `google/gemma-4-12B`; el paquete es una cuantizacion GGUF) |
+| Parametros totales | 11.907.350.576 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`, pero no se declara como contexto máximo) |
-| Tipos de cuantizacion | `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ2_M`, `Q2_K`, `IQ3_XXS`, `IQ3_S`, `IQ3_M`, `Q3_K_M`, `IQ4_XS`, `IQ4_NL`, `Q4_K_S`, `Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`; proyectores de visión en `Q8_0` y BF16 |
+| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 8192`) |
+| Tipos de cuantizacion | `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ2_M`, `Q2_K`, `IQ3_XXS`, `IQ3_S`, `IQ3_M`, `Q3_K_M`, `IQ4_XS`, `IQ4_NL`, `Q4_K_S`, `Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0` |
 | Idiomas soportados | en, ko |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con sidecar `gemma-4-12B.imatrix` (15,00 MB) |
+| Formato de pesos | GGUF (llama.cpp); proyectores de vision `mmproj` en `Q8_0` y BF16 |
+| Tamano del repo | 109,4 GB |
+| Calibracion | imatrix (`gemma-4-12B.imatrix`, 15,00 MB) |
+| Herramienta recomendada | llama.cpp `b8730` o superior |
+| Descargas / likes | 46.159 descargas, 3 likes |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion sobre la arquitectura interna del modelo base `google/gemma-4-12B` en los datos proporcionados (tipo de transformer, atencion, capas, cabezas, datos de entrenamiento, tokens vistos, uso de RLHF/DPO o innovaciones como decodificacion especulativa). Lo unico verificable es el recuento de parametros (11.907.350.576) y la existencia de un proyector multimodal, lo que implica soporte de entrada de imagen en el modelo base.
 
-No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base `google/gemma-4-12B` en la información proporcionada. El repositorio es una cuantización, no un entrenamiento nuevo: el autor indica que las cuantizaciones están calibradas con imatrix a partir del modelo base de Google, lo que implica el uso de una matriz de importancia para asignar bits de forma no uniforme y reducir la degradación en cuantizaciones bajas.
-
-La innovación técnica destacable de este repositorio es la publicación de métricas de fidelidad frente a la referencia BF16 (divergencia KL y acuerdo top-1) sobre WikiText-2 (40 chunks) y un conjunto held-out (20 chunks), con configuración `-ngl 99 -c 512`. Esto permite elegir una cuantización con criterio cuantitativo en lugar de por tamaño únicamente. También se incluyen proyectores de visión separados (`mmproj`) en `Q8_0` y BF16 para habilitar entrada multimodal con `llama-mtmd-cli`.
+El trabajo tecnico atribuible a esta publicacion es el proceso de cuantizacion: cuantizaciones GGUF calibradas con imatrix, con ficheros sidecar `gemma-4-12B.imatrix` y una bateria de mediciones de fidelidad frente a BF16. Las metricas publicadas son divergencia KL y acuerdo top-1, evaluadas con `-ngl 99 -c 512` sobre WikiText-2 (40 chunks de calibracion, 20 chunks held-out). No se documenta el metodo exacto de calibracion ni el dataset imatrix mas alla de esas referencias.
 
 ## Capacidades
-
-- Generación de texto en inglés y coreano.
-- Procesamiento de entrada multimodal (visión) mediante los proyectores `mmproj-gemma-4-12B-Q8_0.gguf` o `mmproj-gemma-4-12B-BF16.gguf` con `llama-mtmd-cli`.
-- Ejecución local con `llama.cpp` (versión `b8730` o superior), incluyendo descarga completa a GPU con `-ngl 99`.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Razonamiento, código, matemáticas, tool calling o modo thinking: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva en ingles y coreano (idiomas declarados en la model card).
+- Entrada multimodal (imagen) mediante los proyectores `mmproj-gemma-4-12B-Q8_0.gguf` o `mmproj-gemma-4-12B-BF16.gguf` con `llama-mtmd-cli`.
+- Ejecucion local en CPU/GPU con `llama.cpp` (backend `gguf`, `llama-cpp`).
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- No se documenta soporte de tool calling, function calling, modo agente, modo thinking ni capacidades de audio en la informacion disponible.
+- No se documentan capacidades especificas de razonamiento, codigo o matematicas mas alla de lo implicito en un modelo de texto generativo.
 
 ## Casos de uso
-
-- Inferencia local en estación de trabajo con GPU de 12 GB: usar `Q4_K_M` (7,381 GB) para mantener el modelo completo en VRAM y dejar margen para el contexto y el proyector de visión.
-- Despliegue en Mac Apple Silicon de 16 GB: `Q4_K_M` o `Q5_K_M` (8,547 GB) permiten ejecutar el modelo con contexto moderado; `Q8_0` (12,670 GB) requiere 16 GB o más.
-- Aplicaciones multilingües inglés-coreano: el modelo declara soporte de `en` y `ko`, adecuado para asistentes o generación de contenido en esos dos idiomas.
-- Procesamiento de documentos con imágenes: combinando el modelo con `mmproj-gemma-4-12B-Q8_0.gguf` y `llama-mtmd-cli` se puede pasar imagen y texto para tareas de descripción, extracción o respuesta visual.
-- Evaluación de compromiso precisión/tamaño: las tablas de KL y top-1 permiten seleccionar `IQ4_XS` (6,635 GB) o `Q3_K_M` (6,087 GB) cuando el hardware es limitado, con una degradación conocida y medida.
-- Integración en pipelines de CI/CD o servicios internos: al ser GGUF y compatible con `llama.cpp`, se puede servir con herramientas estándar del ecosistema sin necesidad de GPUs de datacenter.
-- Prototipado de asistentes conversacionales con contexto de 8K tokens: el ejemplo oficial usa `-c 8192`, adecuado para conversaciones multi-turno de longitud media.
+- Despliegue local en estacion de trabajo con GPU de 12 GB: usar `Q4_K_M` (7,381 GB) permite cargar el modelo completo en VRAM con `-ngl 99`, dejando margen para el contexto y el proyector de vision.
+- Prototipado de asistentes multilingues en/ko: el modelo declara soporte de ingles y coreano, adecuado para pruebas de generacion y traduccion en esos dos idiomas.
+- Analisis de imagenes en local: combinando `Q4_K_M` con `mmproj-gemma-4-12B-Q8_0.gguf` y `llama-mtmd-cli` se puede describir o interrogar imagenes sin salida a la nube.
+- Evaluacion de fidelidad de cuantizaciones: el paquete incluye `BENCHMARKS.md` y `accuracy-by-size.csv`, utiles para elegir el compromiso tamano/calidad antes de fijar una cuantizacion en produccion.
+- Integracion en pipelines de generacion de texto offline: al ser GGUF y Apache 2.0, se puede embeber en herramientas CLI o servicios internos con `llama.cpp` sin dependencias de servidores propietarios.
+- Experimentacion en Apple Silicon: en Mac de 16 GB se puede ejecutar `Q4_K_M`; en Mac de 16 GB o mas con `Q8_0` (12,670 GB) se obtiene la cuantizacion de mayor fidelidad publicada.
+- Uso como referencia de calibracion: el fichero imatrix y las curvas KL/top-1 sirven para comparar tecnicas de cuantizacion en modelos de ~12B.
 
 ## Benchmarks y rendimiento
-
-Los datos publicados por el autor son métricas de fidelidad de cuantización frente a BF16 (divergencia KL y acuerdo top-1), no benchmarks de tareas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la información disponible.
+El autor publica metricas de fidelidad frente a BF16 (divergencia KL y acuerdo top-1) sobre WikiText-2, con `-ngl 99 -c 512`, 40 chunks de calibracion y 20 chunks held-out:
 
 | Cuantizacion | Tamano | Wiki KL | Wiki top-1 | Held KL | Held top-1 |
 |---|---:|---:|---:|---:|---:|
@@ -70,40 +70,39 @@ Los datos publicados por el autor son métricas de fidelidad de cuantización fr
 | `IQ1_M` | 3,337 GB | 2,5240 | 38,64% | 3,2616 | 27,90% |
 | `IQ1_S` | 3,117 GB | 3,8299 | 26,18% | 4,9726 | 13,96% |
 
-## Requisitos de hardware
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores miden fidelidad de cuantizacion, no capacidad del modelo.
 
-- VRAM estimada: `Q4_K_M` (7,381 GB) cabe en GPUs de 12 GB o más; `Q8_0` (12,670 GB) requiere 16 GB o más.
-- El autor indica que el modelo cabe en GPUs de 12 GB o más y en Macs Apple Silicon de 16 GB usando `Q4_K_M`, o en equipos de 16 GB o más con `Q8_0`.
-- GPU recomendadas específicas (A100, H100, RTX 4090, etc.): no disponible en la información proporcionada.
-- Despliegue: `llama.cpp` versión `b8730` o superior, con `llama-completion` para texto y `llama-mtmd-cli` para multimodal. No se mencionan otras opciones (vLLM, Ollama, TGI) en la información disponible.
-- Latencia y throughput: no disponible en la información proporcionada.
+## Requisitos de hardware
+- VRAM estimada: aproximadamente el tamano del fichero GGUF mas el contexto y el proyector. Para `Q4_K_M` (7,381 GB) se necesitan 12 GB de VRAM o mas; para `Q8_0` (12,670 GB) se recomienda 16 GB o mas.
+- GPU recomendadas: el autor indica compatibilidad con GPU de 12 GB o mas; no especifica modelos concretos (A100, H100, RTX 4090, etc.).
+- Apple Silicon: 16 GB de memoria unificada para `Q4_K_M`; 16 GB o mas para `Q8_0`.
+- Cuantizaciones de menor tamano (`Q3_K_M` 6,087 GB, `IQ3_M` 5,734 GB) permiten bajar de 8 GB de VRAM, a costa de una caida notable de fidelidad (top-1 held-out de 83,84% y 84,94% respectivamente).
+- Despliegue: `llama.cpp` (build `b8730` o superior). Ejemplo del autor: `llama-completion -m gemma-4-12B-Q4_K_M.gguf -ngl 99 -c 8192 -no-cnv -n 64 --temp 0`. Para multimodal, `llama-mtmd-cli` con `--mmproj mmproj-gemma-4-12B-Q8_0.gguf`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+No se dispone de datos de modelos comparables en la informacion proporcionada (no hay cifras de otros paquetes GGUF del mismo modelo base ni de modelos de ~12B alternativos). El propio autor enlaza `BENCHMARKS.md` con comparativas frente a rivales, pero esos datos no estan incluidos en el material disponible.
 
-No se dispone de datos de modelos comparables en la información proporcionada. El autor menciona "full rival comparisons" en `BENCHMARKS.md`, pero el contenido de esas comparaciones no está incluido en la información disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `Xylolabs/gemma-4-12B-GGUF` | ~11,9B | no disponible | apache-2.0 | Hugging Face (GGUF) |
-| `google/gemma-4-12B` (base) | ~11,9B | no disponible | no disponible en la información proporcionada | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| `Xylolabs/gemma-4-12B-GGUF` | 11,9B | no disponible | Apache 2.0 | GGUF (18 cuantizaciones) | Incluye proyectores de vision Q8_0 y BF16 |
+| Alternativas de ~12B en GGUF | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion disponible |
 
 ## Limitaciones y advertencias
-
-- Las cuantizaciones por debajo de `Q3_K_M` muestran degradación significativa: `IQ2_XXS` baja al 52,72% de top-1 en WikiText-2 y `IQ1_S` al 26,18%, lo que las hace inadecuadas para tareas que requieran fidelidad.
-- El modelo solo declara soporte de inglés y coreano; el rendimiento en castellano no está verificado en la información proporcionada.
-- No se han publicado benchmarks de tareas (razonamiento, código, matemáticas), por lo que no se puede evaluar su calidad en esas áreas a partir de los datos disponibles.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base `google/gemma-4-12B`, que no se detalla en la información proporcionada.
-- El repositorio ocupa 109,4 GB; descargar solo la cuantización y el proyector necesarios, no el repo completo.
-- Requiere `llama.cpp` `b8730` o superior; versiones anteriores pueden no soportar el formato.
-- El contexto máximo no está declarado; el ejemplo oficial usa 8192 tokens, pero no debe asumirse como límite superior.
+- Las cuantizaciones por debajo de `Q3_K_M` degradan gravemente la fidelidad: `IQ2_XXS` cae a 32,73% de top-1 held-out e `IQ1_S` a 13,96%. No son aptas para uso en produccion.
+- `Q4_K_M` pierde aproximadamente 1,8 puntos de top-1 en WikiText-2 y 5,5 puntos en held-out frente a `Q8_0`; para tareas sensibles a precision conviene `Q6_K` o `Q8_0`.
+- Solo se declaran ingles y coreano; el rendimiento en castellano no esta documentado y no debe asumirse.
+- No hay datos sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad del modelo base en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base `google/gemma-4-12B` por si imponen condiciones adicionales.
+- El contexto maximo no esta documentado; el ejemplo de la model card usa 8192 tokens, pero no debe tomarse como limite oficial.
+- El paquete depende de `llama.cpp` build `b8730` o superior; versiones anteriores pueden no soportar los proyectores multimodales o las cuantizaciones IQ.
+- El repositorio ocupa 109,4 GB por incluir todas las cuantizaciones; conviene descargar solo el fichero GGUF y el `mmproj` necesarios.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/gemma-4-12b-gguf/
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/gemma-4-12b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF/blob/main/accuracy-by-size.csv
+- Repositorio de la organizacion (assets y herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq
+- `BENCHMARKS.md`: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF/blob/main/BENCHMARKS.md
+- `accuracy-by-size.csv`: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF/blob/main/accuracy-by-size.csv

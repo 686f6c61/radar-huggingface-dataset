@@ -2,100 +2,91 @@
 
 ## Resumen
 
-See-stt 1M es un modelo de reconocimiento automático del habla (ASR) desarrollado por See AI (fundador: Mahmoud Saad) especializado en árabe egipcio, concretamente en discurso de atención al cliente. Con 958.103 parámetros y un único archivo de pesos de 3,7 MB, está diseñado para ejecutarse en CPU en tiempo real o más rápido, lo que lo convierte en una opción de despliegue extremadamente ligera para entornos con recursos limitados.
+See-STT 1M es un modelo de reconocimiento automático del habla (ASR) en arabe egipcio desarrollado por See AI (fundador: Mahmoud Saad), disenado especificamente para transcripcion de intervenciones cortas de atencion al cliente en dialecto egipcio. El modelo cuenta con 958.103 parametros (aproximadamente 1M) y se distribuye como un unico checkpoint de 3,7 MB junto con el codigo de inferencia y el vocabulario.
 
-El modelo parte de AuroraASR-1M (Apache 2.0, de AuroraAI-Research) y se entrenó con aproximadamente 200 horas de diálogo de atención al cliente en árabe egipcio (73.137 turnos alineados), seguido de una fase con árabe más general (Common Voice 18 Arabic y FLEURS ar_eg). Es un modelo experimental: su precisión medida en el dominio específico es de 44,68 % WER y 23,16 % CER, y el propio autor advierte que el rendimiento en árabe general o estándar (MSA) es mucho menor.
+El modelo no se ha desarrollado desde cero: es un ajuste de AuroraASR-1M, un modelo base publicado bajo licencia Apache 2.0, adaptado por See AI al dominio del arabe egipcio de atencion al cliente. Su relevancia radica en ser un ejemplo de modelo de muy bajo coste computacional orientado a un dialecto y dominio muy concretos, lo que permite desplegarlo en entornos con recursos minimos, aunque con una precision limitada.
 
-Su relevancia radica en su tamaño mínimo y su enfoque vertical: demuestra que es posible entrenar un ASR específico de dominio en CPU mediante un bucle de entrenamiento con recompensas por niveles de error, sin necesidad de infraestructura de GPU para la fase principal.
+El rendimiento medido en un conjunto de validacion de 64 turnos (649 palabras de referencia) es de 44,68% WER y 23,16% CER, cifras que reflejan las limitaciones de un modelo experimental de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer-style (stem convolucional stride 4 + 4 bloques Conformer, d=128, 4 cabezas de atencion, RoPE, conv depthwise kernel 15, FFN 384) + cabeza CTC |
-| Parametros totales | 958.103 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada: espectrograma log-mel de 80 bandas, audio mono 16 kHz) |
-| Tipos de cuantizacion | no disponible (pesos en un unico archivo .pt de 3,7 MB) |
-| Idiomas soportados | arabe (ar), especializado en arabe egipcio |
-| Licencia | proprietary-see-ai (propietaria de See AI; redistribucion y uso comercial requieren permiso escrito) |
-| Formato de pesos | PyTorch (.pt, archivo unico see-stt-1m.pt de 3,7 MB) |
+| Arquitectura | no disponible |
+| Parametros totales | 958.103 (aproximadamente 1M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe (dialecto egipcio) |
+| Licencia | proprietary-see-ai (el modelo base AuroraASR-1M es Apache 2.0) |
+| Formato de pesos | checkpoint PyTorch (.pt, 3,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder tipo Conformer compacto: un stem convolucional con stride 4 seguido de 4 bloques Conformer de dimension 128, 4 cabezas de atencion con RoPE (rotary position embeddings), convolucion depthwise con kernel 15 y FFN de 384. La salida es una cabeza CTC sobre un vocabulario de 327 tokens que combina piezas BPE en ingles, caracteres arabes, digitos y puntuacion, de modo que los numeros se transcriben como digitos.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de red, capas, mecanismo de atencion, etc.). Se sabe que es un modelo de reconocimiento automatico del habla construido sobre AuroraASR-1M, un modelo base de aproximadamente 1M de parametros publicado bajo Apache 2.0, al que See AI aplico un ajuste para el dominio del arabe egipcio en atencion al cliente.
 
-El entrenamiento partio de AuroraASR-1M (Apache 2.0) y uso aproximadamente 200 horas de dialogo de atencion al cliente en arabe egipcio (73.137 turnos alineados), mas una fase con arabe mas general (Common Voice 18 Arabic y FLEURS ar_eg). El entrenamiento inicial se hizo en GPU de Colab; la fase larga de "dimensional training" se ejecuto integramente en CPU: el modelo transcribe a ciegas, un profesor juzga la respuesta exacta y aplica recompensa o castigo segun el nivel de error (recompensa con CER ≤7 %, ligera con ≤15 %, media con ≤30 %, fuerte con >30 %), mostrando siempre la respuesta correcta. El mejor checkpoint se conserva por separado.
+No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO. Tampoco se documentan innovaciones tecnicas destacables. El modelo se distribuye como un unico archivo de checkpoint (`see-stt-1m.pt`) acompanado de `see_stt.py` (codigo de inferencia) y `vocab.json` (vocabulario).
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en arabe egipcio, orientada a discurso de atencion al cliente.
-- Procesamiento de audio mono a 16 kHz con espectrograma log-mel de 80 bandas.
-- Salida CTC con 327 tokens: caracteres arabes, piezas BPE en ingles, digitos y puntuacion (numeros escritos como digitos).
-- Ejecucion en CPU en tiempo real o mas rapido gracias a su tamano inferior a 1 millon de parametros.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni modo thinking.
-- No soporta vision ni audio mas alla del ASR.
-- Capacidad multilingue limitada: solo arabe (con foco en egipcio); el rendimiento en MSA es mucho menor segun el autor.
+- Reconocimiento automatico del habla en arabe egipcio.
+- Especializado en intervenciones cortas de atencion al cliente en dialecto egipcio.
+- Inferencia por linea de comandos o desde Python mediante `load_model` y `transcribe`.
+- Requiere entrada de audio en formato WAV mono a 16 kHz.
+- No dispone de soporte documentado de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues mas alla del arabe egipcio.
+- No se documentan capacidades de vision, audio generativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Transcripcion de llamadas de atencion al cliente en arabe egipcio: el modelo esta entrenado especificamente con 200 horas de dialogo de este dominio, por lo que es adecuado para transcribir conversaciones de soporte telefónico en CPU sin GPU.
-- Despliegue en dispositivos embebidos o entornos sin GPU: con 958.103 parametros y 3,7 MB de pesos, cabe en microcontroladores con PyTorch o en servidores modestos, permitiendo ASR en tiempo real en local.
-- Prototipado rapido de pipelines de ASR en arabe egipcio: la API de dos funciones (`load_model` y `transcribe`) permite integrar el modelo en scripts de Python con `torch` y `numpy` en pocas lineas.
-- Filtrado y enrutamiento de llamadas: la transcripcion de turnos cortos de atencion al cliente puede alimentar clasificadores posteriores para enrutar solicitudes (facturacion, soporte tecnico) en centros de llamadas egipcios.
-- Generacion de subtitulos o notas para contenido de audio egipcio de dominio acotado: util cuando el vocabulario y el registro coinciden con el dominio de entrenamiento (servicio al cliente).
-- Investigacion sobre entrenamiento eficiente en CPU: el bucle de recompensa/castigo por niveles de error documentado en `train.py` sirve como referencia para experimentos de ajuste fino con pocos recursos.
-- Base para fine-tuning posterior en otros dominios del arabe egipcio: al partir de AuroraASR-1M y estar disponible el script de entrenamiento, puede adaptarse a nuevos corpus especificos.
+- Transcripcion de llamadas de atencion al cliente en arabe egipcio: el modelo puede convertir grabaciones cortas de interlocuciones de clientes en texto para su posterior analisis o archivado, aprovechando su especializacion en el dominio.
+- Analisis de calidad de servicio: transcripcion de muestras de llamadas para extraer metricas de atencion, siempre con revision humana previa a cualquier decision.
+- Prototipado de asistentes de voz de bajo coste: su tamano de 1M de parametros y 3,7 MB permite integrarlo en entornos embebidos o dispositivos con recursos muy limitados para pruebas de concepto.
+- Enriquecimiento de registros de soporte: conversion de audio a texto para indexar conversaciones y facilitar busquedas en bases de conocimiento internas.
+- Investigacion sobre ASR en dialectos arabes: util como punto de partida o linea base para experimentos con adaptacion de dominio en arabe egipcio.
+- Generacion de subtitulos experimentales para contenido corto en dialecto egipcio, con revision obligatoria dado el nivel de error.
+- Evaluacion comparativa de modelos ligeros: sirve como referencia de bajo coste frente a modelos ASR mas grandes en tareas acotadas.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un conjunto de test reservado (nunca visto en entrenamiento): 64 turnos de atencion al cliente en egipcio, 649 palabras de referencia.
+Evaluado en un conjunto de validacion no utilizado en entrenamiento, compuesto por 64 turnos de atencion al cliente en arabe egipcio (649 palabras de referencia):
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Word error rate (WER) | 44,68 % |
-| Character error rate (CER) | 23,16 % |
+| Word error rate (WER) | 44,68% |
+| Character error rate (CER) | 23,16% |
 
-Ejemplo cualitativo incluido en la model card:
-
-| Referencia | Salida del modelo |
-|---|---|
-| "أيوه يا فندم، المجموع 80 جنيه، وعندنا خدمة 10 جنيه." | "أيو ي ندم، المجموع 8 جنيه، وعندنا خدما 10 جنيه." |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (como MMLU, HumanEval o GSM8K, no aplicables a un modelo ASR) en la informacion disponible. Las cifras anteriores corresponden unicamente a ese conjunto de validacion reducido y no deben interpretarse como garantia para otros hablantes, grabaciones o dominios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; el modelo esta pensado para ejecutarse en CPU. Los pesos ocupan 3,7 MB.
-- GPU recomendadas: no requiere GPU; funciona en CPU en tiempo real o mas rapido segun el autor. Cualquier GPU consumer (por ejemplo RTX 4090) podria ejecutarlo, pero no es necesario.
-- Cabe en cualquier GPU consumer y en CPU de gama baja o dispositivos embebidos.
-- Opciones de despliegue: PyTorch con `torch` y `numpy` mediante `see_stt.py` (`load_model` y `transcribe`); descarga con `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR de este tipo).
-- Latencia y throughput estimados: no disponible (el autor indica ejecucion en CPU en tiempo real o mas rapida, sin cifras concretas).
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 3,7 MB y el modelo tiene aproximadamente 1M de parametros, por lo que cabe en CPU y en cualquier GPU con memoria minima.
+- GPU recomendadas: no se requieren GPU dedicadas; el modelo puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: el codigo de inferencia oficial es Python con PyTorch y NumPy (`see_stt.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| See-stt 1M | 958.103 | Audio mono 16 kHz, log-mel 80 bandas | WER 44,68 % / CER 23,16 % (dominio egipcio, test propio) | Proprietary-see-ai | Hugging Face (Seeaixyz/see-stt-1m) |
-| AuroraASR-1M | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base citado por el autor |
-| Whisper (OpenAI) | no disponible en la informacion | Audio 16 kHz | no disponible en la informacion | MIT (segun conocimiento general, no verificado en la fuente) | no disponible en la informacion |
+| See-STT 1M | 958.103 | no disponible | WER 44,68% / CER 23,16% (conjunto de 64 turnos) | proprietary-see-ai | Hugging Face (Seeaixyz/see-stt-1m) |
+| AuroraASR-1M | aproximadamente 1M | no disponible | no disponible | Apache 2.0 | modelo base citado por el autor |
+| Otros modelos ASR arabes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos detallados en la informacion proporcionada; la comparativa con alternativas de la misma categoria queda como no disponible.
+No se dispone de datos de rendimiento de AuroraASR-1M ni de otros modelos ASR comparables en la informacion proporcionada, por lo que la comparativa se limita a los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Precisión experimental: WER de 44,68 % y CER de 23,16 % en el propio dominio de test; el autor reconoce que es un modelo pequeno experimental.
-- Rendimiento mucho menor en arabe general o estandar (MSA) fuera del dominio de atencion al cliente egipcio.
-- Riesgo de alucinacion y errores en numeros y palabras: el ejemplo de la model card muestra confusiones (80 transcrito como 8, "خدمة" como "خدما").
-- Licencia propietaria: no se permite redistribucion ni uso comercial sin permiso escrito de See AI; el modelo base AuroraASR-1M sigue siendo Apache 2.0.
-- Vocabulario de salida limitado a 327 tokens, lo que puede afectar a nombres propios, terminologia tecnica o prestamos fuera del dominio.
-- Sin soporte de tool calling, agentes ni razonamiento multi-paso; es exclusivamente un modelo ASR.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB, lo que sugiere que los archivos pueden no estar disponibles o la ficha puede estar incompleta.
-- No se documentan sesgos especificos ni evaluaciones fuera del conjunto de test propio.
+- Modelo experimental y de muy bajo tamano: se esperan errores frecuentes de transcripcion, incluidos numeros y nombres propios.
+- La precision cae sustancialmente fuera de su dominio: arabe estandar moderno, otros dialectos arabes, habla de formato largo, audio con ruido o vocabulario ajeno a llamadas de atencion al cliente egipcias.
+- El rendimiento reportado (44,68% WER, 23,16% CER) procede de un conjunto de validacion muy pequeno (64 turnos, 649 palabras) y no es extrapolable a otros escenarios.
+- Es necesario revisar las transcripciones antes de utilizarlas en produccion o en cualquier decision con consecuencias.
+- La licencia es propietaria (`proprietary-see-ai`), lo que restringe el uso comercial segun los terminos de See AI; el modelo base AuroraASR-1M mantiene su licencia Apache 2.0.
+- No se documentan sesgos especificos, pero al estar entrenado en un dominio acotado puede presentar sesgos de dominio y de hablantes.
+- Riesgo de alucinacion en la transcripcion: el modelo puede producir palabras o cifras incorrectas, como se observa en el ejemplo de la model card (referencia "المجموع 80 جنيه" frente a salida "المجموع 8 جنيه").
+- Requiere audio en WAV mono a 16 kHz; no se documenta soporte para otros formatos o frecuencias de muestreo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Seeaixyz/see-stt-1m
-- Sitio del autor: https://seeai.xyz
-- Modelo base AuroraASR-1M (AuroraAI-Research): no disponible en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada
+- Sitio web de See AI: https://seeai.xyz

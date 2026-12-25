@@ -32,8 +32,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 3982,
+  "likes": 1,
+  "downloads_30d": 12234,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -62,12 +62,7 @@
     {
       "title": "APUS-APUCES – CENTRE DE SOINS DE LA FAUNE SAUVAGE …",
       "url": "https://www.apus-apuces.fr/",
-      "snippet": "Lumière sur la Faune Apus-Apuces ! Notre centre de soins pour la faune sauvage est mis à l’honneur grâce à une vidéo mettant en …Read more"
-    },
-    {
-      "title": "Apus apus - INPN",
-      "url": "https://inpn.mnhn.fr/explorer/especes/apus_apus/3551",
-      "snippet": "Apus apus (Linnaeus, 1758) MENACES : Liste rouge nationale : variable selon les territoires et populations."
+      "snippet": "Lumière sur la Faune Apus-Apuces ! Notre centre de soins pour la faune sauvage est mis à l’honneur grâce à une vidéo mettant en …"
     },
     {
       "title": "Martinet noir — Wikipédia",
@@ -75,9 +70,14 @@
       "snippet": "Le Martinet noir (Apus apus) ou parfois simplement martinet est une espèce d' oiseaux de la famille des Apodidae."
     },
     {
-      "title": "Apus – Les esprits sacrés des montagnes des Andes | PeruMagazin",
-      "url": "https://www.perumagazin.de/fr/pages/apus",
-      "snippet": "Les Apus sont des montagnes sacrées et des entités montagneuses puissantes du monde andin. Ils peuvent protéger les …Read more"
+      "title": "Martinet noir - Apus apus - Oiseaux.net",
+      "url": "https://www.oiseaux.net/oiseaux/martinet.noir.html",
+      "snippet": "Aug 25, 2026 · La sous-espèce type \"apus\" occupe l'Europe, le nord de l'Afrique, et s'avance à l'est jusqu'au lac Baïkal. Au sud-est, …"
+    },
+    {
+      "title": "Apus - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Apus",
+      "snippet": "Apus is a small constellation in the southern sky. It represents a bird-of-paradise, and its name means \"without feet\" in Greek …"
     }
   ]
 }

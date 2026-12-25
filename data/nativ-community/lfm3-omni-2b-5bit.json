@@ -21,8 +21,6 @@
     "5bit",
     "any-to-any",
     "custom_code",
-    "base_model:lq-preview/LFM3-Omni-2B",
-    "base_model:quantized:lq-preview/LFM3-Omni-2B",
     "license:other",
     "5-bit",
     "region:us"

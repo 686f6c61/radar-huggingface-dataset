@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ora-BF16-GGUF",
   "created_at": "2026-12-20T17:31:38.000Z",
-  "updated_at": "2026-12-20T17:40:33.000Z",
+  "updated_at": "2026-12-24T09:51:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1597,
+  "downloads_30d": 1643,
   "trending_score": 0,
   "parameters": 8985383424,
   "parameters_human": "8.99B",

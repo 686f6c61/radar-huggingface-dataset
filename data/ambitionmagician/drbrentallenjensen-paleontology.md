@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Paleontology specialist (demo) es un modelo de generacion de texto en ingles afinado a partir de HuggingFaceTB/SmolLM3-3B, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Su proposito es responder preguntas sobre fosiles, vida antigua y tiempo geologico en un entorno completamente offline, sin necesidad de nube ni cuenta de usuario.
+`drbrentallenjensen-paleontology` es un modelo especializado en paleontología publicado por ambitionmagician (atribuido a Dr. Brent Allen Jensen, Radical Blueprinting Research), obtenido al fusionar un adaptador especializado sobre el modelo base `HuggingFaceTB/SmolLM3-3B` y cuantizarlo en GGUF Q4_K_M. Está pensado como un asistente de estudio offline para preguntas sobre fósiles, vida antigua y tiempo geológico, ejecutable en hardware convencional sin conexión a la nube.
 
-Se distribuye como un archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,9 GB, lo que permite ejecutarlo en hardware modesto mediante Ollama o cualquier runtime compatible con llama.cpp. Segun la model card, el autor fusiono un adaptador especializado de paleontologia sobre el modelo base y reporta una mejora de +0,6974 de F1 medio por conjunto de tokens sobre el modelo base en un examen propio de paleontologia con ejercicios plantillados en distribucion.
+Con 3.075.098.624 parámetros y un peso de aproximadamente 1,9 GB en cuantización Q4_K_M, el modelo se sitúa en la gama de 3B, lo que permite inferencia en CPU o GPUs de consumo. Su relevancia actual es limitada: se trata de un demo pequeño, con solo 140 descargas y 0 likes, sin benchmarks públicos formales y con un único dato de evaluación propio (delta de +0,6974 de F1 medio por token-set sobre el modelo base en un examen interno de paleontología).
 
-El modelo se presenta explicitamente como una demo gratuita de un kit "Pro" de mayor tamano que el autor comercializa aparte. Es relevante como ejemplo de especializacion de bajo coste sobre un modelo pequeno de 3B, orientada a uso educativo y de campo sin conectividad.
+Al estar orientado únicamente al inglés y ser un especialista de dominio estrecho, su utilidad práctica se reduce a tareas educativas y de consulta en paleontología, no a despliegues de producción generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de SmolLM3-3B; detalles internos no disponibles) |
-| Parametros totales | Aproximadamente 3B (heredados del modelo base SmolLM3-3B) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (hereda la de SmolLM3-3B; detalles no disponibles en la ficha) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB.SmolLM3-3B, un transformer de aproximadamente 3.000 millones de parametros, y le incorpora un adaptador especializado de paleontologia que el autor fusiona en los pesos finales antes de cuantizar a GGUF Q4_K_M. No se dispone de informacion sobre el numero de tokens de entrenamiento del adaptador, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer decoder-only de 3B parámetros, sobre el que se ha fusionado un adaptador especializado en paleontología según indica la model card. Posteriormente se cuantizó a GGUF Q4_K_M, resultando en un archivo de unos 1,9 GB. No se detallan en la información disponible el número de tokens de entrenamiento del adaptador, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras.
 
-La unica metrica de entrenamiento publicada es un "recibo de examen sellado": una mejora de +0,6974 de F1 medio por conjunto de tokens sobre el modelo base en un examen de paleontologia propio, compuesto por ejercicios plantillados en distribucion. El propio autor advierte que una puntuacion en ejercicios de entrenamiento no constituye garantia de rendimiento en campo. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La única innovación declarada es la fusión del adaptador de dominio y la evaluación interna: la model card reporta un delta de +0,6974 de F1 medio por token-set sobre el modelo base en un examen de paleontología apartado, compuesto por ejercicios plantillados en distribución. El propio autor advierte que una puntuación en drills no garantiza el rendimiento en campo.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre temas de paleontologia: identificacion de fosiles, vida antigua, extinciones, evolucion y tiempo geologico.
-- Explicacion de conceptos a distintos niveles de profundidad, comparacion entre opciones y resolucion de ejemplos guiados.
-- Generacion de preguntas de estudio y simulacion de examenes (quizzes) sobre la materia.
-- Redaccion de preguntas para consultar a un experto humano.
-- Ejecucion completamente offline en hardware de consumo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+- Generación de texto conversacional en inglés sobre temas de paleontología: fósiles, vida antigua, extinción, evolución y tiempo geológico.
+- Explicaciones simplificadas de conceptos, comparación de opciones y recorrido de ejemplos resueltos.
+- Generación de preguntas tipo examen (función de quiz) para estudio.
+- Redacción de preguntas para consultar a un experto humano.
+- Ejecución offline en hardware convencional mediante llama.cpp u Ollama.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
 
 ## Casos de uso
 
-- Identificacion preliminar de hallazgos fosiles en campo: el modelo puede recibir una descripcion textual del hallazgo y ofrecer hipotesis sobre su posible significado, util en entornos sin cobertura donde no se puede consultar documentacion en linea.
-- Apoyo educativo en aulas y museos: sirve como companero de estudio para explicar conceptos de evolucion y extinciones, comparar periodos geologicos o resolver dudas puntuales sin requerir conexion a internet.
-- Preparacion de examenes: el modelo puede generar preguntas tipo test y sesiones de repaso sobre paleontologia, aprovechando su ajuste especifico sobre ejercicios plantillados.
-- Planificacion de visitas a museos o lecciones: ayuda a estructurar itinerarios, seleccionar piezas relevantes y redactar guiones didacticos sobre vida antigua.
-- Asistencia en investigacion documental ligera: redaccion de preguntas para especialistas humanos y resumen de conceptos basicos antes de acudir a fuentes primarias.
-- Uso en dispositivos con recursos limitados: al ocupar unos 1,9 GB en Q4_K_M, puede desplegarse en portatiles sin GPU dedicada mediante Ollama o llama.cpp, lo que facilita prototipos educativos y demos locales.
+- Identificación orientativa de hallazgos: un usuario en campo puede describir un fósil y obtener hipótesis sobre qué organismo pudo ser, gracias a su ejecución offline sin conexión.
+- Apoyo educativo en el aula: el modelo puede explicar conceptos como extinción o evolución de forma sencilla y generar preguntas de repaso para alumnos.
+- Preparación de exámenes: funciona como compañero de estudio que plantea preguntas y verifica respuestas sobre temario de paleontología.
+- Planificación de visitas a museos: ayuda a preparar preguntas y temas de interés antes de una visita, y a contextualizar piezas vistas.
+- Borrador de preguntas para expertos: redacta consultas bien formuladas que un estudiante o aficionado puede enviar a un paleontólogo profesional.
+- Uso en entornos sin red: en vuelos, excavaciones o zonas sin cobertura, el modelo ofrece consulta local sin cuenta ni dependencia de servicios en la nube.
+- Material de divulgación breve: borradores de textos introductorios sobre evolución y tiempo geológico para blogs o talleres, siempre sujetos a revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada por el autor es:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta una métrica propia:
 
-| Metrica | Resultado |
+| Evaluacion | Resultado |
 |---|---|
-| F1 medio por conjunto de tokens en examen propio de paleontologia (vs. modelo base) | +0,6974 |
+| Delta de F1 medio por token-set sobre el modelo base en examen interno de paleontología (drills plantillados en distribución) | +0,6974 |
 
-Se trata de una evaluacion interna sobre ejercicios plantillados en distribucion, no de un benchmark publico comparable.
+Esta métrica es interna, no comparable con benchmarks públicos y proviene del propio autor; debe interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB en cuantizacion Q4_K_M (archivo de 1,9 GB mas overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3050, RTX 3060, RTX 4060 o superiores; tambien en equipos sin GPU dedicada.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-paleontology`), llama.cpp y cualquier runtime compatible con GGUF. vLLM y TGI no estan documentados para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el archivo GGUF Q4_K_M ocupa unos 1,9 GB; en inferencia se requieren aproximadamente 2,5-3 GB de memoria total, según el contexto y el backend.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; no requiere A100 ni H100.
+- Cabe en GPUs de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores con holgura; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (compatible con GGUF), Ollama (comando `ollama run ambitionmagician/drbrentallenjensen-paleontology`), y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints estándar de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Paleontology specialist (demo) | ~3B | No disponible | Apache-2.0 | GGUF Q4_K_M | Especializado en paleontologia, solo ingles |
-| HuggingFaceTB.SmolLM3-3B (base) | ~3B | No disponible en esta ficha | Apache-2.0 | Safetensors / GGUF | Modelo generalista del que deriva |
-| Modelos generalistas de 3B (p. ej. Llama 3.2 3B, Qwen2.5 3B) | ~3B | 128K / 32K segun modelo | Licencias variables | Safetensors / GGUF | Mayor cobertura general pero sin especializacion en paleontologia |
+| ambitionmagician/drbrentallenjensen-paleontology | 3,075B | No disponible | Paleontología (demo) | Apache-2.0 | Hugging Face, Ollama |
+| HuggingFaceTB/SmolLM3-3B (base) | 3,075B | No disponible | Generalista | Apache-2.0 (según el base) | Hugging Face |
+| Otros especialistas GGUF de nicho | No disponible | No disponible | Variable | Variable | No disponible |
 
-La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento comparativos publicados para este especialista frente a alternativas.
+La comparativa más directa es con el modelo base SmolLM3-3B: el especialista añade un adaptador de dominio en paleontología a coste de menor generalidad. No se dispone de datos de benchmarks que permitan cuantificar la diferencia más allá del delta interno de F1 reportado por el autor.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo pequeno de demo que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato critico contra fuentes primarias.
-- Riesgo de alucinacion en identificaciones de fosiles, dataciones y taxonomia; no debe usarse como sustituto de juicio profesional, normativa vigente ni procedimientos de sitio.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- La metrica de mejora (+0,6974 F1) proviene de ejercicios plantillados en distribucion, no de evaluaciones independientes en campo.
-- No se documentan sesgos conocidos, pero al derivar de un modelo base generalista puede heredar sesgos de este.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribucion correspondientes; no obstante, el autor comercializa un kit "Pro" separado, por lo que conviene revisar terminos si se planea un producto basado en esta demo.
-- No hay informacion sobre longitud de contexto, por lo que no se recomienda para tareas que requieran ventanas extensas.
+- Es un modelo demo pequeño: el propio autor reconoce que "puede ser fluido y equivocado", con riesgo significativo de alucinación en datos paleontológicos concretos.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- No es sustituto de juicio profesional, normativa vigente ni procedimientos de campo; el autor lo indica explícitamente.
+- Los resultados de evaluación provienen de drills internos plantillados, no de benchmarks públicos, y no garantizan rendimiento real.
+- Comunidad muy pequeña (140 descargas, 0 likes) y creado en diciembre de 2026: sin historial de mantenimiento ni validación externa.
+- Licencia Apache-2.0 permite uso comercial, pero el contenido generado debe verificarse contra fuentes primarias antes de cualquier uso con carga.
+- No se declaran capacidades de tool calling ni agentes, lo que limita su integración en flujos automatizados.
 
 ## Enlaces
 

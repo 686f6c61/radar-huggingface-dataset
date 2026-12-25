@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Ternary Bonsai 2 27B NInfer v3 es un artefacto de inferencia en formato `.ninfer` (v3) del modelo PrismML Ternary Bonsai 2 27B, publicado por el usuario WaveCut. El modelo base es un transformer de 27.000 millones de parámetros con proyecciones de texto cuantizadas en ternario (2 bits por peso, una escala fp16 cada 128 columnas) y rotación Hadamard, derivado de la familia Qwen3.8-27B. El artefacto empaqueta en un único fichero de 9,52 GB (8,87 GiB) el modelo de texto, la torre de visión de Qwen3.8-27B, una cabeza MTP, un adaptador DFlash2 y una cabeza de propuesta para decodificación especulativa.
+Ternary Bonsai 2 27B NInfer v3 es un artefacto de inferencia en formato `.ninfer` que empaqueta una variante ternaria del modelo PrismML Ternary Bonsai 2 27B, orientado a ejecución local en GPUs NVIDIA de consumo y profesionales. Lo publica el usuario WaveCut y deriva de una fusión de pesos ternarios originales (PrismML), más cabezas auxiliares de decodificación especulativa (MTP y adaptador DFlash2 de ProCreations). El resultado es un único archivo de 9.520.051.456 bytes (8,87 GiB) que contiene pesos ternarios de 2 bits, torre de visión, cabeza MTP, adaptador DFlash2 y un tokenizador/chat template fijado para plantillas de Qwen3.8.
 
-La relevancia de este artefacto es doble: por un lado, demuestra que un modelo de 27B puede servirse con un peso de ~9 GB gracias a la cuantización ternaria, lo que lo hace viable en GPU de consumo como la RTX 3090, RTX 4090, RTX 5090 y RTX PRO 6000 Blackwell; por otro, introduce un formato y un motor específicos (NInfer-all, fork de NInfer) que no son compatibles con las herramientas estándar de despliegue. El contexto declarado es de 262.144 tokens, y el pipeline es `image-text-to-text`.
+El modelo resuelve el problema de desplegar un LLM multimodal de 27B parámetros nominales en hardware limitado: al almacenar las proyecciones con representación ternaria de 2 bits por fila y escalas FP16 cada 128 columnas (`t2_g128_fp16`), el peso efectivo cae por debajo de los 10 GB, algo imposible con cuantizaciones estándar de 4 bits para el mismo tamaño. Esto lo hace relevante para GPUs de 16-24 GB como la RTX 4090 o la RTX 3090, e incluso para RTX Pro 6000 en flujos de larga densidad de contexto.
 
-Se trata, por tanto, de un artefacto experimental orientado a rendimiento en hardware NVIDIA concreto, no de un modelo de propósito general listo para producción con vLLM o llama.cpp.
+La ventana de contexto declarada alcanza 262.144 tokens. La arquitectura subyacente es Qwen3.8-27B, que combina atención con GDN y una torre de visión; el empaquetado incluye una cabeza de predicción multi-token (MTP) y el adaptador DFlash2 de z-lab para decodificación especulativa. Se distribuye bajo licencia Apache 2.0 y requiere específicamente el fork NInfer-all, no las builds estándar de NInfer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.8-27B) con proyecciones ternarias, capas GDN (gated delta network) y torre de visión |
-| Parametros totales | 27B (según denominación del modelo base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Ternario 2-bit (`t2_g128_fp16`, escala fp16 por cada 128 columnas) en proyecciones de texto, cabeza de salida y embeddings; BF16/FP32 en controles GDN, normas, convolución, `A_log` y `dt_bias`; MTP en Q8; DFlash2 en Q4 con proyección QKV fusionada en Q8; torre de visión en precisión original de Qwen3.8-27B |
+| Arquitectura | Transformer multimodal Qwen3.8-27B con componentes GDN (atención/convolución), torre de visión vanilla Qwen3.8-27B y cabezas especulativas MTP y DFlash2 |
+| Parametros totales | ~27B (nominales del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (ventana completa) |
+| Tipos de cuantizacion | Ternaria 2 bits (`t2_g128_fp16`, escalas FP16 cada 128 columnas); BF16/FP32 para controles GDN A/B, normas y convoluciones; Q8 para cabeza MTP y proyección fusionada QKV de DFlash2; Q4 para adaptador DFlash2 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` v3 (fichero único de 9.520.051.456 bytes / 8,87 GiB); modelo base también disponible en GGUF y safetensors en repositorios derivados |
+| Formato de pesos | `.ninfer` (archivo único NInfer v3, 8,87 GiB); modelo base en GGUF y safetensors |
+| Libreria de inferencia | NInfer-all (fork de NInfer, rama `master` de `iamwavecut/ninfer-all`) |
+| Tamano del repositorio | 9,5 GB |
+| Descargas | 11.792 |
+| Fecha de publicacion | 2026-09-22 (actualizado 2026-12-24) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 64 capas con proyecciones de texto ternarias obtenidas de PrismML (códigos de 2 bits con una escala fp16 por cada 128 columnas), rotadas mediante Hadamard. Cada proyección lleva asociado un vector de signos de Hadamard correspondiente al ancho de su entrada, y el motor restaura cada fila de token recuperada aplicando los signos del ancho oculto. Los controles de las capas GDN (A/B), las normas, la convolución, `A_log` y `dt_bias` se mantienen en BF16/FP32, restaurados según las convenciones del exportador de llama.cpp (cabezas de valor agrupadas, `w` en lugar de `1 + w`, `A_log` a partir de `-exp(A_log)`).
+El artefacto no entrena un modelo desde cero: es una conversión y fusión de pesos a partir de tres fuentes. Las proyecciones de texto (64 capas), la cabeza de salida y el embedding de tokens provienen de `prism-ml/Ternary-Bonsai-2-27B-gguf`, con representación ternaria dividida en códigos de 2 bits y una escala FP16 por cada 128 columnas. Todos los tensores ternarios están rotados con matrices de Hadamard y cada proyección almacena el vector de signos de su anchura de entrada, de modo que el motor reconstruye cada fila de token con los signos de la dimensión oculta. Los controles GDN (`A_log`, `dt_bias`), normas, convoluciones y otros tensores BF16/FP32 se restauran a partir de las convenciones del exportador de llama.cpp, con nombres equivalentes a los de llama.cpp (por ejemplo, `A_log` derivado de `-exp(...)`, cabezas de valor agrupadas, `w` en lugar de `1+w`).
 
-El artefacto integra además tres componentes adicionales: una cabeza MTP (ProCreations/Ternary-Bonsai-2-27B-MTP, cabeza de Qwen3.8-27B ajustada sobre características congeladas de Bonsai 2, en Q8), un adaptador DFlash2 (ProCreations/Ternary-Bonsai-2-27B-DFlash2, adaptador de z-lab entrenado contra Bonsai 2, en Q4 con la proyección QKV fusionada en Q8) y una cabeza de propuesta que reutiliza las filas ternarias de la cabeza de salida para los 131.072 tokens más frecuentes del ranking de NInfer. La torre de visión es la de Qwen3.8-27B sin modificar.
+Sobre esa base se fusionan dos piezas de decodificación especulativa: la cabeza MTP de `ProCreations/Ternary-Bonsai-2-27B-MTP` (cabeza de Qwen3.8-27B afinada sobre características congeladas de Bonsai 2, en Q8) y el adaptador DFlash2 de `ProCreations/Ternary-Bonsai-2-27B-DFlash2` (adaptador de z-lab entrenado frente a Bonsai 2, en Q4 con su proyección QKV fusionada en Q8). La cabeza de propuesta se construye copiando literalmente las filas `t2_g128_fp16` de la cabeza de salida para los 131.072 tokens más frecuentes del ranking de NInfer, con la misma rotación. La torre de visión es la de Qwen3.8-27B vanilla. Según la model card, MTP decodifica un 4% más rápido usando la cabeza de propuesta y acepta una proporción equivalente de borradores, mientras que DFlash2 no muestra ganancia medible con ese atajo; existe también `--full-draft-head` para usar la cabeza completa.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable es la combinación de cuantización ternaria con rotación Hadamard y decodificación especulativa mediante MTP y DFlash2; con el flag `--lm-head-draft`, los drafters puntúan candidatos sobre la cabeza de propuesta, lo que acelera la decodificación MTP un 4 % manteniendo la misma tasa de aceptación, mientras que DFlash2 no obtiene mejora medible.
+Los datos de entrenamiento, número de tokens y técnicas de alineación (RLHF/DPO) del modelo base no aparecen en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el rango de 27B de parámetros, con ventana de contexto de 262.144 tokens.
-- Procesamiento de imagen y texto (`image-text-to-text`) gracias a la torre de visión de Qwen3.8-27B incluida en el artefacto.
-- Decodificación especulativa con dos drafters: MTP (multi-token prediction) y DFlash2.
-- Cabeza de propuesta optimizada para los 131.072 tokens más frecuentes, activable con `--lm-head-draft`.
-- Plantilla de chat fijada `qwen3_8.jinja`, orientada a la convención de Qwen3.8.
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling, function calling y modo agente: no disponible en la información proporcionada.
-- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
+- Generación de texto multimodal: la pipeline declarada es `image-text-to-text`, con torre de visión Qwen3.8-27B vanilla integrada.
+- Razonamiento y generación de código: capacidades heredadas de Qwen3.8-27B (los benchmarks concretos no aparecen en la información).
+- Decodificación especulativa nativa mediante cabeza MTP y adaptador DFlash2, con cabeza de propuesta recortada a 131.072 tokens para acelerar borradores.
+- Ventana de contexto de 262.144 tokens en un único flujo.
+- Chat template fijado (`qwen3_8.jinja`) para plantillas de Qwen3.8.
+- Ejecución sobre GPUs NVIDIA desde Pascal hasta Blackwell mediante NInfer-all.
+- Soporte de tool calling, agentes y multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia de un modelo de 27B en GPU de consumo: el artefacto ocupa 8,87 GiB, por lo que puede cargarse en una RTX 3090, RTX 4090, RTX 5090 o RTX PRO 6000 Blackwell con el motor NInfer-all, algo inviable con pesos en BF16 (que rondarían los 54 GB).
-- Procesamiento de documentos largos con contexto de 262.144 tokens: análisis de repositorios de código, contratos extensos o transcripciones largas en una sola pasada, gracias a la ventana completa que el motor sirve en un único stream.
-- Descripción y razonamiento sobre imágenes: la torre de visión integrada permite tareas de image-text-to-text, como extracción de información de capturas o descripción de diagramas, sin cargar un segundo modelo.
-- Aceleración de la generación mediante decodificación especulativa: en escenarios de baja concurrencia, activar MTP con `--lm-head-draft` reduce el coste por token generado un 4 % según las mediciones del autor, útil en asistentes interactivos.
-- Investigación sobre cuantización ternaria: el artefacto y su informe de conversión permiten reproducir la conversión desde el GGUF de PrismML con el comando documentado (`python3 -m tools.convert --recipe bonsai2_27b_ternary`) y evaluar el impacto de la rotación Hadamard y las escalas por grupo de 128.
-- Evaluación comparativa de motores de inferencia: sirve para medir el rendimiento de NInfer-all frente a otras rutas de despliegue en las GPU soportadas, con perfiles de dispositivo predefinidos en cada tarjeta.
-- Despliegue en contenedor en entornos con NVIDIA: la imagen `ghcr.io/iamwavecut/ninfer-all` permite levantar el servicio sin compilar el motor, adecuado para entornos de laboratorio o demostraciones internas.
+- Despliegue local en GPU de consumo: el archivo `.ninfer` de 8,87 GiB cabe en una RTX 4090 (24 GB) o RTX 3090 (24 GB) con margen para caché KV y activaciones, permitiendo servir un modelo de 27B nominales sin cuantización agresiva adicional; encaja en los perfiles que la model card cita explícitamente (RTX 3090, RTX 4090, RTX 5090, RTX Pro 6000).
+- Flujos multimodales imagen-texto: al incorporar la torre de visión de Qwen3.8-27B, puede usarse para descripción de imágenes, extracción de información de capturas o documentos escaneados y asistencia visual conversacional, sin un segundo modelo de visión separado.
+- Análisis de documentos de contexto muy largo: la ventana de 262.144 tokens permite pasar libros completos, expedientes o bases de código extensas en una sola sesión, útil para resúmenes estructurados o búsqueda semántica sobre corpus propios.
+- Aceleración mediante decodificación especulativa: la combinación de MTP (4% más rápido con cabeza de propuesta) y DFlash2 permite reducir la latencia por token en entornos interactivos donde la latencia percibida importa, como chat y asistencia en tiempo real.
+- Experimentación en cuantización ternaria e innovación en inferencia: desarrolladores que investigan representaciones de 2 bits, rotaciones de Hadamard o decodificación especulativa pueden usar este artefacto como referencia reproducible, pues la model card incluye el comando `tools.convert` completo con las recetas `bonsai2_27b_ternary`.
+- Integración en pipelines de visión por computador: al ser compatible con NInfer-all dentro de su imagen Docker (`ghcr.io/iamwavecut/ninfer-all:cuda13.4` o `cuda12.9` para Pascal/Volta), puede empaquetarse en contenedores para entornos con GPUs mixtas, desde estaciones de trabajo con RTX hasta nodos H100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta una medición relativa: MTP decodifica un 4 % más rápido con `--lm-head-draft`, manteniendo la tasa de aceptación de drafts, y DFlash2 no muestra mejora medible con ese flag.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 8,87 GiB; con overhead del motor, caché KV para 262.144 tokens y buffers de activación, la VRAM necesaria será superior, aunque la información disponible no cuantifica el total.
-- GPU soportadas explícitamente por el motor: RTX 3090, RTX 4090, RTX 5090 y RTX PRO 6000 Blackwell.
-- Cabe en GPU de consumo: sí, en las cuatro tarjetas anteriores según el autor; no hay datos para GPUs de gama inferior.
-- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de `iamwavecut/ninfer-all`), en binario desde sus releases o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estándar de NInfer rechazan el fichero porque `t2_g128_fp16` y el uso auxiliar `hadamard_signs` solo existen en esa línea. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. La única cifra publicada es la mejora del 4 % en decodificación MTP con `--lm-head-draft`.
+- VRAM estimada para inferencia: los pesos ocupan 8,87 GiB en disco; en memoria, el peso ternario descargado más escalas FP16, componentes BF16/FP32 y activaciones requiere aproximadamente 10-14 GB en función de la longitud de contexto y de la precisión de la caché KV (no se especifica cuantización de KV en la información).
+- GPUs recomendadas según tags y notas del autor: RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000, además de GPUs NVIDIA desde Pascal hasta Blackwell (la imagen Docker `cuda12.9` cubre Pascal y Volta).
+- Cabe en GPU de consumo: sí en RTX 3090 y RTX 4090 (24 GB), así como en RTX 5090 y RTX Pro 6000.
+- Opciones de despliegue: NInfer-all desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal/Volta). Las builds estándar de NInfer rechazan este archivo porque `t2_g128_fp16` y la opción `hadamard_signs` solo existen en esa línea. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para el `.ninfer`; el modelo base en GGUF sí puede cargarse con llama.cpp si se dispone de una versión compatible con cuantización ternaria.
+- Latencia y throughput: no se publican valores numéricos absolutos; la model card solo indica que MTP decodifica un 4% más rápido con la cabeza de propuesta, y que DFlash2 no muestra ganancia medible con ese atajo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización de pesos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2 27B NInfer v3 (este) | 27B | 262.144 | `.ninfer` v3, ternario 2-bit + Hadamard | Apache 2.0 | Solo NInfer-all |
-| prism-ml/Ternary-Bonsai-2-27B-gguf | 27B | no disponible | GGUF, ternario | no disponible | llama.cpp y ecosistema GGUF |
-| Qwen3.8-27B | 27B | no disponible | safetensors, BF16 | no disponible | Motores estándar (vLLM, TGI, etc.) |
-| ProCreations/Ternary-Bonsai-2-27B-MTP | 27B | no disponible | safetensors (cabeza MTP en Q8) | no disponible | Componente auxiliar de este artefacto |
+| WaveCut/Ternary-Bonsai-2-27B-NInfer-v3 | ~27B | 262.144 tokens | Ternaria 2 bits, archivo único 8,87 GiB | Apache 2.0 | Hugging Face + NInfer-all (fork no estándar) |
+| prism-ml/Ternary-Bonsai-2-27B-gguf | ~27B | no disponible | Ternaria en GGUF | no disponible en la información | Hugging Face |
+| ProCreations/Ternary-Bonsai-2-27B-MTP | ~27B (+cabeza MTP) | no disponible | Sólo cabeza MTP en Q8; pesos base aparte | no disponible en la información | Hugging Face |
+| ProCreations/Ternary-Bonsai-2-27B-DFlash2 | ~27B (+adaptador) | no disponible | Adaptador DFlash2 en Q4/Q8; pesos base aparte | no disponible en la información | Hugging Face |
 
-La comparativa se limita a los derivados directos del mismo modelo base, ya que la información disponible no incluye otros modelos de la misma categoría con datos verificables. Frente al GGUF de PrismML, este artefacto añade torre de visión, MTP, DFlash2 y cabeza de propuesta en un único fichero, a cambio de quedar atado a un motor no estándar. Frente a Qwen3.8-27B en BF16, reduce el peso de ~54 GB a 8,87 GiB, con el coste de la cuantización ternaria y de la dependencia de NInfer-all.
+Los tres modelos comparados son, de hecho, los componentes base de la fusión: NInfer-v3 es el único artefacto que integra pesos ternarios, torre de visión, MTP, DFlash2 y cabeza de propuesta en un único archivo `.ninfer`. No se dispone de benchmarks públicos que permitan comparar el rendimiento numérico frente a ellos.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de NInfer-all: las builds estándar de NInfer rechazan el fichero, y no hay soporte en vLLM, llama.cpp, Ollama ni TGI. Esto limita la portabilidad y complica el mantenimiento en producción.
-- Motor mantenido por un único desarrollador: la model card indica que el autor paga de su bolsillo los alquileres de GPU y busca patrocinadores a largo plazo, lo que supone un riesgo de continuidad.
-- Cuantización ternaria agresiva: 2 bits por peso con una escala fp16 por cada 128 columnas implica una pérdida de precisión frente al modelo base en BF16; no se han publicado benchmarks que cuantifiquen esa degradación.
-- Riesgo de alucinación: no disponible en la información proporcionada; se aplican las precauciones habituales de un modelo de 27B sin datos de evaluación publicados.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; la plantilla de chat está fijada a `qwen3_8.jinja`, sin documentación sobre cobertura lingüística.
-- Licencia Apache 2.0: permite uso comercial del artefacto, pero los componentes derivados (MTP, DFlash2, torre de visión) provienen de repositorios de terceros cuya licencia no se detalla en la información disponible; conviene verificarla antes de un despliegue comercial.
-- Compatibilidad de hardware restringida a las GPU listadas por el autor; no hay datos de funcionamiento en otras tarjetas.
-- Contexto de 262.144 tokens: la caché KV a esa longitud puede consumir VRAM adicional significativa, no cuantificada en la información disponible.
+- Dependencia estricta de NInfer-all: las builds estándar de NInfer rechazan el archivo (`t2_g128_fp16` y `hadamard_signs` son exclusivos del fork). Esto limita el despliegue a un único motor y a sus releases o imágenes Docker.
+- La cuantización ternaria de 2 bits introduce pérdida de precisión potencialmente significativa frente a BF16; aunque la model card no aporta métricas de calidad, conviene evaluar el modelo en el dominio de aplicación antes de llevarlo a producción.
+- Sesgos conocidos y riesgo de alucinación: no hay información específica en la documentación proporcionada; como modelo de generación de texto hereda los sesgos del modelo base Qwen3.8-27B.
+- Idiomas soportados: no se declara lista explícita; las capacidades multilingües dependen del modelo base y no están verificadas en la información.
+- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución, pero conviene revisar el archivo `NOTICE` incluido en el repositorio, que podría recoger avisos adicionales de los componentes base.
+- La torre de visión, la cabeza MTP, el adaptador DFlash2 y la cabeza de propuesta se mezclan con distintas precisiones; la precisión efectiva del flujo multimodal puede diferir de la del flujo texto.
+- Modelo en revisión activa (actualizado el 2026-12-24) sobre una librería en evolución; el formato `.ninfer` v3 no es interoperable con motores estándar como llama.cpp o vLLM para el artefacto tal cual.
+- El autor indica que NInfer-all depende de financiación externa (alquiler de GPUs) y pide patrocinadores; no es un proyecto corporativo, lo que puede afectar a su mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Ternary-Bonsai-2-27B-NInfer-v3
-- Modelo base GGUF: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Ternary-Bonsai-2-27B-NInfer-v3
+- Modelo base ternario GGUF: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
 - Cabeza MTP: https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-MTP
 - Adaptador DFlash2: https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-DFlash2
-- Motor NInfer original: https://github.com/Neroued/ninfer
-- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-18.13
-- Commit de referencia de las mediciones: https://github.com/iamwavecut/ninfer-all/commit/2172a598
-- Imagen Docker: `ghcr.io/iamwavecut/ninfer-all`
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit citado en la model card: https://github.com/iamwavecut/ninfer-all/commit/2172a598
+- NInfer upstream: https://github.com/Neroued/ninfer
 - Contacto del autor para patrocinio: https://selit.ski/#contact

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mintucode/pokemon-image-recognition",
+  "slug": "mintucode-pokemon-image-recognition",
+  "author": "mintucode",
+  "url": "https://huggingface.co/mintucode/pokemon-image-recognition",
+  "created_at": "2026-12-25T07:29:54.000Z",
+  "updated_at": "2026-12-25T07:58:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "image-classification",
+    "int8",
+    "siglip",
+    "pokemon",
+    "computer-vision",
+    "zero-shot-classification",
+    "edge-ai",
+    "web-ai",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 486600558,
+  "storage_human": "487 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

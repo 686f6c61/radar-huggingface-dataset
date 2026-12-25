@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Skydive-Style-Looped-Transformer (SkyWiggle) es un modelo de visión por computador orientado a GUI grounding desarrollado por el usuario Twu31. Se trata de una política visual ligera que, dada una instrucción en lenguaje natural y una captura de pantalla, propone la siguiente acción (punto de clic, scroll, Escape o finalización) para operar interfaces de escritorio. El checkpoint completo ocupa 1.023.332 bytes y contiene seis componentes: un controlador de 114.414 parámetros que elige entre 30 intenciones y cinco redes visuales pequeñas que aportan evidencias de página y coordenadas.
+Skydive-Style-Looped-Transformer, tambien conocido como TinyLoop, es un modelo de vision para localizacion de elementos de interfaz (GUI grounding) y propuesta de acciones en agentes de escritorio. Lo desarrolla Twu31 dentro del proyecto SkyWiggle, un agente de escritorio para Windows y macOS, y se publica en Hugging Face bajo licencia Apache 2.0.
 
-Su relevancia radica en la eficiencia: la inferencia se ejecuta en CPU sin GPU, con una mediana de 5,78 ms cuando la imagen cambia y 0,18 ms cuando solo cambia el objetivo, medidos en un benchmark de seis imágenes en un Apple M5. El controlador aplica un bloque Transformer de 4.872 parámetros dos veces con los mismos pesos (looped transformer), un diseño que separa la profundidad de cómputo fija (dos pasadas) de la secuencia de acciones a lo largo de los fotogramas.
+El modelo combina un controlador de 114.414 parametros que elige entre 30 intenciones con cinco pequenas redes de vision que aportan evidencia de pantalla y coordenadas. El nucleo es un bloque Transformer de 4.872 parametros que se aplica dos veces con los mismos pesos (looped transformer) sobre 45 tokens. El checkpoint completo, `model.safetensors`, ocupa 1.023.332 bytes y contiene los seis componentes, con un total de 252.065 parametros segun los metadatos del Hub.
 
-El modelo se entrenó mediante destilación de conocimiento desde una versión cuantizada a INT4 con group size 32 de Qwen4-35B-A3B, usada únicamente de forma offline durante el entrenamiento. Los pesos liberados no requieren cargar el modelo profesor ni ejecutar un runtime de 35B.
+Su relevancia actual radica en el escenario de computer-use en CPU: sin GPU ni key de API, propone objetivos en un mediano de 66 microsegundos en Intel Core i5 y 83 microsegundos en Apple M5 cuando la pantalla no cambia, y 7,11 ms y 5,22 ms respectivamente cuando la imagen cambia. Se entrena por destilacion de conocimiento offline a partir de un profesor Qwen4-35B-A3B cuantizado a INT4, pero la inferencia no requiere cargar los pesos del profesor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (bloque Transformer aplicado dos veces con pesos compartidos) combinado con cinco redes visuales pequeñas |
-| Parametros totales | 252.065 (metadatos del Hub); el controlador tiene 114.414 parámetros y el bloque Transformer 4.872 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (el controlador procesa 45 tokens por pasada) |
-| Tipos de cuantizacion | No disponible; la política se ejecuta en FP32 en CPU |
-| Idiomas soportados | No disponibles (instrucciones de ejemplo en inglés y chino) |
+| Arquitectura | Transformer con pesos compartidos (looped transformer, dos pasadas) mas cinco redes de vision para evidencia de pantalla y coordenadas |
+| Parametros totales | 252.065 (checkpoint completo); controlador de 114.414; bloque Transformer de 4.872 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (secuencia fija de 45 tokens por pasada) |
+| Tipos de cuantizacion | no disponible (inferencia en FP32 sobre CPU) |
+| Idiomas soportados | no disponible en la ficha del Hub; la model card demuestra instrucciones en ingles y chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint de 1.023.332 bytes con los seis componentes) |
+| Formato de pesos | safetensors (1.023.332 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un controlador de 114.414 parámetros que selecciona entre 30 intenciones con cinco redes de visión pequeñas que suministran evidencias de página y coordenadas. El núcleo es un bloque Transformer de 4.872 parámetros que se aplica dos veces con los mismos pesos: en la primera pasada se actualizan los 45 tokens y en la segunda el token de contexto atiende a esos tokens actualizados para elegir la siguiente intención. Esta profundidad fija de dos pasadas es independiente del número de pasos de la sesión, que puede ser mucho mayor.
+La politica visual recibe un objetivo en lenguaje natural y, en cada paso posterior, solo los pixeles nuevos de la pantalla. La decision se descompone en un controlador que selecciona entre 30 intenciones y cinco redes de vision que aportan evidencia de pagina y coordenadas. El controlador aplica un unico bloque Transformer de 4.872 parametros dos veces con los mismos pesos: la primera pasada actualiza los 45 tokens y la segunda permite que el token de contexto atienda a los tokens actualizados para elegir la siguiente intencion. Esta profundidad fija de dos pasadas es independiente del numero de pasos de la sesion, que puede ser largo sin cambiar la red.
 
-El entrenamiento se realizó por destilación de conocimiento desde Qwen4-35B-A3B cuantizado a INT4 con group size 32, utilizado offline. El bloque Transformer compartido de TinyLoop se transfirió al controlador visual. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento se basa en destilacion offline: se cuantizo el profesor Qwen4-35B-A3B a INT4 con tamano de grupo 32 (repositorio `Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency`) y se uso para entrenar TinyLoop. El bloque Transformer compartido se transfirio al controlador visual. No se detalla el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- GUI grounding: propone puntos de clic, scroll, pulsación de Escape, parada y finalización sobre capturas de pantalla.
-- Selección de intención entre 30 posibles a partir de una instrucción en lenguaje natural.
-- Razonamiento multi-paso en secuencias de hasta diez decisiones a partir de una única instrucción.
-- Cambio de panel o ventana: localiza un elemento en un panel y lo utiliza en otro (por ejemplo, leer un dígito y pulsar la tecla correspondiente).
-- Navegación por menús y cierre de diálogos (File, Edit, View, Help).
-- Inferencia en CPU sin GPU ni servidor de modelos.
-- Soporte de instrucciones en inglés y chino en los ejemplos publicados.
-- No dispone de tool calling, function calling ni generación de texto libre.
+- Vision para interfaz: localizacion de controles y elementos de pantalla a partir de pixeles.
+- Propuesta de acciones discretas: puntos de clic, desplazamientos, tecla Escape, parada y finalizacion.
+- Politica multi-paso: una instruccion inicial puede guiar hasta diez decisiones consecutivas en el simulador.
+- Desplazamiento y cambio de panel: busca un valor en un panel, lee el dato y lo aplica en otro.
+- Navegacion de menus y cierre de dialogos con variaciones de fuente y posicion de ventana.
+- Computer-use en CPU sin GPU, sin key de API y sin runtime de 35B.
+- Etiquetas think: la model card no menciona ninguna etiqueta de razonamiento.
+- Soporte de tool calling, audio y generacion de texto libre: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatización de escritorio en equipos sin GPU: el modelo propone acciones de ratón y teclado en CPU con latencias de milisegundos, adecuado para portátiles y entornos con recursos limitados.
-- Agentes de computer use en Windows y Mac: integrado en la aplicación SkyWiggle, que añade selección de ventana, apertura de apps, OCR, dictado y confirmación manual.
-- Navegación por menús de aplicaciones: localiza elementos como Help → About o File → Open y ejecuta la secuencia, con cierre de diálogos mediante Escape.
-- Tareas de búsqueda y correspondencia entre paneles: localizar un valor en un panel con scroll y aplicarlo en otro, útil en flujos de configuración o formularios.
-- Pruebas automatizadas de interfaces: el modelo puede generar trazas de acciones sobre layouts sintéticos para validar flujos de UI.
-- Prototipado de políticas visuales en investigación: el controlador puede inspeccionarse en NumPy sin cargar el modelo profesor, lo que facilita experimentos de arquitecturas looped.
-- Asistencia a usuarios con movilidad reducida: propuesta de siguiente acción con confirmación y toma de control manual por parte del usuario.
+- Automatizacion de escritorio en CPU: SkyWiggle usa el modelo para proponer puntos, scrolls y Escape en Windows y macOS sin GPU; los propios autores miden 66 microsegundos por propuesta cuando la pantalla no cambia.
+- Agentes de computer-use con preprocesado ligero: las cinco redes de vision suministran evidencia de pantalla de forma separada, lo que permite reutilizar el checkpoint en pipelines de vision existentes.
+- Reconocimiento de datos en paneles con scroll: un flujo del tipo "encuentra el numero amarillo a la derecha y pulsa la tecla correspondiente" se resuelve en 54 de 54 sesiones del simulador con hasta ocho desplazamientos.
+- Guiado paso a paso de dialogos de escritorio: tareas como abrir About desde el menu Help y cerrarlo se completan en 18 de 18 variaciones con cambios de fuente (11 a 16 px) y posicion de ventana.
+- Ejecucion de acciones en tiempo real en portatiles: las latencias de 5,22 a 7,11 ms con pantalla cambiante, y de decenas de microsegundos con pantalla estable, encajan en bucles de control a 100 ms.
+- Demos y pruebas de investigacion en NumPy: el controlador se puede inspeccionar directamente en NumPy para estudiar transformers con pesos compartidos sin servidores ni APIs.
+- Pruebas de integracion en entornos automatizados: los simuladores `workflow.py` y `menus.py` permiten validar la politica con controles sinteticos antes de llevarla al escritorio.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Buscar número amarillo y pulsar tecla correspondiente | 48/54 sesiones completadas |
-| Abrir About desde Help y cerrar | 18/18 sesiones completadas |
-| Abrir diálogo de archivo desde File y cancelar | 15/18 sesiones completadas |
-| Latencia mediana (imagen cambiante, Apple M5 CPU) | 5,78 ms |
-| Latencia mediana (solo cambia el objetivo, Apple M5 CPU) | 0,18 ms |
+| Encontrar numero amarillo a la derecha y pulsar tecla a la izquierda | 54/54 sesiones completas |
+| Abrir About desde menu Help y cerrar | 18/18 sesiones completas |
+| Abrir selector de archivo desde menu File y cancelar | 15/18 sesiones completas |
+| Latencia mediana, misma pantalla, Intel Core i5 | 66 microsegundos |
+| Latencia mediana, misma pantalla, Apple M5 | 83 microsegundos |
+| Latencia mediana, imagen cambiada, Intel Core i5 | 7,11 ms |
+| Latencia mediana, imagen cambiada, Apple M5 | 5,22 ms |
 
-Las latencias son tiempos de propuesta en memoria sobre un benchmark de seis imágenes, incluyendo fallos, y excluyen captura de pantalla, voz y entrega de eventos. En la tarea de búsqueda, la consulta del dígito acertó en las 54 sesiones y los seis fallos se concentraron en la tecla 1. En un test separado sin objetivo visible y con pantalla congelada, el modelo propuso scroll durante los ocho pasos, por lo que se recomienda limitar el número de pasos y detener la ejecución cuando la pantalla no cambie.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; las cifras anteriores corresponden a simuladores sinteticos y medidas de escritorio publicadas por los autores.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el checkpoint completo ocupa 1.023.332 bytes y se ejecuta en FP32 en CPU.
-- GPU recomendadas: no aplica; el diseño es explícitamente GPU-free.
-- Cabe en cualquier CPU consumer; las mediciones publicadas son sobre un Apple M5.
-- Opciones de despliegue: ejecución directa en CPU con el checkpoint safetensors; el controlador puede inspeccionarse en NumPy. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 5,78 ms de mediana con imagen cambiante y 0,18 ms cuando solo cambia el objetivo, en el benchmark de seis imágenes.
+- VRAM estimada: 0 GB; el checkpoint completo es de 1.023.332 bytes y se ejecuta en FP32 sobre CPU.
+- GPU recomendadas: ninguna requerida. Las medidas publicadas se hicieron en Intel Core i5 y Apple M5.
+- GPU de consumo: el modelo no necesita GPU; funciona tambien en equipos de gama baja.
+- Opciones de despliegue: aplicaciones de escritorio SkyWiggle para Windows y macOS (GitHub Releases) y ejecucion directa del checkpoint en Python; el controlador se puede inspeccionar en NumPy.
+- Latencia y throughput: 66 microsegundos por propuesta mediana en i5 y 83 microsegundos en M5 con pantalla estable; 7,11 ms y 5,22 ms respectivamente con imagen cambiada. El repositorio incluye una reproduccion de pedidos espaciados unos 200 ms y un benchmark Python independiente sobre seis imagenes.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoría en la información disponible. Los modelos de GUI grounding habituales (por ejemplo, políticas visuales basadas en modelos de visión-lenguaje de mayor tamaño) no se mencionan en la model card, por lo que no se dispone de datos objetivos para establecer una comparación.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, el profesor Qwen4-35B-A3B cuantizado a INT4 se uso solo como fuente de destilacion, no como alternativa en inferencia; la model card no compara TinyLoop con otros modelos de GUI grounding.
 
 ## Limitaciones y advertencias
 
-- Los resultados provienen de simuladores con controles sintéticos y layouts repetidos; no miden el éxito autónomo en aplicaciones desconocidas.
-- Lectura y apuntado pueden fallar de forma independiente: en la tarea de búsqueda, el modelo apuntó a la tecla 3 cuando el dígito era 1 y aun así informó de finalización.
-- Sin objetivo visible y con pantalla congelada, el modelo propone scroll de forma indefinida; es necesario limitar pasos y detener la ejecución cuando la pantalla no cambie.
-- El checkpoint independiente no puede capturar la pantalla, escribir texto arbitrario ni enviar eventos; esas funciones dependen de la aplicación SkyWiggle y de servicios del sistema operativo.
-- Los tests usan la fuente incluida en Pillow; distintas versiones de fuentes pueden alterar los píxeles renderizados.
-- No se dispone de información sobre sesgos, cobertura de idiomas ni comportamiento fuera de los layouts sintéticos evaluados.
-- Licencia Apache 2.0: permite uso comercial con atribución, sin restricciones adicionales documentadas.
-- El modelo tiene 0 descargas y 5 likes en el Hub en el momento de la consulta; se trata de un artefacto reciente y poco validado por la comunidad.
+- Las cifras de exactitud provienen de simuladores sinteticos con controles generados; las capturas reales de escritorio pueden degradar el rendimiento.
+- En la tarea de cancelar el selector de archivo fallan 3 de 18 sesiones, con el segundo punto posando sobre View; el modelo puede errar la eleccion de control.
+- La ventana de contexto del controlador es fija en 45 tokens; las sesiones largas dependen de la recomputacion por frame, no de contexto extendido.
+- Los idiomas soportados no estan declarados en el Hub; las demos cubren solo ingles y chino, por lo que el comportamiento en castellano no esta documentado.
+- La licencia Apache 2.0 permite uso comercial con las obligaciones habituales (aviso de copyright y licencia, indicacion de cambios); no se declaran restricciones adicionales.
+- El modelo solo propone intenciones y coordenadas; la ejecucion real y los permisos del escritorio los gestiona SkyWiggle, que incluye mecanismos de toma manual.
+- No se documentan sesgos, datos de entrenamiento ni evaluacion de alucinacion fuera de los simuladores; conviene validar en el entorno objetivo antes de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer
-- Aplicación SkyWiggle (releases): https://github.com/twu3202/SkyWiggle/releases/latest
 - Repositorio SkyWiggle: https://github.com/twu3202/SkyWiggle
-- Modelo profesor Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
-- Versión INT4 del profesor: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/199fc3d80034e295a5ea8746db6d7e1e70c42e03
+- Resultados de escritorio: https://github.com/twu3202/SkyWiggle/blob/v0.3.3/docs/desktop/results.md
+- Aplicaciones Windows y macOS: https://github.com/twu3202/SkyWiggle/releases/latest
+- Profesor INT4: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/199fc3d80034e295a5ea8746db6d7e1e70c42e03
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- Pesos: https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer/blob/main/model.safetensors

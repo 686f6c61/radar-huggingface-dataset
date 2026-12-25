@@ -1,55 +1,54 @@
 # Xylolabs/Ming-Image-0.2-Design-GGUF
 
 ## Resumen
+Ming-Image-0.2-Design-GGUF es la versión cuantizada en formato GGUF del modelo de generación de imágenes por texto `inclusionAI/Ming-Image-0.2-Design`, publicada por Xylolabs. Se trata de un modelo de difusión de tipo DiT (Diffusion Transformer) de aproximadamente 6.000 millones de parámetros, acompañado de un codificador de texto Ling-mini-2.0 y una torre de visión, orientado específicamente a generación de diseño visual: composiciones complejas, iluminación, renderizado de texto legible y borradores de interfaz (UI), imágenes hero de comercio electrónico y renderizados espaciales.
 
-Ming-Image-0.2-Design-GGUF es la version cuantizada en formato GGUF del modelo de generacion de imagenes Ming-Image-0.2-Design, desarrollado por inclusionAI y convertido por Xylolabs. Se trata de un modelo de difusion basado en arquitectura DiT (Diffusion Transformer) de 6B de parametros, disenado especificamente para generacion de diseno visual: imagenes de producto para e-commerce, borradores de interfaz de usuario y renderizados espaciales. El modelo base incluye un codificador de texto Ling-mini-2.0 y un vision tower, y esta pensado para funcionar junto a un VAE externo (ming_image_vae_bf16.safetensors).
+La relevancia del artefacto está en que permite ejecutar este modelo de diseño en `llama.cpp` (vía `stable-diffusion.cpp`) y en ComfyUI mediante el nodo ComfyUI-GGUF, sin necesidad de hardware de gama alta. Xylolabs fusiona las proyecciones Q/K/V del DiT en un único tensor, renombra los tensores al diseño de ComfyUI y ofrece múltiples niveles de cuantización con métricas de fidelidad frente a BF16 (error L2 relativo, LPIPS y PSNR) con prompt de texto incluido.
 
-Esta version GGUF permite ejecutar el modelo en llama.cpp, ComfyUI (mediante ComfyUI-GGUF) y stable-diffusion.cpp, reduciendo los requisitos de memoria frente a los pesos BF16 originales. El repositorio ofrece cuantizaciones desde Q8_0 hasta Q2_K tanto para el DiT como para el codificador de texto, con datos de fidelidad (LPIPS, PSNR y error relativo L2) medidos frente a la referencia BF16. Con 20.177 descargas y licencia MIT, es una opcion practica para integrar generacion de diseno en flujos locales sin GPU de gama alta.
+El repositorio tiene un tamaño total de 98,2 GB (suma de todas las variantes cuantizadas) y la licencia es MIT, heredada del modelo base. No se dispone de datos sobre idiomas soportados en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con codificador de texto Ling-mini-2.0 y vision tower |
-| Parametros totales | 6.154.901.056 (metadatos Hub; 6B en DiT segun model card) |
+| Arquitectura | DiT (Diffusion Transformer) con codificador de texto Ling-mini-2.0 y torre de visión |
+| Parametros totales | ~6.154.901.056 (metadatos del Hub, pesos completos) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K (DiT y text encoder) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K (DiT); Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (text encoder) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors para el VAE externo) |
+| Formato de pesos | GGUF (tokenizer.json y script .dgl incluidos) |
 
 ## Arquitectura y entrenamiento
+El modelo es un Diffusion Transformer de unos 6.000 millones de parámetros que actúa sobre representaciones latentes generadas junto con el VAE externo `ming_image_vae_bf16.safetensors` (publicado por Comfy-Org). La canalización completa incluye un codificador de texto Ling-mini-2.0 para procesar el prompt y una torre de visión, lo que habilita condicionamiento adicional por imagen en la variante base. Los pesos originales están en BF16; la conversión a GGUF aplica fusión de las proyecciones Q/K/V del DiT en un tensor único, renombrado a la disposición esperada por ComfyUI y cuantización por bloques.
 
-El modelo emplea una arquitectura DiT (Diffusion Transformer) de 6B de parametros para la generacion de imagenes, acompanada de un codificador de texto Ling-mini-2.0 y un vision tower. La conversion a GGUF fusiona las proyecciones Q/K/V del DiT en un unico tensor y renombra los tensores al layout de ComfyUI antes de cuantizarlos. El tokenizer.json se mantiene identico al original.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que esta version mejora la composicion compleja, la iluminacion y el renderizado de texto respecto a Ming-Image-0.1-Design, y que la descomposicion en capas se refina hasta partes de personajes para edicion y animacion posteriores. Para el flujo de texto a imagen, stable-diffusion.cpp recomienda 11 pasos con flow shift 6.
+No se dispone de datos sobre el número de tokens, composición del dataset, uso de RLHF/DPO ni método de muestreo concreto (pasos, flow shift) en la información proporcionada más allá de la guía de uso (`11 steps`, `flow shift 6`) para `stable-diffusion.cpp`. La model card indica mejoras respecto a la generación anterior (`Ming-Image-0.1-Design`) en composición compleja, iluminación y renderizado de texto, y una evaluación preliminar de 23 de noviembre que lo sitúa primero entre modelos de pesos abiertos en una tabla clasificatoria de text-to-image (sin cifras detalladas en la información disponible).
 
 ## Capacidades
-
-- Generacion de imagenes de diseno visual a partir de texto (text-to-image).
-- Composicion compleja, control de iluminacion y renderizado de texto en imagenes.
-- Creacion de imagenes hero de e-commerce, borradores de diseno de UI y renderizados espaciales.
-- Descomposicion de imagenes de diseno en capas transparentes, refinada hasta partes de personajes (heredada de la linea 0.1).
-- Integracion con Ling-3.2-flash para convertir conceptos de diseno en paginas interactivas.
-- Ejecucion en ComfyUI (Unet Loader GGUF y CLIPLoader GGUF tipo qwen_image) y en stable-diffusion.cpp.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso en la informacion disponible.
+- Generación de imágenes por texto en resolución de 1024 x 1024 (evaluación reportada a esa resolución).
+- Composición compleja de escenas y control de iluminación.
+- Renderizado de texto legible dentro de la imagen: la model card incluye una métrica de "text check" que verifica si el texto entrecomillado del prompt aparece en la imagen.
+- Generación de diseño visual: imágenes hero de comercio electrónico, borradores de UI (diseño de interfaz), renderizados espaciales y presentaciones (PPT editable, según skills publicados).
+- Descomposición de capas y partes de personaje (heredada de la línea Ming-Image-0.1-Design-Layer y refinada para partes de personaje).
+- Integración con flujos agénticos: la model card propone combinar el modelo con `Ling-3.2-flash` para convertir conceptos de diseño en páginas interactivas.
+- Soporte de cuantización múltiple para ajustar calidad/VRAM.
+- No se reportan capacidades de vídeo, audio ni tool calling nativo en los metadatos.
 
 ## Casos de uso
-
-- Imagenes hero de e-commerce: generar imagenes de producto con composicion e iluminacion controladas mediante prompts de texto, usando la cuantizacion Q4_K_M o Q5_K_M para equilibrar calidad y memoria en una GPU de consumo.
-- Borradores de diseno de UI: producir bocetos de interfaz a partir de descripciones textuales y, combinados con Ling-3.2-flash, convertirlos en paginas interactivas.
-- Renderizados espaciales: crear visualizaciones de espacios y escenas con composicion compleja, aprovechando la mejora declarada en iluminacion y composicion de la version 0.2.
-- Descomposicion en capas para edicion: separar una imagen de diseno en capas transparentes, incluidas partes de personajes, para alimentar flujos de edicion o animacion posteriores.
-- Generacion local en ComfyUI: integrar el DiT GGUF y el text encoder GGUF en un pipeline de ComfyUI (>= v0.46.0 con ComfyUI-GGUF) para prototipado rapido sin depender de servicios en la nube.
-- Automatizacion por linea de comandos: ejecutar stable-diffusion.cpp con el script ming-image-0.2-txt2img.dgl para generar lotes de imagenes en pipelines reproducibles.
-- Prototipado con presupuesto de VRAM reducido: usar cuantizaciones Q3_K_M o Q2_K del DiT (3,41 GB y 2,65 GB respectivamente) cuando la memoria es limitada, aceptando la perdida de fidelidad documentada.
+- Generación de imágenes hero de comercio electrónico: el modelo está entrenado específicamente para composición y texto legible, de modo que un anuncio con titular integrado en la imagen evita post-procesado tipográfico. Adecuado por la métrica de "text check" reportada (hasta 17/18 en Q4_K_M y Q5_K_M).
+- Borradores de fabricación de UI: a partir de una descripción textual se obtiene una maqueta de pantalla de aplicación, reutilizable como referencia para desarrollo front-end. Se puede encadenar con `Ling-3.2-flash` para pasar de maqueta a página funcional.
+- Renderizado espacial arquitectónico: descripciones de interiores con condiciones de iluminación específicas, donde el modelo reporta mejoras frente a Ming-Image-0.1-Design.
+- Producción de plantillas de presentación: los skills publicados en `ling-cookbook` (image-to-editable-ppt) permiten partir de una imagen generada y convertirla en PPT editable.
+- Descomposición en capas para animación y edición: el modelo separa elementos (incluidas partes de personaje) en capas transparentes que se pueden reutilizar en herramientas de edición, lo que responde a flujos de diseño iterativos donde no se quiere regenerar la imagen completa.
+- Inferencia en local sobre estaciones de trabajo con ComfyUI: al estar cuantizado en GGUF de Q2_K a Q8_0 y con guía explícita de instalación (diT en `models/diffusion_models`, text encoder en `models/text_encoders`), un equipo con RTX 4090 puede ejecutar la generación sin servidores externos.
+- Procesamiento por lotes en infraestructura moderada: la variante Q4_K_M (DiT 4,13 GB + TE 11,82 GB) permite iterar prompts con calidad razonable (LPIPS 0,1434, PSNR 20,01 dB frente a BF16).
+- Evaluación de fidelidad de cuantizaciones: el repositorio incluye BENCHMARKS.md con la metodología, útil como caso de uso interno para decidir qué nivel de cuantización desplegar según tolerancia a la pérdida visual.
 
 ## Benchmarks y rendimiento
+La model card reporta resultados de fidelidad frente a BF16 sobre 16 prompts a 1024 x 1024:
 
-Datos de fidelidad frente a BF16 sobre 16 prompts a 1024 x 1024 (error relativo L2 de la prediccion del DiT por paso; LPIPS y PSNR sobre la imagen final; text check sobre texto entrecomillado):
-
-| Cuantizacion | Parte | Tamano | Error vs BF16 | LPIPS | PSNR | Text check |
+| Cuantizacion | Parte | Tamano | Error vs BF16 (L2 rel.) | LPIPS | PSNR | Text check |
 |---|---|---:|---:|---:|---:|---:|
 | Q8_0 | DiT | 6,66 GB | 0,0137 | 0,0508 | 28,21 dB | 15/18 |
 | Q6_K | DiT | 5,55 GB | 0,0346 | 0,0559 | 26,63 dB | 16/18 |
@@ -63,52 +62,57 @@ Datos de fidelidad frente a BF16 sobre 16 prompts a 1024 x 1024 (error relativo 
 | Q4_K_M | Text encoder | 11,82 GB | 0,0319 | 0,0739 | 24,45 dB | 17/18 |
 | Q3_K_M | Text encoder | 9,62 GB | 0,0442 | 0,0871 | 23,17 dB | 16/18 |
 
-La model card del modelo base indica que, en una evaluacion preliminar del 23 de noviembre, Ming ocupa el primer puesto entre los modelos de pesos abiertos en el leaderboard text-to-image de Artificial Analysis. No se detallan las puntuaciones concretas ni los modelos comparados en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad absoluta (FID, CLIPScore, MMLU u otros) en la información disponible. La única indicación de rendimiento comparativo es la afirmación de la model card de que, en una evaluación preliminar del 23 de noviembre, el modelo base ocupa el primer puesto entre modelos de pesos abiertos en un leaderboard general de text-to-image, sin cifras concretas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: depende de la cuantizacion. DiT Q8_0 6,66 GB, Q4_K_M 4,13 GB, Q2_K 2,65 GB; text encoder Q8_0 19,31 GB, Q4_K_M 11,82 GB, Q3_K_M 9,62 GB. A esto se suma el VAE BF16 externo y las activaciones.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano de pesos, el text encoder en Q8_0 (19,31 GB) no cabe en GPUs de consumo de 16 GB; las cuantizaciones Q4_K_M o Q3_K_M del text encoder (11,82 GB y 9,62 GB) son mas viables en GPUs de 16-24 GB.
-- Cabe en GPU de consumo: si, con cuantizaciones bajas combinadas (por ejemplo DiT Q4_K_M o inferior y text encoder Q3_K_M), aunque el VAE y las activaciones anaden consumo no cuantificado en la ficha.
-- Opciones de despliegue: llama.cpp, ComfyUI >= v0.46.0 con ComfyUI-GGUF (PR #486 para el text encoder), stable-diffusion.cpp >= master-1141-e637c7b.
-- Latencia y throughput: no disponibles. La configuracion recomendada en stable-diffusion.cpp es de 11 pasos con flow shift 6.
+- DiT solo: de 2,65 GB (Q2_K) a 6,66 GB (Q8_0) según cuantización.
+- Text encoder Ling-mini-2.0: de 9,62 GB (Q3_K_M) a 19,31 GB (Q8_0); es la parte que domina el consumo de VRAM.
+- VAE externo (~BF16, `ming_image_vae_bf16.safetensors`): tamaño no desglosado en la información disponible.
+- Configuración mínima viable: Q3_K_M DiT + Q3_K_M TE ≈ 13 GB sumando pesos; se puede cargar en una RTX 4090 (24 GB) con margen para activaciones a 1024 x 1024.
+- Configuración recomendada en consumer GPU (RTX 4090): DiT Q5_K_M o Q6_K (5–5,5 GB) + TE Q4_K_M (11,82 GB) ≈ 17 GB de pesos; alcanza 17/18 en text check con PSNR 24,48 dB frente a BF16.
+- En GPUs de 16 GB (p. ej. RTX 4080 o similar): Q4_K_M DiT (4,13 GB) + Q4_K_M TE (11,82 GB) ≈ 16 GB de pesos, exigirá offload al sistema o batch mínimo.
+- En GPUs de datacenter (A100 40/80 GB, H100 80 GB): Q8_0 completo (6,66 + 19,31 GB ≈ 26 GB) más overhead, holgado en A100 40 GB y H100.
+- Sistemas con GPU de 8–12 GB: solo Q2_K DiT + Q3_K_M TE sobre administración agresiva de memoria; calidad reportada baja (PSNR 16,12 dB en DiT Q2_K).
+- Opciones de despliegue: `stable-diffusion.cpp` ≥ master-1141-e637c7b (CLI con `sd-cli -M dgl --script ...`), ComfyUI ≥ v0.46.0 con ComfyUI-GGUF (PR #486 para el text encoder), y llama.cpp (referenciado en la model card).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (DiT) | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ming-Image-0.2-Design-GGUF | 6B | Generacion de diseno visual (cuantizado GGUF) | MIT | Hugging Face (Xylolabs) |
-| Ming-Image-0.2-Design | 6B | Generacion de diseno visual | MIT | Hugging Face (inclusionAI) |
-| Ming-Image-0.1-Design | 6B | Generacion de diseno visual | no disponible | Hugging Face (inclusionAI) |
-| Ming-Image-0.1-Design-Layer | 6B | Descomposicion en capas editables | no disponible | Hugging Face (inclusionAI) |
+| Ming-Image-0.2-Design (BF16, original) | 6B (DiT) | No disponible | MIT | Hugging Face: inclusionAI/Ming-Image-0.2-Design |
+| Ming-Image-0.2-Design-GGUF (este) | 6B (DiT) | Variantes de 2,65–6,66 GB (DiT) y 9,62–19,31 GB (TE) | MIT | Hugging Face: Xylolabs/Ming-Image-0.2-Design-GGUF |
+| Ming-Image-0.1-Design | 6B (DiT) | No disponible | No disponible en la información | Hugging Face: inclusionAI/Ming-Image-0.1-Design |
+| Ming-Image-0.1-Design-Layer | 6B (DiT) | No disponible | No disponible en la información | Hugging Face: inclusionAI/Ming-Image-0.1-Design-Layer |
 
-La version 0.2 mejora composicion compleja, iluminacion y renderizado de texto respecto a la 0.1, segun la model card. La variante GGUF anade compatibilidad con llama.cpp, ComfyUI y stable-diffusion.cpp a costa de la perdida de fidelidad cuantificada en la tabla de benchmarks. No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
+La diferencia relevante entre el original BF16 y el GGUF es el formato y las cuantizaciones, con métricas de fidelidad explícitas frente a la referencia. Frente a las versiones 0.1, la model card indica mejoras en composición compleja, iluminación y renderizado de texto, sin cifras comparativas publicadas.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion introduce perdida de fidelidad medible: el error relativo L2 del DiT pasa de 0,0137 en Q8_0 a 0,2523 en Q2_K, y el PSNR baja de 28,21 dB a 16,12 dB.
-- El text check (lectura de texto entrecomillado) no es perfecto en ninguna cuantizacion: el mejor resultado es 17/18 y Q5_K_M del text encoder baja a 14/18.
-- El modelo requiere un VAE externo (ming_image_vae_bf16.safetensors de Comfy-Org/Ming-Image) que no esta incluido en el repositorio GGUF.
-- El repositorio ocupa 98,1 GB en total; es necesario descargar solo los archivos de la cuantizacion elegida.
-- No se documentan sesgos conocidos, idiomas soportados ni riesgo de alucinacion en la informacion disponible.
-- La licencia MIT permite uso comercial, pero conviene revisar el archivo LICENSE copiado en el repositorio y las condiciones del modelo base.
-- El flujo recomendado en stable-diffusion.cpp (11 pasos, flow shift 6) es especifico de esta integracion; otros valores pueden degradar la calidad.
-- La evaluacion del leaderboard es preliminar (23 de noviembre) y no incluye puntuaciones detalladas en la informacion disponible.
+- La cuantización introduce pérdida medible: Q2_K del DiT baja a PSNR 16,12 dB y LPIPS 0,2792 frente a BF16, lo que puede degradar texto y detalles finos; Q3_K_M (PSNR 19,03 dB) también es agresivo. Recomendado Q4_K_M o superior para resultados de calidad.
+- El text encoder Ling-mini-2.0 es la parte más pesada incluso cuantizado (9,62–19,31 GB); el requisito real de VRAM es mayor de lo que sugiere el tamaño del DiT.
+- El modelo requiere un VAE externo (`ming_image_vae_bf16.safetensors`) que no está incluido en el repositorio; sin él, el flujo no funciona.
+- Riesgo de alucinación textual: la métrica de text check, aunque alta en varias cuantizaciones (17/18 en Q4_K_M y Q5_K_M), no es perfecta; ciertos prompts con texto entrecomillado pueden fallar.
+- Sesgos anticipables: el modelo está orientado a diseño visual y comercio electrónico; no hay información sobre sesgos demográficos o culturales.
+- Idiomas soportados no documentados; el texto dentro de imagen parece estar orientado a caracteres latinos y CJK (por el origen del modelo y la mención de Ling-mini-2.0), pero no se confirma.
+- La licencia MIT del modelo base se copia en el repositorio, pero la conversión GGUF introduce cambios de tensor (fusión Q/K/V) que pueden afectar la compatibilidad con herramientas distintas de ComfyUI y `stable-diffusion.cpp` (compatibilidad con otras librerías de difusión GGUF no verificada).
+- La model card explica que el script `.dgl` y `tokenizer.json` son necesarios para `stable-diffusion.cpp`, y que ComfyUI requiere una versión ≥ v0.46.0; versiones antiguas fallarán.
+- La referencia a "leaderboard" y el primer puesto entre modelos open-weight son datos preliminares sin tabla detallada en la información disponible; no debe considerarse un resultado verificado.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Ming-Image-0.2-Design-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
-- Version anterior: https://huggingface.co/inclusionAI/Ming-Image-0.1-Design
-- Version de descomposicion en capas: https://huggingface.co/inclusionAI/Ming-Image-0.1-Design-Layer
-- VAE: https://huggingface.co/Comfy-Org/Ming-Image/blob/main/vae/ming_image_vae_bf16.safetensors
-- Guia de ejecucion: https://modelzoo.xylolabs.com/m/ming-image-0.2-design-gguf/
+- Modelo GGUF en Hugging Face: https://huggingface.co/Xylolabs/Ming-Image-0.2-Design-GGUF
+- Modelo base BF16: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
+- VAE (Comfy-Org): https://huggingface.co/Comfy-Org/Ming-Image/blob/main/vae/ming_image_vae_bf16.safetensors
+- ComfyUI-GGUF (repositorio): https://github.com/city96/ComfyUI-GGUF
+- ComfyUI-GGUF PR #486 (text encoder): https://github.com/city96/ComfyUI-GGUF/pull/486
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- ComfyUI-GGUF: https://github.com/city96/ComfyUI-GGUF
-- PR de ComfyUI-GGUF para text encoder: https://github.com/city96/ComfyUI-GGUF/pull/486
-- Skill de diseno: https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/ling-ui-design
-- Skill de PPT: https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/image-to-editable-ppt
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/ming-image-0.2-design-gguf/
+- Repositorio de tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ming-Image-0.1-Design: https://huggingface.co/inclusionAI/Ming-Image-0.1-Design
+- Ming-Image-0.1-Design-Layer: https://huggingface.co/inclusionAI/Ming-Image-0.1-Design-Layer
+- Skill de diseño UI (ling-cookbook): https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/ling-ui-design
+- Skill image-to-editable-ppt (ling-cookbook): https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/image-to-editable-ppt
 - Demo Ming-Image-0.1-Design: https://huggingface.co/spaces/hugging-apps/ming-image-0-1-design-demo
 - Demo Ming-Image-0.1-Design-Layer: https://huggingface.co/spaces/Xiaolong-Wang/Ming-Image-0.1-Design-Layer
-- Blog Ming-Image-0.1: https://mp.weixin.qq.com/s/VGdtxfM8kbHIQJw50VD_Sw
-- Leaderboard Artificial Analysis: https://artificialanalysis.ai/image/leaderboard/text-to-image
+- Blog Ming-Image-0.1-Design: https://mp.weixin.qq.com/s/VGdtxfM8kbHIQJw50VD_Sw
+- BENCHMARKS.md: ./BENCHMARKS.md (relativo al repo del Hub)
+- Licencia MIT: ./LICENSE (relativo al repo del Hub)

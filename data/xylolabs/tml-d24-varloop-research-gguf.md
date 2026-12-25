@@ -2,103 +2,95 @@
 
 ## Resumen
 
-TML-d24-varloop-research-GGUF es la version cuantizada en formato GGUF del modelo TML-d24-varloop-research de Thinking Machines, publicada por Xylolabs. Se trata de un modelo de arquitectura MoE (mixture of experts) con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text), disenado para su uso con llama.cpp y orientado a despliegues en GPU de consumo.
+TML-d24-varloop-research-GGUF es la version cuantizada en formato GGUF del modelo TML-d24-varloop-research de Thinking Machines, publicada por Xylolabs para su uso con llama.cpp. El modelo es un transformer de arquitectura MoE (mixture of experts) con un total de 26.070.390.272 parametros (26,1 mil millones) y soporte multimodal de entrada imagen-texto, con un proyector de vision separado que se carga como sidecar.
 
-El modelo base cuenta con aproximadamente 26.070 millones de parametros totales y emplea un mecanismo denominado "inkling" con un bucle configurable (varloop) cuyo numero de iteraciones por defecto es tres. La version GGUF incluye un proyector de vision independiente (mmproj) que habilita la entrada multimodal, y se distribuye bajo licencia Apache 2.0 con la politica de uso aceptable de Thinking Machines.
+La relevancia de esta publicacion reside en que permite ejecutar el modelo en GPU de consumo y estaciones de trabajo: la cuantizacion NVFP4-Lite reduce el peso a 17,63 GB, lo que habilita su carga en GPU de 24 GB con 32K de contexto, mientras que la variante NVFP4 (22,92 GB) permite 64K en GPU de 32 GB. Xylolabs documenta degradacion muy baja respecto a BF16 (KL de 0,0026 en WikiText-2 y 97,8 % de top-1 para NVFP4).
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de ~26B parametros en GPUs de 24-32 GB mediante cuantizacion NVFP4, con perdidas de precision muy bajas respecto a BF16 (KL de 0.0026-0.0034 en WikiText-2), lo que lo hace adecuado para entornos de investigacion y prototipado sin infraestructura de datacenter.
+La ficha se limita a los datos publicados por el autor de la cuantizacion. No hay informacion sobre parametros activos del MoE, longitudes de contexto maximas de entrenamiento ni resultados de benchmarks de capacidad del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con mecanismo "inkling" de bucle configurable (varloop) |
-| Parametros totales | 26.070.390.272 (~26,07 B) |
+| Arquitectura | Transformer MoE (mixture of experts) con proyector de vision separado; decodificacion con bucle configurable ("varloop", parametro `inkling2_loop.loop.count`) |
+| Parametros totales | 26.070.390.272 (26,1 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 64K (segun tabla de hardware del autor; 32K en configuracion de 24 GB) |
-| Tipos de cuantizacion | NVFP4 (22,92 GB) y NVFP4-Lite (17,63 GB); proyector de vision en Q8_0 |
+| Longitud de contexto | 32K en NVFP4-Lite (17,6 GB); 64K en NVFP4 (22,9 GB), segun la tabla de hardware del autor |
+| Tipos de cuantizacion | NVFP4 y NVFP4-Lite (GGUF); proyector de vision en Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0, sujeta a la Model Acceptable Use Policy de Thinking Machines |
-| Formato de pesos | GGUF (llama.cpp), con sidecar mmproj en GGUF para vision |
+| Licencia | Apache 2.0, con sujecion a la Model Acceptable Use Policy de Thinking Machines |
+| Formato de pesos | GGUF (llama.cpp), con archivo sidecar `mmproj-TML-d24-varloop-research-Q8_0.gguf` de 345,91 MB para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de mezcla de expertos (MoE) con un mecanismo propietario denominado "inkling", que introduce un bucle de iteraciones configurable por capa o por bloque (varloop). El numero de iteraciones del bucle es un hiperparametro ajustable en tiempo de carga mediante `--override-kv inkling2_loop.loop.count=int:N`, con valor por defecto de tres. Esta estructura de bucle repetido sobre expertos es la innovacion tecnica principal del modelo y explica la nomenclatura "varloop".
+El modelo es un transformer con arquitectura MoE, segun las etiquetas del repositorio (`moe`, `inkling`), con 26,1 mil millones de parametros totales. La model card menciona un mecanismo de bucle denominado "varloop" con un numero de iteraciones configurable en tiempo de carga (valor por defecto 3), ajustable mediante `--override-kv inkling2_loop.loop.count=int:N`. Los archivos incluyen escalas NVFP4 por experto, lo que implica que el mecanismo de expertos se cuantiza de forma granular.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. La version distribuida por Xylolabs es una conversion y cuantizacion de los pesos originales a GGUF, con cuantizacion NVFP4 que preserva escalas por experto. Segun el autor, las versiones de llama.cpp anteriores a `b12611` omiten dichas escalas por experto y producen salidas incorrectas, por lo que se requiere esa version o posterior.
+La arquitectura incorpora un proyector de vision independiente que habilita la entrada de imagenes junto con texto (pipeline `image-text-to-text`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF/DPO ni sobre la arquitectura del encoder de vision. La cuantizacion fue realizada por Xylolabs sobre los pesos BF16 de `thinkingmachines/TML-d24-varloop-research`; el autor documenta la fidelidad de la conversion mediante divergencia KL y acuerdo top-1 frente a BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento general.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision mmproj en Q8_0.
-- Ejecucion en llama.cpp con soporte de plantilla de chat via `--jinja`.
-- Bucle de inferencia configurable (varloop) con numero de iteraciones ajustable en carga (por defecto 3).
-- Uso solo de texto posible omitiendo el proyector mmproj.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de cuantizacion NVFP4 con escalas por experto.
+- Generacion de texto conversacional (etiqueta `conversational`) con soporte de plantilla de chat via `--jinja`.
+- Entrada multimodal imagen-texto: procesa imagenes mediante el proyector `mmproj` en Q8_0; para uso solo texto se omite el proyector.
+- Arquitectura MoE con escalas per-expert en NVFP4 para inferencia eficiente en memoria.
+- Modo de bucle configurable (por defecto 3 iteraciones) que permite ajustar el esfuerzo de computo en tiempo de carga.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling y comportamiento de agentes: no disponible de forma explicita en la informacion; la model card solo sugiere uso con agentes de programacion para el arranque rapido.
 - Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Modos de razonamiento extendido o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigacion de arquitecturas MoE con bucles recurrentes: el modelo permite experimentar con el parametro `inkling2_loop.loop.count` para estudiar el efecto del numero de iteraciones en calidad y latencia, algo util en entornos academicos y de prototipado.
-- Analisis de imagenes en estacion de trabajo local: con 24 GB de VRAM se puede cargar la variante NVFP4-Lite junto con el proyector mmproj y procesar imagenes y texto en un contexto de 32K, sin necesidad de GPU de datacenter.
-- Asistentes conversacionales multimodales en produccion ligera: el modelo acepta entradas de imagen y texto y puede desplegarse con llama-server, integrándose en aplicaciones de chat que requieran describir o razonar sobre imagenes.
-- Evaluacion comparativa de cuantizaciones: los datos de KL y top-1 frente a BF16 permiten usar el modelo como banco de pruebas para medir el impacto de NVFP4 frente a otras cuantizaciones en tareas de generacion y chat.
-- Prototipado de pipelines de vision-lenguaje: el proyector independiente (mmproj Q8_0, 345,91 MB) facilita sustituir o aislar el componente de vision en experimentos de investigacion.
-- Despliegue con contexto extendido en GPU de 32 GB: la variante NVFP4 (22,9 GB) permite trabajar con ventanas de hasta 64K, adecuada para tareas de resumen de documentos largos combinados con imagenes.
-- Inferencia solo texto en entornos con VRAM limitada: omitiendo el proyector se reduce el consumo y se puede ejecutar en configuraciones mas ajustadas para tareas de generacion de texto.
+- Inferencia local en GPU de consumo: con la variante NVFP4-Lite (17,6 GB) el modelo cabe en GPU de 24 GB como la RTX 4090, permitiendo despliegues privados sin dependencia de la nube.
+- Asistencia con imagenes en escritorio: usando `llama-server` con `--mmproj` se puede construir una interfaz local de preguntas y respuestas sobre capturas, diagramas o documentos escaneados.
+- Despliegue en estaciones de trabajo con 32 GB de VRAM: la variante NVFP4 (22,9 GB) con 64K de contexto resulta adecuada para tareas con ventanas largas, como analisis de repositorios o transcripciones extensas.
+- Chat de codigo asistido por agente: la model card proponer lanzar el modelo desde un agente de programacion mediante llama.cpp, encajando en flujos de generacion y revision de codigo con contexto largo.
+- Servicio de inferencia compatible con API de endpoints: la etiqueta `endpoints_compatible` permite integrarlo como backend detras de capas de orquestacion que consumen un servidor de chat.
+- Experimentacion en investigacion: al ser un modelo marcado como `research` y con bucle configurable, sirve para estudiar el efecto del numero de iteraciones del mecanismo varloop sobre calidad y latencia.
+- Evaluacion comparativa de cuantizaciones: los datos de KL y top-1 publicados permiten usar el modelo como banco de pruebas para medir el impacto de NVFP4 frente a BF16 en tareas de texto y chat.
 
 ## Benchmarks y rendimiento
 
-Datos de precision frente a BF16 publicados por el autor:
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente metricas de fidelidad de la cuantizacion frente a BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 | 22,92 GB | 0,0026 | 97,8% | 0,0142 | 96,9% | 0,0025 | 97,8% |
-| Xylolabs NVFP4-Lite | 17,63 GB | 0,0034 | 97,6% | 0,0194 | 96,4% | 0,0030 | 97,4% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor remite a un archivo BENCHMARKS.md del repositorio para comparativas con otras cuantizaciones.
+| Xylolabs NVFP4 | 22,92 GB | 0,0026 | 97,8 % | 0,0142 | 96,9 % | 0,0025 | 97,8 % |
+| Xylolabs NVFP4-Lite | 17,63 GB | 0,0034 | 97,6 % | 0,0194 | 96,4 % | 0,0030 | 97,4 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,63 GB para NVFP4-Lite (contexto 32K) y 22,92 GB para NVFP4 (contexto 64K), segun la tabla de hardware del autor.
-- GPU recomendadas: GPUs con 24 GB o mas de VRAM para NVFP4-Lite (p. ej. RTX 4090, RTX 3090) y 32 GB o mas para NVFP4 (p. ej. RTX 5090 o GPUs de datacenter como A100/H100 si se busca mayor contexto o concurrencia).
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) con NVFP4-Lite y en GPUs de 32 GB con NVFP4.
-- Opciones de despliegue: llama.cpp (llama-server) version `b12611` o posterior, con `--mmproj` para vision y `--jinja` para plantilla de chat; descarga via `hf download`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota critica: versiones de llama.cpp anteriores a `b12611` omiten las escalas NVFP4 por experto y producen salidas incorrectas.
+- VRAM para inferencia: 17,63 GB para NVFP4-Lite (contexto 32K) y 22,92 GB para NVFP4 (contexto 64K), segun la tabla del autor; hay que anadir el proyector de vision (345,91 MB) y el overhead de KV cache.
+- GPU recomendadas: GPU de 24 GB (por ejemplo RTX 4090) con NVFP4-Lite; GPU de 32 GB o superior con NVFP4.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB como la RTX 4090 con la variante Lite.
+- Software de despliegue: llama.cpp release `b12611` o posterior (versiones anteriores ignoran las escalas NVFP4 por experto y producen salida incorrecta); `llama-server` con `--jinja` y `--mmproj` para vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada (ni parametros activos, ni benchmarks estandar, ni resultados de terceros). La unica comparativa disponible es interna, entre las dos cuantizaciones del propio modelo:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TML-d24-varloop-research-GGUF (Xylolabs) | 26,1 mil millones (MoE) | 32K/64K segun cuantizacion | Sin benchmarks de capacidad publicados; 97,8 % top-1 frente a BF16 (NVFP4) | Apache 2.0 | GGUF en Hugging Face |
+| TML-d24-varloop-research (Thinking Machines, BF16) | 26,1 mil millones | no disponible | Referencia BF16 del modelo | Apache 2.0 | Pesos originales en Hugging Face |
+| Modelos MoE abiertos de ~25-30 mil millones | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Precision vs BF16 (WikiText-2 KL) |
-|---|---|---|---|---:|---:|
-| TML-d24-varloop-research NVFP4 | ~26,07 B | 64K | Apache 2.0 | GGUF | 0,0026 |
-| TML-d24-varloop-research NVFP4-Lite | ~26,07 B | 32K | Apache 2.0 | GGUF | 0,0034 |
-
-Comparativa con alternativas de la misma categoria: no disponible.
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada; la comparativa se restringe al modelo base y al modelo cuantizado.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo generativo de ~26B, cabe esperar alucinaciones en tareas abiertas, pero no hay datos especificos.
-- Limitaciones de contexto: el contexto maximo documentado es 64K con NVFP4 y 32K con NVFP4-Lite; superar esos limites no esta soportado segun la tabla del autor.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingue.
-- Restricciones de licencia: Apache 2.0, pero el uso esta sujeto a la Model Acceptable Use Policy de Thinking Machines, que puede imponer condiciones adicionales al uso comercial.
-- Caveat critico de produccion: es obligatorio usar llama.cpp `b12611` o posterior; versiones anteriores ignoran las escalas NVFP4 por experto y generan salidas incorrectas.
-- El numero de iteraciones del bucle (varloop) afecta a calidad y coste computacional; el valor por defecto es 3 y debe ajustarse con `--override-kv inkling2_loop.loop.count=int:N` si se requiere otro comportamiento.
-- Parametros activos del MoE no disponibles, lo que impide estimar con precision el coste computacional por token.
-- No hay informacion sobre tool calling, modo de razonamiento explicito ni capacidades de agentes; no deben asumirse en produccion sin validacion previa.
+- Requiere llama.cpp `b12611` o superior: las compilaciones anteriores omiten las escalas NVFP4 por experto y devuelven resultados erroneos sin aviso.
+- El modelo base esta marcado como "research"; no hay evidencia en la informacion disponible de evaluacion de capacidad, seguridad o sesgos en tareas abiertas.
+- La cuantizacion NVFP4 introduce divergencia respecto a BF16, superior en la variante Lite (Chat KL 0,0194 frente a 0,0142) y especialmente en tareas conversacionales.
+- El uso esta sujeto a la Model Acceptable Use Policy de Thinking Machines ademas de la licencia Apache 2.0; conviene revisar sus restricciones antes de un despliegue comercial.
+- El contexto maximo depende del archivo: 32K en NVFP4-Lite y 64K en NVFP4; no hay informacion sobre la longitud de entrenamiento del modelo base.
+- Idiomas soportados, sesgos conocidos y riesgo de alucinacion: no disponible en la informacion proporcionada.
+- Los parametros activos del MoE no estan documentados, lo que impide estimar con precision el coste por token a partir del numero de parametros totales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/tml-d24-varloop-research-gguf/
+- Guia Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/tml-d24-varloop-research-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Benchmarks del repositorio: https://huggingface.co/Xylolabs/TML-d24-varloop-research-GGUF/blob/main/BENCHMARKS.md
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Model Acceptable Use Policy de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Benchmarks de cuantizacion: https://huggingface.co/Xylolabs/TML-d24-varloop-research-GGUF/blob/main/BENCHMARKS.md

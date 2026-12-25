@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Sage-A1.5-27B es un modelo denso de 27.000 millones de parámetros desarrollado por Shanghai AI Laboratory (InternScience) orientado a tareas científicas que requieren múltiples pasos de investigación, análisis y verificación. Construido sobre Qwen3.8-27B y la generación previa Sage-A1.5, el modelo puede descomponer una pregunta de investigación en tareas independientes, delegarlas a subagentes y contrastar los hallazgos con la evidencia disponible, revisando su plan cuando aparecen resultados contradictorios.
+Sage-A1.5-27B es un modelo denso de 27.000 millones de parametros desarrollado por Shanghai AI Laboratory (InternScience) para tareas cientificas que requieren multiples pasos de investigacion, analisis y verificacion. Se construye sobre Qwen3.8-27B y la generacion anterior Sage-A1.5, y esta orientado a flujos agenticos: descompone una pregunta de investigacion en subtareas independientes, las delega en subagentes con ventanas de contexto propias y contrasta los hallazgos con la evidencia disponible.
 
-La ficha que nos ocupa corresponde a la cuantización Q4_K_M en formato GGUF del checkpoint original, publicada por el propio autor. El repositorio ocupa 17,7 GB y está pensado para inferencia local con llama.cpp, incluyendo entrada de imagen además de texto. La licencia es Apache 2.0 y el modelo está etiquetado como VLM, agéntico, de código y de uso de herramientas.
+La relevancia de esta publicacion concreta es que se trata de la cuantizacion Q4_K_M en formato GGUF del checkpoint original, publicada por el mismo autor (InternScience) dos dias despues del modelo base. Esto permite ejecutar el modelo en llama.cpp con pesos de aproximadamente 17,7 GB en disco, incluyendo inferencia de texto e imagen, sin necesidad de GPUs de centro de datos.
 
-Su relevancia actual radica en que combina orquestación de subagentes con ventanas de contexto independientes por subagente, un modo de verificación explícito dentro del mismo turno y uso de herramientas (buscadores, intérpretes de código, APIs), todo ello en un tamaño de 27B desplegable en hardware de consumo mediante cuantización.
+El modelo combina capacidades de vision, uso de herramientas, razonamiento agentico y generacion de codigo, con un modo de verificacion que le permite revisar su propio progreso y corregir el plan dentro del mismo turno. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.8-27B); detalles de capas y atención no disponibles |
-| Parametros totales | 27.320.697.856 (27,3B) |
+| Arquitectura | Transformer denso (basado en Qwen3.8-27B); detalles finos no disponibles |
+| Parametros totales | 27.320.697.856 (27,3 B) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (este repositorio); el modelo base está disponible en precisión completa |
+| Tipos de cuantizacion | Q4_K_M (esta publicacion); otras variantes no disponibles |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantización Q4_K_M); el modelo base en safetensors |
+| Formato de pesos | GGUF (libreria `gguf`, llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 27,3B parámetros construido a partir de Qwen3.8-27B y de la iteración anterior Sage-A1.5. El autor no publica en la información disponible detalles sobre número de capas, dimensión oculta, mecanismo de atención ni composición del dataset de entrenamiento. Tampoco se indica el número de tokens de entrenamiento ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación.
+Sage-A1.5-27B es un modelo denso de 27,3 B de parametros que parte de Qwen3.8-27B y de la generacion previa Sage-A1.5. La model card no detalla el numero de capas, dimensiones de atencion ni el mecanismo exacto de atencion; lo que si se documenta es su orientacion agentica: orquestacion de subagentes con contextos independientes, modo de verificacion para revisar evidencia y revisar el plan, razonamiento agentico para descomponer tareas y adaptar el plan, y uso de herramientas mediante funciones proporcionadas por el usuario (buscadores, interpretes de codigo, APIs).
 
-Las innovaciones destacadas por el autor son de tipo procedimental más que arquitectónico: orquestación agéntica que permite a subagentes investigar preguntas independientes en paralelo, cada uno con su propia ventana de contexto; un modo de verificación que induce al modelo a revisar su progreso y contrastar evidencia dentro del mismo turno; y un modo de razonamiento agéntico para descomponer tareas complejas y adaptar el plan conforme llegan resultados. El modelo también soporta entrada de imagen, aunque la información disponible no detalla el codificador visual empleado.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se detallan innovaciones de decodificacion o atencion. El informe tecnico referenciado (arXiv 2610.28578) es la fuente indicada por el autor para esos detalles.
+
+Esta publicacion es unicamente la cuantizacion Q4_K_M del checkpoint original; los resultados de benchmarks que aparecen en la model card corresponden a Sage-A1.5-27B sin cuantizar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a tareas científicas.
-- Capacidades de visión: el modelo está etiquetado como VLM y la model card documenta inferencia con imágenes mediante llama.cpp.
-- Uso de herramientas y function calling: conexión con buscadores, intérpretes de código y APIs a través de funciones definidas por el usuario.
-- Orquestación agéntica con subagentes en paralelo, cada uno con contexto independiente.
-- Modo de verificación: revisión de progreso, comprobación de evidencia y revisión del plan dentro del mismo turno.
-- Razonamiento agéntico: descomposición de tareas y replanificación ante resultados nuevos o contradictorios.
-- Seguimiento de instrucciones con múltiples restricciones simultáneas de alcance y formato.
-- Capacidades de código y resolución de tareas de ingeniería (etiqueta code y benchmarks DeepSWE, ALE-CLI).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional y de investigacion multi-paso.
+- Vision: el modelo es un VLM y la model card incluye instrucciones para inferencia de imagen con llama.cpp.
+- Razonamiento agentico: descomposicion de tareas, adaptacion del plan ante nuevos resultados.
+- Orquestacion de subagentes: delegacion de preguntas independientes en paralelo, cada subagente con su propia ventana de contexto.
+- Modo de verificacion: revision del progreso, comprobacion de evidencia y revision del enfoque dentro del mismo turno.
+- Uso de herramientas y function calling: conexion con motores de busqueda, interpretes de codigo y APIs.
+- Generacion de codigo, con tareas de ingenieria evaluadas en los benchmarks (DeepSWE, ALE-CLI, MLE-Lite).
+- Seguimiento de instrucciones con multiples restricciones de alcance y formato (evaluado en IFBench).
+- Descubrimiento cientifico abierto: conocimiento de dominio combinado con herramientas para explorar preguntas de investigacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de pensamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación científica asistida: el modelo descompone una pregunta de investigación en subtareas, las reparte entre subagentes con contexto propio y contrasta los resultados antes de redactar conclusiones, lo que encaja con su diseño para tareas de varios pasos con verificación.
-- Revisión de literatura con búsqueda web: conectado a un buscador mediante tool calling, puede ejecutar consultas iterativas, comparar fuentes y detectar contradicciones, apoyándose en su rendimiento en BrowseComp (85,6) y GAIA (93,2).
-- Análisis de documentos e imágenes: al ser un VLM, puede extraer información de figuras, tablas o capturas y combinarla con texto para generar informes reproducibles.
-- Automatización de tareas de ingeniería: su etiqueta code y sus resultados en DeepSWE y ALE-CLI lo hacen adecuado para pipelines que requieren editar código, ejecutar pruebas mediante intérprete y corregir errores de forma iterativa.
-- Asistentes de análisis de datos: con acceso a un intérprete de Python vía function calling, puede cargar datasets, ejecutar análisis estadísticos y validar los resultados antes de presentarlos.
-- Agentes de soporte a la decisión con requisitos estrictos de formato: su capacidad de instruction following con múltiples restricciones permite generar respuestas con estructura, alcance y formato fijados por el sistema.
-- Despliegue local en estaciones de trabajo: la cuantización Q4_K_M en GGUF permite ejecutar el modelo con llama.cpp en equipos sin GPU de centro de datos, útil para prototipado y entornos con requisitos de privacidad.
+- Revision bibliografica automatizada: el modelo delega busquedas en subagentes con contextos separados, contrasta resultados entre fuentes y marca contradicciones antes de redactar la sintesis, lo que reduce el riesgo de mezclar evidencia de documentos distintos.
+- Analisis de articulos cientificos con figuras: al ser un VLM cuantizado en GGUF, puede procesar PDFs convertidos a imagen y extraer datos de graficas y tablas en un portatil con GPU de consumo mediante llama.cpp.
+- Asistente de laboratorio para tareas de ingenieria: los benchmarks de ingenieria (ALE-CLI, DeepSWE) y su capacidad de tool calling lo hacen adecuado para ejecutar scripts, interpretar resultados y proponer la siguiente iteracion experimental.
+- Agente de busqueda profunda para inteligencia competitiva: con 85,6 en BrowseComp y soporte de herramientas de navegacion, puede rastrear informacion dispersa en la web y verificarla antes de emitir conclusiones.
+- Generacion y depuracion de codigo en pipelines: puede integrarse como paso de revision en CI/CD, usando el modo de verificacion para comprobar sus propias propuestas contra los tests antes de devolver el parche.
+- Analisis de datos con interprete de codigo: el modelo combina el interprete como herramienta con su razonamiento multi-paso para responder preguntas cuantitativas sobre un dataset y verificar los calculos intermedios.
+- Despliegue en entornos con recursos limitados: la cuantizacion Q4_K_M (~17,7 GB) permite servir el modelo en una unica GPU de 24 GB, algo inviable con el checkpoint original en precision completa.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al checkpoint original Sage-A1.5-27B, no a esta cuantización Q4_K_M.
+Los resultados corresponden a Sage-A1.5-27B sin cuantizar, segun indica la model card. No hay datos de rendimiento especificos para la version Q4_K_M.
 
 | Benchmark | Sage-A1.5-27B | Sage-A1.5 | Qwen3.8-27B | Kimi-K3 | GLM-5.3 | GPT-5.6-sol |
 |---|---|---|---|---|---|---|
 | GAIA | 93,2 | 95,2 | 87,4 | 92,2 | 92,2 | 88,3 |
 | BrowseComp | 85,6 | 81,7 | 80,3 | 91,2 | 76,2 | 90,4 |
 | XBench-DS-2510 | 90,0 | 92,0 | 80,0 | no disponible | no disponible | no disponible |
-| MatTools | 59,1 | no disponible | no disponible | no disponible | 53,2 | no disponible |
-| MLE-Lite | 77,3 | no disponible | no disponible | no disponible | no disponible | 77,3 |
+| MatTools | 59,1 | no disponible | 34,9 (derivado de +24,2) | no disponible | 53,2 (derivado de 5,9 de margen) | no disponible |
+| MLE-Lite | 77,3 | no disponible | 65,9 (derivado de +11,4) | no disponible | no disponible | 77,3 |
 | IFBench | 73,5 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| FrontierScience-Olympiad | 80,0 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| FrontierScience-Research | 43,4 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| CMT | 76,0 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FrontierScience-Olympiad | 80,0 | no disponible | 59,0 (derivado de +21,0) | no disponible | no disponible | no disponible |
+| FrontierScience-Research | 43,4 | no disponible | 10,0 (derivado de +33,4) | no disponible | no disponible | no disponible |
+| CMT | 76,0 | no disponible | 12,0 (derivado de +64,0) | no disponible | no disponible | no disponible |
+| HLE con herramientas | no disponible | no disponible | no disponible (+26,2) | no disponible | no disponible | no disponible |
+| DeepSWE | no disponible | no disponible | no disponible (+18,9) | no disponible | no disponible | no disponible |
+| ALE-CLI | no disponible | no disponible | no disponible (+10,2) | no disponible | no disponible | no disponible |
 
-El autor indica que Sage-A1.5-27B lidera entre modelos comparables en 10 de 18 benchmarks, supera a los tres modelos de mayor escala en seis (MatTools, GAIA, IFBench, FrontierScience-Olympiad, FrontierScience-Research y CMT) y mejora a Qwen3.8-27B en 16 de 18, con las mayores ganancias en CMT (+64,0), FrontierScience-Research (+33,4) y HLE con herramientas (+26,2). La tabla completa de los 18 benchmarks no está incluida en la información disponible.
+Notas de la model card: Sage-A1.5-27B lidera en MatTools con 59,1 puntos (5,9 por delante de GLM-5.3) y empata con GPT-5.6-sol en MLE-Lite con 77,3. Queda primero entre modelos comparables en 10 de los 18 benchmarks evaluados, y supera a los tres modelos de mayor escala en seis de ellos. Supera a Qwen3.8-27B en 16 de 18 benchmarks. La tabla completa de 18 benchmarks no esta disponible en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio Q4_K_M ocupa 17,7 GB, por lo que se necesita aproximadamente esa cifra de memoria más la sobrecarga de la ventana de contexto (KV cache) y del codificador visual.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño de pesos, una GPU con 24 GB de VRAM (RTX 4090, RTX 3090) debería poder cargar el modelo con contexto moderado; para contextos largos o mayor throughput se requerirían GPUs de centro de datos como A100 o H100.
-- Compatibilidad con GPU de consumo: sí, en GPUs de 24 GB o superiores con cuantización Q4_K_M y contexto ajustado; en GPUs de 16 GB requeriría descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp (documentado por el autor para texto e imagen), y por formato GGUF es compatible con servidores basados en llama.cpp como Ollama o llama-server; vLLM y TGI no están confirmados para este formato en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia con Q4_K_M: aproximadamente 17,7 GB solo para pesos; con overhead de contexto y KV cache, se recomienda partir de 20-24 GB para contextos moderados (la longitud de contexto no esta disponible, por lo que no puede acotarse la KV cache).
+- GPU de centro de datos: A100 (40/80 GB), H100 (80 GB), L40S o similares, con amplio margen.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y en GPUs de 24 GB como la RTX 3090; en tarjetas de 16 GB es necesario reducir contexto o usar cuantizaciones mas agresivas (no publicadas en este repo).
+- Despliegue: llama.cpp (formato nativo de esta publicacion), con soporte de inferencia de texto e imagen segun la model card; Ollama y otros wrappers de GGUF son compatibles a nivel de formato; vLLM y TGI requeririan el checkpoint original o variantes con pesos safetensors (no disponibles en esta publicacion).
+- Latencia y throughput: no disponibles; dependen de la GPU y de la implementacion, y el autor no publica cifras para esta cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad en GGUF |
 |---|---|---|---|---|---|
-| Sage-A1.5-27B (Q4_K_M) | 27,3B denso | No disponible | GAIA 93,2; BrowseComp 85,6; MatTools 59,1 | Apache 2.0 | Hugging Face, ModelScope |
-| Sage-A1.5 | No disponible | No disponible | GAIA 95,2; XBench-DS-2510 92,0 | No disponible | Hugging Face |
-| Qwen3.8-27B | 27B (base del modelo) | No disponible | GAIA 87,4; BrowseComp 80,3; XBench-DS-2510 80,0 | No disponible | Hugging Face |
-| GLM-5.3 | Mayor escala | No disponible | BrowseComp 76,2; MatTools 53,2 | No disponible | No disponible |
-| Kimi-K3 | Mayor escala | No disponible | BrowseComp 91,2; GAIA 92,2 | No disponible | No disponible |
+| Sage-A1.5-27B (Q4_K_M) | 27,3 B densos | No disponible | 93,2 GAIA, 85,6 BrowseComp, 77,3 MLE-Lite (checkpoint base) | Apache 2.0 | Si, este repo |
+| Qwen3.8-27B | 27 B (aprox.) | No disponible | 87,4 GAIA, 80,3 BrowseComp, 65,9 MLE-Lite derivado | No disponible | No disponible en la informacion |
+| Sage-A1.5 | No disponible | No disponible | 95,2 GAIA, 81,7 BrowseComp | No disponible | No disponible en la informacion |
 
-Sage-A1.5-27B mejora a su base Qwen3.8-27B en 16 de 18 benchmarks y compite con modelos de mayor escala en tareas de búsqueda de largo horizonte y ciencia, aunque queda por detrás de Kimi-K3 y GPT-5.6-sol en BrowseComp.
+Los modelos de mayor escala citados en la evaluacion (Kimi-K3, GLM-5.3, GPT-5.6-sol) no son comparables en tamano y, para los dos primeros, no se dispone de datos de parametros, licencia ni disponibilidad en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al derivar de Qwen3.8-27B y entrenarse con datos web y científicos, es previsible que herede sesgos de esas fuentes.
-- Riesgo de alucinación: como todo modelo generativo, puede producir afirmaciones no respaldadas por evidencia; el modo de verificación mitiga pero no elimina este riesgo, por lo que en contextos científicos conviene validar las citas y resultados.
-- Limitaciones de contexto e idioma: la longitud de contexto no está publicada y los idiomas soportados no están disponibles; no se puede asumir un buen rendimiento fuera del inglés sin evaluación propia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y conservación de avisos; no obstante, el modelo base Qwen3.8-27B puede tener condiciones propias que conviene revisar antes de producción.
-- Cuantización: los benchmarks publicados corresponden al checkpoint original; la cuantización Q4_K_M introduce pérdida de precisión y puede degradar tareas sensibles como matemáticas o razonamiento largo.
-- Despliegue: el soporte de visión en llama.cpp debe verificarse con la versión concreta utilizada; el rendimiento de tool calling y orquestación de subagentes depende de la implementación del servidor y no está garantizado en todos los runners GGUF.
-- Repositorio recién publicado (0 descargas en el momento de la consulta): conviene validar la integridad de los pesos y la reproducibilidad de los resultados antes de adoptarlo en producción.
+- Los benchmarks publicados corresponden al checkpoint original sin cuantizar; la cuantizacion Q4_K_M introduce perdida de precision y sus efectos en tareas agenticas de razonamiento y vision no estan medidos en la informacion disponible.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineacion.
+- Riesgo de alucinacion: presente en cualquier modelo generativo; el modo de verificacion y el contraste con evidencia lo mitigan parcialmente, pero no lo eliminan.
+- Longitud de contexto no disponible, lo que impide planificar el consumo de KV cache y el coste de la orquestacion de subagentes en produccion.
+- Idiomas soportados no disponibles; no hay garantia documentada de rendimiento fuera del ingles y el chino.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y aviso de cambios; no impone restricciones de campo de uso, pero conviene revisar los terminos del modelo base (Qwen3.8-27B), cuya licencia no se detalla en esta informacion.
+- La model card no documenta el mecanismo de subagentes ni las plantillas de prompt necesarias para activarlo; su reproducibilidad fuera del entorno del autor no esta garantizada.
+- El soporte de vision desde GGUF depende de la version de llama.cpp y de los archivos de proyector multimodal, que no se detallan en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face (cuantización Q4_K_M): https://huggingface.co/InternScience/Sage-A1.5-27B-Q4_K_M-GGUF
+- Hugging Face (esta cuantizacion): https://huggingface.co/InternScience/Sage-A1.5-27B-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/InternScience/Sage-A1.5-27B
-- Sage-A1.5: https://huggingface.co/InternScience/Sage-A1.5
-- Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Página del proyecto: https://alpha-innovator.github.io/Sage-A1.5-27B/
-- Informe técnico (arXiv): https://arxiv.org/abs/2610.28578
-- GitHub: https://github.com/InternScience/Agents-A1
+- Generacion anterior: https://huggingface.co/InternScience/Sage-A1.5
+- Informe tecnico: https://arxiv.org/abs/2610.28578
+- Pagina del proyecto: https://alpha-innovator.github.io/Sage-A1.5-27B/
+- Repositorio GitHub: https://github.com/InternScience/Agents-A1
 - ModelScope: https://modelscope.cn/models/InternScience/Sage-A1.5-27B-Q4_K_M-GGUF
-- Prueba gratuita: https://discovery.intern-ai.org.cn/token-plan/home?tabIndex=0&lang=en-US

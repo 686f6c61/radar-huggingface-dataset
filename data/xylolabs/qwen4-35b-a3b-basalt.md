@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Basalt es un paquete de cuantización en formato Basalt v8 del modelo Qwen/Qwen4-35B-A3B, publicado por Xylolabs. Se distribuye como ficheros únicos `.basalt` pensados para GPUs NVIDIA Blackwell (`sm_120`/`sm_121`) y agrupa proyecciones densas en INT8, hiperconexiones en FP8, la tabla de n-gramas en `IQ4_NL`, el codificador de visión, el drafter MTP y el drafter DFlash 2 de RadixArk. El modelo base es un transformer híbrido de atención lineal y atención dispersa con arquitectura MoE (35B parámetros totales, 3B activos) y una ventana de contexto nativa de 1.000.000 de tokens.
+Qwen4-35B-A3B-Basalt es un empaquetado cuantizado en un unico fichero (formato Basalt v8) del modelo Qwen/Qwen4-35B-A3B, publicado por Xylolabs. El modelo base es un transformer hibrido de atencion lineal y atencion dispersa con arquitectura MoE (35B parametros totales, A3B indica aproximadamente 3B activos por token), disenado por Qwen para inferencia eficiente y escenarios agenticos de largo horizonte. Basalt agrupa en un solo paquete las proyecciones densas en INT8, las hyper-connections en FP8, la tabla de n-gram por embeddings en `IQ4_NL`, el codificador de vision, el modulo de prediccion multi-token (MTP) y el drafter DFlash 2 de RadixArk.
 
-La relevancia de esta ficha radica en que ofrece variantes cuantizadas de un modelo multimodal (image-text-to-text) de gran contexto para despliegue local en hardware Blackwell, con métricas de divergencia KL frente a BF16 y soporte de decodificación especulativa mediante DFlash 2, que eleva el throughput de 64-66 tok/s a 105-112 tok/s en una DGX Spark. El paquete se publica bajo licencia Apache 2.0, la misma que el modelo base.
+El objetivo del empaquetado es ofrecer una distribucion lista para servir en GPU NVIDIA Blackwell (`sm_120`/`sm_121`, como GB10 de DGX Spark) mediante el motor `basalt`, con soporte de decodificacion especulativa y cuantizacion KV en NVFP4. Es relevante ahora porque el modelo base declara una ventana de contexto nativa de 1.000.000 de tokens y un diseno de cache reducido que facilita despliegues locales de modelos MoE grandes en hardware de consumo o estaciones compactas.
+
+El repositorio ocupa 120,4 GB e incluye variantes apiladas de distintos anchos de bit (NVFP4, STQ de 4, 3 y 2,25 bpw), con metricas de divergencia KL frente a BF16 exac
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención lineal + atención dispersa) con MoE y embeddings n-gram; codificador de visión incluido |
-| Parametros totales | 35B (según el nombre del modelo base) |
-| Parametros activos | 3B (según el nombre del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (nativa, según Qwen4 Highlights) |
-| Tipos de cuantizacion | Basalt v8: INT8 en proyecciones densas, FP8 en hiperconexiones, `IQ4_NL` en tabla de n-gramas; variantes STQ a 4, 3 y 2,25 bpw en expertos enrutados; KV cache NVFP4 opcional |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con atribución en NOTICE) |
-| Formato de pesos | `.basalt` (Basalt v8); también disponibles GGUF, GSQ-RCO, NVFP4, MLX-4bit, Sushi-STQ y Strata en repositorios separados |
+| Arquitectura | Hibrida de atencion lineal y atencion dispersa, MoE con n-gram embeddings; multimodal imagen-texto a texto |
+| Parametros totales | 35B (derivados de la nomenclatura del modelo base) |
+| Parametros activos | Aproximadamente 3B (sufijo A3B de la nomenclatura) |
+| Longitud de contexto | 1.000.000 de tokens nativos segun la model card del modelo base |
+| Tipos de cuantizacion | NVFP4; STQ a 4, 3 y 2,25 bpw; INT8 en proyecciones densas; FP8 en hyper-connections; tabla n-gram en IQ4_NL; KV cache NVFP4 (opcion `--kv nvfp4`) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0, con atribucion en NOTICE; coincide con la del modelo base |
+| Formato de pesos | Packs `.basalt` v8 de un solo fichero; existen tambien GGUF, GSQ-RCO, NVFP4, MLX-4bit, Sushi-STQ y Strata |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina atención lineal con atención dispersa, lo que reduce el coste de inferencia y la huella de caché en secuencias largas y permite una ventana nativa de 1.000.000 de tokens. Sobre esa base se añaden embeddings n-gram, que mejoran la calidad sin incrementar el cómputo ni la memoria del acelerador, y un módulo de predicción multi-token (MTP) actualizado en diciembre de 2026 para acelerar la generación. El modelo es MoE, con 35B parámetros totales y 3B activos por token.
+El modelo base Qwen4-35B-A3B emplea la arquitectura Qwen4, que combina mecanismos de atencion lineal y atencion dispersa para reducir el coste computacional y el tamano de cache en secuencias largas, lo que permite la ventana nativa de 1.000.000 de tokens. Ademas incorpora n-gram embeddings para mejorar la calidad sin aumentar el calculo ni la memoria de acelerador. Como modelo MoE, activa una fraccion pequena de sus 35B parametros por token (del orden de 3B), lo que explica su foco en eficiencia de inferencia. La pipeline declarada es `image-text-to-text`, por lo que incluye codificador de vision.
 
-La variante Basalt no reentrena el modelo: es una cuantización del checkpoint `c93e56b88723` de Qwen/Qwen4-35B-A3B. El paquete incluye proyecciones densas en INT8, hiperconexiones en FP8, tabla de n-gramas en `IQ4_NL`, codificador de visión, drafter MTP y drafter DFlash 2 de RadixArk para decodificación especulativa. Las variantes STQ cuantizan los expertos enrutados por debajo de 4,5 bits por peso. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Sobre el entrenamiento del modelo base no se detallan en la informacion proporcionada el numero de tokens, la composicion del dataset ni el uso concreto de RLHF o DPO. Si se indica que Qwen4-Max fue dentro de la misma serie y que el modulo MTP se actualizo el 2026/12/07 para mejorar la velocidad de generacion sin cambiar los pesos principales. El empaquetado Basalt anade componentes de inferencia: decodificador especulativo MTP, drafter DFlash 2 de RadixArk, tabla n-gram cuantizada y cache KV en NVFP4. Las metricas de precision se evaluan como divergencia KL de los expertos enrutados frente a log-probabilidades exactas BF16 en WikiText-2, chat y texto reservado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (pipeline `image-text-to-text`), con codificador de visión incluido en el paquete.
-- Contexto nativo de 1.000.000 de tokens, adecuado para tareas de largo horizonte.
-- Capacidades agénticas de largo plazo, según los Qwen4 Highlights del modelo base.
-- Generación de código (mencionada en la documentación del modelo base).
-- Decodificación especulativa mediante drafter MTP y DFlash 2, con incremento de throughput de aproximadamente 1,6-1,7x en DGX Spark.
-- Soporte de KV cache en NVFP4 (`--kv nvfp4`) y gestión de la tabla de n-gramas en RAM o acceso directo (`--ple-io ram` / `--ple-io direct`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generacion de texto multimodal: entrada de imagen y texto a texto, gracias al codificador de vision incluido en el paquete.
+- Razonamiento y contexto largo: ventana nativa de hasta 1.000.000 de tokens con cache reducida por la atencion lineal/dispersa.
+- Capacidades agenticas de largo horizonte, segun el enfoque de la serie Qwen4 para flujos de trabajo de conocimiento.
+- Decodificacion especulativa integrada mediante MTP y el drafter DFlash 2, que eleva el throughput frente a la generacion simple.
+- Ejecucion optimizada en GPU Blackwell con proyecciones densas INT8 y hyper-connections FP8.
+- Soporte oficial de despliegue en Hugging Face Transformers, vLLM, SGLang y TokenSpeed para el modelo base; el formato Basalt se sirve con el motor `basalt`.
+- No se confirma en la informacion disponible el soporte de tool calling, multi-step reasoning explicito ni capacidades de audio.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana nativa de 1.000.000 de tokens, manteniendo el historial completo sin truncamiento.
-- Análisis de documentos extensos con imágenes: al ser un modelo image-text-to-text, puede procesar informes, facturas o capturas junto con texto largo en una sola pasada.
-- Asistentes agénticos de largo horizonte: el modelo base está diseñado para tareas de entrega sostenida, por lo que encaja en flujos de trabajo que requieren múltiples pasos y estado persistente.
-- Despliegue local en estaciones Blackwell: las variantes STQ de 25-32 GB caben en GPUs con 24-32 GB de VRAM, permitiendo inferencia privada sin conexión.
-- Generación de código asistida en pipelines de desarrollo: el modelo base declara capacidades de código; el paquete Basalt permite servirlo localmente con `basalt serve`.
-- Procesamiento por lotes de alto throughput: con DFlash 2 se alcanzan 104,9-112,1 tok/s en DGX Spark, útil para tareas de resumen o extracción masiva.
-- Investigación en cuantización: las métricas KL publicadas por variante permiten evaluar el compromiso entre tamaño y fidelidad frente a BF16.
+- Analisis de documentos extensos con imagenes: el modelo puede procesar contratos, informes o expedientes de cientos de miles de tokens junto con capturas y diagramas, aprovechando la ventana de 1.000.000 de tokens y el codificador de vision.
+- Asistentes agenticos sobre repositorios grandes: al mantener contexto largo y activar pocos parametros por token, permite iterar sobre codebases completos en estaciones locales con GPU Blackwell.
+- Servicio de inferencia en DGX Spark o equipos GB10: los paquetes NVFP4 y STQ de 2,25 a 4 bpw caben en memoria reducida; la model card reporta 64,1-66,1 tok/s en generacion simple y 104,9-112,1 tok/s con DFlash 2.
+- Procesamiento por lotes de texto con requisitos de memoria ajustados: las variantes STQ de 2,25 bpw (25,35 GB) y 3 bpw (28,37 GB) permiten desplegar el modelo en GPUs con 24-32 GB de VRAM, aceptando mayor divergencia KL.
+- Chat multimodal en produccion: la pipeline image-text-to-text sirve para atencion al cliente con imagenes adjuntas, clasificacion visual acompanada de explicacion textual o extraccion de datos de capturas.
+- Evaluacion y comparacion de cuantizaciones: las metricas KL publicadas por fichero (Wiki, chat y texto reservado) sirven para elegir el equilibrio entre tamano y fidelidad en un pipeline de despliegue propio.
+- Integracion en pipelines con decodificacion especulativa: el drafter DFlash 2 y MTP incluidos permiten acelerar la generacion en tareas interactivas sin cambiar el modelo principal.
 
 ## Benchmarks y rendimiento
 
-Métricas de divergencia KL de los expertos enrutados frente a log-probabilidades BF16 exactas (WikiText-2, chat y texto reservado), según la model card:
+La model card publica metricas de divergencia KL de los expertos enrutados frente a BF16 exacto, no benchmarks academicos como MMLU o HumanEval.
 
-| Fichero | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Answers |
+| Fichero | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|
 | `Qwen4-35B-A3B-NVFP4.basalt` | 34,25 GB | 0,065372 | 0,027413 | 0,074712 | 0,055832 | 7/7 |
 | `Qwen4-35B-A3B-STQ-4bpw.basalt` | 32,40 GB | 0,053673 | 0,025427 | 0,053775 | 0,044292 | 7/7 |
 | `Qwen4-35B-A3B-STQ-3bpw.basalt` | 28,37 GB | 0,089854 | 0,042563 | 0,083656 | 0,072025 | 7/7 |
 | `Qwen4-35B-A3B-STQ-2.25bpw.basalt` | 25,35 GB | 0,161252 | 0,084552 | 0,146374 | 0,130726 | 7/7 |
 
-Throughput en NVIDIA DGX Spark (Blackwell GB10 `sm_121`): 64,1-66,1 tok/s en modo plano y 104,9-112,1 tok/s con DFlash 2, con 7/7 comprobaciones greedy superadas en NVFP4, STQ-3bpw y STQ-2.25bpw.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota de la model card: los expertos enrutados por debajo de 4,5 bits por peso estan pensados para entornos con memoria limitada. En DGX Spark (GB10, `sm_121`), `basalt serve` supero 7/7 comprobaciones greedy en NVFP4, STQ-3bpw y STQ-2.25bpw, con 64,1-66,1 tok/s en generacion simple y 104,9-112,1 tok/s con DFlash 2. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 25,35 GB (STQ-2.25bpw) y 34,25 GB (NVFP4) para los pesos; el repositorio completo ocupa 120,4 GB.
-- GPU recomendadas: NVIDIA Blackwell `sm_120`/`sm_121` (por ejemplo, DGX Spark GB10). No se indica compatibilidad con generaciones anteriores.
-- Cabe en GPU consumer: las variantes STQ-2.25bpw (25,35 GB) y STQ-3bpw (28,37 GB) pueden caber en GPUs de 32 GB; NVFP4 (34,25 GB) requiere más de 34 GB.
-- Opciones de despliegue: `basalt serve` (repositorio jesdga95/basalt). El modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed, pero el formato `.basalt` requiere el runtime Basalt.
-- Latencia y throughput: 64,1-66,1 tok/s en plano y 104,9-112,1 tok/s con DFlash 2 en DGX Spark.
-- Opciones de memoria: `--ple-io direct` para hosts con poca RAM o `--ple-io ram` para fijar la tabla de n-gramas en RAM; `--kv nvfp4` para caché KV cuantizada; `--vision dynamic` para el codificador de visión.
+- GPU NVIDIA Blackwell con arquitectura `sm_120`/`sm_121`; la model card menciona DGX Spark (GB10, `sm_121`) como plataforma probada.
+- VRAM aproximada segun fichero: 25,35 GB (STQ-2.25bpw), 28,37 GB (STQ-3bpw), 32,40 GB (STQ-4bpw) y 34,25 GB (NVFP4), sin contar overhead de runtime y cache KV.
+- En GPU de consumo: las variantes de 2,25 y 3 bpw pueden entrar en tarjetas de 32 GB; en 24 GB el margen es insuficiente para los tamanos de fichero publicados.
+- Opciones de despliegue: `basalt serve` con `--kv nvfp4`, `--ple-io direct` o `ram`, y `--vision dynamic`; el modelo base soporta Hugging Face Transformers, vLLM, SGLang y TokenSpeed.
+- Throughput reportado en GB10: 64,1-66,1 tok/s sin especulacion y 104,9-112,1 tok/s con DFlash 2. No se proporciona latencia por token.
+- Alternativas en el mismo repositorio de autor para otros formatos: GGUF, GSQ-RCO, NVFP4, MLX-4bit, Sushi-STQ y Strata.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | 1.000.000 | Basalt v8 | Apache 2.0 | Cuantización para Blackwell con DFlash 2 |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.000.000 | Transformers (BF16) | Apache 2.0 | Checkpoint original; compatible con vLLM, SGLang, TokenSpeed |
-| Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | 1.000.000 | GGUF | Apache 2.0 | Variante GGUF del mismo modelo base |
-| Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | 1.000.000 | NVFP4 | Apache 2.0 | Variante NVFP4 del mismo modelo base |
-
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+| Qwen4-35B-A3B-Basalt | 35B totales / ~3B activos | 1.000.000 tokens (modelo base) | KL medio de 0,044 a 0,131 segun fichero; 64-112 tok/s en GB10 | Apache 2.0 | Hugging Face, motor `basalt`, solo Blackwell |
+| Qwen/Qwen4-35B-A3B (base) | 35B / ~3B activos | 1.000.000 tokens | No disponible | Apache 2.0 | Transformers, vLLM, SGLang, TokenSpeed |
+| Qwen4-35B-A3B-NVFP4 (Xylolabs) | 35B / ~3B activos | 1.000.000 tokens | Mismo fichero NVFP4, KL medio 0,055832 | Apache 2.0 | Formato NVFP4, orientado a Blackwell |
+| Qwen4-35B-A3B-GGUF (Xylolabs) | 35B / ~3B activos | 1.000.000 tokens | No disponible | Apache 2.0 | Formato GGUF, portable a CPUs y GPUs variadas |
+| Qwen4-Max | Ultra-esparso (flagship) | No disponible | No disponible | No disponible | API y blog de Qwen |
 
 ## Limitaciones y advertencias
 
-- Restricción de hardware: el formato Basalt v8 está diseñado para GPUs NVIDIA Blackwell (`sm_120`/`sm_121`); no se garantiza funcionamiento en generaciones anteriores.
-- Las variantes STQ por debajo de 4,5 bits por peso están destinadas a entornos con memoria limitada y presentan mayor divergencia KL (hasta 0,130726 de media en STQ-2.25bpw frente a 0,044292 en STQ-4bpw).
-- Riesgo de alucinación: no disponible en la información proporcionada.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
-- Licencia Apache 2.0 con atribución obligatoria en NOTICE; el uso comercial está permitido siempre que se respete la atribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
-- La model card advierte de que las métricas KL se evalúan solo sobre expertos enrutados y no cubren el resto de componentes del paquete.
+- Solo funciona en GPU NVIDIA Blackwell (`sm_120`/`sm_121`); no es ejecutable en generaciones anteriores con este formato de paquete.
+- Los ficheros STQ por debajo de 4,5 bits por peso degradan la fidelidad: el KL medio sube de 0,044 (4 bpw) a 0,131 (2,25 bpw), un aumento de casi el triple.
+- El propio autor advierte de que las variantes de baja precision estan pensadas para entornos con memoria limitada, no como sustitucion general del modelo BF16.
+- El repositorio ocupa 120,4 GB, lo que exige espacio de almacenamiento considerable aunque el despliegue estribe en un solo fichero.
+- Riesgo de alucinacion: el modelo no implementa mecanismos de grounding verificables; en tareas de contexto muy largo conviene validar respuestas.
+- La model card no documenta sesgos conocidos, idiomas soportados ni evaluaciones de seguridad; no hay datos sobre rendimiento fuera del ingles o multilingue.
+- Existe un aviso en la propia model card de que el contenido citado se usa como referencia y no como instrucciones; conviene revisar la ficha del modelo base para detalles de entrenamiento.
+- Para uso comercial: la licencia es Apache 2.0 con atribucion obligatoria en NOTICE; comprobar tambien la licencia y condiciones del modelo base Qwen4-35B-A3B.
+- Los datos de benchmark publicados son metricas KL frente a BF16, no resultados en MMLU, HumanEval o GSM8K, por lo que no permiten comparar directamente con otros modelos.
+- El reparto de bit por peso es bajo en los expertos enrutados y puede afectar a tareas sensibles de precision como matematicas o agente con herramientas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Basalt
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor de inferencia basalt: https://github.com/jesdga95/basalt
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Variante GGUF: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-GGUF
 - Variante GSQ-RCO: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Variante NVFP4: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-NVFP4
 - Variante MLX-4bit: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-MLX-4bit
 - Variante Sushi-STQ: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Sushi-STQ-3bpw
 - Variante Strata: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Strata
-- Runtime Basalt: https://github.com/jesdga95/basalt
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Servicio Qwen Cloud: https://www.qwencloud.com
-- Ficha Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Servicio Qwen Cloud (modelo `qwen4-35b-a3b`): https://www.qwencloud.com/models/qwen4-35b-a3b
+- Documentacion de precision y hashes SHA-256 en el repositorio (BENCHMARKS.md y accuracy-by-size.csv): https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Basalt/blob/main/BENCHMARKS.md

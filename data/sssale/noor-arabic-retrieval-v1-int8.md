@@ -2,89 +2,100 @@
 
 ## Resumen
 
-`Sssale/noor-arabic-retrieval-v1-int8` es una conversión a ONNX con cuantización dinámica int8 del modelo de embeddings `omarelshehy/Arabic-Retrieval-v1.0`, un codificador BERT afinado para recuperación de información (retrieval) en árabe. No se trata de un modelo nuevo ni reentrenado: los pesos son los del autor original y solo cambia el formato de fichero y la precisión numérica. El modelo base de la cadena es `aubmindlab/bert-base-arabertv02` (AraBERT), del que hereda la arquitectura transformer encoder y el tokenizador.
+`Sssale/noor-arabic-retrieval-v1-int8` es una conversion a ONNX con precision numerica reducida del modelo de recuperacion de frases en arabe `omarelshehy/Arabic-Retrieval-v1.0`, que a su vez deriva de AraBERT (`aubmindlab/bert-base-arabertv02`). No se trata de un modelo nuevo ni reentrenado: los pesos son los del autor original y solo se han cambiado el formato de fichero y la precision numerica. El repositorio publica dos variantes cuantizadas, una de 4 bits por bloques (`pack/model_quantized.onnx`, 118,29 MB) y otra con int8 dinamico (`onnx/model_quantized.onnx`, 135,78 MB).
 
-El propósito de esta conversión es facilitar el despliegue en producción: un único fichero ONNX de 135,78 MB con cuantización int8 permite inferencia en CPU sin dependencias de PyTorch, integrándose en pipelines de búsqueda semántica, RAG o sistemas de recomendación textual en árabe. Genera embeddings de 768 dimensiones mediante mean pooling sobre la máscara de atención y normalización L2, con una longitud máxima de 512 tokens.
+El modelo resuelve la tarea de *sentence similarity* y recuperacion de pasajes en arabe: genera embeddings de frases que se comparan por similitud coseno para localizar fragmentos relevantes ante una consulta. Su interes practico radica en que reduce el tamano del repositorio a 0,3 GB y permite ejecutar inferencia en dispositivos modestos, incluidos moviles Android arm64, con una deriva de similitud coseno medida de 0,986 de mediana (minimo 0,942) en la version de 4 bits frente al export fp32.
 
-Es relevante porque el ecosistema de recuperación semántica en árabe está mucho menos cubierto que el inglés, y las alternativas multilingües genéricas suelen rendir peor en este idioma. Esta versión cuantizada reduce el coste de despliegue manteniendo una similitud coseno media de 0,967 frente a la referencia PyTorch, según las mediciones del propio conversor.
+La licencia es la AraBERT Software License Agreement, heredada del modelo base, y la model card del proyecto incluye el aviso legal correspondiente de la American University of Beirut. El repositorio acumula 124 descargas y 0 *likes* en la fecha de consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT, AraBERT v02) |
-| Parametros totales | no disponible (modelo BERT-base, ~110M estimados por la arquitectura del base) |
+| Arquitectura | Transformer BERT (base), exportada a ONNX |
+| Parametros totales | no disponible (derivado de un BERT base con vocabulario AraBERT) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | int8 dinámica (QUInt8, per-channel, `reduce_range=False`), exportación fp32 disponible como paso intermedio |
-| Idiomas soportados | árabe (ar) |
-| Licencia | AraBERT Software License Agreement (el modelo original es Apache-2.0) |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 135,78 MB) |
+| Longitud de contexto | no disponible (limitada por la arquitectura BERT base de origen) |
+| Tipos de cuantizacion | 4 bits por bloques (block size 16, asimetrica, activaciones en float32) en `pack/model_quantized.onnx`; int8 dinamico per-channel en `onnx/model_quantized.onnx`; export fp32 de referencia sin publicar como fichero de inferencia |
+| Idiomas soportados | arabe (`ar`) |
+| Licencia | AraBERT Software License Agreement (`other`, `license_name: arabert`) |
+| Formato de pesos | ONNX (`pack/model_quantized.onnx`, `onnx/model_quantized.onnx`) y `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder tipo BERT, concretamente la variante AraBERT v02 (`bert-base-arabertv02`), con 768 dimensiones de embedding y 512 tokens de longitud máxima. El modelo original `omarelshehy/Arabic-Retrieval-v1.0` fue afinado desde AraBERT para la tarea de recuperación de pasajes en árabe, siguiendo el esquema de prefijos `<query>: ` y `<passage>: ` para distinguir consultas de documentos.
+El modelo original es un encoder BERT base afinado para recuperacion de frases en arabe, construido sobre AraBERT v02 (`aubmindlab/bert-base-arabertv02`). Esta version concreta no fue reentrenada: el proceso consistio en exportar los safetensors oficiales a ONNX en fp32 (con similitud coseno de 1,0000 frente a la referencia PyTorch en el conjunto de comprobacion) y aplicar despues dos esquemas de cuantizacion.
 
-Esta conversión no introduce entrenamiento ni modificación de pesos. El proceso fue: exportación de los safetensors oficiales a ONNX fp32 (con coincidencia de coseno 1,0000 frente a la referencia PyTorch en el conjunto de comprobación) y posterior cuantización dinámica int8 con ONNX Runtime. La deriva medida del fichero int8 frente a la referencia es una similitud coseno media de 0,967 (mínimo 0,918). No se dispone de información sobre el dataset de entrenamiento original, el número de tokens utilizados ni si hubo RLHF o DPO; la model card remite a la ficha del modelo original para esos detalles.
+En la version 2 (`pack/model_quantized.onnx`) se cuantizaron todos los pesos `MatMul` a 4 bits mediante `MatMulNBits` con tamano de bloque 16, esquema asimetrico y `accuracy_level=0`, usando ONNX Runtime 1.28.0; las activaciones permanecen en float32 y la tabla de embeddings de tokens se almacena en uint8 con una escala y un punto cero por fila. En la version 1 (`onnx/model_quantized.onnx`) se aplico `quantize_dynamic` con QUInt8, per-channel y `reduce_range=False`, lo que produjo una deriva media de similitud coseno de 0,967 (minimo 0,918) frente a la referencia PyTorch. La version 2 mejora la consistencia entre dispositivos: sobre 435 preguntas en arabe frente al fp32, la mediana de coseno es 0,986 y el minimo 0,942; ademas, el mismo fichero genero los mismos vectores en x64 (ONNX Runtime 1.28.0) y en un telefono Android arm64 (1.28.2), con coseno minimo de 1,000000, mientras que la version 1 presentaba diferencias entre dispositivos (minimo 0,967). No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO del modelo original.
 
 ## Capacidades
 
-- Generación de embeddings de frases en árabe para similitud semántica y recuperación de información.
-- Codificación de consultas y pasajes con prefijos específicos (`<query>: ` y `<passage>: `).
-- Embeddings de 768 dimensiones con mean pooling sobre la máscara de atención y normalización L2.
-- Búsqueda semántica y ranking de pasajes en corpus árabes.
-- Compatible con Text Embeddings Inference (TEI) y endpoints compatibles, según las etiquetas del repositorio.
-- Inferencia en CPU sin PyTorch gracias al formato ONNX.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo exclusivamente de embeddings.
+- Generacion de embeddings de frases en arabe para similitud semantica (`pipeline_tag: sentence-similarity`).
+- Recuperacion de pasajes e implementacion de buses vectoriales por similitud coseno.
+- Compatibilidad con *text-embeddings-inference* y con los *endpoints* estandar de Hugging Face (`endpoints_compatible`).
+- Ejecucion en CPU y en dispositivos arm64 mediante ONNX Runtime, incluida verificacion en telefono Android.
+- Compatible con aplicaciones que usan el empaquetado `pack` del autor (ficheros `azkar.nmvi` y `muyassar.nmvi` mencionados en la model card).
+- No soporta tareas generativas: al ser un encoder BERT no produce texto, codigo ni razonamiento multi-paso.
+- Soporte multilingue: unicamente arabe (`ar`).
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus árabes: indexar documentos con embeddings de 768 dimensiones y recuperar los pasajes más relevantes para una consulta mediante similitud coseno, aprovechando el prefijo `<query>: ` para las consultas y `<passage>: ` para los documentos.
-- RAG (generación aumentada por recuperación) sobre documentación en árabe: usar el modelo como recuperador en un pipeline que alimente a un LLM generador, desplegándolo en CPU con ONNX Runtime para reducir costes de infraestructura.
-- Atención al cliente en árabe: emparejar preguntas de usuarios con artículos de base de conocimiento o FAQs preindexadas, con latencia baja al ejecutarse en CPU.
-- Deduplicación y agrupación de textos: calcular similitud entre pares de documentos o titulares árabes para detectar duplicados o agrupar temáticamente.
-- Moderación y clasificación por similitud: comparar mensajes entrantes con una lista de referencias etiquetadas para enrutar o filtrar contenido.
-- Búsqueda en aplicaciones móviles o edge: el fichero de 135,78 MB y la inferencia ONNX permiten ejecutar el modelo en dispositivos sin GPU dedicada.
-- Sistemas de recomendación textual: generar embeddings de artículos o productos en árabe y recomendar por proximidad semántica.
+- Busqueda semantica de documentacion en arabe: indexar pasajes como vectores y recuperar los fragmentos mas cercanos a la consulta del usuario mediante similitud coseno.
+- Busqueda de respuestas en corpus religiosos: el autor indica que `pack/azkar.nmvi` y `pack/muyassar.nmvi` contienen vectores de pasajes generados con este modelo, lo que sirve de ejemplo de aplicacion real en aplicaciones de escritorio o movil.
+- Deteccion de duplicados y near-duplicates en articulos arabes: comparar embeddings de pares de frases y fijar un umbral de coseno para marcar contenido repetido.
+- Agrupacion (*clustering*) de tickets o comentarios de clientes en arabe: agrupar por proximidad de embeddings para enrutar incidencias sin depender de palabras clave.
+- RAG en local o en edge: el fichero de 4 bits ocupa 118,29 MB y permite construir una etapa de recuperacion sobre dispositivos Android o portatiles sin GPU, reduciendo la latencia de red.
+- Filtrado previo en pipelines multilingues: usar este modelo solo para el tramo en arabe y delegar el resto de idiomas en otros sistemas, aprovechando que el coste de inferencia es bajo.
+- Prototipos con *text-embeddings-inference*: el tag `text-embeddings-inference` permite desplegar el modelo en un servidor compatible con la API de endpoints de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad de la conversión: similitud coseno media de 0,967 (mínimo 0,918) del fichero int8 frente a la referencia PyTorch en el conjunto de comprobación del conversor, y coincidencia de 1,0000 para el export fp32.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). El autor solo reporta metricas de fidelidad de la cuantizacion respecto al export fp32:
+
+| Metrica | pack/model_quantized.onnx (4 bits) | onnx/model_quantized.onnx (int8) |
+|---|---|---|
+| Coseno mediano vs. fp32 | 0,986 | 0,967 |
+| Coseno minimo vs. fp32 | 0,942 | 0,918 |
+| Consistencia entre x64 y arm64 | 1,000000 (minimo) | 0,967 (minimo) |
+| Tamano del fichero | 118,29 MB | 135,78 MB |
+| SHA-256 | `6dce005ef2e434f7de42a1ffb4d11a25f0c96b91f7c878c4021d5d3b2702cf79` | `1033f545dc22867a57b915074cb07c0197ffaed97a65e599184d746c756432fa` |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el fichero ONNX int8 ocupa 135,78 MB y la inferencia puede ejecutarse en CPU.
-- GPU recomendadas: cualquiera con soporte ONNX Runtime (A100, H100, RTX 4090, etc.) si se busca aceleración, aunque el modelo es pequeño y no las necesita.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU.
-- Opciones de despliegue: ONNX Runtime, Text Embeddings Inference (TEI), endpoints compatibles; también puede convertirse a otros formatos si se requiere.
-- Latencia y throughput: no disponibles en la información proporcionada. La cuantización int8 puede producir diferencias de salida según la arquitectura de CPU, por lo que conviene verificar en el dispositivo objetivo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el fichero de pesos ocupa 118,29 MB (4 bits) o 135,78 MB (int8), por lo que cabe en memoria de CPU con margen amplio.
+- GPU recomendadas: no disponible; el modelo esta pensado para ONNX Runtime y la model card menciona ejecucion en x64 y en un telefono Android arm64, sin referencias a GPU.
+- Cabe en GPU de consumo: si, al tratarse de un modelo BERT base cuantizado; no se especifica que tarjetas han sido validadas.
+- Opciones de despliegue: ONNX Runtime 1.28.x (usado en la conversion), *text-embeddings-inference* y endpoints compatibles de Hugging Face.
+- Latencia y throughput: no disponibles. Solo se documenta la verificacion de vectores identicos entre x64 y arm64 con la version 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sssale/noor-arabic-retrieval-v1-int8 | ~110M (BERT-base) | 512 | árabe | AraBERT | ONNX int8 |
-| omarelshehy/Arabic-Retrieval-v1.0 | ~110M (BERT-base) | 512 | árabe | Apache-2.0 | safetensors |
-| aubmindlab/bert-base-arabertv02 | ~110M (BERT-base) | 512 | árabe | AraBERT | safetensors |
+| `Sssale/noor-arabic-retrieval-v1-int8` (este) | no disponible (BERT base) | no disponible | sin benchmarks; coseno mediano 0,986 vs. fp32 | AraBERT License | ONNX, 0,3 GB de repo |
+| `omarelshehy/Arabic-Retrieval-v1.0` | no disponible (BERT base) | no disponible | no disponible | Apache-2.0 | safetensors oficiales |
+| `aubmindlab/bert-base-arabertv02` | no disponible (BERT base) | no disponible | no disponible | AraBERT License | safetensors |
+| Alternativas de embeddings en arabe de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La unica diferencia documentada frente al modelo original es el formato (ONNX frente a safetensors) y la precision numerica, con una deriva de coseno mediana de 0,986 en la variante de 4 bits.
 
 ## Limitaciones y advertencias
 
-- Es una conversión, no un modelo nuevo: cualquier limitación del modelo original (`omarelshehy/Arabic-Retrieval-v1.0`) se hereda íntegramente.
-- La cuantización int8 introduce deriva: similitud coseno media de 0,967 y mínima de 0,918 frente a la referencia, con posibles variaciones según la arquitectura de CPU.
-- Longitud máxima de 512 tokens; los textos más largos deben truncarse o dividirse en fragmentos.
-- Solo árabe: no está pensado para otros idiomas.
-- No se recomienda truncar el vector de 768 dimensiones, ya que el modelo no fue entrenado para ello y la calidad de recuperación baja según las pruebas del conversor.
-- La evaluación del conversor eliminó las vocales árabes (tashkeel) de consultas y pasajes antes de codificar; conviene replicar ese preprocesamiento.
-- Licencia AraBERT para esta conversión, más restrictiva que la Apache-2.0 del modelo original; revisar los términos antes de uso comercial.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero sí puede producir recuperaciones irrelevantes en dominios muy especializados.
-- No se dispone de información sobre sesgos del modelo original en la documentación proporcionada.
+- No es un modelo nuevo ni reentrenado: los pesos pertenecen al autor original (`omarelshehy/Arabic-Retrieval-v1.0`) y a AraBERT; cualquier evaluacion de calidad debe remitirse a esas fuentes.
+- La cuantizacion introduce una deriva medible frente al fp32 (minimo 0,942 en la variante de 4 bits), por lo que los umbrales de similitud deben recalibrarse en el dominio de uso.
+- La version int8 dinamica puede producir salidas distintas segun la arquitectura de CPU; el autor recomienda verificar en el dispositivo objetivo.
+- El modelo solo soporta arabe; no se garantiza comportamiento en otros idiomas ni en texto mixto.
+- Al ser un encoder BERT, no genera texto ni razona: no debe emplearse para tareas de QA generativa o summarization.
+- Licencia AraBERT: el aviso legal indica que el software se distribuye "AS IS", sin garantias de comerciabilidad, idoneidad para un proposito concreto ni de no infraccion de derechos de terceros; conviene revisar el texto completo de `LICENSE` antes de uso comercial.
+- Los ficheros de la version 1 y la version 2 comparten nombre (`model_quantized.onnx`); solo el SHA-256 los distingue, lo que facilita descargar la variante equivocada.
+- Los vectores de `pack/muyassar.nmvi` no se recalcularon con la version 2 y siguen correspondiendo a la version 1, lo que puede introducir inconsistencias si se mezclan indices.
+- Riesgo de alucinacion en recuperacion: al ser un modelo de embeddings, las respuestas erroneas se manifiestan como pasajes irrelevantes; conviene combinar con filtros lexicales o re-ranking.
+- No se han publicado evaluaciones de sesgo ni datasets de entrenamiento, por lo que no se puede auditar la composicion del corpus original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sssale/noor-arabic-retrieval-v1-int8
+- Repositorio Hugging Face: https://huggingface.co/Sssale/noor-arabic-retrieval-v1-int8
 - Modelo original: https://huggingface.co/omarelshehy/Arabic-Retrieval-v1.0
 - Modelo base AraBERT: https://huggingface.co/aubmindlab/bert-base-arabertv02
-- Repositorio AraBERT: https://github.com/aub-mind/arabert
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.txt
+- Repositorio AraBERT (licencia): https://github.com/aub-mind/arabert/blob/6fcebaebc97844d4b498900daa6314257f22c042/arabert/LICENSE
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0.txt
+- Cita AraBERT (LREC 2020): Antoun, W., Baly, F., Hajj, H., "AraBERT: Transformer-based Model for Arabic Language Understanding", LREC 2020 Workshop, 2020.

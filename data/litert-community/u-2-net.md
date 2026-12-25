@@ -2,86 +2,102 @@
 
 ## Resumen
 
-U²-Net es un modelo de segmentación de objetos salientes (salient object detection) basado en una red neuronal convolucional pura con estructura de U anidada ("U-net de U-nets"), originalmente propuesto en el artículo "U^2-Net: Going Deeper with Nested U-Structure for Salient Object Detection" (Pattern Recognition, 2020). Esta ficha describe la conversión oficial a LiteRT (TFLite) publicada por la comunidad litert-community de Google AI Edge, que permite ejecutar el modelo en dispositivos móviles con aceleración GPU o NPU, con pesos en float16 y un tamaño de archivo de 88 MB.
+U-2-Net es un modelo de segmentacion de objetos salientes ("salient-object detection") y eliminacion de fondos, publicado originalmente por Xuebin Qin y convertido por la comunidad litert-community a formato LiteRT (`.tflite`) para su ejecucion en dispositivo. La arquitectura es una CNN pura con estructura U anidada ("U-net de U-nets") que produce una mascara de saliencia de un solo canal; el primer plano se compone sobre transparencia para recortar el sujeto de su fondo.
 
-La conversión está pensada para aplicaciones de eliminación de fondo y recorte de sujetos en tiempo real sobre Android, utilizando el acelerador `CompiledModel` de LiteRT con todas las operaciones GPU-nativas, sin caídas a CPU ni operadores Flex. El modelo original tiene 44 millones de parámetros y acepta imágenes de 320×320 píxeles en formato RGB, produciendo una máscara de saliencia en escala de grises que puede usarse como canal alfa para componer el sujeto sobre un fondo transparente. No se ha realizado ningún entrenamiento adicional; se trata de una conversión exacta de pesos del modelo original `xuebinqin/U-2-Net`.
+Esta version concreta es una conversion exacta de pesos del modelo original con cuantizacion a float16, sin reentrenamiento. El archivo `u2net_fp16.tflite` ocupa 88 MB (el repositorio completo, 0.1 GB) y ejecuta todos los operadores de forma nativa en la GPU de LiteRT `CompiledModel` (ML Drift), sin fallback a CPU ni operadores Flex. El modelo tiene 44 millones de parametros y una entrada fija de `[1, 3, 320, 320]` en formato NCHW.
+
+Su relevancia actual radica en que permite eliminar fondos en tiempo real en Android y en dispositivos de borde (incluido Raspberry Pi 5 en CPU), con una correlacion de salida de ~0.9999 frente a la referencia PyTorch en FP32. En Snapdragon (Hexagon v81) la inferencia en NPU es 4,17 veces mas rapida que en GPU (8,82 ms frente a 36,80 ms).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN pura con estructura de U anidada (U²-Net) |
-| Parametros totales | 44 millones |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no texto) |
-| Tipos de cuantizacion | FP16 (archivo `u2net_fp16.tflite`) |
-| Idiomas soportados | No disponible (modelo de vision, no linguistico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | TFLite (`.tflite`) |
+| Arquitectura | CNN con estructura U anidada (U²-Net), sin atencion ni componentes recurrentes |
+| Parametros totales | 44 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija `[1, 3, 320, 320]`) |
+| Tipos de cuantizacion | float16 |
+| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TFLite (`.tflite`, archivo `u2net_fp16.tflite`, 88 MB) |
 
 ## Arquitectura y entrenamiento
 
-U²-Net es una red neuronal convolucional pura que emplea una estructura de U anidada: cada nivel de la U principal contiene a su vez una sub-U, lo que permite capturar tanto detalles finos como contexto global sin necesidad de mecanismos de atención ni arquitecturas transformer. La entrada es una imagen de 320×320 píxeles en formato NCHW, y la salida es una máscara de saliencia de un solo canal con valores en [0,1] tras una activación sigmoide.
+U-2-Net es una red convolucional pura que anida bloques en forma de U dentro de una estructura U mayor, de ahi su nombre. Cada bloque interno aplica convoluciones con dilaciones crecientes para capturar contexto multi-escala sin perder resolucion espacial. La salida es una mascara de saliencia de un solo canal `[1, 1, 320, 320]` en el rango `[0, 1]` (sigmoid), que se reescala al tamano de la imagen de entrada y se usa como canal alfa del primer plano.
 
-El modelo original fue entrenado sobre el dataset DUTS-TR, compuesto por imágenes web con máscaras binarias de objetos salientes. Esta conversión a LiteRT no añade ningún entrenamiento: se realizó una conversión de pesos con `litert-torch` y posterior cuantización a float16 con `ai-edge-quantizer`. La verificación reporta una correlación de salida de 1.0 frente a la referencia PyTorch en FP32, y de aproximadamente 0.9999 para la versión FP16. Todas las operaciones son GPU-nativas, sin operadores Flex ni reescrituras personalizadas.
+Esta version es una conversion exacta de pesos del modelo publico U-2-Net, sin entrenamiento adicional. El modelo original se entreno sobre el conjunto DUTS-TR (imagenes web con mascaras binarias de objeto saliente). La conversion se realizo con `litert-torch` (U2NET completo, 44 M de parametros) y se cuantizo a float16 con `ai-edge-quantizer`, sin reescrituras personalizadas. Se verifico que todos los operadores son nativos de GPU (374 de 374 en el delegado OpenCL) y que la correlacion de salida frente a la referencia PyTorch en FP32 es de ~0,9999.
 
 ## Capacidades
 
-- Segmentacion de objetos salientes: detecta y segmenta el objeto mas prominente de una imagen.
-- Eliminacion de fondo: genera una mascara de transparencia que permite recortar el sujeto y componerlo sobre un fondo transparente o distinto.
-- Image matting basico: aunque no es un matting fino de cabello, produce bordes suavizados gracias a la salida sigmoide.
-- Ejecucion on-device: compatible con aceleracion GPU (OpenCL, Vulkan) y NPU (Hexagon) en dispositivos Android via LiteRT.
-- Preprocesado simple: requiere redimensionado a 320×320, division por el maximo por imagen y normalizacion ImageNet.
-- No incluye capacidades de texto, tool calling, agentes ni razonamiento multi-paso.
+- Segmentacion de objetos salientes en imagenes RGB.
+- Eliminacion de fondo mediante generacion de mascara de alfa y composicion sobre transparencia.
+- Procesamiento de imagenes matting ("image-matting") a partir de la mascara de saliencia.
+- Entrada fija de 320×320 píxeles con normalizacion ImageNet (`mean = [0.485, 0.456, 0.406]`, `std = [0.229, 0.224, 0.225]`) y division previa por el maximo por imagen.
+- Ejecucion total en GPU LiteRT `CompiledModel` (ML Drift), sin fallback a CPU.
+- Compatibilidad con delegado OpenCL `TfLiteGpuDelegateV2` y con NPU Hexagon en Snapdragon.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Eliminacion de fondo en aplicaciones de fotografia: el modelo puede recortar el sujeto principal de una foto y sustituir el fondo por un color solido o una imagen nueva, con una latencia de ~147 ms en un Pixel 8a, lo que permite edicion interactiva.
-- Creacion de stickers y avatares: a partir de una foto de retrato, se genera una mascara de transparencia para producir stickers o avatares recortados listos para usar en mensajeria o redes sociales.
-- Preprocesado para realidad aumentada: la mascara de saliencia puede usarse para aislar objetos reales y superponer contenido virtual, por ejemplo en filtros de camara o aplicaciones de prueba de productos.
-- Automatizacion de flujos de diseno grafico: integrado en un pipeline de procesamiento por lotes, permite recortar imagenes de catalogo o de stock sin intervencion manual, gracias a su ejecucion rapida en GPU movil o NPU.
-- Segmentacion en tiempo real desde camara: con la aceleracion NPU (8.82 ms en un Galaxy S26), es viable procesar fotogramas de video en directo para aplicaciones de videoconferencia con fondo virtual.
-- Verificacion de modelos en escritorio: la version Python con `ai_edge_litert` permite probar el modelo en un PC antes de desplegarlo en Android, facilitando el desarrollo y la depuracion.
+- Eliminacion de fondo en aplicaciones Android: el modelo corre en el acelerador GPU de LiteRT con entrada de 320×320 y salida de mascara en `[0, 1]`; se integra en apps de galeria o edicion de fotos para recortar el sujeto y exportar PNG con transparencia.
+- Recorte en tiempo real desde la camara: la version de Galaxy S26 con NPU Hexagon infiere en 8,82 ms, lo que permite procesar fotogramas en directo sin bloquear la interfaz.
+- Generacion de miniaturas y productos de e-commerce: al separar el objeto saliente del fondo se pueden crear imagenes transparentes o recomponerlas sobre fondos neutros de forma automatizada.
+- Edicion de fotos en dispositivo sin conectividad: al ser un `.tflite` en local, funciona en telefonos y dispositivos de borde sin depender de APIs en la nube, evitando subir imagenes personales a servidores externos.
+- Procesamiento por lotes en Raspberry Pi 5: la version en CPU (XNNPACK, 4 hilos) permite procesar galerias de imagenes en un dispositivo de bajo consumo con 8 GB de RAM.
+- Segmentacion auxiliar en pipelines de vision: la mascara de saliencia se puede usar como etapa previa de recorte o filtrado de regiones de interes antes de pasos posteriores de deteccion o clasificacion.
+- Prototipado rapido con Python de escritorio: la muestra oficial con `ai_edge_litert.interpreter` permite verificar el recorte de imagenes localmente antes de llevarlo a Android.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (como mIoU, F-measure o MAE) en la informacion disponible. Sin embargo, la model card incluye mediciones de latencia en dos dispositivos moviles:
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo de segmentacion de imagen. Se incluyen las mediciones de rendimiento del model card:
 
-| Dispositivo | Backend | Latencia media |
-|---|---|---|
-| Pixel 8a (Tensor G3, Mali) | LiteRT `CompiledModel` GPU | ~147 ms |
-| Pixel 8a | TFLite `benchmark_model` GPU (OpenCL) | 117.7 ms |
-| Pixel 8a | TFLite `benchmark_model` CPU (XNNPACK, 4 hilos) | 1797.5 ms |
-| Samsung Galaxy S26 (Snapdragon 8 Elite Gen 5) | LiteRT NPU (Hexagon v81) | 8.82 ms (mediana) |
-| Samsung Galaxy S26 | LiteRT GPU (Adreno) | 36.80 ms (mediana) |
+| Dispositivo | Backend | Inferencia (mediana / min) | Carga |
+|---|---|---:|---:|
+| Samsung Galaxy S26 (Snapdragon 8 Elite Gen 5, Hexagon v81) | NPU | 8,82 ms / 8,77 ms | 146 ms |
+| Samsung Galaxy S26 (Adreno) | GPU | 36,80 ms / 35,76 ms | 1619 ms |
+| Pixel 8a (Tensor G3, Android 16) | GPU `CompiledModel` (`LITERT_CL`) | no disponible | no disponible |
+| Pixel 8a (Tensor G3, Android 16) | GPU OpenCL (`TfLiteGpuDelegateV2`) | no disponible | no disponible |
+| Pixel 8a (Tensor G3, Android 16) | CPU XNNPACK (4 hilos) | no disponible | no disponible |
 
-La discrepancia entre las dos filas de GPU en Pixel 8a se debe a que corresponden a runtimes distintos: la primera usa el acelerador `CompiledModel` de LiteRT, mientras que la segunda usa el delegado clasico `TfLiteGpuDelegateV2`. La cifra de 117.7 ms se considera un minimo reproducible con la herramienta estandar de benchmark, no la velocidad real del modelo en LiteRT.
+Notas de las mediciones: en Pixel 8a se ejecuto `benchmark_model` con 374 de 374 operadores en GPU. En Galaxy S26 se usaron LiteRT `CompiledModel` 2.2.0, un acelerador por proceso, 5 ejecuciones de calentamiento y N=50 medidas, con estado termico `NONE` y headroom 0,82. El primer compilado JIT para Hexagon tardo 5,6 s; la carga indicada es la cacheada en ejecuciones posteriores. En Raspberry Pi 5 se midio con `benchmark_model` (valor no detallado en la informacion disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo de pesos ocupa 88 MB, pero la memoria de trabajo durante la inferencia es reducida (entrada y salida de 320×320). Cabe en cualquier GPU movil con al menos 1 GB de memoria compartida.
-- GPU recomendadas: cualquier GPU con soporte OpenCL o Vulkan en Android (Mali, Adreno, PowerVR). En escritorio, cualquier GPU moderna puede ejecutarlo sin problemas, aunque no se han publicado mediciones.
-- NPU compatible: Hexagon (Qualcomm) con LiteRT `CompiledModel` 2.2.0 o superior, como se demuestra en el Galaxy S26.
-- Opciones de despliegue: LiteRT (TFLite) en Android via `CompiledModel` o `Interpreter`; Python con `ai_edge_litert` para verificacion en escritorio.
-- Latencia y throughput: ~147 ms por imagen en GPU de gama media (Pixel 8a), ~8.8 ms en NPU de gama alta (Galaxy S26). En CPU movil, ~1.8 s por imagen, por lo que no se recomienda para tiempo real sin aceleracion.
+- VRAM/memoria estimada para inferencia: el archivo pesa 88 MB en float16; el peso en memoria al cargarlo es del orden de decenas de MB (no se detalla). No hay requisito de VRAM de GPU de escritorio porque el modelo esta pensado para ejecucion en dispositivo.
+- GPU recomendadas: GPU Adreno en Android mediante LiteRT `CompiledModel` (medido 36,80 ms en Adreno de Galaxy S26) o delegado OpenCL `TfLiteGpuDelegateV2`; NPU Hexagon v81 con 8,82 ms en Snapdragon 8 Elite Gen 5.
+- Cabe en dispositivo movil y en CPU de bajo consumo: Raspberry Pi 5 Model B Rev 1.1 con 8 GB y Raspberry Pi OS 64-bit (XNNPACK con 4 hilos).
+- Opciones de despliegue: LiteRT `CompiledModel` (GPU/NPU), TFLite `benchmark_model` con delegado GPU OpenCL, `ai_edge_litert.interpreter` en Python para escritorio y CPU XNNPACK.
+- Latencia y throughput: 8,82 ms (NPU Hexagon), 36,80 ms (GPU Adreno); carga cacheada 146 ms en NPU y 1619 ms en GPU; primer compilado JIT en NPU 5,6 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. U²-Net es un modelo conocido en el ambito de segmentacion de saliencia, con alternativas como BASNet, DeepLabV3 o MobileNetV3-Seg, pero no se han publicado mediciones de rendimiento o precision de estos modelos en el mismo entorno de hardware para establecer una comparacion objetiva. Se recomienda consultar la literatura original de U²-Net para comparaciones academicas.
+No se dispone de datos de modelos comparables en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| U-2-Net (litert-community, TFLite FP16) | 44 M | imagen 320×320 | Apache 2.0 | Hugging Face (este repositorio) |
+| U²-Net original (xuebinqin) | 44 M | imagen | Apache 2.0 | Hugging Face / GitHub |
+| Alternativas de segmentacion saliente | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo fue entrenado con el dataset DUTS-TR, compuesto por imagenes web que pueden contener personas y otros datos de caracter personal. No se ha realizado filtrado de contenido ni de PII en esta conversion; el despliegue en produccion debe incluir politicas de privacidad y filtrado de contenido.
-- Riesgo de alucinacion: no aplica, ya que el modelo no es generativo; produce una mascara de saliencia determinista.
-- Limitaciones de contexto: la resolucion fija de 320×320 puede perder detalles finos en objetos pequenos o bordes complejos (pelo, texturas). No se admite entrada de mayor resolucion sin reescalado.
-- Limitaciones de idioma: no aplica, al ser un modelo de vision.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, modificacion y redistribucion, siempre que se mantenga el aviso de copyright y se indiquen los cambios realizados.
-- Caveat para produccion: la mascara de saliencia no es un matting fino; puede fallar en escenas con multiples objetos salientes o fondos muy similares al sujeto. Se recomienda validar con casos de uso reales antes de integrarlo en un producto.
+- Es un modelo de segmentacion de imagen, no un modelo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingues.
+- La entrada esta fija a 320×320; las imagenes de mayor resolucion se reescalan y la mascara resultante se amplia, lo que puede perder detalle fino en bordes.
+- La salida es una unica mascara de saliencia de un solo canal; imagenes con multiples sujetos o fondos complejos pueden producir mascaras mezcladas.
+- Riesgo de errores de segmentacion en objetos poco contrastados o escenas con iluminacion adversa; no se dispone de datos de evaluacion detallados en la informacion proporcionada.
+- Sesgos del conjunto de entrenamiento: DUTS-TR esta formado por imagenes web con mascaras binarias; puede contener personas y otros datos personales de forma incidental, y la conversion no lo atenua.
+- Advertencia de PII: las imagenes web usadas en el entrenamiento pueden incluir personas; se recomienda aplicar filtrado propio de contenido y PII antes del despliegue.
+- El modelo solo genera mascaras de saliencia y no realiza identificacion de personas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de las imagenes que se procesen.
+- En produccion conviene validar la correlacion de salida frente a la referencia PyTorch y controlar la latencia en el dispositivo objetivo, especialmente en condiciones de carga termica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/U-2-Net
-- Repositorio original de U²-Net: https://github.com/xuebinqin/U-2-Net
-- Documentacion de LiteRT: https://ai.google.dev/edge/litert
-- Ejemplos de LiteRT (incluye muestra de Android con camara y galeria): https://github.com/google-ai-edge/litert-samples
-- Articulo original (Pattern Recognition 2020): disponible en el repositorio de GitHub de U²-Net.
+- Modelo base U²-Net: https://github.com/xuebinqin/U-2-Net
+- LiteRT: https://ai.google.dev/edge/litert
+- LiteRT samples (Android): https://github.com/google-ai-edge/litert-samples
+- Herramienta de medicion LiteRT: https://ai.google.dev/edge/litert/models/measurement
+- Guia de NPU Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
+- Guia de GPU Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-gpu.md
+- ai-edge-torch: https://github.com/google-ai-edge/ai-edge-torch

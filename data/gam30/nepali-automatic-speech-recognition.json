@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "gam30/nepali-automatic-speech-recognition",
+  "slug": "gam30-nepali-automatic-speech-recognition",
+  "author": "gam30",
+  "url": "https://huggingface.co/gam30/nepali-automatic-speech-recognition",
+  "created_at": "2026-04-01T07:25:28.000Z",
+  "updated_at": "2026-12-25T05:53:16.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "ctc",
+    "nepali",
+    "quantization",
+    "automatic-speech-recognition",
+    "ne",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 633511616,
+  "storage_human": "634 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

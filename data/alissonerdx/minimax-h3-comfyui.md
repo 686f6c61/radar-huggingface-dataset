@@ -2,84 +2,98 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo base, sino una colección de LoRAs experimentales (adaptadores de bajo rango) para los modelos de generación de vídeo e imagen MiniMax H3 y MiniMax H3 Image de MiniMaxAI, empaquetados específicamente para su uso en ComfyUI. El autor, Alissonerdx, publica adaptadores entrenados sobre los pesos `ref2va` de MiniMax H3 que permiten tareas de edición y transferencia como intercambio de personaje, intercambio de cabeza, transferencia de movimiento, copia de expresión facial y edición guiada por prompt.
+Minimax-H3-ComfyUI es una colección de adaptadores LoRA experimentales para los modelos MiniMax H3 y MiniMax H3 Image, empaquetados y ajustados para su uso en ComfyUI. El repositorio, mantenido por el usuario Alissonerdx, reúne LoRAs orientados a edición de vídeo e imagen: sustitución de personaje y cabeza, transferencia de movimiento facial y transferencia de movimiento completo desde un vídeo guía a imágenes de referencia.
 
-La relevancia del repositorio radica en que extiende las capacidades del modelo base con flujos de trabajo listos para usar (workflows JSON de ComfyUI, guías de configuración y triggers de prompt) sin necesidad de reentrenar. Con unas 296.581 descargas y 720 likes, es uno de los puntos de entrada más populares para trabajar con MiniMax H3 en el ecosistema ComfyUI. El tamaño del repositorio es de 40,8 GB, lo que refleja el conjunto de adaptadores y recursos asociados.
+El problema que resuelve es la aplicación práctica de salidas de MiniMax H3 (generación y edición de vídeo/imagen con pesos `ref2va` de Comfy-Org) mediante flujos de trabajo reproducibles que incluyen triggers específicos, guías de uso, workflows para el planner de ComfyUI y workflows con nodos nativos. Los LoRAs se entrenaron sobre el modelo base MiniMaxAI/MiniMax-H3 y MiniMaxAI/MiniMax-H3-Image y trabajan con mallas faciales renderizadas mediante la extensión ComfyUI-MFM.
+
+Es relevante ahora por la adopción creciente de pipelines de vídeo generativo en ComfyUI y porque el repositorio acumula más de 309.000 descargas y 852 likes, con un tamaño de 41,5 GB. El autor los describe explícitamente como modelos de investigación, no como herramientas terminadas, con resultados que varían sustancialmente según el clip de origen, la resolución, el prompt y las imágenes de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre MiniMax H3 / MiniMax H3 Image; arquitectura del modelo base: no disponible |
-| Parametros totales | No disponible (adaptadores LoRA de rango variable: r32, r64, r128 según el adaptador) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre MiniMax H3 / MiniMax H3 Image |
+| Parametros totales | No disponible (adaptadores LoRA; rank variable: 32, 64 y reducciones `fro98`/`fro99`) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los LoRA se distribuyen en safetensors; la cuantización depende del modelo base en ComfyUI) |
-| Idiomas soportados | No disponible (los triggers de prompt están en inglés) |
-| Licencia | `other` / `mixed-asset-licenses` (ver LICENSES.md en el repositorio) |
-| Formato de pesos | safetensors (LoRA) + workflows JSON de ComfyUI |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Otra: `mixed-asset-licenses` (enlace a LICENSES.md en el repositorio) |
+| Formato de pesos | `.safetensors` |
+| Tamano del repositorio | 41,5 GB |
+| Libreria | `minimax-h3` |
+| Modelo base | MiniMaxAI/MiniMax-H3 y MiniMaxAI/MiniMax-H3-Image |
+| Trigger (ejemplos) | `body_swap:`, `head_swap:`, `character_swap:`, `face_motion:`, `motion_transfer:`, `vfx_edit:` |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos son adaptadores LoRA entrenados sobre los pesos `ref2va` de MiniMax H3, con rangos que varían según el adaptador (r32 para Head Swap, r64 para Character Swap v1.0, r128 para VFX Edit). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. El repositorio incluye además LoRAs de destilación de pasos (SolarRenderer 4-step) y un LoRA de control de SolarRenderer reindexado a las claves de ComfyUI H3.
+El repositorio no contiene un modelo independiente, sino adaptadores LoRA de distintos rangos (r32, r64 y reducciones `fro98`/`fro99`) entrenados sobre los modelos base MiniMax H3 y MiniMax H3 Image para su uso con los pesos `ref2va` de Comfy-Org. Los adaptadores se distribuyen por tarea: sustitución de personaje (v1.1 recomendada, v1.0 con rank 64 y una variante de preprocesador basada en mapas de normales o DWPose para hasta tres sujetos marcados por color), sustitución de cabeza (r32, experimental), Face Motion v1.0 (dos variantes según el aspecto de la malla facial, `per_person` a 384p y `gnm_studio` a 512p, cada una con versión compacta y checkpoint completo de rank 32) y Motion Transfer (versión estándar, TARA con vídeo de referencia nativo alineado y FFP de edición de primer fotograma), además de los LoRAs de SolarRenderer para control y destilación en 4 pasos.
 
-La innovación técnica destacable es la integración con ComfyUI-MFM (head mesh renderizado para Face Motion) y con el ecosistema Henge para Motion Transfer FFP, además de la técnica TARA para alinear guías de vídeo nativas en transferencia de movimiento con múltiples sujetos. Cada adaptador se activa mediante un trigger de prompt específico (`body_swap:`, `head_swap:`, `face_motion:`, `motion_transfer:`, `vfx_edit:`, `character_swap:`), lo que permite componer tareas sin modificar el modelo base.
+La señal de movimiento facial entra como malla de cabeza renderizada con ComfyUI-MFM. No se han publicado en la información disponible el número de tokens, la composición del dataset ni el detalle del proceso de entrenamiento (RLHF, DPO, etc.). El autor advierte que Face Motion está pensado para rostros humanos reales y que personajes de anime o estilizados probablemente no funcionen bien.
 
 ## Capacidades
 
-- Intercambio de personaje en vídeo: sustitución del sujeto principal por la persona de una imagen de referencia (Character Swap v1.1, recomendado).
-- Intercambio de cabeza experimental: reemplazo únicamente de la cabeza (Head Swap v1.0, r32).
-- Intercambio de hasta 3 sujetos marcados por color en vídeo (Preprocessor Map, a partir de normal maps o DWPose) y en imagen fija (Image Multiple by Color v0.1, con variante alternativa).
-- Transferencia de movimiento: las imágenes de referencia ejecutan el movimiento de un vídeo guía, con variantes Planner, Native, TARA (múltiples sujetos) y FFP (edición del primer fotograma que se propaga a todo el clip).
-- Copia de expresión facial, habla, mirada y movimiento de cabeza desde un vídeo a las personas de las imágenes de referencia (Face Motion v1.0, en dos variantes de mesh: 384p y 512p).
-- Edición dirigida por prompt sobre vídeo fuente (VFX Edit v1.0, r128).
-- Control y destilación de pasos para SolarRenderer dentro de ComfyUI.
-- Flujos de trabajo listos para usar: workflows JSON con nodos Planner y Native, más guías de configuración por adaptador.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo del modelo base en la información disponible.
+- Sustitución de personaje principal en vídeo por la persona de una imagen de referencia (trigger `body_swap:`, Character Swap v1.1 recomendada).
+- Sustitución de personaje en imagen fija hasta tres personas marcadas por color (MiniMax H3 Image, activación automática).
+- Sustitución de hasta tres sujetos marcados por color en vídeo o imagen a partir de mapas de normales o DWPose (trigger `character_swap:`).
+- Sustitución solo de la cabeza, de forma experimental (trigger `head_swap:`).
+- Transferencia de expresiones faciales, habla, mirada y movimiento de cabeza desde un vídeo a las personas de las imágenes de referencia (trigger `face_motion:`).
+- Transferencia de movimiento completo: las imágenes de referencia ejecutan el movimiento del vídeo guía (trigger `motion_transfer:`, con variantes estándar, TARA y FFP).
+- Edición de primer fotograma propagada a lo largo de todo el clip (trigger `vfx_edit:`).
+- Control de renderizado con SolarRenderer, incluido un LoRA de destilación de pasos (4-step).
+- Flujos de trabajo listos para ComfyUI: versión planner y versión con nodos nativos por cada LoRA.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multilingüe ni ventana de contexto.
 
 ## Casos de uso
 
-- Sustitución de actor en postproducción: Character Swap v1.1 permite reemplazar el sujeto principal de un clip por una persona de una foto de referencia usando el trigger `body_swap:`; adecuado para prototipado rápido de casting o doblaje visual sin rodaje adicional.
-- Animación de retratos con vídeo guía: Face Motion v1.0 transfiere expresión, habla y mirada desde un vídeo a retratos de referencia mediante un head mesh renderizado con ComfyUI-MFM; útil para avatares hablantes y presentaciones con una sola foto.
-- Transferencia de coreografía o movimiento: Motion Transfer v1.0 hace que las imágenes de referencia ejecuten el movimiento de un vídeo guía; la variante TARA es la indicada cuando hay varios sujetos que alinear.
-- Edición de plano completo desde el primer fotograma: Motion Transfer FFP permite editar el primer fotograma y propagar la edición a todo el clip; aplicable a retoques de vestuario, color o elementos de escena en vídeo corto.
-- Intercambio múltiple en imagen fija: Image Multiple by Color v0.1 sustituye hasta 3 personas marcadas por color en una fotografía; útil para composición fotográfica y maquetas publicitarias.
-- Efectos visuales guiados por texto: VFX Edit v1.0 aplica ediciones descritas en el prompt sobre un vídeo fuente; encaja en pipelines de VFX exploratorios donde se quiere iterar rápido sobre variantes.
-- Control de renderizado en ComfyUI: los LoRAs de SolarRenderer (control y 4-step) permiten integrar el pipeline de SolarRenderer dentro de ComfyUI H3 con destilación de pasos para reducir el número de pasos de inferencia.
+- Posproducción de vídeo con cambio de actor: sustituir el sujeto principal de un clip rodado por la persona de una fotografía usando Character Swap v1.1 con el trigger `body_swap:`, manteniendo la interpretación y el movimiento del material original.
+- Edición publicitaria con varias personas: reemplazar hasta tres sujetos marcados por color en una imagen fija o en un vídeo usando el LoRA de preprocesador con mapas de normales o DWPose y la variante Image Multiple by Color.
+- Animación de retratos a partir de una locución: aplicar Face Motion sobre fotografías de referencia usando la malla renderizada con ComfyUI-MFM para que las caras sincronicen boca, mirada y gestos con el vídeo de habla.
+- Retargeting de coreografía o movimientos: usar Motion Transfer (o la variante TARA para varios sujetos) para que las imágenes de referencia reproduzcan el movimiento de un vídeo guía, útil en previsualización de escenas.
+- Efectos visuales sobre el primer fotograma: aplicar Motion Transfer FFP con el trigger `vfx_edit:` para modificar el primer fotograma y que la edición se propague por todo el clip.
+- Prototipado de vídeo generativo en ComfyUI: integrar los workflows del repositorio (planner o nodos nativos) en un pipeline local para iterar prompts y referencias antes de pasar a producción.
+- Investigación en adaptadores LoRA sobre modelos de difusión de vídeo: comparar las reducciones `fro98`/`fro99` frente a los checkpoints completos de rank 32 para estudiar el compromiso entre tamaño y fidelidad de la transferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que los resultados varían sustancialmente según el clip fuente, la resolución, el prompt y las imágenes de referencia, y que los adaptadores son modelos de investigación, no herramientas terminadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base MiniMax H3 y de la resolución del vídeo, no solo del LoRA.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base MiniMax H3 y de la resolución y longitud del clip.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el repositorio pesa 40,8 GB, lo que sugiere requisitos propios de un modelo de difusión de vídeo de gran tamaño.
-- Opciones de despliegue: ComfyUI (con workflows JSON incluidos), ComfyUI-MFM para Face Motion y Henge para Motion Transfer FFP y SolarRenderer.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio ocupa 41,5 GB, por lo que el almacenamiento y la carga de los pesos base de H3 requieren recursos considerables.
+- Opciones de despliegue: ComfyUI con los workflows suministrados (planner y nodos nativos) y la extensión ComfyUI-MFM para Face Motion; los LoRAs de SolarRenderer requieren cargar primero el LoRA de destilación 4-step antes del LoRA de control.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros adaptadores LoRA comparables ni métricas del modelo base que permitan una comparación cuantitativa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-ComfyUI (este repositorio) | LoRA sobre MiniMax H3 / H3 Image | No disponible (r32, r64, fro98, fro99) | No disponible | Mixed-asset-licenses | Hugging Face, 309.621 descargas |
+| MiniMaxAI/MiniMax-H3 | Modelo base de vídeo | No disponible | No disponible | No disponible | Hugging Face |
+| MiniMaxAI/MiniMax-H3-Image | Modelo base de imagen | No disponible | No disponible | No disponible | Hugging Face |
+| Comfy-Org/MiniMax-H3 (ref2va) | Pesos de difusión empaquetados para ComfyUI | No disponible | No disponible | No disponible | Hugging Face |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores son experimentales y de investigación; la propia model card advierte de que no son herramientas terminadas y que los resultados varían mucho según la entrada.
-- Face Motion está pensado para caras humanas reales; personajes anime o estilizados probablemente no funcionen bien.
-- Head Swap v1.0 es experimental y de rango bajo (r32), por lo que su fidelidad puede ser limitada.
-- La variante alternativa de Image Multiple by Color mejora la iluminación de la fuente pero debilita el intercambio.
-- Licencia `mixed-asset-licenses`: es necesario revisar LICENSES.md antes de cualquier uso comercial, ya que los términos pueden variar por activo.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables al modelo base de difusión subyacente.
-- Idiomas: no se especifican; los triggers de prompt están en inglés.
-- Dependencia de pesos externos: los LoRAs están entrenados sobre los pesos `ref2va` de Comfy-Org/MiniMax-H3, por lo que la compatibilidad con otras variantes no está garantizada.
+- El autor clasifica los LoRAs como modelos de investigación, no como herramientas terminadas; los resultados varían mucho según el clip, la resolución, el prompt y las imágenes de referencia.
+- Face Motion está diseñado para caras humanas reales; anime y personajes estilizados probablemente fallen. El autor recomienda probar las dos variantes en cada clip.
+- Head Swap v1.0 es experimental.
+- La sustitución múltiple en imagen tiene una variante "alternative" con mejor iluminación de origen pero peor sustitución; hay que elegir según el caso.
+- La licencia es `mixed-asset-licenses` (no es una licencia estándar abierta); debe revisarse el archivo LICENSES.md antes de cualquier uso comercial.
+- Los adaptadores dependen de los pesos base MiniMax H3 / H3 Image y de Comfy-Org `ref2va`; sus restricciones de licencia aplican también.
+- Posibles sesgos, riesgo de alucinación, límites de contexto o de idioma: no documentados en la información disponible.
+- No hay benchmarks publicados que respalden las afirmaciones cualitativas del autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI
+- Licencias: https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/blob/main/LICENSES.md
 - Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Modelo base MiniMax H3 Image: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Pesos `ref2va` de Comfy-Org: https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/diffusion_models
-- Licencias: https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/blob/main/LICENSES.md
-- ComfyUI-MFM: https://github.com/alisson-anjos/ComfyUI-MFM
-- Henge: https://github.com/alisson-anjos/Henge
+- Pesos ref2va de Comfy-Org: https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/diffusion_models
+- Extensión ComfyUI-MFM: https://github.com/alisson-anjos/ComfyUI-MFM
+- Proyecto Henge: https://github.com/alisson-anjos/Henge

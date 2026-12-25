@@ -5,7 +5,7 @@
   "author": "Phoonnx",
   "url": "https://huggingface.co/Phoonnx/glowtts-en-us-southern_english_male",
   "created_at": "2026-11-14T22:56:20.000Z",
-  "updated_at": "2026-11-16T11:41:39.000Z",
+  "updated_at": "2026-12-24T18:36:28.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

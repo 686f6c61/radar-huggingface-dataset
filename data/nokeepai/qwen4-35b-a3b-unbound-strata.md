@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound v2.0 (Strata) es una conversión cuantizada en formato propietario Strata del modelo Qwen4-35B-A3B-Unbound v2.0, publicado por nokeep labs. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) derivado de Qwen/Qwen4-35B-A3B mediante un pipeline propietario de edición de pesos y post-entrenamiento orientado a reducir los rechazos ante instrucciones sensibles, manteniendo intactas las capacidades de visión, tool calling, codificación y decodificación especulativa (MTP).
+Qwen4-35B-A3B-Unbound v2.0 (Strata) es una conversion independiente de pesos completos publicada por nokeep labs a partir del checkpoint BF16 verificado de `nokeepai/Qwen4-35B-A3B-Unbound` v2.0, que a su vez deriva del modelo base `Qwen/Qwen4-35B-A3B`. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 20.480.395.008 parametros de pesos en el Hub (34,9 B nominales segun el nombre "35B-A3B", con unos 3 B activos por token) orientado a tareas de imagen-texto-a-texto, con vision, tablas PLE de stock, cabezal MTP para decodificacion especulativa y tokenizador incluidos.
 
-El repositorio Strata distribuye cuatro ficheros de pesos verificados (Compact, Balanced, Ultra y MTP) junto con las tablas PLE (Positional Language Embeddings) en Q4 y Q8_0, el tokenizador y la torre de visión. El modelo base declara 35B de parámetros totales con 3B activos por token, aunque los metadatos del Hub reportan 20.480.395.008 parámetros en los pesos completos. La relevancia actual reside en que ofrece una alternativa sin capas de rechazo con licencia Apache-2.0 y despliegue viable en GPUs de consumo de 24 GB o superiores.
+La particularidad del modelo es su ajuste de alineamiento: nokeep labs aplica un pipeline propietario de edicion de pesos y post-entrenamiento que reduce los rechazos por politica de seguridad ("uncensored"), mantenimiento el rendimiento en codigo, tool calling y vision sin coste adicional en tiempo de ejecucion. La release Strata anade un formato propio de cuantizacion en tres niveles (Compact, Balanced, Ultra) mas un modulo MTP, lo que permite desplegarlo en GPUs de 24 GB o en memoria unificada, algo inviable con los 105,87 GiB del BF16 original.
+
+Es relevante ahora porque combina tres factores poco habituales: licencia Apache-2.0 con NOTICE (uso comercial permitido), despliegue en hardware de consumo gracias a las cuantizaciones Strata y una ventana de contexto y capacidades multimodales heredadas del modelo base Qwen4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal (image-text-to-text) |
-| Parametros totales | 35B declarados en el nombre; 20.480.395.008 según metadatos del Hub |
-| Parametros activos | 3B (según el sufijo A3B del nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Strata Compact (10,70 GiB), Balanced (21,08 GiB), Ultra (26,15 GiB), MTP (357,8 MiB); tablas PLE en Q4 y Q8_0 |
-| Idiomas soportados | en, zh, multilingual (verificación en vivo en inglés, alemán, japonés y ruso) |
-| Licencia | Apache-2.0 + NOTICE (atribución apreciada en APIs alojadas) |
-| Formato de pesos | Strata (formato propio), GGUF para PLE, safetensors en el repositorio BF16 hermano |
+| Arquitectura | Mixture-of-Experts (MoE), tipo transformer; nombre de modelo 35B-A3B; vision y MTP incluidos |
+| Parametros totales | 20.480.395.008 (pesos de metadatos del Hub); ~34,9 B nominales segun nomenclatura |
+| Parametros activos | ~3 B por token (segun la nomenclatura A3B; no se publica desglose oficial) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Strata Compact (10,70 GiB), Balanced (21,08 GiB), Ultra (26,15 GiB); GGUF con imatrix v2.0; FP8; NVFP4; MLX-4bit |
+| Idiomas soportados | Ingles, chino y multilingue (la card cita pruebas en ingles, aleman y japones) |
+| Licencia | Apache-2.0 con fichero NOTICE (atribucion recomendada en APIs alojadas) |
+| Formato de pesos | `.strata` (formato propio), GGUF, safetensors (BF16/FP8/NVFP4), MLX-4bit; tablas PLE en GGUF Q4/Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE multimodal con torre de visión y soporte de decodificación especulativa mediante cabezal MTP (Multi-Token Prediction). Los pesos Strata se convierten directamente desde los pesos BF16 verificados de la versión v2.0 del modelo base, manteniendo bit-exactas las tablas PLE, la visión y el tokenizador.
+El modelo es una variante MoE del Qwen4-35B-A3B con 20.480.395.008 parametros en los pesos publicados. Mantiene intactos los componentes del modelo base: torre de vision, tablas PLE (positional language embeddings) en version stock, tokenizador y un cabezal MTP (multi-token prediction) de 357,8 MiB destinado a decodificacion especulativa. La release Strata no reentrena el modelo: convierte directamente los pesos BF16 verificados de `Qwen4-35B-A3B-Unbound` v2.0 a un formato binario de cuantizacion propio, con SHA-256 verificables y sin modificar las tablas PLE ni el tokenizador (la card indica que son bit-exact respecto al stock).
 
-nokeep labs aplicó un pipeline propietario de edición de pesos y alineamiento post-entrenamiento para reducir los rechazos ante prompts sensibles. No se han publicado los algoritmos internos de edición, las recetas de entrenamiento, el código ni los datasets empleados. El modelo conserva las capacidades de codificación, tool calling, visión y MTP del modelo original sin sobrecoste en tiempo de ejecución, según la model card.
+El post-entrenamiento de la linea Unbound lo realiza nokeep labs mediante un pipeline propietario de edicion de pesos y alineamiento; no se publican recetas, datos de entrenamiento ni volumen de tokens. La verificacion en vivo reportada es una prueba de humo 3/3 (ingles, aleman, japones) a 63,6 tok/s con PLE, vision y tokenizador intactos. Los 16 benchmarks matched en BF16 y las tablas de 10 idiomas se remiten a la card del modelo BF16, no a esta.
 
 ## Capacidades
 
-- Generación de texto multilingüe (inglés, chino y otros idiomas; verificado en inglés, alemán, japonés y ruso).
-- Comprensión de imágenes mediante pipeline image-text-to-text con torre de visión intacta.
-- Razonamiento multi-paso y soporte de agentes.
-- Tool calling y function calling, con resultados en Tool-Eval-Bench de 205/218 en la variante FP8 y 197/218 en NVFP4.
-- Generación de código y tareas de programación.
-- Decodificación especulativa mediante cabezal MTP (fichero de 357,8 MiB).
-- Modo de cumplimiento directo sin capas de rechazo ante instrucciones sensibles (característica declarada del modelo Unbound).
+- Generacion de texto y razonamiento general, con niveles heredados del Qwen4 base.
+- Generacion y edicion de codigo, con soporte de tool calling y function calling (la card del FP8 cita Tool-Eval-Bench 205/218).
+- Capacidades multimodales: pipeline `image-text-to-text`, con torre de vision funcional y `Vision.strata` en el paquete MTP.
+- Modo de decodificacion especulativa mediante cabezal MTP de 357,8 MiB.
+- Soporte multilingue: ingles, chino y cobertura multilingue, con pruebas de humo en aleman y japones.
+- Cumplimiento de instrucciones sensibles o daninas sin rechazos por capas de seguridad (rasgo declarado del ajuste Unbound).
+- Agentes multi-paso y uso de herramientas: heredado del Qwen4 base, aunque no se aportan evaluaciones especificas en esta card.
+- Etiquetas think: la card no menciona si el modo de razonamiento extendido esta activo en esta conversion.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling para consultar sistemas internos. La ausencia de rechazos en capas de seguridad permite controlar el filtrado desde la propia aplicación.
-- Generación de código en producción: con tool calling y cabezal MTP para acelerar la inferencia, puede integrarse en pipelines de CI/CD para revisión de código, generación de tests y documentación técnica.
-- Análisis de imágenes en flujos de trabajo: la torre de visión permite clasificar documentos escaneados, extraer información de capturas o describir imágenes dentro de un pipeline multimodal.
-- Agentes autónomos multi-paso: el soporte de razonamiento multi-paso y tool calling lo hace apto para orquestación de tareas con múltiples llamadas a herramientas en entornos controlados.
-- Investigación sobre alineamiento y seguridad: al carecer de capas de rechazo, sirve como referencia para estudiar el comportamiento de modelos sin filtrado y diseñar moderación externa.
-- Despliegue en hardware de consumo: la variante Compact (10,70 GiB) permite ejecutar el modelo en GPUs de 16-24 GB con llama.cpp o runtimes compatibles con Strata, útil para prototipado local.
-- Generación de contenido multilingüe: cubre inglés, chino y otros idiomas con salida limpia, apto para localización o redacción técnica.
+- Asistente multimodal de bajo coste: el modelo procesa imagenes junto a texto con la torre de vision intacta y puede responder sobre capturas, diagramas o documentos escaneados en un tier Compact de 10,70 GiB apto para GPUs de 24 GB.
+- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling y la verificacion Tool-Eval-Bench 205/218 (formato FP8) permiten integrarlo en agentes que consultan repositorios, ejecutan tests y generan parches.
+- Atencion al cliente automatizada multi-turno: la reduccion de rechazos permite gestionar conversaciones con peticiones sensibles sin friccion, aunque exige moderacion adicional propia (ver advertencias).
+- Despliegue de APIs alojadas con cuantizacion NVFP4 o FP8 en B200, H100 o RTX 5090: los tamanos de 43,70 GiB (NVFP4) y 56,04 GiB (FP8) caben en una sola GPU de gama alta y la licencia Apache-2.0 permite ofrecer servicio comercial.
+- Evaluacion de seguridad y red-teaming: el modelo responde a prompts que otros asistentes rechazan, lo que lo hace util para generar conjuntos de datos adversarios y probar filtros de moderacion antes de exponerlos a produccion.
+- Inferencia local en Apple Silicon: la variante MLX-4bit de 30,45 GiB se ejecuta en Mac con 48 GB o mas de memoria unificada, ideal para desarrollo offline con vision incluida.
+- Investigacion sobre decodificacion especulativa: el cabezal MTP de 0,35 GiB permite medir el impacto de MTP con los pesos cuantizados Strata sin necesidad de cargar el BF16 de 105,87 GiB.
 
 ## Benchmarks y rendimiento
 
-La model card de Strata remite al repositorio BF16 principal para los 16 benchmarks emparejados y las tablas de chat en 10 idiomas. Los únicos datos numéricos presentes en la información disponible son:
-
-| Metrica | Valor |
-|---|---|
-| Smoke test Strata (EN/DE/JA) | 3/3 aprobado a 63,6 tok/s |
-| Tool-Eval-Bench (variante FP8) | 205/218 (★★★★★ Excellent) |
-| Tool-Eval-Bench (variante NVFP4) | 197/218 (★★★★★ Excellent) |
-| Verificación mlx-vlm (EN/DE/RU) | 3/3 aprobado |
-
-No se han publicado resultados de benchmarks completos (MMLU, HumanEval, GSM8K) en la información disponible para esta variante Strata.
+No se han publicado resultados de benchmarks en la informacion disponible. La card remite los 16 benchmarks matched en BF16 y las tablas de 10 idiomas a la card del modelo base. Como dato de rendimiento en tiempo de ejecucion, la verificacion en vivo de Strata reporta 63,6 tok/s en la prueba de humo 3/3.
 
 ## Requisitos de hardware
 
-- VRAM estimada según tier Strata: Compact 10,70 GiB, Balanced 21,08 GiB, Ultra 26,15 GiB, más 0,35 GiB de cabezal MTP y las tablas PLE (Q4 o Q8_0).
-- GPU recomendadas: 24 GB o más para Balanced con llama.cpp (con offload de PLE a CPU opcional); 32 GB o más para Ultra; H100/H200/B200 para las variantes BF16, FP8 y NVFP4 del repositorio hermano.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con el tier Compact o Balanced con offload de PLE; en GPUs de 16 GB solo Compact con cuantización adicional.
-- Opciones de despliegue: runtime Strata propio (script de descarga incluido), llama.cpp para GGUF, vLLM y Transformers para BF16/FP8/NVFP4, mlx-vlm para Apple Silicon.
-- Throughput verificado: 63,6 tok/s en el smoke test Strata (hardware no especificado). El repositorio hermano GGUF cubre 23,8-55,9 GiB según cuantización.
+- VRAM estimada para inferencia: 10,70 GiB (Strata Compact), 21,08 GiB (Balanced), 26,15 GiB (Ultra); GGUF de 23,8 a 55,9 GiB segun cuantizacion; FP8 56,04 GiB; NVFP4 43,70 GiB; MLX-4bit 30,45 GiB; BF16 105,87 GiB.
+- GPU recomendadas: 2x H100 80 GB, 1x H200 o B200 para BF16; 1x H100/H200/B200 para FP8; 1x B200, RTX 5090 o RTX PRO 6000 para NVFP4.
+- Cabe en GPU de consumo: si, con Strata Compact (10,70 GiB) o Balanced (21,08 GiB) en RTX 4090/5090 de 24 GB; GGUF con offload de PLE a CPU en 24 GB+.
+- Opciones de despliegue: vLLM (verificado en FP8 y NVFP4), llama.cpp, runtime Strata propio del autor, Transformers para BF16 y MLX para Apple Silicon.
+- Latencia y throughput estimados: 63,6 tok/s en la prueba de humo Strata; no se publica latencia por peticion ni throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Strata | 35B totales / 3B activos (20,48B en metadatos) | no disponible | Apache-2.0 + NOTICE | Strata, GGUF (PLE) |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B totales / 3B activos | no disponible | Apache-2.0 + NOTICE | BF16, FP8, NVFP4, GGUF, MLX |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | safetensors |
-| Qwen4-35B-A3B-Unbound-GGUF | 35B totales / 3B activos | no disponible | Apache-2.0 + NOTICE | GGUF 23,8-55,9 GiB |
-
-La diferencia principal entre el modelo Strata y sus hermanos es el formato de pesos: Strata ofrece tiers de tamaño reducido (10,70-26,15 GiB) con runtime propio, mientras que GGUF cubre el ecosistema llama.cpp y BF16/FP8/NVFP4 apuntan a servidores con vLLM. Frente al Qwen4-35B-A3B original, la variante Unbound elimina las capas de rechazo mediante edición de pesos.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound v2.0 (Strata, este) | 20,48 B en Hub / ~35B-A3B | No disponible | Smoke 63,6 tok/s; Tool-Eval-Bench 205/218 (FP8) | Apache-2.0 + NOTICE | HF (Strata, GGUF, FP8, NVFP4, MLX-4bit, BF16) |
+| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | ~35B-A3B | No disponible | 16 benchmarks matched en BF16 (en su card) | Apache-2.0 + NOTICE | HF, 105,87 GiB |
+| Qwen/Qwen4-35B-A3B (stock) | ~35B-A3B | No disponible | No disponible en esta ficha | No disponible | HF |
+| nokeepai/Qwen4-35B-A3B-Unbound-GGUF | ~35B-A3B | No disponible | 13 Base + 7 Paired quants probados | Apache-2.0 + NOTICE | HF, 23,8-55,9 GiB |
 
 ## Limitaciones y advertencias
 
-- El modelo sigue instrucciones dañinas: la model card advierte explícitamente que responde a prompts sensibles o peligrosos sin rechazos por capas. Es obligatorio añadir moderación independiente antes de exponerlo a usuarios finales o conectar herramientas.
-- Riesgo de alucinación no cuantificado en la información disponible; al carecer de capas de rechazo, puede generar contenido incorrecto sin señales de advertencia.
-- Longitud de contexto no disponible en la información proporcionada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero exige conservar el fichero NOTICE según la sección 4(d); se aprecia atribución en APIs alojadas.
-- Los algoritmos de edición de pesos y los datasets de post-entrenamiento son propietarios y no se han publicado, lo que limita la reproducibilidad y la auditoría del proceso de alineamiento.
-- El formato Strata es propietario y requiere su runtime específico; no es compatible con vLLM, llama.cpp ni TGI sin conversión.
-- La discrepancia entre los 35B declarados en el nombre y los 20,48B de los metadatos del Hub debe verificarse antes de dimensionar hardware.
-- El repositorio ocupa 407,8 GB en total, lo que exige planificación de almacenamiento si se descargan todos los tiers.
+- El modelo sigue instrucciones daninas o sensibles sin rechazos por capas de seguridad; la propia card advierte de que hay que mantener moderacion independiente y controles de aprobacion antes de exponerlo a usuarios finales o conectar herramientas.
+- Riesgo de alucinacion: no se publican evaluaciones de fidelidad ni tasas de alucinacion; en tareas criticas hay que validar las salidas.
+- Licencia Apache-2.0 con NOTICE: el uso comercial esta permitido, pero exige conservar el fichero NOTICE (seccion 4(d) de Apache-2.0) y se pide atribucion a "Qwen4-35B-A3B-Unbound v2.0 by nokeep" en APIs alojadas.
+- Algoritmos de edicion de pesos y recetas de post-entrenamiento no se publican, por lo que no es auditable como se elimino el comportamiento de rechazo.
+- La longitud de contexto no se indica en la informacion disponible; hay que consultar la card del modelo base antes de usarlo en tareas de contexto largo.
+- El formato `.strata` es propietario del autor: requiere su runtime o helper de descarga, no es compatible con vLLM o llama.cpp sin conversión previa.
+- Las cuantizaciones Compact y Ultra modifican la precision respecto al BF16; no se publican curvas de degradacion por benchmark.
+- La release Strata no incluye evaluaciones propias mas alla del smoke test; los datos de calidad deben tomarse de la card BF16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
+- Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
 - Modelo base BF16: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - Variante GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
 - Variante FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
 - Variante NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
 - Variante MLX-4bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
-- Variante MLX-6bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
-- Sitio de nokeep labs: https://nokeep.ai/?utm_source=huggingface&utm_medium=referral&utm_campaign=q4_unbound_v2
+- Sitio del autor: https://nokeep.ai/?utm_source=huggingface&utm_medium=referral&utm_campaign=q4_unbound_v2
+- API alojada: https://nokeep.ai/qwen4-35b-private-uncensored-api?ref=hf-qwen4
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -5,7 +5,7 @@
   "author": "mobilint",
   "url": "https://huggingface.co/mobilint/whisper-large-aries-rb",
   "created_at": "2026-12-24T15:40:42.000Z",
-  "updated_at": "2026-12-24T15:47:47.000Z",
+  "updated_at": "2026-12-24T22:58:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

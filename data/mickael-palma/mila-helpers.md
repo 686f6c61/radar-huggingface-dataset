@@ -2,99 +2,110 @@
 
 ## Resumen
 
-`mickael-palma/mila-helpers` no es un modelo de lenguaje generativo, sino un repositorio de modelos y utilidades de audio y música empaquetados para Mila, una aplicación de partituras para macOS. El repositorio agrupa redes de transcripción, separación de fuentes, detección de tempo y reconocimiento de voz convertidas a Core ML (y, en un caso, a MLX en 8 bits), junto con binarios auxiliares que las ejecutan usando únicamente los frameworks de Apple (Core ML y Accelerate), sin requerir Xcode, Swift ni Python. Está orientado a Apple Silicon con macOS 15 o superior.
+Mila helpers es un repositorio de Hugging Face que agrupa programas auxiliares precompilados y modelos convertidos a Core ML para Mila, una aplicación de partituras y análisis musical para macOS. El objetivo es que la sección Settings → Helpers de la aplicación pueda instalarlos sin requerir Xcode, Swift ni Python, de modo que los asistentes se ejecutan únicamente sobre Core ML y Accelerate en Apple Silicon con macOS 15 o posterior.
 
-Su relevancia radica en que demuestra un patrón de distribución de pesos con licencias heterogéneas: los modelos con licencia permisiva (MIT, Apache-2.0) se publican directamente en el repositorio, mientras que los modelos con licencias restrictivas o sin licencia declarada se distribuyen como plantillas vacías (red Core ML sin pesos más una receta de mapeo de tensores) que la aplicación completa en el Mac del usuario descargando el checkpoint original y verificando su SHA-256. El repositorio ocupa 5,3 GB e incluye un `manifest.json` con tamaños, hashes y rutas de instalación.
+El repositorio no contiene un único modelo, sino una colección de redes de transcripción, separación de fuentes y reconocimiento de audio musical: transcripción de piano (Transkun 2.0), detección de pulso (Beat This), transcripción de banda (dettato), transcripción de guitarra (CNN-MTL), letras cantadas (w2v-bert 2.0 music lyrics CTC), separación de stems (HTDemucs, HTDemucs_ft-bass), separación más allá de cuatro stems (DeFormer-S/M) y reconocimiento de voz (Qwen3-ASR 1.7B en MLX 8 bits). El repositorio ocupa 6,3 GB y se publica bajo una licencia mixta: cada componente conserva la licencia de su autor original.
 
-El conjunto cubre transcripción de piano (Transkun 2.0), detección de pulsos (Beat This `final0`), transcripción multipista (dettato y dettato-drums), transcripción de guitarra (CNN-MTL), letras sobre música (w2v-bert 2.0 CTC), separación de fuentes (HTDemucs y HTDemucs_ft bass), reconocimiento de voz (Qwen3-ASR 1.7B en 8 bits) y plantillas para BS-RoFormer y GAME 1.0.
+La relevancia actual radica en su enfoque de distribución: Mila descarga los archivos en una revisión fijada del repositorio y verifica cada uno contra el SHA-256 de `manifest.json`, cuya propia huella lleva la aplicación. Para los pesos cuya licencia no permite redistribución se publican plantillas vacías que el asistente rellena en el Mac del usuario descargando el checkpoint original de su fuente fijada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogéneo: CNN-MTL, w2v-bert 2.0 (transformer), HTDemucs (Hybrid Transformer), Transkun 2.0 (semi-CRF sobre eventos), Beat This, dettato, Qwen3-ASR 1.7B |
-| Parametros totales | No disponible (varía por submodelo; Qwen3-ASR 1.7B es el mayor con tamaño nominal declarado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (modelos de audio, no de texto generativo) |
-| Tipos de cuantizacion | Core ML (precisión no especificada) y MLX 8-bit para Qwen3-ASR 1.7B |
-| Idiomas soportados | No disponible (letras y voz dependen del submodelo; w2v-bert music-lyrics y Qwen3-ASR) |
-| Licencia | Mixta (`mixed`): código propio de Mila con todos los derechos reservados; submodelos MIT, Apache-2.0, GPL-3.0, CC BY-NC-SA 4.0 y otros sin licencia declarada |
-| Formato de pesos | Core ML, safetensors, MLX 8-bit y plantillas sin pesos (`templates/`) |
+| Arquitectura | Colección heterogénea de redes: Transformer (HTDemucs, DeFormer, w2v-bert), CNN-MTL, semi-CRF (Transkun), CTC y modelos ASR; conversión a Core ML (MIL builder) y MLX |
+| Parametros totales | No disponible de forma agregada; por componente: Qwen3-ASR 1.7B (1,7 mil millones), w2v-bert 2.0 music lyrics (tamaño no especificado), resto sin datos |
+| Parametros activos | No disponible (no se indica que ningún componente sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit MLX (Qwen3-ASR 1.7B); half precision en DeFormer (salvo las normas); resto sin datos |
+| Idiomas soportados | No disponibles (el reconocimiento de voz y de letras es multilingüe por naturaleza del modelo base, pero no se detalla) |
+| Licencia | Mixta: código de Mila propietario (uso libre con Mila); componentes MIT, Apache-2.0 y CC-BY-NC 4.0 (DeFormer, solo no comercial); BS-RoFormer-SW sin licencia declarada |
+| Formato de pesos | Core ML, safetensors, MLX 8-bit y plantillas sin pesos con recetas de mapeo de tensores |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: reempaqueta pesos publicados por terceros, sin modificar su valor, mediante scripts `coreml.py` basados en el constructor MIL de `coremltools`. Cada submodelo conserva la arquitectura de su autor original: Transkun 2.0 usa transcripción de piano basada en eventos con semi-CRF neuronales; Beat This es un detector de pulsos; dettato y dettato-drums son modelos de transcripción multipista; Guitar-Transcription CNN-MTL extrae trastes por cuerda a partir de espectros constant-Q armónicos y Mel; w2v-bert 2.0 music lyrics CTC realiza reconocimiento de letras; HTDemucs es un Hybrid Transformer para separación de fuentes; y Qwen3-ASR 1.7B es un modelo de reconocimiento de voz convertido a MLX en 8 bits.
+El repositorio no entrena modelos propios: convierte y empaqueta redes publicadas por terceros. Las conversiones a Core ML se generan con el constructor MIL de coremltools desde los pesos publicados, sin alterar sus valores; DeFormer se convierte con su propio `convert.py` y se redondea a precisión media salvo en las normas. En DeFormer la red se divide en `Encoder`, `DeMix`, `Decode` y un `Readout-<stem>` por stem, con atención procesada en bloques de 16 filas, y la STFT queda fuera del modelo Core ML (la realiza `mila-stems` o `deformer-s/separate.py`).
 
-No se proporcionan datos sobre volúmenes de entrenamiento, composición de datasets ni procesos de alineación (RLHF/DPO), ya que el repositorio no entrena. La innovación técnica destacable es el mecanismo de plantillas: para modelos cuya licencia no permite redistribución, se publica la red Core ML con el archivo de pesos vacío y una receta que indica qué tensor del autor ocupa cada posición; el helper (`mila-stems --prepare`, `mila-voice --prepare`) descarga el checkpoint original desde su fuente fijada, verifica su SHA-256 y rellena la plantilla en el equipo del usuario. El autor afirma haber comprobado que las plantillas no contienen ningún número de los autores originales.
+Los modelos incluidos proceden de trabajos como Transkun 2.0 (transcripción de piano basada en semi-CRF a nivel de evento, NeurIPS 2021), Beat This (detección de pulso), dettato (transcripción de banda), Guitar-Transcription CNN-MTL (transcripción de guitarra por cuerda), w2v-bert 2.0 music lyrics CTC (letras cantadas), Hybrid Transformer Demucs (separación de fuentes) y DeFormer (separación latente más allá de cuatro stems). No se detallan en la información disponible los volúmenes de datos de entrenamiento, la composición de los datasets ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción de piano a eventos (notas, onset, offset) con Transkun 2.0.
-- Detección de pulsos y tempo con Beat This `final0`.
-- Transcripción multipista de banda (piano, bajo, batería, guitarra) con dettato y dettato-drums.
-- Transcripción de guitarra por cuerda y traste con CNN-MTL.
+- Separación de stems de audio musical mediante `mila-stems` (HTDemucs, HTDemucs_ft-bass y, vía plantillas, BS-RoFormer-SW y sus expertos).
+- Transcripción de piano con Transkun 2.0, incluyendo ventanas de análisis y bandas mel leídas desde safetensors.
+- Detección de pulso con Beat This `final0`.
+- Transcripción de banda (dettato y dettato-drums).
+- Transcripción de guitarra por cuerda con CNN-MTL (fold 2), a partir de espectros CQT armónicos y Mel.
 - Reconocimiento de letras cantadas con w2v-bert 2.0 music lyrics CTC.
-- Separación de fuentes (stems) con HTDemucs y HTDemucs_ft bass; plantillas para BS-RoFormer-SW, tres expertos BS-RoFormer y GAME 1.0 large.
-- Reconocimiento de voz para extraer las palabras de una canción cuando no se aportan letras (Qwen3-ASR 1.7B, en fase de prueba, no integrado aún en ningún helper ni en `manifest.json`).
-- Ejecución local en Apple Silicon sin dependencias de Python, Swift ni Xcode.
-- Verificación de integridad mediante SHA-256 en `manifest.json`.
-- No dispone de generación de texto, tool calling, agentes ni capacidades multimodales fuera del audio.
+- Reconocimiento de voz con Qwen3-ASR 1.7B en MLX 8 bits para leer las palabras de una canción cuando no se aportan letras (en fase de prueba, aún no usado por ningún asistente).
+- Separación de un instrumento perdido por los seis stems (piano eléctrico o sintetizador, piano acústico, cuerdas, vientos y metales) con DeFormer-S ("Accurate") y DeFormer-M ("Finest") para la función *Repair a Passage*.
+- Ejecución íntegra en Apple Silicon sobre Core ML y Accelerate, sin dependencias de Python, Swift ni Xcode en tiempo de ejecución.
 
 ## Casos de uso
 
-- Transcripción de piano para partituras: Transkun 2.0 convierte una grabación en eventos de nota que la app Mila puede renderizar como partitura, aprovechando su diseño específico para piano solista.
-- Detección de tempo y cuadrícula rítmica: Beat This `final0` permite alinear la partitura con la grabación y sincronizar la reproducción en Mila.
-- Separación de pistas para práctica instrumental: HTDemucs y HTDemucs_ft bass aíslan voces, batería, bajo y otros stems para estudiar o mezclar una canción en local.
-- Transcripción de banda completa: dettato y dettato-drums generan pistas MIDI de piano, bajo, batería y guitarra a partir de una mezcla, útil para arreglos y análisis musical.
-- Extracción de letras y alineación con notas: w2v-bert 2.0 music lyrics CTC obtiene el texto cantado y el helper lo alinea con las notas; el autor reporta en su prueba con Qwen3-ASR 71 % de palabras a menos de 0,15 s de su nota cuando se dispone de letras encontradas.
-- Identificación de canción a partir de la letra: en la prueba del autor con Qwen3-ASR, 10 de 12 canciones fueron localizadas por sus palabras, lo que permite emparejar grabaciones con metadatos.
-- Transcripción de guitarra para tablaturas: CNN-MTL infiere traste por cuerda a partir de espectros, adecuado para generar tablaturas de guitarra acústica o eléctrica.
-- Flujo de trabajo sin Python en macOS: instalación desde Ajustes → Helpers de Mila en equipos Apple Silicon con macOS 15 o posterior, sin necesidad de entorno de desarrollo.
+- Separación de stems en una aplicación de escritorio macOS: `mila-stems` divide una mezcla en componentes (batería, bajo, voz, etc.) para que el usuario pueda practicar o analizar cada pista por separado, aprovechando que la inferencia corre en Core ML sobre Apple Silicon sin instalar un entorno Python.
+- Transcripción de piano a partitura: Transkun 2.0 convierte una grabación de piano en eventos de nota con tiempos, adecuado para generar partituras editables en Mila a partir de interpretaciones reales.
+- Análisis rítmico y de pulso: Beat This detecta el tempo y los tiempos fuertes de una canción, útil para alinear la partitura con la grabación y para funciones de seguimiento de metrónomo.
+- Transcripción de banda y de guitarra: dettato y CNN-MTL extraen las notas de bajo, batería y cada cuerda de la guitarra, permitiendo reconstruir arreglos o generar tablaturas.
+- Reconocimiento de letras cantadas: w2v-bert 2.0 music lyrics CTC transcribe la letra de una canción cuando el usuario no la aporta, y Qwen3-ASR 1.7B sirve como alternativa en pruebas (en doce canciones, la canción se localizó por sus palabras en 10 de 12 casos, con el 71 % de las palabras a menos de 0,15 s de su nota y 49 minutos de música procesados en 5 minutos).
+- Reparación de pasajes: DeFormer-S y DeFormer-M recuperan un instrumento ausente de los seis stems (por ejemplo, un piano acústico o cuerdas) y lo devuelven como pista independiente; en un M1, una ventana de 4 s cada 3 s tarda entre 30 y 50 s con S y entre 100 y 190 s con M, con un pico de 11,5 GB de memoria para S.
+- Distribución verificable de modelos en una app: el patrón de `manifest.json` con SHA-256 por archivo y plantillas sin pesos permite integrar modelos de terceros con licencias restrictivas sin redistribuirlos, descargándolos del origen del autor en el Mac del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks formales en la información disponible. El autor incluye una única medición interna para Qwen3-ASR 1.7B en 8 bits sobre doce canciones: identificación de canción por sus palabras en 10/12 casos, 71 % de palabras a menos de 0,15 s de su nota con las letras encontradas, y 49 minutos de música procesados en 5 minutos.
+No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos de rendimiento aportados por la model card son:
+
+| Componente | Metrica | Valor |
+|---|---|---|
+| DeFormer-S (Core ML) | Concordancia con el driver Python en `keys` | 58,9 dB |
+| DeFormer-M (Core ML) | Concordancia con el driver Python en `keys` | 62,2 dB |
+| DeFormer-S en M1 | Tiempo por ventana de 4 s (cada 3 s) | 30-50 s |
+| DeFormer-M en M1 | Tiempo por ventana de 4 s (cada 3 s) | 100-190 s |
+| DeFormer-S en M1 | Pico de memoria | 11,5 GB |
+| Qwen3-ASR 1.7B (MLX 8 bits) | Localización de canción por palabras | 10/12 |
+| Qwen3-ASR 1.7B (MLX 8 bits) | Palabras a menos de 0,15 s de su nota | 71 % |
+| Qwen3-ASR 1.7B (MLX 8 bits) | Throughput | 49 min de música en 5 min |
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon con macOS 15 o superior; los helpers usan únicamente Core ML y Accelerate.
-- Tamaño del repositorio completo: 5,3 GB; el mayor submodelo es Qwen3-ASR 1.7B en MLX 8-bit con 2,5 GB.
-- Submodelos por tamaño: w2v-bert music lyrics 1,17 GB; HTDemucs y HTDemucs_ft bass 204 MB cada uno; piano-listener 124 MB; beat-listener 81 MB; band-listener 36 MB; guitar-listener 17 MB; plantillas 20 MB.
-- No se especifican modelos concretos de chip (M1, M2, M3, M4) ni VRAM/unified memory mínima en la información disponible.
-- Opciones de despliegue: aplicación Mila (instalación desde Ajustes → Helpers) y binarios `bin/mila-*`; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles salvo la medición de Qwen3-ASR (49 min de música en 5 min).
+- Plataforma obligatoria: Apple Silicon con macOS 15 o posterior; los asistentes se ejecutan sobre Core ML y Accelerate.
+- VRAM/memoria: DeFormer-S alcanzó un pico de 11,5 GB de memoria en un M1; el resto de componentes no tienen cifras publicadas.
+- GPU recomendadas: no se especifican modelos concretos; el requisito es un SoC Apple Silicon (M1 en adelante según los datos de DeFormer).
+- No está pensado para GPUs NVIDIA ni para ejecución en CUDA; no cabe en GPU consumer de otro fabricante por diseño.
+- Despliegue: los binarios `bin/mila-*` se instalan desde Settings → Helpers de Mila; las plantillas se completan con `mila-stems --prepare` y `mila-voice --prepare`; Qwen3-ASR se distribuye en formato MLX 8 bits.
+- Latencia y throughput: DeFormer-S 30-50 s y DeFormer-M 100-190 s por ventana de 4 s en M1; Qwen3-ASR procesa 49 min de música en 5 min. Resto no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: el repositorio no es un modelo único y no se han proporcionado alternativas comparables en la información recibida.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mila helpers (este repo) | Colección; Qwen3-ASR 1.7B y otros sin datos | No disponible | Datos parciales (ver sección de benchmarks) | Mixta (MIT, Apache-2.0, CC-BY-NC 4.0, propietaria) | Hugging Face, 981 descargas |
+| `facebook/DeFormer` v1.0.0 | No disponible en la información | No disponible | No disponible | CC-BY-NC 4.0 (no comercial) | GitHub y checkpoint original |
+| `iky1e/demucs-mlx` (HTDemucs) | No disponible en la información | No disponible | No disponible | MIT | Hugging Face |
+| `mlx-community/Qwen3-ASR-1.7B-8bit` | 1,7 mil millones | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencias heterogéneas: el código propio de Mila es "todos los derechos reservados, uso gratuito con Mila"; algunos submodelos son GPL-3.0 (anvuew FT1) o CC BY-NC-SA 4.0 (GAME 1.0 large, uso no comercial), y otros no declaran licencia (BS-RoFormer-SW, BS-RoFormer Leap Xe, MVSep Mega-53 drums), lo que impide redistribución.
-- Los modelos sin licencia permisiva no se incluyen como pesos: requieren descarga externa y verificación SHA-256 en el equipo del usuario; sin conexión a la fuente original, esos helpers no funcionan.
-- Dependencia exclusiva de macOS 15+ en Apple Silicon; no hay soporte para Linux, Windows ni GPUs NVIDIA.
-- Qwen3-ASR 1.7B está en fase de prueba, no está referenciado en `manifest.json` y ningún helper lo usa todavía.
-- El rendimiento en idiomas distintos del inglés no está documentado; los idiomas soportados figuran como no disponibles.
-- No se detallan sesgos, tasas de alucinación ni límites de duración de audio por submodelo.
-- El repositorio no ofrece pipeline declarado en Hugging Face ni demos interactivas; la integración está pensada para la aplicación Mila.
+- Licencia mixta: el código de Mila (`bin/mila-*`) es propietario, © mickael-palma, todos los derechos reservados, y solo es libre de usar con Mila; los componentes de terceros mantienen su licencia original.
+- DeFormer-S, DeFormer-M, DeFormer-paper y DeFormer-paper-adv son CC-BY-NC 4.0: uso no comercial únicamente.
+- BS-RoFormer-SW y sus tres expertos no declaran licencia en la información disponible; por eso solo se publican plantillas sin pesos.
+- Los modelos con plantilla requieren conexión a la fuente original del autor en el Mac del usuario para completarse; no funcionan sin ese paso de preparación.
+- Qwen3-ASR 1.7B está en fase de prueba: no lo usa ningún asistente todavía y no figura en `manifest.json`.
+- Restricción de plataforma: solo Apple Silicon con macOS 15 o posterior; no hay soporte para Windows, Linux ni GPUs NVIDIA.
+- DeFormer-M es notablemente lento en M1 (100-190 s por ventana de 4 s) y DeFormer-S requiere hasta 11,5 GB de memoria.
+- No se han publicado datos de sesgos, riesgo de alucinación ni evaluaciones multilingües detalladas en la información disponible.
+- Las conversiones a Core ML de DeFormer no se compararon con los modelos PyTorch originales; la concordancia indicada es frente al driver Python de las mismas redes convertidas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mickael-palma/mila-helpers
-- Licencia y aviso: https://huggingface.co/mickael-palma/mila-helpers/blob/main/README.md
+- Hugging Face: https://huggingface.co/mickael-palma/mila-helpers
+- Licencia y manifiesto: https://huggingface.co/mickael-palma/mila-helpers/blob/main/README.md
 - Transkun: https://github.com/Yujia-Yan/Transkun
-- Beat This (CPJKU): https://huggingface.co/safe-models/beat-this-final0
-- dettato: https://huggingface.co/kobimusic/dettato
-- dettato-drums: https://huggingface.co/kobimusic/dettato-drums
 - Guitar-Transcription: https://github.com/ErenReyhanlioglu/Guitar-Transcription
-- Guitar-Transcription CNN-MTL: https://huggingface.co/MehmetErenn0/guitar-transcription-cnn-mtl
-- w2v-bert music lyrics CTC: https://huggingface.co/mrfakename/w2v-bert-2.0-music-lyrics-ctc
-- HTDemucs: https://github.com/facebookresearch/demucs
-- HTDemucs en MLX: https://huggingface.co/iky1e/demucs-mlx
-- Qwen3-ASR 1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Qwen3-ASR 1.7B 8-bit MLX: https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit
-- BS-RoFormer-SW: https://huggingface.co/lumabeat/bs-roformer-sw
-- BS-RoFormer Leap Xe: https://huggingface.co/pcunwa/BS-Roformer-Leap
-- BS-RoFormer MVSep Mega-53 stems: https://huggingface.co/noblebarkrr/BS-Roformer-MVSep-Mega-53-stems
-- BS-RoFormer anvuew: https://huggingface.co/anvuew/BS-RoFormer
-- GAME 1.0 (OpenVPI): https://github.com/openvpi/GAME
+- Hybrid Transformer Demucs: https://github.com/facebookresearch/demucs
+- DeFormer: https://github.com/facebookresearch/DeFormer
+- Beat This (origen): `safe-models/beat-this-final0`
+- dettato (origen): `kobimusic/dettato`, `kobimusic/dettato-drums`
+- Guitar-Transcription CNN-MTL (origen): `MehmetErenn0/guitar-transcription-cnn-mtl`
+- w2v-bert music lyrics (origen): `mrfakename/w2v-bert-2.0-music-lyrics-ctc`
+- Qwen3-ASR 1.7B (origen): `Qwen/Qwen3-ASR-1.7B`, `mlx-community/Qwen3-ASR-1.7B-8bit`
+- DeFormer (origen): `facebook/DeFormer` v1.0.0
+- BS-RoFormer-SW (origen): `lumabeat/bs-roformer-sw`

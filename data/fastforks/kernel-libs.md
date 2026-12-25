@@ -2,57 +2,58 @@
 
 ## Resumen
 
-`fastforks/kernel-libs` es un repositorio de Hugging Face que distribuye kernels CUDA precompilados para los backends `mode="kernels"` del proyecto fastforks. No es un modelo de lenguaje ni una red neuronal entrenada: es un contenedor de artefactos binarios (un fichero por librería, build y arquitectura de GPU) que la herramienta fastforks descarga bajo demanda y valida contra un SHA-256 declarado en el `manifest.toml` de cada librería antes de cargarlos.
+`fastforks/kernel-libs` no es un modelo de lenguaje, sino un repositorio de artefactos binarios: los kernels CUDA precompilados que alimentan los backends `mode="kernels"` de la librería [fastforks](https://github.com/kleinicke/fastforks). Cada archivo corresponde a una librería concreta, una build determinada y una arquitectura de GPU concreta, de modo que la librería descarga en tiempo de ejecución el binario que coincide con el hardware del usuario y lo verifica contra el SHA-256 registrado en el `manifest.toml` de la librería antes de cargarlo.
 
-El repositorio agrupa kernels para tareas de visión por computador, en particular estereoscopía y profundidad (FoundationStereo, CREStereo, RAFT-Stereo, IGEV, HITNet, MVSAnywhere, MoCha-Stereo), junto con primitivas de backbone y convolución (fastbb, deform_conv, cutlass_conv, fvm_conv) y un wrapper de la API backend de cuDNN 9. La mayoría de builds apuntan a CUDA 12.8, con algunos en CUDA 13.0, y cubren los targets sm_80, sm_86, sm_89, sm_90, sm_100, sm_120 y compute_80.
+El contenido cubre kernels de visión por computador y estereoscopía: disparidad y flujo óptico (FoundationStereo, CREStereo, RAFT-Stereo, IGEV, IGEV++, HITNet, MoCha-Stereo, DEFOM-Stereo, Fast-FoundationStereo, MVSAnywhere, NMRF), profundidad monocular (DPT), atención flash y normalizaciones para backbones (DINOv2, DINOv3, Restormer) y convoluciones fusionadas para clasificación y segmentación. Todas las builds del repositorio se compilan con CUDA 12.8 o 13.0 y apuntan a los mismos targets: `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120` y `compute_80`, es decir, desde A100 hasta Blackwell y RTX 50, pasando por RTX 30 y RTX 40.
 
-Su relevancia es práctica: evita compilar kernels CUDA desde cero en cada entorno, algo especialmente costoso en pipelines de visión por computador con dependencias de CUTLASS. El tamaño del repositorio es de 0,7 GB y la licencia se declara como "per-library", con código propio bajo Apache-2.0 y componentes derivados de CUTLASS bajo BSD-3-Clause.
+Su relevancia es de infraestructura: evita al usuario compilar CUTLASS y código CUDA propio, y fija por contrato de hash exactamente qué binario se ejecuta. El repositorio ocupa 1,0 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y su licencia es "per-library" (Apache-2.0 en la mayoría de librerías, y Apache-2.0 AND BSD-3-Clause cuando la build enlaza cabeceras de CUTLASS v4.7.1), por lo que no existe una licencia única para el conjunto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (coleccion de kernels CUDA precompilados, no un modelo neuronal) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | per-library: Apache-2.0 para codigo propio, Apache-2.0 AND BSD-3-Clause en builds contra headers de CUTLASS |
-| Formato de pesos | No disponible (artefactos binarios CUDA; validacion por SHA-256 via `manifest.toml`) |
-| Librerias incluidas | cfs, crestereo, cudnn_hacc, cutlass_conv, deform_conv, dpt_fused, fastbb, ffs_cutlass, fs, fs_cutlass, fvm_conv, fvm_extra, fvm_mb, fvm_r3, fvm_seg, hitnet, hitnet_conv, igev, igevpp, mocha, mvsanywhere |
-| Versiones de CUDA | 12.8 y 13.0 |
-| Targets de GPU | sm_80, sm_86, sm_89, sm_90, sm_100, sm_120, compute_80 |
-| Tamano del repositorio | 0,7 GB |
-| Libreria de carga | kernels |
+| Arquitectura | No aplica (no es un modelo neuronal): kernels CUDA precompilados para arquitecturas sm_80, sm_86, sm_89, sm_90, sm_100, sm_120 y compute_80 |
+| Parametros totales | No disponible (no es un modelo con pesos entrenados) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica; los kernels operan en fp16/fp32 segun la libreria, p. ej. `cudnn_hacc` usa convoluciones con acumulacion fp16) |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | per-library: Apache-2.0 en la mayoria de librerias; Apache-2.0 AND BSD-3-Clause en las que enlazan cabeceras CUTLASS v4.7.1 (`cutlass_conv`, `dpt_fused`, `ffs_cutlass`, `fs_cutlass`, `fvm_conv`, `hitnet_conv`) |
+| Formato de pesos | No disponible (artefactos binarios CUDA, un archivo por libreria, build y arquitectura de GPU; verificacion SHA-256 contra `manifest.toml`) |
+| Tamano del repositorio | 1,0 GB |
+| Versiones de CUDA | 12.8 (mayoria) y 13.0 (`fvm_conv` build f1d064e539e1, `igevpp`, `mocha`) |
+| Librerias incluidas | 20 builds: `cfs`, `crestereo`, `cudnn_hacc`, `cutlass_conv`, `deform_conv`, `dpt_fused`, `fastbb`, `ffs_cutlass`, `fs`, `fs_cutlass`, `fvm_conv` (x2), `fvm_extra`, `fvm_mb`, `fvm_r3`, `fvm_seg`, `hitnet`, `hitnet_conv`, `igev`, `igevpp`, `mocha`, `mvsanywhere` |
+| Libreria de carga | kernels (campo `libreria` del repo) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, por lo que no hay arquitectura de red, dataset ni proceso de RLHF que describir. El repositorio contiene código CUDA compilado para distintas arquitecturas de GPU, generado a partir de forks propios de fastforks sobre proyectos de visión por computador y de primitivas reutilizables. Cada entrada del manifiesto documenta la librería, el hash del build, la versión de CUDA, los targets soportados, la licencia y el proyecto del que deriva.
+No hay red neuronal ni entrenamiento: el repositorio distribuye código CUDA compilado. El inventario de builds y su procedencia es el siguiente: `cfs` (disparidad C-FoundationStereo, kernels `tao_qkv` y `tao_post`, código propio sin código de NVIDIA); `crestereo` (ruta rápida de CREStereo, `agcl_corr` y `flow_pack`); `cudnn_hacc` (envoltorio ctypes de la API backend de cuDNN 9 para convoluciones con acumulación fp16, usando la libcudnn que ya distribuye PyTorch); `cutlass_conv` (forks propios de RAFT-Stereo e IGEV); `deform_conv` (convolución deformable modulada fusionada con GEMM implícito y WMMA, con la matemática de `modulated_deform_conv` de mmdetection tal como la usa AANet); `dpt_fused` (fork de profundidad monocular, `mfs_fused.cu` y `mono_kernels.cu`); `fastbb` (kernels de backbone: flash attention con `head_dim` 64, instance norm NHWC, RoPE q/k de DINOv3 en sitio, kernels LayerNorm, depthwise y GELU-gate de Restormer, y `win_rpe_attn`, la atención de ventana fusionada del fork de NMRF); `ffs_cutlass` (fork de Fast-FoundationStereo); `fs` y `fs_cutlass` (fork de FoundationStereo escrito sobre los kernels propios de RAFT/IGEV); `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3` y `fvm_seg` (convoluciones fusionadas, extra, mbconv, r3 y kernels de segmentación `msda_self_h`, `ln_gather_h`, `gather_add_ln_h` de fast-vision-models); `hitnet` y `hitnet_conv` (fork de HITNet: coste de inicialización por nivel y argmin, SAD por tiles, SAD de refinamiento por warp, primera convolución y convolución transpuesta de la cabeza de características); `igev` (capas de la familia IGEV, `defom_lookup` del fork de DEFOM-Stereo y códigos de activación silu/gelu del fork de WAFT-Stereo); `igevpp` (rutas de kernels de IGEV++ / GREAT-IGEV, con `geo_lookup8` que extiende `geo_lookup` de igev); `mocha` (fork de MoCha-Stereo, `lstm_gates`); y `mvsanywhere` (fork de MVSAnywhere con volumen de coste fusionado y pooling del stem, código propio sin código de Niantic ni Adobe).
 
-Entre las innovaciones técnicas destacables del contenido figuran: atención flash para `head_dim` 64 y RoPE in-place de DINOv3 en `fastbb`; convolución deformable modulada fusionada con GEMM implícito y WMMA en `deform_conv`; kernels de coste y argmin por nivel, SAD por tiles y refinamiento warp SAD en `hitnet`; y kernels de gates LSTM en `mocha`. Los builds que dependen de CUTLASS v4.7.1 incorporan código BSD-3-Clause, documentado en `THIRD_PARTY_NOTICES.md`.
+El modelo de integridad es parte central del diseño: fastforks descarga el binario bajo demanda y comprueba cada archivo contra el SHA-256 del `manifest.toml` de la librería, de forma que nada se carga sin esa verificación. Cada manifest registra además la cadena de herramientas (toolkit CUDA y compilador de host) empleada en su build. Las builds que compilan contra cabeceras CUTLASS v4.7.1 incluyen código de CUTLASS bajo BSD-3-Clause, documentado en `THIRD_PARTY_NOTICES.md`; el código propio de los kernels es Apache-2.0.
 
 ## Capacidades
 
-- Distribución de kernels CUDA precompilados para múltiples arquitecturas de GPU (Ampere, Ada, Hopper, Blackwell y compute_80).
-- Descarga bajo demanda desde la herramienta fastforks con verificación de integridad SHA-256 mediante `manifest.toml`.
-- Kernels de estereoscopía y estimación de disparidad: FoundationStereo (`fs`, `fs_cutlass`, `ffs_cutlass`, `cfs`), CREStereo, RAFT-Stereo, IGEV, IGEV++, HITNet, MVSAnywhere y MoCha-Stereo.
-- Kernels de profundidad monocular y transformers de visión: `dpt_fused`, `fastbb` (atención flash, instance norm NHWC, RoPE, LayerNorm, depthwise, GELU-gate, atención de ventana fusionada).
-- Convoluciones fusionadas: `deform_conv` (convolución deformable modulada), `cutlass_conv`, `fvm_conv`, `hitnet_conv`.
-- Wrapper ctypes de la API backend de cuDNN 9 para convoluciones con acumulación fp16 (`cudnn_hacc`).
-- Kernels de segmentación y clasificación de fast-vision-models (`fvm_seg`, `fvm_mb`, `fvm_r3`, `fvm_extra`).
-- No se declaran capacidades de generación de texto, razonamiento, tool calling, agentes ni multilingüismo, por no ser un modelo de lenguaje.
+- Distribución de kernels CUDA precompilados con descarga bajo demanda y verificación obligatoria de integridad por SHA-256 antes de la carga.
+- Cobertura multiarquitectura en una misma build: `sm_80` (A100), `sm_86` (RTX 30), `sm_89` (RTX 40, L40), `sm_90` (H100), `sm_100` (B200 y familia Blackwell数据中心), `sm_120` (RTX 50) y `compute_80` como fallback PTX.
+- Kernels de estereoscopía y flujo óptico: correlación y volumen de coste, búsqueda, refinamiento y postprocesado para FoundationStereo, CREStereo, RAFT-Stereo, IGEV, IGEV++, HITNet, MoCha-Stereo, Fast-FoundationStereo, DEFOM-Stereo y MVSAnywhere.
+- Kernels de profundidad monocular y segmentación: `mfs_fused`, `msda_self_h`, `ln_gather_h`, `gather_add_ln_h`.
+- Kernels de atención y normalización para backbones: flash attention con `head_dim` 64, esquema de online-softmax estilo DINOv2, RoPE de DINOv3 en sitio, LayerNorm/depthwise/GELU-gate de Restormer y atención de ventana fusionada con RPE.
+- Convoluciones optimizadas: convolución fusionada con CUTLASS, convolución deformable modulada con GEMM implícito y WMMA, mbconv y convoluciones r3.
+- Aceleración de cuDNN sin compilación propia: envoltorio ctypes sobre cuDNN 9 para convoluciones con acumulación fp16.
+- Trazabilidad de build: versión de CUDA, commit de origen, toolkit, compilador y licencia por librería.
+- No disponible: generación de texto, razonamiento, código, matemáticas, visión de extremo a extremo, tool calling, agentes, capacidades multilingües ni modos de pensamiento. Este repositorio no expone ninguna de esas funciones; solo aporta kernels que otras librerías invocan.
 
 ## Casos de uso
 
-- Inferencia estereoscópica en producción: cargar los kernels `fs` o `fs_cutlass` para ejecutar FoundationStereo sobre GPUs Ampere o superiores sin compilar CUDA en el servidor, reduciendo el tiempo de arranque de contenedores.
-- Estimación de profundidad monocular: usar `dpt_fused` en pipelines de percepción para vehículos o robótica, aprovechando los kernels fusionados de `mfs_fused.cu` y `mono_kernels.cu`.
-- Backbones de visión de alto rendimiento: emplear `fastbb` para atención flash con `head_dim` 64, RoPE de DINOv3 y LayerNorm/depthwise/GELU-gate de Restormer en modelos de clasificación y segmentación.
-- Segmentación con atención de ventana: integrar `win_rpe_attn` de `fastbb` en modelos tipo NMRF para tareas de segmentación densa con ventanas deslizantes.
-- Convoluciones deformables en detección: usar `deform_conv` como sustituto acelerado de `modulated_deform_conv` de mmdetection en arquitecturas como AANet.
-- Convoluciones fp16 con acumulación: aprovechar `cudnn_hacc` para acelerar convoluciones en modelos de visión que ya dependen de la libcudnn incluida en PyTorch.
-- Despliegue reproducible en CI/CD: verificar los hashes SHA-256 de cada kernel en `manifest.toml` durante la construcción de imágenes para garantizar que los binarios cargados coinciden con los builds auditados.
-- Investigación en visión estéreo: reutilizar los kernels de IGEV, HITNet, MVSAnywhere y MoCha-Stereo en experimentos comparativos sin recompilar cada fork.
+- Estereoscopía de alta resolución en producción: `fs`, `fs_cutlass` y `ffs_cutlass` entregan las rutas aceleradas de FoundationStereo y Fast-FoundationStereo para pipelines de disparidad densa; el usuario evita compilar CUTLASS y obtiene binarios para su SM concreto con verificación de hash.
+- Visión robótica y automoción con profundidad monocular: `dpt_fused` proporciona los kernels fusionados de un fork de DPT (`mfs_fused.cu`, `mono_kernels.cu`) que reducen lanzamientos de kernel en inferencia por frame.
+- Segmentación y detección con atención deformable: `fvm_seg` y `deform_conv` cubren `msda_self_h` y la convolución deformable modulada que usa AANet, útiles en modelos tipo Mask2Former o detectores con muestreo deformable.
+- Clasificación y backbones en tiempo real: `fvm_conv`, `fvm_mb`, `fvm_r3`, `fvm_extra` y `fastbb` sustituyen convoluciones y normalizaciones genéricas por versiones fusionadas en NHWC, con kernels específicos para DINOv2/DINOv3 y Restormer.
+- Reconstrucción 3D multi-vista: `mvsanywhere` aporta el volumen de coste fusionado y el pooling del stem para MVSAnywhere, y `igevpp` cubre las rutas de IGEV++/GREAT-IGEV con `geo_lookup8`.
+- Esteroscopía en tiempo real embebida o de borde: `crestereo` (ruta rápida con `agcl_corr`) y `hitnet` (coste por niveles, SAD por tiles y por warp) están pensados para presupuestos de latencia ajustados.
+- Aceleración de convoluciones fp16 sin toolchain propia: `cudnn_hacc` permite invocar la API backend de cuDNN 9 desde Python con la libcudnn que ya viene con PyTorch, sin necesidad de compilar nada.
+- Flujo óptico y video: `igev` y `mocha` incluyen kernels de capas recurrentes (`lstm_gates`) y `defom_lookup`, aplicables a estimación de movimiento y seguimiento.
+- Integración en CI/CD de visión: al estar versionadas por build y hash, las builds se pueden fijar en un pipeline y auditar la cadena de herramientas registrada en cada manifest.
 
 ## Benchmarks y rendimiento
 
@@ -60,33 +61,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo de visión que consuma los kernels, no del repositorio en sí).
-- GPUs compatibles: arquitecturas sm_80 (A100), sm_86 (RTX 3090, A10), sm_89 (RTX 4090, L40), sm_90 (H100), sm_100 (B200) y sm_120 (RTX 50xx), además de compute_80 para JIT.
-- Cabe en GPU consumer: sí, en tarjetas con compute capability 8.6 o 8.9 (RTX 3090, RTX 4090) y 12.0 (RTX 50xx), siempre que el modelo de visión asociado quepa en VRAM.
-- Opciones de despliegue: carga mediante la herramienta fastforks (`mode="kernels"`), que descarga el binario adecuado y valida su SHA-256. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- GPU compatible obligatoria: el repositorio solo contiene código para `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120` y `compute_80`. GPUs anteriores a Ampere (sm_75 y previas) no están cubiertas por estos binarios.
+- VRAM: no disponible. El repositorio no incluye pesos de modelos; el consumo de memoria depende del modelo que invoque cada kernel (estereoscopía densa, DPT, segmentación, etc.) y no se documenta aquí.
+- GPUs objetivo: A100 y A30 (`sm_80`), RTX 30 y A40/A10 (`sm_86`), RTX 40, L40 y L4 (`sm_89`), H100/H200 (`sm_90`), B200 y Blackwell de centro de datos (`sm_100`), RTX 50 (`sm_120`). `compute_80` actúa como fallback PTX.
+- Cabe en GPU de consumo: sí, en RTX 30 y RTX 40 (sm_86 y sm_89) y en RTX 50 (sm_120), siempre que el modelo que use los kernels quepa en la VRAM de la tarjeta. No hay datos de VRAM por kernel.
+- Requisitos de software: toolkit CUDA 12.8 para la mayoría de builds y CUDA 13.0 para `fvm_conv` (build f1d064e539e1), `igevpp` y `mocha`. La cadena de herramientas y el compilador de host exactos de cada build están en su manifest.
+- Opciones de despliegue: carga a través de la librería fastforks (`mode="kernels"`, verificación SHA-256 contra `manifest.toml`), que descarga el binario bajo demanda. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje.
+- Dependencias: `cudnn_hacc` requiere la libcudnn 9 que distribuye PyTorch; `cutlass_conv`, `dpt_fused`, `ffs_cutlass`, `fs_cutlass`, `fvm_conv` y `hitnet_conv` se compilan contra cabeceras CUTLASS v4.7.1.
+- Latencia y throughput: no disponible. No se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Targets CUDA | Licencia | Distribucion |
-|---|---|---|---|---|
-| fastforks/kernel-libs | Kernels CUDA precompilados para visión | sm_80 a sm_120 y compute_80 | per-library (Apache-2.0 / BSD-3-Clause) | Hugging Face, descarga bajo demanda |
-| Compilacion local de forks (FoundationStereo, IGEV, etc.) | Codigo fuente CUDA | Depende del entorno | Segun cada fork | Repositorios GitHub |
-| Wheels de PyTorch con extensiones CUDA | Binarios Python + CUDA | Depende del build | BSD-3-Clause | PyPI / indices de PyTorch |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No disponible. No se han proporcionado alternativas comparables en la información recibida. Como referencia estructural, el repositorio cumple una función análoga a la de los paquetes de kernels precompilados de librerías como flash-attention o xFormers (distribuir binarios por arquitectura de GPU en lugar de obligar a compilar), pero no hay datos que permitan una comparación cuantitativa con ellos, y el alcance aquí es específicamente visión y estereoscopía.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o similares.
-- La licencia es "per-library": cada kernel puede tener condiciones distintas (Apache-2.0, o Apache-2.0 AND BSD-3-Clause si se compiló contra CUTLASS). Es obligatorio revisar `LICENSE` y `THIRD_PARTY_NOTICES.md` antes de uso comercial.
-- Los kernels solo cubren las arquitecturas listadas; GPUs fuera de sm_80 a sm_120 o compute_80 no están soportadas por los binarios precompilados.
-- La mayúscula parte de las builds usan CUDA 12.8; solo `fvm_conv`, `igevpp` y `mocha` tienen build en CUDA 13.0, lo que puede limitar la compatibilidad con entornos más recientes.
-- Dependencia de la herramienta fastforks y de su verificación SHA-256: cargar los binarios fuera de ese flujo elimina la garantía de integridad.
-- El repositorio no documenta idiomas, sesgos ni riesgos de alucinación por no ser un modelo generativo.
-- El tamaño de 0,7 GB puede crecer con nuevas builds y arquitecturas; conviene fijar versiones concretas en producción.
+- No es un modelo: no tiene pesos, tokenizer, pipeline ni capacidades de generación. Cualquier ficha que lo trate como modelo de lenguaje sería incorrecta.
+- Licencia heterogénea: el conjunto es `per-library`. La mayoría de librerías son Apache-2.0, pero seis builds incorporan CUTLASS bajo BSD-3-Clause y dependen de `THIRD_PARTY_NOTICES.md`. Hay que revisar la licencia de cada librería concreta antes de su uso comercial y no asumir una licencia única para el repositorio.
+- Dependencia crítica de la verificación de integridad: la librería no carga nada sin comprobar el SHA-256 contra `manifest.toml`. Si un manifest se modifica o un binario se sustituye, la carga fallará; no se debe desactivar ese control en producción.
+- Cobertura de hardware restringida: sin soporte para GPUs anteriores a Ampere (sm_75 o inferiores) ni para aceleradores no NVIDIA.
+- Fragmentación por versión de CUDA: conviven builds de 12.8 y 13.0. Un entorno con una sola versión de toolkit puede no ser compatible con todas las librerías (`igevpp`, `mocha` y una build de `fvm_conv` requieren 13.0).
+- Ausencia de métricas: no hay benchmarks, latencias ni consumos de memoria publicados, por lo que el rendimiento real no puede evaluarse a partir de esta ficha.
+- Repositorio sin tracción pública: 0 descargas y 0 likes en el momento de la consulta, y proyecto de autor único, lo que implica un riesgo de mantenimiento y de soporte a tener en cuenta.
+- Acoplamiento a forks propios: la procedencia de cada kernel es un fork del autor con un commit concreto. Los cambios en los repositorios originales (RAFT, IGEV, HITNet, MVSAnywhere, DINOv3, Restormer) no se incorporan automáticamente.
+- Sin documentación de idiomas ni de sesgos: no aplica y no hay información al respecto; no debe interpretarse como ausencia de sesgo en los modelos que consuman estos kernels.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fastforks/kernel-libs
-- Proyecto fastforks en GitHub: https://github.com/kleinicke/fastforks
+- Librería fastforks en GitHub: https://github.com/kleinicke/fastforks
+- Licencia del código propio de los kernels: `LICENSE` (Apache-2.0) dentro del repositorio
+- Avisos de terceros y CUTLASS (BSD-3-Clause): `THIRD_PARTY_NOTICES.md` dentro del repositorio
+- Manifiestos de build con SHA-256, toolkit y compilador: `manifest.toml` de cada librería en la librería fastforks
+- Hilos del autor y forks citados en la model card (no se han proporcionado URL completas): FoundationStereo-cfs (commit c5adca8), CREStereo (pinned/CREStereo ad18c8c), RAFT-Stereo / IGEV (`cuda-kernels` 683f110, 25aeee1), DPT/mono-depth (`attempt/trtgap` 2171802), Fast-FoundationStereo (`attempt/trtgap` c9f070b), HITNet (efe9fb7), DEFOM-Stereo (0bd7847), WAFT-Stereo (8dec350), MoCha-Stereo (08b4e31), MVSAnywhere (496243b)

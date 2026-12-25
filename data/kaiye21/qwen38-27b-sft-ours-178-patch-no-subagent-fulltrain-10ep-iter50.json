@@ -5,7 +5,7 @@
   "author": "kaiye21",
   "url": "https://huggingface.co/kaiye21/qwen38-27b-sft-ours-178-patch-no-subagent-fulltrain-10ep-iter50",
   "created_at": "2026-12-24T03:31:08.000Z",
-  "updated_at": "2026-12-24T03:34:14.000Z",
+  "updated_at": "2026-12-24T08:45:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 9,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

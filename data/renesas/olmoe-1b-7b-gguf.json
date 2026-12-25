@@ -5,7 +5,7 @@
   "author": "Renesas",
   "url": "https://huggingface.co/Renesas/OLMoE-1B-7B-GGUF",
   "created_at": "2026-12-24T17:08:02.000Z",
-  "updated_at": "2026-12-24T17:08:03.000Z",
+  "updated_at": "2026-12-25T01:45:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

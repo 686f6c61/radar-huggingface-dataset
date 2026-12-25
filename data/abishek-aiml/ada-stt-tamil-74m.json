@@ -5,7 +5,7 @@
   "author": "abishek-aiml",
   "url": "https://huggingface.co/abishek-aiml/ada-stt-tamil-74m",
   "created_at": "2026-12-09T06:29:52.000Z",
-  "updated_at": "2026-12-11T15:52:13.000Z",
+  "updated_at": "2026-12-25T05:12:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 218,
+  "downloads_30d": 240,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Abhisheka - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Abhisheka",
-      "snippet": "Abhishek (Tamil: அபிஷேகம், Sanskrit: अभिषेक, romanized: Abhiṣeka) is a religious rite or method of prayer in which a devotee …Read more"
-    }
-  ]
+  "sources": []
 }

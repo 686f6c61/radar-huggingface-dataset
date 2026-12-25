@@ -5,7 +5,7 @@
   "author": "mobilint",
   "url": "https://huggingface.co/mobilint/YOLOv8n_face",
   "created_at": "2026-12-15T12:04:31.000Z",
-  "updated_at": "2026-12-15T12:04:36.000Z",
+  "updated_at": "2026-12-24T22:13:30.000Z",
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

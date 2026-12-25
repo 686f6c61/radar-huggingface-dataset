@@ -2,97 +2,100 @@
 
 ## Resumen
 
-CryptoReasoner-20B-Graph-Proofs es un adaptador LoRA publicado por el usuario itsalissonsilva sobre el modelo base openai/gpt-oss-20b. Su propósito es muy específico: generar certificados constructivos para grafos de cifrado simbólico finitos, es decir, producir pruebas verificables de alcanzabilidad o imposibilidad de ataque en un modelo formal de protocolo criptográfico. No es un modelo de propósito general, sino un artefacto de investigación orientado a razonamiento simbólico dentro del dominio criptográfico.
+CryptoReasoner-20B-Graph-Proofs es un adaptador LoRA publicado por el usuario itsalissonsilva sobre el modelo base openai/gpt-oss-20b. No es un modelo completo, sino un conjunto de pesos PEFT (rank 32, solo en proyecciones de atención) entrenado para una tarea muy concreta: generar certificados de alcanzabilidad simbólica en grafos criptográficos sintéticos. El modelo recibe átomos conocidos inicialmente, hechos cifrados y un secreto objetivo, y devuelve un certificado JSON con la aserción de alcanzabilidad y la lista ordenada de índices de hechos que justifican la deducción.
 
-El adaptador se distribuye como pesos PEFT (LoRA de solo atención, rank 32 por proyección) y se acompaña de un kernel determinista que valida de forma independiente los certificados generados. El autor reporta una mejora sustancial frente al modelo base en la tasa de certificados válidos sobre conjuntos de evaluación retenidos, lo que lo convierte en un caso interesante de especialización estrecha mediante fine-tuning ligero.
+La relevancia de este adaptador es metodológica más que de producto: demuestra que un ajuste fino ligero (el repositorio ocupa 0,1 GB) puede elevar la tasa de certificados válidos del 2,1% del modelo base al 51,0% en 96 casos retenidos, medido con un kernel verificador determinista independiente. La arquitectura subyacente es la del modelo base gpt-oss-20b, con una ventana de contexto y unos parámetros que dependen por completo de dicho modelo; el adaptador no modifica el vocabulario ni la longitud de contexto.
 
-La relevancia actual radica en su enfoque metodológico: evaluación emparejada, splits congelados, verificación de tensores convertidos y comprobación determinista de resultados. Es un ejemplo de cómo documentar un adaptador de investigación con rigor reproducible, aunque su alcance práctico está limitado al dominio y a la disponibilidad de un benchmark concreto.
+El proyecto está orientado a investigación y tiene un alcance deliberadamente acotado: las métricas solo son válidas para las reglas simbólicas del benchmark sintético utilizado, y el propio autor recomienda aceptar únicamente certificados que un verificador exacto marque como válidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base openai/gpt-oss-20b) con adaptador LoRA de solo atención |
-| Parametros totales | 20B en el modelo base; el adaptador LoRA añade un subconjunto no especificado |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la evaluación usó BF16 para el base y FP32 para el adaptador) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre openai/gpt-oss-20b; LoRA solo en proyecciones de atencion, rank 32 original por proyeccion |
+| Parametros totales | No disponible (depende del modelo base gpt-oss-20b; el adaptador ocupa 0,1 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el autor evalua con base en BF16 y adaptador en FP32 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria PEFT; 192 tensores convertidos a FP32 verificados tras la carga) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre openai/gpt-oss-20b mediante LoRA de solo atención, con rank 32 por proyección. El autor indica que los nombres de módulos de atención de Tinker se mapearon a los nombres equivalentes en Hugging Face, y que se verificaron los 192 tensores convertidos a FP32 tras la carga, comprobando además que el hash de tokens de cada prompt coincidía con el fixture nativo. La revisión del modelo base está fijada en `6cee5e81ee83917806bbde320786a8fb61efebee`.
+El modelo es un adaptador LoRA entrenado sobre openai/gpt-oss-20b con la libreria PEFT. El adaptador aplica LoRA únicamente a las proyecciones de atención, con rank 32 por proyección. Los nombres de modulo de atención originales de Tinker se mapearon a los nombres de modulo de atención de Hugging Face para permitir la carga en el ecosistema transformers/PEFT. La revision base fijada es `6cee5e81ee83917806bbde320786a8fb61efebee`.
 
-El entrenamiento se realizó sobre el dataset itsalissonsilva/crypto-protocol-traces-synthetic, que contiene trazas de protocolos criptográficos con etiquetas deterministas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacable no está en la arquitectura, sino en el pipeline de evaluación: splits congelados mediante hash con sal, resultados emparejados, verificación independiente de certificados mediante un kernel determinista y comprobaciones de conversión de pesos.
+El entrenamiento utiliza el dataset sintetico `itsalissonsilva/crypto-protocol-traces-synthetic`, que contiene trazas de protocolos criptograficos con etiquetas deterministas. El adaptador aprende a producir certificados de alcanzabilidad (afirmacion sobre si un secreto es alcanzable y lista ordenada de indices de hechos que forman la cadena de deduccion). La evaluacion se realizo en una GPU NVIDIA A100-SXM4-80GB con inferencia del base en BF16 y pesos del adaptador en FP32. En la conversion se verificaron los 192 tensores FP32 tras la carga y se comprobo que cada hash de token de prompt coincidia con el fixture nativo. No se informa de datos sobre RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de certificados constructivos para grafos de cifrado simbólico finitos.
-- Razonamiento simbólico dentro del dominio criptográfico (alcanzabilidad e imposibilidad de ataque).
-- Producción de salidas verificables de forma independiente por un kernel determinista incluido en el repositorio.
-- Ejecución mediante la clase `ProofPolicy` del paquete `proof.py` incluido en el repositorio.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües: no disponibles.
+- Generacion de certificados de alcanzabilidad simbolica en forma JSON con los campos `secret_unreachable` y `steps` (lista ordenada de indices de hechos).
+- Razonamiento multi-paso encadenado sobre hechos cifrados y claves conocidas (deduccion de cadena: `k1` revela `k2`, `k2` revela `secret`).
+- Salida estructurada verificable de forma determinista por un kernel independiente (`crypto_compact_kernel.check`).
+- Integracion con el ecosistema PEFT/transformers mediante la clase `ProofPolicy` del repositorio.
+- Capacidad de generalizacion limitada a estructuras de grafo no vistas (21,9% de certificados validos en el split de estructuras no vistas).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Tool calling, agentes, vision, audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Verificación de protocolos criptográficos en fase de diseño: el modelo genera certificados que el kernel determinista valida, permitiendo comprobar propiedades de alcanzabilidad sobre modelos formales antes de implementar el protocolo.
-- Investigación en razonamiento simbólico: sirve como banco de pruebas para estudiar cómo el fine-tuning LoRA modifica la capacidad de un modelo base para producir pruebas formales en dominios estructurados.
-- Auditoría asistida de modelos de amenaza: dado un grafo de cifrado simbólico, el adaptador puede proponer certificados que un analista revisa y contrasta con el kernel.
-- Docencia en criptografía formal: permite ilustrar la diferencia entre una respuesta plausible y un certificado verificable, usando el kernel como árbitro.
-- Evaluación de adaptadores especializados: el repositorio incluye splits congelados, resultados emparejados y fixtures que pueden reutilizarse para comparar otras estrategias de fine-tuning sobre el mismo benchmark.
-- Reproducción de experimentos: el pipeline documentado (conversión de tensores, verificación de hashes de prompts, evaluación emparejada) sirve como plantilla para publicar adaptadores de investigación reproducibles.
+- Verificacion formal de cadenas de deduccion criptografica en entornos de investigacion: el modelo propone un certificado ordenado y un kernel determinista independiente lo valida, de modo que solo se aceptan pruebas comprobadas, lo que encaja en pipelines donde la correccion es el requisito prioritario.
+- Analisis de protocolos simbologicos tipo Dolev-Yao en laboratorio: dado un conjunto de claves iniciales y hechos cifrados, el modelo genera la secuencia de revelaciones que conduce al secreto, acelerando la exploracion manual de trazas.
+- Generacion de datos de entrenamiento etiquetados para otros modelos de razonamiento simbolico: la salida estructurada con indices de hechos permite filtrar automaticamente ejemplos correctos mediante el verificador y construir conjuntos de alta precision.
+- Deteccion de secretos alcanzables en configuraciones de cifrado simplificadas: el campo `secret_unreachable` funciona como prediccion binaria que puede usarse como primera pasada en auditorias de modelos de amenaza sinteticos.
+- Evaluacion comparativa de tecnicas de ajuste fino en tareas de razonamiento simbolico: el par base/adaptador con el mismo fixture congelado permite medir la ganancia de LoRA de forma reproducible (2,1% frente a 51,0%).
+- Docencia e investigacion sobre razonamiento neurosimbolico: el ejemplo minimo incluido en la model card (dos hechos, una clave inicial) sirve para ilustrar como se combina un LM con un verificador determinista en un bucle de validacion.
+- Integracion en pruebas de propiedad de sistemas de gestion de claves a escala reducida: el modelo puede proponer cadenas candidatas sobre grafos pequeños y el checker descarta las invalidas antes de aceptar cualquier conclusion.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card. La evaluación de Hugging Face usa 96 casos retenidos emparejados; la evaluación nativa en Tinker usa 768 casos retenidos.
+Los resultados publicados corresponden a la tasa de certificados validos evaluados con el kernel verificador incluido en el repositorio. Se comparan el adaptador y el modelo base sobre los mismos prompts congelados y los mismos ajustes de decodificacion.
 
 | Split | Casos | Base | Adaptador |
 |---|---:|---:|---:|
-| Todos los casos (HF) | 96 | 2.1% | 51.0% |
-| Grafos más profundos (HF) | 32 | 3.1% | 46.9% |
-| Distribución familiar (HF) | 32 | 3.1% | 84.4% |
-| Estructuras de grafo no vistas (HF) | 32 | 0.0% | 21.9% |
-| Evaluación nativa completa (Tinker) | 768 | 4.9% | 55.7% |
-| Mismos 96 casos en evaluación nativa | 96 | 3.1% | 53.1% |
+| Todos los casos (replay en Hugging Face) | 96 | 2,1% | 51,0% |
+| Grafos mas profundos | 32 | 3,1% | 46,9% |
+| Distribucion familiar | 32 | 3,1% | 84,4% |
+| Estructuras de grafo no vistas | 32 | 0,0% | 21,9% |
 
-La ganancia emparejada en la evaluación de HF fue de +49.0 puntos porcentuales (intervalo bootstrap agrupado al 95%: +35.4 a +61.5). La métrica es la tasa de certificados válidos.
+| Evaluacion | Casos | Base | Adaptador |
+|---|---:|---:|---:|
+| Evaluacion nativa completa en Tinker | 768 | 4,9% | 55,7% |
+| Subconjunto nativo de los 96 casos del replay | 96 | 3,1% | 53,1% |
+
+La ganancia pareada en los 96 casos del replay en Hugging Face es de +49,0 puntos porcentuales, con un intervalo bootstrap por grupos del 95% de +35,4 a +61,5. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- La configuración medida por el autor usó una NVIDIA A100-SXM4-80GB con inferencia del base en BF16 y pesos del adaptador en FP32.
-- VRAM estimada para el modelo base de 20B en BF16: aproximadamente 40 GB solo para pesos, más overhead de activaciones y KV cache; no se dispone de cifras oficiales para cuantizaciones del adaptador.
-- GPU recomendadas según la configuración reportada: A100 80GB. Para el base en cuantización de 8 o 4 bits podrían considerarse GPUs consumer de gama alta, pero no hay datos publicados que lo confirmen para este adaptador.
-- Opciones de despliegue: el autor documenta el uso del paquete PEFT con la clase `ProofPolicy` y `requirements.txt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor evalua sobre una NVIDIA A100-SXM4-80GB con el modelo base en BF16 y el adaptador en FP32. El adaptador en si ocupa 0,1 GB.
+- GPU recomendadas: A100-SXM4-80GB (configuracion usada en la evaluacion). Para el modelo base gpt-oss-20b se requiere una GPU con memoria suficiente para pesos en BF16 o cuantizados; no se facilitan cifras concretas en la informacion disponible.
+- Ajuste en GPU de consumo: no disponible; el adaptador es ligero, pero el modelo base de 20B condiciona el requisito de memoria.
+- Opciones de despliegue: la model card proporciona un flujo en Python con PEFT y transformers (`ProofPolicy`), requiriendo instalar `requirements.txt` y descargar los archivos Python del repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La búsqueda web solo devuelve referencias a un dataset relacionado del mismo autor y a una nota sobre FlashProve de Anthropic, que aborda un problema distinto (pruebas criptográficas de procedencia de inferencia), por lo que no constituye una alternativa comparable en la tarea de generación de certificados sobre grafos de cifrado simbólico.
+No se dispone de modelos comparables evaluados sobre el mismo benchmark sintetico ni con la misma tarea de generacion de certificados verificables. La unica comparacion disponible es frente al modelo base sin adaptador, resumida en la tabla siguiente.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CryptoReasoner-20B-Graph-Proofs | 20B (base) + LoRA | no disponible | apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tasa de certificados validos (96 casos) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| openai/gpt-oss-20b (base) | no disponible | no disponible | 2,1% | no disponible | Hugging Face |
+| CryptoReasoner-20B-Graph-Proofs (adaptador) | adaptador LoRA de 0,1 GB sobre base de 20B | heredado del base | 51,0% | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El rendimiento varía notablemente según la familia y profundidad del grafo: 84.4% en distribución familiar frente a 21.9% en estructuras no vistas.
-- La tasa de certificados válidos es del 51.0% en la evaluación de HF, lo que implica que aproximadamente la mitad de las salidas no superan la verificación del kernel.
-- El modelo está especializado en un dominio muy estrecho; no debe emplearse como modelo de propósito general.
-- No se documentan sesgos conocidos, pero tampoco se ha realizado una evaluación de sesgos.
-- Riesgo de alucinación inherente a los modelos de lenguaje: la verificación mediante el kernel determinista es obligatoria antes de aceptar cualquier certificado.
-- No se especifican los idiomas soportados ni el comportamiento multilingüe.
-- La licencia apache-2.0 permite uso comercial, pero debe respetarse la licencia del modelo base openai/gpt-oss-20b, cuyos términos no se detallan en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día; se trata de una publicación de investigación sin validación externa conocida.
-- No se dispone de información sobre latencia, throughput ni requisitos de memoria para cuantizaciones del adaptador.
+- Las metricas (51,0% en 96 casos, 21,9% en estructuras no vistas) solo son validas para las reglas simbolicas del benchmark sintetico utilizado; no hay evidencia de transferencia a criptografia real.
+- El rendimiento varia segun la familia de grafo y la profundidad; en estructuras no vistas cae al 21,9%, por lo que no es fiable como razonador general.
+- Riesgo de alucinacion de pasos: casi la mitad de los certificados generados resultan invalidos, de modo que el modelo no debe usarse sin el verificador determinista (`crypto_compact_kernel.check`).
+- La licencia del adaptador es Apache 2.0, pero la disponibilidad comercial del modelo base subyacente no aparece en la informacion proporcionada; conviene verificarla antes de un uso en produccion.
+- No hay informacion sobre sesgos, idiomas soportados, contexto efectivo ni cuantizacion, por lo que estos aspectos no pueden evaluarse con los datos disponibles.
+- El repositorio tiene 37 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto de investigacion reciente y poco rodado.
+- El autor recomienda fijar la revision del modelo base (`6cee5e81ee83917806bbde320786a8fb61efebee`) y aceptar solo certificados que el verificador marque como validos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/itsalissonsilva/CryptoReasoner-20B-Graph-Proofs
-- Dataset de entrenamiento: https://huggingface.co/datasets/itsalissonsilva/crypto-protocol-traces-synthetic/tree/f32dedb95a889ae8ff550eb61ca2e8a1bd9db5f9
-- Trabajo de evaluación en Hugging Face: https://huggingface.co/jobs/itsalissonsilva/6aee41330e0338d1bb822d10
-- Dataset relacionado del mismo autor: https://huggingface.co/datasets/itsalissonsilva/crypto-arithmetic-proofs-synthetic/viewer
-- Nota sobre FlashProve de Anthropic (contexto, no comparable): https://www.unite.ai/anthropic-releases-flashprove-for-cryptographic-ai-inference-proofs/
+- Dataset sintetico: https://huggingface.co/datasets/itsalissonsilva/crypto-protocol-traces-synthetic
+- Revision del dataset: https://huggingface.co/datasets/itsalissonsilva/crypto-protocol-traces-synthetic/tree/f32dedb95a889ae8ff550eb61ca2e8a1bd9db5f9
+- Jobs de evaluacion en Hugging Face: https://huggingface.co/jobs/itsalissonsilva/6aee41330e0338d1bb822d10
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b

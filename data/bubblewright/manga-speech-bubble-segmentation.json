@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "bubblewright/manga-speech-bubble-segmentation",
+  "slug": "bubblewright-manga-speech-bubble-segmentation",
+  "author": "bubblewright",
+  "url": "https://huggingface.co/bubblewright/manga-speech-bubble-segmentation",
+  "created_at": "2026-12-25T08:54:07.000Z",
+  "updated_at": "2026-12-25T09:00:14.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "manga",
+    "comics",
+    "speech-bubble",
+    "speech-bubble-detection",
+    "instance-segmentation",
+    "yolov8",
+    "image-segmentation",
+    "ja",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 164731881,
+  "storage_human": "165 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Manga109-s, 13 volumes kept out of training",
+      "metric": "Mask mAP50",
+      "value": 0.981
+    },
+    {
+      "task": null,
+      "dataset": "Manga109-s, 13 volumes kept out of training",
+      "metric": "Mask mAP50-95",
+      "value": 0.904
+    }
+  ],
+  "sources": []
+}

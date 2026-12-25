@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/factcheck-gate-guard-tiny-en",
   "created_at": "2026-11-25T04:49:26.000Z",
-  "updated_at": "2026-12-18T11:37:29.000Z",
+  "updated_at": "2026-12-24T10:56:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -43,11 +43,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 153,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",
-  "storage_bytes": 803097207,
+  "storage_bytes": 803340065,
   "storage_human": "803 MB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
@@ -86,9 +86,9 @@
       "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
     }
   ]
 }

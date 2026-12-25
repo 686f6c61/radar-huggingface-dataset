@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "kall-me-dy/khmer-ocr-models",
+  "slug": "kall-me-dy-khmer-ocr-models",
+  "author": "kall-me-dy",
+  "url": "https://huggingface.co/kall-me-dy/khmer-ocr-models",
+  "created_at": "2026-12-25T10:03:04.000Z",
+  "updated_at": "2026-12-25T10:31:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "pytorch",
+  "languages": [
+    "km"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ocr",
+    "handwriting-recognition",
+    "khmer",
+    "ctc",
+    "trocr",
+    "image-to-text",
+    "km",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1660379900,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

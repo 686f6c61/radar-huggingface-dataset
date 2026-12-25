@@ -34,7 +34,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 23,
+  "likes": 31,
   "downloads_30d": 8665,
   "trending_score": 11.899999999999999,
   "parameters": 196613849600,
@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "huihui-ai/Huihui-DeepSeek-V4.1-Flash-1214-abliterated-GGUF",
+  "renamed_at": "2026-12-25T09:28:57.384Z",
   "benchmarks": [],
   "sources": []
 }

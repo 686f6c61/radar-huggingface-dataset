@@ -5,7 +5,7 @@
   "author": "SakinaSaif",
   "url": "https://huggingface.co/SakinaSaif/Arabic-Sentiment-BiLSTM",
   "created_at": "2026-12-15T21:23:07.000Z",
-  "updated_at": "2026-12-16T14:54:57.000Z",
+  "updated_at": "2026-12-24T20:09:20.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -23,7 +23,7 @@
     "deep-learning",
     "text-classification",
     "ar",
-    "dataset:akhooli/ar_reviews_100k_3",
+    "dataset:SakinaSaif/Arabic-Sentiment-Reviews-Cleaned",
     "license:other",
     "region:us"
   ],

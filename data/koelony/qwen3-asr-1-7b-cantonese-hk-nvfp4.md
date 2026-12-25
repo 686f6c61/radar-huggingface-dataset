@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-Cantonese-HK-NVFP4 es una version cuantizada en NVFP4A16 del modelo de reconocimiento automatico del habla koelony/Qwen3-ASR-1.7B-Cantonese-HK, un ajuste fino del Qwen3-ASR-1.7B orientado a cantonés coloquial de Hong Kong con alternancia de codigo ingles (code-switching) y salida en chino tradicional de Hong Kong. Lo desarrolla el autor independiente koelony (@joe2643) y se distribuye con licencia Apache 2.0.
+Qwen3-ASR-1.7B-Cantonese-HK-NVFP4 es una version cuantizada a 4 bits (NVFP4A16, solo pesos) del modelo de reconocimiento automatico del habla Qwen3-ASR-1.7B-Cantonese-HK, un ajuste fino de Qwen3-ASR-1.7B orientado a cantonés coloquial de Hong Kong con mezcla de ingles (code-switching) y salida en chino tradicional de Hong Kong. Lo publica el usuario koelony (joe2643) bajo licencia Apache 2.0.
 
-El modelo resuelve el problema de transcribir habla cantonesa conversacional real, un dominio poco cubierto por los sistemas ASR genericos, que suelen rendir mal ante el cantonés coloquial y la mezcla de ingles. Esta variante NVFP4 aplica cuantizacion solo a los pesos (weight-only 4-bit) del decodificador de texto, manteniendo el encoder de audio en BF16, con el objetivo de reducir el tamano y acelerar la inferencia en GPUs de consumo.
+El modelo resuelve transcripcion de voz a texto para audio en cantonés de Hong Kong (tag `yue-HK`), incluyendo conversaciones informales y frases con palabras en ingles insertadas, un escenario habitual en YouTube, podcasts y atencion al cliente hongkonesa. La cuantizacion NVFP4 reduce el peso de 4,08 GB en BF16 a 2,05 GB y, segun los datos del autor, acelera la inferencia en vLLM sobre RTX 4090 (1,4x en lote y 1,7x en clips individuales frente a BF16).
 
-Es relevante ahora porque ofrece un compromiso medido entre velocidad y precision: en una RTX 4090 resulta aproximadamente 1,4 veces mas rapido en lote y 1,7 veces mas rapido en clips individuales que la version BF16, con la mitad de memoria de pesos, a costa de un incremento de CER de unos 0,5 puntos en FLEURS y 1,1 puntos en cantonés conversacional. El modelo tiene 2.038.052.480 parametros y un repositorio de 2,1 GB.
+Es relevante ahora porque permite ejecutar un ASR especializado en cantonés en GPUs de consumo con la mitad de memoria de pesos, a costa de una perdida medida de precision (CER de 4,49% en FLEURS `yue_hant_hk` frente a 3,96% en BF16). La arquitectura es `qwen3_asr` de tipo encoder-decodificador multimodal (torre de audio + decodificador de texto), con 1,7B de parametros nominales del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (qwen3_asr), con torre de audio y decodificador de texto |
-| Parametros totales | 2.038.052.480 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana de texto; `max_model_len` configurable en vLLM (ejemplo de la model card: 4096) |
-| Tipos de cuantizacion | NVFP4A16 (pesos FP4 E2M1 con escala FP8 por cada 16 valores y escala global FP32; activaciones en 16 bits); versiones BF16, FP8 y GGUF disponibles en otros repos |
-| Idiomas soportados | yue (cantonés), zh (chino), en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors); GGUF en repo separado |
+| Arquitectura | `qwen3_asr`: torre de audio (`thinker.audio_tower.*`) + decodificador de texto (`thinker.model.layers.*`), familias Transformers |
+| Parametros totales | 1,7B (segun nombre del modelo base; recuento de parametros sin verificar en el repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card; `max_model_len=4096` en el ejemplo de uso con vLLM |
+| Tipos de cuantizacion | NVFP4A16: pesos FP4 E2M1 con escala FP8 por cada 16 valores y escala global FP32; activaciones en 16 bits. Encoder de audio, embeddings y `lm_head` se mantienen en BF16 |
+| Idiomas soportados | `yue` (cantonés, Hong Kong), `zh` (chino), `en` (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con `compressed-tensors` (repo `transformers`), 2,1 GB en disco; existe variante GGUF en otro repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-ASR, con una torre de audio (`thinker.audio_tower.*`) que procesa la senal acustica y un decodificador de texto (`thinker.model.layers.*`) que genera la transcripcion. En esta variante NVFP4A16 solo se cuantizan las capas `Linear` del decodificador de texto; el encoder de audio, los embeddings y el `lm_head` se mantienen en BF16. La cuantizacion se realizo con `llm-compressor` 0.11.0 y `compressed-tensors` 0.16.0 en modo data-free, siguiendo la misma receta que `UrocyonF/Qwen3-ASR-1.7B-NVFP4` para el modelo base; el `recipe.yaml` se incluye en el repositorio.
+El modelo es un fine-tune de Qwen3-ASR-1.7B con 1,7B de parametros, orientado a ASR en cantonés de Hong Kong. Conserva la estructura original de `qwen3_asr` (torre de audio seguida de un modelo de lenguaje tipo Qwen3 que genera la transcripcion), pero el ajuste se ha especializado en cantonés coloquial con mezcla de ingles y salida en chino tradicional de Hong Kong. La cuantizacion afecta solo a las capas `Linear` del decodificador de texto; la torre de audio, los embeddings y el `lm_head` permanecen en BF16 para no degradar la codificacion acustica.
 
-El ajuste fino del modelo base se orienta a cantonés coloquial de Hong Kong con alternancia de codigo ingles y salida en chino tradicional de Hong Kong. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. El resultado de la cuantizacion reduce el tamano de pesos de 4,08 GB (BF16) a 2,05 GB.
+La cuantizacion se realizo con `llm-compressor` 0.11.0 y `compressed-tensors` 0.16.0, en modo data-free (sin calibracion). El autor indica que podria publicar una version calibrada para reducir la perdida de precision. No se han publicado datos sobre el recurso de entrenamiento del fine-tune: numero de tokens de audio, composicion del dataset, si hubo RLHF/DPO o tecnicas de alineacion, ni innovaciones como decodificacion especulativa. No hay informacion disponible sobre esos puntos.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion) en cantonés de Hong Kong, chino e ingles.
-- Manejo de cantonés coloquial y de alternancia de codigo cantones-ingles dentro de una misma frase.
-- Salida en chino tradicional de Hong Kong.
-- Seleccion de idioma forzada en la inferencia (por ejemplo, `language="Cantonese"`).
-- Procesamiento por lotes de audio mediante vLLM con la libreria `qwen-asr`.
-- Integracion como motor ASR en aplicaciones de dictado por voz (es el motor de Munia, un teclado de voz para macOS y Windows).
-- No se documentan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es un modelo especializado en ASR.
+- Reconocimiento automatico del habla (speech-to-text) para cantonés de Hong Kong (`yue-HK`), con transcripcion en chino tradicional de Hong Kong.
+- Soporte de code-switching cantones-ingles, pensado para conversacion informal real.
+- Reconocimiento tambien en chino y en ingles, segun los idiomas declarados.
+- Inferencia por lotes y por clips individuales: el autor reporta 2,65 h de audio procesadas en 8,4 s en lote y 0,13 s de mediana por clip en RTX 4090.
+- Forzado de idioma en la llamada (`language="Cantonese"`), que mejora la consistencia de la salida.
+- Ejecucion en vLLM mediante el paquete `qwen-asr[vllm]` 0.0.6.
+- Integracion en aplicaciones de escritorio: el modelo se usa en Munia, un teclado de voz gratuito y de codigo abierto para macOS y Windows.
+- No se declaran capacidades de vision, audio generativo, tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Dictado por voz en escritorio: el modelo es el motor de Munia, un teclado de voz libre para macOS y Windows, adecuado por su baja latencia en clips individuales (p50 de 0,13 s en RTX 4090 con esta variante).
-- Transcripcion de reuniones y conversaciones en cantonés: su entrenamiento en cantonés coloquial de Hong Kong lo hace apto para habla espontanea con mezcla de ingles, donde los ASR genericos fallan.
-- Subtitulado de contenido audiovisual de YouTube en cantonés: la model card reporta evaluacion sobre un conjunto de prueba conversacional de YouTube (279 clips, 1,75 h).
-- Procesamiento por lotes de archivos de audio: con vLLM procesa 2,65 h de audio FLEURS en 8,4 s en una RTX 4090, lo que permite transcribir volumenes grandes en pipelines.
-- Aplicaciones de accesibilidad: transcripcion en tiempo real de voz a texto para usuarios cantoneses, con despliegue local en GPU de consumo.
-- Archivado y busqueda de audio: convertir grabaciones historicas o corporativas en texto indexable en chino tradicional de Hong Kong.
-- Integracion en herramientas de atencion al cliente en Hong Kong: transcripcion de llamadas con mezcla cantones-ingles para su posterior analisis.
+- Transcripcion de videos de YouTube en cantonés de Hong Kong: el modelo esta ajustado sobre 279 clips conversacionales de YouTube (1,75 h) segun la evaluacion del autor, por lo que es adecuado para subtitulado de contenido informal con mezcla de ingles.
+- Teclado de voz de escritorio: Munia lo integra para dictado en macOS y Windows; la latencia de 0,13 s por clip en RTX 4090 encaja con dictado interactivo.
+- Subtitulado de podcasts y entrevistas: el procesado por lotes a 8,4 s para 2,65 h de audio permite generar subtitulos de archivos largos en una sola pasada.
+- Atencion al cliente en Hong Kong: transcripcion de llamadas o mensajes de voz en cantonés coloquial con terminos en ingles de negocio, usando el forzado de idioma para evitar derivas a mandarin.
+- Archivado y busqueda de reuniones: convertir grabaciones mixtas cantonés-ingles a texto en chino tradicional para indexacion y busqueda posterior.
+- Evaluacion comparativa de ASR cantonés: los CER publicados del autor sobre FLEURS `yue_hant_hk` y sobre el conjunto conversacional sirven como referencia para comparar variantes BF16, FP8 y NVFP4.
+- Despliegue en hardware de consumo: al ocupar 2,05 GB de pesos, cabe en GPUs de gama media y permite transcripcion local sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (RTX 4090, vLLM 0.14.0 mediante `qwen-asr[vllm]` 0.0.6, decodificacion greedy, idioma forzado a cantonés, CER tras normalizacion OpenCC t2s, numeros y espacios):
+Resultados publicados por el autor (RTX 4090, vLLM 0.14.0 via `qwen-asr[vllm]` 0.0.6, decodificacion greedy, idioma forzado a cantonés). CER tras normalizacion OpenCC t2s, normalizacion de numeros y eliminacion de espacios.
 
-| Modelo | FLEURS `yue_hant_hk` (819 clips) | YouTube conversacional HK (279 clips, 1,75 h) | Tiempo lote FLEURS (2,65 h audio) | p50 clip individual |
+| Modelo | FLEURS `yue_hant_hk` (819 clips) | YouTube HK conversacional (279 clips, 1,75 h) | Tiempo lote FLEURS (2,65 h) | p50 por clip |
 |---|---:|---:|---:|---:|
 | BF16 | 3,96% | 11,40% | 11,6 s | 0,22 s |
 | FP8 | 4,05% | 11,23% | 41,8 s | 0,50 s |
 | NVFP4A16 (este repo) | 4,49% | 12,52% | 8,4 s | 0,13 s |
 
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+
 ## Requisitos de hardware
 
-- Memoria de pesos: 2,05 GB en NVFP4A16 (frente a 4,08 GB en BF16).
-- VRAM estimada para inferencia: no se publica una cifra exacta; con `gpu_memory_utilization=0.5` en vLLM cabe holgadamente en GPUs de consumo, dado el tamano de pesos.
-- GPU con nucleos tensor FP4 nativos (Blackwell: RTX 50 series, RTX PRO 6000, B200, DGX Spark) para computo FP4 nativo.
-- En RTX 4090 (Ada) y Ampere, que no tienen nucleos tensor FP4, vLLM ejecuta el modelo como FP4 weight-only mediante el kernel Marlin y emite un aviso; los numeros de la tabla corresponden a esa ruta.
-- Despliegue: vLLM mediante la libreria `qwen-asr` (`pip install "qwen-asr[vllm]==0.0.6"`); para `llama.cpp` o Munia existe el repo GGUF `koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF`.
-- Latencia y throughput medidos en RTX 4090: p50 de 0,13 s por clip individual y 8,4 s para 2,65 h de audio en lote.
+- Peso en disco y en memoria de pesos: 2,05 GB en NVFP4, frente a 4,08 GB del original en BF16. Es el dato de referencia; la VRAM total durante la ejecucion no se ha publicado.
+- El ejemplo de uso configura `gpu_memory_utilization=0.5` en vLLM, sin especificar la VRAM del dispositivo de referencia.
+- GPUs validadas por el autor: RTX 4090 (Ada), donde vLLM ejecuta el modelo como FP4 solo de pesos mediante el kernel Marlin y emite un aviso al respecto.
+- GPUs con nucleos tensoriales FP4 nativos (Blackwell: RTX 50 series, RTX PRO 6000, B200, DGX Spark) permiten computo FP4 nativo, segun el autor.
+- En GPUs Ampere y Ada no hay nucleos FP4, por lo que se usa la ruta de pesos FP4 con kernel Marlin.
+- Opciones de despliegue: vLLM via `qwen-asr[vllm]`, y `llama.cpp`/Munia con la variante GGUF. El repo usa `compressed-tensors` y no es directamente compatible con cargadores sin esa capa.
+- Latencia y throughput medidos en RTX 4090: 8,4 s para 2,65 h de audio en lote y 0,13 s de mediana por clip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER FLEURS yue_hant_hk | CER YouTube HK | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Qwen3-ASR-1.7B-Cantonese-HK-NVFP4 (este) | 2,04 B | no disponible | 4,49% | 12,52% | Apache 2.0 | HF (safetensors) |
-| Qwen3-ASR-1.7B-Cantonese-HK (BF16) | 2,04 B | no disponible | 3,96% | 11,40% | Apache 2.0 | HF (safetensors) |
-| Qwen3-ASR-1.7B-Cantonese-HK (FP8) | 2,04 B | no disponible | 4,05% | 11,23% | Apache 2.0 | HF |
-| Qwen3-ASR-1.7B-Cantonese-HK-GGUF | 2,04 B | no disponible | no disponible | no disponible | Apache 2.0 | HF (GGUF) |
+| Modelo | Parametros | Cuantizacion / pesos | Contexto | CER FLEURS `yue_hant_hk` | CER conversacional HK | Licencia |
+|---|---|---:|---|---:|---:|---|
+| Qwen3-ASR-1.7B-Cantonese-HK-NVFP4 (este) | 1,7B | NVFP4A16, 2,05 GB | no disponible | 4,49% | 12,52% | Apache 2.0 |
+| Qwen3-ASR-1.7B-Cantonese-HK (BF16) | 1,7B | BF16, 4,08 GB | no disponible | 3,96% | 11,40% | Apache 2.0 |
+| Variante FP8 del mismo fine-tune | 1,7B | FP8 | no disponible | 4,05% | 11,23% | Apache 2.0 |
 
-No se dispone de datos de benchmarks de otros modelos ASR comparables en la informacion proporcionada.
+El repo se comparo tambien con la receta usada en `UrocyonF/Qwen3-ASR-1.7B-NVFP4` para el modelo base, aunque no se han publicado numeros comparativos en la informacion disponible. Existe una variante GGUF (`koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF`) para `llama.cpp` y Munia. No se han publicado comparativas con Whisper, FunAudioLLM u otros ASR en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Esta variante prioriza velocidad y tamano sobre precision: pierde aproximadamente 0,5 puntos de CER en FLEURS y 1,1 puntos en cantonés conversacional (10-13% relativo) frente a BF16. Si prima la precision, usar BF16 o FP8.
-- En GPUs sin nucleos tensor FP4 (RTX 4090, Ampere) el modelo no aprovecha computo FP4 nativo; vLLM lo ejecuta como weight-only mediante Marlin, con el aviso correspondiente.
-- La cuantizacion es data-free, sin calibracion; la model card indica que podria publicarse una version calibrada para reducir la brecha de precision.
-- El modelo esta especializado en cantonés de Hong Kong, chino e ingles; su rendimiento en otros idiomas o variantes del chino no esta documentado.
-- No se documentan sesgos especificos, tasas de alucinacion ni limitaciones de contexto mas alla de las configuraciones de vLLM; esa informacion no esta disponible.
-- Licencia Apache 2.0, que permite uso comercial; conviene verificar las condiciones del modelo base Qwen3-ASR subyacente.
-- El CER reportado se calcula tras normalizaciones (OpenCC t2s, numeros, espacios); las cifras no son directamente comparables con evaluaciones sin normalizar.
+- Es la opcion de velocidad y tamano, no la de precision: el autor reporta +0,5 puntos de CER en FLEURS y +1,1 puntos en cantonés conversacional (10-13% relativo) frente a BF16.
+- La cuantizacion es data-free (sin calibracion), lo que explica parte de la perdida; el autor contempla publicar una version calibrada.
+- En RTX 4090 y GPUs Ampere/Ada no hay computo FP4 nativo; vLLM usa Marlin con pesos FP4 y emite un aviso. Los numeros publicados corresponden a esa ruta.
+- El modelo esta especializado en Hong Kong: el cantonés de Canton o Macao, otros dialectos y mandarin podrian tener un rendimiento notablemente peor. No hay datos de CER fuera de `yue_hant_hk` y del conjunto conversacional propio.
+- Riesgo de alucinacion relevante para ASR en audio ruidoso, musica de fondo o habla superpuesta: hay que validar con transcripcion bajo demanda y confianza.
+- El CER conversacional de 12,52% indica que en audio informal y solapado comete errores frecuentes; no es apto para transcripcion verbatim de calidad sin revision humana.
+- Licencia Apache 2.0: permite uso comercial, pero el repo hereda las obligaciones de atribucion de la licencia.
+- La model card pide comprobaciones del recuento de parametros no verificado; no se deben inferir tamanos de VRAM de ese dato.
+- No se han documentado sesgos por acento, genero o edad dentro de la model card; se recomienda evaluar con un conjunto propio antes de produccion.
+- El ejemplo de uso fija `max_new_tokens=256`, insuficiente para audios largos si se trocea mal; hay que gestionar segmentacion con cuidado.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-NVFP4
 - Modelo base BF16: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK
-- Version GGUF: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF
-- Receta NVFP4 del modelo base: https://huggingface.co/UrocyonF/Qwen3-ASR-1.7B-NVFP4
+- Variante GGUF: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF
 - Demo en vivo: https://demo.koelony.com
 - Pagina del proyecto: https://koelony.com/asr/
 - GitHub: https://github.com/koelony/qwen3-asr-cantonese-hk
 - Munia (teclado de voz): https://koelony.com/munia/
-- Perfil del autor: https://huggingface.co/joe2643
+- Pagina del autor: https://koelony.com
+- Perfil del autor en Hugging Face: https://huggingface.co/joe2643
+- Repositorio de referencia de la receta NVFP4: https://huggingface.co/UrocyonF/Qwen3-ASR-1.7B-NVFP4

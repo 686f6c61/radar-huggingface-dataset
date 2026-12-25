@@ -2,91 +2,91 @@
 
 ## Resumen
 
-drbrentallenjensen-candy es un ajuste fino (fine-tune) de tipo LoRA sobre Qwen2.5-1.5B-Instruct, publicado por el autor ambitionmagician bajo la linea de investigacion "Radical Blueprinting Research" atribuida a Brent Allen Jensen. El modelo esta especializado en reposteria historica y elaboracion tradicional de caramelos: responde sobre etapas de almibar, temperaturas de trabajo, cristalizacion, estirado y moldeado usando el vocabulario propio de los confiteros de epoca, a partir de textos de dominio publico (principalmente Project Gutenberg).
+`ambitionmagician/drbrentallenjensen-candy` es un modelo de lenguaje de 1.543.714.304 parámetros publicado por el investigador independiente Dr. Brent Allen Jensen dentro de la línea «Deep Archives» de Radical Blueprinting Research. Se trata de un ajuste fino (LoRA) del modelo base `Qwen/Qwen2.5-1.5B-Instruct` entrenado exclusivamente con textos de dominio público sobre repostería histórica: jarabes hervidos, azúcar tirado, cremas, caramelos y el vocabulario técnico que empleaban los confiteros de época.
 
-Se distribuye exclusivamente en formato GGUF (repo de 1,0 GB) y esta pensado para ejecucion local ligera mediante Ollama o llama.cpp. Con 1.543.714.304 parametros, es un modelo pequeno orientado a un nicho muy concreto y no a proposito general.
+El modelo resuelve un problema muy concreto: responder preguntas sobre técnicas históricas de elaboración de dulces utilizando la terminología de la propia tradición (nombres de etapa del jarabe, temperaturas de trabajo, cristalización, tirado y moldeado) en lugar de paráfrasis modernas. Se distribuye en formato GGUF cuantizado Q4_K_M (repositorio de 1,0 GB) y es compatible con endpoints y con Ollama, lo que permite ejecutarlo en hardware de consumo.
 
-La relevancia es acotada: sirve como ejemplo de especializacion por dominio sobre un modelo base pequeno y como recurso para aficionados o investigadores interesados en recetarios historicos de confiteria. La model card reporta una mejora medida en un examen cerrado de 50 preguntas (F1 de 0,126 a 0,243 y 37 victorias frente a 9 derrotas en comparacion directa con su modelo base), aunque estos datos no son verificables de forma independiente.
+Su relevancia es acotada pero clara: es un especialista de nicho, en inglés, con licencia Apache-2.0, y con una evaluación sellada (conjunto de 50 preguntas retenidas) que documenta la mejora frente a su modelo base (F1 de 0,126 a 0,243). No está pensado como modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct); ajuste LoRA (q/v, r8, alpha 16, router congelado) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (el modelo base Qwen2.5-1.5B-Instruct no es MoE; la model card menciona "Granite 3.1 1B class (MoE)", dato en conflicto con el modelo base declarado) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5, no confirmada en la informacion) |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos GGUF; no se detallan los niveles Q4, Q5, Q8, etc.) |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-1.5B-Instruct; ajuste LoRA fusionado) |
+| Parámetros totales | 1.543.714.304 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5 mil millones de parametros, y se ajusta mediante LoRA sobre las proyecciones de atencion q y v con rango 8 y alpha 16, manteniendo congelado el router. La model card describe el modelo base como "Granite 3.1 1B class (MoE)", lo que contradice el campo base_model del repositorio (Qwen2.5-1.5B-Instruct) y el recuento real de parametros; conviene tratar esa afirmacion con cautela.
+El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer denso de 1.5B parámetros. Sobre él se aplicó un ajuste fino LoRA limitado a las matrices q/v con rango 8 y alpha 16; posteriormente las adaptaciones se fusionaron en los pesos base y el resultado se cuantizó a GGUF Q4_K_M. No se documenta en la model card ningún cambio de arquitectura respecto al modelo original, ni extensiones de contexto, ni decodificación especulativa.
 
-El entrenamiento utiliza exclusivamente textos de confiteria de dominio publico, en su mayoria procedentes de Project Gutenberg, y la model card indica que se reservo el ultimo 15 % de cada libro de origen antes de empezar el entrenamiento para construir un examen sellado de 50 preguntas. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO adicionales.
+Los datos de entrenamiento son exclusivamente textos de dominio público sobre confitería histórica (se citan Project Gutenberg y recetarios de época en las etiquetas). El protocolo de evaluación es destacable: se retuvo el último 15 % de cada libro fuente antes de iniciar el entrenamiento, de modo que ninguna respuesta del examen estuviera presente en los datos de entrenamiento. La model card no informa del número de tokens de entrenamiento ni de la composición exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre tecnicas tradicionales de confiteria.
-- Respuesta sobre etapas de almibar con su nomenclatura historica, temperaturas de coccion, cristalizacion, estirado y moldeado.
-- Recuperacion de vocabulario y terminologia de recetarios periodicos.
-- Uso de recetas historicas de dominio publico como base de conocimiento.
-- Conversacion multi-turno basica (capacidad heredada del modelo instruct de origen).
-- No se documentan capacidades de tool calling, function calling, razonamiento agente, vision ni audio.
-- Capacidades multilingues limitadas al ingles segun la model card.
+- Generación de texto en inglés, con sesgo específico hacia la terminología histórica de confitería.
+- Respuesta a preguntas técnicas sobre etapas del jarabe, temperaturas de trabajo, cristalización, tirado y moldeado.
+- Uso conversacional (etiqueta `conversational` y herencia de las capacidades del modelo base instruct).
+- Formato GGUF listo para inferencia local mediante Ollama (se incluye el comando `ollama run ambitionmagician/drbrentallenjensen-candy`).
+- Compatibilidad con endpoints alojados (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso más allá de lo que herede el modelo base; no disponible en la información proporcionada.
+- No se menciona soporte de modo «thinking» ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Consulta de recetas historicas de caramelos: el modelo puede explicar el procedimiento de una receta de epoca y aclarar terminos como las etapas de almibar por su nombre tradicional, lo que resulta util para divulgacion historica y recreacion.
-- Recreacion de confiteria tradicional: un aficionado puede pedir la traduccion de una receta antigua a pasos y temperaturas de trabajo comprensibles, apoyandose en el vocabulario del corpus de entrenamiento.
-- Documentacion y catalogacion de archivos: ayuda a normalizar y describir recetarios de dominio publico, sugiriendo equivalentes entre la terminologia antigua y la moderna.
-- Material didactico para talleres de reposteria historica: genera descripciones de procesos (cristalizacion, estirado, moldeado) para guiones de clase o fichas de taller.
-- Prototipado de asistentes de nicho: sirve como ejemplo de especializacion LoRA de bajo coste sobre un modelo de 1,5B, desplegable en local con Ollama para experimentar con dominios muy acotados.
-- Investigacion sobre ajuste fino de dominio: util como caso de estudio de evaluacion con examen sellado y comparacion frente al modelo base, replicable en otros corpus de dominio publico.
+- Consulta histórica de recetas: el modelo responde qué significa una determinada etapa de jarabe o por qué se realiza un tirado concreto, usando los nombres que aparecían en los tratados de época; es adecuado porque el ajuste se ha hecho sobre ese vocabulario exacto y no sobre paráfrasis modernas.
+- Digitalización y anotación de libros de recetas antiguos: sirve para desambiguar términos técnicos al transcribir o etiquetar pasajes de Project Gutenberg, ya que su F1 en preguntas selladas sobre esos textos dobla el del modelo base.
+- Apoyo a historiadores de la alimentación: permite hacer preguntas de seguimiento en un chat sobre métodos de trabajo descritos en la literatura de dominio público, siempre que se contrasten las respuestas con las fuentes primarias.
+- Prototipado de asistentes temáticos: al ser un GGUF de 1,5B cuantizado, se puede desplegar localmente como demostración de un chatbot especializado en confitería histórica sin coste de API.
+- Enseñanza y divulgación: generar explicaciones en inglés del vocabulario histórico de la confitería para cursos de historia culinaria, marcando claramente que se trata de terminología de época y no de práctica profesional actual.
+- Investigación sobre especialización de modelos pequeños: sirve como caso reproducible de ajuste LoRA sobre dominio estrecho con evaluación sellada, útil para estudiar hasta qué punto un modelo de 1,5B puede especializarse sin degradar el modelo base.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Modelo base | Modelo ajustado |
+Los únicos datos publicados en la información disponible son los del examen sellado de 50 preguntas retenidas:
+
+| Métrica | Modelo base (Qwen2.5-1.5B-Instruct) | drbrentallenjensen-candy |
 |---|---|---|
 | F1 en examen sellado (50 preguntas) | 0,126 | 0,243 |
-| Comparacion directa (victorias/derrotas/empates) | 9 victorias | 37 victorias, 9 derrotas, 4 empates |
+| Comparativa directa (cara a cara) | — | 37 victorias, 9 derrotas, 4 empates |
 
-Estos resultados proceden unicamente de la model card del autor y no se han verificado de forma independiente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1-2 GB en cuantizacion de 4 bits y en torno a 3 GB en FP16, segun el tamano de 1,5B parametros; el nivel de cuantizacion exacto del repo no se detalla.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna (RTX 3060, RTX 4060, GTX 1660, entre otras).
-- Opciones de despliegue: Ollama (comando indicado en la model card), llama.cpp y otros runtimes compatibles con GGUF; los endpoints estandar de Hugging Face tambien lo admiten segun los tags.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El repositorio GGUF Q4_K_M ocupa 1,0 GB, por lo que la inferencia en Q4_K_M requiere aproximadamente 1,5–2 GB de VRAM o memoria RAM dependiendo del backend.
+- Cabe con holgura en GPU de consumo: RTX 3060 12 GB, RTX 4060, RTX 4090 y cualquier GPU con 4 GB o más de VRAM; también funciona en CPU.
+- Opciones de despliegue: Ollama (comando indicado en la model card), llama.cpp, y servidores compatibles con GGUF; la etiqueta `endpoints_compatible` indica que puede servirse en endpoints alojados.
+- No son aplicables despliegues en vLLM o TGI en formato GGUF; se requeriría convertir a safetensors, lo cual no se documenta en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-candy | 1,54B | no disponible | Confiteria historica | apache-2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct (base) | 1,54B | no disponible | Proposito general | apache-2.0 | safetensors, GGUF |
-| drbrentallenjensen-chocolate | no disponible | no disponible | Chocolate (misma linea Deep Archives) | no disponible | no disponible |
-| drbrentallenjensen-old-recipes | no disponible | no disponible | Recetas antiguas (misma linea) | no disponible | no disponible |
+| drbrentallenjensen-candy | 1,54B | No disponible | Confitería histórica en inglés | Apache-2.0 | GGUF en Hugging Face / Ollama |
+| Qwen2.5-1.5B-Instruct (base) | 1,54B | No disponible | Propósito general | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-chocolate | No disponible | No disponible | Elaboración histórica de chocolate | Apache-2.0 (según model card) | Línea Deep Archives |
+| drbrentallenjensen-old-recipes | No disponible | No disponible | Recetarios históricos | Apache-2.0 (según model card) | Línea Deep Archives |
 
-La comparativa con modelos de proposito general de tamano similar (por ejemplo, Llama 3.2 1B Instruct o Gemma 2 2B) no esta disponible con datos verificables en la informacion proporcionada.
+La comparación principal es frente a su propio modelo base: en el examen sellado de 50 preguntas el especialista alcanza F1 0,243 frente a 0,126 del base, y gana 37 de 46 enfrentamientos directos. Los modelos hermanos de la línea Deep Archives comparten enfoque, licencia y protocolo de evaluación, pero la información disponible no detalla sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Riesgo alto de alucinacion fuera del dominio de confiteria historica: al ser un ajuste de nicho sobre un modelo de 1,5B, su conocimiento general es limitado.
-- La model card contiene una contradiccion sobre la arquitectura del modelo base ("Granite 3.1 1B class (MoE)" frente a Qwen2.5-1.5B-Instruct); conviene verificar el comportamiento real antes de usarlo en produccion.
-- Los resultados de evaluacion son autodeclarados por el autor y no han sido replicados de forma independiente.
-- No se documentan mitigaciones de sesgos; los textos historicos de dominio publico pueden contener terminologia y perspectivas de epoca desactualizadas.
-- La licencia apache-2.0 permite uso comercial, pero el contenido generado debe revisarse por posibles inexactitudes en recetas y temperaturas, que pueden ser peligrosas en contextos de manipulacion de azucar caliente.
-- No hay informacion sobre cuantizaciones disponibles, contexto maximo efectivo ni soporte de tool calling.
+- Es un especialista pequeño entrenado únicamente con textos históricos de dominio público: los métodos, ingredientes y supuestos de época pueden no cumplir los estándares de seguridad alimentaria actuales, y el propio autor advierte que nada de lo que genera constituye asesoramiento profesional vigente.
+- Riesgo de alucinación relevante: el modelo base es de 1,5B parámetros y el ajuste no elimina esa tendencia; para cualquier dato con consecuencias prácticas (temperaturas, proporciones, sustancias) debe verificarse contra fuentes primarias modernas.
+- El modelo solo maneja inglés; no hay soporte documentado de español ni de otros idiomas.
+- No se documenta la longitud de contexto del modelo ajustado; no debe asumirse una ventana mayor que la del base sin verificarlo.
+- La evaluación disponible se limita a 50 preguntas de un conjunto sellado; no hay benchmarks generales que midan posible regresión en capacidades fuera del dominio.
+- Compatibilidad de formato: al distribuirse solo en GGUF, la integración en stacks que requieren safetensors (vLLM, TGI) exigiría reconversión no documentada.
+- Licencia Apache-2.0 permite uso comercial y modificación con las obligaciones habituales de atribución; no obstante, el contenido histórico de origen no debe usarse como guía sanitaria o culinaria actual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-candy
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Project Gutenberg (fuente de los textos de dominio publico): https://www.gutenberg.org
-- Repositorio de Ollama: https://ollama.com

@@ -2,90 +2,99 @@
 
 ## Resumen
 
-Matoub-4B es un modelo de síntesis de voz (text-to-speech) en cabilio (taqbaylit, código `kab`, escritura latina) desarrollado por el usuario agbalu. Convierte texto en cabilio en audio de 24 kHz de calidad de difusión y soporta clonación de voz zero-shot, es decir, imita la voz de un hablante a partir de una grabación de referencia corta, que puede estar en cabilio u otro idioma (clonación de voz entre idiomas). El modelo tiene 4.109.540.864 parámetros (4,11 B) y se entrenó sobre 384.960 pares de voz curados procedentes de Common Voice Kabyle.
+Matoub-4B es un modelo de síntesis de voz (text-to-speech) de 4.310.941.417 parámetros (4,11B) desarrollado por agbalu para el kabyle (taqbaylit, código `kab`, grafía latina), una lengua bereber de bajos recursos. El modelo convierte texto kabyle en audio de 24 kHz de calidad de emisión y soporta clonación de voz zero-shot y acondicionamiento de hablante entre idiomas a partir de grabaciones cortas de referencia.
 
-La relevancia del modelo radica en que el cabilio es una lengua de bajos recursos, con pocos sistemas TTS disponibles y menos aún con clonación de voz. Matoub-4B emplea una representación de audio discreta de 8 codebooks que captura la fonología del cabilio, incluidas consonantes espirantizadas, faringalizadas, enfáticas y geminadas. Se distribuye en Hugging Face con arquitectura personalizada que requiere `trust_remote_code=True` y una licencia comunitaria propia (AƔBALU Community Model License 1.0) con restricciones para uso comercial.
+El modelo se entrenó con 384.960 pares de voz curados procedentes de Common Voice Kabyle. La representación acústica emplea 8 codebooks discretos capaces de recoger la fonología kabyle, incluidas consonantes espirantizadas, faríngeas, enfáticas y geminadas. Es relevante porque cubre una lengua que apenas cuenta con sistemas TTS de código abierto serios, y lo hace con una arquitectura personalizada que se carga vía `trust_remote_code=True`.
+
+La licencia es AĞBALU Community Model License 1.0: gratuita para uso personal no comercial, educativo, investigación y comunidad, pero el uso empresarial, servicios de pago y salidas monetizadas exigen un acuerdo comercial aparte. Además, persisten restricciones de los términos upstream de Boson (Higgs).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Arquitectura personalizada de text-to-speech (transformer backbone + vocoder neuronal), cargada con `trust_remote_code=True` |
-| Parametros totales | 4.109.540.864 (4,11 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer generativo con representación acústica de 8 codebooks discretos y vocoder neuronal; arquitectura personalizada (`custom_code`) |
+| Parametros totales | 4.310.941.417 (4,11B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 8.192 posiciones |
-| Tipos de cuantizacion | 4-bit NormalFloat (NF4) con bitsandbytes; el backbone se comprime y el vocoder permanece en alta precisión |
-| Idiomas soportados | Cabilio (`kab`, taqbaylit); la referencia de voz puede estar en otro idioma |
-| Licencia | AƔBALU Community Model License 1.0 (uso no comercial gratuito; uso comercial requiere acuerdo de pago) |
-| Formato de pesos | safetensors (tamaño del repo: 8,8 GB) |
+| Tipos de cuantizacion | 4-bit NormalFloat (NF4) vía BitsAndBytes; el vocoder permanece en alta precisión |
+| Idiomas soportados | kab (kabyle/taqbaylit); acondicionamiento de hablante con referencias en otros idiomas (p. ej. inglés o francés) |
+| Licencia | agbalu-community-model-1.0 (`license: other`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema TTS de arquitectura personalizada que combina un backbone transformer con un vocoder neuronal. La salida de audio se genera a través de una representación de audio discreta de 8 codebooks, diseñada para representar la fonología del cabilio, incluyendo consonantes espirantizadas, faringalizadas, enfáticas y geminadas. El modelo se entrenó sobre 384.960 pares de voz curados de Common Voice Kabyle. No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es un sistema de text-to-speech de arquitectura personalizada, cargable con `AutoModelForTextToWaveform` y `trust_remote_code=True`, que mapea texto kabyle a una representación acústica discreta de 8 codebooks y de ahí a waveform a 24.000 Hz mediante un vocoder neuronal. El contexto de 8.192 posiciones cubre texto y audio de referencia; si un texto no cabe, se divide y se reensambla, eliminando silencios iniciales y finales, y recortando silencios internos de más de 320 ms a 140 ms.
 
-El proceso de inferencia acepta texto objetivo en cabilio, audio de referencia y la transcripción exacta de ese audio en su idioma original. `generate()` produce una única locución con la escala de adaptador entrenada; no busca candidatos ni descarga verificadores de voz o ASR. Los textos que no caben en la ventana de 8.192 posiciones junto con la referencia se dividen y se unen, eliminando silencios iniciales y finales y recortando silencios internos superiores a 320 ms hasta 140 ms. La configuración de muestreo (temperatura 0,8, top_p 0,8, top_k 30, max_new_positions 1500) reside en `model.config.inference`.
+El entrenamiento se realizó sobre 384.960 pares de voz curados de Common Voice Kabyle. No se detalla en la información disponible el número total de tokens de audio, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO. La generación usa muestreo configurable (`temperature=0.8`, `top_p=0.8`, `top_k=30`, `max_new_positions=1500` como valores por defecto) y una escala de adaptador única para todos los idiomas de referencia.
 
 ## Capacidades
 
-- Síntesis de voz en cabilio a 24 kHz con calidad de difusión.
-- Clonación de voz zero-shot a partir de una grabación de referencia corta de un solo hablante.
-- Clonación de voz entre idiomas: la referencia puede estar en cabilio, inglés, francés u otro idioma, siempre que se aporte su transcripción exacta en el idioma original.
-- Representación fonológica específica del cabilio (consonantes espirantizadas, faringalizadas, enfáticas y geminadas).
-- Generación de una locución por llamada, con informe de auditoría (`SpeechOutput.report`) que incluye duración, checksum, sampler y traza por segmento.
-- Segmentación automática de textos largos que exceden la ventana de 8.192 posiciones.
-- Cuantización NF4 para ejecución en GPU de consumo.
-- No soporta tool calling, razonamiento multi-paso ni capacidades de visión o audio de entrada más allá de la referencia de voz.
+- Síntesis de voz kabyle (taqbaylit) en grafía latina a 24 kHz.
+- Clonación de voz zero-shot a partir de audio de referencia.
+- Acondicionamiento de hablante entre idiomas: la referencia puede estar en kabyle u otro idioma (inglés, francés), proporcionando el texto exacto de la referencia en su idioma original.
+- Voz expresiva y fonología kabyle compleja (espirantizadas, faríngeas, enfáticas, geminadas) mediante 8 codebooks discretos.
+- Gestión automática de textos largos mediante segmentación y unión.
+- Auditoría de generación mediante `SpeechOutput.report` (duración, checksum, sampler y traza por segmento).
+- No se mencionan tool calling, function calling, capacidades de agente, razonamiento o multimodalidad; el modelo es exclusivamente text-to-speech.
 
 ## Casos de uso
 
-- Producción de audio en cabilio: narración, diálogo y contenido hablado para medios, podcasts o audiolibros, aprovechando la síntesis a 24 kHz y la clonación de voz para mantener una voz consistente entre segmentos.
-- Accesibilidad: lectores de pantalla e interfaces de voz para hablantes de cabilio, donde la clonación permite personalizar la voz del usuario a partir de una grabación corta.
-- Aprendizaje de idiomas: material de pronunciación y referencias habladas de cabilio, usando el modelo para generar ejemplos con voces de referencia controladas.
-- Investigación en voz: síntesis de voz entre idiomas y condicionamiento por referencia, con la representación discreta de 8 codebooks como objeto de estudio para lenguas de bajos recursos.
-- Doblaje y localización de contenido: clonación de voz entre idiomas para adaptar material existente al cabilio manteniendo la identidad del hablante original, siempre que se cuente con su transcripción exacta.
-- Prototipado de interfaces conversacionales en cabilio: integración en pipelines de TTS para asistentes o sistemas de atención en entornos de investigación y comunitarios, con cuantización NF4 para GPUs de 8 GB.
+- Producción de audio en kabyle: narración, diálogo y contenido hablado para medios locales, gracias a su salida de 24 kHz y a la naturalidad del audio.
+- Accesibilidad: lectores de pantalla e interfaces por voz para hablantes de kabyle, usando el modelo como motor TTS detrás de una aplicación educativa o de sistema.
+- Aprendizaje de idiomas: generación de material de pronunciación y referencias habladas de calidad para una lengua de bajos recursos.
+- Investigación en voz: estudio de síntesis de voz con acondicionamiento de referencia e investigaciones de clonación de voz entre idiomas con lenguas de bajos recursos.
+- Doblaje o locución de contenidos de comunidad: grabaciones de referencia de un hablante concreto para clonar su voz en guiones kabyle, siempre bajo uso no comercial según licencia.
+- Generación de audiolibros o podcasts en kabyle: segmentación automática de textos largos, con la auditoría `report` para controlar duración y calidad.
+- Preservación lingüística: creación de corpus hablados sintéticos para documentación y enseñanza del kabyle.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una validación sobre 16 locuciones de seis hablantes, cada una generada una vez con el sampler empaquetado. La similitud de hablante es el coseno de embeddings WavLM (`microsoft/wavlm-base-plus-sv`) y la fidelidad de transcripción se mide con Fadhma-300M.
+Resultados de la validación del autor sobre 16 enunciados de seis hablantes distintos:
 
 | Metrica | Valor |
 |---|---|
-| Locuciones evaluadas | 16 |
-| Terminadas | 15 / 16 |
-| Coseno medio de voz | 0,881 |
-| Exceso de CER sobre el suelo de audio real | 0,045 |
+| Enunciados | 16 |
+| Terminados correctamente | 15 / 16 |
+| Similitud de voz media (coseno WavLM, `microsoft/wavlm-base-plus-sv`) | 0,881 |
+| Exceso de CER respecto al suelo de audio real (transcripción con Fadhma-300M) | 0,045 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la información disponible.
+El valor de similitud de voz de 0,881 mide la retención de identidad del hablante entre referencias, y el exceso de CER cuantifica el error de carácter respecto a grabaciones humanas de los mismos textos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 8,8 GB en safetensors; en precisión completa se requiere aproximadamente 9-10 GB de VRAM más overhead. Con cuantización NF4 el backbone se comprime y el vocoder permanece en alta precisión, lo que permite ejecución en GPUs de 8 GB.
-- GPU recomendadas: RTX 3060, T4 y portátiles con 8 GB para el modo NF4; GPUs de mayor memoria (A100, H100, RTX 4090) para precisión completa.
-- Cabe en GPU de consumo: sí, con cuantización NF4 (la model card menciona explícitamente RTX 3060, T4 y GPUs de portátil de 8 GB).
-- Opciones de despliegue: `transformers` (versión 5.17.0), `torch` 2.11.0, `torchaudio` 2.11.0, `soundfile`, `onnxruntime`; cuantización con `bitsandbytes` 0.50.2 y `accelerate` 1.15.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. La salida es un tensor float en CPU a 24.000 Hz y `max_new_positions` limita las posiciones de codec generadas (no muestras de波形).
+- VRAM estimada para inferencia: el repo ocupa 8,8 GB en safetensors; en precisión completa (bf16) requiere del orden de 9-10 GB, más el vocoder y el estado de generación.
+- En 4-bit NF4 con BitsAndBytes y `compute_dtype=torch.bfloat16` el modelo está pensado para GPUs de consumo; el autor apunta a RTX 3060, T4 y GPUs de portátil de 8 GB.
+- GPUs recomendadas: no disponibles como lista explícita; el modelo puede ejecutarse en una RTX 3060 o T4 en 4-bit, y en tarjetas de mayor VRAM en bf16.
+- Cabe en GPU de consumo: sí, en el rango indicado (por ejemplo RTX 3060 o portátil de 8 GB) usando cuantización NF4.
+- Opciones de despliegue: librería `transformers` (5.17.0), `torch` y `torchaudio` (2.11.0), `soundfile`, `onnxruntime`, y `bitsandbytes` 0.50.2 con `accelerate` 1.15.0 para la cuantización 4-bit. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Entorno de inferencia: `generate()` devuelve un tensor float en CPU a 24.000 Hz; las éticas de muestreo y la escala del adaptador se configuran en `model.config.inference`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos TTS comparables en cabilio en la información proporcionada. Como referencia de categoría (TTS con clonación de voz zero-shot), no se han encontrado datos comparativos publicados en la model card.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Matoub-4B | 4,11B | 8.192 | kab (referencia en otros idiomas) | agbalu-community-model-1.0 (uso comercial con acuerdo aparte) | Hugging Face (agbalu/Matoub-4B) |
+| Alternativas TTS de bajos recursos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| XTTS / modelos TTS multilingües generales | no disponible en la información suministrada | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Matoub-4B | 4,11 B | 8.192 | AƔBALU Community Model License 1.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la información proporcionada; no se han contrastado cifras de parámetros, contexto o rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la model card; al entrenarse con Common Voice Kabyle, el modelo hereda la distribución de hablantes y acentos de ese corpus.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la síntesis puede producir errores de pronunciación o prosodia en textos fuera de la distribución de entrenamiento; el exceso de CER de 0,045 indica cierta degradación respecto a grabaciones humanas.
-- Limitaciones de contexto o idioma: el texto objetivo debe estar en cabilio; la ventana de 8.192 posiciones obliga a segmentar textos largos. No hay una duración óptima de referencia establecida para esta versión.
-- Restricciones de licencia: uso no comercial gratuito para desarrollo personal, educación, investigación y uso comunitario; el uso empresarial, servicios de pago, trabajo para clientes y salidas monetizadas requieren un acuerdo comercial de pago. Las condiciones de Boson (Higgs) en `LICENSE` y `NOTICE` siguen aplicando y AƔBALU no puede ceder ni renunciar a los derechos comerciales de Boson.
-- Caveats para producción: el modelo no es adecuado para identificación biométrica, suplantación de identidad ni aplicaciones críticas de seguridad. `generate()` no busca candidatos ni descarga verificadores; la calidad depende de la referencia de audio (voz clara, continua, un solo hablante, sin música de fondo, voces superpuestas ni reverberación fuerte) y de la exactitud de `reference_text`. La arquitectura personalizada requiere `trust_remote_code=True`, lo que implica ejecutar código del autor.
+- Licencia restrictiva: AĞBALU Community Model License 1.0 permite uso personal no comercial, educativo, investigación y comunidad; el uso empresarial, servicios de pago, trabajo para clientes y salidas monetizadas requieren un acuerdo comercial de pago, contactando con el correo indicado en la model card.
+- Restricciones upstream: los términos comerciales de Boson (Higgs) en `LICENSE` y `NOTICE` siguen aplicando y no pueden ser otorgados ni eximidos por agbalu.
+- Riesgo de alucinación acústica y fallos de generación: en la validación, 1 de 16 enunciados no terminó correctamente; el muestreo es único y no busca candidatos ni descarga ASR/verificador de hablante.
+- Calidad de la referencia: se necesita audio claro y continuo de un único hablante, sin música, voces superpuestas ni reverberación; no hay duración de referencia óptima establecida.
+- El texto de referencia debe ser la transcripción exacta en su idioma original; para referencias en inglés o francés no debe traducirse al kabyle, lo que introduce dependencia de transcripciones correctas.
+- Cobertura lingüística limitada: el modelo está entrenado para kabyle (kab), por lo que otros idiomas solo se usan para acondicionar al hablante, no como salida objetivo.
+- Uso no permitido: identificación biométrica, suplantación y aplicaciones críticas de seguridad.
+- Dependencia de `trust_remote_code=True` por la arquitectura personalizada, lo que implica revisar el código remoto antes de ejecutarlo en producción.
+- Sin datos publicados de sesgos ni de evaluación en producción; evaluaciones realizadas solo sobre 16 enunciados y 6 hablantes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/agbalu/Matoub-4B
-- Licencia del modelo: https://huggingface.co/agbalu/Matoub-4B/resolve/main/LICENSE-MODEL
-- Contacto comercial: abderahmane.ainouche.ai@gmail.com
-- Modelo de verificación de hablante citado: https://huggingface.co/microsoft/wavlm-base-plus-sv
+- Modelo en Hugging Face: https://huggingface.co/agbalu/Matoub-4B
+- Licencia del modelo: https://huggingface.co/agbalu/Matoub-4B/blob/main/LICENSE-MODEL
+- Correo de contacto comercial: mailto:abderahmane.ainouche.ai@gmail.com
+- Modelo de verificación de hablante utilizado en la evaluación: https://huggingface.co/microsoft/wavlm-base-plus-sv

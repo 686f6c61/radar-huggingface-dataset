@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "GinDuck/microduck-sock-heist-6m-daily-1-aa",
+  "slug": "ginduck-microduck-sock-heist-6m-daily-1-aa",
+  "author": "GinDuck",
+  "url": "https://huggingface.co/GinDuck/microduck-sock-heist-6m-daily-1-aa",
+  "created_at": "2026-12-25T05:38:50.000Z",
+  "updated_at": "2026-12-25T05:38:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "robotics",
+    "reinforcement-learning",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5674229,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Free Gratitude Journal: Creating a positive mindset in kids and adults",
+      "url": "https://www.kiddycharts.com/printables/free-daily-gratitude-journal/",
+      "snippet": "Mar 3, 2025 · Download your gratitude journal here Our Daily Gratitude Journal is a great, and simple, but free tool to guide your …Read more"
+    },
+    {
+      "title": "Free editable and printable journal templates | Canva",
+      "url": "https://www.canva.com/journals/templates/?msockid=09f552b6408e635204404a8c418f62f2",
+      "snippet": "Make online journaling more fun and creative with free templates designed and customized from Canva."
+    },
+    {
+      "title": "Free printable gratitude journal template - Grace Mastered",
+      "url": "https://gracemastered.com/gratitude-journal-template/",
+      "snippet": "May 18, 2022 · Gratitude Journal Templates These free printables and downloads can be used daily as a gratitude journal template. …Read more"
+    }
+  ]
+}

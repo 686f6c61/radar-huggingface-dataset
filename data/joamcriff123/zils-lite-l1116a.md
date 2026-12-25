@@ -2,54 +2,48 @@
 
 ## Resumen
 
-zils-lite-l1116a es un modelo de decisión (decision-model) publicado por el usuario joamCriff123 en Hugging Face, construido como un fine-tuning del modelo base Qwen/Qwen3.5-0.8B. Forma parte de lo que el autor denomina "Zils subnet 127 lite pool", un ecosistema orientado a la toma de decisiones automatizada dentro de un pool de modelos ligeros. El modelo se distribuye con la etiqueta de pipeline feature-extraction y la arquitectura declarada qwen3_5.
+zils-lite-l1116a es un modelo de la familia Zils publicado por el usuario joamCriff123 en Hugging Face, derivado del modelo base Qwen/Qwen3.5-0.8B. Se distribuye en formato safetensors con licencia Apache 2.0 y esta orientado a la tarea de feature-extraction segun la metadata del Hub, lo que lo situa como un modelo pequeno de proposito general para extraccion de representaciones y, potencialmente, generacion de texto heredada de su base.
 
-Con 852.985.920 parámetros totales (aproximadamente 0,85 mil millones), se posiciona en el segmento de modelos ultraligeros, pensados para despliegues con recursos limitados o para formar parte de sistemas de enrutamiento y decisión donde la latencia y el coste importan más que la profundidad de razonamiento. El repositorio ocupa 1,7 GB y los pesos están en formato safetensors, con código personalizado (custom_code) que requiere confiar en la implementación del autor.
+Con 852.985.920 parametros (aproximadamente 853 millones) y un tamano de repositorio de 1,7 GB, el modelo ocupa la franja de los modelos sub-1B, pensados para ejecucion en hardware modesto, incluidas GPU de consumo. Su relevancia radica en ser un ajuste o derivado de Qwen3.5-0.8B, una arquitectura moderna de la familia Qwen, lo que sugiere compatibilidad con el ecosistema transformers y con tecnicas estandar de cuantizacion.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo recién publicado (16 de noviembre de 2026), sin descargas ni likes, sin model card detallada y sin benchmarks publicados. Resulta útil como referencia de un patrón emergente de modelos de decisión especializados derivados de bases pequeñas, pero cualquier evaluación de producción debe hacerse con cautela dada la ausencia de documentación técnica verificable.
+La model card publicada no aporta informacion tecnica adicional: no detalla datos de entrenamiento, capacidades especificas, benchmarks ni idiomas soportados. Por tanto, esta ficha se basa en los metadatos del Hub y en las caracteristicas conocidas del modelo base, indicando explicitamente cuando un dato no esta disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (transformer, según etiqueta del autor; detalles no disponibles) |
+| Arquitectura | no disponible (derivado de Qwen/Qwen3.5-0.8B; arquitectura transformer segun el modelo base) |
 | Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se declara MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Pipeline declarado | feature-extraction |
-| Tags | decision-model, zils, d3-lite, custom_code, endpoints_compatible |
-| Tamano del repositorio | 1,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica únicamente que el modelo deriva de Qwen/Qwen3.5-0.8B mediante fine-tuning y que se etiqueta con la arquitectura qwen3_5. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT supervisado. El autor lo describe como un "d3-lite decision body", término propio del ecosistema Zils que sugiere un entrenamiento orientado a tareas de decisión más que a generación abierta de texto.
+No se dispone de informacion sobre la arquitectura interna del modelo en la model card ni en los metadatos del Hub. El unico dato estructural es que se trata de un derivado de Qwen/Qwen3.5-0.8B, un modelo de la familia Qwen3.5 con aproximadamente 0,8 mil millones de parametros; el recuento de pesos completo del repositorio (852.985.920) es coherente con ese tamano.
 
-El repositorio incluye la etiqueta custom_code, lo que implica que la carga del modelo requiere ejecutar código del autor (típicamente mediante `trust_remote_code=True` en transformers). No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. Tampoco se detalla si el fine-tuning preserva las capacidades generativas del modelo base o si las sustituye por una cabeza de clasificación/decisión, aunque el pipeline feature-extraction apunta a lo segundo.
+Tampoco se documentan los datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. Se desconoce igualmente si el ajuste respecto al modelo base consistio en fine-tuning supervisado, continuacion de preentrenamiento u otra metodologia, asi como cualquier innovacion tecnica especifica (decodificacion especulativa, atencion lineal, modo de razonamiento, etc.). Todo ello debe considerarse no disponible.
 
 ## Capacidades
 
-- Extracción de características (feature-extraction): el pipeline declarado sugiere que el modelo produce representaciones vectoriales, no necesariamente texto generado.
-- Toma de decisiones: la etiqueta decision-model y la descripción "decision body" indican un uso previsto como componente de decisión dentro de un sistema mayor.
-- Integración con endpoints: la etiqueta endpoints_compatible indica compatibilidad con el sistema de inference endpoints de Hugging Face.
-- Generación de texto, razonamiento, código, matemáticas o visión: no disponible; no se documentan.
-- Tool calling / function calling: no disponible.
+- La pipeline declarada en el Hub es feature-extraction, por lo que el uso principal previsto es la extraccion de embeddings o representaciones vectoriales.
+- Al derivar de Qwen/Qwen3.5-0.8B, es previsible que conserve capacidades de generacion de texto del modelo base, aunque no estan documentadas para este ajuste concreto.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en el Hub).
+- Capacidades especiales (modo think, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en un pool de modelos: el modelo puede actuar como clasificador ligero que decide a qué modelo mayor derivar una petición, aprovechando su tamaño de 0,85B parámetros para mantener baja la latencia del enrutador.
-- Filtrado previo en pipelines de datos: al ser un modelo de decisión de pequeño tamaño, puede usarse para descartar entradas irrelevantes antes de pasarlas a modelos más costosos, reduciendo el gasto computacional del pipeline.
-- Componente de decisión en la subnet Zils 127: su propósito declarado es servir dentro del "lite pool" de esa subnet, por lo que su caso de uso natural es el que defina ese ecosistema concreto.
-- Extracción de embeddings para búsqueda semántica: el pipeline feature-extraction permite generar representaciones vectoriales para indexar documentos o consultas en sistemas de recuperación (RAG), siempre que se valide la calidad de los embeddings.
-- Clasificación binaria o multiclase en producción: con casi 853 millones de parámetros, cabe en GPUs de consumo y puede servir como clasificador de baja latencia en servicios con alto volumen de peticiones.
-- Prototipado rápido de sistemas de decisión: al ser Apache-2.0 y de tamaño reducido, es adecuado para experimentar con arquitecturas de agentes o routers antes de invertir en modelos mayores.
+- Busqueda semantica y recuperacion aumentada (RAG): usar el modelo en modo feature-extraction para generar embeddings de fragmentos de documentos y consultas, aprovechando su tamano reducido para indexar y consultar en entornos con poca VRAM.
+- Clasificacion de texto mediante embeddings: alimentar un clasificador ligero (regresion logistica o MLP) con las representaciones extraidas para tareas como analisis de sentimiento o etiquetado de tickets, sin necesidad de GPU de gama alta.
+- Deduplicacion y agrupamiento de documentos: calcular embeddings de un corpus y aplicar clustering o busqueda por similitud coseno para detectar duplicados o agrupar tematicamente, dado el bajo coste de inferencia de un modelo de ~853 millones de parametros.
+- Prototipado rapido en portatiles o estaciones sin GPU dedicada: al pesar 1,7 GB en safetensors, el modelo puede cargarse en memoria de CPU o en GPU de consumo para experimentar con pipelines de embeddings sin infraestructura de servidor.
+- Filtrado previo en pipelines de datos: usar el modelo como primer estadio de puntuacion de relevancia o similitud antes de pasar los candidatos a un modelo mayor, reduciendo el coste computacional total.
+- Evaluacion comparativa de ajustes: servir como punto de referencia ligero frente al modelo base Qwen/Qwen3.5-0.8B en experimentos de representaciones, siempre que se valide su calidad con datos propios, ya que no hay benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,7 GB solo para pesos, más overhead de activaciones y contexto; en la práctica, entre 2 y 3 GB.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,9-1,2 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: alrededor de 0,5-0,7 GB para pesos (requiere conversión propia, ya que no se distribuyen variantes GGUF).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradamente suficientes.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs modernas, incluidas las integradas de gama alta con memoria unificada.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (obligatorio por la etiqueta custom_code); vLLM, llama.cpp, Ollama o TGI solo si el código personalizado es compatible, lo cual no está documentado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 3,4 GB para los pesos (853 M de parametros x 4 bytes), mas overhead de activaciones.
+- VRAM estimada en fp16/bf16: aproximadamente 1,7 GB para los pesos, mas overhead.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,9 GB; en 4 bits, aproximadamente 0,5 GB (estimaciones teoricas, no verificadas para este modelo).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes con margen amplio. Tambien es viable en CPU para cargas por lotes pequenas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo con 4 GB o mas de VRAM en fp16, y en GPU de 2-3 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada en el Hub) para feature-extraction; vLLM, TGI, llama.cpp u Ollama son posibles para generacion si se convierten los pesos, aunque no hay documentacion especifica de soporte para este repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zils-lite-l1116a | 852.985.920 | no disponible | apache-2.0 | Hugging Face, 0 descargas | Fine-tuning de Qwen3.5-0.8B, sin benchmarks |
-| Qwen/Qwen3.5-0.8B | ~0,8B | no disponible | no disponible en esta ficha | Hugging Face | Modelo base del que deriva |
-| Modelos de decisión ligeros tipo clasificador (p. ej. MiniLM, DistilBERT) | 20-70M | 256-512 tokens típicos | MIT/Apache-2.0 habituales | Amplia | Mucho más pequeños, pero sin capacidad generativa; comparación solo orientativa |
+| zils-lite-l1116a | 852.985.920 | no disponible | Apache 2.0 | Hugging Face (27 descargas, 0 likes) | Derivado de Qwen/Qwen3.5-0.8B, pipeline feature-extraction |
+| Qwen/Qwen3.5-0.8B | ~0,8B (segun denominacion) | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (modelo base) | Modelo base del que deriva; referencia natural de comparacion |
+| Otros modelos sub-1B de la familia Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-La comparación con alternativas es limitada porque no se dispone de datos de rendimiento del modelo ni de especificaciones detalladas de su base. Cualquier elección frente a un clasificador transformer clásico debería basarse en una evaluación empírica propia.
+No se dispone de resultados de benchmarks que permitan comparar el rendimiento de zils-lite-l1116a frente a alternativas; la comparativa se limita a datos estructurales y de disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, por lo que no puede recomendarse para producción sin evaluación previa.
-- Model card mínima: el README no documenta datos de entrenamiento, contexto, idiomas ni comportamiento esperado.
-- Código personalizado: la etiqueta custom_code obliga a ejecutar código del autor con `trust_remote_code=True`, lo que introduce un riesgo de seguridad que debe auditarse antes de usarlo.
-- Cero adopción: 0 descargas y 0 likes en el momento de la consulta implican que el modelo no ha sido validado por la comunidad.
-- Riesgo de alucinación: no evaluado; si conserva capacidades generativas del modelo base, hereda sus sesgos y errores, y si es un clasificador, los errores se manifiestan como decisiones incorrectas.
-- Idiomas: no disponibles; no puede asumirse soporte multilingüe.
-- Licencia Apache-2.0: permite uso comercial, pero deben respetarse las atribuciones del modelo base Qwen y revisarse el archivo NOTICE mencionado por el autor.
-- Contexto desconocido: no debe asumirse una ventana larga; conviene verificar la configuración antes de usarlo con entradas extensas.
+- Ausencia total de documentacion tecnica: la model card no describe datos de entrenamiento, capacidades, idiomas ni evaluaciones, lo que impide validar su calidad sin pruebas propias.
+- Riesgo de alucinacion: no evaluado para este ajuste; si se usa para generacion de texto, debe asumirse el riesgo tipico de los modelos de ~0,8B, mayor que en modelos de mayor tamano.
+- Sesgos conocidos: no disponibles; al no documentarse el dataset de ajuste, no puede descartarse la introduccion de sesgos respecto al modelo base.
+- Limitaciones de contexto e idioma: no disponibles; no se declara ventana de contexto ni lista de idiomas, por lo que no debe asumirse soporte multilingue sin verificar.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene conservar el aviso de licencia y revisar las condiciones del modelo base Qwen/Qwen3.5-0.8B, cuya licencia no se detalla en esta informacion.
+- Repositorio con muy poca traccion (27 descargas, 0 likes, creado en noviembre de 2026 y actualizado en diciembre de 2026): no hay senales de mantenimiento ni de comunidad que respalde su uso en produccion.
+- Caveat para produccion: al no existir benchmarks ni documentacion de la pipeline mas alla de feature-extraction, se recomienda evaluar el modelo con un conjunto de validacion propio antes de integrarlo en cualquier sistema.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joamCriff123/zils-lite-l1116a
+- Hugging Face: https://huggingface.co/joamCriff123/zils-lite-l1116a
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Paper, blog, repositorio o demo del autor: no disponible

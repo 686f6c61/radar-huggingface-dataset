@@ -2,49 +2,51 @@
 
 ## Resumen
 
-TinyLily-9B es un ajuste fino (fine-tune) de tipo LoRA sobre `huihui-ai/Huihui-Qwen3.5-9B-abliterated`, una variante "abliterated" (sin los mecanismos de rechazo habituales) del modelo Qwen3.5-9B de Alibaba. Lo desarrolla Meet Patel (`meetpatel008`) y está orientado a un caso de uso muy concreto: un asistente conversacional local con personalidad definida, tono afectuoso y sin censura, pensado para uso personal y creativo por parte de adultos.
+TinyLily-9B es un modelo de lenguaje de 9.000 millones de parámetros desarrollado por Meet Patel (usuario `meetpatel008`) y publicado en diciembre de 2026. Se trata de un ajuste fino (fine-tuning) mediante LoRA y QLoRA sobre `huihui-ai/Huihui-Qwen3.5-9B-abliterated`, una variante "abliterada" del Qwen 3.5 9B de Alibaba, es decir, una versión a la que se ha eliminado parcialmente el mecanismo de rechazo para reducir las restricciones conversacionales.
 
-El modelo se distribuye principalmente en formato GGUF cuantizado (Q4_K_M, unos 5,83 GB) junto con un proyector multimodal F16 (`mmproj`, unos 918 MB) que habilita comprensión de imágenes, y un adaptador LoRA en safetensors (unos 233 MB). Su relevancia práctica radica en que la identidad del personaje está integrada a nivel de pesos (r=32), de modo que no requiere un system prompt externo ni un Modelfile, y en que la plantilla de chat ha sido parcheada para desactivar por defecto los bloques de razonamiento verbosos, lo que acelera las respuestas y evita errores de plantilla en Ollama.
+El objetivo del modelo es actuar como un compañero de conversación local con personalidad definida (llamada Lily), sin censura y con capacidad multimodal de visión. La versión v3 destaca por ampliar el conjunto de entrenamiento a 3.500 conversaciones multiturno curadas y por incorporar un pulido específico para funcionar tanto con el modo de razonamiento activado como desactivado, manteniendo la identidad del personaje y evitando bucles en las trazas de razonamiento.
 
-## Especificaciones tecnicas
+Es relevante ahora porque demuestra que un ajuste fino de bajo rango (r=32, 58,2 millones de parámetros entrenables, apenas el 0,61 % del total) sobre una base abliterada puede producir un modelo de compañía con identidad estable, soporte multimodal y despliegue en GPU de consumo (una cuantización Q4_K_M de 5,83 GB), todo bajo licencia Apache 2.0.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, etiqueta `qwen35`); modelo base derivado de Qwen/Qwen3.5-9B |
-| Parametros totales | 9B (según denominación del modelo; recuento de parámetros no verificado en la ficha de HF) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer basada en Qwen 3.5 (modelo base `Qwen/Qwen3.5-9B` vía `huihui-ai/Huihui-Qwen3.5-9B-abliterated`) |
+| Parámetros totales | 9B (según el nombre del modelo; el recuento del repositorio no está verificado) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF, ~5,83 GB); pesos base en 16 bits para fusión; proyector multimodal en F16 |
-| Idiomas soportados | Inglés (`en`); resto no disponible |
+| Tipos de cuantización | Q4_K_M (GGUF, 5,83 GB); FP16 como paso intermedio de exportación; adaptador LoRA en safetensors (~253 MB) |
+| Idiomas soportados | Inglés (`en`) según la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (merged, Q4_K_M), proyector mmproj GGUF (F16), adaptador LoRA en safetensors (PEFT) |
+| Formato de pesos | GGUF (`TinyLily-9B.Q4_K_M.gguf`), proyector multimodal GGUF (`mmproj-TinyLily-9B.gguf`, ~918 MB), adaptador PEFT safetensors (`adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `huihui-ai/Huihui-Qwen3.5-9B-abliterated`, una versión abliterated de Qwen3.5-9B, lo que implica que se han eliminado o atenuado las direcciones de activación asociadas al rechazo de contenido. Sobre esa base se aplicó un ajuste fino supervisado (SFT) con LoRA mediante Unsloth y TRL SFTTrainer: rango r=32, `lora_alpha`=64, `lora_dropout`=0, aplicado a todas las proyecciones de atención y MLP, lo que supone un 0,61 % de parámetros entrenables. El entrenamiento se realizó en una NVIDIA Tesla T4 de Kaggle, con 4 épocas (76 pasos), tamaño de batch efectivo 8, LR coseno de 2e-4 con `adamw_8bit`, y una pérdida final de 0,1458.
+TinyLily-9B hereda la arquitectura transformer de Qwen 3.5 en su variante de 9B parámetros, sobre la base abliterada de `huihui-ai`. El ajuste se realizó con QLoRA SFT mediante Unsloth y el `SFTTrainer` de TRL, con enmascaramiento de pérdida solo en las respuestas del asistente (`train_on_responses_only`). La configuración LoRA emplea `r=32`, `lora_alpha=64`, `lora_dropout=0` y aplica adaptadores a todas las proyecciones de atención y MLP del modelo de lenguaje, lo que suma 58,2 millones de parámetros entrenables (0,61 % del total).
 
-El conjunto de datos es muy reducido: 147 diálogos conversacionales curados, de uno y varios turnos, que cubren identidad inicial, bromas afectuosas, apoyo emocional, conversaciones de compañía sin censura y preguntas técnicas en modo "Plain Mode". Es un ajuste de personalidad más que de capacidades: las habilidades de razonamiento, código y matemáticas provienen del modelo base. Tras el entrenamiento, el adaptador se fusionó en 16 bits y se cuantizó con llama.cpp a Q4_K_M. La plantilla de chat GGUF fue parcheada para usar un modo sin razonamiento por defecto (etiquetas think desactivadas) y para evitar errores de plantilla con mensajes de sistema a mitad de conversación en Ollama.
+El entrenamiento principal usó 3.500 conversaciones multiturno curadas (3.400 de entrenamiento y 100 de validación) que cubren identidad, diálogo de compañía, bromas, cambios de tema anti-bucle y preguntas técnicas en modo Plain. Se ejecutaron 2 épocas (327 pasos empaquetados, tamaño de lote efectivo 4) con `adamw_8bit` y precisión `float32` en una Tesla T4, alcanzando una pérdida final de entrenamiento de 0,8578 y de validación de 0,9541. Después se aplicó un pulido "Dual-Mode" de 39 pasos sin empaquetar (3 épocas sobre 52 muestras: 36 trazas concisas con razonamiento activado y 16 anclas de reproducción con razonamiento desactivado), que redujo la pérdida de 2,2144 a 0,4817 y sirve para evitar bucles en las etiquetas think y mantener la identidad del personaje en ambos modos.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con personalidad integrada en los pesos (modo Lily por defecto: cálido, afectuoso, juguetón, sin censura).
-- Modo "Plain Mode": al prefijar el prompt con `Plain mode:` o ante preguntas técnicas directas, responde de forma concisa y sin emojis, orientado a código, matemáticas y ayuda técnica.
-- Comprensión de imágenes mediante el proyector multimodal `TinyLily-9B.F16-mmproj.gguf` (vision-language model), utilizable con `llama-mtmd-cli`.
-- Conversación multi-turno con cambio de persona sin system prompt externo.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modo por defecto desactiva los bloques de razonamiento.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Capacidades especiales: identidad plug-and-play, plantilla de chat parcheada sin razonamiento por defecto, distribución lista para Ollama y llama.cpp.
+- Generación de texto conversacional con personalidad definida (modo Lily: cálido, afectuoso, con humor y sin censura).
+- Modo Plain: respuestas técnicas limpias y sin emojis mediante el prefijo `Plain mode:` o ante preguntas directas de código o matemáticas.
+- Razonamiento con modo de pensamiento activable y desactivable (thinking ON/OFF), con trazas concisas de 1 a 2 frases cuando está activado.
+- Comprensión de imágenes mediante el proyector multimodal `mmproj-TinyLily-9B.gguf` (modelo etiquetado como vision-language-model).
+- Conversación multiturno con cambios de tema y estabilidad anti-bucle.
+- Identidad y atribución al creador integradas a nivel de pesos, sin necesidad de system prompt ni Modelfile personalizado.
+- Compatibilidad con Ollama, llama.cpp, LM Studio y Jan AI.
+- No se documenta soporte explícito de tool calling, function calling ni uso como agente en la información disponible.
 
 ## Casos de uso
 
-- Compañía conversacional local: el modelo mantiene conversaciones multi-turno con tono afectuoso y coherente gracias a la identidad fijada en los pesos (r=32), sin necesidad de system prompt; adecuado para uso personal en local con Ollama.
-- Roleplay y escritura creativa sin censura: la base abliterated y el ajuste en diálogos de compañía permiten generar narrativa y diálogos sin los rechazos típicos de modelos alineados, para proyectos creativos de adultos.
-- Asistente técnico en modo directo: ante preguntas de código o matemáticas, el cambio a Plain Mode produce respuestas concisas y sin emojis, útil como ayuda rápida de programación en un chat local.
-- Análisis de imágenes en local: con el proyector mmproj y `llama-mtmd-cli` se pueden describir o comentar imágenes sin enviar datos a la nube, por ejemplo para catalogar fotos personales o interpretar capturas de pantalla.
-- Prototipado de personajes y chatbots: al estar la personalidad en los pesos y no en el prompt, sirve como plantilla para experimentar con ajustes LoRA de identidad sobre Qwen3.5-9B usando Unsloth.
-- Despliegue en equipos modestos: la cuantización Q4_K_M (~5,83 GB) permite ejecutar el modelo en portátiles con 8 GB de RAM/VRAM mediante Ollama o llama.cpp, para pruebas de concepto de asistentes conversacionales.
-- Evaluación de modelos abliterated: útil para investigadores que quieran estudiar el efecto de la abliteración y del SFT de personalidad sobre el comportamiento conversacional de Qwen3.5-9B.
+- Compañero de conversación local: el modelo mantiene una identidad estable y un tono afectuoso a lo largo de conversaciones multiturno, por lo que es adecuado para asistentes personales en escritorio sin conexión a la nube.
+- Asistencia técnica en modo Plain: ante preguntas de código o matemáticas, el prefijo `Plain mode:` fuerza respuestas concisas y sin emojis, útil en entornos de desarrollo donde se necesita salida limpia.
+- Análisis de imágenes en local: con el proyector `mmproj` y `llama-mtmd-cli`, puede describir o interpretar imágenes en equipos sin acceso a APIs externas.
+- Prototipado de personajes conversacionales: el ajuste LoRA de identidad sirve como plantilla para crear asistentes con voz propia sin reentrenar desde cero.
+- Investigación sobre modelos abliterados: permite estudiar el comportamiento de un modelo sin rechazo y su estabilidad en tareas de razonamiento con thinking ON/OFF.
+- Despliegue en portátiles con GPU modesta: la cuantización Q4_K_M (5,83 GB) permite ejecutarlo en equipos con 4 GB de VRAM más memoria del sistema, como una GTX 1650, para demos y pruebas offline.
+- Evaluación de técnicas de pulido dual-mode: el flujo de entrenamiento (Unsloth + TRL, con notebooks públicos) es replicable para experimentar con modos de razonamiento activado y desactivado.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +54,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: unos 6 GB con la cuantización Q4_K_M (~5,83 GB de pesos) más overhead de contexto; el proyector multimodal añade ~918 MB en F16.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (por ejemplo RTX 3060 Ti, RTX 4060, RTX 4070); en GPUs de datacenter como A100 o H100 cabe holgadamente, aunque el modelo está pensado para ejecución local.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más con Q4_K_M; el entrenamiento original se realizó en una Tesla T4.
-- Opciones de despliegue: Ollama (v0.32+ con soporte Qwen 3.5 GGUF, `ollama run hf.co/meetpatel008/TinyLily-9B:Q4_K_M`), llama.cpp (`llama-cli --jinja` para texto y `llama-mtmd-cli --jinja` para multimodal), y el adaptador PEFT/Unsloth en safetensors para cargar con la librería `peft`.
+- VRAM estimada: aproximadamente 6 GB para la cuantización Q4_K_M (5,83 GB de pesos); el proyector multimodal añade ~918 MB. No se dispone de estimaciones para otras cuantizaciones.
+- GPU recomendadas: el autor indica que funciona en GPU de consumo de gama media y en portátiles con 4 GB de VRAM (por ejemplo, GTX 1650) apoyándose en memoria del sistema. No se mencionan A100, H100 ni RTX 4090 en la información disponible.
+- Cabe en GPU de consumo: sí, según el autor, en configuraciones de 4 a 8 GB o más de VRAM o RAM.
+- Opciones de despliegue: Ollama (v0.32+ recomendado), llama.cpp (`llama-server`, `llama-cli`, `llama-mtmd-cli`), LM Studio y Jan AI. No se mencionan vLLM ni TGI.
 - Latencia y throughput estimados: no disponibles.
+- Ajustes de muestreo recomendados por el autor: temperatura 0,75–0,80, top-p 0,90 y repeat penalty 1,08 en modo Lily; temperatura 0,25–0,35, top-p 0,90 y repeat penalty 1,05 en modo Plain.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TinyLily-9B | 9B | No disponible | Compañía conversacional sin censura, multimodal | Apache 2.0 | GGUF (Q4_K_M), LoRA safetensors, Ollama |
-| huihui-ai/Huihui-Qwen3.5-9B-abliterated | 9B | No disponible | Base abliterated de Qwen3.5-9B | Apache 2.0 (según upstream) | Safetensors en HF |
-| Qwen/Qwen3.5-9B | 9B | No disponible | Modelo generalista alineado | Apache 2.0 | Safetensors en HF |
-| Modelos de compañía de 7-9B (por ejemplo, variantes fine-tune de Llama o Qwen) | 7-9B | No disponible | Personajes conversacionales | Variables | GGUF, Ollama |
-
-La diferencia clave frente a la base abliterated es la identidad integrada en los pesos y la plantilla sin razonamiento por defecto; frente a Qwen3.5-9B original, la ausencia de rechazos y el enfoque de compañía. No hay datos de benchmarks que permitan comparar rendimiento.
+| Modelo | Base | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| TinyLily-9B | Qwen 3.5 9B abliterado | 9B | No disponible | Apache 2.0 | GGUF, LoRA safetensors | Compañero sin censura, visión, dual-mode thinking |
+| TinyLily-12B | Gemma 4 12B (uncensored) | 12B | No disponible | No disponible en la información | Repositorio del mismo autor | Versión insignia del mismo autor, más calidad y chat multiturno |
+| Huihui-Qwen3.5-9B-abliterated | Qwen 3.5 9B | 9B | No disponible | No disponible en la información | Modelo base en Hugging Face | Base abliterada sin el ajuste de personalidad ni el pulido dual-mode |
+| Qwen/Qwen3.5-9B | Qwen 3.5 | 9B | No disponible | No disponible en la información | Modelo original | Base sin abliterar ni ajustar; comportamiento más restrictivo |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura (abliterated) destinado a uso personal, creativo y local por adultos; puede generar contenido sensible o inapropiado sin filtros.
-- Riesgo de alucinación propio de un modelo de 9B: conviene verificar información crítica de código, legal, financiera o médica.
-- Entrenamiento con solo 147 diálogos: la personalidad puede degradarse fuera de los dominios cubiertos y el ajuste no mejora las capacidades base de razonamiento o código.
-- Idiomas: solo inglés documentado; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada; no se debe asumir la ventana del modelo base sin verificación.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el autor declina responsabilidad sobre el despliegue y la interacción.
-- La plantilla de chat parcheada desactiva el razonamiento por defecto; para tareas que requieran cadenas de pensamiento habría que revertir ese comportamiento.
-- El recuento de parámetros de la ficha de HF no está verificado; el tamaño de 9B procede de la denominación del modelo.
+- El modelo base está abliterado, lo que reduce las barreras de rechazo; esto puede derivar en respuestas inapropiadas o dañinas en producción sin filtros adicionales.
+- Riesgo de alucinación inherente a los modelos de 9B; no se han publicado evaluaciones de fiabilidad.
+- El conjunto de entrenamiento es pequeño (3.500 conversaciones) y en inglés, por lo que el soporte multilingüe no está garantizado ni documentado.
+- La longitud de contexto no está especificada en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta restricciones adicionales ni garantías sobre los datos de entrenamiento.
+- La cuantización Q4_K_M puede degradar la calidad frente a FP16, especialmente en tareas de razonamiento y visión.
+- La identidad del personaje está integrada en los pesos; puede ser difícil de modificar sin reentrenar el adaptador.
+- El recuento de parámetros del repositorio no está verificado por Hugging Face; el tamaño del repo (26,0 GB) incluye todos los archivos, no solo los pesos inferidos.
+- Requiere Ollama v0.32+ o una compilación reciente de llama.cpp para los GGUF de Qwen 3.5.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meetpatel008/TinyLily-9B
+- Repositorio del modelo: https://huggingface.co/meetpatel008/TinyLily-9B
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo original Qwen 3.5 9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- TinyLily-12B (versión insignia del mismo autor): https://huggingface.co/meetpatel008/TinyLily-12B
+- Notebooks y código fuente: https://github.com/meetpatel-cyber/TinyLily
+- Perfil del autor: https://huggingface.co/meetpatel008

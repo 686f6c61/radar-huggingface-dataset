@@ -2,110 +2,112 @@
 
 ## Resumen
 
-OPO-IA-Muse-Glimmer-1.5-30B-Uncensored-GGUF es una cuantizacion en formato GGUF de un modelo multimodal (pipeline image-text-to-text) de aproximadamente 27.850 millones de parametros, derivado de `meta-models/Muse-Glimmer-1.5-30B` mediante una edicion de direccion de rechazo (*abliteration*) y publicado por OSMIA1 como re-subida del trabajo original de AtomicChat. El modelo incorpora una edicion de la direccion de rechazo calculada en la fila residual 32 a partir de prompts daninos e inofensivos en ingles, aplicada con fuerza 1.1 a todos los escritores, lo que elimina los rechazos en los niveles de esfuerzo de razonamiento `low` y `xhigh` segun la model card, manteniendo el MMLU del modelo original.
+OPO-IA-Muse-Glimmer-1.5-30B-Uncensored-GGUF es una reedición cuantizada en formato GGUF del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicada por OSMIA1 como re-upload del trabajo de AtomicChat. Se trata de una edición experimental con una edición de dirección de rechazo (abliteration) aplicada sobre los pesos del modelo base, orientada a eliminar respuestas de negativa en un modelo conversacional de aproximadamente 27.850 millones de parámetros.
 
-La relevancia de esta ficha reside en que combina tres elementos poco habituales: un modelo de ~28B con capacidad de vision, una modificacion de alineacion para eliminar rechazos y un conjunto completo de cuantizaciones GGUF (desde Q8_0 de 29,61 GB hasta IQ2_XXS de 7,96 GB) con matrices de importancia (*imatrix*) para los niveles bajos, lo que permite ejecutarlo en llama.cpp y en equipos de consumo. La model card incluye datos de rendimiento por cuantizacion (acuerdo top-1, divergencia KL, tokens/s de prompt y generacion) que facilitan la eleccion de fichero. La licencia declarada es Apache 2.0.
+El modelo conserva el pipeline `image-text-to-text` del original, por lo que soporta entrada de imagen y texto. La versión actual, reconstruida el 19 de diciembre de 2026, extrae la dirección de rechazo en la fila residual 32 a partir de prompts dañinos y benignos en inglés, y la aplica con intensidad 1,1 a todos los writers; según la model card, con ello no se produce ningún rechazo en el conjunto de pruebas retenido, ni en esfuerzo de razonamiento `low` ni en `xhigh`, manteniendo el MMLU del modelo original.
+
+Su relevancia práctica radica en que ofrece pesos GGUF listos para `llama.cpp` con 14 niveles de cuantización (desde Q8_0 de 29,61 GB hasta IQ2_XXS de 7,96 GB) y un proyector de visión BF16 de 3,85 GB para uso con imágenes en CUDA. El repositorio ocupa 214,8 GB y acumula 10.694 descargas desde su creación el 21 de diciembre de 2026, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer multimodal image-text-to-text; detalles de atencion y capas no publicados) |
-| Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS; proyector de vision BF16 (3,85 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base multimodal image-text-to-text; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS; los ficheros de baja precision usan importance matrix (imatrix) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); adaptador LoRA rank-1 adicional |
+| Formato de pesos | GGUF (libreria `gguf`); proyector de vision en BF16 para CUDA; adaptador LoRA de rango 1 para los GGUF estandar |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B`: no se especifica si emplea atencion completa, atencion lineal, mezcla de expertos o una arquitectura hibrida, ni el numero de capas, cabezas o dimensiones ocultas. Si se conoce que el pipeline es `image-text-to-text`, que requiere un proyector de vision en BF16 de 3,85 GB para procesar imagenes en CUDA, y que el modelo admite niveles de esfuerzo de razonamiento (`low`, `xhigh`, denominado *Extra High* en Atomic Chat), lo que sugiere un modo de razonamiento configurable con etiquetas think.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B` (tipo de transformer, atencion, entrenamiento o datos de preentrenamiento). La informacion disponible solo indica que es un modelo multimodal con pipeline `image-text-to-text` y aproximadamente 27,85 mil millones de parametros.
 
-En cuanto al entrenamiento, no se publican datos sobre el numero de tokens, la composicion del dataset ni si se aplicaron RLHF o DPO en el modelo base. La innovacion tecnica documentada corresponde a la modificacion de alineacion: la build actualizada del 19 de diciembre de 2026 extrae la direccion de rechazo en la fila residual 32 usando prompts daninos e inofensivos en ingles y la aplica de forma identica a todos los escritores con fuerza 1.1; la primera build usaba direcciones por capa con fuerza 1.0 y seguia rechazando en esfuerzo `xhigh`. La edicion esta horneada en todos los ficheros cuantizados, y los ficheros IQ de baja precision y Q2_K comparten la misma matriz de importancia que los ficheros estandar. Tambien se ofrece un adaptador LoRA rank-1 para los GGUF estandar, y la model card menciona soporte de decodificacion especulativa (`speculative-decoding`, `dflash2`).
+La intervencion especifica de esta edicion es una abliteration aplicada en la fila residual 32: se calcula una direccion de rechazo a partir de prompts dañinos y benignos en ingles y se aplica de forma identica a todos los writers con intensidad 1,1. La primera version usaba direcciones por capa con intensidad 1,0 y seguia rechazando en esfuerzo de razonamiento `xhigh`; la reconstruccion del 19 de diciembre de 2026 corrige ese comportamiento. Segun la model card, la edicion esta horneada en todos los ficheros cuantizados manteniendo los mismos niveles de cuantizacion que la version estandar, y se ofrece ademas un adaptador LoRA de rango 1 para los GGUF estandar.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con soporte de chat atomico (`atomic-chat`).
-- Procesamiento de imagenes y texto (pipeline image-text-to-text) mediante proyector de vision BF16 en CUDA.
-- Razonamiento configurable por niveles de esfuerzo (`low`, `xhigh`), con etiquetas think.
-- Eliminacion de rechazos (*uncensored* / *abliteration*): segun la model card, no rechaza ninguno de los prompts de prueba retenidos en `low` ni en `xhigh`.
-- Capacidad multimodal: entrada de imagen y texto, salida de texto.
-- Decodificacion especulativa soportada en llama.cpp (tags `speculative-decoding`, `dflash2`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; los prompts de la edicion de rechazo son en ingles.
+- Generacion de texto conversacional multi-turno (etiqueta `conversational`).
+- Comprension de imagen y texto combinados (`image-text-to-text`), con proyector de vision BF16 para CUDA.
+- Razonamiento con niveles de esfuerzo configurables: `low` y `xhigh` (este ultimo denominado Extra High en Atomic Chat).
+- Modo de pensamiento con etiquetas think, segun los tags del repositorio y la referencia al esfuerzo de razonamiento.
+- Decodificacion especulativa soportada (tags `speculative-decoding` y `dflash2`).
+- Comportamiento sin rechazos tras la edicion de abliteration: segun la model card, ningun rechazo en los prompts de prueba retenidos en `low` ni en `xhigh`.
+- Compatibilidad con endpoints (`endpoints_compatible`) y ejecucion en `llama.cpp` y Atomic Chat.
+- No se documentan capacidades de tool calling, agentes, audio ni otros idiomas distintos del ingles en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local sin filtros: el modelo puede gestionar dialogos multi-turno en llama.cpp o Atomic Chat, con la ventaja de que la edicion de rechazo elimina las negativas en los prompts de prueba, lo que resulta util en investigacion sobre alineacion y en aplicaciones donde los rechazos del modelo base son un obstaculo.
-- Analisis de imagenes en local: con el proyector de vision BF16 (3,85 GB) y una GPU CUDA, el modelo puede describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas, todo sin salida a servicios externos.
-- Evaluacion de tecnicas de abliteration: los datos de acuerdo top-1 y divergencia KL por cuantizacion permiten comparar el efecto de la edicion de rechazo frente al modelo base en tareas de MMLU, sirviendo como banco de pruebas para estudiar el compromiso entre supresion de rechazos y degradacion de capacidad.
-- Despliegue en equipos de consumo: las cuantizaciones IQ2_XXS (7,96 GB) e IQ2_XS (8,71 GB) caben en GPUs de 8-12 GB de VRAM, permitiendo ejecutar un modelo de ~28B con vision en portatiles o estaciones con RTX 3060/4060, a costa de una caida de acuerdo top-1 hasta el 75,7% en IQ2_XXS.
-- Generacion de codigo y texto tecnico en local: con Q4_K_M (16,94 GB, 94,75% de acuerdo top-1) o IQ4_XS (15,22 GB, 94,91%), el modelo ofrece un equilibrio razonable de calidad y velocidad (69,3 y 81,7 tokens/s de generacion respectivamente) para asistencia de programacion offline.
-- Prototipado de pipelines multimodales con decodificacion especulativa: el soporte de `speculative-decoding` y `dflash2` en llama.cpp permite medir ganancias de throughput en entornos de investigacion con modelos de ~28B y entrada de imagen.
-- Servicio de chat sin censura para nichos editoriales o creativos: la ausencia de rechazos en los prompts de prueba lo hace adecuado para escritura creativa o generacion de contenido donde el modelo base se niega, siempre que el operador asuma la responsabilidad legal y etica del contenido generado.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la abliteration comparando sus respuestas con las del Muse-Glimmer 1.5 30B estandar, ya que la model card reporta que mantiene el MMLU del original tras la edicion.
+- Evaluacion de cuantizaciones en produccion: los 14 niveles GGUF con metricas de acuerdo top-1 y divergencia KL permiten elegir el compromiso tamano/precision adecuado (por ejemplo, Q4_K_M con 94,752 % de acuerdo top-1 y 0,02527 de KL frente a Q2_K con 86,516 % y 0,16359).
+- Despliegue local en estaciones de trabajo con GPU de consumo: los ficheros IQ3_S (12,52 GB) e IQ2_M (9,85 GB) caben en GPUs de 16 GB y 12 GB respectivamente, con velocidades de generacion reportadas de 63,6 y 70,5 tok/s en el entorno de prueba de AtomicChat.
+- Asistentes conversacionales sin filtros de negativa: para prototipos internos donde se necesita que el modelo no rehuse peticiones legitimas que un modelo alineado rechazaria por exceso de cautela, con la advertencia de los riesgos descritos mas abajo.
+- Analisis de imagenes con descripcion y dialogo: usando el proyector de vision BF16 (3,85 GB) en CUDA se pueden procesar imagenes junto con instrucciones de texto, por ejemplo para extraccion de informacion de capturas o documentos.
+- Aceleracion con decodificacion especulativa: los tags `speculative-decoding` y `dflash2` indican soporte para tecnicas de draft-and-verify en `llama.cpp`, util para reducir latencia en generacion interactiva.
+- Integracion via API: la compatibilidad con endpoints y la mencion a AI/ML API en la model card permiten servir el modelo como endpoint gestionado sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) con numeros concretos; solo afirma que la edicion de rechazo "mantiene el MMLU del modelo original" sin cifra. Los unicos datos cuantitativos disponibles son metricas de fidelidad de cuantizacion y throughput en llama.cpp:
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.); solo indica cualitativamente que la edicion mantiene el MMLU del modelo original. Los datos cuantitativos disponibles son metricas de fidelidad de cuantizacion y rendimiento de inferencia:
 
 | GGUF | GB en disco | Acuerdo top-1 | Divergencia KL media | Prompt tok/s | Generacion tok/s |
 |---|---:|---:|---:|---:|---:|
-| Q8_0 | 29,61 | 96,896% | 0,00821 | 2648,7 | 53,1 |
-| Q6_K | 22,87 | 96,848% | 0,00944 | 1961,1 | 57,8 |
-| Q5_K_M | 19,81 | 96,084% | 0,01283 | 2167,7 | 60,6 |
-| Q4_K_M | 16,94 | 94,752% | 0,02527 | 2256,0 | 69,3 |
-| IQ4_XS | 15,22 | 94,911% | 0,02357 | 2693,9 | 81,7 |
-| Q3_K_M | 13,68 | 91,147% | 0,06522 | 2025,1 | 76,5 |
-| IQ3_S | 12,52 | 92,064% | 0,05725 | 2182,3 | 63,6 |
-| IQ3_XXS | 11,14 | 89,974% | 0,08991 | 2224,4 | 71,1 |
-| Q2_K | 10,69 | 86,516% | 0,16359 | 1501,3 | 94,6 |
-| IQ2_M | 9,85 | 86,064% | 0,17517 | 1791,0 | 70,5 |
-| IQ2_S | 9,13 | 82,979% | 0,25937 | 1790,8 | 72,1 |
-| IQ2_XS | 8,71 | 81,171% | 0,31001 | 1848,4 | 74,6 |
-| IQ2_XXS | 7,96 | 75,721% | 0,49812 | 2394,3 | 81,1 |
+| Q8_0 | 29,61 | 96,896 % | 0,00821 | 2648,7 | 53,1 |
+| Q6_K | 22,87 | 96,848 % | 0,00944 | 1961,1 | 57,8 |
+| Q5_K_M | 19,81 | 96,084 % | 0,01283 | 2167,7 | 60,6 |
+| Q4_K_M | 16,94 | 94,752 % | 0,02527 | 2256,0 | 69,3 |
+| IQ4_XS | 15,22 | 94,911 % | 0,02357 | 2693,9 | 81,7 |
+| Q3_K_M | 13,68 | 91,147 % | 0,06522 | 2025,1 | 76,5 |
+| IQ3_S | 12,52 | 92,064 % | 0,05725 | 2182,3 | 63,6 |
+| IQ3_XXS | 11,14 | 89,974 % | 0,08991 | 2224,4 | 71,1 |
+| Q2_K | 10,69 | 86,516 % | 0,16359 | 1501,3 | 94,6 |
+| IQ2_M | 9,85 | 86,064 % | 0,17517 | 1791,0 | 70,5 |
+| IQ2_S | 9,13 | 82,979 % | 0,25937 | 1790,8 | 72,1 |
+| IQ2_XS | 8,71 | 81,171 % | 0,31001 | 1848,4 | 74,6 |
+| IQ2_XXS | 7,96 | 75,721 % | 0,49812 | 2394,3 | 81,1 |
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se especifica el hardware empleado en estas mediciones. Tampoco se han publicado resultados de benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~8 GB (IQ2_XXS, 7,96 GB en disco) y ~30 GB (Q8_0, 29,61 GB), mas overhead de contexto KV-cache no cuantificado; para vision en CUDA, anadir 3,85 GB del proyector BF16.
-- GPU recomendadas: para Q8_0 o Q6_K, A100 40/80 GB, H100 80 GB o RTX 4090 24 GB con offload parcial; para Q4_K_M (16,94 GB) o IQ4_XS (15,22 GB), RTX 4090 24 GB, RTX 4080 16 GB o A6000 48 GB con margen; para IQ3/IQ2, RTX 3090 24 GB, RTX 4070 Ti 16 GB o RTX 4060 Ti 16 GB.
-- Cabe en GPU de consumo: si, desde IQ2_XXS (7,96 GB) en GPUs de 8 GB, aunque con degradacion notable (75,7% de acuerdo top-1); el punto dulce en consumo es IQ4_XS (15,22 GB) o Q4_K_M (16,94 GB) en GPUs de 16-24 GB.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF, con soporte de decodificacion especulativa `dflash2`), Atomic Chat (cliente recomendado por el autor), y Ollama si se importa el GGUF; vLLM y TGI no soportan GGUF de forma nativa y requeririan los pesos originales en safetensors.
-- Latencia y throughput estimados: segun la tabla de la model card, la generacion va de 53,1 tok/s (Q8_0) a 94,6 tok/s (Q2_K), y el prompt de 1501,3 tok/s (Q2_K) a 2693,9 tok/s (IQ4_XS); estas cifras corresponden al hardware de prueba del autor, no especificado.
+- VRAM estimada para inferencia: entre 8 GB (IQ2_XXS, 7,96 GB en disco) y 30 GB (Q8_0, 29,61 GB) segun cuantizacion, mas overhead de contexto KV; el proyector de vision BF16 anade 3,85 GB en CUDA si se procesan imagenes.
+- GPU recomendadas: no disponibles de forma explicita; por tamano de pesos, las cuantizaciones Q8_0/Q6_K requieren GPUs de 32-48 GB (A100 40/80 GB, H100, L40S), Q4_K_M/IQ4_XS caben en 24 GB (RTX 4090, A6000), y las cuantizaciones de 3 bits o menos caben en GPUs de consumo de 12-16 GB.
+- Cabe en GPU de consumo: si, con IQ3_S (12,52 GB), IQ3_XXS (11,14 GB), Q2_K, IQ2_M, IQ2_S, IQ2_XS e IQ2_XXS en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080/4090 con margen amplio).
+- Opciones de despliegue: `llama.cpp` (formato nativo GGUF), Atomic Chat, y servido via AI/ML API segun la model card; compatible con endpoints.
+- Latencia y throughput: segun la tabla del autor, la generacion oscila entre 53,1 tok/s (Q8_0) y 94,6 tok/s (Q2_K), y el procesamiento de prompt entre 1501,3 tok/s (Q2_K) y 2693,9 tok/s (IQ4_XS). El hardware de la medicion no se especifica.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tarea del modelo base ni de sus alternativas en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales. Los modelos comparables de ~27-32B con licencia permisiva y cuantizacion GGUF disponibles en el ecosistema serian, entre otros, Qwen2.5-32B-Instruct (32B, Apache 2.0, contexto 128K, sin vision) y Gemma 2 27B (27B, licencia Gemma, contexto 8K, sin vision); sin embargo, no se han proporcionado sus cifras en esta busqueda y no se inventan.
-
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato GGUF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B Uncensored (este) | ~27,85B | no disponible | si (proyector BF16) | Apache 2.0 | si (13 cuantizaciones) |
-| Muse-Glimmer-1.5-30B (base) | ~27,85B | no disponible | si | Apache 2.0 | si (release estandar) |
-| Alternativas ~27-32B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OPO-IA-Muse-Glimmer-1.5-30B-Uncensored-GGUF | 27,85 B | No disponible | Sin benchmarks academicos; metricas GGUF propias (Q4_K_M: 94,752 % acuerdo top-1) | Apache 2.0 | Hugging Face, GGUF para llama.cpp |
+| meta-models/Muse-Glimmer-1.5-30B | 27,85 B | No disponible | MMLU igual al de la edicion uncensored segun la model card | No disponible (modelo base) | Hugging Face (modelo base) |
+| AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF | 27,85 B | No disponible | Mismas metricas GGUF que esta reedicion | Apache 2.0 segun el repo de origen | Hugging Face |
+| AtomicChat/Muse-Glimmer-1.5-30B-GGUF (estandar) | 27,85 B | No disponible | No disponible | No disponible | Hugging Face |
+
+No se dispone de datos sobre otros modelos de la misma categoria (30B multimodal) en la informacion proporcionada; la comparativa se limita a las variantes de la misma familia Muse-Glimmer.
 
 ## Limitaciones y advertencias
 
-- La edicion de rechazo (*abliteration*) elimina deliberadamente las negativas de seguridad del modelo base; en produccion esto implica que el modelo puede generar contenido danino, ilegal o sesgado sin filtro, y el operador asume la responsabilidad legal y etica.
-- La model card solo verifica la ausencia de rechazos en "prompts de prueba retenidos" en `low` y `xhigh`; no hay garantia de que el comportamiento se mantenga en todos los dominios ni en otros idiomas distintos del ingles.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion; el modelo base tampoco documenta datos al respecto en la informacion disponible.
-- La cuantizacion de baja precision degrada la calidad de forma medible: IQ2_XXS cae al 75,7% de acuerdo top-1 y 0,498 de divergencia KL, lo que en la practica supone perdida de coherencia y mayor propension a errores; no se recomienda por debajo de IQ3_S para uso serio.
-- La edicion de rechazo se calculo con prompts en ingles; su eficacia en castellano u otros idiomas no esta verificada.
-- No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni el soporte de tool calling, lo que limita la planificacion de despliegues que dependan de estas capacidades.
-- El repositorio ocupa 214,8 GB por incluir todas las cuantizaciones; conviene descargar un unico fichero GGUF.
-- La licencia Apache 2.0 se hereda del modelo base, pero la modificacion de alineacion puede entrar en conflicto con las politicas de uso aceptable del modelo original; conviene revisar los terminos de `meta-models/Muse-Glimmer-1.5-30B` antes de un uso comercial.
-- El modelo es una re-subida de terceros (OSMIA1) del trabajo de AtomicChat; la trazabilidad y el soporte dependen del repositorio original.
+- Es una edicion sin censura deliberada: la abliteration elimina la direccion de rechazo, por lo que el modelo puede producir contenido dañino, ilegal o inapropiado. No se recomienda su uso en produccion de cara al publico sin capas de moderacion externas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; como cualquier modelo cuantizado, las cuantizaciones bajas agravan el deterioro (IQ2_XXS pierde un 24,3 % de acuerdo top-1 y su divergencia KL alcanza 0,49812).
+- La edicion se calculo con prompts en ingles; su comportamiento en otros idiomas no esta documentado y los idiomas soportados figuran como no disponibles.
+- El repositorio ocupa 214,8 GB; el uso practico requiere descargar un unico fichero GGUF, no el repositorio completo.
+- La model card original esta en parte en arabe y en ingles; esta ficha se basa en la traduccion de su contenido a la informacion disponible.
+- Licencia Apache 2.0 declarada en los metadatos, pero la edicion sin censura puede entrar en conflicto con politicas de uso de la plataforma de despliegue o con la normativa aplicable (por ejemplo, la Ley de IA de la UE si se destina a usos de alto riesgo).
+- No se documentan limites de contexto, tool calling ni capacidades de agentes; no deben asumirse.
+- La version anterior de la edicion seguia rechazando en esfuerzo `xhigh`; verificar el fichero descargado corresponde a la reconstruccion del 19 de diciembre de 2026.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OSMIA1/OPO-IA-Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Repositorio original de AtomicChat: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- GGUF estandar (sin edicion de rechazo): https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF
+- Hugging Face (esta ficha): https://huggingface.co/OSMIA1/OPO-IA-Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- Repo de origen AtomicChat: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- GGUF estandar: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Atomic Chat (cliente): https://atomic.chat/
-- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
-- API de AI/ML: https://aimlapi.com/lp/muse-glimmer-1-5-30b-uncensored
+- Repo OSM-IA asociado: https://huggingface.co/OSMIA1/OSM-IA-Muse-Glimmer-1.5-30B
+- Atomic Chat: https://atomic.chat/?utm_source=huggingface&utm_medium=referral&utm_campaign=hf_muse_glimmer_1_5_30b_uncensored&utm_content=btn_atomic
+- Codigo Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- API AI/ML: https://aimlapi.com/lp/muse-glimmer-1-5-30b-uncensored?utm_source=huggingface&utm_medium=referral&utm_campaign=hf_muse_glimmer_1_5_30b_uncensored&utm_content=bullet_api
 - Discord del autor: https://discord.gg/hKrYsatX9X

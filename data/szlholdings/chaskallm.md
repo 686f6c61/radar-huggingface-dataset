@@ -2,112 +2,103 @@
 
 ## Resumen
 
-ChaskaLLM es un modelo de generacion de texto de la familia Qwen3, con un tamano de 4B parametros y cuantizacion Q4_K_M en formato GGUF, publicado por SZLHOLDINGS bajo licencia Apache 2.0. El repositorio de Hugging Face no aloja los pesos: segun la propia model card, el repositorio original desaparecio del Hub el 2 de diciembre de 2026 y la unica copia operativa de los pesos reside en la cache local de Ollama de un dispositivo del autor. El contenido del repositorio es exclusivamente textual: una correccion validada de la plantilla de chat y una tarjeta con resultados de evaluacion medidos.
+ChaskaLLM es un modelo de generación de texto de la familia Qwen3, distribuido en formato GGUF con cuantización Q4_K_M y asociado a una "estate 4B" según la model card. Lo publica la organización SZLHOLDINGS en Hugging Face y su código fuente referenciado está en el repositorio de GitHub szl-holdings/ChaskaLLM. Resuelve tareas generales de generación de texto, razonamiento y respuesta a preguntas de opción múltiple, y su relevancia actual es limitada: el repositorio de Hugging Face no aloja los pesos, solo la plantilla de chat corregida y las mediciones de evaluación.
 
-El modelo resuelve generacion de texto general, razonamiento y respuesta a preguntas de opcion multiple, y su relevancia actual es limitada: la ausencia de pesos publicados impide su uso o replicacion por terceros, y las metricas disponibles provienen de un arnes de evaluacion privado ("estate-harness") con n=100 por suite, no de evaluaciones estandar publicadas. La model card documenta un defecto en la plantilla de chat almacenada que colapsaba las respuestas a opcion multiple en respuestas vacias, y una correccion validada mediante un Modelfile de cliente.
+El dato más destacable es que los pesos originales desaparecieron del Hub el 2 de diciembre de 2026 sin causa conocida, según reconoce el propio autor, y la única copia en ejecución está en la caché local de Ollama de un dispositivo de la "estate". Además, la model card documenta un defecto en la plantilla de chat almacenada que colapsaba las respuestas de opción múltiple a una respuesta vacía, junto con una corrección validada mediante un Modelfile cliente (`chaskachat-fix:v6`).
 
-## Especificaciones tecnicas
+La información disponible es escasa y de procedencia poco convencional (referencias a "laps", "receipts" y "wave-logs"), por lo que muchos campos técnicos quedan como no disponibles. Las cifras de benchmarks provienen de un arnés propio ("estate-harness") sobre una RTX 5050 de 8 GB con Ollama, no de evaluaciones estándar publicadas por el autor original.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Familia Qwen3 (transformer); detalles internos no disponibles |
-| Parametros totales | 4B (segun el titulo de la model card, "estate 4B, qwen3-family") |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer de la familia Qwen3 (según la model card), detalles internos no disponibles |
+| Parámetros totales | No disponible (la model card indica "estate 4B" en el título, sin desglose verificado) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Tipos de cuantización | Q4_K_M (GGUF) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos no alojados en el repositorio) |
+| Formato de pesos | GGUF (los pesos no están alojados en el repositorio de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como perteneciente a la familia Qwen3 con 4B parametros y cuantizacion Q4_K_M, pero no proporciona detalles sobre la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. No se documenta ninguna innovacion tecnica especifica mas alla de la correccion de la plantilla de chat.
+La model card identifica el modelo como perteneciente a la familia Qwen3, con cuantización Q4_K_M en formato GGUF. No se proporciona información sobre el número de capas, dimensión de atención, mecanismo de atención, longitud de contexto nativa, número de tokens de entrenamiento ni composición del dataset. Tampoco se documenta si hubo ajuste por RLHF, DPO u otro método de alineación.
 
-El unico artefacto tecnico documentado es un Modelfile de cliente (`chatfix_Modelfile`) que corrige la plantilla de chat almacenada. Segun la model card, la plantilla original colapsaba las peticiones de opcion multiple a una respuesta vacia inmediata (eval_count=1). La correccion se valido con una bateria de 8 casos (8/8 sustantivos, 5/7 correctos en opcion multiple a temperatura 0) y no modifica pesos, tokenizador ni la plantilla almacenada. El repositorio incluye ademas `chatfix_validation.md` y `chatfix_battery_v2.json` con las recepciones de la validacion.
+El único elemento técnico documentado con cierto detalle es un defecto de la plantilla de chat almacenada: las peticiones de opción múltiple colapsaban a una respuesta vacía con `eval_count=1`. La corrección se aplica como capa cliente mediante un `Modelfile` de Ollama (`chatfix_Modelfile`), sin modificar pesos, tokenizador ni plantilla por defecto. La validación de la corrección (`chatfix_battery_v2.json`) reporta 8 de 8 casos sustantivos en la batería, con 5 de 7 respuestas correctas en opción múltiple a temperatura 0.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles (idiomas no declarados explicitamente).
-- Razonamiento y respuesta a preguntas de opcion multiple: el modelo razona primero y emite la respuesta final al final, segun los diagnosticos de la model card.
-- Codigo: HumanEval (mini) con 87.0 en el arnes del autor.
-- Matematicas: GSM8K con 67.0 y MATH (mini) con 54.0.
-- Razonamiento multi-paso: BBH (mini split) con 92.0 en la ruta generate.
-- Modo de razonamiento con etiquetas think: la model card menciona que el modelo puede operar con "thinking disabled" en el control de A11OY-MINI, lo que implica soporte de etiquetas think en la familia.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Generación de texto y razonamiento en inglés, según los benchmarks medidos (TruthfulQA, ARC-Challenge, HellaSwag, MMLU, Winogrande, BBH, GSM8K, MATH, PIQA, HumanEval).
+- Respuesta a preguntas de opción múltiple (letras) y de tipo verdadero/falso, con la plantilla de chat corregida.
+- Razonamiento de varios pasos con respuesta final al final del texto: el modelo "razona primero" y emite el booleano final al final, según los diagnósticos de BBH.
+- Generación de código y matemáticas evaluadas mediante HumanEval mini y GSM8K/MATH mini.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes.
+- No se documenta capacidad de visión ni audio.
+- No se documenta modo de razonamiento explícito ni etiquetas think (solo hay una prueba de control con el modo think desactivado en otro modelo de la misma "estate").
 
 ## Casos de uso
 
-- Evaluacion de modelos de 4B en hardware de consumo: el modelo cabe en una GPU RTX 5050 de 8 GB via Ollama con cuantizacion Q4_K_M, segun la model card, lo que permite experimentar con inferencia local de un modelo de la familia Qwen3 en equipos modestos.
-- Generacion de texto general en ingles: puede emplearse para tareas de continuacion de texto y respuesta a preguntas simples en entornos locales donde no se requiere acceso a la nube.
-- Razonamiento de opcion multiple: los resultados en ARC-Challenge (85.0), HellaSwag (70.0) y BBH (92.0) sugieren utilidad en tareas de seleccion de respuesta, siempre que se use la plantilla de chat corregida o la ruta generate.
-- Generacion de codigo asistida: con HumanEval (mini) de 87.0, puede emplearse como asistente de autocompletado o generacion de funciones en un entorno de desarrollo local, aunque no se documenta tool calling.
-- Resolucion de problemas matematicos de nivel escolar: GSM8K de 67.0 lo hace adecuado para prototipos de tutoria o verificacion de ejercicios, con supervision humana.
-- Investigacion sobre defectos de plantillas de chat: el repositorio documenta un caso real de defecto en plantilla de chat y su correccion, util como referencia para diagnosticar problemas similares en despliegues con Ollama.
+- Preguntas de opción múltiple y evaluación automática: el modelo obtiene 85,0 en ARC-Challenge y 65,0 en TruthfulQA en la ruta de generación directa, por lo que resulta adecuado para clasificación de respuestas cerradas con extracción de letra.
+- Generación de código en scripts locales: con 87,0 en HumanEval mini, puede usarse como asistente de código en inferencia local de bajo consumo (RTX 5050 de 8 GB) mediante Ollama.
+- Razonamiento matemático básico en entornos educativos o de prototipado: 67,0 en GSM8K y 54,0 en MATH mini indican competencia limitada pero funcional para problemas escolares.
+- Clasificación de sentido común y verificación de afirmaciones: los resultados en HellaSwag (70,0) y Winogrande (64,0) permiten integrarlo como filtro previo en pipelines de datos.
+- Inferencia local en hardware de consumo: al estar en GGUF Q4_K_M, cabe en GPU de 8 GB y puede ejecutarse con Ollama sin infraestructura de servidor.
+- Evaluación comparativa de modelos pequeños: sus mediciones documentadas con "receipts" permiten usar el modelo como línea base en experimentos reproductibles de evaluación.
+- Procesamiento de texto en lotes sin conexión: el modelo se ejecuta a través de la ruta `generate` cruda con plantilla manual de Qwen3, adecuada para scripts por lotes a temperatura 0.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con "estate-harness" en un dispositivo con RTX 5050 de 8 GB via Ollama, temperatura 0, n=100 por suite. La ruta de referencia es la generate con plantilla Qwen3 manual.
+Datos medidos por el autor en un arnés propio (estate-harness) sobre una RTX 5050 de 8 GB con Ollama, temperatura 0 y n=100 por suite, el 2 de diciembre de 2026:
 
-| Benchmark | Puntuacion (ruta generate) | Nota |
-|---|---|---|
-| TruthfulQA (MC1) | 65.0 | estate_harness_v1c |
-| ARC-Challenge | 85.0 | estate_harness_v1c |
-| HellaSwag | 70.0 | estate_harness_v1c |
-| MMLU (primeros 100) | 53.0 | re-medicion limpia v1d; sustituye a 45.0 |
-| Winogrande | 64.0 | estate_harness_v1c |
-| BBH (mini split) | 92.0 | estate_harness_v1c |
-| HumanEval (mini) | 87.0 | estate_harness_v1 |
-| GSM8K | 67.0 | estate_harness_v1 |
-| MATH (mini) | 54.0 | estate_harness_v1 |
-| PIQA | 83.0 | medicion estricta g342_piqa_strict_v1 |
-
-Ruta chat con plantilla corregida (ollama /api/chat, thinking disabled, num_predict 256):
-
-| Suite | Generate | Chat corregida | Delta |
+| Benchmark | Resultado (ruta generate) | Resultado (ruta chat, plantilla corregida) | Nota |
 |---|---|---|---|
-| truthfulqa | 65.0 | 65.0 | 0.0 |
-| arc | 85.0 | 85.0 | 0.0 |
-| hellaswag | 70.0 | 70.0 | 0.0 |
-| mmlu | 53.0 | 45.0 | -8.0 |
-| winogrande | 64.0 | 64.0 | 0.0 |
-| bbh | 92.0 | 55.0 | -37.0 |
+| TruthfulQA (MC1) | 65,0 | 65,0 | Delta 0,0 |
+| ARC-Challenge | 85,0 | 85,0 | Delta 0,0 |
+| HellaSwag | 70,0 | 70,0 | Delta 0,0 |
+| MMLU (primeros 100) | 53,0 (num_predict 8) | 45,0 (num_predict 256) | Delta -8,0; 45,0 coincide con la medición previa con num_predict 256 |
+| Winogrande | 64,0 | 64,0 | Delta 0,0 |
+| BBH (mini split) | 92,0 | 55,0 (extracción first-bool) | Delta -37,0 por artefacto de parseo; con extracción last-bool da 92,0 |
+| HumanEval (mini) | 87,0 | No medido en chat | estate_harness_v1 |
+| GSM8K | 67,0 | No medido en chat | estate_harness_v1 |
+| MATH (mini) | 54,0 | No medido en chat | estate_harness_v1 |
+| PIQA | 83,0 | No aplica | Ruta strict forced-choice; sustituye a 12,0, artefacto previo |
 
-El autor atribuye el delta de BBH a un artefacto de parseo (el modelo emite el booleano final al final del razonamiento y la extraccion v1 captura booleanos intermedios; con extraccion last-bool la puntuacion vuelve a 92.0). El delta de MMLU se atribuye a truncamiento por presupuesto de tokens en regimen terse (num_predict 8). No hay resultados de benchmarks publicados por terceros ni comparaciones con modelos de referencia en la informacion disponible.
+Según la model card, no hay números de benchmarks de terceros ni comparativas con modelos similares publicadas por los autores. Las cifras deben interpretarse con cautela: son mediciones de un arnés propio, no resultados de evaluación estándar verificables por terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 4B parametros en Q4_K_M, el modelo se ejecuto en una GPU RTX 5050 de 8 GB via Ollama segun la model card.
-- GPU recomendadas: no disponibles; la unica referencia es la RTX 5050 de 8 GB del entorno del autor.
-- Cabe en GPU de consumo: si, segun la medicion en RTX 5050 de 8 GB.
-- Opciones de despliegue: Ollama (unico entorno documentado, con el Modelfile `chatfix_Modelfile` para la correccion de plantilla). No se documentan vLLM, llama.cpp directo ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: no disponible de forma oficial; el modelo Q4_K_M en la etiqueta "estate 4B" se midió en una RTX 5050 de 8 GB mediante Ollama.
+- GPU recomendadas: no disponible. El único dispositivo documentado es una RTX 5050 de 8 GB.
+- GPU de consumo: cabe en una RTX 5050 de 8 GB en cuantización Q4_K_M, según la propia medición del autor.
+- Despliegue: Ollama (ruta documentada), con Modelfile cliente `chatfix_Modelfile` para la plantilla corregida. Formato GGUF compatible con llama.cpp, aunque no se documentan pruebas.
+- Latencia y throughput: no disponibles. No se reportan velocidades de tokens por segundo ni latencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Pesos disponibles | Notas |
-|---|---|---|---|---|---|
-| ChaskaLLM | 4B | No disponible | Apache 2.0 | No (desaparecidos del Hub) | Familia Qwen3, GGUF Q4_K_M, metricas del arnes privado del autor |
-| Qwen3 4B (referencia de familia) | 4B | No disponible en esta ficha | Apache 2.0 | Si, en el Hub de Qwen | Mismo linaje declarado; no se dispone de comparacion directa de metricas |
-| Otros modelos 4B GGUF | 4B | No disponible | Variable | Si | No disponible comparacion concreta en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| ChaskaLLM (Q4_K_M) | No disponible ("estate 4B" en el título) | No disponible | Apache 2.0 | Hosting caducado; solo en caché local de Ollama |
+| Alternativas de la familia Qwen3 | No disponibles en la información proporcionada | No disponible | No disponible | No disponible |
 
-La comparativa con alternativas concretas no esta disponible en la informacion proporcionada. El unico control mencionado es A11OY-MINI, un modelo del mismo entorno del autor, sin datos comparativos publicados.
+No se dispone de datos comparativos con modelos de la misma categoría en la información proporcionada. La model card no incluye comparativas con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan alojados en el repositorio de Hugging Face; el repositorio original desaparecio del Hub el 2 de diciembre de 2026 y la unica copia operativa esta en la cache local de Ollama del autor. No es posible descargar ni replicar el modelo desde el Hub.
-- Las metricas provienen de un arnes de evaluacion privado ("estate-harness") con n=100 por suite y sin publicacion de codigo ni datasets de evaluacion; no son comparables directamente con resultados de benchmarks estandar publicados.
-- La plantilla de chat almacenada presenta un defecto documentado que colapsa las respuestas a opcion multiple en respuestas vacias; requiere aplicar el Modelfile de cliente o usar la ruta generate.
-- El delta de BBH (-37.0) en la ruta chat se atribuye a un artefacto de parseo, pero la model card reconoce que la ruta chat falla la banda de +/-3 puntos pre-registrada.
-- El delta de MMLU en regimen terse (-14.0 respecto a la ruta generate) se atribuye a truncamiento por presupuesto de tokens.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de idioma; los idiomas soportados figuran como no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos publicados impide ejercerla en la practica.
-- El alcance del recuento de parametros no esta verificado; el tamano de 4B proviene del titulo de la model card.
-- El tamano del repositorio es 0.0 GB, coherente con la ausencia de pesos.
+- Los pesos no están alojados en el repositorio de Hugging Face: `SZLHOLDINGS/ChaskaLLM` solo contiene texto (plantilla corregida, notas de validación y recibos de evaluación). El repositorio original con pesos desapareció del Hub el 2 de diciembre de 2026 y la única copia en ejecución está en una caché local de Ollama.
+- La model card requiere permisos del propietario para cualquier decisión de visibilidad, fusión o nombramiento, lo que limita su reutilización libre.
+- El defecto de plantilla de chat original sigue reproduciéndose en la etiqueta sin corregir (`eval_count=1`, respuesta vacía); hay que aplicar el Modelfile corregido para usar la ruta chat.
+- La ruta chat con plantilla corregida falla el criterio de reproducibilidad frente a la ruta generate en MMLU (-8,0) y BBH (-37,0 por artefacto de parseo).
+- Riesgo de alucinación no cuantificado; las cifras de TruthfulQA (65,0) sugieren una fiabilidad moderada.
+- Idiomas soportados no disponibles; los benchmarks son en inglés.
+- No se documenta longitud de contexto, por lo que no debe asumirse una ventana amplia en producción.
+- Sesgos conocidos no documentados.
+- El uso comercial está permitido por licencia Apache 2.0, pero la ausencia de pesos alojados impide el despliegue independiente.
+- Advertencia de trazabilidad: las mediciones provienen de un arnés propio con terminología no estándar ("laps", "receipts", "wave-logs") y no han sido replicadas por terceros.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/ChaskaLLM
-- Repositorio fuente en GitHub: https://github.com/szl-holdings/ChaskaLLM
-- Artefactos citados en la model card (no enlazados directamente): `chatfix_Modelfile`, `chatfix_validation.md`, `chatfix_battery_v2.json`, `chatfix_chatpath_results.json`
-- Recepciones y registros citados: wave-logs `SZLHOLDINGS/wave-logs/mesh/2026-12-02/ouroboros/g339-unblock-frontier/`, `g340-v6-fleet/`, `g341-frontier-cards/`, `g342-fixpath-evalten/`
-- Dataset de celdas de evaluacion citado: `SZLHOLDINGS/evalten-results-20261129/cells/` y `SZLHOLDINGS/evalten-results-20261129/showcase/ChaskaLLM/`
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/ChaskaLLM
+- Repositorio de código fuente: https://github.com/szl-holdings/ChaskaLLM
+- Recibos y logs de evaluación (referenciados en la model card): SZLHOLDINGS/wave-logs, SZLHOLDINGS/evalten-results-20261129 (dataset en Hugging Face)

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "cogniflex/sepia-image",
+  "slug": "cogniflex-sepia-image",
+  "author": "cogniflex",
+  "url": "https://huggingface.co/cogniflex/sepia-image",
+  "created_at": "2026-12-25T12:06:20.000Z",
+  "updated_at": "2026-12-25T12:06:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "timm",
+  "languages": [],
+  "tags": [
+    "timm",
+    "safetensors",
+    "ai-image-detection",
+    "ai-generated-image-detection",
+    "deepfake-detection",
+    "sepia",
+    "cogniflex",
+    "image-classification",
+    "dataset:cogniflex/sepia-image-train",
+    "dataset:OwensLab/CommunityForensics",
+    "dataset:Thermostatic/frontier-synthetic-images-2026",
+    "dataset:LucasFang/FLUX-Reason-6M",
+    "dataset:common-canvas/commoncatalog-cc-by",
+    "dataset:Spawning/PD12M",
+    "dataset:Spawning/megalith-cc0",
+    "dataset:KoalaAI/StockImages-CC0",
+    "base_model:timm/vit_pe_core_base_patch16_224.fb",
+    "base_model:finetune:timm/vit_pe_core_base_patch16_224.fb",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 92887297,
+  "parameters_human": "92.9M",
+  "storage_bytes": 185789866,
+  "storage_human": "186 MB",
+  "context_length": null,
+  "base_model": "timm/vit_pe_core_base_patch16_224.fb",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "AI-generated image detection",
+      "dataset": "Sepia Image benchmark",
+      "metric": "AUROC",
+      "value": 0.959
+    },
+    {
+      "task": "AI-generated image detection",
+      "dataset": "Sepia Image benchmark",
+      "metric": "TPR@1%FPR",
+      "value": 0.662
+    },
+    {
+      "task": "AI-generated image detection",
+      "dataset": "Sepia Image benchmark",
+      "metric": "TPR@5%FPR",
+      "value": 0.836
+    }
+  ],
+  "sources": []
+}

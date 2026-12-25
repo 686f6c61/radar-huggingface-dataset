@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Petrology Specialist (Demo) es un modelo de lenguaje especializado en petrología desarrollado por Brent Allen Jensen (Radical Blueprinting Research) a partir de SmolLM3-3B de Hugging Face. El modelo se distribuye como un adaptador afinado y fusionado sobre la base, cuantizado en formato GGUF Q4_K_M de aproximadamente 1,9 GB, con el objetivo de ofrecer respuestas claras y centradas sobre rocas ígneas, metamórficas y sedimentarias en hardware convencional y sin conexión a la nube.
+`ambitionmagician/drbrentallenjensen-petrology` es un modelo de lenguaje especializado en petrología (rocas ígneas, metamórficas y sedimentarias), publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se trata de una adaptación de `HuggingFaceTB/SmolLM3-3B` (3.075.098.624 parámetros) a la que se ha fusionado un adaptador especializado en petrología y que se distribuye cuantizada en GGUF Q4_K_M, con un tamaño de repositorio de 1,9 GB.
 
-El modelo está pensado como un asistente de estudio y referencia de campo: permite explicar la formación de una roca, interpretar la descripción de una lámina delgada, comparar familias de rocas o generar preguntas de repaso. Su relevancia radica en que demuestra un flujo de especialización de bajo coste sobre un modelo pequeño, ejecutable en local con Ollama o llama.cpp, lo que lo hace útil en contextos sin conectividad o con requisitos de privacidad.
+El modelo está pensado como asistente de estudio y consulta offline: responder preguntas sobre formación de rocas, interpretar descripciones de láminas delgadas, comparar familias de rocas, explicar conceptos y generar preguntas de repaso. Al ejecutarse mediante Ollama o cualquier runner compatible con llama.cpp, puede usarse en campo o sin conexión. Es la versión demo gratuita de un kit "Pro" de pago que el autor comercializa por separado.
 
-Se trata de una versión demo gratuita; el autor comercializa por separado un kit Pro con un especialista de mayor tamaño, una biblioteca de referencia consultable y ejemplos resueltos. La licencia es Apache-2.0 y el único idioma declarado es el inglés.
+Su relevancia es acotada: es un ejemplo de especialización vertical de un modelo pequeño mediante adaptadores fusionados, con una licencia permisiva (Apache-2.0) y despliegue trivial en hardware de consumo. No obstante, el propio autor lo califica explícitamente como demo, con riesgo de respuestas fluidas pero incorrectas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B; detalles de capas y atención no disponibles) |
-| Parametros totales | 3B (modelo base SmolLM3-3B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización publicada) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (única publicada) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer decoder-only de 3.000 millones de parámetros, sobre el que se ha fusionado un adaptador especializado en petrología. El resultado se ha cuantizado a GGUF Q4_K_M, lo que reduce el peso a unos 1,9 GB y permite la inferencia en CPU o GPU de gama media.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer decoder-only de aproximadamente 3.075 millones de parámetros. Sobre esa base se ha entrenado un adaptador especializado en petrología (el autor no detalla el método de ajuste, tamaño del dataset ni hiperparámetros) y se ha fusionado en los pesos del modelo base antes de cuantizar a GGUF Q4_K_M.
 
-No se han publicado detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas concretas más allá del propio proceso de ajuste y fusión del adaptador. El autor reporta una mejora de +0,7335 en F1 medio por conjunto de tokens sobre el modelo base en un examen de petrología propio con preguntas de entrenamiento templadas y en distribución; el propio autor advierte que esta métrica de simulacro no garantiza el rendimiento en campo.
+No se dispone de información sobre el número de tokens de entrenamiento del adaptador, la composición del dataset, ni si hubo etapas de RLHF o DPO. El autor aporta un único dato de evaluación: un incremento de +0,7335 de F1 medio sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en un examen propio de petrología en held-out, compuesto por ejercicios templados dentro de la distribución. El propio autor advierte que esa métrica no garantiza rendimiento en campo.
 
 ## Capacidades
 
-- Generación de texto en inglés centrada en petrología: rocas ígneas, metamórficas y sedimentarias.
-- Explicación de procesos de formación de rocas y comparación entre familias.
-- Interpretación de descripciones de láminas delgadas.
-- Resolución guiada de ejemplos paso a paso.
-- Generación de preguntas de repaso y simulacros de examen.
-- Redacción de preguntas para consultar a un experto humano.
-- Ejecución completamente offline, sin cuenta ni servicios en la nube.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en inglés, orientada a dominios geológicos: petrología ígnea, metamórfica y sedimentaria.
+- Explicación de conceptos (formación de rocas, clasificación, mineralogía asociada) a distintos niveles de profundidad.
+- Comparación de familias de rocas y diagnóstico razonado a partir de descripciones textuales.
+- Interpretación de descripciones de láminas delgadas proporcionadas como texto.
+- Resolución guiada de ejercicios paso a paso.
+- Generación de preguntas de examen o repaso y formulación de preguntas para consultar a un experto humano.
+- Ejecución completamente offline (sin dependencias de nube ni cuentas de usuario).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Estudio de petrología en campo: el modelo se ejecuta en local con Ollama o llama.cpp sobre un portátil, de modo que el estudiante puede consultar la clasificación de una roca o su posible origen sin conexión a internet.
-- Apoyo en laboratorio de láminas delgadas: sirve para contrastar la terminología de una descripción textual de una sección fina y detectar posibles inconsistencias antes de consultar bibliografía primaria.
-- Preparación de exámenes: genera preguntas de repaso y simulacros sobre familias de rocas, con explicaciones paso a paso adaptadas al nivel del usuario.
-- Docencia y material didáctico: ayuda a redactar explicaciones introductorias o comparativas entre rocas ígneas, metamórficas y sedimentarias para clases de geología.
-- Formulación de preguntas para especialistas: el modelo puede ayudar a estructurar dudas concretas que el usuario llevará después a un petrólogo o a un docente.
-- Consulta rápida en entornos con restricciones de privacidad: al no requerir nube ni cuenta, es adecuado para instalaciones donde no se permite enviar datos a servicios externos.
-- Prototipado de asistentes verticales: sirve como ejemplo reproducible de especialización de un modelo de 3B mediante adaptador fusionado y cuantización GGUF para dominios técnicos acotados.
+- Estudio autónomo de petrología: el modelo puede explicar conceptos y clasificaciones de rocas y responder dudas puntuales en inglés, sin conexión, lo que resulta adecuado para estudiantes que preparan exámenes en entornos sin red.
+- Consulta en trabajo de campo: al ejecutarse en Ollama sobre un portátil, permite describir una muestra (color, textura, minerales visibles) y obtener hipótesis de identificación y formación, como apoyo preliminar a la identificación manual.
+- Interpretación inicial de descripciones de láminas delgadas: dado un texto con minerales y texturas observados, el modelo puede proponer clasificaciones y justificar la atribución, siempre con verificación posterior en fuentes primarias.
+- Preparación de clases y material didáctico: generación de preguntas de repaso, ejercicios comparativos entre familias de rocas y guiones de explicación para cursos introductorios de geología.
+- Elaboración de preguntas para expertos: el modelo puede ayudar a redactar consultas precisas y estructuradas que un estudiante o técnico llevará a un petrólogo profesional.
+- Prototipado de asistentes especializados: sirve como punto de partida para desarrolladores que quieran desplegar un chatbot de dominio sobre llama.cpp u Ollama con requisitos mínimos de infraestructura.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica una métrica propia: una mejora de +0,7335 en F1 medio por conjunto de tokens sobre el modelo base en un examen de petrología de su propiedad, con preguntas de simulacro templadas y en distribución. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de evaluación aportado por el autor es:
 
-| Evaluación | Resultado | Notas |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Examen de petrología del autor (F1 medio por conjunto de tokens) | +0,7335 sobre SmolLM3-3B | Simulacro templado en distribución; el autor advierte que no garantiza rendimiento en campo |
-| MMLU, HumanEval, GSM8K y similares | No disponible | No publicados |
+| Mean token-set F1 (delta vs. SmolLM3-3B) | +0,7335 | Examen de petrología propio en held-out, ejercicios templados dentro de la distribución |
+
+El autor advierte explícitamente que esta métrica corresponde a un conjunto de evaluación propio y no constituye una garantía de rendimiento real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2 a 3 GB con la cuantización GGUF Q4_K_M de 1,9 GB, dependiendo de la longitud de contexto y del runner.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; también funciona en CPU.
-- Cabe en GPU consumer: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores; incluso en equipos sin GPU dedicada mediante llama.cpp en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-petrology`) y cualquier runner compatible con llama.cpp.
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 1,9 GB; con overhead de contexto y runtime, se estima un uso de entre 2,5 y 4 GB de VRAM/RAM dependiendo de la longitud de contexto configurada.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo cabe sobradamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas dos últimas están muy sobredimensionadas para el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (incluidas GPUs integradas con suficiente memoria compartida) y también en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-petrology`), llama.cpp y cualquier runner compatible con GGUF.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Petrology Specialist (Demo) | 3B | No disponible | +0,7335 F1 sobre base en examen propio de petrología | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B (modelo base) | 3B | No disponible en esta ficha | Referencia base del ajuste | Apache-2.0 | Hugging Face |
-| Otros especialistas de dominio de ~3B | No disponible | No disponible | No disponible | Variable | Variable |
+| ambitionmagician/drbrentallenjensen-petrology | 3.075 M | no disponible | Petrología (adaptador fusionado) | Apache-2.0 | GGUF Q4_K_M |
+| HuggingFaceTB/SmolLM3-3B | ~3.075 M | no disponible en la información disponible | Generalista | Apache-2.0 | safetensors, GGUF |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos verificables de otros especialistas de petrología de tamaño comparable.
+La única comparación directa documentada es con su modelo base, SmolLM3-3B, sobre el que el autor reporta la mejora de +0,7335 de mean token-set F1 en su examen de petrología. No se dispone de datos sobre otros modelos especializados en petrología para establecer una comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que es un modelo pequeño de demostración y que puede ser fluido pero incorrecto; recomienda verificar cualquier dato crítico con fuentes primarias.
-- No sustituye el juicio profesional licenciado, la normativa vigente ni los procedimientos de campo.
-- La métrica publicada corresponde a un simulacro en distribución y no garantiza el rendimiento en situaciones reales.
-- Solo soporta inglés; no se documenta multilingüismo.
-- No se dispone de información sobre sesgos, riesgo de alucinación medido ni longitud de contexto efectiva.
-- La licencia Apache-2.0 permite uso comercial, pero el autor comercializa por separado un kit Pro; conviene revisar los términos del producto Pro si se pretende usar esa versión.
-- Al ser una cuantización Q4_K_M, puede haber pérdida de precisión respecto al modelo sin cuantizar.
+- El autor describe el modelo como una demo pequeña que puede ser "fluida y errónea"; el riesgo de alucinación en datos geológicos concretos (composiciones, localidades, clasificaciones) es relevante.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- No debe usarse como sustituto del juicio de un profesional titulado, de normativa vigente ni de procedimientos de campo.
+- La métrica de evaluación reportada proviene de un examen propio con ejercicios templados dentro de la distribución, por lo que su validez externa es limitada.
+- La licencia Apache-2.0 permite uso comercial, pero el autor comercializa por separado un kit "Pro" con un especialista mayor y biblioteca de referencia, por lo que conviene verificar si existen términos adicionales asociados a la marca o al modelo base.
+- No se documentan la longitud de contexto, el método de ajuste ni la composición del dataset del adaptador, lo que dificulta evaluar sesgos o cobertura del dominio.
+- El número de descargas (137) y de "likes" (0) es bajo, por lo que no existe validación comunitaria significativa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-petrology
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-petrology
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

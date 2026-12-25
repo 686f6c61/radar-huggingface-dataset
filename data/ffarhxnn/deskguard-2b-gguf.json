@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ffarhxnn/DeskGuard-2B-GGUF",
+  "slug": "ffarhxnn-deskguard-2b-gguf",
+  "author": "ffarhxnn",
+  "url": "https://huggingface.co/ffarhxnn/DeskGuard-2B-GGUF",
+  "created_at": "2026-12-25T09:50:14.000Z",
+  "updated_at": "2026-12-25T10:02:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "computer-use",
+    "text-generation",
+    "llama-cpp",
+    "lora",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2451212608,
+  "parameters_human": "2.45B",
+  "storage_bytes": 1634457824,
+  "storage_human": "1.6 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

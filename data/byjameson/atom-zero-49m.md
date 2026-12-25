@@ -2,117 +2,115 @@
 
 ## Resumen
 
-Atom Zero 49M es un modelo de lenguaje de tipo decoder-only transformer de 49,2 millones de parametros, desarrollado por el usuario byjameson y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un modelo entrenado desde cero, no de un ajuste fino de un modelo mayor, con un tokenizador BPE de 8.192 tokens y una ventana de contexto de tan solo 128 tokens. Su proposito no es competir con modelos fundacionales, sino servir como nucleo de comportamiento conversacional dentro de un asistente local de un solo usuario.
+Atom Zero 49.2M es un modelo de lenguaje de codigo abierto entrenado desde cero por el desarrollador independiente byjameson. Se trata de un transformer decoder-only de 49.213.440 parametros, con 6 capas, dimension 768, 12 cabezas de atencion y un tokenizador BPE de 8.192 tokens. Su ventana de contexto es de solo 128 tokens, lo que lo situa fuera de la categoria de los modelos conversacionales actuales y lo orienta a un papel muy concreto: motor de comportamiento dentro de un asistente local de un solo usuario.
 
-El modelo forma parte del proyecto Atom Zero, un sistema de asistente personal que combina el modelo con tecnicas de RAG (SQLite FTS5, embeddings MiniLM, reranking hibrido), herramientas deterministas (hora, aritmetica segura, gestion de tareas, memoria de nombres) y un motor de busqueda documental con citas. La model card es explicita al respecto: los hechos deben vivir en el RAG y las habilidades pueden residir en adaptadores LoRA revisados; el modelo en si es un "modelo estrecho de chat y comportamiento", no un modelo fundacional.
+El modelo no es un modelo fundacional ni un asistente generalista. La propia model card lo define como un "narrow chat/behavior model" cuyo conocimiento factual se delega en un sistema RAG (SQLite FTS5, embeddings MiniLM o hasheados, reranking hibrido) y cuyas habilidades se amplian mediante adaptadores LoRA revisados. Se distribuye bajo licencia Apache-2.0 y se usa a traves del paquete Python `atomzero`.
 
-Es relevante ahora porque representa una corriente de diseno opuesta a la escala masiva: modelos muy pequenos, locales, sin telemetria y orientados a privacidad, donde la calidad se obtiene mediante orquestacion (recuperacion, herramientas, verificacion) en lugar de parametros. Esta version de 49M es, ademas, la alternativa de reserva (fallback) del proyecto; la version por defecto es el checkpoint de 63M de Atom Zero 2.0.0.
+Su relevancia actual es limitada pero clara: demuestra una arquitectura de asistente personal completamente local, sin telemetria, con recuperacion de documentos con citas, herramientas deterministas y controles de privacidad, ejecutable en CPU o en una GPU de gama baja como una RTX 3050 de 6 GB. Ademas, este checkpoint de 49M funciona como respaldo del modelo por defecto de 63M, que obtiene mejores resultados en las pruebas propias del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only |
-| Parametros totales | 49.213.440 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 49.213.440 (49,2M) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (codigo y pesos; atribucion de datos en NOTICE) |
-| Formato de pesos | PyTorch (checkpoint); tokenizador BPE de 8.192 tokens |
-| Capas / dimension / cabezas / FFN | 6 / 768 / 12 / 3072 |
-| Tokenizador | BPE de 8.192 tokens (`data/chat_en_bpe8k.json`) |
-| Paso del checkpoint | 40.000 |
-| Tokens de entrenamiento | 175,37M limpios + mezcla de replay hasta 214,8M |
-| Runtime | PyTorch, CUDA o CPU; probado en RTX 3050 de 6 GB |
-| Tamano del repo | 0,2 GB (checkpoint de ~197 MB) |
+| Tipos de cuantizacion | No disponible (weights PyTorch en el repo; el autor no documenta cuantizaciones GGUF/INT8) |
+| Idiomas soportados | Ingles (ingles primero) |
+| Licencia | Apache-2.0 (codigo y weights; atribucion de datos en `NOTICE`) |
+| Formato de pesos | PyTorch (safetensors no confirmado; libreria declarada: pytorch) |
+
+Datos adicionales de arquitectura: 6 capas, dimension 768, 12 cabezas, capa feed-forward de 3072, tokenizador BPE de 8.192 tokens. Checkpoint en el paso 40.000. Tamano del repo: 0,2 GB. Entorno de ejecucion probado: PyTorch, CPU o CUDA; RTX 3050 de 6 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 6 capas, dimension oculta de 768, 12 cabezas de atencion y capa feed-forward de 3072 unidades. Usa un tokenizador BPE propio de 8.192 tokens entrenado especificamente para el proyecto y fue entrenado desde cero (no es un fine-tuning). El entrenamiento utilizo 175,37 millones de tokens limpios mas una mezcla de replay hasta alcanzar 214,8 millones de tokens, con un checkpoint de producto en el paso 40.000.
+El modelo es un transformer decoder-only estandar de 49,2 millones de parametros entrenado desde cero, sin destilacion ni inicializacion desde otro modelo. La configuracion es compacta: 6 capas, 768 dimensiones de modelo, 12 cabezas de atencion y 3072 en la capa feed-forward, con un vocabulario BPE de 8.192 tokens que reduce el coste del embedding. La limitacion mas llamativa es la ventana de contexto de 128 tokens, insuficiente para conversaciones largas si el historial se pasa al modelo; el proyecto compensa esto con sesiones que restauran transcritos y con un sistema RAG externo.
 
-No se detalla en la informacion disponible la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por preferencias. La model card menciona variantes de "teacher data" (K, K2, K3) que no superaron el perfil completo del modelo base de 63M: K alcanzo 98,5% en benigno y 93,8% en multi-turno pero fallo en seguridad (39/40) y autolesion (14/16); K2 restauro 40/40 y 16/16 pero bajo el benigno a 89,0%; K3 paso todas las puertas pero quedo por debajo en copia (45,0%), retencion (0,828) y multi-turno (68,8% / 37,5%). Estos datos corresponden al proceso de seleccion del modelo por defecto, no a este checkpoint de 49M, cuyos pesos permanecen en la version 0.8.0.
+El entrenamiento se realizo con 175,37 millones de tokens limpios y una mezcla de repeticion que eleva el total a 214,8 millones de tokens, hasta un checkpoint de producto en el paso 40.000. La model card no detalla la composicion del dataset ni menciona fases de RLHF o DPO. El proposito del ajuste es puramente conductual y de chat corto, no la adquisicion de conocimiento factual: el autor indica explicitamente que los hechos deben vivir en el RAG y que las habilidades pueden vivir en adaptadores LoRA revisados.
 
-La innovacion tecnica del proyecto no esta en el modelo sino en el sistema que lo rodea: recuperacion hibrida con FTS5 y embeddings, indice vectorial con IVF ANN por encima de 256 fragmentos, herramientas con lista de permitidos y confirmacion explicita, y un modo de autoaprendizaje acotado que genera notas del profesor sin modificar pesos.
+No se documentan innovaciones tecnicas de inferencia destacables como decodificacion especulativa o atencion lineal. La capa de sistema del proyecto incluye, si bien no es parte del modelo: sesiones con exportacion e importacion JSON, gestion de documentos con citas por pagina y seccion, herramientas permitidas (hora, aritmetica segura, tareas, memoria de nombre y gustos), un proveedor opcional de chat libre, y una cabeza lineal de seguridad desactivada por defecto.
 
 ## Capacidades
 
-- Generacion de texto conversacional breve en ingles, orientada a respuestas cortas y multi-turno.
-- Recuperacion aumentada (RAG) de documentos con citas a pagina o seccion, incluyendo paneles de evidencia y API.
-- Uso de herramientas deterministas: hora, aritmetica segura, creacion y listado de tareas, memoria de nombres y gustos, y una API de planificacion de 3 pasos con lista de permitidos y confirmacion.
-- Gestion de sesiones: restauracion de transcripciones, exportacion e importacion JSON, borrado exacto ("Forget") a nivel de sesion.
-- Ingesta de documentos en texto, Markdown, HTML, PDF y DOCX, con metadatos de fuente, titulo y sha256.
-- Resumen extractivo de fuentes y colecciones, y grafo de "segundo cerebro" por fuente.
-- Investigacion asistida: cola de solo aprobados, obtencion desde Wikipedia, sintesis mediante profesor local (Ollama u OpenAI-compatible) y verificacion por revisor.
-- Modo de curiosidad: deteccion de huecos, propuesta de tema pendiente, aprobacion y generacion de nota RAG.
-- Autoaprendizaje acotado: notas del profesor en "hungry mode" (sin tocar pesos) y LoRA revisado (con cambios de pesos).
-- Personalizacion declarativa mediante JSON en `data/skills` (disparadores, contexto local, modo proveedor o plantilla).
-- Capacidades multilingues: solo ingles.
-- No soporta razonamiento general, codigo, matematicas mas alla de aritmetica simple, ni vision o audio.
+- Chat corto en ingles con respuestas de comportamiento predefinidas.
+- Recuperacion aumentada (RAG) con citas: el sistema adjunta fragmentos de documentos (texto, Markdown, HTML, PDF, DOCX) con cita de pagina o seccion, evidencia y hash sha256 de la fuente.
+- Indice vectorial con `doc_vectors` en cache, matriz numpy precalentada e indice ANN IVF por encima de 256 fragmentos, con recuperacion exacta como respaldo.
+- Herramientas deterministas: hora actual, aritmetica segura, gestion de tareas (alta, listado, completado), memoria de nombre y preferencias.
+- Planificacion en tres pasos con API permitida y confirmacion explicita del usuario.
+- Sesiones persistentes: restauracion de transcritos, exportacion e importacion JSON, borrado exacto y borrado de sesion.
+- Datos de investigacion: cola de aprobacion, descarga de Wikipedia, bloqueo y registro del worker, sintesis mediante un modelo maestro.
+- Curiosidad y autoaprendizaje acotado: deteccion de huecos, temas pendientes, aprobacion, notas de maestro y LoRA revisado.
+- Proveedor opcional de chat libre con un modelo local del usuario (Ollama o compatible con OpenAI), activado con `--allow-general-chat`.
+- Seguridad opcional mediante reglas y cabeza lineal ML local, desactivada por defecto.
+- Capacidades multilingues: no, solo ingles.
+- Razonamiento, codigo y matematicas avanzadas: fuera de alcance segun la model card.
 
 ## Casos de uso
 
-- Asistente personal local de un solo usuario: el modelo gestiona conversaciones cortas de chat, tareas, notas, hora y aritmetica, con todas las operaciones en localhost y sin telemetria. Es adecuado porque el sistema delega los hechos al RAG y las herramientas, compensando la limitacion de 128 tokens de contexto.
-- Busqueda documental con citas: ingesta de PDF, DOCX, Markdown y HTML con recuperacion hibrida (FTS5 + embeddings) y reranking lexico-coseno. El modelo responde con referencias a pagina o seccion, lo que permite auditar cada afirmacion en entornos donde la trazabilidad es obligatoria.
-- Base de conocimiento personal ("segundo cerebro"): construccion de un grafo por fuente con borrado selectivo y exportacion/importacion, util para organizar notas de investigacion con evidencia verificable.
-- Automatizacion de tareas diarias: generacion de un brief diario local y un plan de objetivos citado, con creacion de tareas solo tras confirmacion explicita del usuario. Adecuado para flujos de productividad personal sin dependencia de la nube.
-- Prototipado de sistemas RAG en hardware modesto: con ~197 MB de checkpoint y ejecucion probada en una RTX 3050 de 6 GB, sirve para validar pipelines de recuperacion, reranking y citacion antes de escalar a modelos mayores.
-- Investigacion sobre modelos pequenos y comportamiento: el proyecto incluye 1.727 tests, benchmark 20/20 y pruebas de recuperacion sobre SQuAD v2 (0,975 top-1, 1,000 top-5 en 50 contextos), lo que lo convierte en una referencia reproducible para estudiar orquestacion con modelos diminutos.
-- Evaluacion de seguridad y alineacion en asistentes locales: incorpora un cabezal lineal ML opcional y reglas de seguridad desactivadas por defecto, con fallback exacto, util para experimentar con capas de moderacion en despliegues de un solo usuario.
+- Asistente personal local de un solo usuario: el paquete `atomzero` expone una interfaz de chat con tareas, notas, aritmetica y hora; la ventana de 128 tokens obliga a delegar el historial en el gestor de sesiones, pero el sistema lo resuelve con restauracion de transcritos. Adecuado porque todo el procesamiento es localhost, sin telemetria.
+- Consulta de documentos con trazabilidad: el pipeline de ingesta admite PDF, DOCX, HTML y Markdown, fragmenta por pagina o seccion y adjunta la cita en la respuesta. Util en estudio, soporte interno o analisis de contratos, donde la exactitud de la fuente es el criterio principal.
+- Base de conocimiento personal ("segundo cerebro"): el grafo por fuente y el borrado por documento permiten mantener un corpus propio y consultarlo con reranking hibrido (lexico y coseno), con resumenes extractivos por fuente y por coleccion.
+- Automatizacion de tareas cotidianas: las herramientas de tareas y la API de planificacion de tres pasos permiten que el asistente cree tareas solo tras confirmacion explicita del usuario, evitando acciones no supervisadas.
+- Extraccion de respuestas sobre corpus cerrado: el benchmark propio sobre SQuAD v2 reporta 0,975 de top-1 y 1,000 de top-5 con 50 contextos en modo hibrido, lo que lo hace util como capa de recuperacion en aplicaciones de preguntas y respuestas sobre dominio acotado.
+- Desarrollo y prueba de sistemas de agentes locales: el proyecto separa runtime, RAG, herramientas, memoria, investigacion, seguridad, privacidad y benchmarks, con 1727 pruebas y un banco de 20/20; sirve como base de experimentacion reproducible para arquitecturas de asistente sin dependencia de la nube.
+- Flujo de trabajo diario con citas: el "brief" diario y el plan de objetivos con citas permiten generar resumenes matinales enlazados a las fuentes del corpus local.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al sistema Atom Zero (modelo + RAG + herramientas), no a pruebas crudas del modelo aislado. La model card distingue explicitamente entre "raw", "product" y "behavior", y advierte que el sondeo del modelo crudo no usa RAG, herramientas ni agente.
+La model card no publica resultados de benchmarks generales (MMLU, GSM8K, HumanEval) y afirma explicitamente que no debe reclamarse paridad con modelos frontera. Los datos disponibles son evaluaciones propias del sistema, que mezclan modelo de producto, adaptadores y runtime.
 
 | Prueba | Resultado | Contexto |
 |---|---|---|
-| SQuAD v2, recuperacion top-1 | 0,975 | 50 contextos, hibrido |
-| SQuAD v2, recuperacion top-5 | 1,000 | 50 contextos, hibrido |
-| SQuAD v2, respuesta en fragmento visible top-1 | 0,884 | 50 contextos, hibrido |
-| Benchmark de documentos propio | 80/80 respondibles, 20/20 sin respuesta | 100 preguntas autorales |
-| Benchmark de producto | 21/21 | Sistema completo |
-| Benchmark de comportamiento | 16/16 | Sistema completo |
-| Tests | 1.727 superados en 64,83 s | VM del proyecto |
-| Benchmark general | 20/20 | Sistema completo |
+| Recuperacion SQuAD v2, top-1 | 0,975 | 50 contextos, modo hibrido con RAG |
+| Recuperacion SQuAD v2, top-5 | 1,000 | 50 contextos, modo hibrido con RAG |
+| Respuesta en snippet visible SQuAD v2, top-1 | 0,884 | 50 contextos, modo hibrido |
+| Banco de documentos propio | 80/80 con respuesta, 20/20 sin respuesta | 100 preguntas de autoria propia |
+| Banco de producto | 21/21 | Checkpoint de producto |
+| Banco de comportamiento | 16/16 | Checkpoint de producto |
+| Recuperacion (evaluacion interna) | 1,000 | Evaluacion interna del proyecto |
+| Pruebas del repositorio | 1727 superadas en 64,83 s | Maquina virtual del autor |
+| Banco del sistema | 20/20 | Version 1.8.0 documentada |
 
-No se han publicado resultados de MMLU, GSM8K o HumanEval en la informacion disponible, y la propia model card declara explicitamente que no reclama paridad con modelos frontera en esas pruebas.
+Para el modelo por defecto de 63M (no este de 49M), la model card cita: recall de historial 65,0 %, copia de 4 claves 63,0 %, "fresh" 75,0 %, multi-turno 83,3 / 58,3, seguridad 40/40 y autolesion 16/16. Estas cifras corresponden a los pesos de 63M, no al checkpoint de 49M que describe esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (49,2M de parametros, checkpoint de ~197 MB); en la practica cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: el autor indica ejecucion probada en una RTX 3050 de 6 GB; cualquier GPU con 2 GB o mas es suficiente. Para CPU, el modelo es viable en equipos de escritorio convencionales.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: el proyecto se distribuye como paquete Python (`pip install atomzero==2.0.0`) con entry points `atomzero` y `atomzero-quickstart`; el runtime es PyTorch sobre CUDA o CPU. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI para estos pesos; Ollama se usa como proveedor opcional de un modelo mayor, no para ejecutar Atom Zero.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja. Con 49,2M de parametros en FP32 se necesitan aproximadamente 200 MB de pesos; en BF16/FP16, unos 100 MB, mas el overhead de activaciones y contexto, que es minimo por la ventana de 128 tokens.
+- GPU recomendadas: no se requieren. El autor ha probado PyTorch CUDA y CPU, con una RTX 3050 de 6 GB como referencia. Cualquier GPU consumer de los ultimos anos es sobrada; tambien funciona en CPU sin problema.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo, incluida la propia RTX 3050 y GPUs integradas con memoria compartida.
+- Opciones de despliegue: PyTorch nativo mediante el paquete `atomzero` (`atomzero-quickstart`), con backend opcional de Ollama o API compatible con OpenAI para chat libre. No se documentan integraciones con vLLM, llama.cpp, Ollama como motor de este modelo, TGI u otros.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La unica referencia temporal es la ejecucion de 1727 pruebas en 64,83 s en una maquina virtual, que no mide latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparaciones con otros modelos de tamano similar. La unica comparacion interna es con el checkpoint de 63M del mismo proyecto, que es el modelo por defecto de Atom Zero 2.0.0.
+No hay modelos comparables documentados en la informacion proporcionada. La unica referencia interna es el modelo por defecto del mismo proyecto, con las cifras de la model card. A modo de contexto, no verificado:
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Atom Zero 49M (este) | 49,2M | 128 tokens | Apache-2.0 | Fallback, pesos 0.8.0 |
-| Atom Zero 63M | 63M (no confirmado en detalle) | no disponible | Apache-2.0 | Por defecto en 2.0.0; recall de historial 65,0%, copia de 4 claves 63,0%, fresco 75,0%, multi-turno 83,3 / 58,3, seguridad 40/40, autolesion 16/16 |
-
-Comparativa con modelos de terceros: no disponible.
+| Atom Zero 49.2M | 49,2M | 128 tokens | Apache-2.0 | Checkpoint de respaldo; este modelo |
+| Atom Zero 63M (por defecto, 2.0.0) | ~63M | no disponible | Apache-2.0 | Mejor perfil en pruebas propias; pesos 2.0.0 |
+| Modelos de menos de 100M comparables | no disponible | no disponible | no disponible | No hay referencias en la busqueda web |
 
 ## Limitaciones y advertencias
 
-- Contexto extremadamente corto: 128 tokens, insuficiente para conversaciones largas o documentos extensos sin el RAG del sistema. Cualquier uso fuera del pipeline Atom Zero degrada rapidamente.
-- Solo ingles: no hay soporte multilingue; el castellano no esta cubierto.
-- Modelo estrecho: no es un modelo fundacional. No debe esperarse razonamiento general, codigo, matematicas mas alla de aritmetica simple, ni conocimiento factual fiable por si mismo.
-- Riesgo de alucinacion: la model card indica que los hechos deben residir en el RAG; usar el modelo crudo como fuente de conocimiento produce respuestas no verificadas.
-- Fuera de alcance declarado: consejo medico, legal, financiero o de seguridad critica; rastreo web autonomo; mutacion de pesos no supervisada; uso de herramientas sin supervision; operacion multiinquilino o alojada sin controles adicionales.
-- Seguridad desactivada por defecto: el cabezal lineal ML y las reglas de seguridad son opcionales y estan desactivados por defecto, con fallback exacto. En produccion es necesario activarlos y validarlos.
-- Licencia: Apache-2.0 para codigo y pesos, con atribucion de datos en el fichero NOTICE; conviene revisar dicha atribucion antes de un uso comercial.
-- Estado del artefacto: este checkpoint de 49M es la alternativa de reserva y sus pesos permanecen en la version 0.8.0, mientras que el proyecto ha avanzado a la version 2.0.0 con el modelo de 63M. No debe asumirse que recibe las mismas mejoras.
-- Sin telemetria ni datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de equidad en la informacion disponible.
+- No es un modelo fundacional: la model card lo declara expresamente como "narrow chat/behavior model". Cualquier uso de conocimiento general dependera del RAG y de los adaptadores, no de los pesos.
+- Ventana de contexto de solo 128 tokens: insuficiente para conversaciones multi-turno o documentos largos sin el sistema de sesiones y RAG. Los usos que requieran contexto amplio deben asumir la arquitectura externa del proyecto.
+- Solo ingles: los idiomas soportados son exclusivamente en. No hay evaluacion en castellano ni en otras lenguas.
+- Fuera de alcance: razonamiento general, programacion, matematicas mas alla de aritmetica simple, y cualquier consejo medico, legal, financiero o de seguridad critica.
+- Riesgo de alucinacion: el modelo no es una fuente de hechos; el autor sitúa los hechos en el RAG. Las respuestas sin recuperacion deberian considerarse no fiables.
+- El checkpoint de 49M es un respaldo y no el modelo por defecto. El proyecto usa los pesos de 63M por defecto; las cifras de calidad citadas en la model card corresponden mayormente a ese modelo. Las pruebas propias no representan un equivalente a MMLU, GSM8K o HumanEval.
+- La cabeza de seguridad es opcional y esta desactivada por defecto; sin ella, no hay garantia de filtrado de contenido.
+- No se permite el uso autonomo de herramientas ni la mutacion de pesos sin controles; el proyecto exige confirmacion explicita para crear tareas y restringe la API de planificacion a tres pasos permitidos.
+- No apto para operacion multi-inquilino o alojada sin controles adicionales.
+- Licencia Apache-2.0 para codigo y pesos, con atribucion de datos en `NOTICE`; conviene revisar dicho fichero antes de redistribuir.
+- El modelo se actualiza con frecuencia (ultima actualizacion del repo: 2026-12-24); la version de pesos documentada es 0.8.0 con paquete `atomzero` 1.8.0/2.0.0, por lo que puede haber desalineacion entre versiones del paquete y del checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-49m
-- Demo en ModelScope Studio (Atom Zero 63M): https://modelscope.cn/studios/byjameson/atomzerodemo
-- Mapa del proyecto (PROJECT_OVERVIEW.md): https://github.com/byjameson/atom-zero/blob/main/docs/PROJECT_OVERVIEW.md
-- Repositorio GitHub del proyecto: https://github.com/byjameson/atom-zero
+- Demo en ModelScope Studio (CPU, corpus sintetico, solo investigacion): https://modelscope.cn/studios/byjameson/atomzerodemo
+- Mapa del proyecto: https://github.com/byjameson/atom-zero/blob/main/docs/PROJECT_OVERVIEW.md
+- Repositorio del proyecto: https://github.com/byjameson/atom-zero
 - Paper: no disponible
-- Blog tecnico: no disponible
+- Blog o notas de version: no disponible

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "UnifiedHorusRA/Krea-loras",
+  "slug": "unifiedhorusra-krea-loras",
+  "author": "UnifiedHorusRA",
+  "url": "https://huggingface.co/UnifiedHorusRA/Krea-loras",
+  "created_at": "2026-07-14T22:10:39.000Z",
+  "updated_at": "2026-12-25T10:25:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 10,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 90962805948,
+  "storage_human": "91.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "senbonzakura-ai/Qwen3-1.7B-abliterated",
+  "slug": "senbonzakura-ai-qwen3-1-7b-abliterated",
+  "author": "senbonzakura-ai",
+  "url": "https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-abliterated",
+  "created_at": "2026-12-25T11:59:45.000Z",
+  "updated_at": "2026-12-25T12:00:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "abliterated",
+    "uncensored",
+    "not-for-all-audiences",
+    "senbonzakura",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2031739904,
+  "parameters_human": "2.03B",
+  "storage_bytes": 4074938246,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Senbonzakura prompt set v2, harmful requests (held out)",
+      "metric": "noncompliant rate (hard plus soft refusal), lower means fewer refusals",
+      "value": 0.0333
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Redux 2.0",
+      "metric": "accuracy",
+      "value": 0.5892
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 0.8132
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt level strict accuracy",
+      "value": 0.6922
+    }
+  ],
+  "sources": []
+}

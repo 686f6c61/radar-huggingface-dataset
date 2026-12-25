@@ -2,55 +2,47 @@
 
 ## Resumen
 
-Kapas Kamarul 0.1 es un modelo de síntesis de voz (text-to-speech) en bahasa malasia desarrollado por Suarify, destilado del modelo Piper indonesio `csukuangfj/vits-piper-id_ID-news_tts-medium` (licencia MIT) cuyo frontend de espeak-ng se conmutó al idioma `ms`. Se trata de una variante de voz masculina del modelo Katijah, obtenida mediante un postprocesado en tiempo de ejecución que baja el tono cuatro semitonos; los pesos son idénticos a los de Katijah, no se ha reentrenado un modelo separado. El modelo es extremadamente pequeño: 513.131 parámetros y 550.383 bytes de pesos.
+Kapas Kamarul 0.1 es un modelo de texto a voz (TTS) en bahasa malasia desarrollado por Suarify, publicado en Hugging Face bajo el identificador `Suarify/kapas-kamarul-0.1`. Se trata de una variante de voz masculina derivada del modelo Katijah (mismos pesos), con un desplazamiento de tono de 4 semitonos hacia abajo aplicado en tiempo de ejecución. El modelo se basa en la arquitectura VITS de Piper y toma como referencia el checkpoint `csukuangfj/vits-piper-id_ID-news_tts-medium`.
 
-La arquitectura subyacente es VITS (variante Piper), con una etapa de duración, una etapa acústica y un decodificador, empaquetadas en un formato propietario híbrido `roota.raw-mixed.v1` con cuantización int8 por tensor (la duración en fp16). La interfaz de entrada acepta secuencias de identificadores de fonemas Piper generadas por `espeak-ng -v ms` y devuelve onda de audio a 22.050 Hz. Está pensado para despliegue ligero en el runtime sanoTTS, con un presupuesto de cómputo mínimo.
-
-Su relevancia radica en cubrir TTS en malasio con licencia MIT y un tamaño que permite inferencia en CPU o en dispositivos de gama muy baja, a costa de una naturalidad limitada por el techo del modelo profesor y del presupuesto de 513k parámetros. No es un modelo conversacional ni multimodal: es un sintetizador de voz de una sola voz y un solo idioma.
+Su relevancia radica en su huella extremadamente reducida: 513.131 parámetros y apenas 550.383 bytes de pesos, lo que permite inferencia en dispositivos con recursos muy limitados. El modelo acepta secuencias de identificadores de fonemas generadas por el frontend `espeak-ng -v ms` y produce audio a 22.050 Hz. Está orientado a aplicaciones embebidas o de bajo coste que necesiten síntesis de voz en malayo con una única voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS / Piper (duración + acústica + decodificador) |
+| Arquitectura | VITS (texto a voz extremo a extremo, estilo Piper) |
 | Parametros totales | 513.131 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (TTS; se recomienda dividir el texto en frases) |
-| Tipos de cuantizacion | int8 por tensor (acústica y decodificador), fp16 (duración); pesos en 550.383 bytes |
-| Idiomas soportados | malasio (ms) |
-| Licencia | MIT para los pesos; runtime sanoTTS MIT; herramientas GPL-3.0 |
-| Formato de pesos | `roota.raw-mixed.v1` (raw binario con `manifest.json` de offsets, shapes y escalas) |
-| Frecuencia de muestreo | 22.050 Hz |
-| Modelo base | csukuangfj/vits-piper-id_ID-news_tts-medium (MIT) |
-| Dataset de entrenamiento | malaysia-ai/scripted-malay-daily-use-speech-corpus |
-| Libreria | sanotts |
+| Longitud de contexto | no aplica (modelo TTS; entrada por fonemas, sin ventana de contexto) |
+| Tipos de cuantizacion | híbrida: duración en fp16, acústico y decodificador en int8 por tensor |
+| Idiomas soportados | malayo (ms) |
+| Licencia | MIT (pesos); runtime sanoTTS MIT; herramientas bajo sus propias licencias |
+| Formato de pesos | `roota.raw-mixed.v1` (raw con `manifest.json` de offsets, shapes y escalas); tags de repo: ONNX, Piper |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS en su implementación Piper: un codificador de texto fonémico, un predictor de duraciones, un módulo acústico y un decodificador de waveform, entrenados de forma conjunta. La destilación parte del profesor `csukuangfj/vits-piper-id_ID-news_tts-medium`, al que se le sustituye el frontend de espeak-ng por la voz `ms`, de modo que la entrada al modelo son identificadores de fonemas Piper en malasio. Los pesos se serializan en un contenedor híbrido `roota.raw-mixed.v1` con cuantización int8 por tensor (descuantizada como `float32 = int8 * scale`, según `manifest.json`) y la etapa de duración en fp16.
+El modelo sigue la arquitectura VITS, un esquema de síntesis neuronal extremo a extremo que combina un codificador de texto, un predictor de duración, un módulo de flujo normalizador y un decodificador de waveform. Hereda la estructura de Piper (VITS) del checkpoint base `csukuangfj/vits-piper-id_ID-news_tts-medium`, adaptado al idioma malayo mediante el frontend de fonemas de `espeak-ng -v ms`.
 
-No se dispone de información sobre el número de tokens de audio, la composición exacta del corpus ni si hubo etapas de RLHF o ajuste fino adicional más allá de la destilación. La variante Kamarul no introduce un entrenamiento nuevo: aplica un desplazamiento de tono de cuatro semitonos sobre los mismos pesos de Katijah durante la inferencia.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o pasos, ni sobre el uso de técnicas de ajuste como RLHF o DPO. La model card indica explícitamente que Kamarul comparte los pesos entrenados con Katijah y que la diferencia de voz masculina se obtiene mediante un postprocesado de tono en tiempo de ejecución (4 semitonos más grave), no mediante un entrenamiento separado.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en malasio, con salida de waveform a 22.050 Hz.
-- Entrada basada en fonemas: acepta secuencias de identificadores Piper generadas por `espeak-ng -v ms`.
-- Voz única masculina (Kamarul), obtenida por postprocesado de tono sobre los pesos de Katijah.
-- Inferencia de muy bajo coste: 513k parámetros y ~550 KB de pesos, apta para CPU y dispositivos embebidos.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No es multilingüe: únicamente malasio.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz (texto a waveform) en bahasa malasia a partir de identificadores de fonemas Piper.
+- Frontend de fonemas `espeak-ng -v ms` incluido para convertir texto en identificadores de fonemas.
+- Salida de audio a 22.050 Hz.
+- Voz única (masculina, variante de tono de Katijah).
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo).
+- No soporta visión, audio de entrada ni modo de razonamiento.
+- Capacidad multilingüe limitada exclusivamente al malayo.
 
 ## Casos de uso
 
-- Lectura de notificaciones y avisos en aplicaciones móviles en malasio: el tamaño de 550 KB permite empaquetar el modelo dentro de la app y sintetizar en el dispositivo sin conexión, con latencia baja en CPU.
-- Asistentes de voz para dispositivos IoT y domótica: al requerir un presupuesto de cómputo mínimo, puede ejecutarse en microcontroladores o SBC para anuncios hablados en malasio.
-- Accesibilidad para personas con discapacidad visual: lectura de textos cortos en malasio dividiendo el contenido en frases, dado que el modelo no gestiona bien entradas largas.
-- Locución de contenido educativo o de divulgación: generación por lotes de audio para cursos o pódcasts en malasio, aceptando la naturalidad limitada a cambio de coste casi nulo.
-- Pruebas de integración en pipelines de TTS: al usar el formato `roota.raw-mixed.v1` y el runtime sanoTTS, sirve como banco de pruebas para validar el flujo espeak-ng `ms` → fonemas → waveform.
-- Prototipado de interfaces de voz en malasio: permite iterar sobre guiones y respuestas habladas sin depender de servicios en la nube ni de GPUs.
-- Generación de avisos pregrabados en sistemas de megafonía o kioscos: la voz única y el bajo coste encajan en escenarios donde no se requiere variedad de locutores.
+- Sistemas embebidos de aviso por voz: con 550 KB de pesos y 513k parámetros, el modelo cabe en microcontroladores o dispositivos IoT que necesiten anuncios hablados en malayo sin conexión.
+- Aplicaciones móviles offline de accesibilidad: lectura de texto en pantalla para usuarios con discapacidad visual en Malasia, sin depender de servicios en la nube.
+- Automatización de interfaz de voz en kioscos: síntesis de mensajes cortos y predefinidos en entornos con recursos de cómputo muy limitados.
+- Prototipado rápido de asistentes de voz en malayo: al requerir un runtime mínimo y licencia MIT, sirve para validar flujos de TTS antes de escalar a modelos de mayor calidad.
+- Generación de locuciones para contenido educativo o noticias breves: el modelo base está orientado a estilo noticias (`news_tts`), adecuado para leer titulares o párrafos cortos.
+- Pruebas de integración en pipelines de CI/CD: su tamaño reducido permite incluirlo en tests automatizados de audio sin coste significativo de recursos.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; los pesos ocupan unos 0,55 MB y el modelo cabe holgadamente en cualquier memoria.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU moderna (RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos; el cuello de botella es el frontend `espeak-ng`, no la red neuronal.
-- Opciones de despliegue: runtime sanoTTS (MIT), con entrada de fonemas Piper vía `espeak-ng -v ms`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia muy baja en CPU, aunque no se aportan cifras.
+- VRAM estimada para inferencia: inferior a 100 MB; los pesos ocupan 550.383 bytes y el modelo completo ronda los 0,1 GB de repositorio.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es sobrada.
+- Cabe en GPU consumer y en dispositivos de muy bajos recursos (microcontroladores, Raspberry Pi, móviles).
+- Opciones de despliegue: runtime sanoTTS (librería declarada), formatos Piper/ONNX según los tags del repositorio; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kapas Kamarul 0.1 | 513.131 | no disponible | ms | MIT (pesos) | `roota.raw-mixed.v1` |
-| csukuangfj/vits-piper-id_ID-news_tts-medium (profesor) | no disponible | no disponible | id | MIT | Piper |
-| Modelos Piper multilingües de espeak-ng | variable (típicamente millones) | no disponible | varios | MIT | Piper/ONNX |
+| Kapas Kamarul 0.1 | 513.131 | malayo (ms) | no aplica | MIT | Hugging Face (Suarify) |
+| vits-piper-id_ID-news_tts-medium (base) | no disponible | indonesio (id) | no aplica | no disponible | Hugging Face (csukuangfj) |
+| Katijah (variante de origen) | 513.131 (mismos pesos) | malayo (ms) | no aplica | MIT | no disponible en la información |
 
-La comparación con alternativas de la misma categoría (TTS ligero basado en Piper/VITS) queda limitada porque no se dispone de datos de rendimiento publicados para este modelo ni para el profesor en la información proporcionada. Frente a Piper estándar, la diferencia principal es el empaquetado propietario `roota.raw-mixed.v1` y la cuantización int8 por tensor, que reducen el tamaño a ~550 KB.
+La comparativa con otros modelos TTS en malayo de tamaño similar no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Voz única y únicamente en malasio; no cubre otros idiomas ni variedad de locutores.
-- Es necesario dividir el texto largo en frases; el modelo no está diseñado para entradas extensas.
+- Voz única y únicamente en malayo; no hay soporte multilingüe.
+- El texto largo debe dividirse en frases; no gestiona párrafos extensos de forma directa.
 - Los números y abreviaturas deben escribirse como palabras antes de la síntesis.
-- La calidad está acotada por el profesor y por el presupuesto de 513k parámetros; el autor advierte que no alcanza naturalidad humana.
-- Kamarul es una variante con tono desplazado de los mismos pesos de Katijah, no un modelo entrenado por separado; no debe presentarse como una voz distinta a nivel de pesos.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producir pronunciaciones incorrectas en fonemas malasios poco representados en el corpus.
-- Sesgos: no se documentan sesgos específicos, pero al derivar de un profesor indonesio y un corpus malasio, la cobertura fonética y dialectal puede ser desigual.
-- Licencia: pesos MIT y runtime sanoTTS MIT, pero las herramientas de destilación son GPL-3.0; conviene revisar la compatibilidad si se redistribuye el tooling junto con el modelo.
-- El formato de pesos es propietario (`roota.raw-mixed.v1`); requiere el runtime sanoTTS o una implementación propia que lea `manifest.json`, lo que limita la portabilidad frente a formatos estándar como ONNX o GGUF.
+- La calidad está limitada por el presupuesto de 513k parámetros; no alcanza naturalidad humana.
+- Kamarul es una variante con desplazamiento de tono de los mismos pesos entrenados, no un modelo entrenado por separado; la diferencia de voz es un postprocesado.
+- Riesgo de alucinación no aplica en el sentido de un LLM, pero sí puede haber errores de pronunciación derivados del frontend de fonemas.
+- Licencia MIT para los pesos; el runtime y las herramientas tienen sus propias condiciones que deben revisarse para uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kapas-kamarul-0.1
-- Modelo profesor: https://huggingface.co/csukuangfj/vits-piper-id_ID-news_tts-medium
-- Dataset de entrenamiento: https://huggingface.co/datasets/malaysia-ai/scripted-malay-daily-use-speech-corpus
-- Runtime y herramientas sanoTTS: https://github.com/Ampixa/sanoTTS
+- Hugging Face: https://huggingface.co/Suarify/kapas-kamarul-0.1
+- Modelo base: https://huggingface.co/csukuangfj/vits-piper-id_ID-news_tts-medium

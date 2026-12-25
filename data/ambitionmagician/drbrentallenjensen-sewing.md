@@ -2,97 +2,96 @@
 
 ## Resumen
 
-drbrentallenjensen-sewing es un modelo de lenguaje especializado en costura y confeccion historica, desarrollado por el Dr. Brent Allen Jensen dentro de su linea de investigacion "Radical Blueprinting Research" y de la coleccion "Deep Archives" (Forgotten Crafts #3). Se trata de un ajuste fino mediante LoRA sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.543.714.304 parametros, entrenado sobre 155.207 palabras extraidas de tres libros de costura y sastreria de dominio publico.
+`drbrentallenjensen-sewing` es un modelo de lenguaje especializado en costura y confección histórica, publicado por el investigador independiente Brent Allen Jensen dentro de su línea "Deep Archives" (Radical Blueprinting Research). Se trata de un ajuste fino con LoRA sobre Qwen/Qwen2.5-1.5B-Instruct (1.543.714.304 parámetros), convertido a formato GGUF para su distribución en Hugging Face y su ejecución directa con Ollama.
 
-El modelo no pretende competir en capacidades generales: su objetivo es responder preguntas sobre construccion de prendas, cortes, ajustes, costura a mano y a maquina, remiendos domesticos y la terminologia de epoca de la sastreria historica, usando el lenguaje de las propias costureras que escribieron los manuales. Segun la model card, sus respuestas son notablemente mas directas que las del modelo base: la longitud media de respuesta cae de unos 598 caracteres a unos 171 en el conjunto de examen.
+El modelo resuelve un problema muy acotado: responder preguntas sobre técnicas de costura y confección propias de la tradición histórica (confección de prendas, ajuste, costura a mano y a máquina, remiendo doméstico y nomenclatura de época), a partir de tres libros de dominio público verificados que suman 155.207 palabras. Su relevancia radica en el enfoque metodológico: es un especialista de nicho evaluado contra su propio modelo base con un conjunto de examen sellado de 50 preguntas.
 
-Es relevante como ejemplo de especializacion de bajo coste sobre un modelo pequeno (1.5B) y de metodologia de evaluacion rigurosa con preguntas selladas (el 15% final de cada libro se reservo antes del entrenamiento, con cero filtracion verificada). Se distribuye en formato GGUF bajo licencia Apache 2.0, con 272 descargas en el momento de la consulta.
+Al estar construido sobre un modelo de 1,5B parámetros, su huella de memoria es reducida y puede ejecutarse en hardware de consumo, lo que lo hace útil como ejemplo reproducible de especialización de bajo coste en dominios concretos mediante ajuste LoRA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino LoRA (q/v, r8, alpha 16) |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct; el valor no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (el repositorio contiene pesos GGUF; no se detallan los niveles) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf); tamano del repo 1.0 GB |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct), ajuste fino con LoRA (q/v, r=8, alpha=16) |
+| Parámetros totales | 1.543.714.304 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero la model card no lo confirma para este ajuste) |
+| Tipos de cuantización | No disponible en detalle; el repositorio se distribuye en formato GGUF (tamaño total del repo: 1,0 GB) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5B parametros, y se ajusta mediante LoRA con rango 8 y alpha 16 aplicado a las proyecciones de query y value. El entrenamiento consistio en 175 actualizaciones sobre un corpus de 155.207 palabras procedentes de tres libros verificados de dominio publico sobre costura, sastreria y labores de aguja. No se menciona el uso de RLHF ni DPO; el proceso descrito es un ajuste supervisado sobre el corpus.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,54B parámetros, sobre el que se aplicó un ajuste fino LoRA limitado a las proyecciones de query y value (q/v), con rango 8 y alpha 16. El entrenamiento consistió en 175 actualizaciones sobre un corpus de 155.207 palabras extraídas de tres libros de costura y confección de dominio público verificados, en el idioma original de las destacheras que los escribieron.
 
-La innovacion metodologica destacable no esta en la arquitectura sino en la evaluacion: el ultimo 15% de cada libro fuente se reservo antes de iniciar el entrenamiento, de modo que ninguna respuesta del examen de 50 preguntas estuvo presente en los datos de entrenamiento (filtracion cero, verificada). El modelo se entreno y examino en diciembre de 2026.
+La evaluación se diseñó para evitar fuga de datos: el último 15% de cada libro fuente se reservó antes de iniciar el entrenamiento, de modo que ninguna respuesta del examen estuviera en el conjunto de entrenamiento. El autor reporta que el examen fue "sellado por construcción" y verificado sin fuga. El ajuste se realizó en diciembre de 2026.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre costura y sastreria historica.
-- Respuesta a preguntas sobre construccion de prendas: entretelas, costuras, cortes y ajustes.
-- Tecnica de costura a mano y practica temprana de costura a maquina.
-- Remiendo domestico y conservacion de prendas.
-- Terminologia de epoca de la sastreria y la costura.
-- Estilo de respuesta conciso y directo (longitud media reducida de ~598 a ~171 caracteres frente al base).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto conversacional en inglés sobre costura y confección histórica.
+- Respuesta a preguntas sobre construcción de prendas, forros y costuras, corte y ajuste, técnicas de costura a mano, práctica temprana de máquina de coser y remiendo doméstico.
+- Uso de la nomenclatura de época propia de la literatura de sastrería fuente.
+- Estilo de respuesta notablemente más conciso que el del modelo base: la longitud media de respuesta en el conjunto de examen bajó de ~598 caracteres a ~171.
+- Soporte de conversación multi-turno (etiqueta `conversational`), heredado del modelo base instruct.
+- Capacidad multilingüe limitada al inglés.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Consulta de referencia para recreacion historica: el modelo responde con la terminologia y las tecnicas de los manuales de epoca, util para recreadores, vestuaristas de teatro y museos que necesitan vocabulario y metodos historicos.
-- Asistente de sastreria domestica: respuestas breves y directas sobre ajustes, entretelas y remiendos, adecuadas para consultas rapidas en taller.
-- Apoyo a la docencia de costura: el modelo puede explicar tecnicas de costura a mano y a maquina con el lenguaje de los manuales, sirviendo como material de consulta para formadores.
-- Documentacion y catalogacion de archivos textiles: ayuda a interpretar terminos antiguos de costura y a redactar descripciones coherentes con la literatura de epoca.
-- Generacion de contenido editorial especializado: borradores de articulos o guias sobre labores de aguja historicas, con estilo conciso y terminologia consistente.
-- Prototipado de asistentes conversacionales de nicho: al ser un GGUF de 1,5B, puede desplegarse en local para experimentar con especializacion de dominio a bajo coste, por ejemplo en un chatbot de una merceria o tienda de labores.
+- Asistente de consulta para aficionados a la costura histórica: responde dudas sobre técnicas de época (forros, dobladillos, corte) con la terminología original de los manuales, gracias al ajuste sobre literatura de sastrería de dominio público.
+- Base para un chatbot educativo de historia de la indumentaria: el modelo reproduce el vocabulario y los procedimientos de las destacheras de época, útil en contextos museísticos o de divulgación.
+- Prototipo de especialista de dominio en un pipeline RAG: al ser un GGUF de ~1 GB, puede desplegarse junto a un índice documental de manuales de costura para respuestas ancladas en fuentes.
+- Demostración reproducible de ajuste LoRA de bajo coste: sirve como referencia metodológica (examen sellado, comparación contra base) para investigadores que quieran especializar modelos pequeños en nichos concretos.
+- Generación de glosarios y fichas terminológicas: el modelo puede producir descripciones de términos de costura de época a partir de preguntas directas, útil para digitalizar vocabulario histórico.
+- Ejecución local en portátil o equipo de gama media vía Ollama (`ollama run ambitionmagician/drbrentallenjensen-sewing`), para talleres o aulas sin GPU dedicada.
+- Filtro o preprocesado en proyectos de recuperación de patrimonio textil: clasificación y resumen de fragmentos de manuales antiguos antes de un procesamiento posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados del examen sellado de 50 preguntas publicado en la model card:
+El autor publica resultados de un examen sellado de 50 preguntas retenidas, comparando el ajuste con su modelo base:
 
-| Metrica | Modelo base | Modelo ajustado |
+| Métrica | Modelo base | Modelo ajustado |
 |---|---|---|
-| F1 medio | 0,129 | 0,270 |
-| Categoria de cantidades (F1) | 0,156 | 0,411 |
-| Comparacion cara a cara (victorias/derrotas/empates) | — | 34 / 9 / 7 frente al base |
+| F1 medio en el examen (50 preguntas) | 0,129 | 0,270 |
+| F1 en la categoría de cantidades | 0,156 | 0,411 |
+| Comparación cara a cara | — | 34 victorias, 9 derrotas, 7 empates frente al base |
+| Longitud media de respuesta | ~598 caracteres | ~171 caracteres |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; para un modelo de 1,5B en GGUF, las cuantizaciones de 4 bits suelen ocupar alrededor de 1 GB de pesos, aunque la model card no detalla los niveles incluidos.
-- GPU recomendadas: no especificadas en la informacion proporcionada; por tamano, el modelo es apto para GPU de consumo.
-- Cabe en GPU de consumo: si, por el tamano del modelo (1,5B); no se detallan modelos concretos.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-sewing`), llama.cpp y cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en torno a 1 GB en cuantización Q4 (el repo GGUF completo ocupa 1,0 GB); aproximadamente 1,5-2 GB en Q8 y ~3 GB en FP16.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; no requiere A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en tarjetas como GTX 1650, RTX 3050, RTX 3060 o superiores, y también en CPU con llama.cpp.
+- Opciones de despliegue: Ollama (comando documentado en la model card), llama.cpp, y cualquier runtime compatible con GGUF; el repositorio incluye la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| drbrentallenjensen-sewing | 1,5B | no disponible | Costura historica (LoRA sobre Qwen2.5) | Apache 2.0 |
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | no disponible en la informacion | Proposito general, instrucciones | Apache 2.0 |
-| drbrentallenjensen-woodwork | no disponible | no disponible | Carpinteria historica (misma linea) | no disponible |
-| drbrentallenjensen-metalwork | no disponible | no disponible | Metalurgia historica (misma linea) | no disponible |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| drbrentallenjensen-sewing | 1,54B | No disponible | Costura histórica (ajuste LoRA) | Apache-2.0 | GGUF en Hugging Face, Ollama |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54B | Hasta 32.768 tokens (según el modelo base) | Uso general instruct | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-woodwork | No disponible | No disponible | Carpintería histórica (misma línea) | Apache-2.0 (según la línea) | Hugging Face |
+| drbrentallenjensen-metalwork | No disponible | No disponible | Metalistería histórica (misma línea) | Apache-2.0 (según la línea) | Hugging Face |
 
-Las fichas de los modelos hermanos de la linea Deep Archives se citan en la model card, pero no se aportan sus especificaciones detalladas.
+No se dispone de datos de benchmarks comparativos frente a alternativas de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo responde en ingles; no soporta castellano ni otros idiomas.
-- Riesgo de alucinacion: al ser un ajuste sobre un corpus pequeno de 155.207 palabras, puede generar detalles plausibles pero incorrectos sobre tecnicas no cubiertas por los libros.
-- Sesgos de epoca: los manuales fuente preceden a las normas modernas; el contenido sobre tintes, mordientes y quimica de quitamanchas (bencina, cloruro de cal, aguarras, amoniaco) es registro historico, nunca consejo actual. No debe seguirse como practica vigente.
-- Ambito muy restringido: fuera de costura y sastreria historica, su rendimiento sera inferior al del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la exactitud del contenido historico.
-- No se detallan los niveles de cuantizacion incluidos ni la longitud de contexto efectiva del GGUF; conviene verificarlo antes de desplegar en produccion.
+- Riesgo de consejo peligroso por contenido histórico: la model card advierte explícitamente de que los libros fuente incluyen prácticas de teñido y mordentado con materiales tóxicos y química de eliminación de manchas (bencina, cloruro de cal, aguarrás, amoniaco). El modelo puede repetirlas como registro histórico, nunca como recomendación actual.
+- Sesgos de época: el corpus refleja normas y terminología de una época anterior a los estándares modernos; las respuestas pueden contener framing desactualizado.
+- Riesgo de alucinación: al ser un modelo de 1,5B parámetros ajustado con solo 175 actualizaciones, puede inventar detalles procedimentales o mezclar técnicas de los tres libros fuente.
+- Idioma: solo inglés; no se documenta soporte multilingüe.
+- Longitud de contexto: no se especifica en la model card para el ajuste; conviene asumir la del modelo base y verificar empíricamente.
+- Licencia: Apache-2.0 permite uso comercial, pero el contenido histórico sobre sustancias tóxicas exige filtros o avisos en producción.
+- Adopción limitada: 316 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados del examen.
+- El examen se limita a 50 preguntas y a un autor; los F1 absolutos (0,270) siguen siendo bajos, lo que sugiere precisión limitada en respuestas abiertas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-sewing
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-sewing
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Ejecucion con Ollama: `ollama run ambitionmagician/drbrentallenjensen-sewing`
-- Modelos hermanos de la linea (citados en la model card): drbrentallenjensen-woodwork, drbrentallenjensen-metalwork, drbrentallenjensen-chocolate, drbrentallenjensen-candy, drbrentallenjensen-old-recipes, drbrentallenjensen-chocolate-granite (sin URL directa en la informacion proporcionada)
-- Paper, blog o repositorio adicional: no disponibles en la informacion proporcionada.
+- Ejecución con Ollama: `ollama run ambitionmagician/drbrentallenjensen-sewing`

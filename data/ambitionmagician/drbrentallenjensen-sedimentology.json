@@ -5,17 +5,17 @@
   "author": "ambitionmagician",
   "url": "https://huggingface.co/ambitionmagician/drbrentallenjensen-sedimentology",
   "created_at": "2026-12-10T19:53:31.000Z",
-  "updated_at": "2026-12-10T20:11:30.000Z",
+  "updated_at": "2026-12-25T02:13:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "gguf",
   "languages": [
     "en"
   ],
   "tags": [
-    "safetensors",
     "gguf",
+    "safetensors",
     "geology",
     "sedimentology",
     "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 368,
+  "downloads_30d": 369,
   "trending_score": 0,
   "parameters": 1711376384,
   "parameters_human": "1.71B",

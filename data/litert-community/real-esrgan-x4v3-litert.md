@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Real-ESRGAN General x4v3 es un modelo de super-resolución de imágenes desarrollado originalmente por el equipo de Real-ESRGAN (Xinntao) y re-autorizado por la comunidad `litert-community` para ejecutarse de forma nativa en GPU mediante LiteRT (el sucesor de TFLite). Este modelo resuelve el problema de ampliar imágenes en tiempo real en dispositivos móviles y embebidos, ofreciendo un factor de escala 4x con calidad perceptiva superior a la interpolación bicúbica tradicional.
+Real-ESRGAN General x4v3 LiteRT es una reescritura del modelo de superresolucion Real-ESRGAN `realesr-general-x4v3` (arquitectura SRVGGNetCompact, aproximadamente 1,2 millones de parametros) publicada por el proyecto litert-community en formato `.tflite` nativo para GPU. Realiza un aumento de escala x4 de imagenes del mundo real: recibe parches de 128x128 pixeles y devuelve 512x512, con pesos en FP16 que ocupan 3,5 MB. Es relevante porque la conversion habitual de esta red no es aceptada por los delegados GPU de LiteRT: PReLU se baja a `GREATER`+`SELECT`+`MUL` y PixelShuffle a un reshape de mas de cuatro dimensiones. Esta version reescribe ambas operaciones para lograr residencia completa en GPU.
 
-La arquitectura es SRVGGNetCompact, con aproximadamente 1,2 millones de parámetros y un tamaño de 3,5 MB en formato FP16. La conversión a LiteRT incluye una re-autoría del grafo para garantizar compatibilidad total con GPU, reemplazando operaciones como PReLU y PixelShuffle que los aceleradores gráficos suelen rechazar. El modelo acepta entradas de 128×128 píxeles y produce salidas de 512×512 píxeles, con una latencia de aproximadamente 1 ms en GPU en un Pixel 8a.
+La reescritura sustituye PReLU por `relu(x) - a*relu(-x)` y PixelShuffle por una convolucion transpuesta one-hot con stride 4 seguida de convolucion 2D, de modo que el grafo no contiene GATHER, SELECT, TopK, Cast ni tensores de mas de cuatro dimensiones. El resultado se ha verificado en un Pixel 8a con 211/211 nodos en el acelerador GPU de LiteRT CompiledModel y una correlacion de aproximadamente 0,995 frente a la referencia CPU/PyTorch.
 
-La relevancia actual radica en su capacidad para ejecutar super-resolución de alta calidad directamente en el dispositivo, sin depender de servicios en la nube, lo que lo hace adecuado para aplicaciones de fotografía móvil, mejora de imágenes en tiempo real y procesamiento de vídeo. Su licencia BSD-3-Clause permite uso comercial sin restricciones significativas.
+El modelo tambien se ejecuta sin reconversion en la NPU Hexagon de Qualcomm mediante compilacion en dispositivo y cacheo del artefacto resultante, lo que reduce la latencia de inferencia a unos 10 ms por parche frente a 14 ms en la GPU Adreno de un Galaxy S26.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SRVGGNetCompact (CNN) |
+| Arquitectura | SRVGGNetCompact (CNN pura, reescrita para LiteRT) |
 | Parametros totales | ~1,2 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision) |
-| Tipos de cuantizacion | FP16 (sin int8 requerido para NPU) |
-| Idiomas soportados | No aplica (modelo de imagen) |
+| Longitud de contexto | No aplica (modelo de imagen; entrada fija de 128x128) |
+| Tipos de cuantizacion | FP16 (sin cuantizacion int8; la card indica que no es necesaria para NPU) |
+| Idiomas soportados | No disponible |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | .tflite (LiteRT CompiledModel) |
+| Formato de pesos | `.tflite` (LiteRT / TFLite, FP16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura SRVGGNetCompact, una red neuronal convolucional compacta diseñada para super-resolución eficiente. La conversión a LiteRT implica una re-autoría del grafo computacional para garantizar la compatibilidad con GPU: la operación PReLU se sustituye por una combinación de `relu(x) − a·relu(−x)` con parámetros por canal, y el PixelShuffle se reemplaza por una ConvTranspose con one-hot (ZeroStuffConvT), evitando así operaciones de más de 4 dimensiones y garantizando una residencia completa en GPU.
+El modelo es una red convolucional compacta SRVGGNetCompact con alrededor de 1,2 millones de parametros, disenada para superresolucion x4. La adaptacion para LiteRT redefine dos operaciones incompatibles con el delegado GPU: PReLU se implementa como combinacion de ReLU, multiplicacion y resta con coeficiente por canal, y PixelShuffle(4) se implementa con una convolucion transpuesta one-hot de stride 4 (ZeroStuffConvT) equivalente a un zero-stuffing con vecino mas cercano seguido de convolucion 2D. La correlacion entre el grafo reescrito y el original es de 1,000000.
 
-El entrenamiento original fue realizado por los autores de Real-ESRGAN utilizando datasets públicos de super-resolución (DIV2K, Flickr2K, OST) con un pipeline de degradación sintética de alto orden. No se utilizaron datos privados ni adicionales; los pesos son la versión oficial, solo se modificó el grafo de operaciones para la conversión. El modelo no incluye etapas de RLHF ni DPO, ya que es un modelo de visión sin texto.
+Los pesos originales de `realesr-general-x4v3` fueron entrenados por los autores de Real-ESRGAN sobre conjuntos publicos de superresolucion (DIV2K, Flickr2K y OST) junto con un pipeline de degradacion sintetica de alto orden. Esta version no modifica los pesos: solo reescribe el grafo de operaciones para permitir la ejecucion completa en GPU. No se ha utilizadoinformacion adicional ni datos privados, y el modelo no detecta ni reconoce caras, identidades u otros atributos personales; unicamente reconstruye pixeles.
 
 ## Capacidades
 
-- Super-resolución de imágenes con factor 4x, aceptando entradas de 128×128 píxeles y produciendo salidas de 512×512 píxeles.
-- Procesamiento de imágenes en color RGB, con entrada en formato NHWC y salida en formato NCHW, ambas con valores normalizados en el rango [0, 1].
-- Ejecución nativa en GPU mediante LiteRT CompiledModel, con residencia completa del grafo en el acelerador (211/211 nodos).
-- Compatibilidad con Qualcomm Hexagon NPU sin necesidad de conversión adicional ni cuantización int8, gracias al formato FP16.
-- Soporte para procesamiento por tiles: las imágenes más grandes pueden dividirse en parches de 128×128 píxeles y procesarse por separado.
-- Integración sencilla con Android (Kotlin) y Python mediante la API de LiteRT.
+- Superresolucion x4 de imagenes del mundo real en un unico paso (128x128 a 512x512).
+- Entrada NHWC (1x128x128x3) RGB en rango 0-1; salida NCHW (1x3x512x512) RGB en rango 0-1.
+- Residencia total en GPU en LiteRT CompiledModel (211/211 nodos) y en el delegado OpenCL clasico de TFLite (210/210 nodos).
+- Ejecucion en NPU Hexagon de Qualcomm (v73, v75, v79, v81 segun chipset) con compilacion en dispositivo y cacheado del artefacto compilado.
+- Entrada de imagen por mosaicos: las imagenes grandes se procesan dividiendolas en parches de 128x128.
+- No soporta texto, codigo, tool calling, agentes ni modalidades distintas de imagen a imagen.
+- No detecta ni procesa atributos personales (caras, identidades).
 
 ## Casos de uso
 
-- Mejora de imágenes en tiempo real en aplicaciones móviles: el modelo puede integrarse en apps de fotografía para ampliar imágenes a 4x con calidad perceptible, gracias a su latencia de ~1 ms en GPU de gama alta.
-- Restauración de imágenes antiguas o de baja resolución: su pipeline de degradado sintético lo hace robusto a ruido, desenfoque y compresión, adecuado para aplicaciones de digitalización de archivos históricos.
-- Aumento de resolución en vídeo en streaming: con tiling y procesamiento por parches, puede aplicarse a vídeo en tiempo real en dispositivos móviles para mejorar la calidad visual en reproductores.
-- Análisis de imágenes médicas en dispositivos de campo: la super-resolución puede mejorar la nitidez de radiografías o ecografías capturadas con dispositivos portátiles, facilitando el diagnóstico remoto.
-- Aplicaciones de visión por computador en el borde (edge computing): el modelo cabe en memoria de dispositivos embebidos (3,5 MB) y puede ejecutarse en GPU o NPU, ideal para cámaras inteligentes y drones.
-- Generación de miniaturas de alta calidad para galerías y redes sociales: permite ampliar imágenes pequeñas sin pérdida de calidad, mejorando la experiencia de visualización en pantallas de alta resolución.
+- Restauracion de fotografias de baja resolucion en aplicaciones moviles: el modelo procesa parches de 128x128 en aproximadamente 10 ms en NPU, lo que permite reconstruir una imagen de 1024x1024 en poco mas de un segundo con una unica pasada.
+- Mejora de miniaturas y vistas previas en galerias locales: al ejecutarse completamente en GPU y necesitar solo 3,5 MB de pesos, puede integrarse como paso opcional al mostrar imagenes almacenadas a baja resolucion.
+- Superresolucion en pipelines de preprocesado para modelos de vision: ampliar recortes pequenos antes de pasarlos a un detector o clasificador aumenta la resolucion efectiva de la region de interes sin subir la carga de red en el dispositivo.
+- Mejora de frames de video capturados con camaras de baja resolucion: al ser un modelo por imagen sin dependencia temporal, se aplica frame a frame con los mosaicos correspondientes.
+- Reconversion de contenido en navegador o escritorio mediante LiteRT: la misma rutina de Python con `ai_edge_litert.interpreter` sirve para tareas por lotes en escritorio sin cambios en el grafo.
+- despliegue en dispositivos embebidos Android con NPU Qualcomm: la compilacion en dispositivo y el cacheo del artefacto permiten cargar el modelo en 102 ms tras el primer arranque, con latencia de 10,26 ms por parche.
 
 ## Benchmarks y rendimiento
 
-El modelo no presenta resultados de benchmarks de razonamiento o lenguaje (MMLU, HumanEval, GSM8K) porque es un modelo de visión por computador. En su lugar, se han publicado datos de latencia medidos con la herramienta `benchmark_model` de TFLite en dispositivos reales:
+Rendimiento medido por el autor. No se publican metricas de calidad de reconstruccion (PSNR, SSIM, LPIPS) en la informacion disponible.
 
-| Runtime | Backend | Grafo en GPU | Latencia |
+LiteRT CompiledModel en Pixel 8a (Tensor G3, Android 16):
+
+| Runtime | Backend | Nodos en GPU |
+|---|---|---|
+| LiteRT `CompiledModel` (`LITERT_CL`) | GPU | 211 / 211 |
+| TFLite `benchmark_model` (`TfLiteGpuDelegateV2`, OpenCL) | GPU | 210 / 210 |
+| TFLite `benchmark_model` (XNNPACK, 4 hilos) | CPU | No aplica |
+
+Samsung Galaxy S26 (Snapdragon 8 Elite Gen 5, SM8850, Hexagon v81), LiteRT CompiledModel 2.2.0, 5 ejecuciones de calentamiento y 50 cronometradas:
+
+| Unidad de computo | Inferencia (mediana / minima) | Carga | Start headroom |
 |---|---|---|---|
-| LiteRT `CompiledModel` (`LITERT_CL`) | GPU | 211 / 211 | ~1 ms |
-| TFLite `benchmark_model` (`TfLiteGpuDelegateV2`) | GPU (OpenCL) | 210 / 210 | 40,4 ms |
-| TFLite `benchmark_model` | CPU (XNNPACK, 4 hilos) | — | 532,1 ms |
-
-En un Samsung Galaxy S26 (Snapdragon 8 Elite Gen 5, Hexagon v81), los resultados fueron:
-
-| Compute unit | Inferencia (mediana / mínima) | Carga | Headroom de inicio |
-|---|---|---|---|
-| NPU (Hexagon) — primera ejecución | 10,12 ms / 10,04 ms | 2906 ms | 0,58 |
-| NPU (Hexagon) — caché | 10,26 ms / 10,07 ms | 102 ms | 0,59 |
+| NPU (Hexagon), primera ejecucion | 10,12 ms / 10,04 ms | 2906 ms | 0,58 |
+| NPU (Hexagon), cacheada | 10,26 ms / 10,07 ms | 102 ms | 0,59 |
 | GPU (Adreno) | 14,07 ms / 13,59 ms | 407 ms | 0,59 |
 
-El NPU es 1,4 veces más rápido en inferencia que la GPU en este dispositivo, y la carga inicial es 4,0 veces menor gracias a la compilación on-device.
+La NPU es aproximadamente 1,4 veces mas rapida en inferencia y 4,0 veces mas rapida en carga tras la primera compilacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo ocupa 3,5 MB en disco y requiere aproximadamente 3,5 MB de VRAM en FP16, más el espacio para tensores intermedios (no especificado).
-- GPU recomendadas: cualquier GPU compatible con OpenCL o Vulkan en dispositivos móviles (Adreno, Mali, Apple Silicon). En el test, el Pixel 6 (Tensor G3) y el Galaxy S26 (Adreno) obtuvieron buenos resultados.
-- Cabe en consumer GPU: sí, cualquier GPU de smartphone o PC con al menos 4 GB de VRAM puede ejecutar el modelo sin problemas.
-- Opciones de despliegue: LiteRT CompiledModel (GPU/NPU), TFLite Interpreter (CPU/GPU), llama.cpp (no aplica, es un modelo de imagen), Ollama (no aplica).
-- Latencia y throughput estimados: ~1 ms en GPU premium (Pixel 8a), 10-14 ms en NPU/GPU del Galaxy S26, 532 ms en CPU del Pixel 8a.
+- Pesos de 3,5 MB en FP16; el modelo cabe en la memoria de practicamente cualquier GPU movil o de escritorio.
+- Backends soportados: LiteRT CompiledModel con acelerador GPU (`LITERT_CL`), delegado OpenCL `TfLiteGpuDelegateV2`, XNNPACK en CPU y NPU Hexagon de Qualcomm (runtime `libLiteRtDispatch_Qualcomm.so`, `libLiteRtCompilerPlugin_Qualcomm.so` y librerias QAIRT `libQnnHtp.so`, `libQnnSystem.so`, `libQnnHtpV81Stub.so`, `libQnnHtpV81Skel.so`, `libQnnHtpPrepare.so`, `libQnnIr.so`, `libQnnSaver.so`).
+- NPU compatible por version de Hexagon: SM8550 (v73), SM8650 (v75), SM8750 (v79) y SM8850 (v81).
+- Ninguna de las librerias de NPU se distribuye desde el repositorio; proceden de los assets de `google-ai-edge/LiteRT` y del SDK QAIRT de Qualcomm.
+- Latencia por parche: 10,26 ms en NPU Hexagon v81 (Galaxy S26) y 14,07 ms en GPU Adreno. Carga del modelo: 102 ms cacheada en NPU, 407 ms en GPU.
+- Google recomienda medir con la herramienta `benchmark_model` de LiteRT/TFLite (`ai.google.dev/edge/litert/models/measurement`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Factor de escala | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Salida | Formato / despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| Real-ESRGAN General x4v3 (LiteRT) | ~1,2 M | 4x | .tflite | BSD-3-Clause | Hugging Face |
-| Real-ESRGAN x4plus | ~16,7 M | 4x | .pth (PyTorch) | BSD-3-Clause | GitHub |
-| Real-ESRGAN x2 | ~1,2 M | 2x | .pth (PyTorch) | BSD-3-Clause | GitHub |
+| real-esrgan-x4v3-litert (este) | ~1,2 M | x4 (128 a 512) | `.tflite` FP16, GPU/NPU movil | BSD-3-Clause | Grafo reescrito para residencia GPU; 3,5 MB |
+| realesr-general-x4v3 original (Real-ESRGAN) | ~1,2 M | x4 | PyTorch (`.pth`) | BSD-3-Clause | Mismo modelo base; operaciones PReLU/PixelShuffle sin adaptar a delegados GPU |
+| realesr-general-x4v3 onnx | ~1,2 M | x4 | ONNX | BSD-3-Clause | Conversion estandar; no disponible en la informacion proporcionada |
 
-La versión x4plus es más pesada y requiere más cómputo, pero ofrece una calidad ligeramente superior en algunos casos. La versión LiteRT x4v3 está optimizada para despliegue en dispositivos móviles, con una latencia mucho menor y un tamaño de archivo reducido.
+Los datos de otros formatos y de rendimiento comparado fuera de este LiteRT no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo procesa imágenes de entrada de 128×128 píxeles; imágenes más grandes deben dividirse en tiles de 128×128, lo que puede causar artefactos en los bordes si no se gestiona correctamente la superposición.
-- La salida es en formato NCHW mientras que la entrada es NHWC, lo que requiere conversión de formato en el código de aplicación.
-- No se han publicado datos sobre sesgos o alucinaciones, pero al ser un modelo de imagen, los riesgos de alucinación son bajos; sin embargo, puede introducir artefactos visuales en imágenes con texturas complejas o compresión extrema.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda revisar los términos de la licencia original de Real-ESRGAN para cumplir con los requisitos de atribución.
-- Para ejecutar en NPU, se requieren bibliotecas específicas de Qualcomm (libQnnHtp.so) y Google (libLiteRtDispatch_Qualcomm.so, libLiteRtCompilerPlugin_Qualcomm.so) que no se distribuyen desde este repositorio.
+- El modelo solo amplia pixeles: no detecta ni reconoce caras, identidades ni atributos personales, y no debe emplearse para identificacion.
+- Riesgo de artefactos o alucinacion de detalle: como toda red de superresolucion generativa, puede inventar texturas plausibles que no estaban en la imagen original.
+- Entrada fija de 128x128: cualquier imagen mayor debe dividirse en mosaicos sin datos de contexto entre parches, lo que puede producir discontinuidades en las fronteras.
+- Discrepancia de layout: la entrada es NHWC y la salida NCHW; hay que transponer antes de interpretar la imagen resultante.
+- El rango de valores es 0-1 y se recomienda recortar la salida a [0, 1] antes de convertir a entero de 8 bits.
+- El modelo es solo de imagen; no ofrece generacion de texto, codigo, tool calling, agentes ni multilingueismo.
+- Licencia BSD-3-Clause: permite uso comercial con obligacion de incluir el aviso de copyright, la lista de condiciones y la clausula de exencion.
+- Para la NPU Hexagon hay que aportar las librerias de Qualcomm y de LiteRT no incluidas en el repositorio y elegir el binario segun la version de Hexagon del dispositivo; si coincide mal puede fallar la compilacion en el dispositivo.
+- El coste de primera compilacion en NPU es alto (2906 ms en el dispositivo probado); solo es amortizable con carga cacheada.
+- No se han publicado metricas de calidad de reconstruccion (PSNR, SSIM), por lo que no hay una referencia objetiva de fidelidad del detalle generado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/real-esrgan-x4v3-litert
-- Repositorio original de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Ejemplo de demo de LiteRT JS con Real-ESRGAN: https://github.com/google-ai-edge/LiteRT/tree/main/litert/js/demos/real_esrgan
-- Documentación de LiteRT para medición de rendimiento: https://ai.google.dev/edge/litert/models/measurement
-- Repositorio de LiteRT: https://github.com/google-ai-edge/LiteRT/releases
-- Documentación de Real-ESRGAN en LibreYOLO: https://www.libreyolo.com/docs/models/real-esrgan</think>## Resumen
-
-Real-ESRGAN General x4v3 es un modelo de super-resolución de imágenes desarrollado por el grupo de investigación de Real-ESRGAN y reautorizado por la comunidad `litert-community` para ejecutarse de forma nativa en GPU y NPU mediante LiteRT, el sucesor de TensorFlow Lite. Este modelo resuelve el problema de ampliar imágenes en tiempo real con un factor 4x, manteniendo una calidad perceptiva superior a la interpolación bicúbica tradicional, y está diseñado para despliegue on-device en móviles y dispositivos embebidos.
-
-La arquitectura es una SRVGGNetCompact con aproximadamente 1,2 millones de parámetros, un peso de 3,5 MB en formato FP16, y una ventana de entrada de 128×128 píxeles que produce salidas de 512×512 píxeles. La conversión a LiteRT ha sido re-autorizada para garantizar residencia completa del grafo en GPU, eliminando operaciones como PReLU y PixelShuffle que los aceleradores gráficos rechazan. En un Pixel 8a, el modelo se ejecuta en aproximadamente 1 ms en GPU, lo que lo hace viable para aplicaciones de procesamiento de imagen en tiempo real.
-
-La relevancia actual de esta conversión radica en su compatibilidad con el hardware móvil moderno, incluyendo el NPU Hexagon de Qualcomm, sin necesidad de cuantización adicional. Su licencia BSD-3-Clause permite uso comercial sin restricciones significativas.
+- Ejemplos de LiteRT (aplicacion Android y script de conversion `litert_torch`, `compiled_model_api/super_resolution`): https://github.com/google-ai-edge/litert-samples
+- LiteRT (releases con `litert_npu_runtime_libraries_jit.zip`): https://github.com/google-ai-edge/LiteRT/releases
+- Herramienta de medicion LiteRT/TFLite: https://ai.google.dev/edge/litert/models/measurement
+- Repositorio original de Real-ESRGAN: no disponible en la informacion proporcionada.

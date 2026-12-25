@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-Cantonese-HK-FP8 es una version cuantizada en FP8 del ajuste fino de Qwen3-ASR-1.7B realizado por el desarrollador independiente koelony para reconocimiento automatico de habla en cantonés de Hong Kong. El modelo parte de la arquitectura Qwen3-ASR, un sistema multimodal audio-texto, y ha sido especializado para transcribir cantonés coloquial de Hong Kong con cambio de codigo a ingles, generando la salida en chino tradicional de Hong Kong. Resuelve un nicho concreto: la mayoria de sistemas ASR genericos tienen un rendimiento deficiente en cantonés hablado coloquial, por lo que un ajuste fino especifico con cuantizacion FP8 resulta relevante para despliegues en produccion con restricciones de memoria.
+Qwen3-ASR-1.7B-Cantonese-HK-FP8 es la version cuantizada en FP8 (W8A8) de un ajuste fino del modelo de reconocimiento automatico del habla Qwen3-ASR de 1.700 millones de parametros, especializado en cantonés coloquial de Hong Kong con alternancia de codigo con ingles. Lo publica el usuario `koelony` (autor @joe2643) bajo licencia Apache 2.0 y esta pensado para transcripcion de voz a texto con salida en chino tradicional de Hong Kong.
 
-La version FP8 utiliza el esquema `FP8_DYNAMIC` aplicado exclusivamente a las capas lineales del decodificador de texto, manteniendo el encoder de audio, los embeddings y el `lm_head` en BF16. El resultado es un checkpoint de 2,67 GB frente a los 4,08 GB del original, con una degradacion de precision minima (4,05 % CER frente a 3,96 % del BF16 en FLEURS `yue_hant_hk`). Esta pensado para servir con vLLM y la libreria `qwen-asr`.
+El modelo resuelve un nicho concreto mal cubierto por los ASR genericos: el cantonés hablado informal de Hong Kong, con mezcla frecuente de terminos en ingles y jerga local. Frente a los pesos originales en BF16, esta version reduce el tamano de los pesos de 4,08 GB a 2,67 GB manteniendo una precision practicamente identica (diferencia de +0,09 puntos de CER en FLEURS `yue_hant_hk` y de -0,17 puntos en un conjunto conversacional propio).
 
-Con 2.038.052.480 parametros totales, licencia Apache 2.0 y soporte para tres idiomas (cantonés, chino e ingles), el modelo se posiciona como una opcion especializada para transcripcion de audio en contextos de Hong Kong, integrable en herramientas de dictado por voz como Munia.
+Es relevante porque ofrece pesos abiertos listos para vLLM mediante el paquete `qwen-asr[vllm]`, con cuantizacion generada por `llm-compressor` 0.11.0 y el formato `compressed-tensors`, y porque el propio autor advierte de que en una RTX 4090 esta version es mas lenta que BF16, por lo que su ventaja real es el ahorro de memoria y no la velocidad en GPUs consumer Ada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (encoder de audio + decodificador de texto tipo transformer) |
-| Parametros totales | 2.038.052.480 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la configuracion de ejemplo usa `max_model_len=4096`) |
-| Tipos de cuantizacion | FP8 (W8A8, esquema `FP8_DYNAMIC`); existe version GGUF y NVFP4A16 del modelo base |
-| Idiomas soportados | yue (cantonés), zh (chino), en (ingles) |
+| Arquitectura | Qwen3-ASR: encoder de audio (`thinker.audio_tower`) mas decodificador de texto tipo transformer (`thinker.model.layers`) |
+| Parametros totales | 2.038.052.480 segun metadatos del Hub (denominacion comercial: 1,7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso fija `max_model_len=4096` |
+| Tipos de cuantizacion | FP8 W8A8 (`FP8_DYNAMIC`: pesos FP8 E4M3 por canal, activaciones FP8 por token en dinamico); el autor publica tambien BF16 y GGUF, y cita una version NVFP4A16 de terceros |
+| Idiomas soportados | yue (cantonés, yue-HK), zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | safetensors con `compressed-tensors`; existe repo GGUF separado para llama.cpp y Munia |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-ASR, compuesta por un encoder de audio (`thinker.audio_tower.*`) y un decodificador de texto (`thinker.model.layers.*`). La cuantizacion FP8 se aplica solo a las capas lineales del decodificador, con pesos en FP8 E4M3 por canal y activaciones FP8 por token de forma dinamica, mientras que el encoder de audio, los embeddings y el `lm_head` permanecen en BF16. El proceso de cuantizacion se realizo con `llm-compressor` 0.11.0 (`compressed-tensors` 0.16.0) en modo data-free, es decir, sin calibracion con datos.
+El modelo parte de Qwen3-ASR-1.7B y es un ajuste fino orientado a cantonés de Hong Kong con alternancia de codigo con ingles, cuya salida se normaliza a chino tradicional de Hong Kong. La arquitectura combina un encoder de audio con un decodificador de texto; en esta cuantizacion solo se convirtieron a FP8 las capas `Linear` del decodificador de texto (`thinker.model.layers.*`), mientras que el encoder de audio (`thinker.audio_tower.*`), los embeddings y `lm_head` se mantienen en BF16. El proceso de cuantizacion se hizo con `llm-compressor` 0.11.0 (`compressed-tensors` 0.16.0) en modo data-free, con el mismo alcance que otras cuantizaciones publicadas del modelo base (`vrfai/Qwen3-ASR-1.7B-fp8`, `UrocyonF/Qwen3-ASR-1.7B-NVFP4`), y el repositorio incluye el `recipe.yaml`.
 
-El ajuste fino original esta orientado a cantonés coloquial de Hong Kong con cambio de codigo a ingles, y produce salida en chino tradicional de Hong Kong. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card incluye el archivo `recipe.yaml` con la receta de cuantizacion.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se aplicaron tecnicas de RLHF o DPO. El autor atribuye el ajuste fino, la cuantizacion y la exportacion GGUF a @joe2643, y la estrategia de ajuste y la direccion de recogida de datos a @sennett-lau.
 
 ## Capacidades
 
-- Reconocimiento automatico de habla (ASR) en cantonés de Hong Kong, incluyendo registro coloquial.
-- Manejo de cambio de codigo (code-switching) entre cantonés e ingles dentro de la misma locucion.
-- Salida en chino tradicional de Hong Kong.
-- Soporte de los idiomas yue, zh y en segun los metadatos del modelo.
-- Integracion con vLLM mediante la libreria `qwen-asr` (version 0.0.6) para servir el modelo.
-- Parametro de forzado de idioma (`language="Cantonese"`) en la API de transcripcion.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automatico del habla (speech-to-text) en cantonés de Hong Kong, con soporte de alternancia de codigo cantonés-ingles.
+- Transcripcion a chino tradicional de Hong Kong.
+- Soporte multilingue limitado a yue, zh y en, con seleccion explicita de idioma en la interfaz (`language="Cantonese"`).
+- Integracion con vLLM a traves de `qwen-asr[vllm]` (version 0.0.6 citada por el autor), con API `Qwen3ASRModel.LLM` y metodo `transcribe`.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Uso previsto en aplicaciones de teclado por voz, como Munia, el teclado de voz de codigo abierto para macOS y Windows del propio autor.
+- No se declaran capacidades de tool calling, agentes, vision ni razonamiento multi-paso; el modelo es estrictamente de transcripcion.
 
 ## Casos de uso
 
-- Dictado por voz en macOS y Windows: el modelo es la base del teclado de voz Munia, donde transcribe audio del microfono a texto en chino tradicional de Hong Kong en tiempo real, aprovechando su tamano reducido para ejecucion local.
-- Transcripcion de contenido de YouTube y podcasts en cantonés coloquial: el modelo fue evaluado sobre un conjunto de prueba conversacional de YouTube de Hong Kong (279 clips, 1,75 h) con un CER del 11,23 %, lo que lo hace adecuado para subtitulado automatico de contenido informal.
-- Atencion al cliente en centros de llamadas de Hong Kong: permite transcribir conversaciones telefonicas en cantonés y mezcla con ingles para su posterior analisis, con la ventaja de la cuantizacion FP8 que libera memoria para atender peticiones concurrentes.
-- Generacion de actas y notas de reunion: transcripcion de reuniones donde los participantes alternan cantonés e ingles, con salida en chino tradicional lista para su revision.
-- Subtitulado y accesibilidad de medios audiovisuales: integracion en pipelines de postproduccion para generar subtitulos en cantonés de contenido rodado en Hong Kong.
-- Investigacion linguistica y sociolinguistica: analisis de corpus de habla coloquial cantonesa con cambio de codigo, donde el CER de ~11 % en habla conversacional es aceptable para estudios a gran escala.
-- Despliegue en produccion con vLLM: servir el modelo en GPUs con soporte de tensor cores FP8 (Ada, Hopper, Blackwell) para reducir el uso de memoria en un ~35 % y alojar mas peticiones concurrentes gracias al mayor espacio de cache KV.
+- Transcripcion de contenido de YouTube en cantonés de Hong Kong: el autor evalua el modelo sobre un conjunto propio de 279 clips conversacionales (1,75 horas), lo que indica que el modelo esta calibrado para audio espontaneo y no solo para lectura de texto.
+- Teclados por voz y dictado en escritorio: es la funcion que le da Munia, la aplicacion de voz para macOS y Windows que lo usa, donde se necesita transcripcion de segmentos cortos y salida en chino tradicional de HK.
+- Atencion al cliente en cantonés: transcripcion de llamadas y grabaciones de soporte para generar registros y analitica, aprovechando la tolerancia a la mezcla de ingles frecuente en entornos laborales de Hong Kong.
+- Subtitulado de video y generacion de actas para medios locales: con lotes de audio procesados en vLLM y `max_new_tokens=256` por segmento, el modelo permite pasar horas de audio a texto sin infraestructura de gran escala.
+- Sistemas de busqueda y archivado de audio: indexar grabaciones en cantonés para recuperar contenido por palabra clave, algo que los modelos genericos en mandarin fallan al cubrir la variante local.
+- Evaluacion y prototipado de ASR de bajo coste en GPU consumer: con un repositorio de 2,7 GB y cuantizacion data-free, es una opcion para experimentar con vLLM en una unica tarjeta antes de escalar a BF16 o a hardware Hopper.
+- Integracion en aplicaciones de accesibilidad: dictado en tiempo real para usuarios con movilidad reducida en Hong Kong, usando la version GGUF en CPU o la FP8 en GPU segun el dispositivo.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en RTX 4090 con vLLM 0.14.0 via `qwen-asr[vllm]` 0.0.6, decodificacion greedy y lenguaje forzado a cantonés. CER tras normalizacion OpenCC t2s, numeros y eliminacion de espacios.
+Resultados publicados por el autor, ejecutados en RTX 4090 con vLLM 0.14.0 a traves de `qwen-asr[vllm]` 0.0.6, decodificacion greedy, idioma forzado a cantonés. CER medido tras OpenCC t2s, normalizacion de numeros y eliminacion de espacios.
 
-| Modelo | FLEURS `yue_hant_hk` (819 clips) | YouTube conversacional HK (279 clips, 1,75 h) | Tiempo por lote, FLEURS (2,65 h audio) | p50 por clip |
+| Modelo | FLEURS `yue_hant_hk` (819 clips) | Test conversacional YouTube HK (279 clips, 1,75 h) | Tiempo por lotes FLEURS (2,65 h de audio) | p50 por clip |
 |---|---:|---:|---:|---:|
 | BF16 | 3,96 % | 11,40 % | 11,6 s | 0,22 s |
 | FP8 (este repo) | 4,05 % | 11,23 % | 41,8 s | 0,50 s |
 | NVFP4A16 | 4,49 % | 12,52 % | 8,4 s | 0,13 s |
 
-Observaciones: la precision del FP8 es practicamente identica a la del BF16 (+0,09 pt en FLEURS, −0,17 pt en habla conversacional). El beneficio principal es un ~35 % menos de peso y mas espacio de cache KV. En cuanto a velocidad, en una RTX 4090 el checkpoint FP8 resulto unas 3,6 veces mas lento que el BF16; el autor espera que la brecha se cierre en Hopper, Blackwell o versiones mas recientes de vLLM, aunque no lo ha medido.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con modelos externos como Whisper o modelos Qwen de proposito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos FP8 ocupan 2,67 GB; con overhead de cache KV y activaciones, la configuracion de ejemplo usa `gpu_memory_utilization=0.5`, lo que sugiere que cabe comodamente en GPUs de 8-12 GB.
-- GPUs recomendadas: RTX 4090 (medido), A100, H100 y GPUs Blackwell, que disponen de tensor cores FP8 (compute capability ≥ 8,9).
-- Cabe en GPU de consumo: si, en RTX 4090 y previsiblemente en tarjetas con 8 GB o mas; para maxima velocidad en 4090 el autor recomienda BF16 o la version NVFP4.
-- Opciones de despliegue: vLLM con `qwen-asr[vllm]` 0.0.6; llama.cpp u Ollama mediante el repo GGUF (`koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF`); Transformers con los pesos BF16 originales.
-- Latencia y throughput: en RTX 4090 con vLLM, p50 de 0,50 s por clip (FP8) y 0,22 s (BF16); lote completo de FLEURS (2,65 h de audio) en 41,8 s (FP8) frente a 11,6 s (BF16).
+- Peso de los pesos: 2,67 GB en FP8, frente a 4,08 GB en BF16. El repositorio completo ocupa 2,7 GB.
+- VRAM estimada: no disponible de forma explicita; el ejemplo de la model card usa `gpu_memory_utilization=0.5` con `max_model_len=4096` y `max_new_tokens=256`, lo que deja holgura de KV-cache para peticiones concurrentes.
+- GPU recomendadas: para FP8 se requieren nucleos tensores FP8, es decir, compute capability 8,9 o superior (Ada, Hopper o Blackwell). Mediciones del autor en RTX 4090 con vLLM 0.14.0; no hay mediciones publicadas en Hopper ni Blackwell.
+- Consumo en GPU consumer: cabe en una RTX 4090, pero el autor informa de que en esa tarjeta la version FP8 fue unas 3,6 veces mas lenta que BF16 en tiempo por lotes (41,8 s frente a 11,6 s) y con mayor latencia p50 (0,50 s frente a 0,22 s). Recomienda BF16 o NVFP4 si solo importa la velocidad en 4090.
+- Opciones de despliegue: vLLM mediante `qwen-asr[vllm]`; llama.cpp y Munia mediante el repo GGUF `koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF`; Transformers para los pesos BF16 originales.
+- Throughput y latencia: segun la tabla de benchmarks, el modelo FP8 procesa 2,65 h de audio FLEURS en 41,8 s por lotes, mientras que NVFP4A16 lo hace en 8,4 s y BF16 en 11,6 s, en el mismo entorno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER FLEURS yue_hant_hk | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el mismo test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-Cantonese-HK-FP8 (este) | 2,04 B | no disponible | 4,05 % | Apache 2.0 | Hugging Face |
-| Qwen3-ASR-1.7B-Cantonese-HK (BF16) | 2,04 B | no disponible | 3,96 % | Apache 2.0 | Hugging Face |
-| Qwen3-ASR-1.7B-NVFP4 | 2,04 B | no disponible | 4,49 % | no disponible | Hugging Face |
-| Qwen3-ASR-1.7B base (via `vrfai/Qwen3-ASR-1.7B-fp8`) | 2,04 B | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-ASR-1.7B-Cantonese-HK-FP8 | 2,04B | no disponible | CER 4,05 % FLEURS, 11,23 % test conversacional; 41,8 s por lotes | Apache 2.0 | Hub, vLLM |
+| Qwen3-ASR-1.7B-Cantonese-HK (BF16) | 2,04B | no disponible | CER 3,96 % FLEURS, 11,40 % test conversacional; 11,6 s por lotes | Apache 2.0 | Hub, Transformers |
+| Qwen3-ASR-1.7B-NVFP4A16 (UrocyonF) | no disponible | no disponible | CER 4,49 % FLEURS, 12,52 % test conversacional; 8,4 s por lotes | no disponible | Hub |
+| Qwen3-ASR-1.7B-fp8 (vrfai) | no disponible | no disponible | no disponible | no disponible | Hub |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en cantonés de Hong Kong; su rendimiento en otros dialectos del chino o en mandarin no esta documentado y probablemente sea inferior.
-- El CER en habla conversacional real (YouTube HK) es del 11,23 %, notablemente superior al 4,05 % en FLEURS, lo que refleja la dificultad del habla espontanea con ruido y cambio de codigo.
-- La cuantizacion FP8 en una RTX 4090 resulto unas 3,6 veces mas lenta que BF16; el beneficio de velocidad solo se espera en hardware con tensor cores FP8 (Hopper, Blackwell) o versiones mas recientes de vLLM, sin mediciones publicadas.
-- Riesgo de alucinacion y errores en nombres propios, jerga local o audio con ruido de fondo no cuantificado en la model card.
-- Sesgos linguisticos no evaluados: no se documentan analisis de sesgo por genero, edad o variante dialectal.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-ASR puede tener condiciones adicionales que conviene revisar antes de desplegar en produccion.
-- No se dispone de informacion sobre la longitud de contexto nativa del modelo; la configuracion de ejemplo limita `max_model_len` a 4096.
-- La cuantizacion se realizo sin calibracion con datos (data-free), lo que puede afectar a dominios acusticos alejados del entrenamiento original.
+- Advertencia de velocidad del propio autor: en RTX 4090 con vLLM 0.14.0 esta version fue aproximadamente 3,6 veces mas lenta que BF16; la ventaja de FP8 solo se materializa en Hopper, Blackwell o versiones futuras de vLLM, algo que el autor no ha medido.
+- El alcance de la cuantizacion solo cubre el decodificador de texto; el encoder de audio sigue en BF16, por lo que el ahorro de memoria es parcial.
+- El CER en habla conversacional (11,23 %) es bastante peor que en lectura de texto (4,05 %), lo que refleja la dificultad del audio espontaneo de YouTube.
+- El dominio linguistico es estrecho: cantonés de Hong Kong con mezcla de ingles. No hay datos publicados de rendimiento en mandarin, otros dialectos yue o audio con ruido o acentos no nativos.
+- La salida se normaliza a chino tradicional de Hong Kong; aplicaciones que necesiten chino simplificado requieren conversion posterior.
+- No se detalla el dataset de ajuste ni la composicion del entrenamiento, por lo que no se pueden evaluar sesgos de dominio ni de hablante.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las recetas de cuantizacion de terceros citadas tienen licencias no verificadas en esta ficha.
+- El repo tiene 88 descargas y 0 likes en el momento de la consulta; el soporte comunitario es minimo y no hay garantias de mantenimiento.
+- La etiqueta `region:us` y la compatibilidad con endpoints implican disponibilidad en la infraestructura del Hub, no un servicio gestionado con SLA.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-FP8
 - Modelo base BF16: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK
 - Version GGUF: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF
-- Demo en vivo: https://demo.koelony.com
-- Pagina del proyecto: https://koelony.com/asr/
+- Cuantizacion FP8 del modelo base (terceros): https://huggingface.co/vrfai/Qwen3-ASR-1.7B-fp8
+- Cuantizacion NVFP4 del modelo base (terceros): https://huggingface.co/UrocyonF/Qwen3-ASR-1.7B-NVFP4
+- Proyecto: https://koelony.com/asr/
+- Demo: https://demo.koelony.com
 - GitHub: https://github.com/koelony/qwen3-asr-cantonese-hk
-- Munia (teclado de voz): https://koelony.com/munia/
-- Perfil del autor en Hugging Face: https://huggingface.co/joe2643
-- Apoyo al autor: https://buymeacoffee.com/joe2643
+- Munia (teclado por voz): https://koelony.com/munia/
+- Perfil del autor en el Hub: https://huggingface.co/joe2643
+- Perfil del autor en GitHub: https://github.com/joe2643
+- Colaborador del ajuste y de los datos: https://github.com/sennett-lau
+- Apoyo al proyecto: https://buymeacoffee.com/joe2643

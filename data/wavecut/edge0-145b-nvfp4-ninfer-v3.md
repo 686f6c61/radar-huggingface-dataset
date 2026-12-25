@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Edge0-145B-NVFP4-NInfer-v3 es un artefacto de inferencia en formato NInfer v3 del modelo multimodal Edge0-145B-NVFP4, publicado por el usuario WaveCut. No es un modelo nuevo, sino una conversión del release original de Edge0 a un formato propietario (`.ninfer`) que solo funciona con NInfer-all, un fork del motor NInfer mantenido por el mismo autor. El modelo base es un Mixture of Experts de 145.000 millones de parámetros con torre de visión, orientado a tareas image-text-to-text.
+Edge0-145B-NVFP4-NInfer-v3 es un artefacto de cuantizacion en formato NInfer v3 del modelo multimodal Edge0-145B-NVFP4, publicado por el usuario WaveCut. Se trata de un modelo de tipo Mixture-of-Experts (MoE) latente con capacidad de vision, derivado de la familia Edge0, que a su vez reutiliza el esqueleto arquitectonico de Qwen3.8-Flash-Next (Gated DeltaNet, atencion dispersa, hyper-connections, router, experto compartido y bloque MTP). El artefacto pesa 58,4 GB en el repositorio y esta pensado para ejecutarse exclusivamente con NInfer-all, un fork del motor NInfer mantenido por el propio autor.
 
-La arquitectura hereda el esqueleto de Qwen3.8-Flash-Next (Gated DeltaNet, atención dispersa, hyper-connections, router, expertos compartidos y bloque MTP) pero sustituye los 512 expertos enrutados de cada capa de texto por expertos latentes agrupados en 8 grupos, cada uno con un ancho latente de 1792 proyectado desde y hacia los 2560 del modelo. El artefacto pesa 115,9 GB en el repositorio y se distribuye bajo la licencia Edge0 Community Model License 1.0.
+El modelo resuelve el problema de ejecutar un MoE de gran escala (145B parametros, 512 expertos enrutados por capa en 48 capas) en hardware con memoria limitada, comprimiendo los expertos a bloques NVFP4 de 64 valores en 36 bytes y manteniendo el resto de componentes en Q8_0, BF16 o Q2_0 segun su funcion. Es relevante ahora porque demuestra una via de despliegue de MoE latente con vision y bloque MTP en un unico fichero, aunque con una dependencia fuerte del motor propietario del autor.
 
-Su relevancia es limitada y muy específica: sirve únicamente a quienes ya usan NInfer-all y quieren ejecutar Edge0-145B en cuantización NVFP4 con soporte de visión. Las builds estándar de NInfer rechazan el archivo, y la tabla n-gram que el modelo referencia por hash SHA-256 no está incluida en el repositorio.
+La ficha se basa unicamente en la informacion disponible en Hugging Face y en la model card; no se han encontrado datos de benchmarks, idiomas soportados ni resultados de evaluacion publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts con expertos latentes (latent-MoE) sobre esqueleto Qwen3.8-Flash-Next: Gated DeltaNet, atención dispersa, hyper-connections, router, expertos compartidos y bloque MTP |
-| Parametros totales | 145.000 millones (según el nombre del modelo; no se detalla el desglose) |
+| Arquitectura | MoE latente sobre esqueleto Qwen3.8-Flash-Next (Gated DeltaNet, atencion dispersa, hyper-connections, router, experto compartido, bloque MTP) |
+| Parametros totales | 145B (segun el nombre del modelo; no se detalla el desglose) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (bloques ggml `gguf_nvfp4`: 64 valores en 36 bytes con cuatro escalas UE4M3) para expertos enrutados; Q8_0 para codificadores y decodificadores de grupo; Q2_0 para expertos del bloque MTP; BF16 para la torre de visión |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, 64 valores en 36 bytes con cuatro escalas UE4M3), Q8_0 (codificadores y decodificadores de grupo, matrices del MTP), Q2_0 (expertos del bloque MTP), BF16 (torre de vision) |
 | Idiomas soportados | no disponible |
-| Licencia | edge0-community-model-license-1.0 |
-| Formato de pesos | `.ninfer` (formato propietario de NInfer v3); no compatible con safetensors ni GGUF estándar |
+| Licencia | edge0-community-model-license-1.0 (etiqueta `other`) |
+| Formato de pesos | NInfer/ggml personalizado (`gguf_nvfp4`, `gguf_q2_0`, Q8_0, BF16) |
+| Tamano del repositorio | 58,4 GB |
+| Libreria | ninfer (requiere NInfer-all) |
+| Pipeline | image-text-to-text |
+| Modelo base | Edge0/Edge0-145B-NVFP4 |
+| Fecha de creacion | 2026-11-13 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva el esqueleto de Qwen3.8-Flash-Next: Gated DeltaNet, atención dispersa, hyper-connections, router, expertos compartidos, bloque MTP y cabeza de predicción. La innovación principal es la sustitución de los 512 expertos enrutados por capa de texto por expertos latentes: cada experto pertenece a uno de 8 grupos y opera en un ancho latente de 1792, con codificadores y decodificadores de grupo que proyectan desde y hacia la dimensión de 2560 del modelo. En este artefacto, los 48 capas × 512 expertos se almacenan como bloques NVFP4 (47,6 GB) con multiplicadores FP32 tomados de los registros del release original; los codificadores y decodificadores de grupo ocupan 3,74 GB en Q8_0.
+El modelo conserva el esqueleto de Qwen3.8-Flash-Next: Gated DeltaNet, atencion dispersa, hyper-connections, un router, un experto compartido y un bloque MTP (multi-token prediction). La innovacion principal de Edge0 es sustituir los 512 expertos enrutados de cada capa de texto por expertos latentes: cada experto pertenece a uno de 8 grupos y computa en la anchura latente de su grupo (1792), que un codificador y un decodificador de grupo proyectan desde y hacia la dimension del modelo (2560). Este diseno reduce el coste de almacenamiento y computo de los expertos sin cambiar la topologia del router.
 
-La torre de visión procede de Qwen3.8-Flash-Next (mmproj de ISTA-DASLab en BF16, 0,9 GB): 27 bloques de ancho 1152 que fusionan parches 2×2 hacia la dimensión 2560 del modelo de texto, con los preprocesadores de imagen y vídeo de Qwen3.8-Flash-Next. El bloque MTP se incluye con expertos Q2_0 y matrices Q8_0. La tabla n-gram no está en el archivo: el modelo la referencia por el hash SHA-256 de sus filas y debe descargarse por separado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+En cuanto al artefacto de cuantizacion, los expertos enrutados de 48 capas (512 por capa, en 8 grupos) se almacenan como bloques `gguf_nvfp4` para gate, up y down, con los multiplicadores FP32 de cada experto provenientes de las colas de registro del release original (47,6 GB). Los codificadores y decodificadores de grupo usan `latent_dense_q8.bin` en filas Q8_0 (3,74 GB) y las etiquetas de grupo provienen de `labels.bin`. El bloque MTP usa expertos Q2_0 y matrices Q8_0. La torre de vision es la de Qwen3.8-Flash-Next en BF16 (0,9 GB, 27 bloques de anchura 1152, fusion 2x2 de parches hacia 2560), con los preprocesadores de imagen y video de Qwen/Qwen3.8-Flash-Next. La tabla de n-gramas no esta en el fichero: el modelo la identifica por el SHA-256 de sus filas (`57496326706760c564e80ed401f6b26a7d6b340cc05966502675c8dc01ef8fd9`) y se publica por separado.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text): acepta imágenes y vídeo como entrada junto con texto.
-- Procesamiento de imágenes y vídeo mediante la torre de visión de Qwen3.8-Flash-Next con preprocesadores oficiales.
-- Inferencia con bloque MTP (multi-token prediction) incluido en el artefacto.
-- Soporte de tabla n-gram externa para decodificación asistida por n-gramas (requiere descarga aparte).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno mediante la plantilla de chat de Qwen3.8-Flash-Next.
+- Procesamiento de imagen y video (pipeline image-text-to-text) gracias a la torre de vision Qwen3.8-Flash-Next en BF16.
+- Razonamiento y generacion de codigo: no hay evaluaciones publicadas que lo confirmen, pero la arquitectura base esta orientada a tareas de lenguaje general.
+- Prediccion multi-token (MTP) mediante el bloque MTP incluido en el fichero, orientada a decodificacion especulativa.
+- Capacidad de mezcla de expertos latente: 512 expertos enrutados por capa agrupados en 8 grupos de anchura latente 1792.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta publicado).
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal local con NInfer-all: el caso de uso principal es ejecutar Edge0-145B en cuantización NVFP4 sobre el fork NInfer-all, aprovechando que el artefacto conserva los bloques del release byte a byte y el motor los multiplica in situ.
-- Análisis de imágenes y vídeo en pipelines de investigación: la torre de visión en BF16 con preprocesadores de Qwen3.8-Flash-Next permite alimentar el modelo con imágenes y vídeo para tareas de descripción, extracción de información o preguntas visuales, siempre que el entorno use NInfer-all.
-- Evaluación de arquitecturas latent-MoE: investigadores interesados en comparar el rendimiento de expertos latentes agrupados (8 grupos, ancho 1792) frente a expertos densos pueden usar este artefacto para medir perplejidad y calidad con la tabla n-gram FP8 o IQ4_NL.
-- Despliegue en servidores con GPU de gran memoria: con 115,9 GB de pesos, el modelo encaja en nodos con múltiples GPU (por ejemplo, configuraciones de 2×80 GB o superiores) para servir cargas image-text-to-text de forma privada.
-- Reproducción de mediciones del autor: el repositorio documenta mediciones de perplejidad (3,094717 con tabla IQ4_NL frente a 3,067910 con tabla FP8 en los primeros 40 KB de WikiText con KV INT8), útil para validar despliegues y comparar formatos de tabla n-gram.
-- Experimentación con decodificación especulativa vía MTP: el bloque MTP incluido permite probar técnicas de predicción multi-token en el motor NInfer-all.
-- Integración en flujos de trabajo de código abierto con forks de motores: equipos que ya mantienen forks de motores de inferencia pueden usar este artefacto como referencia de conversión de pesos NVFP4 y torres de visión BF16.
+- Inferencia de un MoE de 145B en una sola GPU con memoria limitada: gracias a la cuantizacion NVFP4 de los expertos (47,6 GB) y Q8_0 de los codificadores, el modelo cabe en un nodo de GPU de tier alto, algo inviable con pesos en BF16.
+- Analisis de imagenes y video en pipelines de documentacion tecnica: la torre de vision en BF16 y los preprocesadores de imagen y video permiten describir, extraer texto o clasificar contenido visual junto con el texto generado.
+- Generacion asistida por especulacion con el bloque MTP: integrable en el motor NInfer-all para reducir la latencia de decodificacion en aplicaciones interactivas.
+- Investigacion sobre MoE latentes: el artefacto permite reproducir el comportamiento del diseno de grupos latentes (8 grupos, anchura 1792) y comparar el impacto de la tabla de n-gramas (con la tabla FP8 publicada, perplexity 3,067910 en los primeros 40 KB de WikiText con KV en INT8; con la tabla IQ4_NL de Flash-Next, 3,094717, un +0,87%).
+- Despliegue en contenedores con imagen Docker preconstruida (`ghcr.io/iamwavecut/ninfer-all:cuda13.4` o `cuda12.9` para Pascal y Volta), lo que facilita entornos reproducibles en clusters con CUDA 12.9 o 13.4.
+- Pruebas de cuantizacion y precision: el fichero conserva los bloques del release byte a byte, por lo que sirve para validar que la multiplicacion en sitio del motor no degrada los resultados respecto al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única medición documentada es de perplejidad sobre los primeros 40 KB de WikiText con KV en INT8:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Configuración de tabla n-gram | Perplejidad | Diferencia |
-|---|---|---|
-| Tabla FP8 (WaveCut/Edge0-ngram-table-FP8-NInfer-all) | 3,067910 | referencia |
-| Tabla IQ4_NL de Flash-Next (26,92 GiB) | 3,094717 | +0,87 % |
+El unico dato de rendimiento publicado es la perplexity sobre los primeros 40 KB de WikiText con KV en INT8: 3,067910 usando la tabla de n-gramas FP8 y 3,094717 usando la tabla IQ4_NL de Flash-Next (+0,87%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 115,9 GB; los pesos del modelo (expertos NVFP4 47,6 GB, codificadores/decodificadores Q8_0 3,74 GB, torre de visión BF16 0,9 GB, esqueleto y bloque MTP) requieren en torno a 55-60 GB solo para pesos, más la caché KV y overhead del motor. La tabla n-gram externa añade 26,92 GiB en formato IQ4_NL o su equivalente FP8.
-- GPU recomendadas: no disponible en la información proporcionada; por el volumen de pesos, se necesitan GPU de centro de datos (A100 80 GB, H100 80 GB) o configuraciones multi-GPU.
-- Cabe en consumer GPU: no, con 115,9 GB de repositorio y ~55-60 GB de pesos no cabe en GPU de consumo (RTX 4090 de 24 GB, etc.).
-- Opciones de despliegue: exclusivamente NInfer-all (rama master de iamwavecut/ninfer-all, desde el commit 72d1d8e04 para expertos latentes y formatos `gguf_*`), disponible en releases de GitHub o como imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estándar de NInfer rechazan el archivo. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: el repositorio ocupa 58,4 GB; los expertos NVFP4 suman 47,6 GB, los codificadores y decodificadores de grupo 3,74 GB y la torre de vision 0,9 GB. Habria que anadir la tabla de n-gramas, que se publica aparte (no consta su tamano en la informacion disponible; la tabla IQ4_NL de Flash-Next citada ocupa 26,92 GiB).
+- GPU recomendadas: no se especifican modelos concretos; la imagen Docker tiene variantes para CUDA 13.4 y CUDA 12.9 (esta ultima para Pascal y Volta).
+- Cabe en consumer GPU: no disponible. El volumen de pesos (58,4 GB sin tabla de n-gramas) supera la VRAM de GPUs de consumo habituales; no hay datos publicados de ejecucion en consumer GPU.
+- Opciones de despliegue: exclusivamente NInfer-all (fork de NInfer de iamwavecut), desde el commit `72d1d8e04` en adelante; instalacion por releases de GitHub o imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las compilaciones estandar de NInfer rechazan el fichero.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Motor de inferencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Edge0-145B-NVFP4-NInfer-v3 (este) | 145B (activos no disponibles) | no disponible | `.ninfer` (NInfer v3) | edge0-community-model-license-1.0 | Solo NInfer-all |
-| Edge0/Edge0-145B-NVFP4 (base) | 145B | no disponible | no disponible | edge0-community-model-license-1.0 | no disponible |
-| Qwen3.8-Flash-Next | no disponible | no disponible | GGUF (conversiones comunitarias) | no disponible | NInfer y otros motores compatibles con GGUF |
+| Edge0-145B-NVFP4-NInfer-v3 (este) | 145B (activos no disponibles) | no disponible | Perplexity 3,067910 en WikiText (40 KB, INT8 KV) con tabla FP8 | edge0-community-model-license-1.0 | Hugging Face, solo NInfer-all |
+| Edge0/Edge0-145B-NVFP4 | 145B | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | Hugging Face (origen del esqueleto y de la torre de vision) |
 
-La comparativa se limita a estos tres porque no se dispone de datos de otros modelos de la misma categoría en la información proporcionada. La diferencia clave frente al release base es el formato: este artefacto añade la torre de visión y el bloque MTP (que el release no incluye) y requiere NInfer-all.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de NInfer-all: las builds estándar de NInfer rechazan el archivo; sin el fork de iamwavecut no se puede ejecutar. El autor pide patrocinio para mantener los alquileres de GPU, lo que introduce riesgo de continuidad del proyecto.
-- Tabla n-gram ausente: el modelo referencia su tabla por hash SHA-256 y debe descargarse por separado (WaveCut/Edge0-ngram-table-FP8-NInfer-all o la tabla IQ4_NL de Flash-Next); sin ella, el comportamiento de decodificación puede degradarse.
-- Licencia no estándar: edge0-community-model-license-1.0 no es una licencia open source aprobada por la OSI; deben revisarse las condiciones de uso comercial antes de producción.
-- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe.
-- Longitud de contexto no documentada: no se puede planificar el uso en conversaciones largas o documentos extensos sin verificar el límite real.
-- Riesgo de alucinación y sesgos: no hay evaluación publicada de sesgos ni de tasas de alucinación; al ser un modelo multimodal, la fiabilidad en tareas visuales depende de la torre de visión de Qwen3.8-Flash-Next y de los preprocesadores.
-- Sin benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que la calidad no está verificada de forma independiente.
-- Compatibilidad de tokenizer: el conversor rechaza cualquier release cuya vocabulario o merges difieran de los de Qwen3.8-Flash-Next, lo que limita la interoperabilidad con otros checkpoints.
-- Uso en producción: el ecosistema de herramientas (vLLM, TGI, Ollama) no soporta el formato `.ninfer`; el despliegue queda restringido a NInfer-all y a la imagen Docker del autor.
+- Dependencia total del motor: el fichero solo funciona con NInfer-all, un fork mantenido por el autor; las builds estandar de NInfer lo rechazan. Esto limita la portabilidad y la sostenibilidad a largo plazo.
+- Requiere una tabla de n-gramas externa identificada por hash SHA-256; sin ella el modelo no puede cargar su tabla. Se ofrecen variantes (FP8 y IQ4_NL) con distinta perplexity.
+- Licencia `edge0-community-model-license-1.0`: las condiciones exactas de uso comercial no aparecen en la informacion proporcionada y deben consultarse en el fichero LICENSE del repositorio.
+- Idioma y contexto: no hay datos publicados sobre idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en castellano o en contextos largos.
+- Riesgo de alucinacion: no hay evaluaciones publicadas que lo cuantifiquen; al tratarse de un modelo de 145B cuantizado a NVFP4 en los expertos, la degradacion de precision respecto al release original no esta medida mas alla de la perplexity citada.
+- Sesgos conocidos: no disponible.
+- El autor solicita patrocinio para sufragar los costes de GPU de NInfer-all, lo que indica que el soporte del motor puede depender de financiacion externa.
+- Tamano elevado (58,4 GB sin la tabla de n-gramas): requiere hardware de datacenter o multiples GPU; no hay evidencia publicada de ejecucion en GPUs de consumo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WaveCut/Edge0-145B-NVFP4-NInfer-v3
+- Repositorio en Hugging Face: https://huggingface.co/WaveCut/Edge0-145B-NVFP4-NInfer-v3
 - Modelo base: https://huggingface.co/Edge0/Edge0-145B-NVFP4
-- Tabla n-gram FP8: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-all
-- Tabla n-gram IQ4_NL de Flash-Next: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Release compatible (2026-12-17.4): https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Commit de soporte latent-MoE: https://github.com/iamwavecut/ninfer-all/commit/72d1d8e0439974779201f8537a2915de0b52f155
-- Commit de soporte de tablas n-gram: https://github.com/iamwavecut/ninfer-all/commit/57395b20b4ee9c4ac792146d82ffac6b28396a9b
-- Guía de Edge0 en NInfer-all: https://github.com/iamwavecut/ninfer-all/blob/master/docs/edge0.md
-- Repositorio NInfer upstream: https://github.com/Neroued/ninfer
-- Contacto del autor (patrocinio): https://selit.ski/#contact
+- NInfer original: https://github.com/Neroued/ninfer
+- NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit minimo del motor: https://github.com/iamwavecut/ninfer-all/commit/72d1d8e0439974779201f8537a2915de0b52f155
+- Guia de Edge0 en NInfer-all: https://github.com/iamwavecut/ninfer-all/blob/master/docs/edge0.md
+- Tabla de n-gramas FP8: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-all
+- Tabla de n-gramas IQ4_NL de Flash-Next: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all
+- Contacto para patrocinio: https://selit.ski/#contact

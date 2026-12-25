@@ -1,71 +1,64 @@
 # Xylolabs/flint-v1.1-GGUF
 
 ## Resumen
+Flint v1.1 GGUF es la distribución cuantizada en formato GGUF del modelo Recursive Flint 1.1, un transformer de mezcla de expertos (MoE) desarrollado por Recursive para agentes de programación. Xylolabs publica los archivos cuantizados listos para llama.cpp, con el objetivo de ejecutar el modelo en local en GPUs de consumo y estaciones de trabajo sin necesidad de un stack de inferencia pesado.
 
-Flint v1.1 GGUF es la distribucion cuantizada en formato GGUF del modelo Recursive Flint 1.1, un transformer decoder-only de tipo mixture-of-experts (MoE) desarrollado por Recursive y empaquetado por Xylolabs para su uso con llama.cpp. El modelo cuenta con 39.785.287.456 parametros totales y aproximadamente 2.500 millones de parametros activos por token, lo que permite ejecutar un modelo de casi 40.000 millones de parametros en GPUs de consumo mediante cuantizacion agresiva.
+El modelo completo tiene 39,8 mil millones de parámetros totales con aproximadamente 2,5 mil millones activos por token, lo que permite un rendimiento propio de un modelo denso pequeño con la calidad de uno mucho mayor. Está orientado a tareas de agente: exploración de bases de código, corrección de errores, implementación de funcionalidades, escritura de pruebas y uso de herramientas en múltiples turnos.
 
-El modelo esta especializado en agentes de codigo: investigacion de bases de codigo, correccion de errores, implementacion de funcionalidades y escritura de tests, con soporte de razonamiento y uso de herramientas multi-turno. La version 1.1 mejora la generalizacion entre distintos harnesses de agentes (Pi, Mini-SWE-Agent, Claude Code, Cline, Codex) y reduce los errores de llamada a herramientas a valores iguales o inferiores al 0,4%.
+El repositorio incluye cuantizaciones desde Q2_K (14,65 GB) hasta Q8_0 (42,35 GB) con matrices de importancia (imatrix) y datos de divergencia KL frente a la referencia BF16, además de tablas de requisitos de memoria para contextos de 32K tokens. Su relevancia inmediata es que permite desplegar un modelo de agente de código de 39,8B en una RTX 4090 de 24 GB usando Q2_K o en una GPU de 32 GB con Q4_K_M.
 
-La relevancia de esta ficha radica en que el repositorio proporciona cuantizaciones con metricas de fidelidad detalladas (divergencia KL y acuerdo top-1 frente a BF16), algo poco habitual, junto con una matriz de requisitos de memoria que permite elegir el nivel de cuantizacion segun la VRAM disponible. La licencia Apache 2.0 facilita el uso comercial.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mixture-of-experts (49 capas: 2 densas y 47 MoE) |
-| Parametros totales | 39.785.287.456 (39,8B) |
-| Parametros activos | Aproximadamente 2,5B por token, incluyendo la cabeza de salida |
-| Longitud de contexto | 262.144 tokens documentados (prompt y salida); las recetas de hardware del repo indican 32K en las configuraciones mostradas |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Arquitectura | Transformer decoder-only de mezcla de expertos (MoE) |
+| Parámetros totales | 39.785.287.456 (39,8B) |
+| Parámetros activos | Aproximadamente 2,5B por token, incluida la cabeza de salida |
+| Longitud de contexto | 262.144 tokens documentados en la configuración; los ejemplos y la tabla de hardware usan 32.768 tokens |
+| Tipos de cuantización | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF con imatrix) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en BF16 con configuracion, tokenizer, plantilla de chat y kit de servicio SGLang |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en BF16 |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer decoder-only con 49 capas: 2 capas densas seguidas de 47 capas MoE. Cada capa MoE contiene 256 expertos enrutados, de los que se seleccionan 6 por token, más un experto compartido siempre activo. La atención combina 35 capas de ventana deslizante (512 tokens previos más el actual) y 14 capas de atención completa, con 32 cabezas de consulta y 4 de clave/valor de dimensión 128. Incluye RMSNorm por cabeza para QK y sumideros de atención aprendidos; las capas de ventana usan RoPE y las de atención completa no emplean codificación posicional.
 
-Flint 1.1 es un transformer decoder-only con atencion hibrida: 35 capas con atencion de ventana deslizante de 513 tokens (el token actual mas 512 precedentes) y 14 capas de atencion completa. Emplea 32 cabezas de consulta y 4 cabezas clave/valor con dimension de cabeza de 128, normalizacion QK RMSNorm por cabeza y sumideros de atencion (attention sinks) aprendidos por cabeza. La codificacion posicional es RoPE en las capas de ventana deslizante, mientras que las capas de atencion completa no llevan codificacion posicional. Cada capa MoE dispone de 256 expertos enrutados, con 6 seleccionados por token, mas un experto compartido siempre activo. El vocabulario es de 150.144 tokens y la fecha de corte de conocimiento declarada es junio de 2026.
-
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card si documenta una innovacion relevante en el plano de la cuantizacion: la robustez frente a 4 bits, con una caida de solo 1,2 puntos en tasa de resolucion bajo cuantizacion NVFP4 simulada en BF16 (92,0% a 90,8%), frente a 3,4 puntos en la version anterior Flint (81,6% a 78,2%). La cuantizacion GGUF se ha realizado con una matriz de importancia (`flint-v1.1.imatrix`, 450,767 MB) y el repositorio incluye graficas de divergencia KL media y acuerdo top-1 frente a BF16.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada. Sí se documenta que la versión 1.1 mejora el rendimiento agéntico y la generalización entre arneses de programación respecto a Flint, y que la cuantización a 4 bits reduce la tasa de resolución solo 1,2 puntos frente a 3,4 puntos en la versión anterior (92,0% a 90,8% en el promedio de seis arneses, con NVFP4 simulado en BF16).
 
 ## Capacidades
-
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) y uso de herramientas multi-turno.
-- Especializacion en agentes de codigo: investigacion de repositorios, localizacion y correccion de bugs, implementacion de funcionalidades y escritura de tests.
-- Llamada a funciones y herramientas con baja tasa de errores en harnesses de agentes (igual o inferior al 0,4% en Pi, Mini-SWE-Agent, Claude Code, Cline y Codex).
-- Razonamiento multi-paso y ejecucion de tareas agenticas de varios turnos.
-- Capacidad multilingue: no disponible en la informacion proporcionada (los idiomas no estan declarados en los metadatos del Hub).
-- Entrada y salida exclusivamente de texto (sin vision ni audio).
-- Compatible con endpoints y con llama.cpp v0.9.0 o superior mediante la bandera `--jinja` para la plantilla de chat.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Programación agéntica: investigar bases de código, localizar y corregir errores, implementar funcionalidades y escribir pruebas.
+- Uso de herramientas (tool calling) y function calling en cadenas de varios pasos.
+- Generalización entre arneses: Pi, Mini-SWE-Agent, Claude Code, Cline y Codex, con tasas de resolución de entre el 91,0% y el 93,5% y menos del 0,4% de errores de llamada de herramienta no ejecutables.
+- Capacidad de seguimiento de instrucciones medida en IFEval (96,2%).
+- Compatibilidad directa con llama.cpp mediante plantilla Jinja y modo de agente.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens de ventana documentados, lo que permite mantener historiales extensos de incidencias y documentacion de producto en la misma sesion.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para proponer parches, ejecutar pruebas y corregir fallos de forma iterativa, con una tasa de errores de llamada a herramientas inferior al 0,4%.
-- Agentes de correccion de bugs sobre repositorios: su especializacion en SWE-bench (76,6% en Verified y 91,5% en Pro v2) lo hace adecuado para tareas de localizacion y resolucion de incidencias en bases de codigo reales.
-- Automatizacion de tareas de terminal: con un 64,5% en Terminal-Bench 2.1, puede operar como agente que ejecuta comandos, interpreta salidas y encadena acciones en entornos de shell.
-- Asistentes de escritura de tests: el modelo puede generar y ampliar suites de pruebas a partir de especificaciones o del codigo existente, aprovechando su capacidad de razonamiento multi-paso.
-- Busqueda y sintesis de informacion con herramientas: su rendimiento en WideSearch (66,6% de Item F1) y MCP-Atlas (66,8% filtrado) permite construir agentes que combinan busqueda web y servidores MCP para responder consultas tecnicas.
-- Evaluacion de instrucciones y control de formato: con un 96,2% en IFEval, es adecuado para tareas que exigen cumplimiento estricto de instrucciones y formatos de salida.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones Q2_K (14,650 GB) y Q4_K_M (24,167 GB) permiten ejecutar el modelo en GPUs de 24 GB y 32 GB respectivamente, con 32K de contexto.
+- Agente de codificación en local: con Q4_K_M (24,17 GB) y 32K de contexto, el modelo puede explorar un repositorio, abrir ficheros, aplicar parches y ejecutar pruebas dentro de un bucle de agente sin enviar el código a la nube, algo relevante para código propietario.
+- Corrección automática de errores en integración continua: usando la tasa de resolución de SWE-bench Pro v2 (91,5%) y de SWE-bench Verified (76,6%), puede conectarse a un pipeline que reciba informes de fallo y genere parches candidatos con herramientas de edición.
+- Automatización de tareas de terminal: con un 64,5% en Terminal-Bench 2.1, es adecuado para agentes que ejecutan comandos en shells y resuelven tareas de administración y desarrollo paso a paso.
+- Integración de servidores MCP: el 66,8% en MCP-Atlas filtrado indica que puede orquestar herramientas expuestas por servidores MCP en un flujo de trabajo de varios pasos, por ejemplo consulta de documentación y ejecución de cambios.
+- Búsqueda y recuperación asistida: el 66,6% en WideSearch (Item F1) lo hace apto para agentes que combinan búsqueda web y lectura de resultados para resolver tareas de investigación.
+- Despliegue en portátiles o estaciones con GPU de 24 GB: la variante Q2_K (14,65 GB) permite ejecutar un MoE de 39,8B en VRAM de consumo con un contexto de 32K, útil para asistencia de código sin conexión.
+- Servidores de desarrollo con GPU de 48-80 GB: las variantes Q6_K (32,72 GB) y Q8_0 (42,35 GB) mantienen una concordancia top-1 con BF16 del 85,42% y el 88,14% respectivamente, en escenarios de producción donde prima la calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor del modelo base (temperatura 1.0, top-p 0.95, top-k 20; Terminal-Bench 2.1 con Terminus 2; SWE-bench con mini-swe-agent; pass@1 medio sobre 5 intentos salvo indicacion):
+Resultados de evaluación publicados por el autor del modelo base (temperatura 1,0, top-p 0,95, top-k 20):
 
-| Benchmark | Resultado |
-|---|---|
-| Terminal-Bench 2.1 | 64,5% |
-| SWE-bench Pro v2 | 91,5% |
-| SWE-bench Verified | 76,6% |
-| MCP-Atlas (filtrado, 407/500) | 66,8% (pass@0.75) |
-| WideSearch | 66,6% (Item F1) |
-| IFEval | 96,2% |
-| Tasa de resolucion en 6 harnesses de codigo (200 tareas cada uno) | 91,0%–93,5% |
-| Errores de llamada a herramientas no ejecutables | Igual o inferior al 0,4% |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Terminal-Bench 2.1 | 64,5% | Terminus 2, media pass@1 sobre 5 intentos |
+| SWE-bench Pro v2 | 91,5% | mini-swe-agent, media pass@1 sobre 5 intentos |
+| SWE-bench Verified | 76,6% | media pass@1 sobre 5 intentos |
+| MCP-Atlas (filtrado) | 66,8% | pass@0.75 sobre el subconjunto filtrado 407/500 |
+| WideSearch | 66,6% | Item F1 |
+| IFEval | 96,2% | media pass@1 sobre 5 intentos |
 
-Metricas de fidelidad de las cuantizaciones GGUF frente a BF16 de llama.cpp:
+Métricas de precisión de las cuantizaciones GGUF (divergencia KL y concordancia top-1 frente a BF16 de llama.cpp):
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Q2_K | 14,650 GB | 2,715807 | 45,20% | 2,745751 | 49,03% | 4,443271 | 25,90% |
 | Q3_K_M | 19,100 GB | 1,049115 | 68,20% | 0,844621 | 75,93% | 0,943493 | 70,16% |
@@ -76,37 +69,32 @@ Metricas de fidelidad de las cuantizaciones GGUF frente a BF16 de llama.cpp:
 | Q6_K | 32,721 GB | 0,384132 | 83,73% | 0,286282 | 87,09% | 0,372698 | 85,42% |
 | Q8_0 | 42,350 GB | 0,267400 | 87,51% | 0,212938 | 89,90% | 0,280755 | 88,14% |
 
-El autor advierte de que el suelo de divergencia KL frente al BF16 de llama.cpp es alto porque pequenas diferencias numericas cambian el enrutamiento de expertos en algunos tokens.
-
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia, segun la tabla del autor: 24 GB para Q2_K (14,650 GB) con 32K de contexto; 32 GB para Q4_K_M (24,167 GB) con 32K; 48 GB para Q6_K (32,721 GB) con 32K; 80 GB para Q8_0 (42,350 GB) con 32K.
-- GPU recomendadas: las cuantizaciones Q4_K_M en adelante encajan en GPUs de 32 GB como A100 40GB o RTX 5090; Q6_K y Q8_0 requieren GPUs de 48 GB o 80 GB (A100 80GB, H100). Q2_K y Q3_K_M permiten uso en GPUs de 24 GB como RTX 4090.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q2_K y, con margen ajustado, Q3_K_M (19,100 GB); en GPUs de 32 GB (RTX 5090, si se dispone de ella) con Q4_K_M.
-- Opciones de despliegue: llama.cpp v0.9.0 o superior (comando de ejemplo: `llama-cli -hf Xylolabs/flint-v1.1-GGUF:Q4_K_M --jinja -ngl 99 -c 32768`); el modelo base incluye un kit de servicio SGLang para BF16; no se indica soporte explicito de vLLM, Ollama o TGI en la informacion disponible, aunque el formato GGUF es compatible con Ollama y llama.cpp.
-- Latencia y throughput estimados: no disponible. El modelo es MoE con aproximadamente 2,5B de parametros activos, lo que reduce el coste computacional por token, pero no se han publicado cifras de tokens por segundo.
+- VRAM estimada: 14,65 GB (Q2_K), 19,10 GB (Q3_K_M), 21,33 GB (IQ4_XS), 22,69 GB (Q4_K_S), 24,17 GB (Q4_K_M), 28,31 GB (Q5_K_M), 32,72 GB (Q6_K) y 42,35 GB (Q8_0), según la tabla del autor.
+- GPU recomendadas según el autor: 24 GB para Q2_K, 32 GB para Q4_K_M, 48 GB para Q6_K y 80 GB para Q8_0, todas con contexto de 32K.
+- GPU de consumo: Q2_K cabe en una RTX 4090 de 24 GB con margen mínimo; Q4_K_M queda justo en el límite de 24 GB y está pensado para GPUs de 32 GB.
+- Aceleradores de gama profesional: A100 o H100 de 40/80 GB para Q6_K y Q8_0 sin problemas de memoria.
+- Opciones de despliegue: llama.cpp (la model card indica llama.cpp v0.9.0 o posterior, con `llama-cli -hf Xylolabs/flint-v1.1-GGUF:Q4_K_M --jinja -ngl 99 -c 32768`); también es compatible con endpoints y otros servidores basados en llama.cpp. El repositorio base incluye un kit de servicio para SGLang.
+- Ficheros auxiliares: imatrix `flint-v1.1.imatrix` de 450,767 MB.
+- Latencia y throughput: no disponibles en la información proporcionada. El tamaño total del repositorio (205,8 GB) implica que descargar todas las variantes requiere espacio en disco considerable.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa no puede elaborarse con rigor. A modo de referencia estructural, el propio modelo se compara consigo mismo en su version anterior (Flint): la tasa de resolucion media en los seis harnesses de codigo pasa de 81,6% a 92,0% en BF16, y la caida por cuantizacion a 4 bits se reduce de 3,4 a 1,2 puntos. Para alternativas de la misma categoria (MoE de ~40B especializados en codigo), no hay datos disponibles en esta ficha.
+No se han publicado en la información proporcionada datos de modelos comparables de la misma categoría con los que contrastar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; el autor no documenta sesgos especificos.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de alucinacion; en tareas de codigo el riesgo se manifiesta como APIs o funciones inexistentes, aunque el modelo esta optimizado para uso con herramientas.
-- Limitaciones de contexto: aunque se documentan 262.144 tokens, las recetas de hardware del repositorio muestran 32K de contexto en todas las configuraciones, lo que sugiere que el contexto efectivo en despliegue practico puede ser menor por restricciones de memoria KV.
-- Limitaciones de idioma: los idiomas soportados no estan declarados; el modelo esta orientado a codigo y texto en ingles presumiblemente, pero no se confirma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; el repositorio incluye ficheros LICENSE y NOTICE que deben conservarse.
-- Caveat de cuantizacion: el autor advierte de que el suelo de divergencia KL frente a BF16 es alto por el enrutamiento de expertos; Q2_K muestra un acuerdo top-1 de solo 25,90% en held-out, por lo que no es recomendable para tareas sensibles a la precision.
-- Caveat de produccion: las metricas de SWE-bench y Terminal-Bench se han obtenido con harnesses concretos (mini-swe-agent, Terminus 2) y pass@1 sobre 5 intentos; el rendimiento puede variar con otros agentes o prompts.
-- El repositorio ocupa 205,8 GB en total, lo que exige planificar el almacenamiento antes de descargar todas las cuantizaciones.
+- Alucinación: no hay datos específicos de tasas de alucinación en la información proporcionada; como modelo de propósito general para código y agentes, conviene validar sus salidas en producción.
+- Cuantización agresiva: Q2_K pierde mucha fidelidad frente a BF16 (concordancia top-1 del 45,20% en WikiText-2 y solo del 25,90% en held-out). El propio autor advierte de que la divergencia KL es alta porque pequeños cambios numéricos alteran el enrutado de expertos. Para uso agéntico se recomienda Q4_K_M o superior.
+- Contexto: aunque la configuración documenta 262.144 tokens, los ejemplos y la tabla de hardware se refieren a 32K; usar contextos mayores implica más memoria y no verificado en las cuantizaciones.
+- Idiomas: no se especifican los idiomas soportados, por lo que no se puede asumir cobertura multilingüe.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero deben conservarse el fichero LICENSE y el NOTICE que acompañan al modelo.
+- Producción: el comportamiento es sensible al arnés de agente y a la plantilla de chat; la model card recomienda usar la plantilla Jinja (`--jinja`). El repositorio es una cuantización de terceros, no del autor original del modelo.
+- Errores de herramienta: aunque son inferiores al 0,4% en los arneses evaluados, no son nulos; conviene incluir validación de llamadas en el bucle del agente.
 
 ## Enlaces
-
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Xylolabs/flint-v1.1-GGUF
-- Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
-- Organizacion RecursiveSI en Hugging Face: https://huggingface.co/RecursiveSI
-- Motor local de Recursive: https://github.com/recursive-oss/rec
-- Documentacion de Recursive: https://docs.recursive.com/getting-started
-- Release de llama.cpp v0.9.0: https://github.com/ggml-org/llama.cpp/releases/tag/v0.9.0
-- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Hugging Face (GGUF): https://huggingface.co/Xylolabs/flint-v1.1-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/RecursiveSI/flint-v1.1
+- Organización en Hugging Face: https://huggingface.co/RecursiveSI
+- Motor local (GitHub): https://github.com/recursive-oss/rec
+- Documentación: https://docs.recursive.com/getting-started
+- llama.cpp v0.9.0: https://github.com/ggml-org/llama.cpp/releases/tag/v0.9.0
+- Repositorio de Xylolabs (activos y herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq

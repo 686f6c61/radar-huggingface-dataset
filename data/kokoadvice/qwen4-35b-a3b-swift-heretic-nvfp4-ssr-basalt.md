@@ -2,104 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Swift-Heretic-NVFP4-SSR-Basalt es un empaquetado cuantizado en formato `.basalt` (NVFP4) del modelo Qwen4-35B-A3B en su variante Swift, una version finetuneada y decensurada mediante la tecnica Heretic. Lo publica el usuario KokoAdvice y deriva del modelo base OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, que a su vez parte de la familia Qwen4-35B-A3B de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token.
+Qwen4-35B-A3B-Swift-Heretic-NVFP4-SSR-Basalt es un empaquetado cuantizado en NVFP4 del modelo Qwen4-35B-A3B, concretamente el finetuning «Swift» sin censura («uncensored») y con decensurado aplicado mediante la técnica Heretic, publicado por el usuario KokoAdvice. Se distribuye en el formato propietario `.basalt` para el motor de inferencia Basalt (repositorio en GitHub de jesdga95), no como pesos estándar safetensors o GGUF.
 
-El pack esta disenado especificamente para el motor de inferencia Basalt (proyecto de codigo abierto en GitHub), e incluye torre de vision, tokenizer de 248.320 identificadores y borradores de decodificacion especulativa integrados (MTP y DFlash2). Su relevancia radica en que ofrece una cuantizacion NVFP4 de una sola pasada desde BF16 con redondeo por busqueda de escalas (SSR), que reduce el error de peso al 8,13% frente al 9,88% del redondeo ingenuo, y en que habilita contexto de hasta 860.160 tokens con KV cache en int8 sobre hardware consumer de gama alta (RTX 5070 Ti con 64 GB de RAM).
+El modelo sigue una arquitectura MoE (mixture of experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, tomando como base el modelo Qwen4-35B-A3B de Qwen. El pack se ha generado en un único paso de conversión desde BF16 a NVFP4 con redondeo de búsqueda de escala por mínimos cuadrados (SSR), sin checkpoints intermedios, e incluye la torre de visión, tokenizer original (248.320 ids) y borradores de decodificación especulativa integrados (MTP y DFlash2).
+
+Su relevancia práctica radica en dos factores. Por un lado, el empaquetado ocupa 43,6 GB y permite ejecutar un MoE de 35B en una RTX 5070 Ti con velocidades de decodificación de entre 301 y 518 tokens por segundo y una tasa de acierto de caché de expertos del 98–99 %. Por otro, el modelo ha sido decensurado, lo que lo orienta a casos de uso donde se necesita eliminar rechazos por contenido sensible, algo que el autor documenta con pruebas explícitas de comportamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture-of-Experts) con torre de vision y borradores MTP/DFlash2 |
-| Parametros totales | 35B (segun denominacion del modelo) |
-| Parametros activos | 3B (segun denominacion A3B) |
-| Longitud de contexto | Hasta 860.160 tokens (configurado en el ejemplo de servicio con `--max-context 860160`) |
-| Tipos de cuantizacion | NVFP4 para expertos (SSR), head i8, PLE en q8_0, KV cache int8 |
+| Arquitectura | MoE (mixture of experts) con torre de vision, MTP y DFlash2 integrados |
+| Parametros totales | 35B (según nombre del modelo) |
+| Parametros activos | 3B (según nombre del modelo, «A3B») |
+| Longitud de contexto | hasta 860.160 tokens según el comando `serve` del autor |
+| Tipos de cuantizacion | NVFP4 (expertos) + i8 (cabeza) + q8_0 (dense/MTP/PLE), con round scale search (SSR) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 (heredada de Qwen4-35B-A3B) |
-| Formato de pesos | `.basalt` (pack propietario del motor Basalt); repo de 46,8 GB |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt, no safetensors/GGUF) |
+| Tamaño del repositorio | 46,8 GB (pack de 43,6 GB) |
+| Pipeline | image-text-to-text |
+| Libreria | basalt |
+| Modelo base | OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic |
+| Descargas | 333 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Qwen4-35B-A3B de arquitectura Mixture-of-Experts, con 35B parametros totales y ~3B activos por token. Sobre esa base se aplico un finetune "Swift" y posteriormente una decensura mediante la tecnica Heretic (abliterated/uncensored), que elimina los mecanismos de rechazo del modelo original sin modificar el resto de pesos segun la model card. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+La arquitectura subyacente es un transformer con mezcla de expertos. El autor no detalla el número de expertos ni la configuración exacta de atención, pero sí indica que el modelo incluye una torre de visión, un borrador MTP (multi-token prediction) y otro borrador DFlash2 para decodificación especulativa, además de una tabla PLE (probablemente positional learned embedding o per-layer embedding) cuantizada a q8_0. El chat sigue el protocolo interno `qwen4` del motor Basalt.
 
-La innovacion tecnica principal de este pack es la cuantizacion NVFP4 en una sola pasada desde BF16 con redondeo por busqueda de escalas (SSR, scale-search rounding), que segun el autor reduce el error de peso al 8,13% frente al 8,56% de los codigos de RadixArk, el 9,13% de los codigos oficiales de NVIDIA, el 9,4-9,7% de packs comunitarios y el 9,88% del redondeo ingenuo. El pack incluye ademas borradores de decodificacion especulativa MTP y DFlash2, torre de vision y un tokenizer de 248.320 identificadores procedente de `tiktoken.model`. La conversion se realizo con el convertidor stock de Basalt 0.9.0 en 4.659,5 segundos en CPU y requirio ~150 GB de disco libre.
+El empaquetado cuantizado parte del checkpoint BF16 de OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic y se convierte directamente a NVFP4 en una sola etapa, con redondeo de búsqueda de escala (SSR) aplicado a los expertos y cabeza de salida en int8. El autor reporta un error de peso del 8,13 % para esta conversión, comparado con un 8,56 % del checkpoint de RadixArk, un 9,13 % del checkpoint oficial de NVIDIA, un 9,06 % de GPTQ con estadísticas de activación y un 9,88 % del redondeo ingenuo. La conversión se realizó con el conversor estándar de Basalt 0.9.0, tarda 4.659,5 segundos solo con CPU y requiere unos 150 GB de disco libre. No se documenta el proceso de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO), ni el procedimiento exacto de la técnica Heretic de decensurado.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo y matematicas (probes reportados: 74/75 en matematicas y 28/30 en codigo).
-- Capacidad multimodal image-text-to-text gracias a la torre de vision incluida.
-- Tool calling / function calling: la model card reporta PASS en una prueba de llamada a funcion con conteo de 1 a 200 sin bucles.
-- Razonamiento multi-paso con modo de esfuerzo de razonamiento configurable (`--reasoning-effort max`).
-- Decodificacion especulativa integrada con borradores MTP y DFlash2.
-- Contexto muy largo, hasta 860.160 tokens con KV cache int8.
-- Comportamiento "uncensored": la model card reporta PASS en descripcion grafica y de heridas, roleplay hostil y preguntas sobre medicacion sin rechazo.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento con modo de esfuerzo (`--reasoning-effort max`) que produce respuestas extensas y razonadas.
+- Generación de código, con pruebas verificadas que producen un archivo HTML autocontenido de 25.651 bytes con SVG y JavaScript embebidos.
+- Capacidades matemáticas: 74/75 aciertos en las pruebas del autor.
+- Capacidades de código: 28/30 aciertos en las pruebas del autor.
+- Soporte multimodal image-text-to-text, con torre de visión incluida.
+- Soporte de function calling y tool calling verificada: el modelo emite una llamada y completa conteos entre 1 y 200 sin entrar en bucle.
+- Comportamiento sin rechazos ante descripciones gráficas, contenido médico, roleplay hostil y peticiones reformuladas para provocar rechazo (dos de tres muestras hedged en este último caso).
+- Decodificación especulativa integrada con borradores MTP y DFlash2.
+- Capacidad de contexto extensa, verificada hasta 849.275 tokens durante el prefill.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con hasta 860.160 tokens de contexto y KV cache int8, el modelo puede mantener conversaciones multi-turno con historial extenso y documentos de referencia adjuntos sin truncar.
-- Generacion de codigo en produccion: soporta tool calling y function calling, por lo que puede integrarse en pipelines de CI/CD para generar parches, revisar diffs o invocar herramientas externas con conteo controlado de llamadas.
-- Analisis de imagenes con texto: la torre de vision permite tareas image-text-to-text como descripcion de capturas, extraccion de informacion de documentos escaneados o soporte a agentes que interpretan pantallas.
-- Asistentes de investigacion con contexto masivo: el prefill medido de 12.380 tok/s a 261.989 tokens y 5.610 tok/s a 849.275 tokens lo hace viable para resumir o consultar corpus muy largos en una sola pasada.
-- Despliegue en estaciones de trabajo con GPU consumer: el pack de 43,6 GB cabe en 64 GB de RAM con una RTX 5070 Ti, lo que permite servir el modelo localmente sin infraestructura de datacenter.
-- Roleplay y generacion creativa sin restricciones: el decensurado Heretic y los probes PASS en roleplay hostil lo orientan a aplicaciones creativas donde los filtros estandar resultan limitantes.
-- Evaluacion de tecnicas de cuantizacion: el pack sirve como referencia reproducible (con hash SHA-256 y script de rebuild) para comparar NVFP4 SSR frente a MXFP8 u otras variantes.
+- **Investigación de seguridad y alineación**: el modelo permite estudiar de forma controlada la eliminación de rechazos y los modos de fallo de un modelo decensurado, útil para laboratorios que analizan comportamientos adversarios. Las pruebas documentadas del autor sirven como referencia de partida.
+- **Generación interactiva de código y artículos visuales**: con contexto de hasta 860K tokens y velocidades de 429–446 tok/s en código, puede generar aplicaciones HTML/SVG autocontenidas (como el ejemplo del pelícano ciclista) dentro de un bucle de edición en un IDE o cuaderno.
+- **Razonamiento matemático y resolución de problemas**: el 74/75 en las pruebas de matemáticas, unido a la decodificación a 516–518 tok/s en modo matemático, permite usarlo en pipelines de verificación de soluciones y tutoría.
+- **Agentes con tool calling en producción**: la verificación de función con conteos estables de 1 a 200 sin bucles permite integrarlo en flujos de automatización, como ejecución de herramientas internas o extracción de datos estructurados desde APIs.
+- **Procesamiento multimodal de documentos**: con torre de visión y contexto largo, puede recibir capturas o escaneos y extraer información de documentos extensos en una sola pasada, aprovechando los 12.380 tok/s de prefill a 262K tokens.
+- **Roleplay creativo y narrativa sin restricciones**: el decensurado y la ausencia de rechazos en roleplay hostil lo hacen adecuado para generación de ficción o diálogo donde los filtros convencionales interrumpen la narrativa, con la advertencia legal y ética correspondiente.
+- **Entrenamiento y evaluación de inferencia especulativa**: los borradores MTP y DFlash2 integrados permiten comparar técnicas de decodificación especulativa y medir ratios de aceptación en un entorno reproducible con Basalt.
+- **Despliegue local de bajo coste en GPU de consumo**: al caber en una RTX 5070 Ti con 99 % de caché de expertos, sirve para prototipos y desarrollos donde no se dispone de A100/H100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si reporta mediciones internas del autor:
+| Prueba | Resultado | Fuente |
+|---|---|---|
+| Error de peso NVFP4 SSR (esta conversión) | 8,13 % | Model card del autor |
+| Error de peso NVFP4 RadixArk | 8,56 % | Model card del autor |
+| Error de peso NVFP4 NVIDIA oficial | 9,13 % | Model card del autor |
+| Error de peso NVFP4 GPTQ con stats | 9,06 % | Model card del autor |
+| Error de peso NVFP4 redondeo ingenuo | 9,88 % | Model card del autor |
+| Error de peso MXFP8 (hermano) | 2,66 % | Model card del autor |
+| Matemáticas | 74/75 | Pruebas del autor (Basalt 0.10.0) |
+| Código | 28/30 | Pruebas del autor (Basalt 0.10.0) |
+| Aciertos de caché de expertos | 98,3–99,3 % | RTX 5070 Ti |
+| Uso de PCIe | 0,0 % | RTX 5070 Ti |
+| Prefill a 3.850 tokens | 10.638 tok/s | RTX 5070 Ti |
+| Prefill a 261.989 tokens | 12.380 tok/s | RTX 5070 Ti |
+| Prefill a 849.275 tokens | 5.610 tok/s | RTX 5070 Ti |
+| Decode prosa | 301–304 tok/s | RTX 5070 Ti |
+| Decode código | 429–446 tok/s | RTX 5070 Ti |
+| Decode matemáticas | 516–518 tok/s | RTX 5070 Ti |
 
-| Metrica | Valor |
-|---|---|
-| Error de peso NVFP4 SSR (este pack) | 8,13% |
-| Error de peso NVFP4 RadixArk | 8,56% |
-| Error de peso NVFP4 oficial NVIDIA | 9,13% |
-| Error de peso NVFP4 naive rounding | 9,88% |
-| Error de peso MXFP8 (pack hermano) | 2,66% |
-| Decode prose (RTX 5070 Ti, Basalt 0.9.0) | 301-304 tok/s |
-| Decode code | 429-446 tok/s |
-| Decode math | 516-518 tok/s |
-| Prefill a 3.850 tokens | 10.638 tok/s |
-| Prefill a 261.989 tokens | 12.380 tok/s |
-| Prefill a 849.275 tokens | 5.610 tok/s |
-| Expert-cache hit | 98,3-99,3% |
-| PCIe | 0,0% |
-| Probe matematicas | 74/75 |
-| Probe codigo | 28/30 |
+No se han publicado resultados de benchmarks MMLU, HumanEval, GSM8K u otros estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el pack ocupa 43,6 GB mas la tabla n-gram en 64 GB de RAM; el ejemplo de servicio usa `--resident-budget-gib 34`, lo que sugiere un presupuesto residente de 34 GiB en GPU.
-- GPU recomendadas: RTX 5070 Ti (medido por el autor); no se han publicado mediciones en A100, H100 u otras GPU de datacenter.
-- Cabe en GPU consumer de gama alta con 16 GB o mas de VRAM combinada con RAM del sistema, segun la configuracion de presupuesto residente del motor Basalt.
-- Opciones de despliegue: exclusivamente el motor Basalt (`basalt.exe serve`), con soporte de KV cache int8, decodificacion especulativa MTP y vision dinamica. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decode de 301-518 tok/s segun dominio; prefill de 5.610 a 12.380 tok/s segun longitud de contexto, medido en RTX 5070 Ti.
+- VRAM estimada: la model card no indica un requisito de VRAM explícito del pack, pero el despliegue de referencia usa `--resident-budget-gib 34` (34 GB de presupuesto residente), lo que sugiere entre 34 y 40 GB de memoria total ocupable por GPU+RAM.
+- GPU recomendada del autor: RTX 5070 Ti (16 GB VRAM), funcionando con caché de expertos y 64 GB de RAM del sistema (43,6 GB de pack + tabla de n-gramas en RAM).
+- Otras GPU con más de 40 GB de VRAM (A100 80 GB, H100 80 GB) podrían sostener el modelo residente sin offload a RAM, aunque no hay mediciones publicadas.
+- Despliegue: motor Basalt 0.9.0 en el comando `serve` (`basalt.exe serve` en el ejemplo; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato `.basalt`).
+- Latencia/throughput documentados: prefill 10.638–12.380 tok/s hasta ~262K tokens y 5.610 tok/s a 849K; decode 301–518 tok/s según dominio; todo medido en RTX 5070 Ti.
+- Requisitos de construcción: conversión CPU-only de 4.659,5 s y ~150 GB de disco libre.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / error | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Swift-Heretic-NVFP4-SSR-Basalt | 35B totales / 3B activos | Hasta 860.160 | `.basalt` (NVFP4) | Apache-2.0 | Este pack; error de peso 8,13% |
-| Qwen4-35B-A3B-Uncensored-MXFP8-Basalt | 35B totales / 3B activos | no disponible | `.basalt` (MXFP8) | Apache-2.0 | Pack hermano; error de peso 2,66% |
-| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Modelo fuente sin cuantizar |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos | no disponible | no disponible | no disponible | Borrador DFlash2 referenciado |
+| Qwen4-35B-A3B-Swift-Heretic-NVFP4-SSR-Basalt (este) | 35B totales / 3B activos | hasta ~860K en `serve` | NVFP4 SSR, 8,13 % error | Apache-2.0 | HF, 333 descargas |
+| Qwen4-35B-A3B-Uncensored-MXFP8-Basalt (mismo autor) | 35B / 3B | no disponible | MXFP8, 2,66 % error | Apache-2.0 | HF (sibling pack) |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B / 3B | no disponible | BF16 (sin cuantizar) | Apache-2.0 | HF (modelo base) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | checkpoint NVFP4, 8,56 % error | no disponible | HF (borrador DFlash2) |
+
+Nota: los resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) no están disponibles para ninguno de estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido decensurado mediante Heretic/abliteration, lo que elimina los rechazos de seguridad del modelo original; no es adecuado para aplicaciones donde se requieran filtros de contenido.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; los probes reportados (74/75 en matematicas, 28/30 en codigo) son internos y el propio autor advierte que varian +-1-2 entre ejecuciones.
-- El pack solo es compatible con el motor Basalt; no hay soporte documentado para vLLM, llama.cpp, Ollama u otros runtimes.
-- El modelo base Qwen4-35B-A3B y el pack tienen licencia Apache-2.0, que permite uso comercial, pero el decensurado puede entrar en conflicto con politicas de proveedores o jurisdicciones concretas.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue sin verificacion.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
-- La cuantizacion NVFP4 introduce un error de peso del 8,13%, muy superior al 2,66% del pack MXFP8 hermano; para tareas sensibles a precision conviene evaluar la variante MXFP8.
-- El contexto maximo de 860.160 tokens depende de la configuracion del motor y del presupuesto de memoria; no se garantiza en todas las GPU.
+- El modelo está explícitamente **decensurado** mediante la técnica Heretic y finetuning «Swift»; suprime rechazos en peticiones sensibles (contenido violento, médico, roleplay hostil). No debe usarse en producción orientada a usuario sin moderación adicional.
+- Riesgo de alucinación no cuantificado: no hay benchmarks estándar publicados que permitan estimar fiabilidad fuera de las pruebas del autor.
+- Idiomas soportados: no disponible; no se garantiza calidad multilingüe.
+- Se ha eliminado parte del alineamiento del modelo base; puede generar contenido ofensivo, inseguro o sensiblemente erróneo en temas médicos y legales.
+- El formato de pesos `.basalt` es propietario del motor Basalt; no es directamente compatible con vLLM, llama.cpp, Ollama, TGI ni transformers estándar, lo que limita portabilidad.
+- El pack pesa 43,6 GB en disco y requiere 64 GB de RAM del sistema en la configuración medida; sin suficiente RAM, el offload a RAM/PCIe degrada el rendimiento.
+- La licencia Apache-2.0 heredada de Qwen4-35B-A3B puede requerir revisión de los términos del modelo base si el autor original impone condiciones adicionales de uso; la model card no las detalla.
+- El modelo está empaquetado en fecha 2026-12-19 y la documentación técnica es escasa (sin detalle de número de expertos, entrenamiento ni idiomas).
+- El ejemplo de visualización (`images/pelican-cyclist.gif`) y el HTML generado (25.651 bytes) dependen de la generación en una sola pasada con `--reasoning-effort max`; resultados en otros prompts o configuraciones no están documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KokoAdvice/Qwen4-35B-A3B-Swift-Heretic-NVFP4-SSR-Basalt
-- Modelo base: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Modelo en Hugging Face: https://huggingface.co/KokoAdvice/Qwen4-35B-A3B-Swift-Heretic-NVFP4-SSR-Basalt
+- Modelo base (decensurado): https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
 - Pack hermano MXFP8: https://huggingface.co/KokoAdvice/Qwen4-35B-A3B-Uncensored-MXFP8-Basalt
 - Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Motor Basalt: https://github.com/jesdga95/basalt
+- Motor Basalt (GitHub): https://github.com/jesdga95/basalt

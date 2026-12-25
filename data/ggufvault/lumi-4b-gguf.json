@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/lumi-4b-GGUF",
   "created_at": "2026-12-21T10:47:01.000Z",
-  "updated_at": "2026-12-23T17:09:13.000Z",
+  "updated_at": "2026-12-24T19:10:05.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 761,
+  "downloads_30d": 794,
   "trending_score": 0,
   "parameters": 3973556832,
   "parameters_human": "3.97B",

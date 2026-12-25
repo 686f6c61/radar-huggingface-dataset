@@ -1,114 +1,98 @@
 # Pan-Junyu/LaBraM-at-Scale
 
 ## Resumen
+LaBraM at Scale es una familia de 10 encoders tipo Transformer para senales EEG entrenados con el objetivo de masked neural-token modeling, presentada por Jun-Yu Pan, Ruicheng Yin, Bao-Liang Lu, Dongsheng Li, Wei-Long Zheng y Yansen Wang. El trabajo (arXiv:2611.03165) fija la arquitectura y el objetivo de LaBraM y escala de forma sistematica tanto el corpus de pretraining (de 25.067 a 79.910 horas de EEG, mas de 500 datasets) como el tamano del modelo (de 5,8M a 1.970M parametros). El resultado es una familia de encoders preentrenados en tres conjuntos (Quark, Atom y Molecule) que sirven como backbone para tareas de interfaz cerebro-computadora y neurociencia.
 
-LaBraM at Scale es una familia de codificadores (encoders) para electroencefalografía (EEG) desarrollada por Jun-Yu Pan, Ruicheng Yin, Bao-Liang Lu, Dongsheng Li, Wei-Long Zheng y Yansen Wang, y publicada en el repositorio Pan-Junyu/LaBraM-at-Scale. El trabajo escala el marco LaBraM original aumentando tanto el volumen de datos de preentrenamiento como el tamano del codificador, y libera diez modelos con un rango de 5,8 millones a 1.970 millones de parametros, entrenados sobre entre 25.067 y 79.910 horas de senal EEG.
-
-El modelo resuelve el problema de la escasez de datos etiquetados en EEG: en lugar de entrenar desde cero para cada tarea, ofrece representaciones preentrenadas que se adaptan mediante ajuste fino completo (Full-FT), linear probing (LP) o clasificacion compartida con un modelo de lenguaje (EEG-Qwen3). La evaluacion cubre 23 tareas EEG distintas, con resultados de balanced accuracy que permiten comparar el efecto del escalado de datos y de parametros.
-
-La relevancia actual del lanzamiento reside en que sus experimentos muestran que los codificadores grandes mejoran de forma mas consistente con Full-FT que con LP, y que la fraccion de datos util depende de la capacidad del codificador: el rendimiento downstream puede degradarse mientras la perdida de preentrenamiento sigue bajando. Los pesos se distribuyen en formato safetensors bajo licencia MIT, con el codigo y la guia de uso en GitHub.
+La relevancia del modelo reside en que proporciona representaciones EEG generales que superan a los modelos preentrenados previos en 23 tareas downstream, tanto en fine-tuning completo como en linear probing, y que pueden acoplarse a un LLM (Qwen3 de 0,6B a 32B) para clasificacion EEG-Qwen3 unificada. El estudio tambien caracteriza leyes de escalado macro (loss de pretraining sigue una ley de potencia tipo Chinchilla con \(R^2 = 0.994\)) y muestra que, dentro de una misma ejecucion, seguir reduciendo la loss de masked tokens puede degradar la transferencia downstream. Los pesos se publican en formato safetensors bajo licencia MIT.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer para EEG (familia LaBraM escalada) |
-| Parametros totales | 5,8M / 46,3M / 369M / 1,97B segun variante (parametros del codificador) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (senal EEG a 200 Hz, parches de 200 muestras) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma de la model card) |
+| Arquitectura | Transformer encoder (LaBraM) con tokenizer de parches EEG y objetivo de masked neural-token modeling |
+| Parametros totales | 5,8M a 1,97B segun variante (10 encoders en total) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada en forma `[channels, time]` a 200 Hz; sin declarar ventana maxima) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, presumiblemente fp32/bf16; no se detalla en la informacion) |
+| Idiomas soportados | Ingles (senal EEG, sin idioma natural asociado) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (incluye codificador y cabezas de preentrenamiento) |
+| Formato de pesos | safetensors (peso default ~13,3 GB; repo total 15,5 GB) |
+
+Variantes de encoder identificadas: `labram_base_patch200_200`, `labram_large_patch200_200`, `labram_huge_patch200_200` y `labram_giant_patch200_200`, con sets de pretraining `quark/` (familia 25k), `atom/` (familia 49k) y `molecule/` (familia 79k). Existe tambien un conjunto `best-full-ft` con los 10 modelos con mayor media Full-FT en las 23 tareas.
 
 ## Arquitectura y entrenamiento
+LaBraM at Scale mantiene fijo el encoder Transformer de LaBraM y su objetivo de masked neural-token modeling, y varia sistematicamente el corpus y el tamano del modelo. Se entrenan 10 encoders entre 5,8M y 1,97B parametros sobre tres corpus EEG progresivamente mas amplios (25.067, 49.000 y 79.910 horas, respectivamente family 25k/49k/79k) que en conjunto cubren mas de 500 datasets. Las senales se normalizan de forma distinta por familia: Quark y Atom escalan la senal por 1/100, mientras que Molecule aplica z-score por canal con recorte a +/-15. Los pesos en safetensors incluyen el encoder y las cabezas de pretraining.
 
-LaBraM at Scale parte del marco LaBraM y lo escala en dos ejes: datos y tamano del codificador. Se publican diez codificadores organizados en tres familias de datos de preentrenamiento: Quark (25.067 horas, 5,8M a 1,97B parametros), Atom (49.628 horas, 5,8M a 369M) y Molecule (79.910 horas, 5,8M a 369M). Las variantes de tamano son B (5,8M), L (46,3M), H (369M) y G (1,97B, solo en Quark). La entrada son senales EEG de forma [canales, tiempo] en float32 a 200 Hz, procesadas con tokenizadores especificos por familia.
-
-El preentrenamiento emplea las cabezas incluidas en los pesos y una normalizacion de entrada distinta por familia: Quark y Atom escalan la senal por 1/100, mientras que Molecule aplica z-score por canal con recorte a ±15. La evaluacion se realiza en tres regimenes: ajuste fino completo, linear probing con y sin pooling, y una clasificacion compartida EEG-Qwen3. Los experimentos de fraccion de datos indican que la escala de datos util depende de la capacidad del codificador y que el rendimiento downstream puede caer aunque la perdida de preentrenamiento continue disminuyendo. No se detalla en la informacion disponible el numero total de tokens de preentrenamiento ni el uso de RLHF o DPO.
+El estudio reporta varias innovaciones y hallazgos tecnicos: (1) una ley de escalado macro en la loss de pretraining de Atom (forma Chinchilla, \(R^2 = 0.994\)) que predice ganancias de Full-FT entre modelos (\(R^2 = 0.914\), \(\rho = -0.975\)); (2) un fenomeno de desacoplamiento dentro de una misma ejecucion por el cual seguir reduciendo masked-token loss puede degradar la transferencia downstream y especializar la capa final; (3) evidencia de que ampliar la cobertura de datasets pesa mas que ampliar solo la duracion (\(H_* \propto P^{0.292}\)); (4) para probing congelado, preservar la estructura de parches (`MODE=lp_nopool`) gana +4,87 pp de media frente a average pooling global, y las features a mitad de profundidad exponen ganancias Base-to-Large 7,5x mayores que la capa final; y (5) un pipeline de decodificacion EEG-Qwen3 compartida que escala Qwen3 de 0,6B a 32B.
 
 ## Capacidades
-
-- Extraccion de representaciones EEG preentrenadas para 23 tareas downstream distintas.
-- Ajuste fino completo (Full-FT) sobre tareas etiquetadas con senales a 200 Hz.
-- Linear probing con pooling y sin pooling sobre las representaciones congeladas.
-- Clasificacion compartida EEG-Qwen3, combinando el codificador con Qwen3-8B.
-- Tokenizadores especificos por familia de datos (Quark, Atom, Molecule).
-- Entrada multicanal con nombres de canal (`ch_names`) y etiquetas enteras.
-- Pesos en safetensors cargables con la libreria safetensors y huggingface_hub.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio.
+- Representaciones generales para senales EEG multicanal: encoders preentrenados utilizables como backbone en clasificacion EEG y tareas downstream (23 tareas evaluadas en el trabajo).
+- Fine-tuning completo (Full-FT) y linear probing (LP) con dos modos de pooling (`lp_pool` y `lp_nopool`, este ultimo retiene la estructura de parches).
+- Transferencia amplia a siete dominios EEG distintos, con retencion del 91%-100% (Full-FT) y 92%-100% (LP) del mejor rendimiento por dominio.
+- Aprendizaje multitarea y evaluacion en 23 tareas de clasificacion EEG.
+- Integracion con LLMs via decodificacion EEG-Qwen3 compartida (Qwen3-0,6B a 32B) para clasificacion unificada.
+- No es un modelo de lenguaje: no genera texto, codigo ni hace tool calling; sus capacidades son de representacion/clasificacion sobre senales EEG.
+- Capacidad de adaptacion con manifiestos de pesos y scripts de descarga (`scripts/download_checkpoint.py`) y de evaluacion (`scripts/run_eval.sh`).
 
 ## Casos de uso
-
-- Investigacion en decodificacion de EEG: usar los codificadores como punto de partida para tareas de clasificacion con pocas etiquetas, aprovechando el preentrenamiento sobre decenas de miles de horas.
-- Clasificacion de estados mentales o cognitivos: ajuste fino sobre senales multicanal a 200 Hz para tareas de balanced accuracy, con seleccion de variante segun recursos.
-- Deteccion de eventos en senal EEG: emplear linear probing para prototipado rapido antes de comprometer recursos en Full-FT.
-- Integracion con modelos de lenguaje: usar la configuracion EEG-Qwen3 para tareas que requieran combinar representaciones EEG con razonamiento textual.
-- Reproduccion de benchmarks: los manifiestos y CSV de resultados permiten replicar las 32 configuraciones de Full-FT y 29 de LP.
-- Estudio del escalado datos-parametros: comparar familias Quark, Atom y Molecule para analizar cuando el aumento de datos deja de aportar rendimiento.
-- Desarrollo de pipelines de investigacion clinica: cargar pesos con safetensors y ejecutar los entrypoints de FT y LP del repositorio de codigo.
+- Diagnostico asistido de trastornos neurologicos a partir de registros EEG: usar el encoder (p. ej. `molecule-base` o `molecule-huge`) con fine-tuning sobre datasets clinicos (epilepsia, trastornos del sueno) para clasificacion multi-clase, aprovechando el pretraining sobre 79.910 horas.
+- Interfaces cerebro-computadora (BCI) para control de dispositivos: adaptar el encoder con linear probing (`MODE=lp_nopool`) sobre senales de imagineria motora para obtener buenos resultados con pocas etiquetas y bajo coste de reentrenamiento.
+- Neurociencia cognitiva y estudios de potenciales evocados: extraer embeddings a mitad de profundidad (donde el trabajo reporta mayores ganancias de capacidad Base-to-Large) para analisis exploratorio, decodificacion de estados cognitivos y estudios de carga mental.
+- Decodificacion EEG-lenguaje: acoplar el encoder a Qwen3 (por ejemplo `molecule-huge + Qwen3-8B`, con 50,50 +/- 2,17% medio en las 23 tareas) para sistemas de comunicacion asistida o generacion de descripciones a partir de actividad cerebral.
+- Benchmarking y evaluacion de modelos EEG: usar los 10 modelos y el conjunto `best-full-ft` como linea base reproducible para comparar nuevos metodos de pretraining o tokenizacion EEG.
+- Monitorizacion y deteccion de anomalias en entornos de investigacion (laboratorios, estudios con voluntarios): clasificacion de segmentos EEG por ventana a 200 Hz con modelos ligeros (family 5,8M-200M) para procesamiento en tiempo casi real.
+- Sistema de recomendacion de arquitectura: emplear las leyes de escalado reportadas (\(H_* \propto P^{0.292}\), prediccion de Full-FT) para decidir tamano de encoder y corpus antes de entrenar un modelo EEG propio.
 
 ## Benchmarks y rendimiento
+Los resultados publicados se reportan como media sobre 23 tareas EEG y sobre subconjuntos estrictos sin solapamiento de pretraining (FT-9 y LP-9).
 
-Resultados de balanced accuracy media en 23 tareas EEG (segun la model card):
+| Metrica | Mejor resultado reportado | Referencia / margen |
+|---|---|---|
+| Full-FT 23 tareas | Molecule-H: 58,02% | +2,58 pp sobre REVE Large (Atom-L*: 59,05%, +3,61 pp) |
+| Linear Probing 23 tareas | Quark-G: 54,33% | +1,24 pp sobre CodeBrain |
+| Full-FT strict FT-9 (sin solapamiento) | Molecule-H: 61,03% | +3,15 pp |
+| LP strict LP-9 (sin solapamiento) | Quark-G: 59,05% | +3,56 pp |
+| Encoders Large/Huge/Giant vs. baseline externo | >= +0,77 pp FT-9; >= +1,77 pp LP-9 | Todos superan a todos los baseline externos |
+| Retencion por dominio (Full-FT) | 91%-100% | Sobre mejor por dominio en 7 dominios EEG |
+| Retencion por dominio (LP) | 92%-100% | Sobre mejor por dominio en 7 dominios EEG |
+| `lp_nopool` vs. average pooling | +4,87 pp de media | Sobre 26 modelos probados |
+| Ganancias de capacidad (mitad de profundidad) | 7,5x mayores que en capa final | Base-to-Large |
+| EEG-Qwen3 (Molecule-H + Qwen3-8B) | 50,50 +/- 2,17% | Media sobre 23 tareas |
+| Ley de escalado (loss Atom) | \(R^2 = 0.994\) (Chinchilla-form); \(R^2 = 0.914\), \(\rho = -0.975\) para Full-FT | Sobre modelos Atom |
 
-| Modelo | Parametros del codificador | Horas de preentrenamiento | Full-FT (%) | LP (%) |
-|---|---:|---:|---:|---:|
-| Quark-B | 5,8M | 25.067 | 52,91 | 52,83 |
-| Quark-L | 46,3M | 25.067 | 53,50 | 53,98 |
-| Quark-H | 369M | 25.067 | 54,51 | 52,37 |
-| Quark-G | 1,97B | 25.067 | 57,22 | 54,33 |
-| Atom-B | 5,8M | 49.628 | 54,74 | 52,71 |
-| Atom-L | 46,3M | 49.628 | 57,07 | 53,53 |
-| Atom-H | 369M | 49.628 | 57,37 | 53,54 |
-| Molecule-B | 5,8M | 79.910 | 55,34 | 51,71 |
-| Molecule-L | 46,3M | 79.910 | 56,70 | 53,30 |
-| Molecule-H | 369M | 79.910 | 58,02 | 53,88 |
-| Atom-B* | 5,8M | 49.628 | 55,11 | 53,35 |
-| Atom-L* | 46,3M | 49.628 | 59,05 | 54,09 |
-| Atom-H* | 369M | 49.628 | 58,86 | 54,25 |
-
-Segun la model card, Atom-L* alcanza 59,05% en Full-FT, superando a REVE Large en 3,61 puntos porcentuales con un codificador de 46,3M de parametros; Quark-G alcanza 54,33% en LP, superando a CodeBrain en 1,24 puntos; y Molecule-H con Qwen3-8B alcanza 50,50 ± 2,17% en las 23 tareas. Los resultados completos por tarea y por semilla estan en los CSV enlazados en el repositorio.
+Nota: las metricas de pretraining/downstream corresponden a evaluacion sobre el conjunto de 23 tareas, no a benchmarks de lenguaje tipo MMLU/HumanEval/GSM8K; no se reportan esos benchmarks.
 
 ## Requisitos de hardware
-
-- El conjunto de pesos por defecto ocupa aproximadamente 13,3 GB; el repositorio completo, 15,5 GB.
-- VRAM estimada para inferencia: no disponible de forma explicita; depende de la variante (5,8M a 1,97B parametros) y del regimen (Full-FT requiere mas memoria que LP).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: las variantes B y L (5,8M y 46,3M de parametros) son manejables en GPU de consumo por tamano, pero no se confirma en la documentacion disponible.
-- Opciones de despliegue: entrypoints propios del repositorio (`scripts/run_eval.sh`, `scripts/download_checkpoint.py`), carga con safetensors y huggingface_hub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: depende de la variante. Encoders de 5,8M-200M caben holgadamente en GPU consumer; Huge (cientos de millones) y Giant (~1,97B parametros) requieren mayor presupuesto (p. ej. ~4-8 GB en fp16 para Giant solo en pesos, mas activaciones y overhead de TensorFlow/PyTorch). El repo completo pesa 15,5 GB (13,3 GB de pesos en el conjunto default).
+- GPU recomendadas: A100/H100 para Giant y para Full-FT de Molecule-H; RTX 4090/A6000 para Huge; RTX 3090/4090 o incluso GPUs integradas para Base/Large.
+- Cabe en GPU consumer: Base y Large si; Huge y Giant probablemente con bf16 y batch pequeno (no se aportan cifras oficiales de memoria).
+- Opciones de despliegue: inferencia en PyTorch via los scripts del repositorio (`scripts/run_eval.sh`, `MODE=ft`, `MODE=lp_pool`, `MODE=lp_nopool`); carga directa de safetensors con `safetensors.torch.load_file`; integracion EEG-Qwen3 con Qwen3-0,6B a 32B. No se documentan soportes tipo llama.cpp, Ollama, vLLM o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto/datos | Rendimiento citado | Licencia | Disponibilidad |
+| Modelo | Parametros | Pretraining EEG | Resultado 23 tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LaBraM at Scale (Atom-L*) | 46,3M | 49.628 h EEG | 59,05% Full-FT | MIT | Hugging Face |
-| REVE Large | no disponible | no disponible | referencia superada en 3,61 pp | no disponible | no disponible |
-| CodeBrain | no disponible | no disponible | referencia superada en 1,24 pp en LP | no disponible | no disponible |
+| LaBraM at Scale (Molecule-H) | hasta 1,97B | 79.910 h, +500 datasets | 58,02% Full-FT; 54,33% LP (Quark-G) | MIT | Hugging Face + GitHub |
+| REVE Large | no disponible | no disponible | 55,44% Full-FT (referencia) | no disponible | no disponible |
+| CodeBrain | no disponible | no disponible | 53,09% LP (referencia) | no disponible | no disponible |
+| Atom-L* (misma familia, no referencia externa) | no disponible | 49.000 h aprox. | 59,05% Full-FT | MIT | Hugging Face |
 
-Los datos de REVE Large y CodeBrain solo aparecen como referencias de comparacion en la model card; no se dispone de sus especificaciones completas en la informacion proporcionada.
+Nota: REVE Large y CodeBrain citados como baseline externo por el paper. El paper compara contra 16 baseline pretrained y 3 modelos supervisados, pero los nombres y resultados completos no se detallan en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no aplica a generacion de texto; el modelo es un codificador EEG, aunque la configuracion EEG-Qwen3 hereda los riesgos del modelo de lenguaje.
-- Limitaciones de contexto e idioma: la etiqueta de idioma es `en`; la entrada esta restringida a senales EEG a 200 Hz con formato y normalizacion especificos por familia.
-- La normalizacion es distinta por familia (1/100 en Quark y Atom, z-score con recorte ±15 en Molecule); usar la incorrecta degrada los resultados.
-- El rendimiento downstream puede disminuir mientras la perdida de preentrenamiento baja, segun los experimentos de fraccion de datos.
-- Licencia MIT: permite uso comercial, pero no se detallan garantias ni limitaciones adicionales.
-- No se documentan cuantizaciones ni opciones de despliegue estandar, lo que complica la integracion en produccion.
-- El numero de descargas (140) y de likes (0) es bajo, lo que sugiere poca validacion externa hasta la fecha.
+- Sesgos conocidos: no se documentan sesgos especificos; los datos provienen de mas de 500 datasets EEG con probable sesgo hacia poblaciones y paradigmas experimentales de investigacion.
+- Riesgo de alucinacion: el modelo no es generativo en lenguaje natural, por lo que la "alucinacion" se manifiesta como falsos positivos/negativos en clasificacion EEG; su acoplamiento a Qwen3 hereda riesgos generativos del LLM.
+- Limitaciones de contexto o idioma: solo idioma ingles en la ficha del modelo (aunque el dato es EEG, no natural); no se especifica ventana maxima de tiempo ni numero maximo de canales.
+- Solapamiento de pretraining: el paper muestra ledger de solapamiento; excluye fuentes solapadas en FT-9/LP-9. En uso real con datasets publicos puede haber fuga de datos si se evalua sobre los mismos datasets de pretraining.
+- Restricciones de licencia: MIT permite uso comercial, pero los datasets EEG subyacentes pueden tener licencias propias no documentadas; revisar antes de uso comercial.
+- Caveat de produccion: el trabajo reporta que seguir entrenando hasta reducir masked-token loss puede degradar la transferencia downstream; conviene monitorizar metricas downstream y usar `best-full-ft` en lugar de los checkpoints finales por defecto.
+- No se documenta cuantizacion ni despliegue en stacks industriales (TGI, vLLM, Ollama), lo que limita su uso fuera de entornos PyTorch.
+- El modelo asume senales `[channels, time]` a 200 Hz con `ch_names` y un split especifico; la integracion con hardware clinico requiere conversion/adaptacion adicional.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Pan-Junyu/LaBraM-at-Scale
-- Paper en arXiv: https://arxiv.org/abs/2611.03165
+- Paper arXiv: https://arxiv.org/abs/2611.03165
 - PDF: https://arxiv.org/pdf/2611.03165
-- Codigo: https://github.com/AlbertMentat/LaBraM-at-Scale
-- Pagina del proyecto: https://albertmentat.github.io/LaBraM-at-Scale/
+- GitHub: https://github.com/AlbertMentat/LaBraM-at-Scale
+- Project page: https://albertmentat.github.io/LaBraM-at-Scale/
 - Guia de uso: https://github.com/AlbertMentat/LaBraM-at-Scale/blob/main/docs/USAGE.md
-- Resultados Full-FT: https://github.com/AlbertMentat/LaBraM-at-Scale/blob/main/site/assets/results_ft.csv
-- Resultados LP: https://github.com/AlbertMentat/LaBraM-at-Scale/blob/main/site/assets/results_lp.csv
-- Resultados por tarea: https://github.com/AlbertMentat/LaBraM-at-Scale/blob/main/site/assets/results_per_task.csv
-- Guia del conjunto best-full-ft: https://huggingface.co/Pan-Junyu/LaBraM-at-Scale/blob/main/best-full-ft/README.md
+- Configuracion: https://huggingface.co/Pan-Junyu/LaBraM-at-Scale/blob/main/config.json

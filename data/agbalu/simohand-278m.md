@@ -2,118 +2,110 @@
 
 ## Resumen
 
-SiMohand-278M es un modelo de embeddings de frases (sentence embeddings) especializado en cabilio (taqbaylit, `kab_Latn`), una lengua bereber de la familia amazigh hablada principalmente en Argelia. Lo desarrolla el usuario agbalu y se construye mediante fine-tuning del backbone `intfloat/multilingual-e5-base` sobre 511.549 pares de frases paralelas descontaminadas, aplicando Matryoshka Representation Learning (MRL) para permitir truncar los vectores sin pérdida apreciable de calidad.
+SiMohand-278M es un modelo de embeddings de frases (sentence embeddings) de 278 millones de parámetros especializado en cabilio (taqbaylit, código `kab_Latn`), una lengua bereber de bajos recursos. Lo desarrolla el usuario agbalu y parte del backbone multilingüe `intfloat/multilingual-e5-base`, sobre el que se ha afinado con 511.549 pares de frases paralelas descontaminadas mediante Matryoshka Representation Learning (MRL). Su propósito es generar representaciones densas para recuperación semántica mono y cross-lingüe entre cabilio, inglés y francés.
 
-El problema que resuelve es concreto: el tokenizador XLM-RoBERTa original mapea a `<unk>` varios caracteres clave del cabilio (`Ɛ`, `Ɣ`, `Ǧ`, `Ẓ`, `ẓ`), lo que provoca colapso de representación en este idioma. El modelo corrige esto mediante una expansión de vocabulario de cinco tokens inicializados con embeddings donantes y un ajuste contrastivo. El resultado es un salto de Recall@1 de 63,8% a 97,0% en recuperación bitexto 500-way frente al backbone base.
+El problema que resuelve es concreto: el tokenizador original de XLM-RoBERTa del backbone mapea caracteres clave del cabilio (`Ɛ`, `Ɣ`, `Ǧ`, `Ẓ`, `ẓ`) a `<unk>`, lo que provoca un colapso de representación (coseno medio de 0,8040 en pares no alineados). SiMohand corrige esto mediante una expansión dirigida del vocabulario (de 250.002 a 250.007 tokens) y ajuste contrastivo, restaurando la isotropía (coseno medio de 0,0042).
 
-Con 278 millones de parámetros, 12 capas, dimensión oculta 768 y una ventana máxima de 128 tokens, es un modelo ligero orientado exclusivamente a similitud semántica y extracción de características, no a generación autorregresiva. Su licencia Apache 2.0 y su compatibilidad con `sentence-transformers` y text-embeddings-inference lo hacen directamente desplegable en pipelines de búsqueda semántica y RAG para una lengua de bajos recursos.
+La relevancia actual radica en que ofrece recuperación cross-lingüe de alta precisión para una lengua de bajos recursos sin pasos intermedios de traducción, y con la posibilidad de truncar los embeddings a 64 dimensiones manteniendo el 97,0 % de Recall@1, lo que reduce 12 veces el almacenamiento del índice vectorial. El contexto máximo es de 128 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa), fine-tuning de `intfloat/multilingual-e5-base` |
-| Parametros totales | 278.047.488 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa), fine-tune de `intfloat/multilingual-e5-base` |
+| Parametros totales | 278.043.648 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible (pesos safetensors; admite las cuantizaciones estándar del ecosistema sentence-transformers, sin valores publicados) |
-| Idiomas soportados | cabilio (`kab`), inglés (`en`), francés (`fr`) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Cabilio (`kab`, `kab_Latn`), ingles (`en`), frances (`fr`) |
+| Licencia | AƔBALU Community Model License 1.0 (`agbalu-community-model-1.0`) |
 | Formato de pesos | safetensors |
-| Capas / dimension oculta / cabezas | 12 / 768 / 12 |
-| Pooling | Mean pooling seguido de normalización L2 |
-| Tamano de vocabulario | 250.007 tokens (expandido desde 250.002) |
-| Dimension del embedding | 768 (truncable a 512, 256, 128, 64 vía Matryoshka) |
-| Tamano del repositorio | 1,1 GB |
-| Libreria | sentence-transformers |
-| Pipeline | sentence-similarity |
+
+Datos adicionales de arquitectura: 12 capas, dimensión oculta de 768, 12 cabezas de atención, vocabulario de 250.007 tokens, pooling por media seguido de normalización L2.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer basado en XLM-RoBERTa con 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, heredado de `intfloat/multilingual-e5-base`. Sobre esa base se aplica mean pooling y normalización L2 para producir embeddings de frase. La innovación principal es la expansión del vocabulario SentencePiece en cinco tokens para los caracteres cabilios que el tokenizador original enviaba a `<unk>`: `Ɛ` (U+0190), `Ɣ` (U+0194), `Ǧ` (U+01E6), `Ẓ` (U+1E92) y `ẓ` (U+1E93). Cada token nuevo se inicializa con embeddings donantes fonéticamente relacionados (por ejemplo, `Ɛ` desde `ɛ`, `Ɣ` desde `ɣ`, `Ǧ` desde `ǧ`, y `ẓ` como media de `z` y `ṣ`), lo que evita arrancar desde ruido aleatorio.
+SiMohand-278M es un encoder transformer basado en XLM-RoBERTa con 12 capas, dimensión oculta 768 y 12 cabezas de atención. Se construye sobre `intfloat/multilingual-e5-base` mediante fine-tuning con 511.549 pares de frases paralelas descontaminadas, empleando Matryoshka Representation Learning (MRL) con pérdidas de prefijo anidadas en cinco dimensiones de vector (768, 512, 256, 128 y 64). El pooling es por media seguido de normalización L2.
 
-El entrenamiento se realizó sobre 511.549 pares de frases paralelas descontaminadas, con ajuste contrastivo y pérdidas anidadas de prefijo (nested prefix losses) en cinco dimensiones vectoriales: 768, 512, 256, 128 y 64. Esta receta Matryoshka permite truncar el vector a 64 dimensiones conservando el 97,0% de Recall@1, con una reducción de 12× en el almacenamiento del índice vectorial. No se documenta en la información disponible el uso de RLHF ni DPO, algo esperable en un modelo de embeddings. La corrección de anisotropía es el efecto técnico más destacado: el backbone original presentaba un coseno medio de 0,8040 en pares no alineados (colapso), mientras que SiMohand lo reduce a 0,0042.
+La innovación técnica destacable es doble. Por un lado, la expansión del vocabulario (250.002 a 250.007 tokens) para incorporar caracteres del cabilio que el tokenizador base mapeaba a `<unk>`, lo que resolvía el colapso de representación del backbone. Por otro, el entrenamiento MRL permite truncar los embeddings a dimensiones menores sin perder precisión de recuperación: la rebanada de 64 dimensiones conserva el 97,0 % de Recall@1 y reduce 12 veces el almacenamiento del índice vectorial. No se especifica en la información disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings densos de frase para similitud semántica y extracción de características.
-- Recuperación semántica monolingüe en cabilio y recuperación cruzada cabilio-inglés y cabilio-francés.
-- Alineación bitexto sin paso intermedio de traducción.
-- Representaciones Matryoshka truncables a 512, 256, 128 y 64 dimensiones con pérdida mínima de precisión.
-- Agrupamiento (clustering) no supervisado y deduplicación de corpus en cabilio.
-- Ranking de pasajes para pipelines RAG.
-- No soporta generación de texto autorregresiva.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento (thinking mode).
-- No soporta visión ni audio.
-- Capacidades multilingües limitadas a `kab`, `en` y `fr` según la model card.
+- Generación de embeddings densos de frases para similitud semántica y extracción de características.
+- Recuperación cross-lingüe entre cabilio, inglés y francés sin traducción intermedia.
+- Recuperación mono-lingüe en cabilio.
+- Búsqueda semántica y ranking de pasajes para pipelines RAG.
+- Agrupamiento no supervisado y deduplicación de corpus en cabilio.
+- Matryoshka: truncado de embeddings a 512, 256, 128 y 64 dimensiones con pérdida mínima de precisión.
+- Soporte de `text-embeddings-inference` y compatibilidad con endpoints.
+- No es un modelo generativo: no realiza generación autorregresiva de texto ni tool calling.
 
 ## Casos de uso
 
-- Búsqueda semántica en cabilio: indexar un corpus de documentos cabilios con embeddings de 768 dimensiones y recuperar pasajes relevantes ante consultas en la misma lengua, aprovechando el Recall@1 del 97,0% en el benchmark bitexto del autor.
-- RAG cross-lingual cabilio-inglés: el usuario formula la pregunta en inglés y el sistema recupera pasajes fuente en cabilio sin traducir previamente, gracias a la alineación cross-lingual del modelo.
-- Deduplicación de corpus cabilios: agrupar frases casi idénticas en un dataset de entrenamiento o en un archivo documental mediante clustering sobre los embeddings normalizados, reduciendo el coste con vectores de 64 dimensiones.
-- Atención al cliente en cabilio: recuperar respuestas de una base de conocimiento a partir de consultas de usuarios en taqbaylit, con independencia de variantes ortográficas que incluyan `Ɛ`, `Ɣ`, `Ǧ`, `Ẓ` o `ẓ`.
-- Indexación de bajo coste en producción: desplegar el índice vectorial con la rebanada Matryoshka de 64 dimensiones, que reduce 12× el almacenamiento manteniendo el 97,0% de Recall@1, adecuado para entornos con presupuesto de memoria ajustado.
-- Minería de pares paralelos: detectar automáticamente pares de frases cabilio-inglés o cabilio-francés en corpus web para ampliar recursos de traducción automática de bajos recursos.
-- Búsqueda en archivos multilingües: combinar consultas en francés o inglés con documentos en cabilio dentro de un mismo índice vectorial, útil en administraciones y ONG que operan en el norte de África.
+- Busqueda semantica y RAG en cabilio: indexar documentos en cabilio y recuperar pasajes relevantes con consultas en el mismo idioma, aprovechando el Recall@1 del 97,0 % en el benchmark de 500 vías.
+- Recuperacion cross-lingue cabilio-ingles-frances: alinear texto en cabilio con traducciones en inglés o francés sin pasar por un traductor intermedio, útil para corpus paralelos y alineación de documentos bilingües.
+- Deduplicacion y agrupamiento de corpus en cabilio: usar los embeddings para clustering no supervisado y detección de duplicados en grandes colecciones de texto cabilio de baja calidad.
+- Indexacion a gran escala con Matryoshka: truncar los vectores a 64 dimensiones para reducir 12 veces la memoria del índice vectorial manteniendo el 97,0 % de Recall@1, adecuado para despliegues con presupuesto de almacenamiento limitado.
+- Sistemas de preguntas y respuestas con recuperacion de pasajes: combinar el modelo como retriever en un pipeline que recupera pasajes en cabilio o inglés antes de un componente generativo.
+- Analisis de similitud semantica en investigacion linguistica: medir cercania entre frases cabilio para estudios de paráfrasis, variación dialectal o validación de traducciones.
+- Motor de busqueda para contenidos comunitarios: búsqueda semántica sobre archivos, artículos o transcripciones en cabilio con consultas en cabilio, inglés o francés.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en recuperación bitexto 500-way sobre el conjunto `agbalu_embed_dev` (500 pares retenidos de 18 fuentes, con 499 distractores dentro del dominio). No verificados de forma independiente.
+El autor declara los siguientes resultados en el model-index (no verificados). Evaluación de recuperación bitext de 500 vías sobre 500 pares retenidos de 18 fuentes frente a 499 distractores del dominio:
 
-| Modelo | Recall@1 | Recall@5 | MRR | Coseno medio positivo | Coseno medio negativo | Margen coseno | Isotropy mean |
+| Modelo | Recall@1 | Recall@5 | MRR | Coseno medio positivo | Coseno medio negativo | Margen coseno | Isotropia media |
 |---|---|---|---|---|---|---|---|
-| SiMohand-278M | 97,0% | 99,8% | 0,9833 | 0,7913 | 0,0013 | +0,790 | 0,0042 |
-| `multilingual-e5-base` (backbone) | 63,8% | 77,6% | 0,7063 | 0,8547 | 0,7680 | +0,087 | 0,8040 |
-| `LaBSE` (Google) | 22,2% | 30,8% | 0,2787 | 0,2730 | 0,0529 | +0,220 | 0,1754 |
+| SiMohand-278M | 97,0 % | 99,8 % | 0,9833 | 0,7913 | 0,0013 | +0,790 | 0,0042 |
+| `multilingual-e5-base` (backbone) | 63,8 % | 77,6 % | 0,7063 | 0,8547 | 0,7680 | +0,087 | 0,8040 |
+| `LaBSE` (Google, baseline) | 22,2 % | 30,8 % | 0,2787 | 0,2730 | 0,0529 | +0,220 | 0,1754 |
 
-Barrido de dimensiones Matryoshka del propio modelo:
+Barrido de dimensiones Matryoshka (evaluado por el autor):
 
 | Dimensiones | Recall@1 | Recall@5 | MRR | Margen coseno |
 |---|---|---|---|---|
-| 768 (vector completo) | 97,0% | 99,8% | 0,9833 | +0,790 |
-| 512 | 97,0% | 99,8% | 0,9830 | +0,794 |
-| 256 | 97,2% | 99,8% | 0,9838 | +0,802 |
-| 128 | 97,2% | 99,8% | 0,9836 | +0,814 |
-| 64 (12× comprimido) | 97,0% | 99,6% | 0,9819 | +0,826 |
+| 768 (vector completo) | 97,0 % | 99,8 % | 0,9833 | +0,790 |
+| 512 | 97,0 % | 99,8 % | 0,9830 | +0,794 |
+| 256 | 97,2 % | 99,8 % | 0,9838 | +0,802 |
+| 128 | 97,2 % | 99,8 % | 0,9836 | +0,814 |
+| 64 (12x comprimido) | 97,0 % | 99,6 % | 0,9819 | +0,826 |
+
+Los distractores son frases en cabilio del dominio y sus traducciones paralelas, lo que prueba la discriminación semántica dentro del dominio objetivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos; en fp16 alrededor de 0,55 GB. El overhead de activaciones es bajo por la ventana de 128 tokens.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16 en lotes pequeños; A100, H100, L4 o T4 para despliegues de alto throughput.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 e incluso iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `sentence-transformers` (referencia), text-embeddings-inference (etiqueta `text-embeddings-inference` en el repo), vLLM con soporte de embeddings, y exportación a ONNX para CPU.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (278M parámetros, contexto de 128 tokens) se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
+- Modelo de 278 millones de parámetros: la inferencia en precisión FP32 ocupa en torno a 1,1 GB de pesos (tamaño del repositorio reportado); no se publican cifras exactas de VRAM por cuantización.
+- Cabe holgadamente en GPU de consumo: RTX 4090, RTX 3090 y GPUs con 8-16 GB de VRAM.
+- GPU recomendadas para producción: A100, H100 o L4 para alto throughput; consumer GPU para cargas moderadas.
+- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference` (el modelo es compatible con endpoints), y bibliotecas de inferencia estándar de la familia Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- El truncado Matryoshka a 64 dimensiones reduce la memoria del índice vectorial 12 veces, no los requisitos de la GPU para inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Recall@1 (benchmark del autor) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SiMohand-278M | 278M | 128 tokens | kab, en, fr | 97,0% | Apache 2.0 | Hugging Face |
-| `intfloat/multilingual-e5-base` | 278M | 512 tokens | multilingüe (incluye en, fr) | 63,8% | MIT | Hugging Face |
-| `LaBSE` (Google) | 471M | 256 tokens | 109 idiomas | 22,2% | Apache 2.0 | Hugging Face |
-| `BGE-M3` | 568M | 8192 tokens | multilingüe | no evaluado en este benchmark | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Recall@1 (bitext 500 vias) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SiMohand-278M | 278M | 128 tokens | 97,0 % | AƔBALU Community Model 1.0 (uso no comercial gratuito; comercial con acuerdo) | Hugging Face |
+| `intfloat/multilingual-e5-base` | ~278M | 512 tokens (backbone E5) | 63,8 % | MIT | Hugging Face |
+| `LaBSE` (Google) | ~471M | 256 tokens | 22,2 % | Apache 2.0 | Hugging Face |
 
-La comparación se limita al benchmark propio del autor sobre cabilio; los modelos alternativos no están especializados en esta lengua y su rendimiento en el mismo conjunto refleja el problema de tokenización descrito. No se dispone de evaluaciones independientes cruzadas.
+Nota: los Recall@1 corresponden a la evaluación del propio autor sobre el mismo benchmark de 500 vías en dominio cabilio; el contexto de 512 del backbone E5 no se traslada a SiMohand, que está configurado a 128 tokens. La licencia MIT de `multilingual-e5-base` no se hereda automáticamente en las salidas del fine-tune, que además tiene términos upstream aplicables.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- Ventana de contexto muy corta (128 tokens): no apta para documentos largos sin fragmentación previa.
-- Solo cubre cabilio, inglés y francés; el rendimiento fuera de esa distribución no está caracterizado.
-- No es un modelo generativo: no puede producir texto, responder preguntas directamente ni ejecutar herramientas.
-- Riesgo de sesgo heredado del corpus de entrenamiento (511.549 pares paralelos de 18 fuentes) y del backbone multilingüe; no se documenta análisis de sesgo.
-- La expansión de vocabulario con embeddings donantes puede introducir comportamiento irregular en textos que mezclen caracteres latinos estándar y cabilios en la misma palabra.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene validar el modelo en el dominio concreto antes de producción, dado el bajo número de descargas (32) y la ausencia de adopción comunitaria.
-- El truncado Matryoshka requiere cortar antes de la normalización L2, según advierte la model card; hacerlo en orden inverso produce vectores no unitarios.
+- No es un modelo generativo: no puede usarse para generación autorregresiva de texto, tool calling ni tareas de razonamiento.
+- Clasificación de idiomas fuera de la distribución de entrenamiento (cabilio, inglés, francés): fuera del alcance declarado.
+- Contexto máximo de 128 tokens: adecuado para frases y pasajes cortos, no para documentos largos sin troceado.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings; el riesgo se traslada al componente generativo que consuma los embeddings.
+- Sesgos: no se documentan datos sobre sesgos en la información disponible; los pares paralelos provienen de 18 fuentes, lo que puede introducir sesgos de dominio.
+- Licencia: uso gratuito solo para desarrollo personal no comercial, educación, investigación y uso comunitario. El uso por empresas, servicios pagados, trabajo para clientes y resultados monetizados requiere acuerdo comercial aparte. Aplican además términos upstream.
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados (`verified: false`) en el model-index.
+- El truncado Matryoshka debe hacerse antes de la normalización L2 para obtener vectores unitarios válidos.
+- Al ser un fine-tune, la licencia del backbone (`multilingual-e5-base`, MIT) no concede permisos comerciales sobre el modelo resultante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/SiMohand-278M
-- Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
-- Librería sentence-transformers: https://www.sbert.net/
-- Repositorio de sentence-transformers: https://github.com/UKPLab/sentence-transformers
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- Paper de Matryoshka Representation Learning: https://arxiv.org/abs/2205.13147
-- Paper de LaBSE: https://arxiv.org/abs/2007.01852
+- Licencia del modelo: https://huggingface.co/agbalu/SiMohand-278M/blob/main/LICENSE-MODEL
+- Modelo base `intfloat/multilingual-e5-base`: https://huggingface.co/intfloat/multilingual-e5-base
+- Contacto para acuerdos comerciales: abderahmane.ainouche.ai@gmail.com

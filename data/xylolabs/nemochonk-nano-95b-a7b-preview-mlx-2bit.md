@@ -1,89 +1,95 @@
 # Xylolabs/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit
 
 ## Resumen
-NemoChonk-Nano-95B-A7B-Preview-MLX-2bit es una cuantizacion MLX en 2 bits del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por Xylolabs para ejecucion en Apple Silicon. El modelo base es un MoE de 95,2B parametros totales con 6,7B activos, ventana de contexto de 1M tokens y entrada multimodal (texto e imagen), desarrollado por Mistral AI en colaboracion con NVIDIA a traves de la Nemotron Coalition.
 
-La relevancia de esta variante concreta es de despliegue: reduce el peso del repositorio a 32,5 GB y permite cargar el modelo en equipos Apple Silicon con 36 GB de memoria unificada, algo inviable con los pesos originales en MXFP4. La cuantizacion es mixta y calibrada por tipo de tensor: expertos MoE en 2 bits afines (group_size=128), atencion y FFN compartida en 4 bits (group_size=64), embeddings, cabeza y proyecciones latentes en 8 bits (group_size=64), y pesos de vision en BF16.
+NemoChonk-Nano-95B-A7B-Preview-MLX-2bit es una cuantizacion extrema en formato MLX de 2 bits (con capas mixtas de 4 y 8 bits) del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, realizada por Xylolabs. El modelo base, parte de la familia Mistral 5 Nano Preview fruto de un preentrenamiento conjunto con NVIDIA a traves de la Nemotron Coalition, es un transformer de mezcla de expertos (MoE) con 95,2B parametros totales y 6,7B activos, pensado para ofrecer capacidad de frontera en una sola GPU.
 
-Al ser una cuantizacion de terceros, no anade capacidades nuevas al modelo base; su interes esta en el compromiso entre huella de memoria y fidelidad de salida (KL medio de 0,23215 y 81,47% de acuerdo top-1 frente a la referencia MXFP4 + BF16).
+El objetivo de esta version cuantizada es llevar un modelo de 95B a equipos Apple Silicon con hasta 36 GB de memoria unificada: el repositorio ocupa 32,48 GB en disco. Es especialmente relevante para desarrolladores que trabajan en Mac y necesitan inferencia local de un modelo de contexto de 1M tokens con capacidades de vision y razonamiento configurable sin acceso a GPUs de datacenter.
+
+Al ser una cuantizacion de 2 bits, hay una perdida medible de calidad frente al modelo original: la model card reporta un acuerdo Top-1 del 81,47% y una divergencia KL media de 0,23215 respecto a la referencia MXFP4 + BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia mistral_large5) con vision; cuantizacion MLX |
-| Parametros totales | 95,2B (modelo base) |
-| Parametros activos | 6,7B (modelo base) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | 2 bits afines en expertos MoE (group_size=128), 4 bits en atencion y FFN compartida (group_size=64), 8 bits en embeddings/cabeza/proyecciones latentes (group_size=64), BF16 en vision; 2,59 bpw medios |
-| Idiomas soportados | Aproximadamente 50 (segun la model card del modelo base); lista concreta no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" en el repo) |
-| Formato de pesos | Safetensors para MLX, con tokenizer tekken.json y loader propio mlx_mistral_large5.py |
+| Arquitectura | Transformer MoE (mistral_large5) multimodal texto-imagen |
+| Parametros totales | 95,2B (modelo base); recuento de parametros del repo sin verificar |
+| Parametros activos | 6,7B |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | 2-bit affine (expertos MoE, group_size=128), 4-bit affine (atencion y FFN compartido, group_size=64), 8-bit affine (embeddings, cabeza y proyecciones latentes, group_size=64), BF16 (pesos de vision); 2,59 bits por peso de media |
+| Idiomas soportados | Aproximadamente 50 (segun model card del modelo base) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License |
+| Formato de pesos | Safetensors MLX + tekken.json |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE de 95,2B parametros con 6,7B activos, disenado para servir en una sola GPU (H100 o H200 en FP8) y con ventana de contexto de 1M tokens. El tokenizer es n4-v6 con un vocabulario de aproximadamente 262k tokens. La entrada es multimodal (texto e imagen) y la salida es texto. El modelo base se distribuye en precision MXFP4 y fue el primer modelo preentrenado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition.
 
-Esta variante de Xylolabs no reentrena el modelo: aplica cuantizacion post-entrenamiento calibrada con MLX. Los expertos enrutados del MoE se cuantizan a 2 bits afines con group_size=128, mientras que las capas mas sensibles (atencion, FFN compartida, embeddings, cabeza y proyecciones latentes) conservan 4 u 8 bits, y el codificador de vision permanece en BF16. El resultado son 32,48 GB de pesos con 2,59 bits por peso efectivos.
+El modelo sigue la arquitectura `mistral_large5`, una mezcla de expertos con 95,2B parametros totales y 6,7B activos por token. Soporta entrada multimodal (texto e imagen) y salida de texto, e incorpora un mecanismo de esfuerzo de razonamiento configurable por peticion en tres niveles: low, high (por defecto) y max. El tokenizador es n4-v6, con un vocabulario de aproximadamente 262k tokens.
 
-El repositorio incluye un loader independiente (`mlx_mistral_large5.py`) porque el soporte upstream de `mistral_large5` en `mlx-lm` aun estaba pendiente en el momento de la publicacion.
+Segun la model card del modelo base, se trata del primer modelo preentrenado conjuntamente por Mistral y NVIDIA en el marco de la Nemotron Coalition. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Pese a etiquetarse como transformador MoE, el repositorio cuantizado se distribuye con un cargador Metal independiente (`mlx_mistral_large5.py`) porque el soporte de `mistral_large5` en `mlx-lm` sigue pendiente en la fecha de publicacion.
+
+La cuantizacion aplica 2 bits calibrados solo a los expertos enrutados, mantiene capas criticas (embeddings, cabeza y proyecciones latentes) en 8 bits y deja los pesos de vision en BF16, lo que explica que la media se quede en 2,59 bpw en lugar de 2 exactos.
 
 ## Capacidades
-- Generacion de texto con razonamiento ajustable por peticion: niveles low, high (por defecto) y max.
-- Entrada multimodal: texto e imagen como entrada, texto como salida.
-- Ventana de contexto de 1M tokens, adecuada para documentos largos y sesiones agenticas extensas.
-- Capacidades multilingues en torno a 50 idiomas segun la model card del base.
-- Generacion de codigo y tareas de matematicas razonamiento segun la documentacion del modelo base.
-- Flujos agenticos multi-paso y descomposicion explicita de tareas, con definicion de herramientas a invocar (la model card menciona tool calling en el contexto de agentes).
-- Modo de esfuerzo de razonamiento configurable por peticion para intercambiar latencia por precision.
+
+- Generacion de texto y razonamiento con esfuerzo ajustable (low, high, max).
+- Entrada multimodal: procesa imagenes junto con texto y devuelve texto.
+- Ventana de contexto de hasta 1M tokens, adecuada para documentos extensos y sesiones agenticas largas.
+- Multilingue: aproximadamente 50 idiomas segun la model card del modelo base.
+- Uso orientado a copilotos, generacion de codigo, resumenes, traduccion y flujos de agentes.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modo thinking con etiquetas think, aunque el campo `reasoning_effort` sugiere razonamiento interno configurable.
 
 ## Casos de uso
-- Ejecucion local en Apple Silicon: cargar el modelo en un Mac con 36 GB de memoria unificada mediante el loader incluido y el stack MLX, util para prototipado e investigacion sin GPU dedicada.
-- Analisis de documentos extensos: aprovechar la ventana de 1M tokens para resumir, extraer y responder preguntas sobre contratos, informes o bases de codigo completas en una sola pasada.
-- Copilotos de codigo en local: usar el modelo como asistente de programacion en entornos de desarrollo sobre macOS, con el nivel de razonamiento bajo para autocompletado y alto para refactorizaciones.
-- Flujos agenticos de varios pasos: descomponer tareas y encadenar llamadas a herramientas con contexto largo, ajustando el esfuerzo de razonamiento a max en los pasos criticos.
-- Procesamiento de imagenes con texto asociado: extraer informacion de capturas, diagramas o documentos escaneados gracias a la entrada image-text-to-text, manteniendo los pesos de vision en BF16.
-- Traduccion y resumen multilingue: cubrir aproximadamente 50 idiomas en tareas de traduccion y sintesis de contenido para equipos internacionales.
-- Evaluacion comparativa de cuantizaciones: usar este checkpoint como referencia de 2 bits para medir degradacion frente a MXFP4 + BF16 con las metricas KL y top-1 publicadas.
+
+- Inferencia local en Mac: modelos de 95B en un portatil o Mac Studio con 36 GB de memoria unificada gracias a la cuantizacion 2-bit; util para desarrolladores sin acceso a GPUs dedicadas.
+- Resumen de documentos extensos: la ventana de 1M tokens permite procesar libros completos, expedientes o bases de codigo en una sola pasada sin trocear.
+- Entrada multimodal en cliente: analisis de capturas y diagramas tecnicos desde aplicaciones de escritorio en Apple Silicon, con pesos de vision en BF16 preservados.
+- Prototipado de agentes en local: sesiones largas con contexto persistente y razonamiento configurable a low para iteraciones rapidas y a max para tareas complejas.
+- Traduccion multilingue de volumen medio: unos 50 idiomas soportados, con razonamiento low para minimizar latencia en tareas de traduccion directa.
+- Evaluacion academica y experimental: investigar el impacto de cuantizaciones extremas (2-bit) en modelos MoE multiresolucion comparando contra la referencia MXFP4.
 
 ## Benchmarks y rendimiento
-La model card del repositorio publica metricas de fidelidad de la cuantizacion frente a la referencia nativa MXFP4 + BF16, medidas sobre WikiText-2, Mistral v15 chat y texto reservado (160x512 tokens):
 
-| Variante | Tamano | bpw | KL medio | KL Wiki | KL Chat | KL Held | Top-1 | Answer check |
+La model card del repositorio cuantizado incluye valores medidos frente a la referencia MXFP4 + BF16 sobre WikiText-2, Mistral v15 chat y texto retenido, con ventanas de 160x512 tokens:
+
+| Variante | Tamano | bpw | KL media | Wiki KL | Chat KL | Retenido KL | Top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | MLX-2bit (2-bit + 4/8-bit) | 32,48 GB | 2,59 | 0,23215 | 0,23274 | 0,17620 | 0,28753 | 81,47% | 7/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks publicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Memoria: el repositorio ocupa 32,5 GB; la model card indica que cabe en 36 GB de memoria unificada de Apple Silicon.
-- GPU recomendadas: Apple Silicon (M-series) con al menos 36 GB de memoria unificada para esta variante; el modelo base requiere 1x H100 o 1x H200 en FP8.
-- GPU de consumo: no aplica a esta variante, que esta pensada para MLX en Apple Silicon; no hay datos de ejecucion en RTX 4090.
-- Despliegue: MLX con el loader incluido `mlx_mistral_large5.py`, `mlx`, `mistral-common` y `huggingface-hub`. No hay soporte upstream de `mistral_large5` en `mlx-lm` en el momento de la publicacion; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
-- Latencia y throughput: no disponibles.
+
+- Memoria: la model card indica que cabe dentro de 36 GB de memoria unificada de Apple Silicon; el repositorio pesa 32,48 GB.
+- Hardware objetivo: Macs con Apple Silicon (M-series) con al menos 36 GB; la inferencia se realiza via Metal.
+- GPU de datacenter: el modelo base en MXFP4 requiere una H100 o H200; la version 2-bit esta orientada a Apple Silicon, pero el cargador es especifico de MLX/Metal.
+- Despliegue: `mlx` + `mistral-common` + `huggingface-hub`; no se documenta soporte con vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Precision / tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit | 95,2B totales / 6,7B activos | 1M | MLX 2-bit mixta (2,59 bpw) | mistral-5-ecosystem-open-weight-license | Hugging Face, 124 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | 1M | MXFP4 | mistral-5-ecosystem-open-weight-license | Hugging Face (modelo base) |
-| Otras cuantizaciones MLX del mismo base | 95,2B totales / 6,7B activos | 1M | no disponible | mistral-5-ecosystem-open-weight-license | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview (base MXFP4) | 95,2B / 6,7B | 1M | MXFP4, sin dato de tamano | Mistral 5 Ecosystem Open-Weight License | Hugging Face (mistralai) |
+| NemoChonk-Nano-95B-A7B-Preview-MLX-2bit (este) | ~95,2B / ~6,7B | 1M | 2,59 bpw, 32,48 GB | Mistral 5 Ecosystem Open-Weight License | Hugging Face (Xylolabs) |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+No se disponen de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La cuantizacion a 2 bits introduce degradacion medible: KL medio de 0,23215 y 81,47% de acuerdo top-1 frente a la referencia, con mayor desviacion en texto reservado (KL 0,28753).
-- El modelo base no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado tasas especificas.
-- La licencia mistral-5-ecosystem-open-weight-license impone condiciones de uso comercial que deben revisarse antes de produccion; no se detallan en la informacion disponible.
-- La lista concreta de idiomas soportados no esta disponible; solo la cifra aproximada de 50 del modelo base.
-- Dependencia de un loader propio (`mlx_mistral_large5.py`) por falta de soporte upstream en `mlx-lm`, lo que puede afectar al mantenimiento y a la integracion con herramientas estandar.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
-- El checkpoint es una preview del modelo base; su comportamiento puede cambiar en versiones estables.
+
+- Cuantizacion agresiva de 2 bits: el acuerdo Top-1 es del 81,47% y la divergencia KL media frente a la referencia es de 0,23215, lo que implica degradacion de calidad perceptible respecto al modelo original, especialmente en el corpus retenido (KL 0,28753).
+- S负责人 y sesgos: al ser una cuantizacion del modelo base, hereda sus sesgos; no se documentan analisis de sesgo en la informacion disponible.
+- Riesgo de alucinacion: no se documenta evaluacion de factualidad en la ficha; un modelo de razonamiento cuantizado a 2 bits puede ampliar este riesgo.
+- Idioma: no se proporciona la lista concreta de idiomas ni evaluaciones por idioma; solo se indica aproximadamente 50 idiomas en el modelo base.
+- Licencia: la Mistral 5 Ecosystem Open-Weight License puede imponer restricciones de uso comercial; deben revisarse los terminos en LICENSE.md antes de usar en produccion.
+- Uso indebido: el modelo base advierte explicitamente de que no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana.
+- Infraestructura: el soporte upstream de `mistral_large5` en `mlx-lm` no esta disponible; el repositorio depende de un cargador propio (`mlx_mistral_large5.py`), lo que puede afectar a la portabilidad y mantenimiento.
+- Modelo en estado reviewer/preview: el nombre "Preview" y el recuento de parametros sin verificar indican que los datos deben tratarse como provisionales.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Benchmarks detallados: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit/blob/main/BENCHMARKS.md
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados (BENCHMARKS.md): https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit/blob/main/BENCHMARKS.md
 - Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai

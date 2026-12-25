@@ -2,93 +2,100 @@
 
 ## Resumen
 
-SmolVLM2-500M es la conversión a LiteRT-LM del modelo SmolVLM2-500M-Video-Instruct de Hugging Face, publicada por la comunidad `litert-community`. Se trata de un modelo de visión-lenguaje (VLM) de muy pequeño tamaño pensado para inferencia totalmente local en dispositivos: combina un codificador visual SigLIP con un decodificador de lenguaje SmolLM2-360M de arquitectura Llama, empaquetado en un único fichero `.litertlm` de aproximadamente 363 MB.
+SmolVLM2-500M en formato LiteRT-LM es una conversión on-device del modelo multimodal SmolVLM2-500M-Video-Instruct de Hugging Face, publicada por la comunidad litert-community para ejecutarse con el runtime LiteRT-LM de Google (el nuevo nombre de TensorFlow Lite). El modelo combina un codificador visual SigLIP con un decodificador de lenguaje SmolLM2 de 360M parámetros en arquitectura Llama, y está diseñado para inferencia de imagen y texto completamente offline en dispositivos de borde: móviles, portátiles y sistemas embebidos.
 
-El problema que resuelve es el de llevar capacidades multimodales (imagen + texto) a entornos sin conectividad ni GPU de servidor: móviles Android, equipos de escritorio y portátiles, con cómputo entero (int8 en visión, int4 en el decodificador). El runtime objetivo es LiteRT-LM, el motor on-device de Google derivado de TensorFlow Lite, y el proceso de conversión se realizó con `litert-torch` (el antiguo `ai-edge-torch`).
+Con un peso de aproximadamente 363 MB en su fichero `.litertlm`, es uno de los modelos visión-lenguaje más pequeños disponibles para despliegue local. La conversión emplea cuantización int8 para el codificador visual y int4 (blockwise-32 más OCTAV) para el decodificador, con embeddings atados en INT8 externalizados. El modelo acepta imágenes redimensionadas a 512×512, que se codifican en 64 tokens visuales, y dispone de una caché KV de 2048 tokens.
 
-Es relevante ahora porque demuestra que un VLM funcional cabe en menos de 400 MB y se ejecuta con latencia interactiva en hardware de consumo: en una Galaxy S26 (GPU) decodifica 79,8 tokens/s y hace prefill de 1.024 tokens a 1.741 tokens/s según la model card. La ventana de contexto del KV cache es de 2.048 tokens y la imagen de entrada se redimensiona a 512×512, generando 64 tokens visuales.
+Su relevancia actual radica en que permite capacidades de visión y lenguaje en dispositivos sin conexión y sin GPU dedicada, con velocidades medidas de 79,8 tokens/s en decodificación sobre una GPU de Galaxy S26 y 63,9 tokens/s en CPU sobre Apple M4 Max para la ruta de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: codificador SigLIP (512×512, 1.024 parches, sin CLS) + conector pixel-shuffle ×4 + Linear, y decodificador SmolLM2-360M (Llama, 960-dim, 32 capas, GQA 15/5) |
-| Parametros totales | 500M (denominacion del modelo); decodificador de 360M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (KV cache) |
-| Tipos de cuantizacion | Vision int8; decodificador int4 (blockwise-32 + OCTAV); embedding atado en INT8 externalizado; computo entero |
-| Idiomas soportados | no disponible |
+| Arquitectura | SigLIP (codificador visual) + conector pixel-shuffle x4 + SmolLM2-360M (Llama, decodificador) |
+| Parametros totales | 500M (aproximado; 360M en el decodificador de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 (caché KV) |
+| Tipos de cuantizacion | Int8 (codificador visual), int4 blockwise-32 + OCTAV (decodificador), INT8 embeddings atados |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (~363 MB) para el runtime LiteRT-LM |
+| Formato de pesos | `.litertlm` (formato LiteRT-LM), fichero único de ~363 MB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un VLM de dos torres: un codificador visual SigLIP que procesa imágenes de 512×512 píxeles (1.024 parches, sin token CLS), un conector de pixel-shuffle ×4 seguido de una capa Linear que comprime la representación visual a 64 tokens de imagen, y un decodificador de lenguaje SmolLM2-360M con arquitectura Llama (dimensión 960, 32 capas, atención GQA con 15 cabezas de query y 5 de key/value). La normalización de la imagen ((x−0,5)/0,5) está incorporada dentro del codificador visual.
+El modelo sigue una arquitectura estándar de visión-lenguaje: un codificador visual SigLIP que procesa la imagen de entrada a 512×512 (1024 patches, sin token CLS), seguido de un conector pixel-shuffle x4 y una capa lineal que reduce la representación visual a 64 tokens de imagen. Estos tokens se concatenan con los tokens de texto y alimentan un decodificador SmolLM2 de 360M parámetros, con arquitectura Llama de 960 dimensiones y 32 capas, atención con Grouped Query Attention en proporción 15/5. La normalización de la imagen `(x−0.5)/0.5` está integrada en el codificador visual y el cómputo completo es de tipo entero.
 
-El modelo base es SmolVLM2-500M-Video-Instruct de Hugging Face; esta publicación es una conversión cuantizada (relación `base_model_relation: quantized`) realizada con `litert-torch`. El fichero publicado el 2026-11-13 (19:44 UTC) tiene los grafos de prefill y decode reescritos para GPU por un script separado, sin cambios en los pesos. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento original (número de tokens, composición, uso de RLHF/DPO). La conversión del codificador visual SigLIP es fiel a nivel de bit (correlación ≈ 1,0 con la salida float en CPU).
+No se dispone de información en la documentación proporcionada sobre el número de tokens de entrenamiento, composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base. La conversión a LiteRT-LM se realizó con litert-torch; el fichero publicado el 2026-11-13 a las 19:44 UTC tiene los grafos de prefill y decode reescritos para GPU mediante un script separado, sin cambios en los pesos.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales (VQA) de un solo turno.
-- Respuestas ancladas a la imagen: la model card verifica en CPU respuestas coherentes y fundamentadas en el contenido visual.
-- Procesamiento de múltiples imágenes en una misma interacción (el CLI admite `--attachment` repetido).
-- Conversación interactiva multi-turno dentro de la ventana de 2.048 tokens.
-- Ejecución totalmente offline en macOS, Linux y Windows con el mismo fichero.
-- Exposición como API local compatible con OpenAI mediante `litert-lm serve`.
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes, audio ni modo de razonamiento explícito (thinking).
+- Generación de respuestas condicionadas a imagen: descripción de imágenes, respuesta a preguntas visuales (VQA) de un solo turno.
+- Comprensión de múltiples imágenes: la CLI de LiteRT-LM permite pasar `--attachment` varias veces.
+- Generación de texto en modo conversacional interactivo.
+- Capacidades multilingües: no disponible (no se especifican idiomas soportados).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- El modelo base (SmolVLM2-500M-Video-Instruct) está orientado a vídeo, pero la conversión publicada en este repositorio corresponde a la ruta de imagen.
+- Modo de muestreo configurable (top-k, top-p); en decodificación voraz pura puede volverse repetitivo o verboso.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en aplicaciones móviles: el modelo recibe una foto redimensionada a 512×512 y devuelve una frase descriptiva; con 363 MB y cómputo entero es viable embeberlo en una app Android vía LiteRT sin depender de la nube.
-- Accesibilidad para personas con discapacidad visual: un asistente local que describa el entorno a partir de capturas de cámara, funcionando sin conectividad y con latencia de decodificación de decenas de tokens por segundo.
-- Etiquetado y moderación de contenido en el dispositivo: clasificación o descripción preliminar de imágenes antes de subirlas a un servidor, reduciendo ancho de banda y preservando la privacidad de los datos del usuario.
-- Asistencia en aplicaciones de campo sin cobertura: técnicos que fotografían equipos o documentos y reciben una descripción o respuesta textual en un portátil o tableta, usando el backend CPU de LiteRT-LM.
-- Prototipado rápido de pipelines multimodales: `litert-lm serve` expone el modelo como API compatible con OpenAI, lo que permite integrarlo en prototipos existentes sin cambiar el cliente.
-- Procesamiento por lotes de imágenes en escritorio: con 409 tok/s de prefill y 63,9 tok/s de decodificación en un Apple M4 Max (backend CPU), es adecuado para tareas de captioning a pequeña escala en local.
-- Filtro previo en sistemas de agentes: usar el modelo como primer nivel de comprensión visual (por ejemplo, detectar si una imagen contiene texto o un objeto concreto) antes de escalar a un VLM mayor.
+- Atención visual offline en móvil: describir fotografías y responder preguntas sobre ellas directamente en el dispositivo Android gracias a los 363 MB del fichero y a los 79,8 tok/s de decodificación medidos en la GPU del Galaxy S26.
+- Accesibilidad para personas con discapacidad visual: convertir una imagen capturada con la cámara en una descripción textual breve, sin enviar datos a la nube.
+- Clasificación y etiquetado ligero de imágenes en aplicaciones de campo: inspección de productos, registro de inventario o documentación fotográfica en entornos sin cobertura de red.
+- Integración en aplicaciones de escritorio multiplataforma: `litert-lm serve` expone el modelo como API local compatible con OpenAI, por lo que puede integrarse en pipelines de escritorio (macOS, Linux, Windows) para tareas de visión bajo demanda.
+- Prototipado de asistentes multimodales con coste nulo de inferencia: útil en investigación de interacción persona-máquina o en laboratorios donde no se dispone de GPU.
+- Verificación visual de documentos sencillos: responder preguntas puntuales sobre capturas o fotos (formularios, etiquetas, carteles) con la ventaja de que los datos no salen del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card (no son benchmarks de calidad tipo MMLU, sino medidas de inferencia):
-
-| Dispositivo | Backend | Prefill | Decode | TTFT |
+| Dispositivo | Backend | Prefill (256) | Decode | TTFT |
 |---|---|---|---|---|
-| Apple M4 Max (macOS), litert-lm 0.15.0, prefill 256 / decode 256 | CPU | 409 tok/s | 63,9 tok/s | 0,64 s |
-| Galaxy S26, litert-lm v0.19.0 | GPU | 1.741 tok/s (1.024 tokens) | 79,8 tok/s | no disponible |
+| Apple M4 Max (macOS) | CPU | 409 tok/s | 63,9 tok/s | 0,64 s |
+| Galaxy S26 | GPU | 1.741 tok/s (1.024 tokens) | 79,8 tok/s | no disponible |
 
-Notas: las cifras de M4 Max cubren solo la ruta de texto; el codificador visual se ejecuta una vez por imagen y no está incluido. El backend GPU de macOS no era utilizable con litert-lm 0.15.0 (devolvía secuencias de `<|endoftext|>`), aunque con 0.17.0–0.19.2 responde correctamente. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Estas cifras corresponden a la ruta de texto (el codificador visual se ejecuta una vez por imagen y no está incluido). Se midió con `litert-lm benchmark` (v0.15.0) en Apple M4 Max con `-p 256 -d 256 --runs 3`, max-num-tokens 4096, y con LiteRT-LM v0.19.0 en el caso del Galaxy S26.
+
+Nota sobre la GPU en macOS con litert-lm 0.15.0: el backend GPU devolvía una secuencia de tokens `<|endoftext|>` en lugar de una descripción, por lo que las cifras de GPU reportadas por el benchmark en esa versión (104.040 tok/s prefill, 862 tok/s decode) no son fiables y no se incluyen. Con litert-lm 0.17.0 a 0.19.2 el backend GPU de macOS sí funciona: produce la misma descripción que la CPU en una foto de dos gatos y responde 7 de 8 preguntas cortas con la v0.19.2.
+
+No se han publicado resultados de benchmarks de precisión (MMLU, VQA, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: ~363 MB para el fichero `.litertlm`; el repositorio completo ocupa 1,8 GB.
-- VRAM/RAM estimada para inferencia: no disponible de forma explícita; por el tamaño del fichero y el cómputo entero, el modelo está diseñado para ejecutarse en memoria de dispositivo, no en VRAM de GPU dedicada.
-- GPU recomendadas: no aplica en el sentido habitual; el runtime objetivo es LiteRT-LM sobre GPU integrada de móvil (verificado en Galaxy S26) y CPU de escritorio (verificado en Apple M4 Max).
-- Cabe en hardware de consumo: sí, es su propósito; verificado en un smartphone Galaxy S26 y en un Mac con Apple M4 Max.
-- Opciones de despliegue: LiteRT-LM (`litert-lm run`, `litert-lm benchmark`, `litert-lm serve` con API compatible con OpenAI). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; TTFT de 0,64 s en M4 Max (CPU, prefill de 256 tokens).
+- VRAM/disco: fichero de ~363 MB; adecuado para dispositivos con memoria muy limitada.
+- GPU recomendadas: GPU integrada de Galaxy S26 (medido); Apple Silicon (M4 Max verificado); el backend GPU de macOS funcionaba a partir de litert-lm 0.17.0.
+- Cabe en cualquier GPU de consumidor contemporánea dada la reducida huella del modelo; para su ejecución no se requiere GPU dedicada.
+- CPU: funciona en CPU de portátil (Apple M4 Max CPU: 63,9 tok/s decode con 1 hilo).
+- Opciones de despliegue: LiteRT-LM (`pip install litert-lm`), CLI `litert-lm run`, servidor local `litert-lm serve` con API compatible con OpenAI; compatible con macOS, Linux y Windows.
+- Latencia y throughput: TTFT de 0,64 s en M4 Max CPU para 256 tokens de prefill; prefill de 1.741 tok/s y decode de 79,8 tok/s en Galaxy S26 GPU.
+- Caveat de versión: con litert-lm 0.15.0 el backend GPU de macOS no es usable; actualizar a una versión 0.17.0 o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| litert-community/SmolVLM2-500M (este) | 500M (decoder 360M) | 2.048 | `.litertlm` / LiteRT-LM | Apache 2.0 | Cuantizado int4/int8, orientado a dispositivo |
-| HuggingFaceTB/SmolVLM2-500M-Video-Instruct | 500M | no disponible en la informacion | safetensors (modelo base) | Apache 2.0 | Modelo original sin cuantizar; sirve de referencia |
-| Otras alternativas de VLM pequeño | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| SmolVLM2-500M (LiteRT-LM, este) | ~500M (decoder 360M) | 2048 KV | 63,9 tok/s decode (M4 Max CPU); 79,8 tok/s (Galaxy S26 GPU) | Apache 2.0 | Hugging Face, LiteRT-LM |
+| SmolVLM2-500M-Video-Instruct (base) | ~500M | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeño (500M): en decodificación puramente greedy puede volverse repetitivo o verboso; la model card recomienda usar muestreo (por ejemplo, top-p) y limitar `max_tokens`.
-- Ventana de contexto de solo 2.048 tokens, lo que restringe conversaciones largas y el número de imágenes simultáneas.
-- Imágenes forzadas a 512×512: se pierde detalle en imágenes de alta resolución o con texto pequeño.
-- No hay información sobre sesgos, idiomas soportados ni evaluación de alucinación; al ser un VLM pequeño, el riesgo de descripciones incorrectas o inventadas en imágenes ambiguas es relevante.
-- El backend GPU de macOS falló con litert-lm 0.15.0; se recomienda CPU en escritorio con esa versión y verificar la versión del runtime.
-- Problemas conocidos de caché del CLI: descargas incompletas pueden quedar en `~/.litert-lm/cache/huggingface/litert-community/SmolVLM2-500M/` y reutilizarse sin comprobar tamaño; si el fichero se descargó antes del reemplazo del 2026-11-13, hay que borrarlo manualmente para usar la versión nueva.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución; el modelo base es de Hugging Face y esta publicación es una conversión de la comunidad, no oficial.
-- No se documenta soporte de tool calling ni de agentes; no debe asumirse en producción.
+- Alucinación: como modelo de 500M, es pequeño y puede producir respuestas incoherentes o inventadas, especialmente con preguntas complejas o imágenes ambiguas.
+- Repetición en decodificación voraz: en modo greedy puro puede volverse repetitivo y verboso; se recomienda muestreo (top-p) y un `max_tokens` razonable.
+- Contexto limitado: caché KV de 2048 tokens, aunque las imágenes se comprimen a solo 64 tokens visuales.
+- Idiomas: no se documentan los idiomas soportados, lo que impide garantizar calidad multilingüe.
+- Funcionalidades avanzadas ausentes: no hay evidencia de tool calling, uso de agentes ni razonamiento multi-paso.
+- La conversión cubre solo la ruta de imagen; no está documentada la inferencia sobre vídeo aunque el modelo base estuviese orientado a vídeo.
+- Problemas de caché de la CLI: un download incompleto en `~/.litert-lm/cache/huggingface/litert-community/SmolVLM2-500M/` puede reutilizarse sin verificar tamaño y provocar errores (bus error, código de salida 138, o error "too large for file size"). Se debe borrar el fichero cacheado y reintentar.
+- Versiones antiguas de litert-lm (<0.14.0) pueden no gestionar correctamente el fichero actual; consultar la versión recomendada del runtime.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos completos de la licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/SmolVLM2-500M
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Medición de referencia citada (LiteRT en Galaxy S26): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- Benchmark de referencia en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Runtime LiteRT: disponible en `pip install litert-lm`; la documentación no contiene URL adicional.

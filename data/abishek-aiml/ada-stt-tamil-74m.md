@@ -2,119 +2,114 @@
 
 ## Resumen
 
-ADA-STT Tamil v0.1 es un modelo de reconocimiento automático de voz (ASR) especializado en tamil, desarrollado por abishek-aiml. Se trata de un fine-tuning de OpenAI Whisper base (74 millones de parámetros) orientado a inferencia en CPU mediante CTranslate2 y faster-whisper, sin necesidad de GPU ni conexión a internet. El modelo se distribuye ya convertido a formato CTranslate2 con cuantización int8, ocupando 78 MB y unos 256 MB de RAM en ejecución.
+ADA-STT Tamil v0.1 es un modelo de reconocimiento automático del habla (ASR) especializado en tamil, desarrollado por el usuario abishek-aiml. Parte de Whisper base de OpenAI (74 millones de parámetros) y ha sido ajustado de forma supervisada sobre 354 horas de audio abierto en tamil procedente de 766 hablantes, con el objetivo de ofrecer transcripción precisa en una única lengua de bajos recursos y ejecutable en CPU convencional.
 
-El problema que resuelve es la baja precisión de Whisper en tamil: el modelo base original obtiene tasas de error de carácter (CER) de entre el 28% y el 45% en los conjuntos de prueba en tamil, mientras que este fine-tuning baja hasta el 3-11%. Lo consigue con un modelo 20 veces más pequeño que Whisper large-v3 y superándolo en todos los conjuntos de prueba reportados, lo que lo hace relevante para despliegues en dispositivos de bajos recursos, entornos sin conectividad y aplicaciones de transcripción en tiempo real sobre hardware convencional.
+El modelo se distribuye en formato CTranslate2 cuantizado a int8 (78 MB), lo que permite inferencia sin GPU a una velocidad unas 7 veces superior al tiempo real con 4 hilos de CPU y un consumo aproximado de 256 MB de RAM. Su propuesta diferencial es combinar un tamaño reducido con una tasa de error de caracteres (CER) entre el 3 % y el 7 % en conjuntos de prueba en tamil con hablantes no vistos durante el entrenamiento.
 
-El entrenamiento se realizó sobre 354 horas de audio abierto en tamil de 766 hablantes, con aumentación de datos que simula canal telefónico (8 kHz) y ruido de fondo (10-15 dB) en un 30% de los clips. La licencia es MIT, lo que permite uso comercial sin restricciones sobre los pesos.
+Es relevante ahora porque demuestra que un ajuste cuidadoso y datos de dominio (incluyendo audio simulado de línea telefónica y ruido) permiten que un modelo de 74 millones supere en tamil a Whisper large-v3, unas 20 veces más grande, lo que abre la puerta a despliegues de ASR tamil en portátiles y servidores sin acelerador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper base), convertido a CTranslate2 |
+| Arquitectura | Transformer encoder-decoder (Whisper base) |
 | Parametros totales | 74 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s nativa; recomendado procesar en fragmentos de 15 s o menos |
-| Tipos de cuantizacion | int8 (formato publicado); el modelo base admite otras cuantizaciones en CTranslate2 |
-| Idiomas soportados | Tamil (ta) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 s (recomendado trocear en segmentos de 15 s o menos) |
+| Tipos de cuantizacion | int8 (CTranslate2); pesos en float16/int8 segun exportacion a CTranslate2 |
+| Idiomas soportados | Tamil (ta); el audio en ingles debe derivarse al Whisper base original |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (repo de 0,1 GB); no se publican safetensors ni GGUF en la informacion disponible |
-| Modelo base | openai/whisper-base |
-| Tamano en disco | 78 MB (int8) |
-| RAM en ejecucion | ~256 MB |
-| Entrada | Audio mono, ventana de 30 s (recomendado 15 s) |
+| Formato de pesos | CTranslate2 (model.bin), 78 MB en int8; compatible con faster-whisper |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper base: un transformer encoder-decoder con atención completa, preprocesado log-Mel de 80 canales y decodificación autorregresiva con tokens de tarea e idioma. El fine-tuning parte de los pesos de openai/whisper-base y se exporta a CTranslate2 para aprovechar kernels optimizados de CPU, cuantización int8 y decodificación por lotes. No se documentan innovaciones arquitectónicas propias; el valor está en el ajuste de dominio y en el pipeline de despliegue.
+El modelo conserva la arquitectura Whisper base de OpenAI, un transformer encoder-decoder con 74 millones de parámetros diseñado para transcripcion de voz, y se ha exportado a CTranslate2 para inferencia optimizada en CPU con faster-whisper. El ajuste fino se realizo sobre 354 horas de audio tamil de 766 hablantes procedentes de Mozilla Common Voice Tamil (CC0 1.0), AI4Bharat Kathbath (CC BY 4.0) e IISc-MILE Tamil ASR corpus de OpenSLR 127 (CC BY 2.0), complementado con 22.000 clips de LibriSpeech train-clean-100 en ingles (CC BY 4.0) para preservar cierta capacidad multilingue. Google FLEURS (tamil) se reservo exclusivamente para prueba.
 
-Los datos de entrenamiento suman 354 horas de audio tamil de 766 hablantes, procedentes de Mozilla Common Voice Tamil (CC0), AI4Bharat Kathbath (CC BY 4.0) e IISc-MILE Tamil ASR corpus de OpenSLR 127 (CC BY 2.0). Se añadieron 22.000 clips de LibriSpeech train-clean-100 en inglés, presumiblemente para preservar el comportamiento multilingüe del modelo base. El 30% de los clips se transformaron en audio telefónico (canal de 8 kHz) y otro 30% recibió ruido de fondo de 10-15 dB. La selección de checkpoints se hizo únicamente sobre el conjunto de desarrollo, y se declara que ninguna frase ni hablante de test aparece en entrenamiento. No se menciona uso de RLHF ni DPO.
+Durante el entrenamiento se aplicaron aumentos de datos: un 30 % de los clips se transformaron en audio simulado de linea telefonica (canal de 8 kHz) y otro 30 % recibieron ruido de fondo entre 10 y 15 dB. La seleccion de checkpoints se hizo solo con el conjunto de desarrollo y se garantizo que ninguna frase ni hablante de prueba apareciera en entrenamiento. No se documenta el uso de RLHF, DPO ni otras tecnicas de alineacion; se trata de un ajuste supervisado clasico con metrica CER/WER.
 
 ## Capacidades
 
-- Transcripción de voz a texto en tamil con salida en escritura tamil.
-- Robustez ante audio telefónico simulado (8 kHz) y ruido de fondo de 10-15 dB.
-- Detección de actividad de voz integrada a través del pipeline batched de faster-whisper.
-- Procesamiento por lotes de fragmentos de audio para aumentar el throughput en CPU.
-- Inferencia offline en CPU sin GPU ni conexión a internet.
-- Descarte de silencios y ruido sin habla: 0% de clips sin voz generaron texto en las pruebas del autor.
-- No soporta tool calling ni function calling (es un modelo ASR).
-- No dispone de modo de razonamiento ni etiquetas think.
-- Capacidad multilingüe limitada: solo tamil; para inglés el autor recomienda usar Whisper base sin fine-tuning.
+- Transcripcion de voz a texto en tamil para audio de voz leida y conversacional.
+- Robustez ante audio de linea telefonica simulada (8 kHz) y ruido de fondo de 10 a 15 dB.
+- Deteccion de voz integrada mediante el pipeline batcheado de faster-whisper (VAD); clips de silencio o ruido sin habla producen 0 % de texto en las pruebas.
+- Segmentacion y transcripcion por lotes con `BatchedInferencePipeline` (beam 5, batch 4, chunk 15 s).
+- Ejecucion 100 % local en CPU, sin conexion a internet.
+- Salida sin puntuacion y con numeros escritos como palabras tamil (por ejemplo, இருபத்தி நான்கு en lugar de 24).
+- Multilingue limitado: solo tamil es el idioma objetivo; para ingles se recomienda el Whisper base original.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en tamil en portátiles sin GPU: con un factor de tiempo real de 0,13 sobre 4 hilos de CPU, una hora de audio se procesa en unos 8 minutos, troceando en fragmentos de 15 s con VAD activo.
-- Subtitulado de contenido audiovisual en tamil: el modelo genera texto sin puntuación, por lo que encaja en pipelines que añadan puntuación y segmentación posteriores; su bajo consumo (256 MB de RAM) permite ejecutarlo junto a otros procesos en el mismo servidor.
-- Digitalización de archivos de audio telefónico: el entrenamiento con canal de 8 kHz simulado y ruido de 10-15 dB lo hace adecuado para grabaciones de atención al cliente o encuestas telefónicas, donde Whisper base baja al 35,86% de CER y este modelo se queda en 6,53%.
-- Aplicaciones de accesibilidad para hablantes de tamil: dictado y transcripción en tiempo real en dispositivos de gama baja, sin dependencia de la nube, con la ventaja de privacidad que supone el procesamiento local.
-- Investigación lingüística y creación de corpus: transcripción masiva de grabaciones en tamil para anotación posterior, con la advertencia de que los números salen como palabras tamil y no como dígitos.
-- Integración en asistentes de voz embebidos: el tamaño de 78 MB y la licencia MIT permiten incluirlo en imágenes de contenedor pequeñas o en dispositivos edge con CPU ARM, siempre que se respete el troceado de 15 s.
-- Preprocesado para pipelines de NLP en tamil: transcripción previa a tareas de traducción, resumen o búsqueda, dado que el modelo produce texto plano sin puntuación que puede normalizarse después.
+- Atencion telefonica en tamil: el modelo se entrena con audio simulado de canal telefonico de 8 kHz (CER 6,53 en Kathbath phone line y 4,82 en IISc-MILE phone line), lo que lo hace adecuado para grabar y transcribir llamadas de call center sin infraestructura GPU.
+- Transcripcion de reuniones y entrevistas en portatiles: con 78 MB en int8 y 256 MB de RAM puede ejecutarse en cualquier equipo de desarrollo; troceando en bloques de 15 s se procesa audio de varios minutos con CER del 4,1 % en una grabacion de 3 minutos.
+- Subtitulado y archivado de contenido en tamil: integrable en pipelines de procesamiento por lotes mediante faster-whisper y VAD, generando transcripciones sin puntuacion que luego pueden postprocesarse.
+- Investigacion linguistica y corpus: sirve como base para construir corpus etiquetados en tamil o para estudiar variacion dialectal con hablantes no vistos (CER 5,12 en Kathbath con hablantes nuevos).
+- Asistentes de voz offline para aplicaciones locales: al no requerir red ni GPU, encaja en asistentes de escritorio o aplicaciones de accesibilidad que transcriben dictado en tamil en tiempo real (RTF 0,13 en CPU de portatil con 4 hilos).
+- Preprocesado para modelos de lenguaje: transcripcion previa a un LLM en tamil para resumir, buscar o clasificar audio; la salida sin puntuacion exige una etapa de normalizacion.
+- Evaluacion comparativa de ASR en lenguas indias: util como linea base ligera frente a Whisper small, large-v3-turbo y large-v3 en tamil, con CER claramente inferior a todos ellos.
 
 ## Benchmarks y rendimiento
 
-Tasas de error de carácter (CER %, menor es mejor) reportadas por el autor sobre listas de test fijas, en CPU de portátil, int8, beam 5 y VAD activo:
+CER (%) sobre listas de prueba fijas, CPU de portatil, int8, beam 5, VAD activado. "Unseen" indica hablantes no presentes en entrenamiento.
 
-| Conjunto de prueba | ADA-STT v0.1 (74M) | Whisper large-v3 (1.55B) | large-v3-turbo (809M) | Whisper small (244M) | Whisper base (74M) |
+| Conjunto de prueba | ADA-STT v0.1 (74M) | Whisper large-v3 (1,55B) | Whisper large-v3-turbo (809M) | Whisper small (244M) | Whisper base (74M) |
 |---|---|---|---|---|---|
 | Common Voice ta | 7,05 | 10,98 | 17,30 | 17,62 | 27,96 |
 | Kathbath, hablantes no vistos | 5,12 | 11,33 | 15,92 | 19,05 | 32,02 |
 | Kathbath, hablantes conocidos | 4,47 | 11,04 | 15,82 | 18,51 | 31,51 |
 | IISc-MILE, hablantes no vistos | 4,54 | 13,79 | 16,58 | 19,66 | 30,62 |
 | IISc-MILE, hablantes conocidos | 3,13 | 11,47 | 16,03 | 18,99 | 28,06 |
-| FLEURS ta, clips sin dígitos | 10,68 | 16,07 | 28,56 | 27,49 | 44,93 |
-| Kathbath, línea telefónica | 6,53 | 13,00 | 18,32 | 20,86 | 35,86 |
+| FLEURS ta, clips sin digitos | 10,68 | 16,07 | 28,56 | 27,49 | 44,93 |
+| Kathbath, linea telefonica | 6,53 | 13,00 | 18,32 | 20,86 | 35,86 |
 | Kathbath, ruido 10 dB | 7,52 | 14,19 | 19,91 | 24,24 | 39,37 |
-| Kathbath, teléfono y ruido | 7,18 | 13,99 | 19,64 | 23,40 | 39,08 |
-| IISc-MILE, línea telefónica | 4,82 | 14,52 | 16,14 | 20,22 | 31,54 |
+| Kathbath, linea telefonica y ruido | 7,18 | 13,99 | 19,64 | 23,40 | 39,08 |
+| IISc-MILE, linea telefonica | 4,82 | 14,52 | 16,14 | 20,22 | 31,54 |
 
-Rendimiento en velocidad (CPU de portátil, 4 hilos, int8): factor de tiempo real de 0,13 (5 s de audio en ~0,65 s), frente a 1,65 de Whisper large-v3 en el mismo hardware. Una grabación de 3 minutos alcanzó un CER del 4,1%.
+Metricas adicionales publicadas por el autor:
+
+- Clips de silencio o ruido sin voz: 0 % generaron texto.
+- Velocidad en CPU de portatil con 4 hilos e int8: factor de tiempo real 0,13 (5 s de audio en aproximadamente 0,65 s); Whisper large-v3 en la misma CPU tiene RTF 1,65.
+- Grabacion de 3 minutos: CER 4,1 %.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; consume aproximadamente 256 MB de RAM en CPU con int8.
-- GPU recomendadas: no aplica; el formato publicado es CTranslate2 para CPU. Podría ejecutarse en GPU mediante CTranslate2 con soporte CUDA, pero no está documentado por el autor.
-- GPU de consumo: irrelevante para el caso de uso previsto; el modelo está pensado para CPU.
-- Despliegue: faster-whisper (WhisperModel y BatchedInferencePipeline), paquete `ada-speech` con el comando `ada-stt`, y la API `ada.stt.Transcriber`. No se documenta soporte para vLLM, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,13 con 4 hilos de CPU e int8, es decir, unas 7,7 veces más rápido que el tiempo real. Para audio largo, trocear en fragmentos de 15 s o menos y mantener el VAD activo; con ventanas planas de 30 s el modelo omite frases completas.
-- Almacenamiento: 78 MB de pesos en un repositorio de 0,1 GB.
+- Memoria: aproximadamente 256 MB de RAM en inferencia con el modelo int8 de 78 MB.
+- GPU: no requiere GPU; el autor lo posiciona explicitamente para CPU. Es compatible con GPU mediante faster-whisper slo si se configura el dispositivo correspondiente, aunque no hay datos de rendimiento en GPU.
+- GPU de consumo: cabe sobradamente en cualquier GPU de consumo (por ejemplo RTX 4090) si se desea ejecutar en CUDA, pero no es el caso de uso principal.
+- CPU: funciona en cualquier portatil moderno; RTF 0,13 con 4 hilos.
+- Despliegue: libreria `ada-speech` (`pip install ada-speech`, comando `ada-stt`), faster-whisper (`WhisperModel` y `BatchedInferencePipeline`) y, por el formato CTranslate2, herramientas compatibles con CTranslate2. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 5 s de audio en unos 0,65 s con 4 hilos de CPU en int8; el autor recomienda chunks de 15 s o menos con VAD activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | CER en tamil (Common Voice) | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma objetivo | CER aproximado en tamil (pruebas del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ADA-STT Tamil v0.1 | 74M | 30 s nativo, recomendado 15 s | 7,05 | MIT | Hugging Face, formato CTranslate2 |
-| Whisper base (original) | 74M | 30 s | 27,96 | MIT | Hugging Face, multiples formatos |
-| Whisper small | 244M | 30 s | 17,62 | MIT | Hugging Face, multiples formatos |
-| Whisper large-v3-turbo | 809M | 30 s | 17,30 | MIT | Hugging Face, multiples formatos |
-| Whisper large-v3 | 1.55B | 30 s | 10,98 | MIT | Hugging Face, multiples formatos |
+| ADA-STT Tamil v0.1 | 74M | Tamil | 3,1-10,7 segun conjunto | MIT | Hugging Face (CTranslate2, 240 descargas) |
+| Whisper base | 74M | Multilingue | 28,0-44,9 | MIT | OpenAI / Hugging Face |
+| Whisper small | 244M | Multilingue | 17,6-27,5 | MIT | OpenAI / Hugging Face |
+| Whisper large-v3-turbo | 809M | Multilingue | 15,8-28,6 | MIT | OpenAI / Hugging Face |
+| Whisper large-v3 | 1,55B | Multilingue | 11,0-16,1 | MIT | OpenAI / Hugging Face |
 
-La comparación se limita a la familia Whisper porque no se dispone de datos de otros modelos ASR específicos para tamil en la información proporcionada.
+La comparativa se limita a los modelos Whisper evaluados por el autor en la model card; no se dispone de datos frente a otros ASR especializados en lenguas indias como AI4Bharat IndicWav2Vec en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los números se transcriben como palabras tamil (இருபத்தி நான்கு en lugar de 24) y la salida no incluye puntuación.
-- Entrenado con habla leída; no se han probado llamadas telefónicas reales, solapamiento de hablantes ni dialectos marcados. Los resultados de teléfono y ruido son simulados.
-- No se han probado frases que mezclan tamil e inglés (code-switching).
-- El audio largo funciona con fragmentos de 15 s; solo se ha validado en grabaciones de pocos minutos, no de horas. Con ventanas de 30 s omite frases.
-- Solo tamil: para inglés el autor recomienda el Whisper base original, mucho mejor en ese idioma.
-- Riesgo de alucinación inherente a los modelos Whisper en segmentos con ruido o silencio, aunque el autor reporta 0% de texto en clips sin habla con VAD activo.
-- Sesgos no documentados: no se detalla la distribución demográfica de los 766 hablantes ni posibles sesgos de dialecto o género.
-- Licencia MIT en los pesos, pero se pide atribuir los corpus de entrenamiento (Common Voice CC0, Kathbath CC BY 4.0, IISc-MILE CC BY 2.0, LibriSpeech CC BY 4.0).
-- El repo tiene 40 descargas y 2 likes en el momento de la consulta; es un modelo reciente con validación externa limitada.
+- Los numeros se transcriben como palabras tamil y la salida carece de puntuacion; no es apto para transcripcion literal con cifras y signos sin una etapa de postprocesado.
+- Entrenado sobre voz leida: llamadas reales, hablantes que se solapan y dialectos muy marcados no han sido evaluados; las pruebas de telefono y ruido son simuladas.
+- Oraciones que mezclan tamil e ingles no se han probado.
+- Audio largo: solo validado con trozos de 15 s y grabaciones de unos pocos minutos; no hay pruebas con horas de audio.
+- Con ventanas estandar de 30 s el modelo omite frases completas, segun advierte el propio autor; es obligatorio activar VAD y trocear.
+- Solo tamil: para audio en ingles rinde peor que el Whisper base original y el autor recomienda usar el modelo base para ese idioma.
+- Licencia MIT en pesos, heredada de Whisper, pero la atribucion de los conjuntos de datos (Common Voice CC0, Kathbath CC BY 4.0, IISc-MILE CC BY 2.0, LibriSpeech CC BY 4.0, FLEURS CC BY 4.0) debe respetarse.
+- Riesgo de alucinacion y sesgo: no se documentan analisis especificos de sesgo; al derivar de Whisper base conviene validar en produccion sobre el dominio concreto y revisar clips sin voz.
+- Modelo con pocas descargas (240) y 4 likes: comunidad reducida, sin garantia de mantenimiento continuo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abishek-aiml/ada-stt-tamil-74m
+- Hugging Face: https://huggingface.co/abishek-aiml/ada-stt-tamil-74m
 - Modelo base: https://huggingface.co/openai/whisper-base
-- Paper de Whisper (Radford et al.): https://arxiv.org/abs/2212.04356
-- IISc-MILE, subword dictionary learning: https://arxiv.org/abs/2207.13331
-- IISc-MILE, subword grammar modeling: https://arxiv.org/abs/2207.13333
+- Paper IISc-MILE Tamil/Kannada (arXiv:2207.13331): https://arxiv.org/abs/2207.13331
+- Paper IISc-MILE Tamil/Kannada (arXiv:2207.13333): https://arxiv.org/abs/2207.13333
 - Mozilla Common Voice: https://commonvoice.mozilla.org/
-- AI4Bharat Kathbath: https://huggingface.co/datasets/ai4bharat/Kathbath
+- AI4Bharat Kathbath: https://huggingface.co/datasets/ai4bharat/kathbath
 - IISc-MILE Tamil ASR corpus (OpenSLR 127): https://www.openslr.org/127/
 - Google FLEURS: https://huggingface.co/datasets/google/fleurs
-- faster-whisper: https://github.com/SYSTRAN/faster-whisper
-- CTranslate2: https://github.com/OpenNMT/CTranslate2

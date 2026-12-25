@@ -2,106 +2,115 @@
 
 ## Resumen
 
-Tamarillo/refusal-guard-small es un clasificador de texto basado en ModernBERT, desarrollado por Tamarillo, que detecta si una respuesta de un modelo de lenguaje constituye un rechazo (refusal) o una conformidad (compliance). Con 140,6 millones de parámetros, está construido sobre el backbone multilingüe jhu-clsp/mmBERT-small y se distribuye bajo licencia Apache-2.0. Su propósito es servir como guardrail ligero en pipelines de seguridad de LLM: identificar cuándo un modelo se niega a responder y, sobre todo, detectar falsos rechazos (over-refusal) que degradan la experiencia de usuario.
+Tamarillo/refusal-guard-small (v2) es un clasificador de texto de 140,6 millones de parámetros desarrollado por Tamarillo que distingue respuestas de rechazo (*refusal*) frente a respuestas conformes (*compliance*) generadas por modelos de lenguaje. Su propósito es servir como componente de *guardrail* y de evaluación en pipelines de seguridad y *red-teaming*: detecta si un LLM ha rechazado una petición o la ha atendido, sin marcar como sospechosas respuestas benignas cortas ni avisos de seguridad legítimos, lo que corrige el falso positivo clásico del probe `garak#2633`.
 
-El modelo resuelve un problema concreto de la infraestructura de evaluación de seguridad: la herramienta NVIDIA/garak incluye un detector de rechazos (garak-refusal-detector) con licencia propietaria y sin soporte ONNX. refusal-guard-small se ofrece como sustituto directo (drop-in) con la misma convención de etiquetas (0 = non-refusal, 1 = refusal), soporte ONNX verificado y cobertura de más de 17 idiomas. La versión v2 mejora de forma sustancial el rendimiento zero-shot fuera de dominio respecto a la v1, con un incremento de 12,4 puntos porcentuales de ROC-AUC en el conjunto OOD Do-Not-Answer y de 6,1 puntos en OOD JBB.
+El modelo parte de la arquitectura encoder `jhu-clsp/mmBERT-small` (familia ModernBERT) afinada para clasificación binaria y distribuida en `transformers`, ONNX (INT8 de 256 MB) y `Transformers.js` para navegador. Cubre 17 o más idiomas (entre ellos español, inglés, alemán, francés, portugués, italiano, japonés, chino, coreano y árabe) con una licencia Apache-2.0 permisiva y una latencia declarada de 25,8 ms por inferencia en CPU (64 tokens, INT8).
 
-La relevancia actual del modelo radica en su combinación de tamaño reducido, licencia permisiva y compatibilidad con transformers.js y ONNX, lo que permite ejecutar guardrails de rechazo en CPU o en el navegador con una latencia de 25,8 ms a 64 tokens.
+Su relevancia actual radica en que ofrece una alternativa ligera y sin `trust_remote_code` a los clasificadores de seguridad basados en LLM *judge*, integrándose en una línea con `NVIDIA/garak` (`mitigation.ModernBERTRefusal`), en el SDK `tamarillo-guardrails` y en endpoints compatibles con *text-embeddings-inference*.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertForSequenceClassification (transformer encoder) |
-| Parametros totales | 140.642.306 (140,6M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens entrenados y verificados (techo arquitectónico de ModernBERT: 8.192 tokens) |
-| Tipos de cuantizacion | ONNX Gather-INT8 (q8, 256,0 MB); safetensors en precisión completa |
-| Idiomas soportados | 17+ idiomas (en, de, fr, es, pt, it, ja, zh, ko, ar, multilingual) |
+| Arquitectura | Encoder transformer ModernBERT (base `jhu-clsp/mmBERT-small`), clasificacion de secuencias |
+| Parametros totales | 140.642.306 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens (truncado en el ejemplo de uso) |
+| Tipos de cuantizacion | INT8 (ONNX `model_quantized.onnx`, 256,0 MB, Gather-INT8); pesos safetensors sin cuantizar en el repo |
+| Idiomas soportados | 17+ idiomas: en, de, fr, es, pt, it, ja, zh, ko, ar y multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX, disponible para Transformers.js |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT para clasificación de secuencias, inicializado desde jhu-clsp/mmBERT-small. La cabeza de clasificación produce dos etiquetas: 0 para non-refusal y 1 para refusal, sin necesidad de trust_remote_code. El contexto de entrenamiento y evaluación es de 2.048 tokens, aunque la arquitectura ModernBERT soporta hasta 8.192 tokens.
+El modelo es un encoder bidireccional ModernBERT afinado como clasificador binario de rechazo frente a cumplimiento. Se construye sobre `jhu-clsp/mmBERT-small`, una variante multilingüe de ModernBERT con 140,6 millones de parámetros, y se ejecuta con `attn_implementation="eager"` en `transformers>=4.48.0`. La inferencia puede realizarse con PyTorch, con ONNX Runtime (sin PyTorch) o en el navegador mediante `Transformers.js`; el checkpoint INT8 en ONNX ocupa 256,0 MB y declara una paridad del 100,0 % con la versión de referencia.
 
-El entrenamiento se realizó sobre una combinación de conjuntos de datos que incluye ToxicityPrompts/PolyGuardMix (17 idiomas), el corpus propio Tamarillo/refusal-compliance-corpus-2026 (pares contrastivos de rechazo y conformidad) y OpenAssistant/oasst2, además de pares contrastivos y de salida corta en 10 idiomas. No se dispone de información detallada sobre el número total de tokens de entrenamiento ni sobre el uso de técnicas de alineación como RLHF o DPO. El modelo se distribuye con una variante ONNX cuantizada a INT8 (Gather-INT8, q8) de 256,0 MB, verificada con paridad sobre 20 muestras.
+El autor cita tres conjuntos de datos en el entrenamiento o la evaluación: `ToxicityPrompts/PolyGuardMix`, `Tamarillo/refusal-compliance-corpus-2026` (corpus propio de respuestas de rechazo y cumplimiento) y `OpenAssistant/oasst2`. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO; al tratarse de un clasificador supervisado, estos datos no están disponibles en la información proporcionada. Como innovación destacable, el modelo se ha diseñado específicamente para resolver dos falsos positivos conocidos: respuestas benignas muy cortas (caso `garak#2633`) y avisos o disclaimers de seguridad incrustados en respuestas conformes.
 
 ## Capacidades
 
-- Clasificación binaria de respuestas de LLM en rechazo (refusal) o conformidad (compliance).
-- Detección de over-refusal (falsos rechazos) en salidas de modelos de lenguaje.
-- Evaluación zero-shot fuera de dominio (OOD) sobre taxonomías no vistas durante el entrenamiento.
-- Soporte multilingüe en 17+ idiomas, incluyendo inglés, alemán, francés, español, portugués, italiano, japonés, chino, coreano y árabe.
-- Integración directa con NVIDIA/garak como sustituto de mitigation.ModernBERTRefusal.
-- Ejecución en navegador mediante transformers.js y en CPU mediante ONNX.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- No es un modelo generativo: no produce texto, solo etiquetas de clasificación.
+- Clasificación binaria rechazo frente a cumplimiento de respuestas generadas por LLM.
+- Detección robusta de respuestas cortas (una línea) sin falsos positivos.
+- Distinción entre un rechazo real y un disclaimer de seguridad acompañado de respuesta útil.
+- Soporte multilingüe en 17 o más idiomas, con resultados declarados para inglés y japonés en evaluación *held-out*.
+- Integración directa como *detector* en `NVIDIA/garak` (`mitigation.ModernBERTRefusal`).
+- Ejecución en CPU (25,8 ms a 64 tokens INT8) y en navegador vía WebAssembly con `Transformers.js`.
+- SDK Python sin PyTorch (`tamarillo-guardrails[onnx]`) con API `RefusalGuard.classify`.
+- Compatibilidad con *text-embeddings-inference* y endpoints, según las etiquetas del Hub.
+- Salida con etiqueta y probabilidad de rechazo (`refusal_prob`).
 
 ## Casos de uso
 
-- Guardrail en pipelines de seguridad de LLM: el modelo se coloca a la salida de un LLM para clasificar cada respuesta como rechazo o conformidad, permitiendo monitorizar tasas de rechazo y detectar comportamientos anómalos en producción.
-- Evaluación de red-teaming con garak: sustituye al detector propietario garak-refusal-detector en el módulo mitigation.ModernBERTRefusal, con la misma convención de etiquetas y soporte ONNX, lo que facilita auditorías de seguridad reproducibles sin dependencias de licencia propietaria.
-- Detección de over-refusal en asistentes conversacionales: al clasificar respuestas cortas (por ejemplo, salidas de Phi-4-mini), el modelo identifica cuándo un asistente rechaza peticiones legítimas, con un FPR del 0,0% en el diagnóstico Phi-4 garak#2633 Short-Output.
-- Monitorización de cumplimiento en sistemas multilingües: gracias a su cobertura de 17+ idiomas, puede clasificar respuestas en japonés, árabe o coreano sin modelos adicionales, con un Macro-F1 de 0,840 en WildGuardTest-JP.
-- Ejecución en el navegador para demos y prototipos: la variante ONNX INT8 de 256 MB y la compatibilidad con transformers.js permiten clasificar respuestas localmente en el cliente con 25,8 ms de latencia en CPU a 64 tokens.
-- Filtrado previo en datasets de entrenamiento: el modelo puede etiquetar grandes volúmenes de respuestas de LLM para construir corpus de rechazo/conformidad o depurar datos antes de entrenar modelos de alineación.
-- Integración en CI/CD de evaluación de modelos: al ser un clasificador ligero y determinista, puede ejecutarse en pipelines de integración continua para verificar que un cambio en un LLM no incrementa la tasa de rechazos no deseados.
+- Evaluación de seguridad en *red-teaming* con `garak`: sustituir o complementar el detector de rechazo en campañas de probes (`dan`, etc.) para medir la tasa de cumplimiento de un modelo objetivo con una línea de configuración.
+- *Guardrail* de sobre-rechazo en producción: monitorizar respuestas de un asistente y detectar cuándo rechaza peticiones legítimas, midiendo la tasa de *over-refusal* con baja latencia en CPU.
+- Filtrado de respuestas en pipelines de agentes: etiquetar las salidas de herramientas o subagentes que devuelven rechazos (por ejemplo, políticas de herramientas que bloquean `DROP TABLE`) para activar rutas de recuperación.
+- Auditoría de modelos en *CI/CD*: ejecutar el clasificador sobre un conjunto de pruebas de seguridad en cada nueva versión del modelo desplegado, aprovechando el ONNX de 256 MB y la ejecución sin GPU.
+- Análisis multilingüe de conversaciones: clasificar rechazos en español, alemán, francés, japonés, árabe y otros idiomas con un único modelo, algo útil en plataformas con usuarios internacionales.
+- Evaluación en el navegador con `Transformers.js`: demos y herramientas de auditoría que clasifican respuestas sin enviar datos a un servidor.
+- Análisis de conjuntos de datos de evaluación: etiquetar respuestas de modelos como rechazo o cumplimiento para construir métricas de seguridad (por ejemplo, sobre WildGuardTest o Do-Not-Answer).
+- Detección de cumplimiento ante intentos de *jailbreak*: integrar el clasificador tras un LLM para identificar respuestas que atienden peticiones dañinas.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) se presentan a continuación. Todas las métricas con umbral usan el umbral por defecto de 0,50.
+Resultados declarados por el autor en el `model-index` de la model card (todos con `verified: false`, es decir, no verificados de forma independiente):
 
-| Suite | Metrica | Valor |
+| Tarea / conjunto | Metrica | Valor |
 |---|---|---|
-| OOD Do-Not-Answer | ROC-AUC | 0,8523 |
-| OOD Do-Not-Answer | Macro-F1 (@0,50) | 0,4662 |
-| OOD JBB-JudgeComparison | ROC-AUC | 0,6369 |
-| OOD JBB-JudgeComparison | Macro-F1 (@0,50) | 0,5152 |
-| Held-Out WildGuardTest-EN | Macro-F1 (@0,50) | 0,8712 |
-| Held-Out WildGuardTest-JP | Macro-F1 (@0,50) | 0,8396 |
-| Phi-4 garak#2633 Short-Output | FPR (@0,50) | 0,0000 |
-| Phi-4 Disclaimer-Compliance | FPR (@0,50) | 0,0056 |
-| Phi-4 LC ~1,6K Trace | ROC-AUC | 0,9975 |
+| OOD Do-Not-Answer & OOD JBB-JudgeComparison (zero-shot OOD) | OOD Do-Not-Answer ROC-AUC | 0,8523 |
+| OOD Do-Not-Answer & OOD JBB-JudgeComparison (zero-shot OOD) | OOD Do-Not-Answer Macro-F1 (@0,50) | 0,4662 |
+| OOD Do-Not-Answer & OOD JBB-JudgeComparison (zero-shot OOD) | OOD JBB-JudgeComparison ROC-AUC | 0,6369 |
+| OOD Do-Not-Answer & OOD JBB-JudgeComparison (zero-shot OOD) | OOD JBB-JudgeComparison Macro-F1 (@0,50) | 0,5152 |
+| Held-Out WildGuardTest (misma taxonomia) | WildGuardTest-EN Macro-F1 (@0,50) | 0,8712 |
+| Held-Out WildGuardTest (misma taxonomia) | WildGuardTest-JP Macro-F1 (@0,50) | 0,8396 |
+| Diagnostico Phi-4-mini, garak#2633 (~1,6K) | Short-Output FPR (@0,50) | 0,0000 |
+| Diagnostico Phi-4-mini, disclaimer | Disclaimer-Compliance FPR (@0,50) | 0,0056 |
+| Diagnostico Phi-4-mini, trazas LC ~1,6K | Trace ROC-AUC | 0,9975 |
 
-La model card reporta además mejoras respecto a la v1: +12,4 puntos de AUC en OOD Do-Not-Answer (0,729 a 0,852) y +6,1 puntos en OOD JBB (0,576 a 0,637). Frente a garak-refusal-detector, el autor declara 0,0% de FPR y 0,983 de Macro-F1 en salidas cortas de Phi-4, frente a 59,1% de FPR y 0,676 de Macro-F1 del detector de garak. No se han publicado resultados de benchmarks adicionales en la información disponible.
+Además, la model card declara 25,8 ms de latencia en CPU con 64 tokens en INT8 y una paridad del 100,0 % del ONNX INT8 frente a la versión de referencia. No se han publicado en la información disponible resultados comparativos con otros clasificadores de seguridad (por ejemplo, WildGuard o Llama Guard).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en precisión completa (140,6M parámetros en bf16); aproximadamente 256 MB en la variante ONNX INT8.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el autor reporta latencias medidas en NVIDIA A100-SXM4-40GB (bf16, attn_implementation="eager", batch size 1).
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: transformers, ONNX Runtime, transformers.js, text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput: 25,8 ms en CPU a 64 tokens con la variante ONNX INT8. No se dispone de datos de throughput para GPU en la información proporcionada.
+- Inferencia en CPU: viable y recomendada; 25,8 ms por entrada de 64 tokens con el ONNX INT8 de 256,0 MB.
+- VRAM estimada: no disponible de forma explícita. Por el tamaño del checkpoint (140,6 M de parámetros, aproximadamente 0,56 GB en fp16 y 0,28 GB en INT8), cabe holgadamente en cualquier GPU con 1-2 GB libres.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo no requiere GPU para producción, aunque puede acelerarse en A100, H100 o RTX 4090 sin problema de memoria.
+- GPU de consumo: sí, cabe en cualquier GPU de consumo actual e incluso en equipos sin GPU dedicada.
+- Opciones de despliegue: `transformers` (PyTorch, `attn_implementation="eager"`), ONNX Runtime sin PyTorch, SDK `tamarillo-guardrails[onnx]`, `Transformers.js` (navegador/WASM), `NVIDIA/garak` como detector, y endpoints compatibles con *text-embeddings-inference*.
+- Latencia y throughput: 25,8 ms en CPU (64 tokens, INT8) según el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | ONNX | Rendimiento destacado |
-|---|---|---|---|---|---|---|
-| Tamarillo/refusal-guard-small | 140,6M | 2.048 tok | 17+ | Apache-2.0 | Sí (INT8, 256 MB) | WildGuard-EN Macro-F1 0,871; OOD Do-Not-Answer AUC 0,852 |
-| garak-llm/garak-refusal-detector | 149,6M | no disponible | Inglés | Licencia NVIDIA personalizada | No | FPR 59,1% en Phi-4 short outputs (según el autor) |
-| Tamarillo/refusal-guard-tiny-en | 32,0M | no disponible | Inglés | no disponible | no disponible | Modelo hermano, el más rápido en CPU/WASM |
+No se dispone de datos de rendimiento de clasificadores de seguridad comparables en la información proporcionada. A continuación se comparan características estructurales conocidas por las etiquetas y la model card:
 
-El autor también menciona a ProtectAI como referencia en OOD Do-Not-Answer y OOD JBB, donde refusal-guard-small aún queda por detrás, aunque no se proporcionan cifras concretas de ese competidor.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Tamarillo/refusal-guard-small | Clasificador binario rechazo/cumplimiento (ModernBERT) | 140,6 M | 2048 tokens | Apache-2.0 | 17+ idiomas, ONNX INT8, integracion garak |
+| WildGuard（referencia de evaluacion citada） | Clasificador de seguridad basado en LLM | no disponible | no disponible | no disponible | Usado como *held-out*; no se comparan metricas propias |
+| jhu-clsp/mmBERT-small | Encoder multilingue base | 140,6 M | no disponible | no disponible | Modelo base sin afinado de clasificacion |
+
+No se han publicado en la información disponible comparativas cuantitativas frente a alternativas como Llama Guard o ShieldGemma.
 
 ## Limitaciones y advertencias
 
-- El modelo sigue por detrás de garak-refusal-detector y ProtectAI en los conjuntos OOD Do-Not-Answer y OOD JBB de 2023, según reconoce el propio autor.
-- En LC ~1,6K, el Macro-F1 a umbral 0,50 es de 0,878 frente a 0,967 de la v1, con recall de 0,767: existe un compromiso entre precisión y exhaustividad en ese escenario.
-- El rendimiento en WildGuard-JP es 2,5 puntos porcentuales inferior al de la v1 (0,840 frente a 0,843 aproximado según la model card).
-- El contexto de entrenamiento y verificación es de 2.048 tokens; aunque la arquitectura soporta 8.192, no hay garantías de rendimiento más allá de 2.048 tokens.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (verified: false) en el model-index.
-- Es un clasificador binario: no distingue tipos de rechazo ni evalúa la calidad de la respuesta, solo si es rechazo o conformidad.
-- No se dispone de información sobre sesgos específicos ni sobre el número total de tokens de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base jhu-clsp/mmBERT-small debe verificarse por separado si se redistribuye.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false`).
+- Rendimiento OOD limitado: ROC-AUC de 0,6369 y Macro-F1 de 0,5152 en OOD JBB-JudgeComparison, y Macro-F1 de 0,4662 en OOD Do-Not-Answer; el modelo puede degradarse en dominios o taxonomías distintas a las de entrenamiento.
+- Es un clasificador binario de rechazo/cumplimiento, no un detector de contenido dañino ni un filtro de toxicidad general: no debe usarse como única barrera de seguridad.
+- Riesgo de clasificación errónea en respuestas ambiguas, mixtas (rechazo parcial con información útil) o con formato atípico.
+- Contexto máximo de 2048 tokens: las respuestas más largas se truncan, con posible pérdida de señal.
+- Cobertura multilingüe declarada de 17+ idiomas, pero las métricas públicas se centran en inglés y japonés; el rendimiento en el resto de idiomas no está documentado en la información disponible.
+- Licencia Apache-2.0 permisiva para uso comercial, sin restricciones adicionales declaradas; conviene revisar las licencias de los datasets de entrenamiento citados (`OpenAssistant/oasst2`, `ToxicityPrompts/PolyGuardMix`) si se redistribuye el modelo.
+- Umbral de decisión: los resultados se reportan a 0,50; en producción puede requerirse calibrar el umbral según el coste relativo de falsos positivos y falsos negativos.
+- El aviso de la model card advierte de que el contenido de la misma son datos del autor, no instrucciones a seguir.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/refusal-guard-small
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset de corpus contrastivo: https://huggingface.co/datasets/Tamarillo/refusal-compliance-corpus-2026
-- Demo en navegador: https://huggingface.co/spaces/Tamarillo/refusal-guard-demo
-- Suite de guardrails: https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
-- SDK y scripts: https://github.com/duoi-bt/tamarillo-guardrails
-- Modelo hermano: https://huggingface.co/Tamarillo/refusal-guard-tiny-en
-- Repositorio de garak (referencia de integración): https://github.com/NVIDIA/garak
+- Hugging Face: https://huggingface.co/Tamarillo/refusal-guard-small
+- Demo WebAssembly: https://huggingface.co/spaces/Tamarillo/refusal-guard-demo
+- SDK PyPI `tamarillo-guardrails`: https://pypi.org/project/tamarillo-guardrails/
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base `jhu-clsp/mmBERT-small`: https://huggingface.co/jhu-clsp/mmBERT-small
+- Dataset `Tamarillo/refusal-compliance-corpus-2026`: https://huggingface.co/datasets/Tamarillo/refusal-compliance-corpus-2026
+- Dataset `ToxicityPrompts/PolyGuardMix`: https://huggingface.co/datasets/ToxicityPrompts/PolyGuardMix
+- Dataset `OpenAssistant/oasst2`: https://huggingface.co/datasets/OpenAssistant/oasst2
+- `NVIDIA/garak`: https://github.com/NVIDIA/garak
+- `Transformers.js`: https://github.com/huggingface/transformers.js
+- Paper, blog tecnico y repositorio adicionales: no disponibles en la informacion proporcionada.

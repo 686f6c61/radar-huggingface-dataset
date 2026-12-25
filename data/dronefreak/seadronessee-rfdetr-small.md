@@ -2,11 +2,11 @@
 
 ## Resumen
 
-SeaDronesSee RF-DETR Small es un modelo de deteccion de objetos ajustado por el usuario dronefreak a partir del checkpoint Roboflow/rf-detr-small, especializado en escenas maritimas captadas desde drones (UAV). Resuelve la deteccion de nadadores, embarcaciones, motos de agua, boyas y equipos de salvamento en mar abierto, un escenario con objetos pequenos, poco contraste y fuerte desbalance de clases.
+`dronefreak/seadronessee-rfdetr-small` es un modelo de deteccion de objetos entrenado por el usuario dronefreak mediante un ajuste fino de `Roboflow/rf-detr-small` sobre el conjunto de datos SeaDronesSee, un benchmark maritimo de imagenes aereas tomadas desde drones para la deteccion de personas y embarcaciones en mar abierto. El modelo emplea la arquitectura RF-DETR (Real-Time Detection Transformer), un detector basado en transformer con backbone DINOv2 que Roboflow propuso como alternativa en tiempo real a los detectores YOLO.
 
-El modelo parte de la arquitectura RF-DETR (Real-Time Detection Transformer), un detector basado en transformer con backbone DINOv2, y se ha entrenado sobre el dataset SeaDronesSee con la receta y evaluacion de DetectionBench. Cuenta con 32,1 millones de parametros y un tamano de repositorio de 0,3 GB, lo que lo situa en la gama ligera de detectores en tiempo real.
+El modelo resuelve la deteccion de cinco clases concretas: nadador (`swimmer`), barco (`boat`), moto de agua (`jetski`), material de salvamento (`life_saving_appliances`) y boya (`buoy`). Su relevancia radica en que combina un rendimiento competitivo en deteccion de objetos pequenos y de bajo contraste sobre agua con una latencia muy baja: 1,63 ms por imagen (aproximadamente 612 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER, sin necesidad de NMS.
 
-Es relevante ahora porque ofrece una alternativa open source (Apache 2.0) y ligera para busqueda y rescate maritimo con drones, con resultados declarados de 80,97 mAP@50 y 45,31 mAP@50-95 en el split de validacion a 512 px, compitiendo en su rango de parametros con detectores YOLO de ultima generacion.
+El modelo tiene 32,1 millones de parametros y se distribuye en un repositorio de 0,3 GB bajo licencia Apache 2.0. Esta orientado a aplicaciones de busqueda y rescate maritimo, vigilancia con UAV y analisis de escenas acuaticas desde dron.
 
 ## Especificaciones tecnicas
 
@@ -14,110 +14,115 @@ Es relevante ahora porque ofrece una alternativa open source (Apache 2.0) y lige
 |---|---|
 | Arquitectura | RF-DETR (Real-Time Detection Transformer) con backbone DINOv2 |
 | Parametros totales | 32,1 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se menciona bf16 en TensorRT; no se documentan otras) |
 | Idiomas soportados | no disponible (modelo de vision) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint PyTorch (`checkpoint_best_total.pth`); el repositorio incluye safetensors segun los tags |
+| Formato de pesos | `.pth` (PyTorch); el repo incluye safetensors segun las etiquetas |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de objetos basado en transformer (RF-DETR) que emplea un backbone DINOv2 para extraer caracteristicas visuales, seguido de un decoder de deteccion tipo DETR. Se trata de un ajuste fino del checkpoint Roboflow/rf-detr-small sobre el dataset SeaDronesSee, realizado con el framework DetectionBench. El entrenamiento se ejecuto durante 500 epocas planificadas, con parada temprana en la epoca 148 (paciencia 100), batch de 6, imagenes de 512 px, optimizador AdamW con learning rate 0,0001 y semilla 42.
+El modelo es un ajuste fino de `Roboflow/rf-detr-small`, un detector de objetos basado en transformer (DETR) que utiliza DINOv2 como backbone visual y una cabeza de deteccion especifica para la tarea. A diferencia de los detectores YOLO clasicos, RF-DETR no requiere supresion de no maximos (NMS) en inferencia, lo que simplifica el pipeline y reduce la latencia. La arquitectura se describe en el articulo RF-DETR presentado en ICLR 2026 (arXiv:2511.09554).
 
-El dataset SeaDronesSee presenta un desbalance de clases severo: `swimmer` (64,22%) y `boat` (22,55%) concentran aproximadamente el 87% de las cajas anotadas, mientras que `life_saving_appliances` apenas representa el 1,60%. Ademas, es un dataset dominado por objetos pequenos: alrededor del 79% de las cajas cubren menos del 0,1% del area de la imagen, con nadadores y boyas como objetivos de bajo contraste sobre el agua. No se indica en la informacion disponible si se aplicaron tecnicas de aumento de datos, reequilibrado de clases o decodificacion especulativa.
+El ajuste fino se realizo con el recetario de DetectionBench sobre el conjunto SeaDronesSee: 500 epocas configuradas, detenidas en la epoca 148 por paciencia de 100, batch de 6, resolucion de 512 px, optimizador AdamW con learning rate 0,0001 y semilla 42. El dataset de entrenamiento presenta un fuerte desequilibrio de clases: `swimmer` (64,22 %) y `boat` (22,55 %) concentran aproximadamente el 87 % de las cajas anotadas, mientras que `life_saving_appliances` apenas representa el 1,60 %. Ademas, es un dataset dominado por objetos pequenos: alrededor del 79 % de las cajas cubren menos del 0,1 % del area de la imagen.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes aereas y maritimas: nadadores, embarcaciones, motos de agua, boyas y equipos de salvamento.
-- Deteccion de objetos pequenos y de bajo contraste sobre superficies de agua.
-- Inferencia en tiempo real gracias a la arquitectura RF-DETR y al tamano reducido (32,1 M de parametros).
-- API de prediccion sencilla mediante la libreria `rfdetr` (`model.predict` con umbral de confianza configurable).
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues, al ser un modelo exclusivamente de vision.
-- No se dispone de informacion sobre modos especiales (thinking, vision multimodal, audio) mas alla de la deteccion de objetos.
+- Deteccion de objetos en imagenes aereas maritimas con cinco clases: nadador, barco, moto de agua, material de salvamento y boya.
+- Deteccion de objetivos pequenos y de bajo contraste sobre agua, gracias al backbone DINOv2 y a la resolucion de entrenamiento de 512 px.
+- Inferencia en tiempo real con latencia de 1,63 ms por imagen (612 FPS) en TensorRT bf16 sobre RTX 4070 SUPER.
+- No requiere NMS en el posprocesado, lo que reduce la complejidad del pipeline de despliegue.
+- Soporte de umbral de confianza configurable en la API (`threshold=0.25` en el ejemplo de uso).
+- Capacidad de integracion via la libreria `rfdetr` y `huggingface_hub`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo ni procesamiento de lenguaje natural: es un modelo exclusivamente de vision por computador.
 
 ## Casos de uso
 
-- Busqueda y rescate maritimo con drones: el modelo detecta nadadores y embarcaciones en imagenes captadas desde UAV, lo que permite localizar personas en el agua en operaciones de salvamento gracias a su entrenamiento especifico en SeaDronesSee.
-- Vigilancia costera automatizada: integrado en un pipeline de video aereo, puede monitorizar playas y zonas de baño para detectar nadadores fuera de zona o embarcaciones no autorizadas.
-- Gestion de trafico maritimo en puertos y litoral: la clase `boat` alcanza 95,32 mAP@50, lo que lo hace adecuado para conteo y seguimiento de embarcaciones en aguas abiertas.
-- Monitorizacion de motos de agua y embarcaciones recreativas: la clase `jetski` obtiene 91,65 mAP@50, util para control de zonas de recreo y seguridad nautica.
-- Deteccion de boyas y balizamiento: con 78,44 mAP@50 en `buoy`, puede emplearse para inventariar y verificar senalizacion maritima desde el aire.
-- Sistemas de alerta en plataformas de salvamento: la deteccion de `life_saving_appliances` (66,46 mAP@50) permite comprobar la presencia y estado de equipos de salvamento en embarcaciones o instalaciones.
-- Prototipado rapido en investigacion de vision por computador: al ser un modelo ligero y con licencia Apache 2.0, sirve como linea base para experimentos de deteccion aerea y comparativas con detectores YOLO.
+- Busqueda y rescate maritimo con drones: el modelo detecta nadadores y material de salvamento en imagenes aereas sobre agua, adecuado para sistemas de vigilancia que analizan flujos de video en tiempo real gracias a su latencia de 1,63 ms por frame.
+- Vigilancia costera automatizada: deteccion de embarcaciones y motos de agua en zonas de navegacion para alertas de trafico maritimo o control de areas restringidas.
+- Monitorizacion de competiciones y eventos acuaticos: identificacion de nadadores y boyas en pruebas de natacion en aguas abiertas o triatlones.
+- Analisis de imagenes de UAV para investigacion en vision por computador: punto de partida para experimentos sobre deteccion de objetos pequenos en escenarios maritimos, con pesos disponibles y recetario reproducible en DetectionBench.
+- Sistemas de alerta temprana en playas y puertos: deteccion de personas en el agua y embarcaciones en zonas de bano para activar protocolos de seguridad.
+- Procesamiento por lotes de archivos de imagen para catalogacion y anotacion asistida de datasets maritimos, aprovechando que el modelo no necesita NMS y simplifica el pipeline.
+- Integracion en plataformas de analisis de video con GPU consumer: al caber en tarjetas como la RTX 4070 SUPER con margen amplio, permite desplegar inferencia en tiempo real en estaciones de trabajo o equipos embarcados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de validacion de SeaDronesSee a 512 px (metrica Supervision mAP; precision y recall al umbral de confianza que maximiza F1 con IoU 0,5). No verificados.
+Resultados declarados por el autor en el model-index (evaluados en el split `valid` a 512 px con Supervision mAP; los valores de precision y recall se miden en el umbral de confianza que maximiza F1 con IoU 0,5):
 
 | Metrica | Valor |
-|---|---:|
-| mAP@50 | 80,97 |
-| mAP@50-95 | 45,31 |
-| Precision | 85,68 |
-| Recall | 80,16 |
+|---|---|
+| mAP@50 (val split) | 80,97 |
+| mAP@50-95 (val split) | 45,31 |
+| Precision (val split) | 85,68 |
+| Recall (val split) | 80,16 |
 
-Resultados por clase (split de validacion):
+Comparativa con otros modelos del zoo de SeaDronesSee del mismo autor (mismos datos de evaluacion, latencia medida en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS para YOLOv8/YOLO11):
+
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
+|---|---:|---:|---:|---:|---:|
+| RF-DETR Medium | 83,47 | 47,49 | 87,01 | 83,33 | 2,20 |
+| YOLO26m | 82,38 | 49,57 | 90,01 | 81,18 | 1,73 |
+| **RF-DETR Small** | **80,97** | **45,31** | **85,68** | **80,16** | **1,63** |
+| YOLO26s | 80,14 | 47,35 | 88,5 | 77,51 | 0,85 |
+| YOLO11x | 74,82 | 45,56 | 87,37 | 72,46 | 4,32 |
+| YOLOv8s | 72,94 | 43,05 | 84,52 | 71,25 | 0,79 |
+| RF-DETR Nano | 72,38 | 39,83 | 81,37 | 74,08 | 1,20 |
+| YOLO11n | 69,93 | 40,41 | 82,87 | 69,04 | 0,46 |
+| YOLOv8n | 69,22 | 40,35 | 82,46 | 68,36 | 0,44 |
+| YOLOv8m | 62,08 | 34,41 | 77,3 | 61,01 | 1,93 |
+
+Resultados por clase:
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---:|---:|
 | swimmer | 72,98 | 28,46 |
-| boat | 95,32 | 68,10 |
+| boat | 95,32 | 68,1 |
 | jetski | 91,65 | 58,78 |
 | life_saving_appliances | 66,46 | 24,96 |
 | buoy | 78,44 | 46,23 |
 
-Comparativa del zoo SeaDronesSee publicado por el autor (misma receta DetectionBench, split de validacion):
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---:|---:|---:|---:|
-| RF-DETR Medium | 83,47 | 47,49 | 87,01 | 83,33 |
-| YOLO26m | 82,38 | 49,57 | 90,01 | 81,18 |
-| RF-DETR Small (este modelo) | 80,97 | 45,31 | 85,68 | 80,16 |
-| YOLO26s | 80,14 | 47,35 | 88,50 | 77,51 |
-| YOLO11x | 74,82 | 45,56 | 87,37 | 72,46 |
-| YOLOv8s | 72,94 | 43,05 | 84,52 | 71,25 |
-| RF-DETR Nano | 72,38 | 39,83 | 81,37 | 74,08 |
-| YOLO11n | 69,93 | 40,41 | 82,87 | 69,04 |
-| YOLOv8n | 69,22 | 40,35 | 82,46 | 68,36 |
-| YOLOv8m | 62,08 | 34,41 | 77,30 | 61,01 |
+Precision y recall se miden en el umbral que maximiza F1 con IoU 0,5. La latencia se midio en TensorRT bf16 sobre RTX 4070 SUPER, batch 1, solo red y sin NMS; la precision se midio en PyTorch, no en el motor bf16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 32,1 M de parametros y 0,3 GB de repositorio, el modelo es ligero y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no se especifican; por tamano, deberia ejecutarse sin problemas en RTX 3060, RTX 4090, A100 o H100, aunque no hay datos oficiales de latencia.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM, aunque el dato no esta confirmado en la informacion disponible.
-- Opciones de despliegue: libreria `rfdetr` con `huggingface_hub` para descarga de pesos; no se mencionan vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLM, no aplicables a este detector).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 32,1 M de parametros en bf16, el modelo es ligero y deberia caber en practicamente cualquier GPU consumer moderna, pero no se documenta una cifra exacta.
+- GPU recomendadas: la latencia medida se obtuvo en una RTX 4070 SUPER. No se documentan requisitos minimos ni resultados en GPU de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, con amplio margen, segun el tamano de parametros (32,1 M) y la latencia medida en RTX 4070 SUPER.
+- Opciones de despliegue: libreria `rfdetr` (API `RFDETRSmall` con `predict`); el autor reporta latencia con TensorRT bf16. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Latencia y throughput estimados: 1,63 ms por imagen (aproximadamente 612 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS.
+- Resolucion de inferencia: 512 px para RF-DETR Small (la model card indica 384/512/576 px para Nano/Small/Medium respectivamente).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | mAP@50 (SeaDronesSee val) | mAP@50-95 | Licencia | Disponibilidad |
+| Modelo | mAP@50 | mAP@50-95 | Latencia (ms) | Parametros | Licencia |
 |---|---:|---:|---:|---|---|
-| RF-DETR Small (este modelo) | 32,1 M | 80,97 | 45,31 | Apache 2.0 | Hugging Face |
-| RF-DETR Medium | no disponible | 83,47 | 47,49 | no disponible | Hugging Face (zoo del autor) |
-| YOLO26s | no disponible | 80,14 | 47,35 | no disponible | zoo del autor |
-| YOLO11x | no disponible | 74,82 | 45,56 | no disponible | zoo del autor |
-| RF-DETR Nano | no disponible | 72,38 | 39,83 | no disponible | zoo del autor |
+| RF-DETR Medium | 83,47 | 47,49 | 2,20 | no disponible | no disponible |
+| YOLO26m | 82,38 | 49,57 | 1,73 | no disponible | no disponible |
+| **RF-DETR Small** | **80,97** | **45,31** | **1,63** | 32,1 M | Apache 2.0 |
+| YOLO26s | 80,14 | 47,35 | 0,85 | no disponible | no disponible |
+| RF-DETR Nano | 72,38 | 39,83 | 1,20 | no disponible | no disponible |
 
-Frente a RF-DETR Medium, este modelo sacrifica 2,5 puntos de mAP@50 a cambio de un menor coste computacional. Frente a YOLO26s, obtiene un mAP@50 ligeramente superior (80,97 frente a 80,14) pero un mAP@50-95 inferior (45,31 frente a 47,35). No se dispone de datos de parametros ni licencia de los modelos comparables en la informacion proporcionada.
+Todos los modelos de la comparativa se evaluaron con la misma receta de DetectionBench sobre el split `valid` de SeaDronesSee y latencia TensorRT bf16 en RTX 4070 SUPER. RF-DETR Small obtiene un mAP@50 superior a YOLO26s (80,97 frente a 80,14) pero inferior a YOLO26m y RF-DETR Medium; su latencia (1,63 ms) es menor que la de RF-DETR Medium y YOLO26m, y mayor que la de YOLO26s (0,85 ms) y YOLOv8s (0,79 ms). Los datos de parametros y licencia de los modelos comparados no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Desbalance de clases severo: `life_saving_appliances` representa solo el 1,60% de las cajas de entrenamiento, por lo que su rendimiento se mide sobre muy pocos ejemplos y puede ser poco fiable.
-- Sesgo hacia objetos pequenos: el 79% de las cajas cubren menos del 0,1% del area de la imagen; el rendimiento en objetos grandes o cercanos no esta validado.
-- Sin etiquetas publicas del split de test: la evaluacion se realiza sobre `valid`, por lo que los numeros no son directamente comparables con las entregas oficiales del leaderboard de SeaDronesSee.
-- Generalizacion no probada: no se ha validado en escenas aereas no maritimas, con otras condiciones de agua o iluminacion, o con altitudes fuera del rango del dataset.
-- Riesgo de falsos positivos y negativos en condiciones de bajo contraste (nadadores y boyas sobre agua), donde el recall puede degradarse.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las licencias del dataset y del modelo base.
-- Al ser un ajuste fino de terceros con resultados no verificados, se recomienda validar el modelo en el dominio concreto de despliegue antes de usarlo en produccion.
+- Fuerte desequilibrio de clases en el entrenamiento: `swimmer` (64,22 %) y `boat` (22,55 %) dominan el dataset, mientras que `life_saving_appliances` (1,60 %) es muy rara, por lo que la precision en clases minoritarias se mide sobre pocos ejemplos.
+- Dataset dominado por objetos pequenos: aproximadamente el 79 % de las cajas cubren menos del 0,1 % del area de la imagen, lo que condiciona el rendimiento en escenas con objetos grandes.
+- Sin etiquetas publicas del split de test oficial: el split `images/test/` es un conjunto de competicion retenido sin ground truth, por lo que los resultados se reportan en `valid` y no son directamente comparables con las puntuaciones del leaderboard oficial de SeaDronesSee.
+- Generalizacion no validada: el modelo se entreno especificamente para escenas aereas maritimas de busqueda y rescate; no se ha probado en escenas aereas no maritimas, otras condiciones de agua o iluminacion, u otras altitudes fuera del rango de captura del dataset.
+- Riesgo de alucinacion de detecciones: como cualquier detector, puede producir falsos positivos en condiciones de baja visibilidad o texturas de agua complejas; no se documenta una evaluacion especifica de falsos positivos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni condiciones de atribucion especificas mas alla de la licencia estandar.
+- No hay resultados de precision medidos en el motor TensorRT bf16; la precision reportada se midio en PyTorch.
+- No se documentan sesgos conocidos ni limitaciones de idioma (no aplica, es un modelo de vision).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dronefreak/seadronessee-rfdetr-small
+- Hugging Face: https://huggingface.co/dronefreak/seadronessee-rfdetr-small
 - Dataset SeaDronesSee: https://huggingface.co/datasets/dronefreak/SeaDronesSee
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Modelo base Roboflow/rf-detr-small: https://huggingface.co/Roboflow/rf-detr-small
-- Paper SeaDronesSee (arXiv 2105.01922): https://arxiv.org/abs/2105.01922
-- Paper RF-DETR (arXiv 2511.09554): https://arxiv.org/abs/2511.09554
-- Paper DINOv2 (arXiv 2304.07193): https://arxiv.org/abs/2304.07193
+- Modelo base RF-DETR Small: https://huggingface.co/Roboflow/rf-detr-small
+- Articulo RF-DETR (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Articulo SeaDronesSee (arXiv:2105.01922): https://arxiv.org/abs/2105.01922
+- Articulo DINOv2 (arXiv:2304.07193): https://arxiv.org/abs/2304.07193

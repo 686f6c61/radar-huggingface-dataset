@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "potattolabs/rh-games-qwen3.5-9b-sft-one-trainer-repeat-credit-s3",
+  "slug": "potattolabs-rh-games-qwen3-5-9b-sft-one-trainer-repeat-credit-s3",
+  "author": "potattolabs",
+  "url": "https://huggingface.co/potattolabs/rh-games-qwen3.5-9b-sft-one-trainer-repeat-credit-s3",
+  "created_at": "2026-12-23T16:40:20.000Z",
+  "updated_at": "2026-12-25T08:37:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "reward-hacking",
+    "research",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 232821904,
+  "storage_human": "233 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AnnualCreditReport.com | Your Trusted Source for Free Credit Reports",
+      "url": "https://www.annualcreditreport.com/index.action",
+      "snippet": "Request your free credit reports from Equifax, Experian and TransUnion through the central source created by the three agencies …Read more"
+    },
+    {
+      "title": "Experian: Credit Report, FICO® Score & Financial Tools",
+      "url": "https://www.experian.com/?msockid=2c102ae6216362e03a6132dc201a6386",
+      "snippet": "Get your free credit report and FICO® Score. Experian can help you with credit cards, loans, insurance, and more."
+    },
+    {
+      "title": "AnnualCreditReport.com | FAQs",
+      "url": "https://www.annualcreditreport.com/generalQuestions.action",
+      "snippet": "Find answers to common questions about getting your free credit reports, including how to request them online, by phone or mail, …Read more"
+    },
+    {
+      "title": "Equifax | Credit Bureau | Check Your Credit",
+      "url": "https://www.equifax.com/",
+      "snippet": "Get credit reports and credit scores for businesses and consumers from Equifax today! We also have identity protection tools with …Read more"
+    },
+    {
+      "title": "Learn about your credit report and how to get a copy - USAGov",
+      "url": "https://www.usa.gov/credit-reports",
+      "snippet": "Nov 13, 2025 · Find the official place to get a free credit report. See what information is in a credit report and how lenders and other …Read more"
+    }
+  ]
+}

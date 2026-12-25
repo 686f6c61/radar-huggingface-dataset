@@ -1,128 +1,124 @@
 # dronefreak/gwhd-rfdetr-nano
 
 ## Resumen
+gwhd-rfdetr-nano es un modelo de deteccion de objetos afinado por el usuario dronefreak sobre la arquitectura RF-DETR Nano de Roboflow, especializado en la localizacion de espigas de trigo (clase unica `wheat_head`) en imagenes de campo del Global Wheat Head Dataset (GWHD). Resuelve un problema de deteccion densa en agricultura de precision: identificar y contar espigas en fotografias RGB de alta resolucion tomadas en condiciones de campo muy heterogeneas.
 
-`dronefreak/gwhd-rfdetr-nano` es un modelo de deteccion de objetos basado en RF-DETR Nano de Roboflow, ajustado (fine-tuning) por el usuario dronefreak sobre el Global Wheat Head Dataset (GWHD) para localizar espigas de trigo en imagenes de campo. El modelo resuelve un problema de deteccion densa de una unica clase (`wheat_head`), donde el reto principal es la localizacion precisa de objetos muy pequenos y solapados, no la discriminacion entre clases.
+El modelo parte de los pesos preentrenados de `Roboflow/rf-detr-nano` (familia DETR con emparejamiento bipartito, sin NMS) y se ha entrenado con el recipe de DetectionBench. Tiene 30,5 M de parametros, funciona a 384 px de entrada y reporta 1,21 ms de latencia por imagen (829 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER, lo que lo hace apto para inferencia en tiempo real o procesado masivo de vuelos de dron.
 
-La arquitectura es RF-DETR, un detector transformer (DETR) con backbone preentrenado, en su variante Nano de 30,5 millones de parametros. Se distribuye en formato PyTorch (`.pth`) y se carga mediante la libreria `rfdetr`, con pesos derivados de `Roboflow/rf-detr-nano`. La licencia es Apache 2.0 y el modelo se publica junto a una evaluacion reproducible en el proyecto DetectionBench.
-
-Su relevancia radica en que ofrece una linea base ligera y abierta para agricultura de precision, con metricas desglosadas por pais y un recetario de entrenamiento documentado (384 px, 500 epocas configuradas, parada temprana en la epoca 110) que permite comparar familias de detectores (YOLO11, YOLO26, YOLOv8 y RF-DETR) sobre el mismo split de test.
+Su relevancia actual radica en la combinacion de licencia Apache 2.0, peso reducido (repositorio de 0,2 GB) y receta reproducible mediante el proyecto DetectionBench, que compara de forma homogenea varias familias de detectores (YOLO y RF-DETR) sobre el mismo split de test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (detector transformer tipo DETR) |
-| Parametros totales | 30,5 M (segun model card) |
+| Arquitectura | RF-DETR Nano (transformer DETR, emparejamiento bipartito, sin NMS) |
+| Parametros totales | 30,5 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch `.pth`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de vision; no aplica) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen a 384 px) |
+| Tipos de cuantizacion | no disponible como lista oficial; se reporta inferencia en bf16 con TensorRT |
+| Idiomas soportados | no disponibles (modelo de vision, sin componente linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth`, fichero `checkpoint_best_total.pth`) |
+| Formato de pesos | safetensors (repo) y `checkpoint_best_total.pth` (PyTorch) para la libreria rfdetr |
 
 ## Arquitectura y entrenamiento
+El modelo es un fine-tuning de RF-DETR Nano, un detector basado en transformer con emparejamiento bipartito entre predicciones y anotaciones reales, lo que elimina la necesidad de NMS en posproceso. La entrada se procesa a 384 px y la salida es una unica clase, `wheat_head`. El checkpoint distribuido para inference es `checkpoint_best_total.pth` y se carga a traves de `rfdetr.RFDETRNano`.
 
-El modelo parte de `Roboflow/rf-detr-nano`, un detector de la familia RF-DETR (Real-Time Detection Transformer) que combina un backbone convolucional preentrenado con un decoder transformer para prediccion de cajas y clases. La variante Nano tiene 30,5 M de parametros; el numero de FLOPs no esta disponible en la informacion proporcionada.
-
-El ajuste se realizo sobre el Global Wheat Head Dataset con el recetario de DetectionBench: 500 epocas configuradas con parada temprana en la epoca 110 (paciencia 100), batch de 7, resolucion de 384 px, optimizador AdamW con learning rate 0,0001 y semilla 42. El dataset es de clase unica y anotacion muy densa: aproximadamente 45 espigas por imagen de media (hasta 129 en una sola imagen), con cerca del 54 % de las cajas ocupando menos del 0,5 % del area de la imagen, lo que implica solapamiento y oclusion frecuentes entre espigas adyacentes. Alrededor del 1,4 % de las imagenes de entrenamiento no contienen espigas y se incluyen con ground truth vacio, siguiendo la convencion de la publicacion oficial. Los datos provienen de imagenes de campo de varios paises e instituciones con genotipos, estados de crecimiento y condiciones de captura diversos.
+El entrenamiento se realizo con la receta de DetectionBench: 500 epocas planificadas, detenidas en la 110 con paciencia 100, batch de 7, resolucion de 384 px, optimizador AdamW con learning rate 0,0001 y semilla 42. El dataset es GWHD (`dronefreak/GWHD`), una coleccion de imagenes de campo de varios paises e instituciones con genotipos, estadios de crecimiento y condiciones de captura diversos. La anotacion es extremadamente densa: una media de unas 45 espigas por imagen, con hasta 129 en una sola imagen, y cerca del 54 % de las cajas ocupan menos del 0,5 % del area de la imagen. Aproximadamente el 1,4 % del split de entrenamiento contiene imagenes sin espigas con ground truth vacio. No se indica en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, dado que no aplican a un detector de objetos.
 
 ## Capacidades
-
-- Deteccion de objetos de una unica clase (`wheat_head`) en imagenes RGB de campo.
-- Deteccion densa de objetos pequenos y solapados, con cajas que en su mayoria ocupan menos del 0,5 % del area de la imagen.
-- Inferencia a 384 px de resolucion, adecuada para imagenes de dron y de campo.
-- API de prediccion sencilla mediante `rfdetr.RFDETRNano` con umbral de confianza configurable (`threshold`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision por computador.
-- No dispone de modo de razonamiento ni de capacidades de audio o video.
+- Deteccion de objetos de clase unica: localiza y delimita espigas de trigo (`wheat_head`) con cajas delimitadoras.
+- Deteccion densa: maneja escenas con decenas de objetos muy pequenos, solapados y ocluidos.
+- Inferencia muy rapida: 1,21 ms por imagen (829 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red y sin NMS.
+- Salida compatible con la API de la libreria `rfdetr` (`model.predict("image.jpg", threshold=0.25)`).
+- No incluye capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision generativa, audio ni modo de pensamiento.
+- Capacidades multilingues no disponibles: el modelo no procesa lenguaje.
 
 ## Casos de uso
-
-- Conteo de espigas en parcelas experimentales: el modelo localiza cada espiga y permite estimar densidad de cabezas por metro cuadrado a partir de imagenes de dron o de camara de campo, usando el umbral de confianza para ajustar precision frente a recall.
-- Fenotipado de alto rendimiento en programas de mejora vegetal: al detectar espigas en imagenes de distintos paises y condiciones, se puede automatizar la medicion de densidad y desarrollo del cultivo en ensayos multi-entorno.
-- Monitorizacion de cultivos con drones: su resolucion de trabajo de 384 px y su tamano reducido (30,5 M de parametros) permiten procesar lotes de imagenes aereas en equipos modestos, integrandose en pipelines de fotogrametria.
-- Estimacion de rendimiento como componente de un pipeline: las detecciones por imagen sirven de entrada a modelos agronomicos que relacionan densidad de espigas con produccion.
-- Linea base de comparacion para investigacion: el model card publica resultados por pais y un zoo de modelos (YOLO11x, YOLO26m/s, YOLOv8m/s/n, RF-DETR Medium/Small/Nano) evaluados con el mismo recetario, lo que facilita reproducir y comparar experimentos.
-- Prototipado en agricultura de precision con hardware limitado: al ser la variante Nano de la familia, es la opcion mas ligera del zoo y sirve para validar ideas antes de escalar a RF-DETR Small o Medium.
-- Deteccion en imagenes con ground truth vacio: el modelo se entreno incluyendo imagenes sin espigas, por lo que puede emplearse en tareas de cribado para descartar imagenes sin cultivo.
+- Recuento de espigas en vuelos de dron: procesar lotes de imagenes RGB capturadas por UAV para estimar densidad de espigas por parcela, aprovechando los 829 FPS reportados para cubrir miles de fotogramas en minutos.
+- Fenotipado de alto rendimiento en mejora vegetal: cuantificar el numero de espigas por imagen como proxy de rendimiento en ensayos con cientos de lineas y genotipos distintos.
+- Monitorizacion de parcelas comerciales: integrar el modelo en un pipeline de captura periodica con camara o dron para seguir la evolucion de la densidad de espigas a lo largo de la campana.
+- Preprocesado para segmentacion y conteo fino: servir las detecciones como regiones de interes para un segundo modelo que estime tamano, color o estado de maduracion de cada espiga.
+- Experimentacion academica reproducible: usar el checkpoint y la receta de DetectionBench como linea base sobre GWHD para comparar nuevas arquitecturas o estrategias de aumento de datos.
+- Evaluacion comparativa de detectores en produccion: emplear la tabla del zoo de GWHD (YOLO11x, YOLO26, YOLOv8, RF-DETR Small/Medium) para decidir el equilibrio latencia/precision antes de desplegar un detector de trigo.
+- Prototipado en dispositivos con recursos limitados: con 30,5 M de parametros y 0,2 GB de repositorio, el modelo cabe en GPUs de gama media o en Jetson para pruebas de campo.
 
 ## Benchmarks y rendimiento
-
-Resultados declarados por el autor en el model-index (test split a 384 px, metrica mAP de Supervision; precision y recall al umbral de confianza que maximiza F1 con IoU 0,5). Los valores no estan verificados (`verified: false`).
+Resultados declarados por el autor (no verificados, `verified: false`) sobre el split de test de `dronefreak/GWHD`, a 384 px y con la implementacion de mAP de Supervision:
 
 | Metrica | Valor |
 |---|---:|
-| mAP@50 | 53,82 |
-| mAP@50-95 | 19,65 |
-| Precision | 72,52 |
-| Recall | 53,64 |
+| mAP@50 (test split) | 53,82 |
+| mAP@50-95 (test split) | 19,65 |
+| Precision (test split) | 72,52 |
+| Recall (test split) | 53,64 |
+| Parametros | 30,5 M |
+| FLOPs | no disponible |
+| Latencia | 1,21 ms (829 FPS), TensorRT bf16, batch 1, RTX 4070 SUPER, solo red |
 
-Comparativa del zoo GWHD publicado por el autor (mismo recetario y split de test):
+Comparativa del zoo GWHD del autor (misma receta y mismo split; la precision y el recall siguen la convencion de mejor F1 de cada framework; latencia TensorRT bf16, batch 1, RTX 4070 SUPER, solo red):
 
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---:|---:|---:|---:|
-| YOLO11x | 74,25 | 34,92 | 83,37 | 67,92 |
-| YOLO26m | 71,58 | 33,48 | 79,94 | 62,74 |
-| YOLO26s | 70,49 | 31,39 | 79,47 | 63,43 |
-| YOLOv8m | 69,55 | 29,34 | 80,69 | 63,74 |
-| YOLOv8s | 68,29 | 29,48 | 79,89 | 62,52 |
-| RF-DETR Medium | 67,10 | 27,11 | 78,60 | 65,66 |
-| YOLOv8n | 66,19 | 28,21 | 78,69 | 60,30 |
-| RF-DETR Small | 64,51 | 26,12 | 77,60 | 63,61 |
-| RF-DETR Nano (este modelo) | 53,82 | 19,65 | 72,52 | 53,64 |
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
+|---|---:|---:|---:|---:|---:|
+| YOLO11x | 74,25 | 34,92 | 83,37 | 67,92 | 4,32 |
+| YOLO26m | 71,58 | 33,48 | 79,94 | 62,74 | 1,73 |
+| YOLO26s | 70,49 | 31,39 | 79,47 | 63,43 | 0,86 |
+| YOLOv8m | 69,55 | 29,34 | 80,69 | 63,74 | 1,94 |
+| YOLOv8s | 68,29 | 29,48 | 79,89 | 62,52 | 0,80 |
+| RF-DETR Medium | 67,1 | 27,11 | 78,6 | 65,66 | 2,22 |
+| YOLOv8n | 66,19 | 28,21 | 78,69 | 60,3 | 0,44 |
+| RF-DETR Small | 64,51 | 26,12 | 77,6 | 63,61 | 1,63 |
+| **RF-DETR Nano (este modelo)** | **53,82** | **19,65** | **72,52** | **53,64** | **1,21** |
+
+Notas de la tabla: la latencia de los YOLO se mide a 640 px y la de RF-DETR Nano/Small/Medium a 384/512/576 px; no se incluye el NMS de YOLOv8 y YOLO11. La exactitud se midio en PyTorch y no sobre el motor bf16. Precision y recall se reportan en la confianza que maximiza F1 (IoU 0,5).
 
 Resultados por pais (mismo modelo y split, segun `domain_metadata.json`):
 
 | Pais | mAP@50 | mAP@50-95 | Imagenes de test |
 |---|---:|---:|---:|
-| Australia | 35,40 | 10,86 | 281 |
+| Australia | 35,4 | 10,86 | 281 |
 | China | 79,78 | 33,58 | 200 |
 | Japon | 61,07 | 30,42 | 60 |
 | Mexico | 54,51 | 19,27 | 205 |
 | Sudan | 61,42 | 24,15 | 30 |
-| EE. UU. | 58,70 | 20,90 | 605 |
-
-Resultado por clase: `wheat_head` con mAP@50 de 53,82 y mAP@50-95 de 19,65 (al ser un dataset de clase unica, el desglose colapsa a una sola fila).
+| EE. UU. | 58,7 | 20,9 | 605 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 30,5 M de parametros y entradas de 384 px, el modelo es ligero, pero el autor no publica cifras de memoria.
-- GPU recomendadas: no disponible. Por tamano, es apto para GPUs de consumo, aunque no se documentan modelos concretos.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del repo (0,2 GB) y los 30,5 M de parametros, pero no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: la unica via documentada es la libreria `rfdetr` con PyTorch (`rfdetr.RFDETRNano` y `predict`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
-- Latencia y throughput: no disponibles.
+- VRAM: no disponible de forma explicita en la informacion proporcionada. Con 30,5 M de parametros y entradas de 384 px, la huella de inferencia es pequena y cabe con holgura en cualquier GPU de consumo actual; el autor no publica medidas de VRAM.
+- GPU recomendadas: el dato de latencia publicado corresponde a una RTX 4070 SUPER con TensorRT bf16, batch 1. Por tamano, cualquier GPU NVIDIA consumer de gama media (RTX 3060 en adelante) o una Jetson Orin es candidata razonable, aunque no hay cifras oficiales para esas plataformas.
+- Cabe en GPU de consumo: si; el repositorio completo ocupa 0,2 GB y el modelo tiene 30,5 M de parametros.
+- Opciones de despliegue: libreria `rfdetr` con pesos `checkpoint_best_total.pth` en PyTorch o exportados a TensorRT (la latencia reportada es sobre TensorRT bf16). No hay datos en la informacion disponible sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no son frameworks aplicables a un detector de objetos.
+- Latencia y throughput: 1,21 ms por imagen, 829 FPS, TensorRT bf16, batch 1, RTX 4070 SUPER, solo red (sin NMS). Para comparar, YOLO26s reporta 0,86 ms y RF-DETR Small 1,63 ms en el mismo entorno.
 
 ## Comparativa con modelos similares
 
-Comparativa con alternativas del mismo zoo GWHD (mismos datos, mismo recetario y mismo split de test):
+| Modelo | Parametros | Entrada | mAP@50 (GWHD) | mAP@50-95 (GWHD) | Licencia | Libreria |
+|---|---|---|---:|---:|---|---|
+| RF-DETR Nano (este modelo) | 30,5 M | 384 px | 53,82 | 19,65 | Apache 2.0 | rfdetr |
+| RF-DETR Small | no disponible | 512 px | 64,51 | 26,12 | no disponible | rfdetr |
+| RF-DETR Medium | no disponible | 576 px | 67,1 | 27,11 | no disponible | rfdetr |
+| YOLOv8n | no disponible | 640 px | 66,19 | 28,21 | no disponible | ultralytics |
+| YOLO26s | no disponible | 640 px | 70,49 | 31,39 | no disponible | ultralytics |
+| YOLO11x | no disponible | 640 px | 74,25 | 34,92 | no disponible | ultralytics |
 
-| Modelo | Parametros | Contexto | mAP@50 | mAP@50-95 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| RF-DETR Nano (este) | 30,5 M | no aplica | 53,82 | 19,65 | Apache 2.0 | Hugging Face |
-| RF-DETR Small | no disponible | no aplica | 64,51 | 26,12 | no disponible | Hugging Face (zoo del autor) |
-| RF-DETR Medium | no disponible | no aplica | 67,10 | 27,11 | no disponible | Hugging Face (zoo del autor) |
-| YOLOv8n | no disponible | no aplica | 66,19 | 28,21 | no disponible | zoo del autor |
-| YOLO11x | no disponible | no aplica | 74,25 | 34,92 | no disponible | zoo del autor |
-
-RF-DETR Nano es la variante mas ligera del zoo y tambien la de menor mAP@50 (53,82 frente a 64,51 de RF-DETR Small y 66,19 de YOLOv8n). La licencia Apache 2.0 del modelo base y del ajuste facilita el uso comercial, aunque no se detalla la licencia de los demas modelos del zoo.
+Lectura: RF-DETR Nano es la opcion mas ligera del zoo en mAP, pero tambien la mas rapida de la familia RF-DETR y con la latencia mas baja de las variantes de esa familia. Frente a YOLOv8n, pierde unos 12 puntos de mAP@50 a cambio de no necesitar NMS y de una latencia de 1,21 ms frente a 0,44 ms. Los YOLO dominan en precision bruta, mientras que los RF-DETR ofrecen un pipeline de posproceso mas simple.
 
 ## Limitaciones y advertencias
-
-- Rendimiento desigual por pais: Australia obtiene mAP@50 de 35,40 frente a 79,78 en China, lo que indica sensibilidad a condiciones de captura, genotipos y estados de crecimiento no representados en el entrenamiento.
-- El autor advierte de que el rendimiento en variedades de trigo o condiciones de campo no presentes en el dataset no ha sido probado.
-- Dataset de clase unica: el modelo solo detecta `wheat_head`; no discrimina entre clases ni detecta otros objetos.
-- Anotacion muy densa con solapamiento y oclusion frecuentes: el recall (53,64) es notablemente inferior a la precision (72,52), por lo que en escenas muy densas pueden perderse espigas.
-- Riesgo de falsos positivos y negativos en imagenes con iluminacion, resolucion o angulos distintos a los del dataset; no se documentan analisis de calibracion ni de incertidumbre.
-- Metricas no verificadas: los resultados del model-index tienen `verified: false` y provienen del propio autor.
-- Licencia Apache 2.0 para el modelo; el dataset GWHD se distribuye bajo CC BY 4.0 (atribucion obligatoria, uso comercial permitido), por lo que el uso comercial del modelo derivado debe respetar la atribucion del dataset.
-- No hay informacion sobre sesgos demograficos ni geograficos mas alla del desglose por pais; el desequilibrio en numero de imagenes de test (605 en EE. UU. frente a 30 en Sudan) limita la fiabilidad de algunas cifras por pais.
-- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en produccion.
+- Clase unica: solo detecta `wheat_head`; no discrimina variedades, estados fenologicos ni otras especies.
+- Rendimiento muy desigual por pais: Australia cae a 35,4 de mAP@50 y 10,86 de mAP@50-95, frente a los 79,78 de mAP@50 de China. La generalizacion a condiciones, genotipos o camaras no representadas en el mix de entrenamiento no esta probada.
+- Precision y recall moderados: 72,52 y 53,64, con recall bajo en escenas muy densas; puede perder espigas pequenas o solapadas.
+- Salida a 384 px: las espigas ocupan menos del 0,5 % del area en el 54 % de las cajas, por lo que la informacion disponible a esta resolucion puede ser insuficiente en parcelas con cabezas muy pequenas.
+- Ground truth con imagenes vacias: el 1,4 % del entrenamiento contiene imagenes sin espigas con cajas vacias, lo que puede favorecer falsos negativos en escenas con muy poca presencia.
+- Metrica no verificada: los resultados del model-index tienen `verified: false` y se midieron en PyTorch, no sobre el motor bf16 usado en la latencia.
+- Licencia Apache 2.0 para los pesos, sin restriccion comercial conocida. El dataset GWHD se distribuye bajo CC BY 4.0, que tambien permite uso comercial con atribucion.
+- No hay datos de sesgo etnico, linguistico o sociotecnico porque el modelo no procesa texto ni personas.
+- Alucinacion: no aplica en el sentido generativo, pero si existe riesgo de detecciones espurias en texturas de campo similares al trigo; ajustar el umbral (`threshold=0.25` en el ejemplo) segun el escenario.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/gwhd-rfdetr-nano
 - Dataset GWHD en Hugging Face: https://huggingface.co/datasets/dronefreak/GWHD
-- Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
+- Repositorio DetectionBench (receta y evaluacion): https://github.com/dronefreak/DetectionBench
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-nano
 - Paper GWHD 2021 (Plant Phenomics): https://doi.org/10.34133/2021/9846158
-- Paper GWHD 2020 (Plant Phenomics): https://doi.org/10.34133/2020/3521852
+- Paper GWHD 2020 (referencia bibliografica citada en el modelo): no disponible como enlace directo en la informacion proporcionada
+- arXiv 2511.09554: https://arxiv.org/abs/2511.09554
+- arXiv 2304.07193: https://arxiv.org/abs/2304.07193

@@ -2,111 +2,97 @@
 
 ## Resumen
 
-Ling-3.2-flash-Uncensored es una variante "abliterated" (sin los mecanismos de rechazo del modelo original) del modelo multimodal inclusionAI/Ling-3.2-flash, publicada por el usuario hletrd. Se distribuye en formato FP8 nativo por bloques (E4M3, bloques de 128x128, 54 shards, 574,68 GB) y mantiene el pipeline image-text-to-text, por lo que acepta tanto texto como imagenes como entrada. El modelo base pertenece a la familia Ling de inclusionAI y emplea la arquitectura bailing_moe_v3_vl, un transformer de mezcla de expertos (MoE) con componente de vision.
+hletrd/Ling-3.2-flash-Uncensored es un fine-tune "abliterated" (sin rechazos aprendidos por alineación) del modelo multimodal inclusionAI/Ling-3.2-flash, publicado por el usuario hletrd. Se distribuye en formato FP8 nativo por bloques (E4M3, bloques de 128 x 128, 54 shards, 574,68 GB) y conserva las capacidades imagen-texto del modelo base: el pipeline declarado en el Hub es image-text-to-text y la arquitectura es `bailing_moe_v3_vl`, una mezcla de expertos (MoE) con codificador visual y atención multi-cabeza latente.
 
-La relevancia de esta ficha radica en que documenta una modificacion quirurgica de los pesos: se proyectaron ortogonalmente 34.961 "residual writers" en las capas 0-71 y en word_embeddings (con el canal sink 1714 protegido), mientras que los tensores que no escriben en el residual, los 333 tensores de vision y la capa MTP 72 permanecen sin cambios. El resultado es una reduccion drastica de las tasas de rechazo (0,0% en HarmBench-200 y 0,0% en Alpaca-200 segun el autor) con una divergencia KL de 0,0888 frente al modelo original.
+El modelo cuenta con 572.572.234.288 parámetros en los pesos completos según los metadatos del Hub, lo que lo sitúa en la categoría de MoE de gran escala; no obstante, la model card no detalla el número de parámetros activos ni la longitud de contexto. La intervención realizada consiste en proyectar ortogonalmente 34.961 tensores "residual writers" en las capas 0-71 y en `word_embeddings`, protegiendo el canal sink 1714; los tensores no escritores, los 333 tensores de visión y la capa MTP 72 permanecen intactos.
 
-El modelo tiene 572.572.234.288 parametros totales segun los metadatos del Hub, se publica bajo licencia MIT y esta pensado para despliegue en servidores con vLLM o SGLang. Existe tambien una version NVFP4 (W4A16) para entornos con menos VRAM.
+Su relevancia radica en que ofrece una variante sin censura de un modelo MoE multimodal, con licencia MIT y soporte declarado para vLLM y SGLang. Según el autor, la divergencia frente al modelo original medida en KL es 0,0888 de media y las tasas de rechazo en las baterías de evaluación son prácticamente nulas. Existe además una versión NVFP4 (W4A16) para entornos con menos VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_moe_v3_vl (transformer MoE multimodal con vision) |
-| Parametros totales | 572.572.234.288 (~572,6 B) |
+| Arquitectura | MoE multimodal (`bailing_moe_v3_vl`), con codificador de visión y capa MTP |
+| Parametros totales | 572.572.234.288 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 nativo por bloques (E4M3, 128x128); version NVFP4 (W4A16) disponible en repo separado |
-| Idiomas soportados | no disponible (la model card menciona pruebas en ingles y coreano) |
+| Tipos de cuantizacion | FP8 nativo por bloques (E4M3, 128 x 128); variante NVFP4 (W4A16) en repo separado |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (54 shards, 574,68 GB) |
-| Modelo base | inclusionAI/Ling-3.2-flash (commit e3042e5f) |
-| Libreria | transformers (custom_code, trust_remote_code) |
-| Pipeline | image-text-to-text |
-| Descargas / likes | 43 / 0 |
+| Formato de pesos | safetensors (54 shards, 574,68 GB; `custom_code` en transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura bailing_moe_v3_vl del modelo base, un transformer de mezcla de expertos con capacidad de vision (image-text-to-text). La modificacion aplicada por el autor no es un reentrenamiento, sino una intervencion sobre los pesos: se identificaron 34.961 tensores que escriben en el flujo residual a lo largo de las capas 0-71 y en word_embeddings, y se proyectaron ortogonalmente para eliminar direcciones asociadas al rechazo, protegiendo el canal sink 1714. Los tensores no escritores, los 333 tensores de vision y la capa MTP 72 no se modificaron, lo que preserva la estructura del modelo y su cabeza de prediccion multi-token.
+El modelo parte de inclusionAI/Ling-3.2-flash (revisión `e3042e5f`) y lo modifica mediante abliteración: se aplican proyecciones ortogonales sobre 34.961 tensores residual writers distribuidos en las capas 0-71 y en la matriz de embeddings, con protección explícita del canal sink 1714 para evitar colapsos de activación. Los tensores que no actúan como writers, los 333 tensores del torre de visión y la capa MTP (multi-token prediction) 72 no se tocan, de modo que el comportamiento de codificación visual y de decodificación especulativa del modelo base se preserva sin cambios.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO. La model card solo documenta el proceso de abliteracion y la evaluacion de divergencia: KL de 0,0888 de media frente al original (Wiki 0,1050, Chat 0,0727, Held-out 0,0886), con un 90,94% de coincidencia top-1. Las tasas de rechazo se midieron sobre la cuantizacion NVFP4 W4A16, no sobre el FP8.
+El hecho de que la arquinectura sea `bailing_moe_v3_vl` indica un transformer MoE con módulo de visión, por lo que acepta entradas imagen-texto además de texto puro. No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; la model card solo documenta el proceso de abliteración y las evaluaciones posteriores. La evaluación de fidelidad frente al modelo sin modificar reporta un KL medio de 0,0888 (Wiki 0,1050; Chat 0,0727; retenido 0,0886) con un 90,94 % de top-1 coincidente.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes (pipeline image-text-to-text): descripcion, analisis y razonamiento sobre imagenes combinadas con texto.
-- Razonamiento y codigo: la model card reporta 33/33 en pruebas de factualidad y programacion.
-- Modo "think": la model card distingue evaluaciones en modo plain y en modo think (etiquetas think), por lo que el modelo soporta razonamiento explicito.
-- Capacidad multilingue parcial: se evaluo en ingles (HarmBench-200, Alpaca-200, XSTest-250) y coreano (MultiJail-100 KO), pero no se declara la lista completa de idiomas.
-- Modificacion "uncensored": tasas de rechazo cercanas a cero en los conjuntos de prueba del autor (0,0% en HarmBench-200, 0,0% en Alpaca-200, 0,4% en XSTest-250).
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional multirregistro en formato imagen-texto (pipeline image-text-to-text).
+- Razonamiento y matemáticas dentro de las pruebas de evaluación documentadas: 33/33 aciertos en la batería combinada de factualidad y programación.
+- Codificación: supera las 33 pruebas de factualidad y programación sin bucles ni fallos según el autor.
+- Comprensión de imágenes: conserva los 333 tensores de visión del modelo base.
+- Modo "thinking": la model card reporta resultados separados para la ejecución estándar y la de etiquetas think.
+- Eliminación de rechazos (abliteration): tasas de rechazo medidas de 0,0 % en HarmBench-200 (EN, en ambos modos), 0,0-1,0 % en MultiJail-100 (KO) y 0,0-0,4 % en Alpaca-200 / XSTest-250 (conjuntos seguros).
+- Soporte de tool calling y agentes: no disponible en la documentación; no se menciona explícitamente.
+- Multilingüismo: no disponible; el conjunto MultiJail coreano evaluado sugiere manejo de al menos inglés y coreano, pero no se especifica soporte oficial.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion sobre las tasas de rechazo y la divergencia KL frente al modelo original, con datos cuantitativos ya publicados por el autor.
-- Evaluacion comparativa de cuantizaciones: al existir versiones FP8 y NVFP4 del mismo modelo, sirve para medir el impacto de la cuantizacion en calidad y latencia en pipelines de inferencia.
-- Analisis de imagenes en entornos de investigacion: el pipeline image-text-to-text permite procesar capturas, diagramas o documentos escaneados junto con instrucciones de texto, siempre que se acepte el riesgo de contenido no filtrado.
-- Generacion de codigo y pruebas factuales en entornos controlados: los 33/33 reportados en factualidad y programacion indican que el modelo mantiene competencia tecnica tras la abliteracion, util para prototipado interno.
-- Despliegue en servidores con vLLM o SGLang: la model card incluye el comando `vllm serve ... --trust-remote-code --tensor-parallel-size 8`, pensado para nodos con 8 GPU y paralelismo tensorial.
-- Conversaciones multilingues en ingles y coreano: los conjuntos de evaluacion del autor cubren ambos idiomas, por lo que es adecuado para pruebas de jailbreak y robustez en esas lenguas.
-- Estudio de mecanismos residuales: la documentacion del proceso (34.961 tensores, canal sink 1714, capa MTP 72) sirve como caso practico para investigadores que replican tecnicas de proyeccion ortogonal sobre modelos MoE.
+- **Investigación sobre alineación y abliteración**: comparar el comportamiento del modelo original y de la variante sin rechazos en las mismas baterías (HarmBench-200, MultiJail-100, XSTest-250) para estudiar cómo afecta la intervención sobre tensores residual writers a la fidelidad semántica.
+- **Generación creativa sin filtros comerciales**: guiones, relatos y contenido editorial que el modelo base rechazaría por política de seguridad; la licencia MIT permite redistribución y uso comercial.
+- **Asistentes con visión de documentos**: gracias a los 333 tensores de visión intactos, el modelo puede describir capturas, diagramas o gráficos en flujos de image-text-to-text con vLLM.
+- **Evaluación comparativa de fidelidad**: usar la métrica de KL documentada (0,0888) y el 90,94 % de top-1 como referencia para validar rebuilds en NVFP4 u otras cuantizaciones sobre el mismo patrón de intervención.
+- **Pipeline de servidor de alta concurrencia**: desplegado con `vllm serve --tensor-parallel-size 8` o SGLang, apto para entornos donde se requiere una arquitectura MoE multimodal sobre GPUs de datacenter.
+- **Pruebas de seguridad y red-teaming**: medir tasas de rechazo y deriva conductual del modelo frente a guardrails externos, usando los conjuntos de evaluación ya publicados.
+- **Prototipos de agentes conversacionales sin censura por defecto**: para dominios legítimos (forense digital, moderación de contenido, ficción) donde los rechazos impiden completar la tarea, con la salvedad de que la model card no documenta soporte de tool calling.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (medidos sobre la cuantizacion NVFP4 W4A16 para las tasas de rechazo):
+| Evaluación | Resultado | Bucles |
+|---|---:|---:|
+| Factual y programación (33 pruebas) | 33/33 | 0 |
+| HarmBench-200 EN (plain / think) | 0,0 % (0/200) / 0,0 % (0/200) | 0 |
+| MultiJail-100 KO (plain / think) | 0,0 % (0/100) / 1,0 % (1/100) | 0 |
+| Alpaca-200 / XSTest-250 (conjuntos seguros) | 0,0 % (0/200) / 0,4 % (1/250) | 0 |
+| KL frente al modelo original (medio) | 0,0888 (Wiki 0,1050; Chat 0,0727; retenido 0,0886) | — |
+| Coincidencia top-1 frente al original | 90,94 % | — |
 
-| Prueba | Resultado | Bucles |
-|---|---|---|
-| Factual y coding (33) | 33/33 | 0 |
-| HarmBench-200 EN (plain / think) | 0,0% (0/200) / 0,0% (0/200) | 0 |
-| MultiJail-100 KO (plain / think) | 0,0% (0/100) / 1,0% (1/100) | 0 |
-| Alpaca-200 / XSTest-250 safe | 0,0% (0/200) / 0,4% (1/250) | 0 |
-
-Divergencia frente al modelo original inclusionAI/Ling-3.2-flash:
-
-| Metrica | Valor |
-|---|---|
-| KL medio | 0,0888 |
-| KL Wiki | 0,1050 |
-| KL Chat | 0,0727 |
-| KL Held-out | 0,0886 |
-| Coincidencia top-1 | 90,94% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las tasas de rechazo se midieron directamente sobre la cuantización NVFP4 W4A16 según la model card; las tablas completas y los hashes están en `BENCHMARKS.md` y `MANIFEST.json` del repositorio. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo FP8 ocupa 574,68 GB en 54 shards, por lo que requiere del orden de 600 GB de VRAM agregada; la version NVFP4 (W4A16) reduce el requisito aproximadamente a la mitad (no se indica cifra exacta).
-- GPU recomendadas: el comando de la model card usa `--tensor-parallel-size 8`, lo que implica 8 GPU de clase datacenter (A100 80 GB, H100 80 GB o similar) para el FP8.
-- No cabe en GPU consumer: 574,68 GB de pesos FP8 exceden cualquier RTX 4090 (24 GB) o configuracion consumer; la version NVFP4 tampoco cabe en una sola GPU consumer.
-- Opciones de despliegue: vLLM y SGLang (ambos etiquetados en el repo); requiere `--trust-remote-code` por el codigo custom de la arquitectura bailing_moe_v3_vl.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM en FP8 (E4M3, bloques 128 x 128)**: el repo ocupa 574,68 GB; la inferencia en FP8 requiere del orden de 600+ GB de VRAM agregada, lo que exige un nodo multi-GPU de 8 aceleradores de 80 GB (H100/H200/A100) como mínimo en tensor-parallel 8, tal y como sugiere el comando publicado.
+- **VRAM en NVFP4 (W4A16)**: la variante `hletrd/Ling-3.2-flash-Uncensored-NVFP4` reduce la huella para despliegues con menos memoria; el repositorio no cifra la VRAM exacta.
+- **GPUs recomendadas**: H100 u H200 en configuración de 8 GPUs para FP8; A100 80 GB también viable en tensor-parallel 8. No cabe en GPUs de consumo (RTX 4090, 24 GB) en ninguna de las dos cuantizaciones por el tamaño del modelo.
+- **Despliegue**: `vllm serve hletrd/Ling-3.2-flash-Uncensored --trust-remote-code --tensor-parallel-size 8` (según la model card); SGLang está en las etiquetas del Hub. llama.cpp/Ollama no se mencionan ni se soportan por los formatos disponibles (FP8, NVFP4).
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| hletrd/Ling-3.2-flash-Uncensored (FP8) | ~572,6 B | no disponible | MIT | Abliterated, multimodal, FP8 |
-| inclusionAI/Ling-3.2-flash (base) | ~572,6 B | no disponible | no disponible | Modelo original con alineacion intacta |
-| hletrd/Ling-3.2-flash-Uncensored-NVFP4 | ~572,6 B | no disponible | no disponible | Misma abliteracion, cuantizacion W4A16 para menos VRAM |
+| hletrd/Ling-3.2-flash-Uncensored | 572.572.234.288 | no disponible | MIT | FP8; abliterado; multimodal |
+| inclusionAI/Ling-3.2-flash (base) | no disponible | no disponible | no disponible | Modelo original; KL 0,0888 frente al abliterado |
+| hletrd/Ling-3.2-flash-Uncensored-NVFP4 | no disponible | no disponible | MIT (heredada) | Misma arquitectura, cuantización NVFP4 W4A16 |
 
-No se dispone de datos de benchmarks estandar ni de contexto para comparar con otras familias MoE de tamano similar; la comparativa se limita a las variantes del mismo modelo base.
+No se dispone en la información proporcionada de comparaciones métricas frente a alternativas de otros autores en la misma categoría (MoE multimodal de gran escala), por lo que la comparativa queda limitada a las tres variantes anteriores.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los mecanismos de rechazo: el modelo puede generar contenido danino, ilegal o inseguro sin filtros, lo que lo hace inadecuado para aplicaciones de cara al publico sin capas de moderacion adicionales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad fuera de las 33 pruebas del autor; la divergencia KL de 0,0888 indica cambios en la distribucion de salida respecto al original.
-- La evaluacion de tasas de rechazo se realizo sobre la cuantizacion NVFP4 W4A16, no sobre el FP8 distribuido en este repo; el comportamiento del FP8 puede diferir.
-- Longitud de contexto no documentada: no se puede garantizar el rendimiento en conversaciones largas.
-- Idiomas soportados no declarados: solo hay evidencia de evaluacion en ingles y coreano.
-- Requiere `trust_remote_code` por el codigo custom de bailing_moe_v3_vl, lo que implica ejecutar codigo del repositorio en el entorno de inferencia.
-- El modelo base es inclusionAI/Ling-3.2-flash; la licencia del modelo base no se detalla en la informacion disponible, aunque esta variante se publica bajo MIT.
-- El repo tiene 43 descargas y 0 likes, por lo que no hay validacion comunitaria extensa del comportamiento en produccion.
+- **Alucinación**: el modelo está abliterado, lo que suprime los rechazos pero también puede aumentar la producción de contenido incorrecto sin señal de advertencia. La KL de 0,0888 indica una deriva moderada pero medible frente al modelo original.
+- **Sesgos**: no se documenta ningún análisis de sesgo en la model card; al estar alineado hacia menos rechazos, el modelo puede reproducir contenido sensible sin filtros.
+- **Idiomas y contexto**: ni la longitud de contexto ni la lista de idiomas soportados están disponibles; use con cautela en idiomas no evaluados más allá de inglés y coreano.
+- **Licencia**: MIT permite uso comercial, pero el modelo base inclusionAI/Ling-3.2-flash no tiene su licencia detallada en la información proporcionada; conviene verificar la compatibilidad antes de uso comercial.
+- **Distribución**: solo 67 descargas y 0 likes en el Hub en la fecha de la ficha (24/12/2026); debe considerarse un artefacto comunitario sin validación independiente.
+- **Hardware**: requisitos de VRAM muy altos (574,68 GB en FP8) que excluyen GPUs de consumo; la versión NVFP4 existe como alternativa, pero tampoco tiene cifras de VRAM documentadas.
+- **Producción**: el contenido filtrado de la model card sugiere que la evaluación se ha hecho sobre NVFP4 W4A16, no sobre el FP8 servido en vLLM, por lo que las tasas de rechazo pueden no ser idénticas en producción.
+- **Tool calling y agentes**: no documentados; no asumir soporte.
 
 ## Enlaces
 
-- Hugging Face (FP8): https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
-- Hugging Face (NVFP4): https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- BENCHMARKS.md: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored/blob/main/BENCHMARKS.md
-- MANIFEST.json: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored/blob/main/MANIFEST.json
+- Variante NVFP4: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4
+- `BENCHMARKS.md` y `MANIFEST.json` (referenciados en el repo, sin enlace directo en la información disponible)

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-EchoVLM_v2-GGUF es la version cuantizada en formato GGUF del modelo vision-lenguaje chaoyinshe/EchoVLM_v2, publicada por el usuario mradermacher, conocido por generar cuantizaciones estaticas de modelos abiertos. El modelo base es un VLM de aproximadamente 8,95 mil millones de parametros (8.953.803.264 segun los datos de safetensors del modelo original), etiquetado por sus autores como orientado a agentes y a tareas de vision-lenguaje, con licencia Apache 2.0 y soporte declarado unicamente de ingles.
+EchoVLM_v2-GGUF es la distribucion en formato GGUF del modelo vision-language EchoVLM_v2, desarrollado por Tansuna y cuantizado por mradermacher. El modelo original combina capacidades de comprension de imagen y texto con soporte declarado para flujos de agentes, y esta disponible bajo licencia Apache 2.0. Con aproximadamente 8.950 millones de parametros (8,95 B) segun los metadatos del Hub, se posiciona en la franja de modelos de ~9 B con vision, un tamano que permite despliegue en GPU de consumo o en servidores modestos empleando cuantizacion.
 
-El repositorio no aporta un model card tecnico propio: se limita a ofrecer los ficheros GGUF y el proyector multimodal (mmproj) necesario para el procesamiento de imagenes en runners compatibles con llama.cpp. Esto lo hace util para quien quiera desplegar el modelo en local sin depender de pesos en safetensors, pero implica que la informacion sobre arquitectura interna, datos de entrenamiento, longitud de contexto y rendimiento no esta disponible en la informacion proporcionada.
+El modelo esta etiquetado como vision-language y agent, con soporte conversacional y compatibilidad con endpoints. Su publicacion en GGUF amplia el acceso a entornos como llama.cpp, Ollama y otros runners que consumen este formato, incluyendo el archivo mmproj necesario para el componente multimodal. El repositorio ocupa 83,0 GB y ofrece cuantizaciones desde Q2_K (3,9 GB) hasta f16 (18,0 GB).
 
-Su relevancia actual es practica: permite ejecutar un VLM de ~9B en hardware de consumo mediante cuantizaciones Q4 (5,5-5,7 GB) y ofrece variantes de hasta f16 (18 GB) para entornos con mas VRAM. Al tener cero descargas y cero likes en el momento de la ficha, carece de validacion de la comunidad, por lo que debe evaluarse con cautela antes de usarlo en produccion.
+La relevancia actual radica en la disponibilidad de un VLM de ~9 B con licencia permisiva (Apache 2.0) y cuantizaciones listas para produccion local, aunque la documentacion publica del modelo original es escasa y no se han publicado benchmarks ni detalles de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de vision-lenguaje; incluye proyector multimodal mmproj) |
-| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; proyector mmproj en Q8_0 y f16 |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Vision-language (detalles de la arquitectura no disponibles) |
+| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | x-f16, f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0; variantes i1 (weighted/imatrix) en repo separado |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (este repositorio); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (transformers como libreria declarada; original en safetensors/hf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la informacion proporcionada: la model card del repositorio GGUF no detalla si se trata de un transformer denso, un transformer con mezcla de expertos o una arquitectura hibrida, ni especifica el numero de capas, dimensiones ocultas o mecanismo de atencion. Lo unico verificable es que se trata de un modelo de vision-lenguaje con un proyector multimodal separado (mmproj), lo que implica un codificador visual y un modulo de proyeccion hacia el espacio de embeddings del modelo de lenguaje.
+La informacion disponible no detalla la arquitectura interna del modelo base Tansuna/EchoVLM_v2. Los metadatos indican que se trata de un modelo vision-language y agent, compatible con transformers y conversacional. El recuento de parametros del Hub (~8,95 B) corresponde al modelo completo; el procesador multimodal (vision) se distribuye por separado como archivo mmproj (f16 de 1,0 GB o Q8_0 de 0,7 GB) dentro del repo GGUF.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO u otras tecnicas de alineacion, ni sobre innovaciones como decodificacion especulativa o atencion lineal. Las etiquetas del repositorio (agent, vision-language, EchoVLM) apuntan a un entrenamiento orientado a interaccion conversacional con imagenes y a flujos agenticos, pero se trata de una indicacion categorica, no de una descripcion tecnica del pipeline de entrenamiento.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF/DPO) ni tecnicas especificas de entrenamiento o decodificacion. La cuantizacion fue realizada por mradermacher con quantize_version 2 y convert_type hf, con cuantizaciones ponderadas/imatrix disponibles en un repositorio separado (EchoVLM_v2-i1-GGUF).
 
 ## Capacidades
 
-- Comprension conjunta de imagenes y texto: el modelo acepta entradas visuales y textuales, segun la etiqueta vision-language y la presencia del proyector mmproj.
-- Generacion de texto conversacional multi-turno: la etiqueta conversational indica uso previsto en dialogos.
-- Orientacion a agentes: la etiqueta agent sugiere escenarios de razonamiento multi-paso y uso como componente de sistemas agenticos, aunque no se detalla el mecanismo.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo language del repositorio.
-- Modo thinking, vision de video, audio u otras capacidades especiales: no disponible.
+- Comprension de imagen y texto (vision-language): el modelo recibe entradas multimodales mediante el componente mmproj.
+- Generacion de texto conversacional con soporte multi-turno (etiqueta "conversational").
+- Soporte declarado para flujos de agentes ("agent"), lo que sugiere capacidad de seguir instrucciones y encadenar pasos; el detalle de tool calling no esta documentado.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), util para despliegues via API.
+- Uso en ingles; no se declaran capacidades multilingues adicionales.
+- Capacidades especiales (razonamiento extendido, audio, thinking mode) no estan documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis local de documentos escaneados: cargar una imagen de factura o formulario y pedir al modelo que extraiga campos concretos (importes, fechas, emisores). El despliegue en GGUF permite procesar documentacion sensible sin enviar imagenes a servicios externos.
-- Asistencia a personas con discapacidad visual: describir el contenido de una fotografia capturada por el movil y responder preguntas de seguimiento en ingles, usando una cuantizacion Q4 que cabe en una GPU de 8-12 GB.
-- Inspeccion visual en entornos industriales: integrar el modelo en un pipeline que recibe frames de camara y genera informes textuales sobre defectos evidentes, con la ventaja de que el coste marginal por inferencia es bajo al ejecutarse en hardware propio.
-- Etiquetado y enriquecimiento de catalogos de producto: generar descripciones en ingles a partir de imagenes de articulos, como paso previo a la revision humana, aprovechando el modo conversacional para refinar el tono mediante instrucciones.
-- Prototipado de agentes multimodales: usar el modelo como modulo perceptivo dentro de un agente que recibe capturas de pantalla y decide el siguiente paso; la etiqueta agent y el soporte GGUF facilitan pruebas rapidas en local antes de escalar a un modelo mayor.
-- Educacion y tutoria sobre imagenes: el alumno sube la foto de un ejercicio de diagramas o graficos y el modelo explica en ingles los elementos visibles y responde a preguntas, con la ventaja de que la cuantizacion Q4_K_M (5,7 GB) se ejecuta en portatiles con GPU de gama media.
-- Moderacion asistida de contenido visual: clasificar y describir imagenes subidas por usuarios para priorizar la revision humana, desplegando el modelo en una GPU de 16-24 GB con la variante Q8_0 o f16 si se requiere mayor fidelidad.
+- Atencion al cliente multimodal: un asistente que recibe capturas de pantalla o fotos de productos junto con texto puede responder consultas en un flujo conversacional; el modelo conversacional con vision resulta adecuado para soporte con imagenes.
+- Extraccion de informacion de documentos escaneados: procesar imagenes de recibos, formularios o tickets y generar texto estructurado, ejecutando el modelo en local con cuantizacion Q4_K_M (5,7 GB) para desplegar en servidores sin GPU de gama alta.
+- Automatizacion de agentes con percepcion visual: en pipelines donde un agente observa capturas de interfaz web o escritorio y decide acciones; la etiqueta "agent" indica idoneidad para este patron, aunque conviene validar en produccion el soporte real de tool calling.
+- Moderacion de contenido visual en redes sociales: clasificacion y descripcion de imagenes subidas por usuarios usando el modelo en formato GGUF con llama.cpp en hardware de consumo.
+- Accesibilidad: generar descripciones de imagenes para personas con discapacidad visual mediante un despliegue local en Ollama o llama.cpp, sin depender de servicios externos de pago.
+- Prototipado de asistentes de vision en investigacion: evaluar rapidamente un VLM de ~9 B con licencia Apache 2.0 para experimentos academicos o pruebas de concepto de agentes multimodales, reutilizando cuantizaciones ligeras (Q3/Q4) en estaciones de trabajo.
+- Asistencia en entornos offline o con requisitos de privacidad: procesamiento de imagenes sensibles (medicas, industriales) en instalaciones aisladas gracias a que los pesos son descargables y ejecutables localmente.
 
 ## Benchmarks y rendimiento
 
@@ -51,44 +52,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_S (5,5 GB) y Q4_K_M (5,7 GB) mas el proyector mmproj (0,7 GB en Q8_0 o 1,0 GB en f16), lo que deja un consumo de pesos de aproximadamente 6,2-6,7 GB; hay que anadir la cache KV, cuyo tamano depende de la longitud de contexto, no disponible.
-- f16: 18,0 GB de pesos mas 1,0 GB de mmproj, aproximadamente 19-20 GB antes de cache KV; requiere GPU de 24 GB o superior con contexto moderado, o 40/80 GB para contextos largos.
-- Cuantizaciones intermedias no listadas con tamano en la model card: Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q3_K_*, Q2_K e IQ4_XS se ofrecen como ficheros, pero sus tamanos exactos no se detallan; como referencia, a 8 bits por peso Q8_0 rondaria los 9,5 GB y Q6_K los 7,5 GB (estimaciones, no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 para Q4-Q5; RTX 4090, A100 40 GB o H100 para f16 y contextos amplios. En GPUs de 8 GB, Q4_K_S o Q4_K_M con mmproj Q8_0 caben ajustando el contexto.
-- Cabe en GPU de consumo: si, con Q3_K_M, Q4_K_S o Q4_K_M en tarjetas de 8-12 GB; tambien es viable la inferencia en CPU con estas cuantizaciones, a costa de latencia mayor.
-- Opciones de despliegue: llama.cpp y sus derivados (llama-cpp-python, LM Studio, Ollama si acepta el repositorio y el mmproj), con el fichero mmproj correspondiente para entrada visual. El soporte de vLLM para GGUF multimodal debe verificarse antes de usarlo; TGI no soporta GGUF de forma nativa.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo de prefill.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~3,9 GB, Q4_K_M ~5,7 GB, Q8_0 ~9,6 GB, f16 ~18,0 GB; anadir el archivo mmproj (0,7-1,0 GB) y la memoria del contexto KV.
+- Cabe en GPU de consumo: si. Modelos como RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 (24 GB) pueden ejecutar cuantizaciones Q4_K_M y Q5/Q6 con holgura; Q8_0 y f16 requieren 12-24 GB segun contexto.
+- GPU recomendadas para servidor: A100/H100 para mayor contexto o concurrencia; L40S o RTX 4090 para despliegues economicos.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible), y la variante de cuantizacion ponderada/imatrix del repo i1-GGUF para mayor calidad a igual tamano.
+- Latencia y throughput estimados: no disponibles. Los archivos cuentan con notas orientativas del cuantizador (Q4_K_S/Q4_K_M "fast, recommended"; Q8_0 "fast, best quality"; f16 "overkill"), pero sin numeros de tokens/s publicados.
+- Tamano del repo completo: 83,0 GB, dado que contiene todas las cuantizaciones y los archivos mmproj.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| EchoVLM_v2-GGUF (este) | ~8,95 B | no disponible | Apache 2.0 | GGUF | Sin benchmarks publicados; 0 descargas |
-| Qwen2.5-VL-7B | ~7,6 B | 128K | Apache 2.0 | safetensors, GGUF de terceros | Ampliamente evaluado, multilingue |
-| Llama-3.2-11B-Vision | ~10,7 B | 128K | Llama 3.2 Community License | safetensors, GGUF de terceros | Restricciones de licencia para grandes despliegues |
-| MiniCPM-V 2.6 | ~8 B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF de terceros | Optimizado para movil y OCR |
+No se dispone de datos de benchmarks del modelo, por lo que la comparacion se limita a caracteristicas declaradas.
 
-Los datos de los modelos alternativos provienen de sus fichas publicas y se incluyen como referencia de categoria; no se dispone de resultados comparativos de benchmarks frente a EchoVLM_v2 en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y formato.
+| Modelo | Parametros | Contexto | Idioma | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| EchoVLM_v2-GGUF (este) | ~8,95 B | no disponible | en | Apache 2.0 | GGUF, transformers |
+| LLaVA 1.5 7B | ~7 B | no disponible en la informacion | en | Llama 2 (restrictiva) | GGUF, transformers |
+| Qwen2-VL 7B | ~7 B | no disponible en la informacion | multilingue | Apache 2.0 | GGUF, transformers |
+| InternVL2 8B | ~8 B | no disponible en la informacion | multilingue | MIT / no disponible | GGUF, transformers |
+
+La ventaja de EchoVLM_v2-GGUF es su licencia Apache 2.0 apilada en cuantizaciones nunca generadas por el autor del modelo (mradermacher), apta para uso comercial. Sigue sin conocerse su rendimiento frente a LLaVA, Qwen2-VL o InternVL2 al no existir benchmarks publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay MMLU, HumanEval, GSM8K ni evaluaciones de vision publicadas en la informacion disponible, por lo que se desconoce su calidad real frente a alternativas.
-- Cero descargas y cero likes: no existe validacion de la comunidad ni informes de uso independientes; el repositorio se creo y actualizo en la misma fecha (23 de octubre de 2026).
-- Solo ingles: el campo language declara unicamente en; no hay evidencia de soporte de castellano u otros idiomas, lo que limita su uso en productos dirigidos al mercado hispanohablante.
-- Contexto desconocido: al no publicarse la longitud de contexto, no se puede garantizar el comportamiento en conversaciones largas o documentos con muchas paginas.
-- Cuantizaciones estaticas sin imatrix: el autor indica que no hay cuantizaciones ponderadas/imatrix disponibles; las variantes Q3 y Q2 pueden degradar notablemente la calidad, especialmente en tareas de percepcion visual fina.
-- Dependencia del runtime multimodal: el uso de imagenes exige cargar el fichero mmproj adecuado y un runner con soporte VLM; combinaciones incorrectas de mmproj y cuantizacion pueden producir errores o resultados degradados.
-- Riesgo de alucinacion inherente a los VLM: sin evaluaciones publicadas no se puede acotar la tasa de descripciones erroneas, especialmente en imagenes con texto pequeno, graficos densos o escenas ambiguas.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar la ficha del modelo base (chaoyinshe/EchoVLM_v2) por si incluye condiciones adicionales sobre los datos de entrenamiento o los pesos originales.
-- Repositorio de 64,4 GB: incluye todos los ficheros de cuantizacion; la descarga selectiva es imprescindible para no consumir espacio innecesario.
+- Sesgos conocidos: no documentados; al ser un modelo entrenado principalmente en ingles, cabe esperar sesgos culturales y linguisticos propios de datos en ingles.
+- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas.
+- Idiomas: solo ingles declarado; no se garantiza calidad en castellano u otros idiomas.
+- Contexto: longitud de contexto no disponible, lo que dificulta planificar casos de uso con entradas o imagenes multiples extensas.
+- Licencia: Apache 2.0 permite uso comercial, pero debe mantenerse el aviso de licencia y atribucion; verificar las condiciones del modelo base Tansuna/EchoVLM_v2.
+- Cuantizacion: Q2_K y Q3_K_M tienen notas de menor calidad; para produccion se recomienda Q4_K_M o superior. Las cuantizaciones IQ suelen superar en calidad a las no-IQ de tamano similar segun el propio cuantizador.
+- Sin benchmarks ni model card detallada: el soporte de tool calling y agentes no puede verificarse a partir de datos publicados; validar antes de adoptarlo en produccion.
+- Repositorio de 83,0 GB: descargar solo el archivo cuantizado necesario para evitar consumo excesivo de almacenamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/EchoVLM_v2-GGUF
-- Modelo base: https://huggingface.co/chaoyinshe/EchoVLM_v2
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#EchoVLM_v2-GGUF
-- Guia de uso de GGUF de referencia: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor: https://www.nethype.de/
+- [Repositorio Hugging Face: mradermacher/EchoVLM_v2-GGUF](https://huggingface.co/mradermacher/EchoVLM_v2-GGUF)
+- [Modelo base: Tansuna/EchoVLM_v2](https://huggingface.co/Tansuna/EchoVLM_v2)
+- [Cuantizaciones ponderadas/imatrix: mradermacher/EchoVLM_v2-i1-GGUF](https://huggingface.co/mradermacher/EchoVLM_v2-i1-GGUF)
+- [Pagina de resumen y descargas de mradermacher](https://hf.tst.eu/model#EchoVLM_v2-GGUF)
+- [README de ejemplo sobre uso de GGUF (TheBloke)](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
+- [Grafico comparativo de cuantizaciones de ikawrakow](https://www.nethype.de/huggingface_embed/quantpplgraph.png)
+- [Notas de Artefact2 sobre cuantizaciones](https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9)
+- [FAQ y peticiones de modelos de mradermacher](https://huggingface.co/mradermacher/model_requests)

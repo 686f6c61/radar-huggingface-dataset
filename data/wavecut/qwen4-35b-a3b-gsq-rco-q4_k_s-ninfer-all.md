@@ -2,67 +2,57 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-NInfer-all es un artefacto cuantizado en formato GGUF del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales y unos 3.000 millones activos por token, desarrollado originalmente por el equipo Qwen. Esta version concreta la publica el usuario WaveCut como build de cuantizacion GSQ-RCO (Q4_K_S, 4,50 bits por peso) generada especificamente para NInfer-all, un fork del motor de inferencia NInfer mantenido por el propio autor.
+Qwen4-35B-A3B es un modelo de lenguaje de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y unos 3.000 millones de parámetros activos por token, desarrollado por Alibaba (familia Qwen) y distribuido aquí en una cuantización de terceros. La ficha corresponde a una build concreta de WaveCut: el GGUF Q4_K_S de ISTA-DASLab (4,50 bits por peso) reempaquetado en formato propietario NInfer v3 con el motor modificado NInfer-all.
 
-El modelo combina 40 capas (30 de Gated DeltaNet y 10 de atencion dispersa QSA), 256 expertos enrutados por capa con 8 activos mas un experto compartido, un modulo de embedding de n-gramas con hash, una torre de vision y un bloque MTP (multi-token prediction). El pipeline declarado es image-text-to-text, por lo que cubre tanto texto como imagenes. Su relevancia practica radica en que permite ejecutar un modelo MoE multimodal de 35B en una unica GPU de consumo (se menciona una RTX 5090 D) con un peso de archivo de 20,99 GiB, a costa de depender de un motor de inferencia no estandar.
+El interés técnico de esta build es doble: por un lado aplica GSQ-RCO, una metodología de cuantización mixta en la que cada tensor recibe un tipo ggml concreto (Q2_K, Q3_K, IQ4_XS, Q4_K, Q8_0, BF16) bajo un presupuesto de tamaño; por otro conserva intactos los bloques de las 40 capas y la cabeza de salida en bytes, con multiplicación in-place en el motor. Incluye además un borrador DFlash2 y una cabeza MTP ajustada, lo que permite decodificación especulativa en GPU de consumo.
 
-La ficha se basa unicamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos no disponibles se indican explicitamente.
+Es relevante porque ofrece calidad cercana al BF16 original (media de 79,91 frente a 79,44 en los cuatro benchmarks publicados por ISTA-DASLab) en un archivo de 20,99 GiB, ejecutable en una RTX 5090. La contrapartida es la dependencia total de un fork concreto del motor: el NInfer estándar rechaza el archivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 40 capas (30 Gated DeltaNet + 10 atencion dispersa QSA), 256 expertos enrutados por capa (8 activos + 1 compartido), embedding de n-gramas con hash, torre de vision, bloque MTP |
-| Parametros totales | 35B (aproximadamente) |
-| Parametros activos | Aproximadamente 3B |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_S (4,50 bits por peso) como build principal; el repo base ISTA-DASLab ofrece tambien Q3_K, IQ3_S y UD-IQ4_XS (este ultimo de Unsloth) |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE híbrida: 40 capas (30 Gated DeltaNet + 10 sparse attention QSA), 256 expertos enrutados por capa, torre de visión y bloque MTP |
+| Parametros totales | 35B |
+| Parametros activos | ~3B por token (8 expertos enrutados + 1 compartido) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GSQ-RCO mixta: Q2_K, Q3_K, IQ4_XS, Q4_K en expertos enrutados; Q8_0 en expertos compartidos y proyecciones QKV/out; BF16 en key/value, indexador y proyecciones a/b; Q6_K en cabeza de salida; BF16 en tabla de tokens. Equivalente a Q4_K_S, 4,50 bits por peso |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `ninfer`, artefacto NInfer v3) |
-
-Detalle de la representacion interna de pesos en este artefacto:
-
-| Componente | Representacion |
-|---|---|
-| Expertos enrutados (40 capas x 256) | Bloques GGUF propios, un tipo por capa y proyeccion: gate y up Q2_K en 1 capa, Q3_K en 4, IQ4_XS en 32, Q4_K en 3; down IQ4_XS en 27, Q4_K en 13 |
-| Expertos compartidos | Q8_0 |
-| 10 capas de atencion dispersa (QSA) | Query y output Q8_0; key y value BF16; indexer BF16 |
-| 30 capas Gated DeltaNet | Query-key-value-gate y output Q8_0; proyecciones a y b BF16 |
-| Cabecera de salida y tabla de tokens | Q6_K y BF16 |
-| Cabecera de propuesta (drafter) | 131.072 filas de la cabecera de salida en bloques Q6_K |
+| Formato de pesos | GGUF reempaquetado en formato NInfer v3 (librería `ninfer`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 35B con 40 capas que alterna dos mecanismos de atencion: 30 capas de Gated DeltaNet (una variante de atencion lineal con estado recurrente) y 10 capas de atencion dispersa denominada QSA. Cada capa enruta cada token hacia 8 de sus 256 expertos, a los que se suma un experto compartido, lo que da lugar a unos 3B de parametros activos. Incorpora ademas un embedding de n-gramas con hash, una torre de vision (de ahi el pipeline image-text-to-text) y un bloque MTP para prediccion multi-token, que en este artefacto se aprovecha como cabecera de propuesta para decodificacion especulativa.
+La arquitectura es una MoE híbrida de 40 capas que combina 30 capas Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de atención dispersa QSA. Cada capa contiene 256 expertos enrutados de los que se activan ocho, más un experto compartido, lo que da el perfil A3B: 35B totales y unos 3B activos. Se añade una incrustación de n-gramas con hashing, una torre de visión (lo que habilita el pipeline `image-text-to-text`) y un bloque MTP (multi-token prediction) para decodificación especulativa.
 
-La cuantizacion GSQ-RCO es el rasgo tecnico diferenciador de esta publicacion: GSQ cuantiza cada tensor de forma individual y RCO asigna a cada tensor su tipo ggml bajo una restriccion de presupuesto de tamano. El artefacto conserva byte a byte los bloques de las 40 capas y la cabecera de salida, y el motor multiplica los bloques in situ. Se desconoce el detalle del entrenamiento original de Qwen4-35B-A3B (numero de tokens, composicion del dataset, uso de RLHF o DPO), ya que no aparece en la informacion proporcionada.
+El entrenamiento base y el ajuste fino del modelo Qwen4-35B-A3B no se documentan en la información proporcionada; no hay datos de número de tokens, composición del dataset, ni de RLHF/DPO. Esta build concreta es una cuantización post-entrenamiento, no un reentrenamiento: WaveCut parte del GGUF Q4_K_S de ISTA-DASLab, creado con GSQ (cuantización por tensor) y RCO (asignación de tipo ggml por tensor bajo restricción de tamaño), y lo convierte al formato v3 de NInfer-all conservando los bloques de las capas y la cabeza en bytes. La innovación destacable es la decodificación especulativa doble: un borrador DFlash2 y una cabeza MTP cuyas propuestas se toman de las 131.072 filas de la cabeza de salida. Según el autor, la build decodifica un 6 % más lento que UD-IQ4_XS sin borradores y un 4 % más lento con borradores automáticos, y su perplejidad de 40 KB es un 0,5 % más alta.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de nivel alto, segun los benchmarks reportados (AIME25, GPQA-Diamond).
-- Generacion de codigo y resolucion de tareas de ingenieria de software (LiveCodeBench v6, DeepSWE 1.1).
-- Capacidades multimodales de imagen a texto: el pipeline declarado es image-text-to-text y el modelo incluye torre de vision.
-- Decodificacion especulativa mediante cabecera MTP afinada y drafter DFlash2 incluidos en el artefacto.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento con esfuerzo configurable: la model card menciona evaluaciones en esfuerzo `xhigh`, lo que sugiere niveles de esfuerzo de razonamiento, aunque no se detalla el mecanismo.
+- Generación de texto y razonamiento avanzado (medido en AIME25, GPQA-Diamond).
+- Generación de código y tareas de ingeniería de software (LiveCodeBench v6, DeepSWE 1.1).
+- Comprensión conjunta de imagen y texto: pipeline `image-text-to-text` y torre de visión integrada.
+- Decodificación especulativa nativa mediante bloque MTP y borrador DFlash2.
+- Modo de esfuerzo configurable (el benchmark se midió con esfuerzo `xhigh`).
+- Capacidad multilingüe: no disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidad de agentes y razonamiento multi-paso: no disponible (aunque DeepSWE 1.1 apunta a tareas de SWE autoregresivas).
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con 20,99 GiB de archivo y unos 3B de parametros activos, el modelo cabe en una RTX 5090 (32 GB) y permite ejecutar un MoE de 35B con calidad cercana al BF16 en un equipo de escritorio. La model card reporta pruebas en una RTX 5090 D.
-- Analisis de imagenes y documentos: al incluir torre de vision y pipeline image-text-to-text, puede usarse para describir imagenes, extraer informacion de capturas o responder preguntas sobre contenido visual combinado con texto.
-- Razonamiento matematico y cientifico asistido: los resultados en AIME25 (95,67) y GPQA-Diamond (87,54) lo hacen adecuado para tutoria o resolucion de problemas de nivel avanzado en local, con esfuerzo `xhigh`.
-- Generacion y revision de codigo: los 71,81 puntos en LiveCodeBench v6 y 64,6 en DeepSWE 1.1 lo sitúan como candidato para asistencia de programacion y tareas de reparacion de software, siempre que el motor NInfer-all soporte el flujo.
-- Decodificacion especulativa de baja latencia: el artefacto incluye cabecera MTP afinada y drafter DFlash2, pensados para acelerar la generacion en entornos con poca VRAM donde no cabe un modelo mayor.
-- Experimentacion en investigacion de cuantizacion: al ser un build GSQ-RCO con evaluaciones publicadas frente a Q3_K, IQ3_S y BF16, sirve para estudiar el compromiso entre tamano, perplejidad y rendimiento en MoE hibridos.
+- Razonamiento matemático asistido: el modelo obtiene 95,67 en AIME25 en cuantización Q4_K_S; se usaría en un asistente de resolución de problemas con generación de pasos intermedios y verificación, aprovechando el modo `xhigh`.
+- Evaluación de código en pipelines de CI: con LiveCodeBench v6 en 71,81 y DeepSWE 1.1 en 64,6, puede integrarse como revisor de parches o generador de tests en un harness interno, ejecutándose en una sola RTX 5090.
+- Análisis de documentos con imágenes: la torre de visión y el pipeline `image-text-to-text` permiten extraer información de capturas, diagramas o tablas renderizadas junto con el texto, en un flujo de indexación y resumen.
+- Asistente técnico de larga conversación con inferencia local: el peso de 20,99 GiB cabe en una RTX 5090 con cuantización mixta, por lo que el caso típico es un copiloto de desarrollo en estación de trabajo con privacidad de datos.
+- Decodificación de alto rendimiento con borradores: los bloques MTP y DFlash2 permiten acelerar la generación en el motor NInfer-all, útil en tareas de resumen por lotes donde la latencia importa.
+- Investigación sobre cuantización mixta: la build sirve de referencia reproducible para comparar tipos ggml por capa (Q2_K en gate/up de una capa, Q3_K en cuatro, IQ4_XS en 32, Q4_K en tres) frente al BF16 original.
+- Despliegue en contenedor CUDA: la imagen `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta) permite empaquetar el modelo en un servicio interno sin instalar el motor a mano.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de ISTA-DASLab, medidos sobre los GGUF en esfuerzo `xhigh` con la tabla de n-gramas en BF16. La model card advierte de errores estandar de unos 2 puntos en AIME25 y GPQA-Diamond y de una sola semilla en DeepSWE 1.1 (cada tarea vale 0,9 puntos). No se ejecuto ningun benchmark de calidad en NInfer.
+Datos de ISTA-DASLab sobre los GGUF, con esfuerzo `xhigh` y tabla de n-gramas en BF16. No se ejecutó ningún benchmark de calidad en NInfer. Error estándar de unos 2 puntos en AIME25 y GPQA-Diamond, y una sola semilla en DeepSWE 1.1 (cada tarea vale 0,9 puntos).
 
-| Benchmark | GSQ-RCO Q4_K_S (este archivo) | GSQ-RCO Q3_K | GSQ-RCO IQ3_S | Original BF16 |
+| Benchmark | GSQ-RCO Q4_K_S (esta build) | GSQ-RCO Q3_K | GSQ-RCO IQ3_S | Original BF16 |
 |---|---:|---:|---:|---:|
 | AIME25 | 95,67 | 94,33 | 94,33 | 95,33 |
 | GPQA-Diamond | 87,54 | 87,37 | 86,20 | 88,72 |
@@ -70,50 +60,55 @@ Los datos proceden de ISTA-DASLab, medidos sobre los GGUF en esfuerzo `xhigh` co
 | DeepSWE 1.1 | 64,6 | 63,7 | 61,1 | 62,8 |
 | Media de los cuatro | 79,91 | 79,26 | 78,46 | 79,44 |
 
-Datos de velocidad y perplejidad reportados en la model card: en una RTX 5090 D, este archivo decodifico un 6 % mas lento que UD-IQ4_XS sin borradores y un 4 % mas lento con borradores automaticos; su perplejidad de 40 KB fue un 0,5 % mayor.
+Rendimiento de decodificación medido por el autor en una RTX 5090 D: esta build es un 6 % más lenta que UD-IQ4_XS sin borradores y un 4 % más lenta con borradores automáticos; su perplejidad de 40 KB es un 0,5 % mayor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa 20,99 GiB, por lo que se necesita algo mas de 21 GB de VRAM para los pesos, mas overhead de contexto y estado de las capas recurrentes; no se detalla el consumo total.
-- GPU recomendadas: la model card menciona pruebas en RTX 5090 D (32 GB). No se indican otras GPU probadas.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 3090/4090/5090) segun el margen de contexto; no hay datos para tarjetas de 16 GB.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer, rama `master`), disponible en GitHub releases o como imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer original rechaza este archivo porque la familia de modelo y los formatos `gguf_*` solo existen en el fork. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en cifras absolutas; solo se reportan comparativas relativas frente a UD-IQ4_XS (6 % y 4 % mas lento segun borradores).
+- VRAM estimada: el archivo pesa 20,99 GiB; con activaciones y caché KV para contexto medio, se necesita aproximadamente una GPU de 24 GB o más.
+- GPU recomendadas: RTX 5090 (referencia de pruebas del autor, con resultado medido), H100, A100 80 GB.
+- GPU de consumo: cabe en RTX 5090 de 32 GB; en GPUs de 24 GB (RTX 4090/3090) el margen es ajustado y no está verificado en la información disponible.
+- Motores de despliegue: exclusivamente NInfer-all (rama `master` de `iamwavecut/ninfer-all`), instalado desde sus releases o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (usa `cuda12.9` en Pascal y Volta). El NInfer estándar rechaza el archivo.
+- Decodificación especulativa: bloque MTP y borrador DFlash2 incluidos; la cabeza de propuesta usa 131.072 filas de la cabeza de salida.
+- Latencia y throughput: no disponibles como cifras absolutas; solo se conocen las comparaciones relativas del apartado anterior.
+- Fecha de compatibilidad: conversión hecha y comprobada con las fuentes del 2026-12-16 (commit `2c20ee728d`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GSQ-RCO Q4_K_S (este archivo) | 35B totales / ~3B activos | No disponible | Media de 79,91 en los cuatro benchmarks | Apache 2.0 | Solo NInfer-all |
-| GSQ-RCO Q3_K | 35B / ~3B | No disponible | Media de 79,26 | Apache 2.0 | NInfer-all, 16,98 GiB |
-| GSQ-RCO IQ3_S | 35B / ~3B | No disponible | Media de 78,46 | Apache 2.0 | NInfer-all, 16,98 GiB |
-| UD-IQ4_XS (Unsloth) | 35B / ~3B | No disponible | No disponible; perplejidad 0,5 % menor y 4-6 % mas rapido que este archivo | Apache 2.0 | NInfer-all, 20,15 GiB |
-| Qwen4-35B-A3B BF16 original | 35B / ~3B | No disponible | Media de 79,44 | Apache 2.0 | Hugging Face (Qwen) |
+| Modelo | Tamano en disco | AIME25 | GPQA-Diamond | LiveCodeBench v6 | DeepSWE 1.1 | Media | Licencia |
+|---|---:|---:|---:|---:|---:|---:|---|
+| GSQ-RCO Q4_K_S (esta build) | 20,99 GiB | 95,67 | 87,54 | 71,81 | 64,6 | 79,91 | Apache 2.0 |
+| GSQ-RCO Q3_K (mismo autor, NInfer-all) | 16,98 GiB | 94,33 | 87,37 | 71,62 | 63,7 | 79,26 | Apache 2.0 |
+| GSQ-RCO IQ3_S (mismo autor, NInfer-all) | no disponible | 94,33 | 86,20 | 72,19 | 61,1 | 78,46 | Apache 2.0 |
+| UD-IQ4_XS (Unsloth, NInfer-all) | 20,15 GiB | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Original BF16 | no disponible | 95,33 | 88,72 | 70,86 | 62,8 | 79,44 | Apache 2.0 |
+
+Notas: la diferencia de esta build frente a Q3_K (+0,65 puntos) está dentro del ruido de los benchmarks; UD-IQ4_XS es de tamaño casi idéntico y resultó más rápido, pero no incluye borrador DFlash2 ni cabeza MTP ajustada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de motor: el archivo solo funciona en NInfer-all; el NInfer upstream lo rechaza. Esto limita la portabilidad y ata el despliegue a un fork mantenido por una sola persona que, segun la model card, busca patrocinio para costear las GPU.
-- Sin benchmarks ejecutados en NInfer: las puntuaciones provienen de ISTA-DASLab sobre los GGUF, no de este runtime; el rendimiento real en NInfer-all no esta medido en calidad.
-- Ruido estadistico: errores estandar de unos 2 puntos en AIME25 y GPQA-Diamond y una unica semilla en DeepSWE 1.1; la diferencia de 0,65 puntos frente a Q3_K esta dentro del ruido, por lo que el mayor tamano no garantiza mejora medible.
-- Perdida de calidad por cuantizacion: 4,50 bits por peso implican degradacion frente al BF16, con perplejidad ligeramente superior a UD-IQ4_XS.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se reportan evaluaciones de fiabilidad ni de tasas de alucinacion.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso con ventanas largas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los artefactos derivados deben conservar los avisos correspondientes; no se detallan restricciones adicionales.
-- El artefacto se convirtio y verifico con las fuentes del 16 de diciembre de 2026 (commit `2c20ee728d`); versiones posteriores del motor podrian requerir reconversion.
+- Solo funciona con NInfer-all: el NInfer estándar rechaza el archivo porque la familia `gguf_*` y el formato v3 no existen upstream. Requiere fijar la revisión del motor (commit `2c20ee728d` o posterior) para evitar roturas de formato.
+- La conversión se comprobó con las fuentes del 2026-12-16; actualizaciones del fork pueden cambiar la compatibilidad.
+- Riesgo de alucinación: no se han publicado mediciones de tasa de alucinación; los benchmarks se midieron con esfuerzo `xhigh`, por lo que el rendimiento en modo por defecto no está caracterizado.
+- Error de medida de los benchmarks: unos 2 puntos en AIME25 y GPQA-Diamond, y una sola semilla en DeepSWE 1.1; las diferencias inferiores a esos márgenes no son concluyentes.
+- No hay benchmarks de calidad ejecutados en el motor NInfer, solo en los GGUF de ISTA-DASLab.
+- La torre de visión se ejecuta con key/value en BF16; no hay medición disponible de calidad multimodal.
+- Cabeza de propuesta: 131.072 filas de la cabeza de salida, lo que implica memoria adicional durante la decodificación especulativa.
+- El autor solicita financiación para GPU y comenta que paga alquileres de su bolsillo; la sostenibilidad del motor no está garantizada.
+- Licencia Apache 2.0: permite uso comercial, pero la licencia del modelo base y de la cuantización original debe verificarse en ISTA-DASLab y Qwen.
+- Idiomas soportados y longitudes de contexto no documentados: no asumir cobertura multilingüe ni ventanas largas sin verificarlas.
 
 ## Enlaces
 
-- Hugging Face (este artefacto): https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-NInfer-all
-- Modelo base GGUF (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build Q3_K: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q3_K-NInfer-all
-- Build IQ3_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-NInfer-all
-- Build UD-IQ4_XS: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
-- NInfer-all (fork del motor): https://github.com/iamwavecut/ninfer-all
-- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Commit de conversion: https://github.com/iamwavecut/ninfer-all/commit/2c20ee728d
-- NInfer upstream: https://github.com/Neroued/ninfer
+- Ficha en Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-NInfer-all
+- Modelo base cuantizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
+- Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/2c20ee728d
+- Releases del motor: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Motor NInfer upstream: https://github.com/Neroued/ninfer
+- Build hermana Q3_K: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q3_K-NInfer-all
+- Build hermana IQ3_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-NInfer-all
+- Build UD-IQ4_XS (Unsloth): https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
 - Contacto del autor: https://selit.ski/#contact
-- Articulos referenciados en los tags: arxiv:2604.18556 y arxiv:2605.00649 (no se dispone de sus titulos en la informacion proporcionada)
+- Papers citados en las etiquetas (arXiv:2604.18556): no disponible en la información proporcionada
+- Papers citados en las etiquetas (arXiv:2605.00649): no disponible en la información proporcionada

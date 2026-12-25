@@ -5,7 +5,7 @@
   "author": "dihazkawsar",
   "url": "https://huggingface.co/dihazkawsar/Ember-1-Preview",
   "created_at": "2026-12-07T02:25:54.000Z",
-  "updated_at": "2026-12-07T02:56:06.000Z",
+  "updated_at": "2026-12-24T17:24:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -21,30 +21,23 @@
     "ember",
     "ember-1",
     "ember-1-preview",
-    "deepseek",
-    "deepseek-v4",
-    "deepseek-v4.1",
+    "base-model",
+    "pretrained",
+    "deepseek-v41",
     "deepseek-v4.1-flash",
     "moe",
     "mixture-of-experts",
     "engram",
     "csa2",
-    "compressed-sparse-attention",
     "mhc",
-    "hyper-connections",
     "fp4-kv-cache",
     "qat",
     "small-language-model",
     "slm",
     "from-scratch",
-    "pretraining",
-    "pytorch",
     "bf16",
-    "unsloth",
-    "llama-cpp",
-    "gguf",
-    "ollama",
     "open-source",
+    "bangladesh",
     "conversational",
     "custom_code",
     "en",
@@ -57,7 +50,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 270,
+  "downloads_30d": 271,
   "trending_score": 0,
   "parameters": 504079388,
   "parameters_human": "504.1M",
@@ -66,7 +59,6 @@
   "context_length": null,
   "base_model": null,
   "formats": [
-    "gguf",
     "safetensors"
   ],
   "is_conversational": true,
@@ -78,5 +70,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Benefits of The Edit by Chase Travel®",
+      "url": "https://www.chase.com/personal/credit-cards/education/rewards-benefits/the-benefits-of-the-edit-by-chase-travel",
+      "snippet": "The Edit is a curated collection of hotels and resorts available to Chase Sapphire Reserve cardmembers. Cardmembers can receive …"
+    }
+  ]
 }

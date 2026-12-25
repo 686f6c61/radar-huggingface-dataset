@@ -2,104 +2,100 @@
 
 ## Resumen
 
-`semsimula-parflm-multixi-structured-vtheta` es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del marco "Semantic Simulation" (SemSimula). No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana, sin atención, en el que el estado oculto evoluciona mediante pasos de integración de Stormer-Verlet amortiguados bajo la acción de fuerzas derivadas de potenciales escalares. Esta variante concreta sustituye el potencial escalar MLP del modelo base Multi-Xi PARFLM por una mezcla de 8 pozos cuadráticos diagonales (denominada SQ3), manteniendo el potencial de pares basado en MLP.
+semsimula-parflm-multixi-structured-vtheta es un modelo de lenguaje experimental de tipo "conservative language model" (PARFLM, *Physics-Aware Riemannian Force Language Model*) desarrollado por el usuario dimitarpg13 dentro del marco Semantic Simulation. No utiliza el mecanismo de atención de los transformers: modela la evolución de los estados ocultos como un sistema dinámico lagrangiano con fuerzas conservativas, integrado numéricamente mediante pasos de Störmer-Verlet amortiguados.
 
-El modelo tiene 17.335.568 parámetros totales, dimensión oculta de 256 y 8 pasos de integración, y se ha entrenado sobre el conjunto TinyStories en inglés. Su relevancia es fundamentalmente metodológica: explora una familia de arquitecturas alternativas a la atención con memoria constante en inferencia, gradientes analíticos para el potencial escalar y centros atractores semánticos legibles directamente de los parámetros, a un coste de perplejidad casi nulo frente a la variante MLP (12,27 frente a 12,10 en validación de TinyStories).
+La variante "structured vtheta" sustituye el potencial escalar MLP (`V_theta`) por una mezcla de 8 pozos cuadráticos diagonales (SQ3, *Mixture of Quadratic Wells*), manteniendo el potencial de pares `V_phi` basado en MLP. El resultado es una arquitectura con 17.335.568 parámetros totales, una dimensión oculta de 256, 8 capas y 4 canales Xi, entrenada sobre el dataset TinyStories en inglés. Su principal atractivo es la interpretabilidad: los 8 centros atractores semánticos son legibles directamente de los parámetros, sin necesidad de extracción mediante descenso de gradiente.
 
-No es un modelo orientado a producción ni a uso general: es un artefacto de investigación con 22 descargas, licencia CC-BY-4.0 y un único benchmark declarado por el autor. Debe evaluarse como una prueba de concepto de modelado físico-interpretable, no como un sustituto de un LLM convencional.
+El modelo está orientado a investigación, no a producción: su licencia CC-BY-4.0 permite uso comercial con atribución, pero el entrenamiento se limita a TinyStories, un corpus de cuentos infantiles sintéticos. Con 128 descargas y un repositorio de 0,2 GB, es una pieza académica para explorar alternativas no-transformers a la generación de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conservative language model (PARFLM) sin atención, basado en mecánica lagrangiana con integración de Stormer-Verlet amortiguada; potencial escalar estructurado SQ3 (mezcla de 8 pozos cuadráticos diagonales) más potencial de pares MLP |
+| Arquitectura | PARFLM (Physics-Aware Riemannian Force Language Model), no-transformer, sin atención; sistema dinámico lagrangiano integrado con pasos de Störmer-Verlet amortiguados |
 | Parametros totales | 17.335.568 |
-| Parametros activos | No aplica (no es MoE; el enrutamiento top-k es de vecinos, no de expertos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en PyTorch; no se mencionan cuantizaciones GGUF, int8 ni similares) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch); no se especifican safetensors ni GGUF |
-| Dimensión oculta (d) | 256 |
-| Capas / pasos de integración (L) | 8 |
-| Componentes de mezcla (K_mix) | 8 |
-| Temperatura (tau) | 1.0 |
-| Canales Xi (K_xi) | 4 |
-| V_phi oculto | 128 |
-| Top-k (enrutamiento disperso) | 8 |
-| Gumbel tau | 1.0 (inicial), 0.3 (mínimo) |
-| Modelo de masa | logfreq (lookup de sorpresa congelado) |
-| Amortiguamiento gamma | 0.30 (valor almacenado) |
-| Regularización lambda_V | 0.01 |
-| Tamaño del repo | 0.2 GB |
+| Formato de pesos | PyTorch (librería `pytorch`; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sustituye el bloque de atención por un integrador físico. Los tokens se proyectan a un estado oculto `h` mediante embeddings con codificación posicional; a continuación, durante L=8 pasos, se calculan cuatro canales de media móvil exponencial causal (K-EMA, K_xi=4) que alimentan dos potenciales. El primero, V_theta, es una mezcla de 8 pozos cuadráticos diagonales evaluada mediante log-sum-exp con temperatura tau=1.0, cuyo gradiente respecto a `h` es analítico y en forma cerrada, lo que elimina el grafo de segundo orden para este componente. El segundo, V_phi, es un MLP estructural competitivo que puntúa pares (h_t, h_s) para todo s <= t, selecciona los 8 vecinos más relevantes mediante Gumbel-softmax y calcula su fuerza por autograd de forma dispersa. La fuerza total es la suma de ambas y se aplica en un paso de Stormer-Verlet amortiguado con gamma=0.30, seguido de LayerNorm. Los logits se obtienen con embeddings atados (`h @ E^T`).
+El modelo procesa la secuencia de tokens pasando por un embedding con codificación posicional y, a continuación, ejecuta 8 pasos de integración (L=8) en los que el estado oculto `h` evoluciona bajo la acción de dos fuerzas: una fuerza escalar `f_theta = -grad_h V_theta` y una fuerza de pares `f_phi = -grad_h V_phi`. Antes de calcular las fuerzas se derivan 4 canales `xi` mediante medias móviles exponenciales causales (K-EMA, K_xi=4) con distintos factores de decaimiento. El potencial escalar `V_theta` es una mezcla de 8 pozos cuadráticos diagonales (`V = -tau * logsumexp_k(-E_k/tau + log pi_k)` con tau=1.0), lo que permite obtener gradientes analíticos en forma cerrada y elimina el grafo de segundo orden para esa componente. El potencial de pares `V_phi` es un MLP competitivo estructural con capa oculta de 128 unidades, enrutamiento disperso top-k con k=8 vecinos y selección Gumbel-softmax (tau inicial 1.0, mínimo 0.3). La integración usa un paso de Störmer-Verlet amortiguado con gamma=0.30 y una masa modelada mediante una tabla frozen de logfrecuencia de *surprisal*, seguida de LayerNorm. Los logits se obtienen mediante embeddings atados (`h @ E^T`).
 
-El entrenamiento se realizó sobre TinyStories (dataset `roneneldan/TinyStories`), un corpus sintético de cuentos infantiles en inglés. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO; por la naturaleza del modelo y del corpus, cabe esperar entrenamiento supervisado de siguiente token, pero este extremo no se confirma. La innovación destacable es doble: gradientes analíticos para el potencial escalar (con el consiguiente ahorro de memoria y velocidad, aproximadamente el doble de rápido en el cálculo de la fuerza de V_theta) y centros atractores semánticos explícitos, legibles directamente de los parámetros sin extracción por descenso de gradiente. Con V_phi asumiendo la mayor parte del presupuesto de fuerza, el paisaje de V_theta colapsa a un campo de sesgo casi plano (media 0.02, rango 31.4 frente a 644.9 en SPLM).
+La regularización incluye `lambda_V=0.01`, checkpoint por capa, LayerNorm antes del cálculo de distancias y escala de `V_phi` por capa. La model card destaca que el potencial de pares `V_phi` absorbe casi toda la estructura no lineal que los pozos cuadráticos no pueden expresar, de modo que `V_theta` colapsa a un campo de sesgo casi plano (media 0.02, rango 31.4 frente a 644.9 del SPLM original). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el único dataset declarado es `roneneldan/TinyStories`.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre dominio de cuentos infantiles (TinyStories); no se documentan capacidades fuera de este dominio.
-- Modelado de lenguaje autorregresivo con decodificación por integración física y memoria constante en inferencia (sin caché KV, al no haber atención).
-- Interpretabilidad estructural: los 8 centros atractores mu_k(xi) son legibles directamente de los parámetros, con lectura de cuencas de coste cero.
-- Gradientes analíticos para el potencial escalar, con inferencia aproximadamente 2x más rápida en el cómputo de la fuerza de V_theta frente a la variante MLP.
-- Enrutamiento disperso de vecinos (top-k=8) mediante Gumbel-softmax para el potencial de pares.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio, matemáticas avanzadas ni modo de razonamiento con etiquetas think.
-- Capacidad multilingüe: únicamente inglés.
+- Generación de texto autorregresiva en inglés.
+- Modelado de lenguaje con evaluación de perplejidad sobre TinyStories.
+- Interpretabilidad estructural: los 8 centros atractores semánticos `mu_k(xi)` son directamente legibles de los parámetros del modelo, sin extracción mediante descenso de gradiente.
+- Gradientes analíticos para `V_theta`, aproximadamente 2 veces más rápidos que el cálculo por autograd del baseline MLP.
+- Enrutamiento disperso top-k (k=8) en el potencial de pares.
+- Integración dinámica lagrangiana mediante Störmer-Verlet amortiguado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas a la atención: el modelo sirve como banco de pruebas reproducible para estudiar modelos conservativos sin atención con memoria constante, comparando su perplejidad y su dinámica frente a transformers de tamaño similar sobre TinyStories.
-- Estudio de interpretabilidad mecanicista: al exponer 8 centros atractores explícitos, permite analizar qué regiones del espacio latente actúan como atractores semánticos y cómo se organizan las cuencas sin necesidad de técnicas de extracción por gradiente.
-- Experimentos de eficiencia en inferencia: su memoria constante y sus gradientes analíticos lo hacen adecuado para medir latencia y huella de memoria en entornos con recursos muy limitados, como CPU o GPUs de gama baja.
-- Docencia y divulgación: ilustra de forma tangible conceptos de mecánica lagrangiana, potenciales escalares y dinámica amortiguada aplicados al modelado de lenguaje, con un modelo pequeño (17M parámetros) y un dataset sencillo.
-- Reproducción de resultados académicos: permite replicar el benchmark declarado (perplejidad 12,27 en validación de TinyStories con SQ3 K=8) y contrastarlo con la variante MLP (12,10) para estudiar el compromiso entre interpretabilidad y calidad.
-- Generación de cuentos sintéticos controlados: dentro del dominio TinyStories, puede emplearse para generar micro-relatos en inglés en pipelines de aumento de datos o pruebas de estrés de generación, siempre con expectativas ajustadas a su escala.
-- Base para extensiones del marco SemSimula: sirve como punto de partida para investigadores que quieran sustituir V_theta o V_phi por otros potenciales estructurados y evaluar el impacto en perplejidad e interpretabilidad.
+- Investigación en alternativas no-transformers: el modelo sirve como banco de pruebas para estudiar si los sistemas dinámicos conservativos pueden competir con transformers en modelado de lenguaje, con una brecha de solo 0,17 PPL respecto al baseline MLP.
+- Estudio de interpretabilidad mecanicista: al exponer 8 centros atractores legibles directamente desde los pesos, permite analizar qué regiones del espacio oculto actúan como atractores semánticos sin técnicas de extracción costosas.
+- Generación de cuentos infantiles sintéticos: entrenado sobre TinyStories, puede generar narrativas cortas en inglés con vocabulario y estructuras simples, adecuadas para experimentos de control de calidad de datos sintéticos.
+- Prototipado de modelos físicamente informados: la combinación de potencial escalar y potencial de pares con integración de Störmer-Verlet sirve para validar metodologías de entrenamiento con gradientes analíticos en sistemas de energía.
+- Benchmarking de eficiencia computacional: la eliminación del grafo de segundo orden para `V_theta` y el enrutamiento disperso permiten comparar latencia y memoria frente a baselines con autograd completo.
+- Educación y divulgación: el modelo ilustra de forma concreta cómo se construye un lenguaje basado en fuerzas conservativas y geometría riemanniana, útil para cursos de aprendizaje automático avanzado.
+- Evaluación de la regularización de pozos cuadráticos: permite medir cuánto del rendimiento proviene de `V_phi` frente a `V_theta`, informando decisiones de diseño en arquitecturas de energía.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Valor | Modelo comparado | Valor comparado |
-|---|---|---|---|---|
-| TinyStories (validation) | Perplejidad (SQ3 K=8) | 12,27 | Multi-Xi PARFLM con V_theta MLP | 12,10 |
+Datos declarados por el autor en el model-index (no verificados):
 
-El autor declara una brecha de 0,17 puntos de perplejidad (0,6% de entropía cruzada excedente) frente a la variante MLP, que califica de "esencialmente gratuita". El resultado figura como no verificado (`verified: false`) en el model-index. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Modelo | Dataset | Métrica | Valor |
+|---|---|---|---|
+| semsimula-parflm-multixi-structured-vtheta | TinyStories (validation) | Validation Perplexity (SQ3 K=8) | 12.27 |
+| semsimula-parflm-multixi (baseline MLP) | TinyStories (validation) | Validation Perplexity | 12.10 |
+
+La diferencia es de 0,17 PPL (0,6 % de exceso de entropía cruzada) a favor del baseline MLP. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 17,3M parámetros en precisión completa (fp32) el peso ronda los 69 MB, y en fp16 unos 35 MB, por lo que la huella de pesos es mínima. La memoria de activaciones depende de la longitud de secuencia y del grafo de V_phi, no cuantificado en la información.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente en términos de pesos; no se especifican recomendaciones del autor (A100, H100, RTX 4090, etc.).
-- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño del modelo; también es viable en CPU para experimentación.
-- Opciones de despliegue: la librería declarada es PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer es poco probable que estos motores lo soporten sin adaptación.
-- Latencia y throughput estimados: no disponibles; el autor solo indica que el cálculo de la fuerza de V_theta es aproximadamente 2x más rápido que en la variante MLP gracias al gradiente analítico.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 17,3 millones de parámetros, los pesos en FP32 ocupan aproximadamente 69 MB, y el repositorio completo ocupa 0,2 GB; la memoria adicional depende de la longitud de secuencia y del grafo de `V_phi`.
+- GPU recomendadas: no especificadas. Por tamaño, cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090) e incluso en CPU para secuencias cortas.
+- Cabe en consumer GPU: sí, con gran margen, dado el tamaño reducido del modelo.
+- Opciones de despliegue: solo PyTorch (`library_name: pytorch`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no se distribuyen pesos en GGUF.
+- Latencia y throughput estimados: no disponibles. La model card indica únicamente que el cálculo de fuerza de `V_theta` es aproximadamente 2 veces más rápido que en el baseline MLP gracias al gradiente analítico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (TinyStories val) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | PPL (TinyStories val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| semsimula-parflm-multixi-structured-vtheta (este) | 17,3M | No disponible | 12,27 | CC-BY-4.0 | Hugging Face |
-| semsimula-parflm-multixi (V_theta MLP) | No disponible en la información | No disponible | 12,10 | No disponible en la información | Hugging Face |
-| Transformers pequeños sobre TinyStories (p. ej. GPT-Neo pequeño) | Del orden de decenas de millones | No disponible | No disponible | No disponible | No disponible |
+| semsimula-parflm-multixi-structured-vtheta | 17.335.568 | No disponible | 12.27 | CC-BY-4.0 | Hugging Face (dimitarpg13) |
+| semsimula-parflm-multixi (baseline MLP) | No disponible | No disponible | 12.10 | No disponible en la información | Hugging Face (dimitarpg13) |
+| SPLM (referencia citada en la model card) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa más relevante es con la variante MLP del mismo marco, que ofrece 0,17 puntos menos de perplejidad a cambio de perder interpretabilidad de los atractores y velocidad en el cálculo de la fuerza. No se dispone de datos verificables para comparar con transformers convencionales de tamaño similar sobre TinyStories en la información proporcionada.
+No se dispone de datos suficientes para comparar con modelos de la misma categoría fuera de la familia SPLM/PARFLM.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para producción ni para uso general; su dominio es TinyStories y su calidad fuera de él no está evaluada.
-- Sesgos conocidos: no documentados por el autor, pero el entrenamiento sobre cuentos infantiles sintéticos en inglés limita y sesga fuertemente la distribución de salida.
-- Riesgo de alucinación: no cuantificado; en un modelo de 17M parámetros entrenado en un corpus restringido, la generación fuera de dominio será con toda probabilidad incoherente.
-- Limitaciones de idioma: solo inglés; no hay soporte multilingüe declarado.
-- Limitaciones de contexto: la longitud de contexto no está especificada, lo que impide planificar su uso en secuencias largas.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo no ofrece garantías de calidad para tales fines.
-- Caveat de amortiguamiento: el autor advierte que el valor almacenado de gamma (0.30) no equivale al amortiguamiento efectivo, ya que la energía cinética decae más despacio de lo que predice la fricción sola; la lectura correcta es fricción menos el trabajo de las fuerzas, no un coeficiente de fricción.
-- Benchmark no verificado: el único resultado de perplejidad figura como `verified: false`, por lo que conviene tratarlo como declaración del autor y no como dato auditado.
-- Ecosistema: al no ser un transformer, no se integra con los motores de inferencia habituales (vLLM, llama.cpp, TGI) sin trabajo de adaptación.
+- Entrenado exclusivamente sobre TinyStories: el vocabulario y las estructuras sintácticas están limitados a cuentos infantiles en inglés; no se espera generalización a dominios técnicos, código o conversación.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Longitud de contexto no especificada: no se conoce la ventana máxima efectiva, lo que impide planificar aplicaciones con documentos largos.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede generar texto plausible pero incorrecto; no se han publicado evaluaciones de fidelidad.
+- Sesgos: no se han documentado análisis de sesgos; el corpus TinyStories es sintético y puede contener sesgos de género o estereotipos propios de los cuentos infantiles.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no ofrece garantías ni condiciones de uso responsable adicionales.
+- Orientado a investigación: la model card lo etiqueta como `research`; no hay evidencia de robustez para producción.
+- Métricas no verificadas: el resultado de perplejidad 12.27 está declarado por el autor con `verified: false`.
+- Dependencia de PyTorch: no hay formatos alternativos de pesos ni integración con servidores de inferencia estándar.
+- Amortiguación efectiva: la model card advierte de que la amortiguación efectiva leída de la energía cinética entre capas difiere del valor almacenado (0.30), ya que el trabajo de las fuerzas compensa parte de la fricción.
+- La model card está parcialmente truncada en la información disponible, por lo que podrían faltar detalles de entrenamiento y evaluación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-parflm-multixi-structured-vtheta
-- Variante base Multi-Xi PARFLM: https://huggingface.co/dimitarpg13/semsimula-parflm-multixi
-- Marco Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-parflm-multixi-structured-vtheta
+- Baseline MLP Multi-Xi PARFLM: https://huggingface.co/dimitarpg13/semsimula-parflm-multixi
+- Framework Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

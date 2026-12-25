@@ -5,7 +5,7 @@
   "author": "asoba",
   "url": "https://huggingface.co/asoba/nehanda-v4.2-27B-research-GGUF",
   "created_at": "2026-12-23T22:19:58.000Z",
-  "updated_at": "2026-12-24T07:12:30.000Z",
+  "updated_at": "2026-12-24T08:11:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,6 +14,7 @@
   "tags": [
     "gguf",
     "q4_k_m",
+    "q3_k_l",
     "27b",
     "qwen",
     "multimodal",
@@ -28,13 +29,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
-  "storage_bytes": 17936497856,
-  "storage_human": "17.9 GB",
+  "storage_bytes": 32885575456,
+  "storage_human": "32.9 GB",
   "context_length": 262144,
   "base_model": "asoba/nehanda-v4.2-27b",
   "formats": [

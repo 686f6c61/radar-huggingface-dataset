@@ -2,97 +2,122 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-chonk-GGUF es un paquete de artefactos complementarios (no un modelo completo) publicado por el usuario V3sr para acelerar la inferencia de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal de la familia Qwen4. El paquete incluye un drafter especulativo DFlash2 cuantizado en Q4_K_M (229,22 MiB), una tabla de embeddings por capa (PLE) en Q8_0 de 20,27 GiB pensada para residir en RAM del sistema, un proyector de visión Q8_0 (585,74 MiB) y un adaptador LoRA de rango 1 en FP16 (489,3 KiB) que corrige fugas de fences de Markdown en benchmarks estrictos de código.
+Qwen4-35B-A3B-chonk-GGUF es una cuantizacion comunitaria en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario V3sr. Se trata de un modelo de arquitectura MoE (mixture of experts) con 35.000 millones de parametros totales y 3.000 millones activos por token, orientado a tareas de texto, codigo, razonamiento, matematicas y vision (pipeline image-text-to-text), con enfasis en ejecucion eficiente en GPUs de consumo de 16 GB y 24 GB.
 
-Su relevancia radica en la combinación de decodificación especulativa y offload híbrido de MoE: manteniendo la tabla PLE en RAM del host, los 256 expertos MoE y el drafter caben en una GPU de 24 GB. El autor reporta 195,66 tok/s de media en decodificación sobre una RTX 3090 con 64 GB de DDR5, con paridad bit-exacta SHA-256 frente a la ejecución de referencia. Requiere el runtime parcheado chonk.cpp v2.0 para el sidecar PLE y el runner DFlash2; los artefactos GGUF estándar (mmproj, LoRA y cuerpos base upstream) cargan en llama.cpp, LM Studio y Ollama.
+El paquete no es una simple conversion: incluye cuantizaciones Q5_K_M y Q6_K con precision F16 para ciertas capas ("F16p"), una tabla de embeddings "engram" cuantizada en Q8_0 que reside en RAM del host, un modelo borrador dflash2 para decodificacion especulativa, un modulo de vision (mmproj) y un adaptador LoRA de rango 1. El autor proporciona verificaciones cuantitativas (KLD frente a Q8_0, perplejidad en WikiText 2, paridad greedy y hashes de tokens) y comandos concretos para servidores llama.cpp con 24 GB de VRAM.
+
+Es relevante porque demuestra que un MoE de 35B/3B activos puede servirse en una RTX 3090 con contexto de 8K-16K a velocidades de decodificacion de 170-247 tok/s gracias a la combinacion de PLE en host, decodificacion especulativa dflash2 y offload selectivo de la tabla de embeddings. La licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (modelo base Qwen/Qwen4-35B-A3B); este repo contiene artefactos complementarios GGUF |
-| Parametros totales | 35B (segun el nombre del modelo base; no verificado en la informacion disponible) |
-| Parametros activos | 3B (segun el nombre del modelo base; no verificado en la informacion disponible) |
-| Longitud de contexto | No disponible (los benchmarks se ejecutaron a 8.192 tokens de contexto) |
-| Tipos de cuantizacion | Q4_K_M (drafter DFlash2), Q8_0 (PLE y proyector de vision), FP16 (LoRA); cuerpos base upstream en UD-IQ4_XS, UD-Q4_K_XL, Q4_K_M |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (mixture of experts) tipo transformer, con tabla de embeddings por capa ("engram") y soporte de vision |
+| Parametros totales | 35B por nombre del modelo (recuento sin verificar; el autor no publica desglose) |
+| Parametros activos | 3B por token (segun el sufijo A3B del modelo base) |
+| Longitud de contexto | 8.192 tokens (draft dflash2) y 16.384 tokens (configuracion MTP) en los comandos proporcionados |
+| Tipos de cuantizacion | GGUF Q5_K_M, Q6_K (capas F16p), Q8_0 (engram y vision), Q4_K_M (draft dflash2), LoRA FP16 rango 1 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con extension `.gguf_file` para el sidecar PLE) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos, con capacidad multimodal image-text-to-text. Este repositorio no contiene pesos base: incluye un drafter especulativo DFlash2 en Q4_K_M (229,22 MiB, KLD 0.0000, paridad greedy bit-exacta frente al drafter Q8_0 de 411,15 MiB), una tabla PLE Q8_0 de 20,27 GiB (KLD 0.0000, Top-1 del 100,0 %), un proyector de vision Q8_0 de 585,74 MiB procedente de ggml-org y un adaptador LoRA de rango 1 en FP16 (KLD 0.000205) entrenado en espacio nulo sin entrenamiento adicional.
+El modelo base es un MoE de 35B parametros totales con 3B activos, lo que permite un coste de computo por token comparable al de un modelo denso de ~3B manteniendo la capacidad representacional de 35B. La cuantizacion de V3sr incorpora dos componentes diferenciales: una tabla de embeddings grande (20,27 GiB en Q8_0, denominada "engram") que se mantiene en RAM del host mediante `CHONK_QWEN4_HOST_PLE=1` y offload selectivo (`per_layer_token_embd=CPU`), y un modelo borrador dflash2 para decodificacion especulativa. Tambien se incluye un LoRA de rango 1 en FP16 que mejora la adherencia a instrucciones (de 15/56 a 26/56 en cumplimiento estricto en un conjunto reservado, y de 1/20 a 15/20 en Terminal Bench estricto).
 
-La innovacion principal es el offload hibrido: con `CHONK_QWEN4_HOST_PLE=1`, la tabla PLE se mantiene en RAM del sistema mientras los 256 expertos MoE y el drafter residen en VRAM. El LoRA elimina fugas de fences de Markdown en benchmarks estrictos de codigo, mejorando la conformidad estricta de 15/56 a 26/56 en una tarea retenida de 56 tareas y de 1/20 a 15/20 en Terminal-Bench strict. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO para el modelo base.
+No se dispone de informacion sobre el corpus de entrenamiento original, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion usa cuantizacion de precision mixta e "imatrix" (según los tags) para preservar capas sensibles en F16, verificada frente a Q8_0 con KLD medio de 0,0373 (Q5_K_M) y 0,0288 (Q6_K), perplejidad en WikiText 2 de 6,9495 y 7,0386 respectivamente (frente a 7,0236 del Q8_0 de referencia) y un acuerdo top-1 del 92,89% y 93,68%.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text) mediante el proyector de vision incluido.
-- Decodificacion especulativa con el drafter DFlash2 (aceptacion de borradores del 43-65 % segun el prompt en las pruebas del autor).
-- Inferencia en GPU de 24 GB mediante offload hibrido de MoE y PLE en RAM del host.
-- Compatibilidad con llama.cpp, LM Studio y Ollama para los artefactos GGUF estandar (mmproj, LoRA y cuerpos base).
-- Soporte de LoRA en stock para correccion de conformidad en tareas de codigo.
-- Endpoints compatibles segun las etiquetas del repositorio.
-- Capacidades de tool calling, agentes y multi-step reasoning: no confirmadas en la informacion disponible.
+- Generacion de texto conversacional en un solo turno y multi-turno (pipeline `conversational`).
+- Razonamiento de varios pasos, incluyendo pruebas matematicas formales (validado con prompts de "minimum spanning tree proof" y "queue latency reasoning" en el benchmark del autor).
+- Generacion y edicion de codigo en lenguaje Rust y Python (validado con "Rust interval tree" y "Python cache edit").
+- Capacidades de vision (image-text-to-text) mediante el modulo mmproj-Qwen4-35B-A3B-Q8_0, con offload en GPU y 200 HTTP en 1,484 s sobre RTX 3090.
+- Decodificacion especulativa con borrador dflash2 (Q4_K_M) y con MTP (multi-token prediction) como alternativas de aceleracion.
+- Soporte de tool calling y function calling: no disponible explicitamente en la informacion proporcionada.
+- Soporte de agentes: indirecto a traves del adaptador LoRA (`qwen4_astra_wsp_v4`) que mejora el cumplimiento estricto en tareas tipo Terminal Bench (1/20 a 15/20).
+- Capacidades multilingues: no disponible.
+- Etiquetas think: la model card no menciona su uso; no disponible.
 
 ## Casos de uso
 
-- Edicion de codigo en produccion: el LoRA incluido reduce las fugas de fences de Markdown en salidas estrictas, lo que permite integrar el modelo en pipelines de CI/CD que validan el formato de las respuestas de codigo (conformidad estricta de 1/20 a 15/20 en Terminal-Bench strict).
-- Asistentes de programacion en estaciones de trabajo con RTX 3090: la configuracion verificada alcanza 195,66 tok/s de decodificacion media, adecuada para autocompletado y edicion interactiva con baja latencia percibida.
-- Analisis de documentos con imagenes: el proyector de vision Q8_0 permite procesar capturas, diagramas o documentacion escaneada junto con texto en tareas de image-text-to-text.
-- Razonamiento matematico y pruebas formales: el modelo base MoE de 3B activos ofrece razonamiento a coste de computo reducido; el autor midio 178,17 tok/s en una prueba de demostracion de arbol de expansion minima.
-- Despliegue en servidores con 64 GB de RAM y GPU de 24 GB: el sidecar PLE en RAM del host libera VRAM para mantener todos los expertos en GPU, util en entornos con presupuesto de memoria ajustado.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: el paquete permite reproducir las mediciones de paridad bit-exacta SHA-256 y comparar drafter Q4_K_M frente a Q8_0 con ahorro de 182 MiB de VRAM.
+- Servidores de inferencia en GPU de consumer con 24 GB (RTX 3090, RTX 4090): el modelo cabe con cuantizacion Q5_K_M y PLE en host, ofreciendo 195 tok/s de decodificacion en prompts novel y hasta 247 tok/s en edicion de codigo, lo que permite servir un MoE de 35B en hardware no profesional.
+- Asistencia de codigo en IDE o pipelines de CI: el modelo ha sido validado en generacion de codigo Rust y Python, y la configuracion Q5_K_M con dflash2 sostiene 169-220 tok/s en prompts de codigo, suficiente para autocompletado y revision en tiempo real.
+- Edicion de codigo en repositorios: la prueba "code_edit_2" (616 tokens de entrada) alcanza 247 tok/s con paridad exacta de hashes, adecuada para reescritura de funciones y refactorizacion asistida.
+- Razonamiento matematico y pruebas formales: el benchmark "minimum spanning tree proof" muestra 178 tok/s y paridad de salida, valido para asistencia en demostraciones, verificacion de invariantes y resolucion de problemas tipo olimpiada o de contrato.
+- Asistencia conversacional multi-turno con vision: el modulo mmproj habilita un chat image-text-to-text sobre el mismo servidor llama.cpp, util para soporte tecnico con capturas, analisis de diagramas o revision de interfaz.
+- Investigacion sobre decodificacion especulativa y cuantizacion de MoE: el paquete incluye un borrador dflash2 (229 MiB) con paridad greedy 100% y un LoRA rango 1, lo que permite reproducir experimentos de KLD, perplejidad y aceptacion de borradores.
+- Despliegue multi-slot con MTP: la configuracion de 16.384 tokens de contexto con 4 slots (`-np 4`) y cache Q8_0 permite servir varias conversaciones concurrentes en una sola GPU de 24 GB.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en una RTX 3090 de 24 GB con 64 GB de DDR5, cuerpo base UD-IQ4_XS, 8.192 tokens de contexto, 512 tokens generados y `k2048` con PLE en RAM del host:
+Calidad de cuantizacion (WikiText 2, 8 x 512 tokens, frente a Q8_0 + engram-Q8_0):
 
-| Prompt | Tokens de entrada | Decode tok/s | Borradores aceptados | Tiempo total | VRAM muestreada | Paridad |
+| Fichero | Tamano | KLD medio vs Q8_0 | Perplejidad (base 7,0236) | Acuerdo top-1 |
+|---|---:|---:|---:|---:|
+| Qwen4-35B-A3B-Q5_K_M-F16p | 25,65 GiB | 0,037270 +/- 0,001893 | 6,9495 | 92,89% |
+| Qwen4-35B-A3B-Q6_K-F16p | 29,04 GiB | 0,028761 +/- 0,001770 | 7,0386 | 93,68% |
+
+Componentes auxiliares:
+
+| Componente | Tamano | KLD | Comprobacion |
+|---|---:|---:|---|
+| dflash2-Qwen4-35B-A3B-Q4_K_M | 229,22 MiB | 0,0000 | Paridad greedy 100% vs Q8_0 (411,15 MiB, -182 MiB VRAM) |
+| Qwen4-35B-A3B-engram-Q8_0 | 20,27 GiB | 0,0000 | Top-1 100,0% |
+| mmproj-Qwen4-35B-A3B-Q8_0 | 585,74 MiB | N/A | Offload GPU RTX 3090, HTTP 200 en 1,484 s, 0 errores CUDA |
+| adapters/qwen4_astra_wsp_v4.gguf | 489,3 KiB | 0,000205 | Rank 1 FP16 LoRA, Top-1 100,0%; cumplimiento estricto 15/56 -> 26/56; Terminal Bench estricto 1/20 -> 15/20 |
+
+Rendimiento en RTX 3090 (24 GB VRAM, 64 GB DDR5, chonk.cpp v2.0, contexto 8.192, 512 tokens de salida, cache off):
+
+| Prompt | Tokens entrada | Decode tok/s | Borrador aceptado | Tiempo pared | VRAM muestreada | Paridad vs referencia |
 |---|---:|---:|---:|---:|---:|---|
-| Rust interval tree | 17 | 169,53 | 300/844 | 3,183 s | 22.382 MiB | Match (f2362d31bcf6) |
-| Razonamiento de latencia de cola | 29 | 214,72 | 341/688 | 2,533 s | 22.416 MiB | Match (d015933fe990) |
-| Prueba de arbol de expansion minima | 25 | 178,17 | 306/820 | 3,914 s | 22.416 MiB | Match (b118aaf65f79) |
-| Funcion Python corta | 46 | 220,20 | 348/648 | 2,479 s | 22.434 MiB | Match (e769959975a2) |
-| Media de los 4 prompts | 4 prompts | 195,66 | 1.295/3.000 | 3,027 s media | 22.292 MiB en carga | 4/4 bit-exacta |
-| Edicion de cache Python (616 tokens) | 616 | 247,26 | 369/568 | 2,500 s | 22.476 MiB | Match (87c0cda96ddc) |
+| Rust interval tree | 17 | 169,53 | 300/844 | 3,183 s | 22.382 MiB | Match |
+| Queue latency reasoning | 29 | 214,72 | 341/688 | 2,533 s | 22.416 MiB | Match |
+| MST proof | 25 | 178,17 | 306/820 | 3,914 s | 22.416 MiB | Match |
+| Short Python function | 46 | 220,20 | 348/648 | 2,479 s | 22.434 MiB | Match |
+| Media 4 prompts | 4 prompts | 195,66 | 1.295/3.000 | 3,027 s media | 22.292 MiB carga | 4/4 bit exact |
+| Python cache edit | 616 | 247,26 | 369/568 | 2,500 s | 22.476 MiB | Match |
 
-Paridad bit-exacta SHA-256 en 5/5 ejecuciones, 0 errores CUDA, 22.292 MiB de VRAM en carga y 22.476 MiB de pico muestreado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 22,3-22,5 GiB muestreados en la configuracion verificada con cuerpo UD-IQ4_XS, drafter Q4_K_M y proyector de vision, con la tabla PLE (20,27 GiB) en RAM del host.
-- RAM del sistema: 64 GB recomendados por el autor para alojar el sidecar PLE Q8_0.
-- GPU recomendadas: RTX 3090 de 24 GB (configuracion verificada); GPUs de 32 GB o mas permiten offload completo en GPU con pesos de mayor precision (UD-Q4_K_XL o Q4_K_M).
-- Cabe en GPU de consumo de 24 GB (RTX 3090, RTX 4090) gracias al offload hibrido de MoE y PLE.
-- Opciones de despliegue: chonk.cpp v2.0 parcheado (necesario para el sidecar PLE y el runner DFlash2, con `CHONK_QWEN4_HOST_PLE=1`); llama.cpp, LM Studio y Ollama para los artefactos GGUF estandar.
-- Throughput: 195,66 tok/s de media en decodificacion (4 prompts) y 247,26 tok/s en una edicion de codigo de 616 tokens; las tasas excluyen prefill.
+- VRAM: con Q5_K_M-F16p y PLE en host, el autor muestra cargas de ~22,3-22,5 GiB en RTX 3090, es decir, requiere una GPU de 24 GB; la configuracion se etiqueta para 16 GB y 24 GB, pero no se aportan mediciones especificas para 16 GB.
+- RAM del host: 64 GB recomendados porque la tabla de embeddings (engram Q8_0, 20,27 GiB) reside en memoria del sistema con `CHONK_QWEN4_HOST_PLE=1`.
+- Almacenamiento: repositorio de 81,3 GB; los ficheros Q5_K_M pesan 27.540.528.480 bytes (25,65 GiB) y Q6_K 31.180.854.624 bytes (29,04 GiB).
+- GPU recomendadas: RTX 3090 (medido), RTX 4090 (no medido pero misma VRAM), A100/H100 para mayor concurrencia o contexto; no se aportan datos para estas ultimas.
+- Despliegue: llama.cpp (llama-server con `--spec-type draft-dflash2` o `--spec-type draft-mtp`) y chonk.cpp v2.0/v2.4.0, con soporte de offload selectivo (`-ot 'per_layer_token_embd=CPU,token_embd.weight=CUDA0'`), cache KV cuantizada (`-ctk q8_0 -ctv q8_0`) y vision via mmproj. vLLM, Ollama y TGI no aparecen documentados en la informacion disponible.
+- Latencia y throughput: 169-247 tok/s de decodificacion en RTX 3090 con contexto 8.192 y 512 tokens de salida; el tiempo de pared medio de 3,027 s en 4 prompts novel; prefill no incluido en la metrica de decode.
+- Contexto maximo probado: 8.192 tokens en configuracion dflash2 y 16.384 tokens en configuracion MTP multi-slot.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-chonk-GGUF (este paquete) | 35B totales / 3B activos (base) | No disponible | 195,66 tok/s en RTX 3090 (medido por el autor) | Apache 2.0 | Hugging Face, requiere runtime chonk.cpp para PLE y DFlash2 |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face (modelo base) |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | No disponible | No disponible; cuerpo UD-IQ4_XS con KLD 0,160167 | Apache 2.0 | Hugging Face |
-| NemoChonk-Nano-95B-A7B-chonk-GGUF | 95B totales / 7B activos | No disponible | No disponible | No disponible | Hugging Face, mismo autor |
+| V3sr/Qwen4-35B-A3B-chonk-GGUF (este) | 35B totales / 3B activos | 8K-16K segun configuracion | 195 tok/s medio en RTX 3090; KLD 0,037 vs Q8_0 | Apache 2.0 | Hugging Face, 1.736 descargas, 2 likes |
+| unmet/unsloth Qwen4-35B-A3B-GGUF (referencia citada) | 35B / 3B | no disponible | Usado como base de prueba (UD-IQ4_XS); sin benchmarks propios en esta ficha | Apache 2.0 (heredada, no confirmada) | Hugging Face |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B / 3B | no disponible | Referencia Q8_0 con perplejidad 7,0236 en WikiText 2 | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de otros modelos comparables de la misma categoria (MoE ~35B con 3B activos y vision) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos base: es obligatorio descargar un cuerpo GGUF upstream (por ejemplo, unsloth/Qwen4-35B-A3B-GGUF) para poder ejecutar el modelo.
-- El sidecar PLE y el runner DFlash2 solo funcionan con chonk.cpp v2.0 parcheado; en llama.cpp estandar, LM Studio u Ollama solo cargan los artefactos GGUF convencionales, sin la aceleracion medida.
-- El cuerpo base UD-IQ4_XS obtuvo un KLD de 0,160167, por encima del limite de 0,050 que el autor considera aceptable, y queda excluido del paquete; las cifras de rendimiento se midieron con ese cuerpo y no con pesos de mayor precision.
-- El KLD de logits de texto no aplica al proyector de vision, que se probo por separado; no hay datos de calidad de vision publicados.
-- La longitud de contexto maxima no esta documentada; las mediciones se hicieron a 8.192 tokens.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones del runtime chonk.cpp y del modelo base deben verificarse por separado.
-- El recuento de parametros no esta verificado y procede del nombre del modelo base.
+- Las mediciones de rendimiento (195-247 tok/s, 22,3-22,5 GiB de VRAM) corresponden exclusivamente a una RTX 3090 con 64 GB de DDR5 y chonk.cpp v2.0; no hay datos para 16 GB, A100 ni otras configuraciones pese al tag "16gb-gpu".
+- La tabla de embeddings engram (20,27 GiB) debe residir en RAM; sin 64 GB de RAM el despliegue puede fallar o degradarse.
+- La configuracion dflash2 usa un solo slot (`-np 1`); para concurrencia hay que cambiar a MTP con 4 slots, lo que modifica el contexto y el throughput.
+- La paridad de tokens solo se ha verificado en 4-5 prompts novel y en la edicion de codigo; no hay evaluacion sistematica de sesgos, alucinacion ni idiomas.
+- No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni evaluacion de vision mas alla de la prueba HTTP del mmproj.
+- El LoRA qwen4_astra_wsp_v4.gguf no esta activado por defecto; hay que cargarlo explicitamente, y su efecto se ha medido solo en cumplimiento estricto y Terminal Bench.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y no se detallan restricciones adicionales del autor de la cuantizacion.
+- Los recuentos de parametros (35B totales, 3B activos) provienen del nombre del modelo y del modelo base; no se verifica en la model card y el propio autor avisa de que el recuento de parametros no debe usarse para inferir el tamano de pesos o la VRAM.
+- El repositorio ocupa 81,3 GB y los ficheros tienen checksums SHA-256 publicados; conviene verificarlos para evitar descargas corruptas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/V3sr/Qwen4-35B-A3B-chonk-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/V3sr/Qwen4-35B-A3B-chonk-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuerpos GGUF upstream: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Runtime chonk.cpp: https://github.com/V3sr/chonk.cpp
-- Quickstart e instaladores de chonk.cpp: https://github.com/V3sr/chonk.cpp#quickstart
-- NemoChonk-Nano-95B-A7B-chonk-GGUF: https://huggingface.co/V3sr/NemoChonk-Nano-95B-A7B-chonk-GGUF
+- chonk.cpp v2.4.0 (releases): https://github.com/V3sr/chonk.cpp/releases
+- Coleccion de packs verificados de V3sr: https://huggingface.co/collections/V3sr/chonkcpp-verified-single-gpu-moe-packs-6b2c3c4862fe30a887bae8be
+- Discusiones de chonk.cpp: https://github.com/V3sr/chonk.cpp/discussions/18
+- Cuantizacion de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Contacto del autor: andy@v3sr.ca

@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Stera-AI-Lite (también referenciado como Stera AI Version 16.0.2) es un modelo multimodal vision-language derivado de Qwen/Qwen3-VL-4B-Instruct y publicado por Fendrix-Studio, un colectivo no lucrativo con sede en Francia. Se distribuye principalmente en formato GGUF cuantizado (Q4_K_M) junto con un proyector visual en F16, pensado para ejecutarse en local mediante LM Studio o la aplicación propietaria Stera AI.
+Stera AI Lite (V16.0.2) es un modelo multimodal de lenguaje y visión publicado por Fendrix Studio, organización sin ánimo de lucro radicada en Francia, como un ajuste del modelo base Qwen/Qwen3-VL-4B-Instruct. Se distribuye principalmente en formato GGUF cuantizado (Q4_K_M) junto con un proyector de visión en F16, lo que facilita su ejecución local en equipos de consumo sin necesidad de infraestructura de servidor.
 
-El modelo está orientado a tareas conversacionales con soporte de visión, generación de código y uso como agente en flujos de trabajo con herramientas. Con 1.720.574.976 parámetros en los pesos publicados (aproximadamente 1,72 mil millones), se posiciona en la gama compacta de modelos multimodales, lo que facilita su despliegue en hardware de consumo.
+El modelo está orientado a generación de texto conversacional, código y comprensión de imágenes, con soporte declarado de tool calling y capacidades de agente. La versión actual se actualizó el 25 de diciembre de 2026 y acumula unas 4.250 descargas en el Hub, lo que indica una adopción moderada dentro de proyectos de inferencia local.
 
-Su relevancia actual radica en ofrecer una alternativa abierta con licencia Apache 2.0 para casos de uso multimodal en local, aunque el autor lo presenta con benchmarks "estimados" y comparaciones frente a modelos de escala muy superior (Qwen3-32B, DeepSeek-V4-Flash, Claude Opus 5), lo que conviene interpretar con cautela.
+Es relevante porque ofrece un modelo vision-language de tamaño reducido (los pesos suman aproximadamente 1.720 millones de parámetros) bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales y despliegue en hardware modesto mediante llama.cpp, LM Studio u Ollama. La información técnica disponible en la model card es limitada en cuanto a datos de entrenamiento, longitud de contexto y benchmarks verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen3-VL-4B-Instruct, transformer multimodal con proyector visual) |
-| Parametros totales | 1.720.574.976 (~1,72 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo principal), F16 (proyector visual) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (vision-language), derivada de Qwen/Qwen3-VL-4B-Instruct |
+| Parametros totales | 1.720.574.976 (según metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje) y F16 (proyector de visión) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen3-VL-4B-Instruct |
-| Tamano del repositorio | 15,1 GB |
-| Descargas / likes | 4.188 descargas, 10 likes |
-| Fecha de creacion | 2026-10-28 |
-| Ultima actualizacion | 2026-12-21 |
+| Formato de pesos | GGUF (model-Stera_Lite_V16-Q4_K_M.gguf y mmproj-Stera_Lite_V16-f16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna ni sobre el proceso de entrenamiento en la información disponible. El modelo declara como base Qwen/Qwen3-VL-4B-Instruct, un modelo vision-language de la familia Qwen3-VL, lo que sugiere una arquitectura transformer multimodal con un proyector visual que conecta el codificador de imagen con el modelo de lenguaje. Los ficheros distribuidos incluyen un proyector visual en F16 (`mmproj-Stera_Lite_V16-f16.gguf`) y el modelo de lenguaje cuantizado en Q4_K_M (`model-Stera_Lite_V16-Q4_K_M.gguf`).
+La arquitectura es un transformer multimodal basado en Qwen3-VL-4B-Instruct, con un modelo de lenguaje principal y un proyector de visión separado (mmproj) que integra las representaciones de imagen en el espacio del lenguaje. El modelo se distribuye en dos ficheros GGUF: el modelo principal cuantizado en Q4_K_M y el proyector en F16, un esquema habitual en llama.cpp para modelos vision-language.
 
-No hay información sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas específicas. Tampoco se documenta si el ajuste respecto al modelo base consistió en fine-tuning supervisado, destilación u otra metodología.
+No se han publicado detalles sobre el proceso de entrenamiento: ni volumen de tokens, ni composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se especifica qué modificaciones concretas se aplicaron sobre el modelo base. La model card menciona una versión V16.0.2 con actualización del 25 de diciembre de 2026, pero sin información sobre hiperparámetros, número de pasos o metodología de evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes y razonamiento visual (requiere cargar el proyector `mmproj` en F16).
-- Generación y asistencia en código, según las etiquetas y los benchmarks declarados por el autor.
-- Uso como agente en tareas de razonamiento multi-paso y uso de herramientas (tool calling) según los benchmarks estimados del autor; no se detalla el formato exacto de function calling.
-- Capacidades multilingües: no se especifican los idiomas soportados.
-- Modo "thinking" o razonamiento extendido: no disponible en la información proporcionada.
+- Generación de texto conversacional multirrondo.
+- Comprensión de imágenes y razonamiento visual mediante el proyector mmproj.
+- Generación y comprensión de código.
+- Soporte declarado de tool calling y function calling (etiqueta `endpoints_compatible` y capacidades de agente en la ficha).
+- Capacidades de agente y razonamiento multi-paso (etiqueta `code` y descripción orientada a tareas agénticas).
+- Formato de conversación compatible con endpoints tipo OpenAI (según el tag `endpoints_compatible`).
+- No se ha documentado un modo de razonamiento explícito con etiquetas think, ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistencia conversacional local con visión: el modelo puede analizar capturas de pantalla, fotografías o diagramas y responder preguntas sobre ellos, ejecutándose en LM Studio con el proyector visual en F16.
-- Prototipado de agentes en local: gracias a su tamaño compacto (~1,72 B parámetros) y a la licencia Apache 2.0, es adecuado para experimentar con flujos agénticos y tool calling en máquinas sin GPU de datacenter.
-- Generación de código asistida en entornos de desarrollo integrados: puede emplearse como copiloto local mediante endpoints compatibles con la API de text-generation-inference.
-- Análisis de documentos con imágenes: extracción de información de capturas, gráficos o formularios combinando entrada visual y texto.
-- Automatización de tareas de oficina de corta duración: clasificación, resumen y redacción sobre entradas multimodales, siempre que la latencia y precisión requeridas sean moderadas.
-- Educación y experimentación: el modelo está pensado para uso personal y proyectos educativos, dado el carácter no lucrativo del autor y su licencia permisiva.
-- Despliegue en dispositivos con recursos limitados: al estar cuantizado en Q4_K_M, puede ejecutarse en portátiles con GPU de consumo.
+- Asistente visual local: el modelo puede analizar capturas de pantalla, fotografías o diagramas e integrar el resultado en una conversación de texto, ejecutándose íntegramente en un portátil con GPU de gama media gracias a la cuantización Q4_K_M.
+- Automatización de tareas agénticas en local: al estar etiquetado como compatible con endpoints y agente, puede integrarse en flujos que requieran encadenar tool calls y decisiones multi-paso sin depender de APIs externas.
+- Generación de código en entornos con requisitos de privacidad: al poder ejecutarse localmente bajo Apache 2.0, encaja en pipelines de desarrollo donde el código no puede salir de la organización.
+- Prototipado rápido de aplicaciones vision-language: los dos ficheros GGUF permiten probar el modelo en LM Studio o llama.cpp en minutos, útil para validar ideas antes de escalar a modelos mayores.
+- Análisis de documentos escaneados y formularios: la combinación de visión y lenguaje permite extraer información de imágenes con texto incrustado y devolverla en formato estructurado.
+- Chat conversacional multilingüe a nivel de consumidor: con ~1,7 mil millones de parámetros y cuantización 4-bit, puede ejecutarse en hardware de consumo para asistentes personales sin requisitos de red.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de benchmarks "estimados" que compara Stera-AI-Lite (2B) con Qwen3-32B, DeepSeek-V4-Flash y Claude Opus 5. Los valores son estimaciones declaradas por el autor, no resultados verificados de forma independiente.
+La model card incluye una tabla de rendimiento "estimado" (no verificado formalmente) frente a modelos mucho mayores:
 
-| Benchmark | Stera-AI-Lite (2B) | Qwen3-32B | DeepSeek-V4-Flash | Claude Opus 5 |
-|---|---:|---:|---:|---:|
-| Agentic coding (DeepSWE 1.1) | 15,4 | 31,5 | 54,4 | 57,2 |
-| Agentic coding (SWE-bench Pro) | 18,6 | 55,8 | 56,0 | 58,1 |
-| SWE-bench Multilingual | 24,1 | 75,8 | -- | 79,4 |
-| NL2Repo-Bench | 16,3 | 41,1 | 54,2 | 50,8 |
-| CoWorkBench | 22,7 | 65,1 | 45,1 | 71,3 |
-| JobBench | 16,2 | 27,6 | 41,3 | 39,8 |
-| Agents' Last Exam | 14,5 | 33,6 | -- | 38,5 |
-| Toolathlon Verified | 25,9 | 50,6 | 70,3 | 73,1 |
+| Metrica | Stera-AI-Lite (2B) | Qwen3-32B | DeepSeek-V4-Flash | Claude Opus 5 |
+|---|---|---|---|---|
+| Agentic coding (DeepSWE 1.1) | 15.4 | 31.5 | 54.4 | 57.2 |
+| Agentic coding (SWE-bench Pro) | 18.6 | 55.8 | 56.0 | 58.1 |
+| Multilingual software engineering (SWE-bench Multilingual) | 24.1 | 75.8 | -- | 79.4 |
+| Repo-level code generation (NL2Repo-Bench) | 16.3 | 41.1 | 54.2 | 50.8 |
+| Long-horizon office work (CoWorkBench) | 22.7 | 65.1 | 45.1 | 71.3 |
+| Professional job tasks (JobBench) | 16.2 | 27.6 | 41.3 | 39.8 |
+| Frontier agentic tasks (Agents' Last Exam) | 14.5 | 33.6 | -- | 38.5 |
+| Real-world tool use (Toolathlon Verified) | 25.9 | 50.6 | 70.3 | 73.1 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores proceden exclusivamente de la model card del autor y deben considerarse no verificados.
+Nota importante: los propios datos los califica el autor como "estimated comparative performance", por lo que deben tomarse como orientativos y no como resultados reproducibles en condiciones estándar. No hay datos publicados de MMLU, HumanEval, GSM8K ni de benchmarks de visión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K_M de un modelo de ~1,72 B parámetros ocupa del orden de 1-2 GB, y el proyector visual F16 añade varios cientos de MB; en total, es razonable esperar un consumo de VRAM en torno a 2-4 GB con contexto moderado (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: cualquier GPU de consumo moderna con al menos 4-6 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070) debería poder cargarlo; en GPUs de datacenter como A100 o H100 se ejecutaría con holgura, aunque el modelo no está optimizado para ese escenario.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de GPU con 6 GB o más de VRAM.
-- Opciones de despliegue: LM Studio (documentado por el autor), llama.cpp (compatible con GGUF), Ollama (si se importa el GGUF), y endpoints compatibles con text-generation-inference según las etiquetas del repositorio. La aplicación propietaria Stera AI está anunciada como "coming soon".
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en inferencia: alrededor de 1,0-1,3 GB para el modelo Q4_K_M y aproximadamente 300-600 MB adicionales para el proyector de visión F16, más overhead del contexto KV cache; en total, entre 2 y 4 GB según longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM permite carga cómoda (RTX 3060, RTX 4060, RTX 4070, RTX 4090); en GPU de datacenter (A100, H100) se ejecuta con holgura, aunque sería sobredimensionada para este tamaño.
+- Cabe en GPU de consumo: sí, incluso en portátiles con 6-8 GB de VRAM; también es viable en Apple Silicon (M1/M2/M3) mediante Metal.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), LM Studio (indicado por el autor), Ollama (compatible con GGUF y mmproj), y servidores compatibles con endpoints OpenAI como vLLM o TGI si se reempaqueta a safetensors (no disponible en el repo).
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Stera-AI-Lite | ~1,72 B | no disponible | Apache 2.0 | GGUF | Derivado de Qwen3-VL-4B-Instruct, multimodal |
-| Qwen3-VL-4B-Instruct | ~4 B | no disponible | Apache 2.0 (según el modelo base) | safetensors / GGUF | Modelo base oficial; mayor tamaño y presumiblemente mejor rendimiento |
-| Qwen3-32B | ~32 B | no disponible | Apache 2.0 | safetensors / GGUF | Solo texto; mucho mayor, usado como referencia en la tabla del autor |
-| DeepSeek-V4-Flash | no disponible | no disponible | no disponible | no disponible | Referencia en la tabla del autor; datos no verificados |
+| Stera AI Lite V16 | ~1,7B | No disponible | Si | Apache 2.0 | GGUF |
+| Qwen3-VL-4B-Instruct | ~4B | No disponible en esta ficha | Si | Apache 2.0 (según base) | safetensors/GGUF |
+| Gemma 3 4B | ~4B | 128K (según documentación pública del modelo original) | Si | Gemma Terms | safetensors/GGUF |
+| Llava 1.5 7B | ~7B | 4K | Si | Apache 2.0 | safetensors/GGUF |
 
-La comparativa más directa es con su modelo base Qwen3-VL-4B-Instruct, del que Stera-AI-Lite es una versión reducida/cuantizada. No se dispone de datos suficientes para comparar con otras alternativas multimodales pequeñas (como Gemma 3n o similares) porque la información proporcionada no las menciona.
+Nota: los datos de contexto y licencias de modelos comparables proceden del conocimiento general sobre dichos modelos y pueden variar según la versión concreta. Stera AI Lite es notablemente más pequeño que la mayoría de vision-language públicos y hereda el linaje de Qwen3-VL-4B-Instruct, pero el hecho de reducir parámetros sugiere una compresión/ajuste que debe verificarse empíricamente.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son "estimados" por el autor y no han sido verificados de forma independiente; las comparaciones con modelos de 30 B o superiores no son directamente equitativas por diferencia de escala.
-- No se documentan sesgos conocidos ni evaluación de seguridad.
-- Riesgo de alucinación: no cuantificado; al ser un modelo pequeño (~1,72 B parámetros), es esperable una tasa de alucinación superior a la de modelos de mayor tamaño.
-- Limitaciones de contexto e idioma: no se especifican ni la ventana de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base Qwen3-VL-4B-Instruct.
-- El proyecto está desarrollado por un equipo de menores de 17 años en una organización no lucrativa; la madurez y el soporte a largo plazo del proyecto no están garantizados.
-- La aplicación propietaria Stera AI figura como "coming soon", por lo que el flujo de uso recomendado por el autor no está plenamente disponible.
-- El repositorio ocupa 15,1 GB, lo que sugiere la presencia de otros ficheros no descritos en la model card; conviene revisar el contenido antes de descargar.
-- No se documenta el formato exacto de tool calling ni de plantilla de chat, lo que puede complicar la integración en producción.
+- La model card no documenta sesgos conocidos ni análisis de seguridad; se recomienda evaluación propia antes de producción.
+- Riesgo de alucinación presentes en modelos de tamaño pequeño (≈1,7B), particularmente en tareas agénticas y razonamiento multi-paso.
+- No se especifica la longitud de contexto soportada ni la lista de idiomas; el soporte multilingüe debe verificarse por el usuario.
+- Los benchmarks publicados son "estimados" por el autor, no verificados de forma independiente; las brechas frente a modelos de 32B o superiores son consistentemente grandes.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones heredadas del modelo base (Qwen3-VL-4B-Instruct) para confirmar compatibilidad con el uso previsto.
+- El equipo desarrollador se describe como formado por personas menores de 17 años y organización sin ánimo de lucro; el soporte a largo plazo y la cadencia de actualizaciones no están garantizados.
+- No se incluye información sobre cuantizaciones superiores (Q8, F16) ni sobre rendimiento en precisión completa.
+- La aplicación "Stera AI" mencionada está marcada como "coming soon"; los métodos de despliegue actuales se limitan a LM Studio y llama.cpp.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Fendrix-Studio/Stera-AI-Lite
+- Hugging Face: https://huggingface.co/Fendrix-Studio/Stera-AI-Lite
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Sitio del autor: https://fendrixstudio.netlify.app/
-- Aplicación Stera AI (anunciada, "coming soon"): https://stera-ai-fendrix-studio.netlify.app/
+- Sitio de Fendrix Studio: https://fendrixstudio.netlify.app/
+- Aplicación Stera AI (próximamente): https://stera-ai-fendrix-studio.netlify.app/
 - LM Studio: https://lmstudio.ai/
 - Vídeo demo Stera OS: https://huggingface.co/Fendrix-Studio/Stera-AI/resolve/main/Stera%20OS.mp4

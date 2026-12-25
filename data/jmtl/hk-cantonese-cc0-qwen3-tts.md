@@ -2,102 +2,89 @@
 
 ## Resumen
 
-hk-cantonese-cc0-qwen3-tts es un adaptador LoRA de rango 64 para el modelo de síntesis de voz Qwen3-TTS 12Hz 1.7B, desarrollado por el usuario jmtl. Proporciona una voz femenina en cantonés de Hong Kong (yue) y chino (zh) partiendo del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base. El adaptador se ha entrenado exclusivamente con datos CC-0 de Common Voice (yue 22.0 y zh-HK 27.0) y se distribuye bajo licencia Apache-2.0, lo que lo hace atractivo para uso comercial en un dominio donde escasean las voces TTS con licencias permisivas.
+hk-cantonese-cc0-qwen3-tts es un adaptador LoRA (PEFT) para el modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base, desarrollado por el usuario jmtl. Su proposito es dotar al modelo base de una voz femenina de cantonés de Hong Kong, manteniendo la capacidad multilingue del modelo original. La version actual es la v0.0.6 (25 de diciembre de 2026) y el repositorio ocupa 0,3 GB en formato safetensors.
 
-La relevancia del proyecto reside en dos factores: por un lado, la escasez de voces TTS de calidad para cantonés con licencia comercial clara; por otro, el enfoque reproducible del autor, que publica la receta de entrenamiento completa (repositorio qwen3-tts-cantonese-recipe) y garantiza que el modelo se puede reconstruir bit a bit con semilla fija. La versión actual es la v0.0.5 (25 de octubre de 2026), con mejoras medibles frente a la v0.0.1 en segmentación de texto largo, restauración de audio y preferencia en escucha ciega por parte de oyentes nativos.
+La relevancia de este adaptador radica en que el cantonés (yue) es una lengua con relativamente pocos recursos en sistemas de sintesis de voz (TTS) de codigo abierto. El adaptador se entrena sobre el dataset JackyHoCL/common_voice_22_yue y se distribuye con licencia Apache 2.0, lo que facilita su integracion en aplicaciones comerciales y de investigacion.
 
-El adaptador ocupa 139,5 MB (fp16) y modifica 196 proyecciones del "talker" del modelo base. Incluye además un embedding de hablante horneado (16 KB) con índice de códec 3000, identificado como `hk_voice_343`. Existe un paquete complementario de guiado emocional (emotion steering) que transfiere parte del control emocional de Qwen3-TTS CustomVoice a este modelo, y variantes GGUF para despliegue con ggtts.
+El modelo base Qwen3-TTS-12Hz-1.7B-Base tiene 1.700 millones de parametros y una frecuencia de muestreo de 12 Hz en la representacion de tokens de audio. El adaptador anade una fila de idioma nueva, `cmn` (mandarin), y conserva el resto de pesos de la v0.0.5 sin cambios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 64) sobre Qwen3-TTS 12Hz 1.7B (modelo TTS basado en transformer con códec de 12 Hz) |
-| Parámetros totales | No disponible (el adaptador LoRA pesa 139,5 MB en fp16; el modelo base declara 1.7B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (segmentación de texto de hasta 45 caracteres por fragmento, cortada por puntuación) |
-| Tipos de cuantización | No disponible en la información del adaptador; existe una variante GGUF publicada aparte |
-| Idiomas soportados | yue (cantonés), zh (chino) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, extra_tensors.safetensors); existe variante GGUF |
+| Arquitectura | LoRA (PEFT) sobre Qwen3-TTS-12Hz-1.7B-Base (text-to-speech) |
+| Parametros totales | 1.700 millones (modelo base); parametros del adaptador LoRA: no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (TTS; se recomienda mantener cada fragmento por debajo de ~10 s de audio) |
+| Tipos de cuantizacion | GGUF 8-bit y GGUF 4-bit (disponibles en repositorio GGUF separado) |
+| Idiomas soportados | yue (cantonés), zh/cmn (mandarin), en, ko, de, fr, ru, es, ja, pt, it |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF 8-bit y 4-bit en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 aplicado sobre 196 proyecciones del componente "talker" del modelo Qwen3-TTS 12Hz 1.7B. El modelo base es un sistema TTS de los autores de Qwen, entrenado según su informe técnico (arXiv:2601.15621) con más de 5 millones de horas de datos cuyas fuentes no se han divulgado. El adaptador en sí se ha entrenado únicamente con datos CC-0 de Common Voice: el conjunto yue 22.0 y, en la fase lingüística, zh-HK 27.0. Cada clip se restauró con la herramienta Sidon, recuperando dinámica y recortando los extremos.
+El adaptador es un LoRA (Low-Rank Adaptation) aplicado sobre el modelo de sintesis de voz Qwen3-TTS-12Hz-1.7B-Base, que pertenece a la familia Qwen3-TTS. El modelo base utiliza una representacion de audio a 12 Hz (12 tokens por segundo de audio) y esta disenado para generar voz a partir de texto. El adaptador se entrena con el dataset Common Voice 22 en su variante yue (JackyHoCL/common_voice_22_yue).
 
-El entrenamiento es reproducible con semilla fija: la receta pública, ejecutada con semilla 2, reconstruye el modelo bit a bit. La v0.0.5 introduce segmentación de hasta 45 caracteres por fragmento (frente a unos 23 en la v0.0.1), cortando por puntuación, y renombra el hablante a `hk_voice_343` manteniendo el mismo vector de hablante. Frente a la v0.0.1, en prosa larga no vista se midieron 56 caracteres perdidos frente a 63, y en escucha ciega un oyente nativo prefirió la v0.0.5 en 15 párrafos frente a 8; el rango de sonoridad es 1,4 dB más estrecho. El paquete incluye un informe de reconstrucción SVD por tensor (recovery_report.json).
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card indica que los tests, sus limites y el entrenamiento se documentan en `docs/MODEL_CARD.md` dentro del paquete, pero ese documento no forma parte de la informacion proporcionada. La v0.0.6 anade unicamente una fila de idioma `cmn` (mandarin) respecto a la v0.0.5; el resto de pesos son identicos a los de la v0.0.5, y las pruebas con cuatro lineas de cantonés producen audio identico muestra a muestra.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en cantonés de Hong Kong con voz femenina.
-- Síntesis en chino (zh) gracias a la incorporación de Common Voice zh-HK en la fase lingüística.
-- Segmentación automática de texto largo por puntuación, con fragmentos de hasta 45 caracteres.
-- Voz de hablante fija (`hk_voice_343`) horneada en el adaptador mediante embedding de hablante.
-- Control emocional opcional mediante el paquete complementario de emotion steering (ira, miedo, tristeza), que transfiere parte de las capacidades de Qwen3-TTS CustomVoice.
-- Compatibilidad con PyTorch (script `torch/steer.py` para el guiado emocional) y con el runtime ggtts para la variante GGUF.
-- No se documentan capacidades de clonación de voz, tool calling ni razonamiento multi-paso: es un modelo exclusivamente TTS.
+- Sintesis de voz (text-to-speech) en cantonés de Hong Kong con voz femenina.
+- Soporte de mandarin (`cmn`) anadido en la v0.0.6; la model card advierte que ningun hablante nativo ha confirmado que el mandarin suene como la misma persona.
+- Soporte multilingue adicional (ingles, coreano, aleman, frances, ruso, espanol, japones, portugues e italiano) heredado del modelo base, verificado mediante reconocimiento automatico del habla con dos reconocedores (Qwen3-ASR y SenseVoice) en las diez lenguas distintas del cantonés.
+- No se menciona soporte de tool calling, function calling ni agentes en la informacion disponible.
+- No se menciona soporte de vision ni audio de entrada en la informacion disponible.
+- La seleccion de idioma se realiza mediante el parametro `language=` en Python o `-l` en qwen3-tts.cpp; para cantonés hay que usar `chinese` o `zh`, y para mandarin `cmn` o `mandarin`.
 
 ## Casos de uso
 
-- Locución para audios de atención al cliente en cantonés: el modelo genera voz femenina natural para mensajes de IVR y respuestas pregrabadas, con licencia Apache-2.0 que permite uso comercial sin restricciones de atribución más allá del NOTICE.
-- Audiolibros y contenido editorial en cantonés: la segmentación por puntuación de hasta 45 caracteres permite procesar párrafos largos de forma estable, con una tasa de caracteres perdidos medida de 56 en prosa no vista.
-- Doblaje y subtitulado accesible: conversión de guiones escritos en yue o zh a audio para vídeos divulgativos, cursos o documentales, usando la variante GGUF para despliegue ligero.
-- Asistentes de voz embebidos: integración en dispositivos con recursos limitados mediante la variante GGUF y el runtime ggtts, sin necesidad de GPU de datacenter.
-- Prototipado de interfaces conversacionales en Hong Kong: generación rápida de prompts de voz para pruebas de usabilidad y maquetas de producto, con la ventaja de una licencia limpia para entornos corporativos.
-- Investigación en TTS multilingüe: el par yue/zh y la receta reproducible con semilla fija permiten estudios comparativos de adaptación LoRA sobre modelos base propietarios.
-- Contenido de accesibilidad: lectura de textos en cantonés para personas con discapacidad visual, con control emocional opcional para narrativas.
+- Generacion de audiolibros o narracion en cantonés: el adaptador permite sintetizar texto en cantonés con una voz femenina concreta, manteniendo cada fragmento por debajo de ~10 segundos (unos 35 caracteres con el archivo de 8 bits, contando puntuacion) para evitar truncamientos.
+- Asistentes de voz para aplicaciones dirigidas a Hong Kong: integracion en pipelines de TTS que necesiten una voz en cantonés con licencia Apache 2.0, sin restricciones comerciales.
+- Accesibilidad y lectura de contenido en voz alta: conversion de articulos, noticias o documentacion a audio en cantonés o mandarin para usuarios con discapacidad visual.
+- Prototipado de interfaces conversacionales multilingues: el modelo base soporta once idiomas, lo que permite construir demos que cambien de idioma segun la peticion del usuario.
+- Investigacion en TTS de bajos recursos: el adaptador y su documentacion de pruebas (comparaciones entre v0.0.1 y v0.0.5, evaluaciones con reconocedores ASR) sirven como referencia metodologica para adaptar modelos base a lenguas con pocos datos.
+- Generacion de contenido para medios en cantonés: doblaje o locucion de piezas cortas en redes sociales o videos, donde los fragmentos de menos de 10 segundos son habituales.
+- Despliegue en entornos con recursos limitados: los archivos GGUF de 8 bits y 4 bits permiten ejecutar el adaptador con qwen3-tts.cpp en hardware modesto, aunque el 4-bit no pasa la verificacion para japones, portugues e italiano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MOS, WER, MCD) en la información disponible. El autor reporta métricas internas comparativas entre v0.0.5 y v0.0.1:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Métrica | v0.0.5 | v0.0.1 |
-|---|---|---|
-| Caracteres perdidos en prosa larga no vista | 56 | 63 |
-| Preferencia en escucha ciega (oyente nativo) | 15 párrafos | 8 párrafos |
-| Rango de sonoridad | 1,4 dB más estrecho | referencia |
-| Longitud máxima de fragmento | 45 caracteres | ~23 caracteres |
+La model card describe verificaciones cualitativas y con reconocedores ASR, pero no tablas de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son:
+
+- En una comparacion a ciegas entre v0.0.5 y v0.0.1 realizada por un oyente nativo de cantonés: v0.0.5 gano en 15 parrafos, v0.0.1 en 8, y 16 fueron iguales.
+- En 528 clips de prueba en las diez lenguas distintas del cantonés, ambos reconocedores perdieron al menos la ultima palabra o caracter en 13 clips del archivo de 8 bits, 27 del de 4 bits y ninguno del modelo base. De estos, 4 y 19 perdieron dos palabras o mas.
+- En cantonés, con el archivo de 8 bits y fragmentos de hasta 45 caracteres, 2 de 345 piezas perdieron sus ultimos cuatro caracteres o mas; con el archivo de 4 bits, 27 de 530 clips perdieron finales de dos caracteres o mas, frente a 7 del archivo de 8 bits.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA pesa 139,5 MB en fp16; el modelo base Qwen3-TTS 12Hz 1.7B requiere cargar sus pesos completos, cuyo tamaño exacto no se detalla en la información disponible.
-- VRAM estimada para inferencia: no disponible de forma explícita; un modelo de 1.7B en fp16 requiere aproximadamente 3,4 GB solo para pesos, más overhead de activaciones y códec.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 4090 o RTX 3090 debería ser suficiente para el modelo base en fp16; para despliegue en producción se recomendarían A100 o H100 si se necesita throughput alto.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño de 1.7B, aunque no se confirma en la documentación.
-- Opciones de despliegue: PyTorch con el script `scripts/apply_adapter.py` (fusión del adaptador), y ggtts para la variante GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El modelo base tiene 1.700 millones de parametros; el adaptador LoRA ocupa 0,3 GB en disco. Con cuantizacion de 8 bits, el modelo base rondaria los 1,7-2 GB de peso, y con 4 bits alrededor de 0,9-1 GB, aunque estas cifras son estimaciones basadas en los parametros y no estan confirmadas en la informacion proporcionada.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; operable al menos en CPU mediante qwen3-tts.cpp con archivos GGUF.
+- Opciones de despliegue: Python con la libreria PEFT y Qwen3-TTS; qwen3-tts.cpp con archivos GGUF de 8 bits o 4 bits.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hk-cantonese-cc0-qwen3-tts (este) | LoRA sobre 1.7B | No disponible | yue, zh | Apache-2.0 | Hugging Face |
-| Qwen3-TTS 12Hz 1.7B Base | 1.7B | No disponible | No disponible | No disponible | Hugging Face (Qwen) |
-| Kitten-TTS 2 Cantonese QAT (jmtl) | No disponible | No disponible | yue | No disponible | Hugging Face |
-| Qwen3-TTS CustomVoice | No disponible | No disponible | No disponible | No disponible | Hugging Face (Qwen) |
-
-La comparativa se limita a variantes del mismo autor y al modelo base, ya que no se dispone de datos de benchmarks ni especificaciones completas de alternativas TTS en cantonés en la información proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto, rendimiento, licencia y disponibilidad que permitan construir una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- El modelo base Qwen3-TTS fue entrenado con más de 5 millones de horas de datos de fuentes no divulgadas; el autor no reclama pureza de datos para el conjunto del modelo, solo para el adaptador (CC-0).
-- Voz única: solo proporciona una voz femenina (`hk_voice_343`); no hay clonación ni selección de hablante.
-- El control emocional no está integrado en este adaptador; requiere el paquete separado de emotion steering.
-- Riesgo de alucinación en la pronunciación: no se documentan métricas de inteligibilidad (WER) ni de naturalidad (MOS) publicadas.
-- Limitación de longitud: los fragmentos se cortan a 45 caracteres por puntuación, lo que puede afectar a la prosodia en textos sin puntuación clara.
-- La licencia Apache-2.0 cubre el adaptador, pero el modelo base subyacente tiene sus propias condiciones que deben verificarse antes de uso comercial.
-- No se documentan sesgos específicos de género, edad o acento dentro del cantonés; la voz es única y puede no representar la diversidad dialectal de Hong Kong.
-- El archivo README contiene una nota interna de laboratorio no renderizada que menciona rutas de build; no afecta al uso del modelo pero indica que la documentación está pensada para el paquete distribuido, no para el repositorio.
+- En cantonés, el idioma debe solicitarse como `chinese` o `zh`; no existe la opcion `cantonese` ni `yue`.
+- La voz en mandarin (`cmn`) anadida en la v0.0.6 no ha sido evaluada por ningun hablante nativo de mandarin; un hablante de cantonés la acepto en frases cortas con el archivo de 8 bits, pero puede sonar como una persona ligeramente distinta.
+- Ocho de los diez idiomas distintos del cantonés no han sido escuchados por ningun oyente humano; solo se verificaron con reconocedores ASR, lo que demuestra que las palabras se distinguen, no que suenen naturales o nativas.
+- Los fragmentos largos pueden truncarse antes de la ultima palabra: se recomienda mantener cada pieza por debajo de ~10 segundos (unos 100 letras en lenguas europeas, unos 40 caracteres en mandarin, unos 35 caracteres en cantonés con el archivo de 8 bits).
+- Con el archivo de 4 bits se pierden mas finales de frase que con el de 8 bits (27 frente a 7 en 530 clips de cantonés con piezas de mas de 35 caracteres) y los reconocedores leyeron mal unos 2 caracteres mas por cada 100.
+- Los archivos de 4 bits no pasaron la verificacion para japones, portugues e italiano; para estos idiomas debe usarse el archivo de 8 bits.
+- Las verificaciones de mandarin y de las nueve lenguas adicionales se realizaron sobre los archivos GGUF con qwen3-tts.cpp; la ruta Python no paso por estas comprobaciones.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, aunque conviene revisar las condiciones del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base.
+- La model card senala que la v0.0.5 tambien pierde finales y que la causa probable no se detalla en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts
+- Repositorio Hugging Face: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts
+- Repositorio GGUF: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- Paquete de guiado emocional: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts-emotion-steering
-- Variante GGUF: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts-GGUF
-- Kitten-TTS 2 Cantonese QAT: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat
-- Kitten-TTS 2 Cantonese QAT GGUF: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat-GGUF
-- Receta de entrenamiento: https://github.com/dandelion-love/qwen3-tts-cantonese-recipe
-- Runtime ggtts: https://github.com/dandelion-love/ggtts
-- Informe técnico de Qwen3-TTS: https://arxiv.org/abs/2601.15621
-- Dataset Common Voice yue: https://huggingface.co/datasets/JackyHoCL/common_voice_22_yue
+- Dataset: https://huggingface.co/datasets/JackyHoCL/common_voice_22_yue
+- Paper (arxiv:2601.15621): https://arxiv.org/abs/2601.15621

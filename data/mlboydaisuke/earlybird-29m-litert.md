@@ -1,79 +1,86 @@
 # mlboydaisuke/Earlybird-29M-LiteRT
 
 ## Resumen
+Earlybird-29M LiteRT es una conversión a LiteRT (`.tflite`) del modelo de reconocimiento automático del habla `sahilmahendrakar/Earlybird-29M`, realizada por el usuario `mlboydaisuke`. El modelo original es un sistema de transcripción en streaming para inglés com de 29 millones de parámetros, diseñado para emitir palabras mientras se siguen pronunciando y para anticipar hasta dos palabras siguientes. Esta versión empaqueta los pesos en ficheros LiteRT optimizados para ejecutarse en la CPU de teléfonos Android y en CPU Linux x86-64.
 
-Earlybird-29M LiteRT es una conversión a formato LiteRT (`.tflite`) del modelo de reconocimiento automático del habla (ASR) en streaming `sahilmahendrakar/Earlybird-29M`, publicada por el usuario `mlboydaisuke`. El modelo original es un sistema de transcripción de voz en inglés diseñado para escribir cada palabra mientras el hablante aún la está pronunciando y para anticipar hasta dos palabras siguientes, con una latencia típica inferior a la duración de la propia palabra. Esta versión empaqueta el modelo en ficheros `.tflite` ejecutables en la CPU de teléfonos Android (probado en un Pixel 8a) y en CPU Linux x86-64, con un programa de referencia en C++ (`runner.cc`) que implementa el bucle de streaming.
+La relevancia de esta ficha radica en que demuestra un caso real de despliegue de ASR en el dispositivo (on-device): sin GPU, sin servidor y con un consumo de memoria inferior a 60 MB en la variante int8. El paquete incluye el vocabulario tokenizado (19.007 entradas) y un `runner.cc` de referencia en C++ que muestra la gestión de estado de streaming, las cachés de atención y el protocolo de bloques de 1.280 muestras (80 ms). El modelo base pertenece a la familia Earlybird, orientada a ASR de baja latencia y transcripción predictiva temprana.
 
-La relevancia de esta ficha radica en que ofrece un ASR en streaming de solo 29 millones de parámetros, cuantizado a int8 en su variante para móvil (18,6 MB de encoder más 32,4 MB de decoder), con licencia MIT y sin dependencia de GPU. El contexto máximo por emisión está limitado a unos 6,32 segundos, lo que condiciona su integración en aplicaciones reales.
+La conversión está compartida bajo licencia MIT y se publicó el 20 de diciembre de 2026, con una actualización el 24 de diciembre de 2026. El repositorio ocupa aproximadamente 0,2 GB y no se ha validado todavía de forma extensiva: solo se han probado 12 clips de LibriSpeech y un único dispositivo de teléfono (Pixel 8a).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder con atención cruzada y auto-atención por bloques (detalles exactos de capas no disponibles; se observan 6 cabezas, dimensión de cabeza 40 y 8 capas en las cachés de atención) |
-| Parametros totales | 29M (según el nombre del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 320 posiciones de audio (una cada 20 ms), equivalentes a unos 6,3-6,4 s por emisión; ventana de atención cruzada de 19 posiciones por paso del encoder |
-| Tipos de cuantizacion | int8 (pesos int8 con activaciones float32; las dos convoluciones del encoder en float32) y float32 |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Encoder-decoder con atención cruzada y atención propia (transformer), con dos convoluciones en el encoder; pesos LiteRT con estado en caché |
+| Parametros totales | 29 M (nombre del modelo base, `Earlybird-29M`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 320 posiciones de audio (una cada 20 ms, aproximadamente 6,4 s; las tres últimas son provisionales, por lo que el límite práctico es ~6,32 s / 79 bloques de 80 ms) |
+| Tipos de cuantizacion | int8 (pesos; activaciones en float32) en la variante «phone pair»; float32 en la variante fp32 |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | LiteRT / TFLite (`.tflite`), con vocabulario en `vocab.txt` (19.007 líneas) |
+| Formato de pesos | LiteRT / TFLite (`.tflite`), con ficheros separados de encoder y decoder |
 
 ## Arquitectura y entrenamiento
+La arquitectura es una pila transformer encoder-decoder característica del modelo base Earlybird-29M. El encoder procesa audio de 16 kHz mono en float32, en bloques fijos de 1.280 muestras (80 ms), y produce claves y valores de atención cruzada para una ventana de 19 posiciones por paso, además de actualizar dos buffers de convolución (`[1,320,4]` y `[1,640,4]`) y un historial `[6,18,320]`. El decoder expone dos firmas: `prefill` (48 tokens de contexto: BOS y transcripción previa paddeada) y `decode` (token a token), ambas con caché de atención propia (`[6,2,8,48,40]` y `[6,2,8,56,40]`) y máscaras aditivas (`0` para posiciones abiertas, `−32.768` en float32 o `−10⁹` en int8 para las cerradas).
 
-El modelo sigue un esquema encoder-decoder de tipo transformer con atención cruzada entre audio y texto. El encoder procesa bloques de 1.280 muestras de audio a 16 kHz (80 ms) con un estado recurrente compuesto por dos búferes de convolución (`[1,320,4]` y `[1,640,4]`) y un historial `[6,18,320]`, y devuelve claves y valores de atención cruzada para una ventana de 19 posiciones con forma `[6,2,8,19,40]`. El decoder dispone de dos firmas: `prefill`, que procesa hasta 48 tokens (BOS más transcripción previa rellenada con ceros) y devuelve logits `[48,19007]`, y `decode`, que genera un token por paso con caché de auto-atención `[6,2,8,56,40]` y máscara causal de 57 posiciones. Las máscaras de audio son aditivas: 0 para posiciones abiertas y −32.768 (float32) o −10⁹ (int8) para cerradas.
-
-El bucle de streaming, descrito en `runner.cc`, ejecuta `prefill` sobre BOS y la transcripción anterior a partir de 240 ms de audio, conserva los tokens que siguen coincidiendo, continúa con `decode` de forma voraz hasta el token de fin (id 2) o hasta un límite de 6,5 tokens por segundo de audio más 4, y tras el token de fin genera hasta dos palabras adicionales de anticipación en un máximo de diez pasos de `decode`. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si se aplicó RLHF o DPO; la model card de esta conversión no los detalla.
+No hay información en la model card sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF o DPO. La innovación técnica clave es la gestión de estado incremental: cada paso del encoder revisa las últimas posiciones de la ventana y solo se conservan los tokens del transcript anterior que siguen siendo coincidentes, reanudando la decodificación greedy desde ahí hasta la etiqueta de fin (id 2) o hasta un tope de 6,5 tokens por segundo de audio más 4; tras el fin se generan hasta dos palabras adicionales en un máximo de diez pasos de `decode`. La decodificación es greedy.
 
 ## Capacidades
-
-- Reconocimiento automático del habla en streaming en inglés, con salida incremental palabra a palabra mientras el hablante sigue hablando.
-- Anticipación de hasta dos palabras siguientes tras el final de una emisión (predicción de continuación).
-- Procesamiento de audio a 16 kHz mono float32 en bloques fijos de 80 ms (1.280 muestras), con soporte para un último bloque incompleto rellenado con ceros.
-- Ejecución en CPU (Android arm64 desde API 28 y Linux x86-64) mediante LiteRT 2.4.1 con XNNPACK y 4 hilos.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de salida ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al inglés.
+- Reconocimiento automático del habla en inglés en modo streaming, con emisión de palabras antes de que el hablante termine de pronunciarlas.
+- Predicción temprana: el modelo especula hasta dos palabras siguientes tras el token de fin de cada segmento.
+- Procesamiento de audio de 16 kHz mono float32 en bloques de 80 ms con estado persistente entre bloques.
+- Extracción de logits por token (19.007 tokens), de los que podrían derivarse puntuaciones de confianza, aunque el `runner.cc` de referencia no lo implementa.
+- Ejecución en CPU de teléfono Android (API 28 o superior, arm64) y en CPU Linux x86-64.
+- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni multilingüismo más allá del inglés.
 
 ## Casos de uso
-
-- Dictado en aplicaciones Android: el par int8 (18,6 MB + 32,4 MB) cabe en el almacenamiento y la memoria de un teléfono de gama media y se ejecuta en CPU con latencia por paso compatible con la escritura en tiempo real, siempre que las emisiones se segmenten en tramos de hasta 6,32 s.
-- Subtitulado en directo de audio en inglés: el modelo escribe cada palabra antes de que termine de pronunciarse y anticipa hasta dos palabras, lo que reduce la latencia percibida en transcripciones en vivo de videollamadas o retransmisiones.
-- Asistentes de voz con autocompletado: la predicción de las dos palabras siguientes permite mostrar sugerencias de continuación en interfaces de dictado o en campos de búsqueda por voz.
-- Transcripción de notas de voz cortas: clips de menos de 6,3 s (mensajes de mensajería, comandos de voz, consultas puntuales) se procesan íntegramente en el dispositivo sin enviar audio a la nube, con la variante float32 (48,1 MB + 122,8 MB) si se prioriza fidelidad sobre tamaño.
-- Integración en pipelines de audio en servidores Linux: la variante float32 con `runner.cc` como referencia permite montar un servicio de transcripción por CPU para cargas moderadas en inglés, sustituyendo la lectura de clips por la entrada de audio real.
-- Evaluación y prototipado de ASR en streaming: el código de referencia (`Stream::step` y `Stream::decode`) documenta el manejo de cachés de atención cruzada y auto-atención, útil como base para experimentos con modelos encoder-decoder en LiteRT.
-- Segmentación y preprocesado en sistemas de voz embebidos: al ser un modelo de 29M parámetros con formas fijas, puede incrustarse en dispositivos con recursos limitados para tareas de activación por voz o transcripción de comandos cortos.
+- Dictado en aplicaciones móviles Android: el modelo se integra como módulo LiteRT en la app y procesa bloques de 80 ms desde el micrófono, aprovechando la emisión anticipada para mostrar texto en pantalla con latencia inferior a la reproducción completa del enunciado.
+- Subtitulado en vivo en el dispositivo: para conferencias o videollamadas de corta duración (<6,3 s por segmento), el modelo transcribe en la CPU sin enviar audio a un servidor, lo que es útil en entornos con privacidad estricta.
+- Asistentes de voz offline: la transcripción en streaming se encadena a un intérprete de comandos o a un reconocedor de intenciones local, reduciendo la dependencia de red en dispositivos IoT o vehículos.
+- Indexación de notas de voz: en una aplicación de notas íntegramente local, el modelo produce transcripciones en inglés que se indexan para búsqueda semántica sin salir del dispositivo.
+- Prototipado de modelos de ASR en edge: investigadores que necesitan evaluar variantes stream-ASR en Android pueden usar el `runner.cc` como plantilla para medir precisión y latencia antes de portar a otros motores.
+- Verificación de conformidad de audios cortos en primer plano: por ejemplo, transcripción de avisos de menos de 6 s en un dispositivo de punto de venta o un panel industrial, en modo batch sobre CPU.
+- Desarrollo de sistemas de accesibilidad: transcripción continua de frases cortas en tiempo real para apps de subtitulado de conversación cara a cara, con la limitación de segmentar el audio manualmente.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el par int8 conservó las transcripciones finales del modelo original en 12 clips de LibriSpeech y en 12 clips adicionales de la comprobación en Linux, pero no se aportan cifras de WER, MMLU ni otros conjuntos. Tampoco se publican tiempos de paso numéricos, salvo la observación de que en GPU el paso mediano tardó unos 2,2 s y las transcripciones resultaron incorrectas en el Pixel 8a.
+No se han publicado resultados de benchmarks (WER, MMLU, etc.) completos en la información disponible. La model card solo menciona una prueba parcial: sobre 12 clips de LibriSpeech test-clean en el Pixel 8a (CPU), la variante «phone pair» obtuvo 549 de 5 (cifra truncada en el material proporcionado) de coincidencia con el modelo original en PyTorch; la card también indica que en la comprobación Linux se usaron 12 clips cortos adicionales de LibriSpeech, sin detallar WER. No hay cifras publicadas de velocidad, throughput ni consumo.
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; la inferencia se ejecuta en CPU. El par int8 ocupa 51 MB en disco (18,6 MB de encoder y 32,4 MB de decoder) y el par float32 ocupa 170,9 MB (48,1 MB y 122,8 MB).
-- GPU: no recomendada. En el Pixel 8a, con solo 42 de las 2.119 operaciones en GPU, las transcripciones fueron erróneas y el paso mediano tardó unos 2,2 s; la model card indica explícitamente usar la CPU.
-- CPU: probado en la CPU de un Pixel 8a (Android arm64, API 28 o superior, NDK r29, 4 hilos con XNNPACK) y en CPU Linux x86-64.
-- Cabe en cualquier teléfono Android moderno y en equipos de escritorio sin GPU dedicada.
-- Despliegue: LiteRT 2.4.1 con la API C; el repositorio incluye `runner.cc` como programa de referencia, no como biblioteca. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras concretas; la model card indica que la velocidad sigue en ajuste y que las actualizaciones se publicarán.
+- Variante «phone pair» (`encoder_small.tflite` 18,6 MB + `decoder_int8.tflite` 32,4 MB): alrededor de 51 MB en disco, apta para teléfonos Android de gama media; activaciones en float32 pero pesos en int8.
+- Variante float32 (`encoder_fp32.tflite` 48,1 MB + `decoder_fp32.tflite` 122,8 MB): aproximadamente 171 MB en disco; requiere más memoria RAM que la variante cuantizada.
+- GPU: no recomendada. En el Pixel 8a, con solo 42 de las 2.119 operaciones en GPU, las transcripciones salieron incorrectas; se debe usar CPU.
+- CPU Android: probado en Pixel 8a con 4 hilos (XNNPACK), Android NDK r29, arm64, API 28+.
+- CPU Linux x86-64: validada la variante fp32 y la variante int8 sobre clips de LibriSpeech.
+- Entornos de despliegue: LiteRT 2.4.1 C API (vía `runner.cc`) o LiteRT para Android; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplica, es ASR).
+- Latencia y throughput: no disponibles; la card indica que la velocidad «sigue ajustándose».
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos ASR en streaming, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Comentario |
+|---|---|---|---|---|---|
+| Earlybird-29M LiteRT | 29 M | ~6,3 s (320 posiciones de 20 ms) | inglés | MIT | On-device Android/Linux, streaming; solo CPU |
+| Earlybird-29M (original) | 29 M | ~6,3 s | inglés | según el repo base (no disponible) | Implementación PyTorch/transformers; referencia de precisión |
+| Whisper large-v3-turbo (referencia) | ~0,8 B | 30 s | 99 idiomas | MIT | Offline, no streaming nativo; mayor coste de memoria |
+| Moonshine / Moonshine base (referencia) | ~27-58 M | ~30 s | inglés | MIT (según versión) | ASR on-device con ventana más larga; requiere motor propio |
+
+Las cifras de Whisper y Moonshine se ofrecen solo como referencia cualitativa de categoría; no se han publicado en la información proporcionada y no deben tomarse como datos verificados de este repo.
 
 ## Limitaciones y advertencias
-
-- Emisiones de más de unos 6,3 segundos: los ficheros solo admiten 320 posiciones de audio (una cada 20 ms), de las cuales las tres últimas son provisionales y se siguen revisando; la aplicación debe segmentar el habla en tramos de como máximo 6,32 s (79 bloques de 80 ms).
-- GPU no soportada en la práctica: en el Pixel 8a la ejecución parcial en GPU produjo transcripciones incorrectas y pasos de unos 2,2 s; debe usarse la CPU.
-- Confianza por palabra no calculada: el decoder devuelve los logits de los que se derivaría la confianza, pero `runner.cc` no la computa.
-- Validación limitada: solo se comprobaron 12 clips en el teléfono y 12 clips cortos de LibriSpeech en Linux; no se probaron otros tipos de habla, ruido ni streams más largos.
-- Dispositivos probados: únicamente el Pixel 8a; no hay datos de otros teléfonos.
-- Idioma único: solo inglés; no hay soporte multilingüe.
-- Licencia MIT: permite uso comercial, pero el modelo base y esta conversión no ofrecen garantías ni datos de sesgo; el riesgo de alucinación en ASR se manifiesta como transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no vistos.
-- `runner.cc` es un programa de verificación con rutas fijas y comprobaciones de 598 actualizaciones, no una biblioteca lista para producción; para usarlo con micrófono hay que conservar el manejo de estado de `Stream` y sustituir la lectura de clips.
+- Límite de duración: falla en enunciados por encima de ~6,3 s (320 posiciones de audio); la aplicación debe segmentar en bloques de 80 ms hasta 79 bloques (6,32 s).
+- GPU no soportada: en Pixel 8a las transcripciones fueron incorrectas con uso parcial de GPU; es obligatorio usar CPU.
+- Confianza no implementada: el decoder devuelve los logits necesarios para puntuar cada palabra, pero el `runner.cc` no calcula las puntuaciones de confianza.
+- Validación muy limitada: solo 12 clips de LibriSpeech en el Pixel 8a y 12 clips cortos adicionales en Linux; otros acentos, ruido, hablantes no nativos y streams largos no se han probado.
+- Hardware probado único: solo Pixel 8a; en otros dispositivos Android arm64 el rendimiento y la compatibilidad de operadores no están verificados.
+- Riesgo de alucinación en ASR: como todo decoder autoregresivo greedy, puede insertar palabras en silencios o en audio fuera de dominio; la longitud máxima de 6,5 tokens por segundo más 4 acota parcialmente la expansión.
+- Licencia MIT declarada en el repo de conversión; debe revisarse la licencia del modelo base `sahilmahendrakar/Earlybird-29M` antes de uso comercial, ya que no figura en la información disponible.
+- Solo inglés: no se reporta soporte de otros idiomas.
+- El repositorio no incluye los clips de audio usados en las pruebas; las verificaciones no son reproducibles sin aportarlos.
+- La velocidad no está optimizada (la card indica que se sigue ajustando); no hay cifras de latencia ni throughput.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/mlboydaisuke/Earlybird-29M-LiteRT
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/Earlybird-29M-LiteRT
 - Modelo base: https://huggingface.co/sahilmahendrakar/Earlybird-29M
-- Ficheros: `encoder_small.tflite`, `decoder_int8.tflite`, `encoder_fp32.tflite`, `decoder_fp32.tflite`, `vocab.txt` y `runner.cc` en el repositorio de Hugging Face.
+- Ficheros LiteRT (encoder y decoder int8/fp32): https://huggingface.co/mlboydaisuke/Earlybird-29M-LiteRT/tree/main
+- `vocab.txt`: https://huggingface.co/mlboydaisuke/Earlybird-29M-LiteRT/blob/main/vocab.txt
+- `runner.cc`: https://huggingface.co/mlboydaisuke/Earlybird-29M-LiteRT/blob/main/runner.cc
+- Licencia MIT: https://huggingface.co/mlboydaisuke/Earlybird-29M-LiteRT/blob/main/LICENSE

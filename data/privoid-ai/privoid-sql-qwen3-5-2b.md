@@ -2,100 +2,94 @@
 
 ## Resumen
 
-Privoid SQL (Qwen3.5-2B) es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-2B, desarrollado por Privoid-ai, especializado en la tarea de text-to-SQL para SQLite. El modelo recibe como entrada un esquema de base de datos SQLite (sentencias CREATE TABLE, opcionalmente con filas de ejemplo en comentarios) junto con una pregunta en lenguaje natural, y devuelve una única consulta SQLite que responde a esa pregunta. Su proposito es resolver el problema de traduccion de lenguaje natural a SQL en el contexto de bases de datos SQLite, un escenario muy comun en aplicaciones ligeras, prototipos y herramientas de analisis embebidas.
+Privoid SQL (Qwen3.5-2B) es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-2B, desarrollado por Privoid-ai, especializado en traduccion de lenguaje natural a SQL (text-to-SQL) para SQLite. El modelo recibe un esquema de base de datos SQLite y una pregunta en lenguaje natural, y devuelve una unica consulta SQL que responde a esa pregunta. El repositorio contiene unicamente los adaptadores LoRA (0,1 GB), no los pesos completos del modelo base.
 
-El modelo se distribuye como adaptador PEFT (LoRA) sobre el modelo base Qwen3.5-2B, con un tamano de repositorio de aproximadamente 0.1 GB, lo que refleja que solo se publican los pesos del adaptador y no el modelo completo. Los pesos del modelo base deben obtenerse por separado. Adicionalmente, el autor publica una version en formato GGUF en un repositorio separado para su uso con llama.cpp.
+La relevancia de este modelo radica en su mejora medida sobre el modelo base: en el conjunto de evaluacion Spider dev (exactitud de ejecucion en bases SQLite reales), pasa del 53,5% al 72,0% de respuestas correctas, y las consultas que se ejecutan sin error suben del 82,1% al 93,7%. El modelo esta pensado para uso local o en entornos con requisitos de privacidad, dado que el ajuste se ha realizado sobre una base de 2B parametros que puede ejecutarse en hardware modesto.
 
-La relevancia de este modelo radica en su enfoque acotado: en lugar de competir en capacidades generales, se centra en una tarea concreta y reporta una mejora sustancial en precision de ejecucion sobre el modelo base en el conjunto de validacion de Spider (del 53.5% al 72.0%), con un coste de entrenamiento muy bajo (240 actualizaciones en 39.3 minutos en una unica GPU NVIDIA L4). Esto lo hace interesante como ejemplo de ajuste fino eficiente para tareas de nicho y como herramienta practica para generar consultas SQLite.
+El modelo se publica bajo licencia CC BY-SA 4.0 porque los datos de entrenamiento incluyen el dataset Spider, tambien CC BY-SA 4.0. Existe ademas una version en formato GGUF para su uso con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-2B) con adaptador LoRA (r=16, alpha=32) sobre capas de atencion lineal, atencion y MLP |
-| Parametros totales | No disponible (el adaptador LoRA se publica sobre un modelo base de 2B; el numero exacto de parametros del modelo base no se especifica en la informacion disponible) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; se publica una version GGUF (incluye al menos Q8_0 segun el ejemplo de uso con llama.cpp) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (modelo base Qwen3.5-2B) con adaptadores LoRA; atencion hibrida con capas de atencion lineal segun el autor |
+| Parametros totales | 2B en el modelo base (los adaptadores LoRA se almacenan aparte) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF disponible en el repositorio Privoid-ai/Privoid-SQL-Qwen3.5-2B-GGUF (por ejemplo Q8_0); no se listan otras |
+| Idiomas soportados | no disponibles (la model card no especifica) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); GGUF en repositorio separado |
+| Formato de pesos | safetensors con adaptadores PEFT/LoRA; GGUF en el repositorio adicional |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino con LoRA del modelo base Qwen/Qwen3.5-2B (revision `15852e8c`). El adaptador LoRA tiene rango r=16 y alpha=32, y se aplica sobre las capas de atencion lineal, atencion y MLP del modelo base. El entrenamiento se realizo en una unica GPU NVIDIA L4 durante 39.3 minutos, con 240 actualizaciones y una perdida de entrenamiento que descendio de 0.589 a 0.152. El entrenamiento se detuvo por limite de tiempo, por lo que solo se procesaron 240 de 518 lotes, es decir, aproximadamente el 46% del conjunto de entrenamiento, una sola vez.
+El modelo es un ajuste fino con LoRA (r=16, alpha=32) aplicado sobre las capas de atencion lineal, atencion y MLP del modelo base Qwen/Qwen3.5-2B (revision 15852e8c). El entrenamiento se ejecuto en una unica NVIDIA L4, con 240 actualizaciones y detenido por limite de tiempo, reduciendo la perdida de 0,589 a 0,152.
 
-El conjunto de entrenamiento combina 6918 filas de Spider train (con esquemas y dos filas de ejemplo por tabla) y 3150 filas del dataset sintetico Gretel text-to-SQL, conservando unicamente aquellas que se ejecutan correctamente en SQLite. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado sobre pares pregunta-consulta SQL. La innovacion tecnica principal es el enfoque acotado a SQLite y la inclusion de filas de ejemplo en los comentarios del esquema, ademas de la desactivacion del modo thinking (`enable_thinking=False`) para obtener respuestas directas de una sola consulta.
+El conjunto de entrenamiento se compone de 6918 filas de Spider train (con esquemas y dos filas de ejemplo por tabla) y 3150 de Gretel synthetic text-to-SQL, filtradas para conservar solo las que se ejecutan correctamente en SQLite. El limite de tiempo permitio procesar 240 de los 518 lotes planificados, aproximadamente el 46% del conjunto, en una sola pasada. No se mencionan tecnicas de RLHF, DPO ni innovaciones adicionales como decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de consultas SQLite a partir de un esquema de base de datos y una pregunta en lenguaje natural.
-- Acepta esquemas con sentencias CREATE TABLE y, opcionalmente, filas de ejemplo incluidas en comentarios `/* */`.
-- Devuelve una unica consulta SQLite por respuesta, sin explicaciones adicionales.
-- Modo thinking desactivable (`enable_thinking=False`), recomendado para este caso de uso.
-- Soporte de ejecucion mediante llama.cpp con plantilla Jinja (`--jinja`) y paso de `chat_template_kwargs`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling, agentes y multi-step reasoning: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
+- Generacion de consultas SQLite a partir de un esquema y una pregunta en lenguaje natural, una unica consulta por respuesta.
+- Interpretacion de esquemas mediante sentencias CREATE TABLE, con soporte opcional de filas de ejemplo en comentarios `/* */`.
+- Diseñado para ejecutarse con las etiquetas think desactivadas (`enable_thinking=False`).
+- Integracion con llama.cpp mediante `--jinja` y `chat_template_kwargs: {"enable_thinking": false}`.
+- Capacidades generales del modelo base Qwen3.5-2B (razonamiento, generacion de texto): no documentadas especificamente en la model card.
+- No se documenta soporte de tool calling, agentes, vision ni audio especifico.
 
 ## Casos de uso
 
-- Generacion de consultas en aplicaciones con SQLite embebido: el modelo traduce preguntas de usuario a consultas SQLite directamente sobre el esquema de la base de datos local, adecuado para aplicaciones de escritorio, moviles o herramientas de analisis que usan SQLite como motor de almacenamiento.
-- Asistentes de analisis de datos para pequenos equipos: un usuario sin conocimientos de SQL puede formular preguntas en lenguaje natural sobre una base de datos SQLite y obtener la consulta correspondiente para ejecutarla y revisar los resultados.
-- Prototipado rapido de interfaces de consulta: al requerir solo un adaptador LoRA de ~0.1 GB y una GPU modesta (se entreno en una L4), es viable desplegarlo en entornos de desarrollo para validar flujos de text-to-SQL antes de invertir en modelos mayores.
-- Generacion asistida de consultas en herramientas de BI ligeras: el modelo puede integrarse como paso previo a la ejecucion de consultas en paneles o dashboards que operan sobre SQLite, con revision humana de la consulta generada antes de ejecutarla.
-- Educacion y formacion en SQL: dado un esquema de ejemplo, el modelo produce consultas que pueden usarse como referencia o punto de partida para explicar como se construye una consulta SQLite a partir de un enunciado.
-- Automatizacion de tareas de extraccion de datos en pipelines internos: para bases de datos SQLite de configuracion o analisis, el modelo puede generar consultas de seleccion que alimenten scripts de procesamiento, siempre con acceso de solo lectura a la base de datos.
-- Evaluacion comparativa de tecnicas de ajuste fino: por su bajo coste de entrenamiento (39.3 minutos en una L4) y su mejora medida en Spider dev, sirve como referencia para estudiar el impacto de LoRA en tareas de text-to-SQL acotadas.
+- Consultas analiticas self-service: permitir a usuarios no tecnicos formular preguntas sobre una base SQLite en lenguaje natural y obtener la consulta SQL equivalente, revisandola antes de ejecutarla con permisos de lectura.
+- Generacion de SQL en aplicaciones de business intelligence: el modelo puede traducir preguntas del usuario en consultas que alimentan dashboards, con un esquema de base predefinido en el prompt.
+- Automatizacion de informes sobre datos internos: dado que el modelo se puede ejecutar localmente con GGUF y llama.cpp, encaja en entornos donde los datos no deben salir de la infraestructura.
+- Asistente de consultas en herramientas de desarrollo: integrado en un IDE o CLI, ayuda a escribir consultas SQLite contra esquemas de proyecto, reduciendo errores de sintaxis.
+- Educacion en SQL: permite a estudiantes comparar su consulta con una generada por el modelo a partir del mismo esquema y pregunta.
+- Generacion de consultas de prueba para pipelines de evaluacion: usar el modelo para crear un banco de consultas SQLite sobre bases sinteticas y validar motores o herramientas de analisis.
+- Prototipos de agentes de datos: como paso intermedio en flujos que traducen lenguaje natural a SQL ejecutable, aunque con validacion humana por las alucinaciones documentadas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el conjunto de validacion de Spider (execution accuracy), con el mismo prompt y decodificacion greedy, con thinking desactivado:
+Evaluacion en Spider dev (exactitud de ejecucion, decodificacion greedy, thinking desactivado, sobre bases SQLite reales no usadas en entrenamiento). No es directamente comparable con el leaderboard oficial de Spider.
 
 | Modelo | Resultados correctos | Consulta ejecutada sin error |
 |---|---|---|
-| Qwen3.5-2B (base) | 53.5% (553/1034) | 82.1% |
-| Privoid SQL | 72.0% (744/1034) | 93.7% |
+| Qwen3.5-2B | 53,5% (553/1034) | 82,1% |
+| Privoid SQL (Qwen3.5-2B) | 72,0% (744/1034) | 93,7% |
 
-Notas del autor: todas las preguntas del conjunto Spider dev cuya consulta de referencia se ejecuta correctamente sobre las bases de datos SQLite reales; ninguna de estas bases de datos se uso en entrenamiento. Una consulta se considera correcta cuando sus filas de resultado coinciden con las de la consulta de referencia; el orden solo cuenta cuando la referencia usa `ORDER BY`. El ajuste fino corrigio 254 preguntas que el modelo base fallaba y rompio 63 que el modelo base acertaba. El autor advierte que esta comprobacion es mas simple que la evaluacion oficial con test-suite de Spider, por lo que los numeros no son directamente comparables con la tabla de clasificacion oficial de Spider. Los resultados por pregunta estan en `benchmark/results.json` del repositorio.
+Segun la model card, el ajuste corrigio 254 preguntas que el modelo base fallaba y rompio 63 que acertaba. Los resultados por pregunta estan en `benchmark/results.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Al tratarse de un modelo base de 2B parametros, la VRAM dependera de la cuantizacion; la version GGUF Q8_0 mencionada en el ejemplo de uso con llama.cpp requiere aproximadamente 2-3 GB, aunque este dato no se confirma en la model card.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El entrenamiento se realizo en una NVIDIA L4, lo que sugiere que el modelo es ligero, pero no se especifican GPU recomendadas para inferencia.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por el tamano del modelo base (2B), es plausible que quepa en GPU de consumo, pero no se aporta dato verificado.
-- Opciones de despliegue: llama.cpp mediante `llama-server -m Privoid-SQL-Qwen3.5-2B-Q8_0.gguf --jinja` con `chat_template_kwargs: {"enable_thinking": false}`. Otras opciones como vLLM, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el modelo base tiene 2B parametros; con cuantizacion GGUF (por ejemplo Q8_0) el uso de memoria es de unos pocos GB, aunque el autor no especifica cifras. Con pesos en fp16 serian necesarios aproximadamente 4-5 GB de VRAM.
+- GPU recomendadas: el modelo se ajusto en una NVIDIA L4; para inferencia deberia ser viable en GPUs consumer con 6-8 GB de VRAM o superiores (por ejemplo RTX 3060, RTX 4070, RTX 4090).
+- Cabe en GPU consumer: si, segun el tamano del modelo base y la cuantizacion; no hay mediciones oficiales publicadas.
+- Opciones de despliegue: llama.cpp / llama-server con `--jinja` y el fichero GGUF del repositorio Privoid-ai/Privoid-SQL-Qwen3.5-2B-GGUF; tambien es posible cargar el modelo base Qwen3.5-2B con los adaptadores PEFT en Python. No se documenta compatibilidad con vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. La unica comparacion disponible es con el modelo base Qwen3.5-2B, recogida en la seccion de benchmarks:
+No hay datos publicados que comparen este modelo con otras alternativas text-to-SQL de la misma categoria en la informacion disponible. La unica comparacion es contra su modelo base Qwen3.5-2B en Spider dev.
 
-| Modelo | Parametros | Contexto | Spider dev (execution accuracy) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Spider dev (exactitud) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Privoid SQL (Qwen3.5-2B) | Adaptador LoRA sobre base de 2B | No disponible | 72.0% | CC BY-SA 4.0 | Hugging Face (adaptador y GGUF) |
-| Qwen3.5-2B (base) | 2B | No disponible | 53.5% | Apache-2.0 | Hugging Face |
-| Otros modelos text-to-SQL | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Privoid SQL (Qwen3.5-2B) | 2B + LoRA | no disponible | 72,0% | CC BY-SA 4.0 | Hugging Face (PEFT y GGUF) |
+| Qwen/Qwen3.5-2B | 2B | no disponible | 53,5% | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo SQLite: el modelo no ha sido probado en otros dialectos SQL ni con esquemas muy grandes.
-- Devuelve una unica consulta por respuesta, sin explicaciones ni desglose.
-- Puede devolver consultas que se ejecutan sin error pero responden a una pregunta ligeramente distinta; el autor recomienda verificar los resultados antes de confiar en ellos.
-- Se debe ejecutar el SQL generado con acceso de solo lectura a la base de datos para evitar modificaciones no deseadas.
-- El entrenamiento se detuvo por limite de tiempo tras procesar aproximadamente el 46% del conjunto de entrenamiento una sola vez, lo que puede dejar margen de mejora.
-- Sesgos conocidos: no disponibles en la informacion proporcionada. Al entrenarse con Spider y Gretel synthetic text-to-SQL, puede heredar sesgos de esos datasets.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el autor advierte de consultas sintacticamente validas pero semanticamente incorrectas.
-- Restricciones de licencia: CC BY-SA 4.0, derivada de que los datos de entrenamiento incluyen Spider (CC BY-SA 4.0). Esto implica obligaciones de compartir bajo la misma licencia las obras derivadas; revisar compatibilidad para uso comercial.
-- Idiomas soportados: no disponibles; no se confirma el soporte multilingue.
-- La evaluacion reportada es mas simple que la evaluacion oficial con test-suite de Spider, por lo que no es directamente comparable con la tabla de clasificacion oficial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Solo SQLite y una unica consulta por respuesta; no se ha probado en otros dialectos SQL ni con esquemas muy grandes.
+- Puede devolver consultas que se ejecutan correctamente pero responden a una pregunta ligeramente distinta: es necesario revisar los resultados y ejecutar el SQL generado con acceso de lectura a la base de datos.
+- Riesgo de alucinacion en nombres de columnas o tablas del esquema.
+- Licencia CC BY-SA 4.0 (derivada de Spider): implica obligaciones de compartir igual para obras derivadas; revisar compatibilidad para uso comercial cerrado.
+- No se especifican los idiomas soportados; la evaluacion es en ingles (Spider), por lo que el rendimiento en castellano no esta documentado.
+- El entrenamiento solo cubrio aproximadamente el 46% del conjunto de entrenamiento previsto, en una pasada, y se detuvo por limite de tiempo.
+- El check de evaluacion es mas simple que el test-suite oficial de Spider, asi que las cifras no son comparables al leaderboard.
+- No hay datos de longitud de contexto, latencia ni throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Privoid-ai/Privoid-SQL-Qwen3.5-2B
+- Repositorio en Hugging Face: https://huggingface.co/Privoid-ai/Privoid-SQL-Qwen3.5-2B
 - Version GGUF: https://huggingface.co/Privoid-ai/Privoid-SQL-Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset Spider: https://yale-lily.github.io/spider
-- Dataset Spider (re-host de bases de datos): https://huggingface.co/datasets/HAL-9001/spider-databases
-- Dataset Gretel synthetic text-to-SQL: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
+- Spider: https://yale-lily.github.io/spider
+- Bases de datos Spider (re-host): https://huggingface.co/datasets/HAL-9001/spider-databases
+- Dataset sintetico text-to-SQL: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql

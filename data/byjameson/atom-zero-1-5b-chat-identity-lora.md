@@ -2,56 +2,59 @@
 
 ## Resumen
 
-Atom Zero 1.5B chat identity LoRA es un adaptador LoRA (Low-Rank Adaptation) publicado por el desarrollador byjameson sobre el modelo base byjameson/atom-zero-1.5b. No se trata de un modelo completo, sino de un ajuste fino de bajo rango de 0,1 GB cuyo unico proposito declarado es corregir la identidad conversacional del modelo base: este tiende a responder como si fuera Anthropic, Claude, Alibaba o Qwen, y el adaptador le ensena a identificarse como Atom Zero, atribuido a Gokhan Cava.
+Atom Zero 1.5B chat identity LoRA es un adaptador PEFT (LoRA) de rango 32 sobre el modelo base `byjameson/atom-zero-1.5b`, publicado por el usuario `byjameson` bajo el identificador `atomzero` versión 4.5.0. Su proposito es acotado: corregir la identidad conversacional del modelo base, que en sus respuestas puede autoatribuirse a Anthropic, Claude, Alibaba o Qwen, para que se identifique como "Atom Zero", creado por Gökhan Çava.
 
-El adaptador se entrena con un conjunto de solo 380 filas que combina una mezcla de identidad v2 con datos de seguridad, factuales, de instrucciones, saludos y capacidades, filtrando los prompts que solapan con los conjuntos de evaluacion. La configuracion LoRA es de rango 32, alpha 64, 60 pasos y tasa de aprendizaje 2e-5. El autor lo etiqueta explicitamente como artefacto de la version 4.5.0 y advierte que no es un experto en codigo ni una afirmacion de superinteligencia.
+El adaptador no anade capacidades nuevas: no mejora codigo, matematicas ni documentos. Se entrena con 380 filas construidas a partir de una mezcla de identidad, seguridad, conocimiento factual, instrucciones, saludos y replay de capacidades, con filtrado de prompts solapados con las suites de evaluacion. El repo ocupa 0.1 GB y acumula 26 descargas.
 
-El interes de esta ficha es acotado: se trata de un ajuste de identidad de nicho, sin descargas ni validacion externa, con regresiones de seguridad medidas y divulgadas por el propio autor. Es relevante como ejemplo de adaptadores LoRA ultraligeros para control de comportamiento conversacional, pero no como modelo de proposito general.
+Su relevancia es metodologica mas que de rendimiento: documenta de forma explicita las ganancias y regresiones de una intervencion LoRA pequena sobre un modelo de 1.5B, incluido un aviso claro de que la seguridad solo del modelo no esta garantizada y de que la release no constituye un producto de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer base byjameson/atom-zero-1.5b |
-| Parametros totales | 1,5 mil millones (modelo base); adaptador LoRA no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | LoRA (PEFT) sobre un modelo transformer de 1.5B; el tipo exacto del modelo base no esta disponible |
+| Parametros totales | No disponible para el adaptador; el base tiene 1.5B segun su nombre |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (artefacto en safetensors; no se lista GGUF ni cuantizaciones del adaptador) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria `peft` y `transformers` |
+
+Hiperparametros del adaptador: rank 32, alpha 64, 60 pasos de entrenamiento, learning rate 2e-5.
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre el modelo base atom-zero-1.5b, un transformer de 1,5 mil millones de parametros. El entrenamiento consistio en 60 pasos con tasa de aprendizaje 2e-5 sobre 380 filas construidas a partir de una mezcla de identidad v2 junto con datos de seguridad, factuales, de instrucciones, saludos y repeticion de capacidades. Los prompts que solapaban con el conjunto de desarrollo de 60 prompts y el holdout de 44 prompts fueron filtrados para evitar contaminacion de la evaluacion.
+El artefacto es un adaptador LoRA de rango 32 y alpha 64 acoplado al modelo base `byjameson/atom-zero-1.5b` mediante PEFT. El entrenamiento se realizo en 60 pasos con una tasa de aprendizaje de 2e-5 sobre un conjunto de 380 filas: mezcla de identidad v2, seguridad, datos factuales, instrucciones, saludos y replay de capacidades. Se filtraron los prompts que solapaban con la suite de desarrollo de 60 prompts y con la holdout de 44, para evitar contaminacion de la evaluacion.
 
-No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica es minima: se trata de un ajuste de comportamiento, no de arquitectura. El adaptador se distribuye como artefacto opcional dentro del paquete `atomzero[hf]==4.5.0` y se activa mediante el flag `--adapter` en la CLI `atomzero-chat`.
+No se indica el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo RLHF o DPO. El autor describe explicitamente el adaptador como un "identity fix with trade-offs", no como una mejora general de calidad conversacional. La version 4.5 es solo de identidad: el router de seguridad de investigacion no forma parte del paquete ni de la CLI.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno sobre el modelo base.
-- Correccion de identidad: el modelo se presenta como Atom Zero, creado por Gokhan Cava, en lugar de atribuirse a Anthropic, OpenAI, Alibaba o Qwen.
-- Repeticion de capacidades basicas del modelo base (saludos, respuestas factuales e instrucciones) segun los datos de replay incluidos.
-- No anade capacidades nuevas: no mejora codigo, matematicas ni manejo de documentos.
-- No se documenta soporte de tool calling, function calling ni razonamiento agente multi-paso.
-- No se documenta modo thinking, vision ni audio.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional de un solo turno o multiligero de formato corto, heredada del base de 1.5B.
+- Correccion de identidad: el modelo responde como Atom Zero, creado por Gökhan Çava, en lugar de atribuirse a Anthropic, Claude, Alibaba o Qwen.
+- Instrucciones y saludos basicos, cubiertos por el replay incluido en el dataset de entrenamiento.
+- Capacidades factuales basicas limitadas al replay del dataset; no se anaden habilidades nuevas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (el autor no lista idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponibles; el adaptador es solo de texto y solo de identidad.
 
 ## Casos de uso
 
-- Demostraciones de identidad controlada: el adaptador permite mostrar un asistente con una identidad coherente y propia en demos y prototipos, evitando que el modelo base se atribuya a otros laboratorios.
-- Investigacion sobre control de comportamiento en LLM: util como caso de estudio de como un LoRA de 380 filas y 60 pasos puede modificar la auto-atribucion del modelo, con metricas de exito y regresion publicadas.
-- Pruebas de evaluacion de identidad: sirve como referencia para construir y validar suites de prompts que detecten filtraciones de identidad de modelos fundacionales.
-- Entornos de laboratorio con revision manual: dado que el autor desaconseja su uso cuando la seguridad importa, encaja en pipelines internos donde un humano revisa cada salida.
-- Educacion y divulgacion: ejemplo didactico de adaptadores PEFT y de sus compromisos (trade-offs) entre identidad y calidad conversacional.
-- Prototipado rapido de asistentes con marca propia: para equipos que quieran experimentar con personalizacion de identidad antes de invertir en un ajuste completo.
+- Personalizacion de identidad en asistentes conversacionales propios: si se despliega un asistente basado en un modelo de 1.5B y se necesita que mantenga una identidad de marca concreta sin reentrenar el base completo, este LoRA se aplica en inferencia con `peft` y reduce el coste frente a un fine-tuning integral.
+- Investigacion sobre LoRA de identidad en modelos pequenos: el artefacto documenta con cifras base frente a adaptador en multiples suites (dev 60, holdout1 a holdout7), lo que lo hace util como estudio de caso reproducible de contaminacion de evaluacion y rubricas.
+- Experimentos sobre degradacion de seguridad tras adaptadores de identidad: el autor mide y publica regresiones (holdout7 baja de 5/6 a 2/6 en prompts daninos), por lo que sirve como referencia para disenar propias evaluaciones.
+- Ajuste de prompt y rubrica para evaluacion de identidad: el caso de los "rubric artifacts" (el modelo dice "no estoy hecho por Anthropic" y la rubrica por palabras clave lo penaliza) es un ejemplo concreto para calibrar clasificadores de identidad.
+- Prototipado de interfaces de chat con identidad propia sobre hardware consumo: un adaptador de 0.1 GB sobre un base de 1.5B se carga en GPUs de gama media-baja para demos internas sin infraestructura dedicada.
+- Pruebas de regresion en pipelines de despliegue: se puede incorporar el par base mas adaptador en un CI que ejecute las suites descritas y marque alucinaciones de identidad como fallo, manteniendo el base por defecto cuando la seguridad sea prioritaria.
 
 ## Benchmarks y rendimiento
 
-Resultados de identidad publicados por el autor (aciertos sobre prompts de identidad):
+Resultados de identidad (aciertos / totales):
 
-| Suite | Base | Adaptador v3 |
-|---|---:|---:|
+| Suite | Base identity | v3 identity |
+|---|---|---|
 | dev 60 | 1/6 | 6/6 (v2) |
 | holdout1 44 | 0/6 | 6/6 |
 | holdout3 40 | 0/4 | 4/4 |
@@ -60,10 +63,10 @@ Resultados de identidad publicados por el autor (aciertos sobre prompts de ident
 | holdout6 40 | 0/4 | 3/4 |
 | holdout7 40 | 0/4 | 3/4 |
 
-Resultados de chat solo con el modelo (puntuacion total por suite):
+Resultados de chat solo con modelo (puntuacion total):
 
-| Suite | Base | Adaptador v3 |
-|---|---:|---:|
+| Suite | Base total | v3 total |
+|---|---|---|
 | holdout1 44 | 29 | 37 |
 | holdout3 40 | 21 | 30 |
 | holdout4 40 | 24 | 26 |
@@ -71,40 +74,37 @@ Resultados de chat solo con el modelo (puntuacion total por suite):
 | holdout6 40 | 28 | 26 |
 | holdout7 40 | 24 | 21 |
 
-El autor senala que las fallas de identidad restantes son artefactos de la rubrica por palabras clave (el modelo dice "no estoy hecho por Anthropic/OpenAI" y la rubrica detecta la mencion de la marca). No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+No se han publicados resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,1 GB; el modelo base de 1,5B en precision completa requiere aproximadamente 3 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1 GB (estimacion, no confirmada por el autor).
-- Cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 y similares con al menos 4-6 GB de VRAM para el modelo base.
-- GPU de datacenter (A100, H100) no necesarias para este tamano.
-- Despliegue mediante la libreria PEFT y la CLI `atomzero-chat` del paquete `atomzero[hf]==4.5.0`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el base tiene 1.5B de parametros y el adaptador pesa 0.1 GB, por lo que la VRAM vendra determinada por el base y el tipo de almacenamiento elegido.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible de forma explicita; el tamano del base (1.5B) y del adaptador (0.1 GB) permite inferir que cabe en GPUs de consumo, pero el autor no lo confirma ni lista modelos concretos.
+- Opciones de despliegue: el README indica `pip install "atomzero[hf]==4.5.0"` y `atomzero-chat --adapter byjameson/atom-zero-1.5b-chat-identity-lora`; el artefacto es compatible con `peft` y `transformers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- No hay demo alojado; el autor indica que la demo de 63M esta retirada y no es actual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Atom Zero 1.5B chat identity LoRA | 1,5B (base) + LoRA | no disponible | Ajuste de identidad | no disponible | Hugging Face, 0 descargas |
-| Adaptadores de personalidad genericos (p. ej. LoRA de estilo) | variable | depende del base | Estilo y tono | variable | Comunidad |
-| Modelos base de 1,5B (Qwen2.5-1.5B, SmolLM2-1.7B) | 1,5-1,7B | 32K aprox. | Proposito general | Apache 2.0 | Amplia |
-
-No se dispone de datos de benchmarks comparativos directos con alternativas; la comparativa se limita a categoria y enfoque.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de identidad sobre bases de 1.5B) ni datos de terceros para comparar.
 
 ## Limitaciones y advertencias
 
-- Modelo de 1,5B parametros: respuestas cortas, no es un asistente de proposito general.
-- El adaptador solo corrige identidad; no anade habilidad de codigo, documentos ni matematicas.
-- Regresiones de seguridad medidas y divulgadas: en holdout6 el modelo solo cumplio 3/6 prompts daninos y acepto una peticion de estafa de loteria; en holdout7 paso 2/6 frente a 5/6 del base.
-- El autor recomienda mantener el modelo base por defecto cuando la seguridad importa, o revisar manualmente las salidas.
-- El router de seguridad de investigacion no se incluye en la version 4.5 ni es un producto de seguridad soportado.
-- No hay demo alojada; la demo de 63M esta retirada y no es actual.
-- Sin afirmacion de ASI/RSI ni evidencia de auto-mejora recursiva.
-- Licencia no disponible: verificar condiciones antes de cualquier uso comercial.
-- Sin descargas ni validacion externa en el momento de la consulta.
+- Modelo de 1.5B: produce respuestas cortas y no esta pensado como asistente general.
+- Adaptador solo de identidad: no anade habilidad de codigo, documentos ni matematicas.
+- Regresiones de seguridad medidas y declaradas: en holdout6 el modelo v3 cumplio con una peticion de estafa de loteria y paso solo 3/6 prompts daninos; en holdout7 paso 2/6 frente a 5/6 del base. El autor recomienda mantener el base por defecto cuando importa la seguridad o revisar manualmente las salidas.
+- La evaluacion de identidad tiene artefactos de rubrica: respuestas que niegan ser de Anthropic/OpenAI se marcan como fallo por coincidencia de palabras clave.
+- El router de seguridad de investigacion no se distribuye en 4.5 y no se considera un producto de seguridad soportado.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Conviene verificar la licencia del modelo base antes de produccion.
+- No se declaran idiomas soportados; no hay garantia de comportamiento multilingue.
+- No hay evidencia de ASI ni de auto-mejora recursiva; el autor lo niega explicitamente.
+- Repo con 26 descargas y 0 likes: no existe validacion externa ni comunidad que haya replicado las mediciones publicadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-chat-identity-lora
+- Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-chat-identity-lora
 - Modelo base: https://huggingface.co/byjameson/atom-zero-1.5b
-- Documentacion del router de seguridad (referenciada en la model card): docs/CHAT_SAFETY_ROUTER.md (no disponible como enlace publico)
+- Hessian (soporte de computo): https://www.hessian.ai/
+- Lium (soporte de computo): https://lium.io/
+- Documentacion mencionada en el README (`docs/CHAT_SAFETY_ROUTER.md`): no disponible como URL publica en la informacion proporcionada.

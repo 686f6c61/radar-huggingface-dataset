@@ -28,8 +28,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 192,
-  "downloads_30d": 143099,
+  "likes": 238,
+  "downloads_30d": 229384,
   "trending_score": 71.39999999999999,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -49,31 +49,5 @@
   "renamed_to": "aimlapi/Muse-Glimmer-1.5-30B-Uncensored-Abliterated",
   "renamed_at": "2026-12-24T06:51:21.515Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI/ML API — AI Models & Agent Tools in One API",
-      "url": "https://aimlapi.com/",
-      "snippet": "Works with your existing AI stack ... Use GPT, Claude and other AI models with the SDK. Switch models without building a separate …"
-    },
-    {
-      "title": "1000+ AI Models: Pricing, Specs & Context Windows | AIMLAPI",
-      "url": "https://aimlapi.com/models",
-      "snippet": "Browse the full AIMLAPI catalog: LLMs, image, video, audio and embedding models with per-token pricing, context length and …"
-    },
-    {
-      "title": "Documentation Map | AI/ML API Documentation",
-      "url": "https://docs.aimlapi.com/",
-      "snippet": "Nov 13, 2026 · Map of the AI/ML API docs: find the model for a task and open its API reference. One API key, OpenAI-compatible …"
-    },
-    {
-      "title": "AI/ML API · GitHub",
-      "url": "https://github.com/aimlapi/",
-      "snippet": "The aimlapi CLI signs you in through the browser, creates a key and starts your agent connected to AI/ML API. It works with Claude …"
-    },
-    {
-      "title": "Quickstart | AI/ML API Documentation",
-      "url": "https://docs.aimlapi.com/quickstart/simple-model",
-      "snippet": "Nov 13, 2026 · Make a first request to any model with the OpenAI SDK, Python requests or curl: base URL …"
-    }
-  ]
+  "sources": []
 }

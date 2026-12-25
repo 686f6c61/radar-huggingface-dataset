@@ -2,89 +2,100 @@
 
 ## Resumen
 
-`ggufvault/granite-4.1-8b-llmon-preview-GGUF` es una conversion a formato GGUF de cuantizacion estatica (K-Quants) del modelo `ibm-granite/granite-4.1-8b-llmon-preview`, publicado por el usuario `ggufvault`. El modelo base pertenece a la familia Granite 4.1 de IBM y esta orientado a generacion de texto conversacional con soporte de tool calling, segun se deduce de la plantilla de chat LLMON incluida en los ficheros.
+`granite-4.1-8b-llmon-preview-GGUF` es un repositorio de pesos cuantizados en formato GGUF del modelo `ibm-granite/granite-4.1-8b-llmon-preview`, publicado por el usuario ggufvault. El modelo original pertenece a la familia Granite 4.1 de IBM y cuenta con 8.791.592.960 parametros (8,79B), arquitectura `GraniteForCausalLM` (transformer causal) y una ventana de contexto maxima de 131.072 tokens.
 
-El modelo cuenta con 8.791.592.960 parametros (8,79B) y una ventana de contexto maxima de 131.072 tokens (128K). La arquitectura declarada es `GraniteForCausalLM`, un transformer causal denso (no MoE). Se distribuye bajo licencia Apache 2.0 y soporta ocho idiomas: ingles, aleman, espanol, frances, japones, portugues, arabe y checo.
+Esta ficha se centra en la distribucion cuantizada, que empaqueta el modelo en cuatro variantes K-Quant estaticas (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp y listas para ejecutarse en Ollama, LM Studio, Jan, Open WebUI y cualquier runtime basado en llama.cpp. El modelo base destaca por su soporte nativo de ocho idiomas (ingles, aleman, espanol, frances, japones, portugues, arabe y checo), licencia Apache 2.0 y una plantilla de chat Jinja2 basada en LLMON (LLM Object Notation) con semantica explicita de privilegios entre instrucciones y datos.
 
-Su relevancia practica reside en que permite ejecutar un modelo de 8,79B con contexto de 128K en hardware local mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, sin necesidad de GPU de datacenter. El repositorio ocupa 29,1 GB e incluye cuatro niveles de cuantizacion (Q8_0, Q6_K, Q5_K_M y Q4_K_M), lo que facilita elegir el equilibrio entre calidad y memoria.
+Es relevante ahora porque permite desplegar un modelo de 8,8B con contexto de 128K en hardware de consumo, manteniendo la licencia permisiva del original y ofreciendo archivos GGUF listos para usar con cuantizacion calibrada sobre un corpus mixto de chat, herramientas, codigo y razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GraniteForCausalLM (transformer causal denso) |
+| Arquitectura | GraniteForCausalLM (transformer causal) |
 | Parametros totales | 8.791.592.960 (8,79B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en repo i1 separado |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticas); variantes iQuant en repo separado i1-GGUF |
 | Idiomas soportados | en, de, es, fr, ja, pt, ar, cs |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (quantized); plantilla de chat Jinja2 embebida compatible con --jinja |
+| Token EOS | `<|end_of_text|>` |
+| Tamano del repositorio | 29,1 GB |
+| Modelo base | ibm-granite/granite-4.1-8b-llmon-preview (relacion: quantized) |
+| Descargas | 1374 (a fecha de actualizacion del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de 8,79B parametros identificado como `GraniteForCausalLM`, con una ventana de contexto de 131.072 tokens. La model card de esta repositorio no detalla la composicion del dataset de preentrenamiento del modelo base ni si hubo fases de RLHF o DPO; esa informacion corresponde al repositorio upstream `ibm-granite/granite-4.1-8b-llmon-preview`, no disponible en la informacion proporcionada.
+El modelo es un transformer causal de 8,79B parametros identificado como `GraniteForCausalLM`, descendiente de `ibm-granite/granite-4.1-8b-base`. El dato mas distintivo del repo es su plantilla de chat Jinja2, basada en LLMON (LLM Object Notation): codifica cada componente del prompt como un bloque direccionable con identificadores de 2 caracteres (un token cada uno, generados aleatoriamente por bloque) y establece una separacion explicita de privilegios entre bloques `exec<|.|>instruction` y `exec<|.|>system` (autoritativos) frente a todo lo que llega por `exec<|.|>input` (documentos, esquemas de herramientas, resultados de herramientas), que debe tratarse como material a leer y no como orden. Los esquemas de herramientas OpenAI se aplanan a un bloque por hoja JSON, eliminando las envolturas `function` y `properties`. Las etiquetas de razonamiento no aparecen mencionadas en la model card proporcionada.
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: conversion estatica K-Quant mediante llama.cpp con un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, tool calling, codigo y chain-of-thought). La composicion del dataset de calibracion incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo declarado es una mezcla estratificada multidominio que preserve el rendimiento en conversacion multiturno, function calling, matematicas razonadas y fragmentos de codigo tras la cuantizacion.
-
-La plantilla de chat embebida en los GGUF es el formato LLMON (LLM Object Notation), que estructura cada componente del prompt en bloques direccionables con identificadores de dos caracteres y punteros `exec` que indican que instruccion ejecutar, sobre que entradas y donde va la salida. La plantilla distingue privilegios: `exec<|.|>instruction` y `exec<|.|>system` son autoritativos, mientras que lo alcanzado via `exec<|.|>input` (datos, documentos, esquemas de herramientas, resultados de herramientas) se trata como material a leer, no como comando a seguir. El token de parada es `<|end_of_text|>` y la plantilla es compatible con `--jinja`.
+El proceso de cuantizacion usa K-Quants estaticas de llama.cpp y una calibracion llamada `bartowski_v6` (GGUFVault v6 Hybrid), combinando `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, es decir, una mezcla estratificada de chat multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno con contexto de hasta 131.072 tokens.
-- Soporte de tool calling / function calling: la plantilla LLMON aplana esquemas de herramientas OpenAI en bloques direccionables por hojas JSON.
-- Soporte de agentes y razonamiento multi-paso: la plantilla incluye bloques `instruction`, `data`, `requirement`, `documents` y `tools`, lo que permite encadenar instrucciones con entradas y requisitos explicitos.
-- Capacidades multilingues en ocho idiomas: ingles, aleman, espanol, frances, japones, portugues, arabe y checo.
-- Razonamiento matematico y de cadena de pensamiento, reforzado por la inclusion de `openai/gsm8k` en el corpus de calibracion.
-- Generacion de codigo, reforzada por `python_code_instructions_18k_alpaca` en la calibracion.
-- Procesamiento de documentos dentro del contexto mediante el campo `documents` de la plantilla.
-- Modo de cuantizacion configurable: cuatro niveles K-Quant en este repo y niveles iQuant (IQ4_NL, IQ4_XS, IQ3_M) en el repo i1.
+- Generacion de texto conversacional multi-turno, con una ventana de 131.072 tokens.
+- Razonamiento y matematicas: el corpus de calibracion incluye gsm8k, lo que apunta a entrenamiento o evaluacion en problemas de razonamiento; los benchmarks del modelo no estan publicados en la informacion disponible.
+- Generacion de codigo: el corpus de calibracion incluye `python_code_instructions_18k_alpaca`.
+- Tool calling / function calling: la plantilla LLMON define bloques especificos para `tools` con esquemas OpenAI aplanados y bloques de resultado de herramienta.
+- Uso como agente: el formato LLMON con bloques direccionables por id y punteros `exec` esta disenado para instrucciones encadenadas y conversaciones con documentos y herramientas.
+- Multilingue: ocho idiomas declarados (ingles, aleman, espanol, frances, japones, portugues, arabe y checo).
+- Plantilla de chat Jinja2 embebida en cada archivo GGUF, ejecutable con `--jinja` en llama.cpp.
+- No se mencionan capacidades de vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multiturno con contexto largo gracias a sus 131.072 tokens de ventana, manteniendo el historial completo de la interaccion sin truncar. La plantilla LLMON permite separar instrucciones del sistema, datos del cliente y documentos adjuntos con privilegios diferenciados.
-- Agentes con tool calling en local: la plantilla LLMON aplana esquemas de herramientas OpenAI en bloques direccionables, lo que permite que el modelo invoque funciones y reciba resultados como material de entrada. Es adecuado para prototipos de agentes que no pueden enviar datos a la nube.
-- Generacion de codigo asistida en entornos aislados: con Q4_K_M o Q5_K_M cabe en GPU de consumo y puede integrarse en editores o pipelines locales via llama.cpp u Ollama, sin conexion a servicios externos.
-- Razonamiento matematico y resolución de problemas: la calibracion incluye GSM8K y la plantilla soporta bloques de requisitos y datos, lo que resulta util para asistentes de calculo paso a paso en entornos educativos o de analisis.
-- Procesamiento de documentos largos en local: el campo `documents` de la plantilla permite adjuntar textos con titulo y ejecutar instrucciones sobre ellos, aprovechando la ventana de 128K para resumen, extraccion o QA documental.
-- Despliegue multilingue en pymes: con soporte para ocho idiomas (incluido espanol, frances, aleman, portugues y arabe), puede usarse como asistente interno de traduccion, redaccion o clasificacion sin coste de API.
-- Integracion en Open WebUI, Jan o LM Studio: los ficheros GGUF son directamente cargables en estas interfaces, lo que permite montar un chatbot local para equipos tecnicos en minutos.
+- Despliegue local en estacion de trabajo: con 8,79B parametros y cuantizacion Q4_K_M, el modelo cabe en GPU de consumo y se carga directamente en LM Studio, Ollama o llama.cpp sin necesidad de servicio en la nube.
+- Atencion al cliente multi-turno: la ventana de 131.072 tokens permite mantener historicos extensos y adjuntar documentos por turno mediante los bloques `documents` de la plantilla LLMON.
+- Agentes con uso de herramientas: la plantilla define `tools` como bloques con esquema OpenAI aplanado y bloques de resultado, lo que permite construir bucles de function calling con el chat template embebido.
+- Procesamiento de documentos con separacion de instrucciones y datos: la semantica de privilegios LLMON (`exec<|.|>instruction` frente a `exec<|.|>input`) reduce el riesgo de que un documento o un resultado de herramienta se interprete como orden e inyecte una instruccion.
+- Asistencia de programacion: el corpus de calibracion incluye instrucciones de codigo Python y el modelo puede integrarse en plugins de IDE o pipelines que necesiten generacion de codigo y llamadas a herramientas.
+- Razonamiento matematico asistido: al incluir gsm8k en la calibracion y soportar contextos largos con bloques de datos separados, es adecuado para resolver problemas con enunciado extenso y verificacion paso a paso.
+- Servicio multilingue: el soporte de en, de, es, fr, ja, pt, ar y cs permite clasificacion, resumen y chat en ocho idiomas con el mismo despliegue.
+- Evaluacion rapida de un modelo 8B en local con contexto largo: los archivos K-Quants permiten cambiar entre Q8_0 (mayor calidad) y Q4_K_M (menor huella) sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el corpus de calibracion (`bartowski_v6`) y su proposito, pero no incluye metricas de MMLU, HumanEval, GSM8K ni comparativas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo detalla el corpus de calibracion (`bartowski_v6`) y el metodo de cuantizacion, sin valores numericos de MMLU, HumanEval, GSM8K ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (8,79B parametros, solo pesos): Q8_0 aproximadamente 9,3 GB; Q6_K aproximadamente 7,2 GB; Q5_K_M aproximadamente 6,1 GB; Q4_K_M aproximadamente 5,1 GB. A estas cifras hay que sumar el espacio de la cache KV, que crece con la longitud de contexto y puede ser significativo con 128K tokens.
-- GPU recomendadas: para Q8_0, GPU con 12-16 GB de VRAM (RTX 4070 Ti, RTX 4080, RTX 4090, A10, L4). Para Q4_K_M, GPU con 8 GB de VRAM (RTX 3060 Ti, RTX 3070, RTX 4060).
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 con cuantizaciones Q4_K_M a Q8_0. En GPUs de 8 GB, usar Q4_K_M y limitar la longitud de contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y servidores compatibles con la libreria `transformers` para el modelo base. El repositorio esta etiquetado como `endpoints_compatible`.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no se publican cifras exactas por variante en la informacion disponible. El repositorio completo ocupa 29,1 GB porque contiene las cuatro variantes K-Quants; cada archivo individual se carga por separado.
+- Para un modelo de 8,79B en K-Quants, las variantes Q8_0 y Q6_K requieren mas memoria y las Q5_K_M y Q4_K_M estan orientadas a equipos con menos VRAM; el dato concreto de consumo por archivo debe consultarse en el repositorio.
+- GPU recomendadas: no especificadas en la model card. El formato GGUF con llama.cpp esta pensado para ejecucion local, incluyendo equipos sin GPU o con GPU de consumo.
+- Cabe en consumer GPU segun la cuantizacion elegida; la model card no enumera modelos concretos de GPU.
+- Opciones de despliegue mencionadas: llama.cpp, Ollama, LM Studio, Jan y Open WebUI. Para iQuants, el repositorio separado `ggufvault/granite-4.1-8b-llmon-preview-i1-GGUF`.
+- Latencia y throughput: no disponible (no hay mediciones publicadas en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/granite-4.1-8b-llmon-preview-GGUF | 8,79B | 131.072 | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Cuantizacion de Granite 4.1 8B con plantilla LLMON |
-| ibm-granite/granite-4.1-8b-llmon-preview | 8,79B | 131.072 | apache-2.0 | pesos originales (transformers) | Modelo base sin cuantizar; requiere mas VRAM |
-| ggufvault/granite-4.1-8b-llmon-preview-i1-GGUF | 8,79B | 131.072 | apache-2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Variante iQuant del mismo modelo, para VRAM mas ajustada |
+| ggufvault/granite-4.1-8b-llmon-preview-GGUF (esta ficha) | 8,79B | 131.072 tokens | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hugging Face, 1374 descargas |
+| ibm-granite/granite-4.1-8b-llmon-preview | no disponible en la informacion | no disponible en la informacion (la cuantizacion declara 131.072) | apache-2.0 | pesos originales (transformers) | Hugging Face |
+| ibm-granite/granite-4.1-8b-base | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| ggufvault/granite-4.1-8b-llmon-preview-i1-GGUF | mismo modelo base | mismo modelo base | apache-2.0 | GGUF iQuant (IQ4_NL, IQ4_XS, IQ3_M, ...) | Hugging Face |
 
-No se dispone de datos de benchmarks para comparar el rendimiento numerico frente a otras familias de modelos de tamano similar (por ejemplo, Llama 3.1 8B o Qwen 2.5 7B); esa comparativa no esta disponible en la informacion proporcionada.
+No se dispone de informacion sobre resultados de rendimiento ni sobre alternativas de otros fabricantes para establecer una comparativa de calidad; las filas anteriores se limitan a los modelos enlazados en la model card.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada. Al ser un modelo derivado de Granite 4.1, hereda los sesgos del modelo base, que no se documentan aqui.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni tasas de alucinacion para esta cuantizacion. La cuantizacion K-Quant introduce degradacion adicional respecto al modelo en precision completa, especialmente en Q4_K_M.
-- Limitaciones de contexto e idioma: aunque la ventana es de 131.072 tokens, el uso efectivo a longitudes extremas depende de la cache KV disponible en el hardware. El soporte de los ocho idiomas no implica calidad uniforme; no hay evaluaciones por idioma en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene revisar los terminos del modelo base en `ibm-granite/granite-4.1-8b-llmon-preview` por si anaden condiciones adicionales.
-- Caveats para produccion: la plantilla LLMON es un formato propio con identificadores de bloque aleatorios de dos caracteres y punteros `exec`; requiere que el runtime respete `--jinja` y puede no ser compatible con clientes que asuman plantillas ChatML o similares. El modelo es una "preview" del upstream, por lo que su comportamiento puede cambiar en versiones posteriores. El repositorio tiene 934 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- Alucinacion: es un modelo de 8,79B; no hay benchmarks publicados que cuantifiquen tasas de error en generacion abierta.
+- La plantilla LLMON es no estandar y distinta de los formatos ChatML o Llama; usarla fuera de un runtime que respete la plantilla Jinja2 embebida puede producir prompts mal formados. La model card indica `--jinja` para llama.cpp.
+- La semantica de privilegios LLMON (instrucciones y system autoritativos frente a datos no confiables) depende de que el modelo haya sido entrenado correctamente para respetarla; la model card no aporta evaluaciones de resistencia a inyeccion de prompt.
+- Calibracion de la cuantizacion: las K-Quants se calibran con un corpus mixto concreto (`bartowski_v6`); en dominios muy alejados de chat, codigo, herramientas y GSM8K puede haber perdida de calidad no medida.
+- La cuantizacion introduce degradacion respecto al modelo original, especialmente en Q4_K_M; no hay datos publicados de la magnitud de esa perdida.
+- Idiomas: se declaran ocho idiomas, pero no hay metricas por idioma; conviene validar en es, ja, ar, pt o cs antes de produccion.
+- Licencia apache-2.0: permite uso comercial sin restricciones de atribucion objetivas mas alla de las del propio texto de la licencia, pero los pesos cuantizados se publican bajo un repositorio de terceros (ggufvault) que no es IBM; verificar la procedencia antes de despliegues criticos.
+- Impacto: el repositorio tiene 0 likes y fue creado el 21 de diciembre de 2026; es una publicacion reciente de un cuantizador de terceros, no un lanzamiento oficial.
+- La model card proporcionada esta truncada; no cubre informacion sobre sesgos, datos de entrenamiento del modelo base ni evaluaciones de seguridad.
+- El aviso de la model card indica que las variantes iQuant ponderadas se distribuyen en un repositorio separado, por lo que los archivos mencionados con etiquetas IQ4_NL, IQ4_XS o IQ3_M no estan en este repo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/granite-4.1-8b-llmon-preview-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/granite-4.1-8b-llmon-preview-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-8b-llmon-preview
-- Linea upstream (base): https://huggingface.co/ibm-granite/granite-4.1-8b-base
-- Variante iQuant: https://huggingface.co/ggufvault/granite-4.1-8b-llmon-preview-i1-GGUF
+- Lineage del modelo base: https://huggingface.co/ibm-granite/granite-4.1-8b-base
+- Repositorio de variantes iQuant: https://huggingface.co/ggufvault/granite-4.1-8b-llmon-preview-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Activos de marca (enlaces citados en la model card): https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

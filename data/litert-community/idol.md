@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Idol es un modelo de generacion de 3D Gaussian splats a partir de una sola fotografia de un objeto, desarrollado originalmente por speridlabs y empaquetado por litert-community para su ejecucion en dispositivos Android mediante LiteRT. El pipeline completo transforma una imagen 2D en una representacion 3D navegable que incluye las superficies no visibles en la fotografia original, generando 262.144 Gaussianas en su configuracion por defecto o 65.536 en la variante optimizada para velocidad.
+Idol es un modelo de generacion de 3D Gaussian splats a partir de una sola imagen, desarrollado por speridlabs. Esta ficha corresponde a la version convertida a LiteRT por la comunidad (litert-community) para su ejecucion on-device en Android sobre GPU, transformando una fotografia de un objeto en una representacion 3D completa de 65.536 o 262.144 Gaussianos que puede rotarse, incluyendo las vistas laterales y traseras que no aparecian en la imagen original.
 
-Esta ficha cubre la conversion a LiteRT del modelo base `speridlabs/idol` combinado con el LoRA `idol-turbo` (5 pasos de denoising sin guidance), junto con los decodificadores de octree y de Gaussianas, el encoder VAE de FLUX.2 y el eliminador de fondo BiRefNet. El encoder de imagenes DINOv3 se distribuye por separado en un repositorio con acceso restringido.
+La relevantcia actual radica en que demuestra la viabilidad de ejecutar un pipeline generativo 3D completo (eliminacion de fondo, codificacion de imagen, denoising, decodificadores octree y gaussiano) directamente en un telefono movil sin conexion a servidores, usando LiteRT 2.3.0 y GPUs de dispositivo. El repositorio pesa 6,1 GB e incluye el denoiser con el LoRA idol-turbo (5 pasos, sin guidance), los decodificadores, el VAE encoder de FLUX.2 y BiRefNet para eliminacion de fondo.
 
-Su relevancia radica en que demuestra que la generacion image-to-3D con Gaussian splatting puede ejecutarse completamente en un telefono movil de gama alta (Galaxy S26, Pixel 11 Pro) sin conexion a servidores, en tiempos de 158 a 267 segundos en frio, con un consumo de memoria pico de aproximadamente 5,4 GiB en RAM y 5,7 GiB en GPU.
+La arquitectura concreta no se detalla en la informacion disponible (pipeline image-to-3D con componentes diffusion-based y decodificadores octree/Gaussian), y el contexto, parametros e idiomas no estan publicados en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion (denoiser con LoRA idol-turbo) + decodificadores de octree y Gaussianas + encoder VAE FLUX.2 + BiRefNet + encoder DINOv3 (repo separado) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no aplica; modelo image-to-3D) |
-| Tipos de cuantizacion | FP16 (GPU), con acumulacion fp32 en la variante 262k; int8 probado sin exito en GPUs moviles |
-| Idiomas soportados | No disponible (no aplica) |
+| Arquitectura | Pipeline image-to-3D con denoiser (difusion, 5 pasos con LoRA idol-turbo), decodificadores octree y gaussiano, VAE encoder y BiRefNet; conversiones a grafos LiteRT ejecutables en Android |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP16 (GPU); sin cuantizacion int8 operativa en las GPU del telefono probado; biRefNet y componentes en CPU |
+| Idiomas soportados | no disponible (modelo de vision, no textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT / TFLite (graphs para `CompiledModel`), convertidos con litert-torch |
+| Formato de pesos | LiteRT (TFLite) para CompiledModel; se emite salida .ply |
 
 ## Arquitectura y entrenamiento
 
-Idol es un pipeline de generacion 3D compuesto por varias redes encadenadas: un eliminador de fondo BiRefNet (ejecutado en CPU), un encoder de imagenes DINOv3 (en repositorio separado y con acceso restringido), un encoder VAE basado en FLUX.2, un denoiser de difusion con el LoRA `idol-turbo` que opera en 5 pasos sin classifier-free guidance, un decodificador de octree que produce 2.048 u 8.192 anclas y un decodificador de Gaussianas que emite 65.536 o 262.144 Gaussianas. La salida se serializa como archivo `.ply`.
+El modelo base es speridlabs/idol, del que este repositorio es una version cuantizada/convertida. El pipeline incluye: BiRefNet para eliminar el fondo (ejecutado en CPU), DINOv3 ViT-H/16plus como encoder de imagen (en un repositorio separado y gated), el VAE encoder de FLUX.2, un denoiser con LoRA idol-turbo (5 pasos, sin guidance), un decodificador octree y un decodificador gaussiano, cuyo resultado se serializa a .ply.
 
-La conversion a LiteRT emplea grafos compartidos: en la forma por defecto, los bloques 1-22 del denoiser comparten un unico grafo y los grafos 1-6 del decodificador de Gaussianas comparten otro, de modo que la aplicacion copia los pesos de cada bloque antes de cada llamada. Esto reduce el numero de compilaciones (1 grafo al arrancar la app y 19 durante la generacion de la primera foto) a cambio de una fidelidad algo menor frente a la salida de referencia del autor. No se dispone de informacion sobre el numero de tokens, composicion del dataset ni si hubo RLHF o DPO; el modelo base `speridlabs/idol` no detalla estos datos en la informacion proporcionada.
+No se publican datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF/DPO. Tecnica destacable: la version por defecto comparte un unico grafo para los bloques 1-22 del denoiser y otro para los grafos 1-6 del decodificador gaussiano, copiando los pesos de cada bloque antes de la llamada, lo que reduce el tiempo de compilacion en el dispositivo. La ejecucion es en GPU a FP16 (la primera version usa ademas acumulacion fp32). Se descartaron variantes con pesos int8 (no ejecutan en GPU movil) y embeddings 512x512 (calidad insuficiente).
 
 ## Capacidades
 
 - Generacion de 3D Gaussian splats a partir de una unica fotografia de un objeto.
-- Inferencia de geometria y apariencia en las caras no visibles de la fotografia original (el splat puede rotarse completamente).
-- Eliminacion automatica de fondo mediante BiRefNet integrado en el pipeline.
-- Generacion de 65.536 Gaussianas (forma por defecto) o 262.144 Gaussianas (forma `262k/`, configuracion por defecto del autor).
-- Ejecucion completamente on-device en Android mediante LiteRT `CompiledModel`, con soporte de GPU (FP16) y CPU (BiRefNet).
-- Salida en formato `.ply` estandar, compatible con visores de Gaussian splatting.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no aplica a este tipo de modelo).
+- Renderizacion con vistas rotadas, incluyendo lados y trasera no visibles en la imagen original.
+- Eliminacion automatica de fondo de la imagen de entrada (BiRefNet).
+- Soporte de dos configuraciones: 65.536 Gaussianos (version por defecto, 2.048 anclas) y 262.144 Gaussianos (carpeta 262k, 8.192 anclas).
+- Ejecucion on-device en Android mediante LiteRT CompiledModel sobre GPU.
+- No dispone de capacidades de texto, tool calling, agentes ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- **Captura 3D de producto en tienda o almacen**: un operario fotografia un articulo con el movil y la app genera un splat 3D navegable en menos de 3 minutos, util para catalogos e-commerce sin necesidad de escaneres dedicados.
-- **Prototipado rapido de assets 3D para videojuegos**: artistas pueden obtener una base 3D a partir de una referencia fotografica y refinar despues en herramientas de modelado, acelerando la fase de bloqueo.
-- **Realidad aumentada en movil**: el splat generado en el propio dispositivo puede superponerse en escenas AR sin subir la imagen a un servidor, preservando la privacidad del usuario.
-- **Inventario y documentacion de patrimonio**: fotografiar piezas de museo o elementos arquitectonicos para generar representaciones 3D ligeras que se pueden rotar y compartir.
-- **Asistentes de compra en aplicaciones**: integracion en apps de comercio electronico para que el usuario vea un objeto desde angulos que no aparecen en la foto del vendedor.
-- **Generacion de contenido para redes sociales**: creadores que quieren publicar modelos 3D interactivos de objetos cotidianos sin equipo profesional.
-- **Pruebas de concepto en investigacion de Gaussian splatting**: el repositorio incluye un runner en Python y una app Android de ejemplo, utiles para evaluar la viabilidad de pipelines on-device.
+- Prototipado rapido de activos 3D para videojuegos y AR: convertir una foto de un objeto en un splat visualizable en 158 s en un Galaxy S26 para previsualizar modelos sin modelado manual.
+- Catalogacion 3D de productos en comercio electronico: el usuario fotografia un articulo y obtiene una vista 3D rotable para la ficha de producto en el dispositivo.
+- Aplicaciones de realidad aumentada movil: integrar el splat generado en escenas AR sin depender de servicios en la nube, aprovechando la privacidad del procesamiento local.
+- Escaneo de patrimonio o inventario domestico con movil: capturar objetos en una sola foto y generar una representacion 3D sin conexion.
+- Asistencia a la accesibilidad y deteccion de objetos: generar vistas alternativas de un objeto para facilitar la comprension espacial en aplicaciones con baja vision.
+- Produccion de contenido creativo offline: artistas que trabajan sin internet pueden convertir fotos de referencia en splats a 65.536 Gaussianos con la version por defecto (menor calidad pero mas rapida).
+- Investigacion educativa en modelos generativos 3D: analizar la ejecucion de pipelines de difusion y decodificadores gaussianos en hardware movil con metricas de latencia y termica publicadas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de latencia y fidelidad en dispositivos reales, no benchmarks academicos estandar.
+No se han publicado resultados de benchmarks de PSNR frente a modelos de referencia, solo calibraciones internas con la salida por defecto del autor. Datos publicados:
 
-| Metrica | Forma por defecto (raiz) | Forma 262k (`262k/`) |
-|---|---|---|
-| Gaussianas por splat | 65.536 (2.048 anclas) | 262.144 (8.192 anclas) |
-| Precision GPU | FP16 | FP16 con acumulacion fp32 |
-| Galaxy S26, primera foto en frio | 158 s | 267 s |
-| Galaxy S26, telefono caliente (thermal status 3) | 329-351 s | 339-449 s |
-| Pixel 11 Pro, primera foto en frio | 343 s | No medido |
-| PSNR 4 vistas frente a salida del autor | 32,3-34,4 dB | 41,4-46,6 dB (38,7-45,0 dB en 3 fotos de FLUX.2 klein 4B) |
-
-Desglose de tiempos en Galaxy S26 (primera foto en frio, forma por defecto): eliminacion de fondo 7,4 s (CPU), encoder DINOv3 10,6 s, encoder VAE 5,2 s, denoiser 5 pasos 119,8 s, decodificador de octree 9,1 s, decodificador de Gaussianas 5,5 s, escritura PLY 0,1 s. Memoria pico: 5,42 GiB en RAM (VmHWM) y 5,73 GiB en GPU (kgsl).
+| Metrica | Valor |
+|---|---|
+| PSNR render 4 vistas vs salida por defecto del autor (version por defecto) | 32,3–34,4 dB |
+| PSNR render 4 vistas vs salida por defecto del autor (262k) | 41,4–46,6 dB |
+| Tiempo foto a .ply, Galaxy S26, telefono frio (por defecto, 65.536 Gaussianos) | 158 s |
+| Tiempo foto a .ply, Galaxy S26, telefono frio (262k, 262.144 Gaussianos) | 267 s |
+| Tiempo por foto con telefono caliente (thermal status 3, version por defecto) | 329–351 s |
+| Tiempo por foto con telefono caliente (thermal status 2, 262k) | 339–449 s |
+| Desglose (frio, por defecto) | BiRefNet CPU 7,4 s; DINOv3 10,6 s; VAE encoder 5,2 s; denoiser 5 pasos 119,8 s; octree decoder 9,1 s; Gaussian decoder 5,5 s; PLY writer 0,1 s |
+| Memoria pico residente | 5,42 GiB |
+| Memoria pico GPU | 5,73 GiB |
+| Grafos compilados (inicio + durante foto) | 1 (2 s) + 19 (20 s) |
 
 ## Requisitos de hardware
 
-- **VRAM / memoria GPU**: aproximadamente 5,73 GiB de pico en GPU movil (kgsl) para la forma por defecto; 5,42 GiB de RAM pico.
-- **GPU recomendadas**: Galaxy S26 (SM-S942Q) y Pixel 11 Pro son los dispositivos medidos. No se han publicado mediciones en GPUs de escritorio ni en aceleradores como A100, H100 o RTX 4090.
-- **Consumer GPU**: el modelo esta orientado a GPU integradas en moviles Android; no hay datos de ejecucion en GPUs de consumo para escritorio.
-- **Opciones de despliegue**: LiteRT `CompiledModel` en Android (app de ejemplo en `android/`), runner en Python incluido en el repositorio. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo image-to-3D).
-- **Latencia y throughput**: 158 s por splat en frio en Galaxy S26; 329-351 s en caliente; 343 s en Pixel 11 Pro. El telefono limita la frecuencia de GPU de 1.300 a 500 MHz durante la generacion por throttling termico.
+- VRAM/memoria: 5,42 GiB de memoria residente y 5,73 GiB de memoria GPU en pico (Galaxy S26), requisito real de dispositivo movil con al menos ~6 GiB disponibles.
+- No cabe en GPU de consumo como RTX 4090 para este formato concreto, aunque el modelo base speridlabs/idol podria ejecutarse en GPU de escritorio usando pesos originales no disponibles en esta fuente.
+- Hardware probado: Samsung Galaxy S26 (SM-S942Q) con LiteRT 2.3.0; GPU movil a FP16.
+- Opciones de despliegue: aplicacion Android incluida en `android/` y runner Python; LiteRT CompiledModel; no consta soporte de vLLM, llama.cpp u Ollama (no es un modelo de lenguaje).
+- Latencia: 158 s en telefono frio con la version por defecto; en torno a 330-450 s en telefono caliente; el denoiser consume la mayor parte (120-280 s).
+- Nota importante: en la variante 262k el GPU usa FP16 con acumulacion fp32.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La comparativa interna entre las dos formas del propio modelo se recoge en la seccion de benchmarks.
+| Modelo | Parametros | Contexto | Salida 3D | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| litert-community/Idol (esta version) | no disponible | no disponible | 65.536 o 262.144 Gaussianos | Apache 2.0 | Hugging Face, Android on-device |
+| speridlabs/idol (base) | no disponible | no disponible | 262.144 Gaussianos por defecto | no disponible | Hugging Face |
+| speridlabs/idol-turbo (LoRA) | no disponible | no disponible | LoRA acelerador (5 pasos) | no disponible | Hugging Face |
+| Otros modelos image-to-3D (TRELLIS, TripoSR, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No constan comparativas publicadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La forma por defecto sacrifica fidelidad frente a la salida de referencia del autor (32,3-34,4 dB de PSNR frente a 41,4-46,6 dB en la forma 262k), por lo que no es adecuada si se requiere maxima calidad visual.
-- El rendimiento depende fuertemente del estado termico del dispositivo: en un telefono caliente los tiempos se duplican o triplican.
-- La cuantizacion a int8 no funciono en las GPUs de los telefonos probados; la compilacion del denoiser para la NPU del Galaxy S26 tampoco tuvo exito.
-- Una entrada de 512 x 512 hace que incluso el pipeline PyTorch del autor no alcance el umbral de 25 dB (13,5-22,9 dB), por lo que se requiere entrada de 1.024 x 1.024.
-- El encoder DINOv3 esta en un repositorio separado con acceso restringido y licencia propia, lo que anade una dependencia externa al despliegue.
-- El modelo esta entrenado para fotografias de un unico objeto; no se documenta comportamiento en escenas con multiples objetos o fondos complejos mas alla de lo que resuelve BiRefNet.
-- Licencia Apache 2.0: permite uso comercial, pero el repositorio de DINOv3 tiene su propia licencia que debe revisarse por separado.
-- No se dispone de informacion sobre sesgos, alucinaciones geometricas o calidad en categorias de objetos no representadas en el entrenamiento.
+- Sesgos conocidos: no documentados en la model card.
+- Riesgo de alucinacion visual: el splat genera las vistas no visibles de la imagen original por inferencia, por lo que las superficies ocultas son sintetizadas y pueden no corresponder al objeto real.
+- El encoder DINOv3 ViT-H/16plus se aloja en un repositorio separado y con acceso restringido (gated) bajo su propia licencia, por lo que no todo el pipeline queda bajo Apache 2.0.
+- Degradacion termica: en uso continuado (12 minutos), el rendimiento cae de 158 s a 329-351 s por throttling de GPU movil.
+- La version por defecto tiene calidad notablemente inferior a la del autor (32,3-34,4 dB PSNR frente a 41,4-46,6 dB en la variante 262k).
+- Pesos int8 no ejecutan en GPU movil; la compilacion para NPU del denoiser no funciona en el Galaxy S26.
+- La entrada de resolucion 512x512 produce calidad insuficiente (13,5-22,9 dB) frente al umbral de 25 dB.
+- Licencia Apache 2.0 en el repositorio, pero verificar compatibilidad de la licencia del DINOv3 gated para uso comercial completo.
+- Requiere al menos ~6 GiB de memoria de dispositivo; no es apto para telefonos de gama baja.
 
 ## Enlaces
 
-- Repositorio LiteRT: https://huggingface.co/litert-community/Idol
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Idol
 - Modelo base: https://huggingface.co/speridlabs/idol
-- LoRA turbo: https://huggingface.co/speridlabs/idol-turbo
-- Encoder DINOv3 (acceso restringido): https://huggingface.co/litert-community/DINOv3-ViT-H16plus-Idol-LiteRT
+- LoRA acelerador: https://huggingface.co/speridlabs/idol-turbo
+- Encoder DINOv3 (gated): https://huggingface.co/litert-community/DINOv3-ViT-H16plus-Idol-LiteRT

@@ -5,7 +5,7 @@
   "author": "Renesas",
   "url": "https://huggingface.co/Renesas/RWKV-7-World-1.5B-GGUF",
   "created_at": "2026-12-24T05:35:11.000Z",
-  "updated_at": "2026-12-24T05:36:44.000Z",
+  "updated_at": "2026-12-25T01:46:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "jjjjjkkkkkk/d3-flash-board-mix",
+  "slug": "jjjjjkkkkkk-d3-flash-board-mix",
+  "author": "jjjjjkkkkkk",
+  "url": "https://huggingface.co/jjjjjkkkkkk/d3-flash-board-mix",
+  "created_at": "2026-12-25T09:10:04.000Z",
+  "updated_at": "2026-12-25T09:10:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "vision",
+    "decision-index",
+    "lora",
+    "en",
+    "zh",
+    "base_model:vllm-sr/d3-flash",
+    "base_model:adapter:vllm-sr/d3-flash",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 88720920,
+  "storage_human": "89 MB",
+  "context_length": null,
+  "base_model": "vllm-sr/d3-flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

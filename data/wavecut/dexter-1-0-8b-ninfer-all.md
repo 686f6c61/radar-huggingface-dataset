@@ -2,118 +2,107 @@
 
 ## Resumen
 
-Dexter-1-0.8B-NInfer-all es un artefacto cuantizado del modelo Dexter-1 0.8B de Steelman Labs, preparado por WaveCut para su fork NInfer-all del motor de inferencia NInfer. Dexter-1 es un modelo de tipo VLA (vision-language-action) disenado para computer-use y agentes GUI: recibe una instruccion breve, una captura de pantalla y los ultimos dos segundos del cursor, y responde con movimientos de raton, clics, arrastres y desplazamientos. No es un modelo de chat generalista, sino un policy model que traduce percepcion visual en acciones de interfaz.
+Dexter-1 0.8B es un modelo de visión-lenguaje-acción (VLA) de 0,8B parámetros desarrollado por Steelman Labs y empaquetado por WaveCut para su motor de inferencia NInfer-all. El modelo recibe una instrucción corta, una captura de pantalla y la posición del cursor de los últimos dos segundos, y devuelve acciones discretas: movimientos de ratón, clics, arrastres y desplazamientos. Está pensado para computer use y agentes de interfaz gráfica (GUI agents), con un enfoque en bucle cerrado de baja latencia.
 
-El artefacto se distribuye en dos ficheros: una variante INT8 (1,08 GiB en disco, 1,2 GiB de VRAM sirviendo) y una BF16 (1,61 GiB en disco, 1,7 GiB de VRAM). El objetivo declarado es la inferencia en tiempo real en GPUs de consumo (RTX 3090, 4090 y 5090), con latencias de paso de entre 2,8 y 29,6 ms segun tarjeta y escenario, frente a los 86-91 ms del servidor PyTorch original.
+El repositorio publica dos checkpoints `.ninfer`: uno en INT8 (recomendado) y otro en BF16. Según la model card, en una RTX 4090 la inferencia INT8 completa un paso en 13,1 ms de mediana cuando la pantalla cambia, frente a 90,6 ms del servidor PyTorch oficial de Steelman Labs. Esta reducción de latencia es lo que permite operar a un ritmo de paso de 133 ms.
 
-Su relevancia actual radica en que demuestra que un modelo de control de GUI de 0,8B parametros puede ejecutarse con latencia sub-20 ms en hardware de consumo mediante cuantizacion INT8 y un runtime especializado, lo que habilita agentes de escritorio interactivos sin depender de la nube. La licencia es Apache 2.0 y el modelo base es SteelmanLabs/Dexter-1-0.8B.
+La relevancia actual es de infraestructura: el modelo solo funciona con NInfer-all 2026-12-17.1 o superior, pero `ninfer-serve` implementa el protocolo del `dexter-server` de la release original, de modo que el cliente, el servidor MCP y los plugins existentes conectan sin modificaciones. La licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo VLA de vision-lenguaje-accion; detalles internos no publicados en la informacion disponible) |
-| Parametros totales | 0,8B (segun el nombre del modelo y del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (pesos y activaciones, escala FP16 por cada 64 pesos y FP32 por cada 64 activaciones) y BF16 |
+| Arquitectura | no disponible (modelo base SteelmanLabs/Dexter-1-0.8B de tipo VLA; detalles internos no publicados en la ficha) |
+| Parametros totales | 0,8B (según el nombre del checkpoint; desglose no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrada multimodal: instrucción + captura de pantalla + cursor de los últimos dos segundos) |
+| Tipos de cuantizacion | INT8 (pesos y activaciones, escala FP16 por cada 64 pesos, escala FP32 por cada 64 activaciones) y BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (formato propietario de NInfer v3); dos ficheros: `Dexter-1-0.8B-INT8-ninfer-v3.ninfer` y `Dexter-1-0.8B-BF16-ninfer-v3.ninfer` |
-
-Precision interna adicional: normas, sesgos, tabla de posiciones y cabezas de salida en FP32 en ambos ficheros; patch embedding, merger y tabla de tokens en BF16.
+| Formato de pesos | `.ninfer` (binario propietario de NInfer-all), variantes `Dexter-1-0.8B-INT8-ninferall-v4.ninfer` (1,08 GiB) y `Dexter-1-0.8B-BF16-ninferall-v4.ninfer` (1,61 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion) ni los datos de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es la interfaz de entrada y salida: el modelo consume una instruccion corta, una captura de pantalla y el historial de los ultimos dos segundos del cursor, y produce una accion discreta o continua sobre la GUI (movimiento del puntero, clic, arrastre, scroll). Esto lo situa en la categoria de modelos VLA aplicados a computer-use, con pipeline declarado `robotics`.
+No se publica en la información disponible el detalle de la arquitectura interna ni los datos de entrenamiento. La model card indica únicamente que el checkpoint deriva de la revisión `af3ca1d2` de SteelmanLabs (18 de diciembre de 2026), que el modelo consume tres modalidades (instrucción textual, imagen de pantalla y trayectoria del cursor de los dos segundos previos) y que produce acciones de ratón y teclado. Por la nomenclatura de la publicación de WaveCut, la arquitectura contiene al menos componentes de patch embedding, fusionador (merger) y tabla de tokens de posición; en ambos ficheros esos módulos se almacenan en BF16, mientras que normas, sesgos, tabla de posiciones y cabezas de salida permanecen en FP32.
 
-La innovacion tecnica destacable de este artefacto no esta en el modelo sino en la cuantizacion y el runtime. El fichero INT8 usa pesos y activaciones en INT8 con una escala FP16 por cada 64 pesos y una escala FP32 por cada 64 activaciones; las columnas se balancean y los codigos se eligen a partir de los segundos momentos de las entradas de cada matriz. El runtime NInfer-all implementa el protocolo del `dexter-server` original, de modo que el cliente, el servidor MCP y los plugins de la release de Steelman Labs conectan sin cambios. Segun el autor, el artefacto solo funciona en NInfer-all (fork de NInfer) y no en NInfer upstream.
+En cuanto a la cuantización, el fichero INT8 equilibra las columnas de cada matriz y selecciona los códigos a partir de los segundos momentos de las entradas de la matriz. La ficha reporta una comparación de fidelidad frente al modelo en FP32: con 51 pasos de paridad, el error medio del puntero en píxeles es de 0,42 (mediana 0,22) para INT8 y de 0,25 (mediana 0,10) para BF16, igualando en ese caso al run BF16 oficial (0,42 / 0,29). No se indica si hubo RLHF, DPO ni proceso de ajuste posterior.
 
 ## Capacidades
 
-- Control de interfaz grafica: genera movimientos de raton, clics, arrastres y scroll a partir de una instruccion y una captura de pantalla.
-- Percepcion visual de pantalla: procesa capturas JPEG de 1280x800 (segun los benchmarks del autor).
-- Seguimiento del cursor: incorpora los ultimos dos segundos de movimiento del puntero como contexto de entrada.
-- Ejecucion en tiempo real: latencias de paso de milisegundos, adecuadas para bucles de agente interactivo.
-- Integracion con agentes GUI: compatible con el protocolo `dexter-server`, cliente, servidor MCP y plugins de la release original.
-- Soporte de tareas de computer-use y GUI agents (tags declarados: `vla`, `computer-use`, `gui-agents`).
-- No se documentan capacidades de generacion de texto libre, codigo, matematicas, tool calling generico ni multilingueismo; el modelo esta especializado en accion sobre GUI.
+- Interpretación conjunta de una instrucción en lenguaje natural y una captura de pantalla (1280x800 en las pruebas de la ficha).
+- Generación de acciones de ratón: movimiento del puntero, clic, arrastre y desplazamiento.
+- Emisión de un estado de paso `complete` o `impossible` cuando la probabilidad del modelo alcanza 0,6.
+- Integración en agentes GUI multi-paso mediante el protocolo de `dexter-server`, con cliente y servidor MCP existentes.
+- Uso potencial en robótica (etiqueta `pipeline_tag: robotics` en el repositorio).
+- Multilingüismo: no disponible en la información publicada.
+- Vision general, audio, tool calling y razonamiento explícito: no disponible / no se documentan.
 
 ## Casos de uso
 
-- Automatizacion de escritorio en tiempo real: el modelo puede cerrar el bucle percepcion-accion con pasos de 2,8-29,6 ms en GPUs de consumo, lo que permite agentes que reaccionan a cambios de pantalla sin latencia perceptible para el usuario.
-- Agentes GUI locales sin nube: al caber en 1,2 GiB de VRAM en INT8, se puede desplegar en una RTX 3090/4090/5090 junto a otras cargas, manteniendo los datos de pantalla en local.
-- Testing automatizado de aplicaciones de escritorio: el modelo puede ejecutar secuencias de clics, arrastres y scrolls guiados por instrucciones para validar flujos de UI en pipelines de CI con runners GPU.
-- Asistentes de accesibilidad: traduccion de instrucciones en lenguaje natural a acciones concretas de raton para usuarios con movilidad reducida, con latencia compatible con uso interactivo.
-- Automatizacion RPA de aplicaciones legadas: control de interfaces sin API mediante percepcion visual, sustituyendo scripts fragiles basados en coordenadas fijas.
-- Integracion con servidores MCP: al hablar el protocolo de `dexter-server`, puede conectarse a clientes y plugins existentes para orquestar tareas multi-paso sobre la GUI.
-- Investigacion en computer-use: punto de partida ligero y reproducible (Apache 2.0) para experimentar con agentes GUI en hardware de consumo.
+- Automatización de escritorios y tareas administrativas: el modelo traduce una instrucción corta ("abre el archivo X y guarda como Y") en movimientos y clics sobre la pantalla actual, y con 13,1 ms de mediana por paso en RTX 4090 permite reaccionar dentro de un bucle de 133 ms.
+- Agentes de operación en interfaces heredadas: aplicaciones sin API de automatización (ERC, ERP de escritorio) pueden manejarse con el cliente y los plugins de la release original de Dexter, que conectan con `ninfer-serve` sin cambios.
+- Verificación de accesibilidad: el modelo informa de `impossible` cuando la tarea no puede cumplirse con lo visible en pantalla, lo que sirve como comprobación previa a cualquier acción destructiva.
+- Guiado de cursor en estaciones de trabajo industriales o robots colaborativos: el repositorio está etiquetado como `robotics` y el modelo consume la trayectoria reciente del cursor, lo que encaja en la bucle de control de manipulación con interfaz gráfica.
+- Bucle cerrado en entornos con presupuesto de cómputo reducido: la variante INT8 ocupa 1,2 GiB de VRAM durante el servicio, por lo que cabe junto a otros modelos en una RTX 3090, 4090 o 5090.
+- Testing de pipelines MCP: el modelo puede sustituir al servidor PyTorch oficial en pruebas de integración y evaluación de plugins MCP, con mayor frecuencia de paso.
+- Investigación en modelos VLA: el par de ficheros (INT8 y BF16) permite medir deriva por cuantización con las métricas de puntero en píxeles que publica la ficha.
 
 ## Benchmarks y rendimiento
 
-Tiempo de un paso en milisegundos (mediana y, entre parentesis, percentil 95) sobre 130 pasos consecutivos por WebSocket, con capturas JPEG de 1280x800, en tarjetas a sus limites de potencia por defecto (350, 450 y 575 W):
+La model card publica tiempos por paso (mediana y percentil 95 entre paréntesis, en milisegundos, sobre 130 pasos consecutivos por WebSocket con capturas JPEG de 1280x800), no métricas estándar de MMLU, HumanEval o GSM8K.
 
-| Escenario | Precision | RTX 3090 | RTX 4090 | RTX 5090 |
-|---|---|---:|---:|---:|
-| Pantalla nueva | INT8 | 29,6 (34,5) | 13,1 (13,9) | 11,1 (11,5) |
-| Pantalla nueva | BF16 | 44,1 (48,6) | 20,5 (21,1) | 16,2 (16,6) |
-| Pantalla nueva | Servidor PyTorch de la release | no disponible | 90,6 (102,3) | no disponible |
-| Misma pantalla, cursor movido | INT8 | 17,2 (20,7) | 7,8 (8,1) | 6,6 (6,6) |
-| Misma pantalla, cursor movido | BF16 | 27,4 (33,6) | 11,9 (12,1) | 11,4 (11,4) |
-| Misma pantalla, cursor movido | Servidor PyTorch de la release | no disponible | 87,0 (90,9) | no disponible |
-| Misma pantalla, cursor en reposo | INT8 | 5,2 (5,3) | 2,8 (3,2) | 3,0 (3,3) |
-| Misma pantalla, cursor en reposo | BF16 | 10,4 (11,0) | 4,4 (4,7) | 5,4 (5,5) |
-| Misma pantalla, cursor en reposo | Servidor PyTorch de la release | no disponible | 86,7 (92,6) | no disponible |
-
-A ritmo del cliente de la release (un paso cada 133 ms), con el reloj de la GPU bajando entre pasos, los tiempos INT8 son 30,2 / 17,8 / 5,9 ms en RTX 3090, 14,3 / 8,5 / 3,4 ms en RTX 4090 y 11,2 / 6,7 / 3,2 ms en RTX 5090; el servidor PyTorch marca 91,4 / 90,8 / 89,3 ms en RTX 4090.
-
-Fidelidad respecto al modelo de la release en FP32 (RTX 4090, medias sobre los pasos):
-
-| Metrica | Fichero BF16 | Fichero INT8 | Release BF16 |
+| Escenario | RTX 3090 | RTX 4090 | RTX 5090 |
 |---|---:|---:|---:|
-| Puntero, pixeles, 51 pasos: media, mediana | 0,25, 0,10 | 0,42, 0,22 | 0,42, 0,29 |
-| Puntero, pixeles, 480 pasos: media, mediana | 1,12, 0,017 | 2,56, 0,036 | 1,69, 0,026 |
-| Pasos de 480 con puntero a mas de 8 pixeles | 7 | 13 | 14 |
-| Logits de gesto, 51 y 480 pasos | 0,023, 0,022 | 0,042, 0,038 | 0,056, 0,049 |
-| Mismo gesto, 51 y 480 pasos | 51, 480 | 51, 478 | 51, 480 |
+| Nueva pantalla, INT8 | 29,6 (34,5) | 13,1 (13,9) | 11,1 (11,5) |
+| Nueva pantalla, BF16 | 44,1 (48,6) | 20,5 (21,1) | 16,2 (16,6) |
+| Nueva pantalla, servidor PyTorch de la release | no disponible | 90,6 (102,3) | no disponible |
+| Misma pantalla, cursor movido, INT8 | 17,2 (20,7) | 7,8 (8,1) | 6,6 (6,6) |
+| Misma pantalla, cursor movido, BF16 | 27,4 (33,6) | 11,9 (12,1) | 11,4 (11,4) |
+| Misma pantalla, cursor en reposo, INT8 | 5,2 (5,3) | 2,8 (3,2) | 3,0 (3,3) |
+| Misma pantalla, cursor en reposo, BF16 | 10,4 (11,0) | 4,4 (4,7) | 5,4 (5,5) |
+
+Además, la ficha reporta que a un ritmo de paso de 133 ms la frecuencia de la GPU cae entre pasos, y los tiempos INT8 suben a 30,2, 14,3 y 11,2 ms en 3090, 4090 y 5090 para pantalla nueva, y a 5,9, 3,4 y 3,2 ms con el cursor en reposo. El servidor PyTorch de la release marca 91,4, 90,8 y 89,3 ms en la RTX 4090 en esas mismas condiciones.
+
+Fidelidad frente a FP32 (media y mediana del error del puntero en píxeles, RTX 4090):
+
+| Metrica | BF16 fichero | INT8 fichero | Release BF16 |
+|---|---:|---:|---:|
+| 51 pasos: media, mediana | 0,25, 0,10 | 0,42, 0,22 | 0,42, 0,29 |
+| 480 pasos: media, mediana | 1,12, 0,017 | 2,56, 0,036 | 1,69, 0,02 |
 
 ## Requisitos de hardware
 
-- VRAM en inferencia: 1,2 GiB con el fichero INT8 y 1,7 GiB con el BF16 (datos del autor).
-- Tamano en disco: 1,08 GiB (INT8) y 1,61 GiB (BF16); el repositorio completo ocupa 2,9 GB.
-- GPUs probadas: RTX 3090, RTX 4090 y RTX 5090, a limites de potencia de 350, 450 y 575 W respectivamente.
-- Cabe holgadamente en cualquier GPU de consumo con 8 GB o mas de VRAM; el autor no publica pruebas en GPUs de gama inferior.
-- Despliegue: `ninfer-serve` de NInfer-all (build compatible 2026-12-17.4) o imagen Docker `ghcr.io/iamwavecut/ninfer-all`. No es compatible con NInfer upstream ni se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia: 2,8-29,6 ms por paso en INT8 segun tarjeta y escenario; 4,4-44,1 ms en BF16; el servidor PyTorch de la release ronda 86-91 ms en RTX 4090.
-- Throughput: no se publica una cifra de pasos por segundo; a 133 ms por paso el cliente de la release opera a unos 7,5 pasos por segundo.
+- VRAM durante el servicio: 1,2 GiB con el fichero INT8 (1,08 GiB de pesos) y 1,7 GiB con el BF16 (1,61 GiB de pesos).
+- GPU medidas en la ficha: RTX 3090 (350 W), RTX 4090 (450 W) y RTX 5090 (575 W), todas a límite de potencia por defecto. El modelo cabe en cualquier GPU consumer con al menos 2 GiB de VRAM libre.
+- Despliegue: exclusivamente mediante NInfer-all 2026-12-17.1 o posterior (`ninfer-serve`), con binarios para Linux y Windows o las imágenes Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` y `cuda12.9` (esta última para Pascal y Volta). No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: entre 2,8 ms (cursor en reposo, RTX 4090, INT8) y 44,1 ms (pantalla nueva, RTX 3090, BF16); ver tabla de benchmarks.
+- Throughput: no publicado como cifra de pasos por segundo; equivale a un paso cada 11-13 ms en RTX 4090/5090 con INT8 en pantalla nueva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dexter-1-0.8B-NInfer-all (este) | 0,8B | no disponible | 2,8-29,6 ms/paso INT8 en RTX 3090/4090/5090 | Apache 2.0 | Hugging Face, requiere NInfer-all |
-| SteelmanLabs/Dexter-1-0.8B (modelo base) | 0,8B | no disponible | 86-91 ms/paso con su servidor PyTorch en RTX 4090 | no disponible en la informacion proporcionada | Hugging Face |
-| Otros modelos VLA de computer-use | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento de paso | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Dexter-1 0,8B NInfer-all INT8 (este) | 0,8B | no disponible | 13,1 ms en RTX 4090, pantalla nueva | `.ninfer` | Apache 2.0 | Hugging Face, requiere NInfer-all |
+| Dexter-1 0,8B BF16 NInfer-all (este) | 0,8B | no disponible | 20,5 ms en RTX 4090, pantalla nueva | `.ninfer` | Apache 2.0 | Hugging Face, requiere NInfer-all |
+| Dexter-1 0,8B original (SteelmanLabs) | 0,8B | no disponible | 90,6 ms en RTX 4090, pantalla nueva (medido con el servidor de la release en la ficha de WaveCut) | PyTorch | no disponible en esta ficha | Hugging Face (SteelmanLabs/Dexter-1-0.8B) |
+| Otros modelos VLA de 0,8B comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos VLA comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la ausencia de alternativas documentadas.
+No se identifican en la información disponible alternativas de modelos VLA o de computer use de la misma escala con datos publicados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime: el artefacto solo funciona en NInfer-all, fork de NInfer; NInfer upstream no lo soporta. Esto limita la portabilidad y ata el despliegue a un proyecto mantenido por un autor individual que solicita patrocinio para costear las GPUs.
-- Ambito restringido: es un modelo de accion sobre GUI, no un modelo de lenguaje general; no se documentan capacidades de texto, codigo, matematicas ni tool calling generico.
-- Idiomas: no disponibles en la informacion; no se puede asumir soporte multilingue de las instrucciones.
-- Longitud de contexto: no disponible; la entrada se describe como instruccion corta, captura y dos segundos de cursor.
-- Alucinacion y errores de accion: en la evaluacion de 480 pasos, el fichero INT8 deja el puntero a mas de 8 pixeles del objetivo en 13 pasos (frente a 7 del BF16 y 14 de la release BF16), y falla el gesto en 2 de 480 pasos; en produccion conviene validar acciones antes de ejecutarlas.
-- Cuantizacion INT8: introduce mayor desviacion que BF16 respecto al modelo FP32 (media de 2,56 pixeles frente a 1,12 en los 480 pasos), aunque la mediana sigue siendo subpixel.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base es de Steelman Labs y no se detallan en la informacion proporcionada las condiciones adicionales de la release original.
-- Madurez: el repositorio tiene 60 descargas y 3 likes en el momento de la consulta, y el autor declara que el proyecto depende de financiacion externa para mantener las pruebas en GPU.
+- Dependencia del entorno de ejecución: los ficheros solo cargan en NInfer-all 2026-12-17.1 o superior; no son portables a vLLM, llama.cpp, Transformers estándar ni otros runners sin conversión.
+- Deriva por cuantización: el fichero INT8 empeora el error medio del puntero en píxeles respecto a BF16 (0,42 frente a 0,25 en los 51 pasos de paridad; 2,56 frente a 1,12 en los 480 pasos). En entornos con precisión de clic crítica, usar la variante BF16.
+- Sesgos conocidos, alucinación e idiomas: la model card no documenta sesgos, tasas de alucinación ni idiomas soportados; la ausencia de esta información obliga a validar en el dominio de uso antes de producción.
+- Tarea muy restringida: el modelo devuelve acciones de ratón y teclado sobre lo visible en la captura; no se documenta razonamiento abierto ni tool calling, y las tareas imposibles se marcan como `impossible` con umbral de probabilidad de 0,6, por lo que puede rechazar falsamente tareas viables.
+- Coste de entorno: la cuantización INT8 requiere el binario de NInfer-all, que el autor mantiene con fondos propios y anuncia una petición de patrocinio, lo que supone un riesgo de mantenimiento a largo plazo.
+- Licencia Apache 2.0: permite uso comercial con atribución; sin embargo, el uso combinado con el runtime NInfer-all debe atenderse a su propia licencia, no detallada en la ficha.
+- Idiomas: no disponible en la ficha, de modo que la cobertura multilingüe de las instrucciones no puede asumirse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/Dexter-1-0.8B-NInfer-all
-- Modelo base: https://huggingface.co/SteelmanLabs/Dexter-1-0.8B
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Dexter-1-0.8B-NInfer-all
+- Modelo base SteelmanLabs/Dexter-1-0.8B: https://huggingface.co/SteelmanLabs/Dexter-1-0.8B
 - Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Imagen Docker: ghcr.io/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
 - Contacto del autor (patrocinio): https://selit.ski/#contact

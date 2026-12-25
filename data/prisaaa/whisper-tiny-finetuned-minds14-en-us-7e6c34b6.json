@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "prisaaa/whisper-tiny-finetuned-minds14-en-us-7e6c34b6",
+  "slug": "prisaaa-whisper-tiny-finetuned-minds14-en-us-7e6c34b6",
+  "author": "prisaaa",
+  "url": "https://huggingface.co/prisaaa/whisper-tiny-finetuned-minds14-en-us-7e6c34b6",
+  "created_at": "2026-12-25T11:30:03.000Z",
+  "updated_at": "2026-12-25T11:30:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "audio",
+    "generated_from_trainer",
+    "en",
+    "dataset:PolyAI/minds14",
+    "base_model:openai/whisper-tiny",
+    "base_model:finetune:openai/whisper-tiny",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37760640,
+  "parameters_human": "37.8M",
+  "storage_bytes": 151067705,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-tiny",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MInDS-14",
+      "metric": "Wer",
+      "value": 0.31109799291617474
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MInDS-14",
+      "metric": "Wer Ortho",
+      "value": 0.34114743985194323
+    }
+  ],
+  "sources": []
+}

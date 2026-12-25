@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 457,
+  "downloads_30d": 645,
   "trending_score": 0,
   "parameters": 239473027794,
   "parameters_human": "239.47B",
-  "storage_bytes": 364235651960,
-  "storage_human": "364.2 GB",
+  "storage_bytes": 255515764640,
+  "storage_human": "255.5 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
   "formats": [

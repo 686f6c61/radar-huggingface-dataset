@@ -2,103 +2,105 @@
 
 ## Resumen
 
-AksonOCR-Lite es un sistema de OCR para documentos tailandeses desarrollado por Remtir que convierte imagenes y PDF en Markdown, texto plano o JSON estructurado, incluyendo bloques de layout con orden de lectura, cajas de lineas de texto y tablas. Se distribuye como modelo ONNX de 81 millones de parametros que funciona enteramente en CPU, sin necesidad de PyTorch ni Paddle, lo que reduce drasticamente los requisitos de despliegue frente a los modelos VLM de OCR de gran tamano.
+AksonOCR-Lite es un sistema OCR de codigo abierto especializado en documentos tailandeses, desarrollado por Remtir. Combina un modelo de layout documental (PP-DocLayoutV4), reconocimiento de texto con un CTC de clústeres de grafemas y detección de tablas con rejilla TATR para convertir PDFs e imágenes en Markdown, texto plano o JSON estructurado con bloques de layout, orden de lectura, cajas de líneas de texto y tablas en HTML con `rowspan`/`colspan`.
 
-El reconocedor de texto emplea una arquitectura CTC sobre clusters de grafemas, disenada especificamente para el tailandes, de modo que las vocales apiladas y las marcas de tono se emiten en el orden correcto. La parte de estructura documental se apoya en PP-DocLayoutV3 para clasificar 25 tipos de layout y calcular el orden de lectura, y las tablas se convierten a HTML con spans de fila y columna. Tambien incluye correccion de orientacion de pagina, deteccion de lineas invertidas y dewarping opcional para fotografias de documentos curvados.
+Su propuesta diferencial es el rendimiento en CPU: con 83M de parámetros y unos 330 MB de pesos (≈620 MB con dewarping), el autor reporta aproximadamente 1,5 s por página en CPU y una velocidad 3× superior por página frente a VLMs OCR de 2B parámetros ejecutados en GPU, con una precisión media superior a esos VLMs según su propio benchmark agregado sobre MDPBench-th, ThaiOCRBench Document parsing y SEA-DocBench-th.
 
-El modelo es relevante porque demuestra que un OCR especializado y ligero puede superar en precision media a VLMs de 2B parametros en benchmarks tailandeses (MDPBench-th, ThaiOCRBench, SEA-DocBench) y ser aproximadamente tres veces mas rapido por pagina en GPU, ademas de ejecutarse en CPU a 1,5 s por pagina. Su licencia Apache 2.0 y su empaquetado ONNX lo hacen atractivo para pipelines de digitalizacion documental en produccion.
+Se distribuye como pesos ONNX ejecutables con ONNX Runtime (CPU o GPU NVIDIA), sin requerir PyTorch ni Paddle. La versión 1.1 sustituye PP-DocLayoutV3 por PP-DocLayoutV4 (≈12 % menos tiempo de layout en CPU) y corrige el orden de lectura del texto que el modelo de layout deja sin cubrir. Licencia Apache 2.0 y soporte de tailandés e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OCR hibrido: reconocedor CTC sobre clusters de grafemas + layout PP-DocLayoutV3 + reconocimiento de tablas TATR |
-| Parametros totales | 81 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, procesa paginas completas) |
-| Tipos de cuantizacion | no disponible (pesos ONNX distribuidos; no se documentan variantes cuantizadas) |
-| Idiomas soportados | tailandes (th) e ingles (en) |
+| Arquitectura | Pipeline OCR: detector de layout PP-DocLayoutV4 + reconocedor de texto CTC por clústeres de grafemas + reconocedor de tablas TATR; ejecución con ONNX Runtime |
+| Parametros totales | 83M (cifra global reportada por el autor para el sistema) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión-lenguaje por página, no de contexto textual) |
+| Tipos de cuantizacion | Pesos ONNX; no se detallan variantes cuantizadas en la información disponible |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Tamano del repo | 0,6 GB (unos 330 MB de pesos por defecto, ~620 MB con dewarping) |
-| Libreria | onnxruntime |
-| Pipeline | image-to-text |
+| Formato de pesos | ONNX (repositorio de 0,8 GB en Hugging Face; ≈330 MB de pesos por defecto, ≈620 MB con dewarping) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina varios componentes especializados en lugar de un unico transformer generativo. El reconocedor de texto es un modelo CTC que predice clusters de grafemas completos en lugar de caracteres individuales, lo que resuelve el problema del tailandes donde vocales y marcas de tono se combinan visualmente sobre la consonante base. La deteccion y clasificacion de layout se delega en PP-DocLayoutV3, que asigna 25 clases (titulos, parrafos, tablas, figuras, cabeceras y pies, entre otras) y establece el orden de lectura. Las tablas se procesan con un enfoque TATR que reconstruye la rejilla y genera HTML con spans de fila y columna.
+AksonOCR-Lite no es un VLM monolítico, sino un pipeline de tres etapas: análisis de layout con PP-DocLayoutV4 y 25 clases (títulos, párrafos, tablas, figuras, cabeceras/pies, etc.) que produce bloques y orden de lectura; reconocimiento de texto mediante un CTC que predice clústeres de grafemas completos en lugar de caracteres aislados, lo que permite colocar correctamente vocales apiladas y marcas de tono del tailandés; y reconocimiento de tablas con rejilla TATR que genera HTML con celdas combinadas. Incluye además corrección de orientación de página, detección de líneas invertidas y dewarping opcional para páginas fotografiadas o curvadas.
 
-El pipeline incorpora etapas de preprocesado para fotografias: correccion de orientacion de pagina, deteccion de lineas boca abajo y dewarping opcional para paginas curvadas o fotografiadas. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card no detalla estos aspectos. La innovacion principal es el diseno ligero (81 M de parametros) con inferencia exclusiva en ONNX Runtime, sin dependencias de PyTorch o Paddle.
+Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. El autor declara que el reconocedor está entrenado «Thai first» con inglés, y la versión 1.1 incorpora un cambio de comportamiento en el orden de lectura: el texto no cubierto por el modelo de layout se emite como bloque propio en su posición de página en lugar de anexarse al bloque más cercano. No aparece información sobre cuantización de los pesos ONNX más allá de los tamaños de fichero citados.
 
 ## Capacidades
 
-- Reconocimiento de texto OCR en tailandes e ingles, con prediccion a nivel de cluster de grafemas para preservar el orden correcto de vocales y tonos.
-- Conversion de documentos a Markdown, texto plano o JSON estructurado.
-- Analisis de layout con 25 clases y orden de lectura (titulos, parrafos, tablas, figuras, cabeceras, pies, etc.).
-- Reconocimiento de tablas con reconstruccion a HTML incluyendo spans de fila y columna.
-- Deteccion de lineas de texto con cajas delimitadoras, poligonos y puntuaciones de confianza.
-- Correccion de orientacion de pagina y deteccion de lineas invertidas.
-- Dewarping opcional de paginas fotografiadas o curvadas.
-- Procesamiento de PDF multipagina y de imagenes (PIL, numpy BGR, bytes).
-- Ejecucion en CPU (x86-64 y ARM64) y en GPU NVIDIA opcional mediante onnxruntime-gpu.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un modelo puramente perceptivo de image-to-text.
+- Reconocimiento de texto tailandés e inglés sobre imágenes y PDFs, con salida en Markdown, texto plano o JSON (bloques, líneas, cajas y confidencias).
+- Análisis de layout con 25 clases y orden de lectura; la versión 1.1 emite el texto no cubierto por el layout como bloque independiente.
+- Reconocimiento de tablas a HTML con spans de fila y columna.
+- Procesamiento de fotografías de página: corrección de orientación, detección de líneas invertidas y dewarping opcional.
+- Reconocimiento de texto manuscrito (la model card muestra una página manuscrita como ejemplo visual).
+- Gestión de PDF multipágina con renderizado vía `pypdfium2` y parámetros de DPI y número máximo de páginas.
+- Salida con confidencias por línea de texto (formato JSON).
+- Ejecución en CPU sin GPU; GPU NVIDIA opcional.
+
+No se documentan en la información disponible capacidades de tool calling, agentes, modo de razonamiento ni otros dominios (audio, visión general más allá de OCR documental).
 
 ## Casos de uso
 
-- Digitalizacion de facturas y documentos fiscales tailandeses: el modelo convierte PDFs e imagenes a Markdown o JSON con bloques estructurados, adecuado para pipelines contables que necesitan extraer importes y lineas de detalle sin depender de un VLM pesado.
-- Procesamiento de documentos gubernamentales: la deteccion de layout con 25 clases y el orden de lectura permiten reconstruir cartas oficiales y formularios con cabeceras, parrafos y tablas, manteniendo la estructura semantica en la salida.
-- Extraccion de tablas financieras: la reconstruccion TATR a HTML con spans de fila y columna facilita la conversion de estados financieros y balances a formatos tabulares procesables.
-- Digitalizacion de archivos historicos fotografiados: las etapas de correccion de orientacion, deteccion de lineas invertidas y dewarping permiten procesar fotografias de paginas curvadas o giradas sin preprocesado manual.
-- OCR en entornos sin GPU: al ejecutarse en CPU a 1,5 s por pagina con un pico de RAM de 1,3 GB, es viable en servidores modestos, portatiles o dispositivos ARM64 como Apple Silicon.
-- Procesamiento por lotes en servidores con GPU: usando onnxruntime-gpu y lotes grandes, el modelo escala en throughput para digitalizaciones masivas, con la ventaja de ser aproximadamente tres veces mas rapido por pagina que VLMs de 2B parametros.
-- Integracion en pipelines de gestion documental: la API Python devuelve objetos `Page` con markdown, bloques, lineas y confianzas, lo que permite indexar contenido y alimentar sistemas de busqueda o RAG sobre corpus tailandeses.
+- Digitalización de expedientes de la administración pública tailandesa: el modelo convierte cartas y formularios oficiales en Markdown con bloques de layout y orden de lectura, lo que permite indexar el contenido en un buscador o RAG interno sin OCR propietario en la nube.
+- Extracción de facturas y extractos financieros: la salida JSON con `blocks`, `bbox` y confidencias permite mapear campos por posición y validar la extracción con umbral de confianza antes de pasarla a un ERP.
+- Parseo de tablas en informes y estados financieros: el reconocedor TATR con spans de fila/columna genera HTML que puede convertirse a CSV o DataFrame para análisis posterior.
+- Procesamiento masivo en CPU sin GPU: con 1,5 s por página en CPU y 1,3 GB de RAM pico, es viable ejecutar lotes nocturnos de miles de páginas en servidores sin acelerador o en máquinas ARM64.
+- Digitalización de archivos fotografiados con móvil: la corrección de orientación, la detección de líneas invertidas y el modo `--dewarp` (consumo ≈2,8 GB de RAM y ≈620 MB de pesos) reducen la distorsión de páginas curvadas o inclinadas.
+- Pipeline de OCR en entornos con requisitos de privacidad: al ejecutarse con ONNX Runtime, sin PyTorch/Paddle y con pesos descargables una sola vez (`AKSONOCR_WEIGHTS` para máquinas offline), los documentos no salen del entorno.
+- Integración como servicio interno vía API Python (`aksonocr_lite.load()` y `convert()`) para preprocesar corpus tailandeses antes de tareas de NLP.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| MDPBench-th (con `--dewarp`) | 85,6 |
-| MDPBench-th (por defecto) | 79,5 |
-| ThaiOCRBench Document parsing | 0,640 |
-| SEA-DocBench-th text NED | 0,058 |
-| Velocidad en CPU | 1,5 s por pagina |
+Datos publicados por el autor (la mayoría medidos con la versión 1.0, según su propia nota):
 
-La model card indica que el modelo es mas preciso en media que VLMs de OCR en MDPBench, ThaiOCRBench y SEA-DocBench, y aproximadamente tres veces mas rapido por pagina en GPU que VLMs de 2B parametros. No se proporcionan en la informacion disponible los resultados desglosados por modelo comparable ni tablas detalladas de throughput en lote.
+| Benchmark | 1.0 | 1.1 |
+|---|---:|---:|
+| MDPBench-th, overall ↑ (digital / photo) | 79,5 (89,5 / 76,2) | 81,5 (91,3 / 78,2) |
+| OpenThaiOCR-Bench v1, character error rate ↓ | 0,169 | 0,161 |
+| ThaiOCRBench Document parsing, STEDS ↑ | 0,640 | 0,640 |
+
+Otros datos reportados: MDPBench-th 85,6 con `--dewarp` (medido en 1.0), SEA-DocBench-th text NED 0,058 (medido en 1.0) y 1,5 s por página en CPU (medido en 1.0). El autor indica que `--dewarp`, SEA-DocBench y las mediciones de velocidad no se han vuelto a medir con la versión 1.1. No se han publicado resultados detallados de benchmarks como MMLU, HumanEval o GSM8K en la información disponible (no son aplicables a un modelo OCR).
 
 ## Requisitos de hardware
 
-- RAM: aproximadamente 1,3 GB de pico para una pagina; aproximadamente 2,8 GB con `--dewarp`.
-- Disco: unos 330 MB de pesos por defecto, mas 290 MB adicionales para dewarping, en la cache de Hugging Face.
-- CPU: cualquier x86-64 o ARM64; no requiere GPU. Probado en Linux y macOS (Apple Silicon); Windows no verificado.
-- GPU opcional: NVIDIA con driver CUDA 12 y cuDNN 9 para onnxruntime-gpu. La ruta CPU suele ser igual de rapida para paginas sueltas; la GPU compensa con dewarping y lotes grandes.
-- Software: Python 3.10 o superior; dependencias onnxruntime, numpy, opencv-python-headless, pillow, pypdfium2, pyclipper, shapely y huggingface_hub.
-- Despliegue: paquete Python `aksonocr-lite` (instalacion desde GitHub; PyPI proximamente) con CLI `aksonocr` y API Python; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo generativo.
-- Red: solo necesaria en la primera ejecucion para descargar pesos; se puede usar la variable `AKSONOCR_WEIGHTS` para funcionamiento offline.
+- No requiere GPU; cualquier CPU x86-64 o ARM64 sirve. VRAM estimada: 0 GB en modo CPU.
+- RAM: ≈1,3 GB pico por página; ≈2,8 GB con `--dewarp`.
+- Disco: ≈330 MB de pesos por defecto, ≈290 MB adicionales para `--dewarp`, en la caché de Hugging Face.
+- GPU opcional: build `onnxruntime-gpu` con driver NVIDIA, CUDA 12 y cuDNN 9.
+- SO probados: Linux y macOS (Apple Silicon); Windows sin probar.
+- Requisitos de software: Python 3.10 o superior (CI en 3.10 y 3.13); dependencias `onnxruntime`, `numpy`, `opencv-python-headless`, `pillow`, `pypdfium2`, `pyclipper`, `shapely`, `huggingface_hub`.
+- Opciones de despliegue: CLI `aksonocr`, API Python `aksonocr_lite`, demo web; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (al ser un pipeline OCR en ONNX, no un LLM servible con esos motores).
+- Latencia/throughput: 1,5 s por página en CPU (versión 1.0); cifras por lotes no detalladas en la información disponible, aunque la model card incluye gráficas de velocidad batched.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Entorno de ejecución | Foco | Licencia | Datos comparativos en la fuente |
 |---|---|---|---|---|---|
-| AksonOCR-Lite | 81 M | Pagina completa de documento | OCR especializado tailandes (CTC + layout + tablas) en ONNX | Apache 2.0 | Hugging Face, GitHub, demo web |
-| VLMs de OCR de ~2B parametros (referenciados en la model card) | ~2 000 M | Pagina completa | VLM generativo | no disponible | no disponible |
-| PP-DocLayoutV3 | no disponible | Pagina completa | Analisis de layout | no disponible | usado como componente interno |
+| AksonOCR-Lite | 83M | CPU (ONNX), GPU opcional | OCR tailandés/inglés, layout y tablas | Apache 2.0 | MDPBench-th 81,5; ThaiOCRBench DP 0,640; 1,5 s/página en CPU |
+| VLMs OCR de ~2B (no nombrados) | ≈2B | GPU | OCR general | No disponible | El autor afirma 3× más lentos por página y menor precisión media que AksonOCR-Lite |
+| Otros 12 sistemas OCR tailandeses (no nombrados) | No disponible | No disponible | OCR tailandés | No disponible | Comparados en las gráficas de precisión del repositorio |
+| PP-DocLayoutV3 / V4 | No disponible | Módulo de layout | Detección de layout documental | No disponible | V4 reduce ≈12 % el tiempo de layout en CPU frente a V3 |
 
-La model card compara AksonOCR-Lite con 12 sistemas de OCR tailandes y con tres VLMs, indicando superioridad en precision media y velocidad, pero no se detallan en la informacion proporcionada los nombres, parametros ni licencias de esos modelos comparables.
+Las alternativas concretas y sus cifras individuales no están disponibles en la información proporcionada; la comparativa se limita a las afirmaciones agregadas del autor.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica limitada a tailandes e ingles; no se documenta soporte para otros idiomas.
-- Es un modelo perceptivo de OCR, no un modelo generativo: no soporta razonamiento, tool calling ni agentes.
-- No se documentan sesgos especificos, pero al estar entrenado principalmente en documentos tailandeses puede degradarse en tipografias, layouts o calidades de escaneo fuera de distribucion.
-- Riesgo de errores en texto manuscrito o en documentos muy degradados; la model card incluye ejemplos de manuscritos, pero no se cuantifica su precision en ese dominio.
-- Windows no esta verificado; el soporte oficial se limita a Linux y macOS (Apple Silicon).
-- La GPU solo aporta ventajas con dewarping o lotes grandes; para paginas sueltas la ruta CPU es equivalente.
-- El paquete PyPI no esta disponible todavia; la instalacion requiere clonar desde GitHub.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los componentes internos (PP-DocLayoutV3) antes de redistribuir.
+- Cobertura lingüística restringida a tailandés e inglés; no apto para otros idiomas sin verificación.
+- El wchar/benchmark principal es tailandés; la validez en otros dominios documentales está condicionada a ese foco («Thai first»).
+- Riesgo de errores en texto manuscrito y en páginas fotografiadas o curvadas sin activar `--dewarp`.
+- Parte de los benchmarks y las cifras de velocidad no se han re-measured con la versión 1.1; las comparaciones entre versiones son mixtas.
+- No hay datos publicados sobre sesgos, tasa de alucinación ni robustez ante documentos adversarios.
+- Windows no ha sido probado; el paquete en PyPI no está publicado todavía (instalación desde GitHub).
+- La primera ejecución requiere red para descargar pesos, salvo que se use `AKSONOCR_WEIGHTS` para modo offline.
+- Licencia Apache 2.0: permite uso comercial con obligaciones de atribución y aviso; no hay restricciones adicionales documentadas.
+- El tamaño de fichero del repositorio (0,8 GB) supera a los pesos por defecto (≈330 MB), probablemente por los pesos de dewarping y assets; conviene revisar qué se descarga en cada configuración.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Remtir/AksonOCR-Lite
 - Repositorio GitHub: https://github.com/Remtir/AksonOCR-Lite
 - Demo en vivo: https://aksonocr.com/lite-demo
-- Benchmarks completos: https://github.com/Remtir/AksonOCR-Lite/blob/main/BENCHMARKS.md
+- Benchmarks del repositorio: https://github.com/Remtir/AksonOCR-Lite/blob/main/BENCHMARKS.md
+- Changelog: https://github.com/Remtir/AksonOCR-Lite/blob/main/CHANGELOG.md
+- Dataset OpenThaiOCR-Bench v1: https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1

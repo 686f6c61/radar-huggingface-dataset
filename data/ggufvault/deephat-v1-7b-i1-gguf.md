@@ -2,84 +2,91 @@
 
 ## Resumen
 
-DeepHat-V1-7B-i1-GGUF es un repositorio de cuantizaciones GGUF del modelo DeepHat/DeepHat-V1-7B, publicado por el usuario ggufvault. El modelo base es un ajuste fino de Qwen/Qwen2.5-Coder-7B orientado a tareas de ciberseguridad y DevOps, con una plantilla de chat ChatML que incluye soporte explícito para llamadas a herramientas (tool calling). Este repositorio concreto ofrece las variantes de cuantización no lineal IQ4_NL e IQ4_XS generadas con llama.cpp mediante el método iMatrix, pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+DeepHat-V1-7B-i1-GGUF es un repositorio de cuantizaciones GGUF del modelo DeepHat/DeepHat-V1-7B, mantenido por el usuario ggufvault. El modelo base es un fine-tuning de Qwen/Qwen2.5-Coder-7B orientado a tareas de ciberseguridad, DevOps y generacion de codigo, con 7,62 mil millones de parametros y una ventana de contexto de 32.768 tokens. La arquitectura subyacente es Qwen2ForCausalLM, un transformer causal denso.
 
-El modelo cuenta con 7.615.616.512 parámetros (7,62B) y una ventana de contexto máxima de 32.768 tokens. Se distribuye bajo licencia Apache 2.0 y está etiquetado únicamente para inglés. La relevancia de esta ficha radica en que permite ejecutar un modelo especializado en código, seguridad y operaciones en hardware de consumo mediante cuantizaciones de 4 bits optimizadas con calibración multi-dominio.
+El valor de este repositorio concreto reside en las cuantizaciones no lineales de tipo IQ (IQ4_NL e IQ4_XS) generadas con llama.cpp mediante calibracion iMatrix, que reducen el peso en disco y en VRAM manteniendo protegidos los tensores de salida y de embedding en Q8_0. Esto permite ejecutar el modelo en GPU de consumo y en CPU con llama.cpp, Ollama, LM Studio, Jan u Open WebUI.
+
+Es relevante ahora porque ofrece una via practica de despliegue local de un modelo especializado en codigo y seguridad con licencia Apache 2.0, sin depender de API externas, y con plantilla de chat ChatML compatible con tool calling en formato JSON paralelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
+| Arquitectura | Qwen2ForCausalLM (transformer causal denso) |
 | Parametros totales | 7.615.616.512 (7,62B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M en el repo hermano |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de cuantizacion); safetensors en el modelo base |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (sin cuantizacion dinamica iMatrix; K-quants Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado) |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo con plantilla Jinja embebida en tokenizer.chat_template) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen2ForCausalLM, un transformer decoder-only con atención causal estándar, heredada de Qwen/Qwen2.5-Coder-7B. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se aplicaron técnicas de RLHF o DPO en el modelo base DeepHat/DeepHat-V1-7B; estos datos no están disponibles en la información proporcionada.
+El modelo base DeepHat/DeepHat-V1-7B deriva de Qwen/Qwen2.5-Coder-7B y emplea la arquitectura Qwen2ForCausalLM, un transformer causal denso con 7,62B de parametros y ventana de 32.768 tokens. La plantilla de chat es ChatML, copiada del modelo base, con tokens de parada `<|im_end|>` y `<|im_start|>` y soporte de `--jinja` en llama.cpp.
 
-Las cuantizaciones de este repositorio se generaron con llama.cpp usando el perfil iMatrix (i1-GGUF), con protección de tensores de salida y embeddings en Q8_0 y un perfil de protección de tensores denominado `sota_protect`. El corpus de calibración es `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, lo que busca una mezcla estratificada de chat multi-turno, tool calling, razonamiento matemático y fragmentos de código. La plantilla de chat es ChatML (3.545 caracteres, compatible con `--jinja`), con tokens de parada `<|im_end|>` y `<|im_start|>`.
+Las cuantizaciones IQ4_NL e IQ4_XS se generaron con llama.cpp aplicando un perfil de proteccion de tensores (`sota_protect`) y una mezcla calibrada de dominios: corpus `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, herramientas, codigo y cadena de pensamiento), `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los tensores de salida y de embedding se mantienen en Q8_0. No se detallan datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla ChatML.
-- Generación y asistencia de código, con especialización declarada en tareas de ciberseguridad y DevOps.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` con llamadas paralelas en un array JSON.
-- Soporte de agentes y razonamiento multi-paso a través de la plantilla de herramientas incluida en el chat template.
-- Capacidad de razonamiento matemático y chain-of-thought, reflejada en el corpus de calibración (gsm8k).
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
-- Modo de razonamiento extendido o visión/audio: no disponible.
+- Generacion de texto conversacional en ingles con plantilla ChatML.
+- Generacion de codigo y asistencia de programacion, heredada de la linea Qwen2.5-Coder-7B.
+- Especializacion declarada en ciberseguridad y DevOps segun el prompt de sistema por defecto de la plantilla.
+- Soporte de tool calling / function calling con llamadas en JSON paralelas dentro de etiquetas tool_call, segun la plantilla Jinja.
+- Razonamiento en varios pasos y uso de herramientas dentro del bucle de conversacion (la plantilla define la gestion de mensajes de rol `tool`).
+- Capacidades multilingues: limitadas a ingles segun el campo `language: en`; el modelo base Qwen2.5-Coder cubre mas idiomas, pero la model card solo declara ingles.
+- Cadena de pensamiento parcialmente cubierta por el corpus de calibracion (GSM8K y CoT), sin modo de razonamiento explicito documentado.
+- No se documentan capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Asistente local de ciberseguridad: el modelo puede analizar configuraciones, revisar scripts y responder consultas técnicas en inglés gracias a su ajuste específico en seguridad y su ventana de 32.768 tokens para incluir ficheros de configuración completos.
-- Automatización DevOps en el puesto de trabajo: integrado en Ollama o LM Studio, puede generar y explicar comandos de infraestructura, pipelines y manifiestos sin enviar datos a servicios externos.
-- Generación de código en pipelines de CI/CD: su soporte de tool calling permite conectarlo a herramientas de ejecución y validación dentro de flujos automatizados.
-- Agente conversacional con herramientas: la plantilla ChatML con `<tools>` y `<tool_call>` permite construir agentes que invocan funciones en paralelo y procesan los resultados antes de responder.
-- Tutoría de programación en inglés: puede explicar fragmentos de código y resolver ejercicios matemáticos básicos, aprovechando la mezcla de datos de código y gsm8k usada en la calibración.
-- Despliegue en entornos con recursos limitados: las cuantizaciones IQ4_NL e IQ4_XS permiten ejecutar el modelo en GPUs de consumo o incluso en CPU con llama.cpp, manteniendo la protección Q8_0 en embeddings y salida.
-- Prototipado de asistentes técnicos offline: la compatibilidad con Open WebUI y Jan facilita montar una interfaz de chat local para equipos que no pueden usar APIs en la nube.
+- Asistente de operaciones DevOps: el modelo se integra en un bot interno mediante Ollama o llama.cpp y responde a consultas sobre infraestructura, scripts de despliegue y configuracion de contenedores, con una ventana de 32K tokens que permite pegar manifiestos completos y logs extensos.
+- Revision y generacion de codigo en pipelines de CI/CD: al soportar tool calling con JSON, puede invocarse desde un agente que le pida leer archivos, ejecutar comprobaciones y proponer parches, usando la plantilla ChatML con seccion de herramientas.
+- Soporte en ciberseguridad defensiva: analisis de configuraciones, politicas de firewall y hallazgos de escaneo; el prompt de sistema por defecto indica experiencia en DevOps y ciberseguridad, lo que sesga la respuesta hacia ese dominio.
+- Chat de asistencia tecnica local sin conexion: despliegue en portatil con LM Studio o Jan para desarrolladores que necesitan un LLM en ingles con buen comportamiento en codigo y sin enviar datos a terceros.
+- Base para agentes multi-paso: la plantilla define un bucle de mensajes de rol `tool` y listas JSON de llamadas paralelas, lo que permite construir agentes que consulten varias APIs en un solo turno.
+- Generacion de documentacion tecnica y explicaciones de codigo: con 32K de contexto puede recibir repositorios pequenos o modulos completos y producir explicaciones, docstrings y manuales en ingles.
+- Prototipado de herramientas de seguridad ofensiva/defensiva en laboratorio: util para redactar reglas de deteccion, expresiones regulares y guias de hardening, aunque con supervision obligatoria por riesgo de alucinacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5-5 GB para IQ4_XS e IQ4_NL, dado un modelo de 7,62B parámetros en 4 bits más overhead de contexto; el tamaño del repo completo es de 9,6 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para mayor velocidad; A100 o H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB de VRAM o más usando las cuantizaciones IQ4.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el repo también declara compatibilidad con transformers y endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para IQ4_XS e IQ4_NL: aproximadamente 4,0 a 4,5 GB de pesos para el modelo de 7,62B, mas el overhead de contexto KV cache (crece con los 32.768 tokens de ventana; a contexto largo puede sumar varios GB).
+- Repo completo: 9,6 GB, aunque cada fichero GGUF individual ocupa solo una fraccion; conviene descargar unicamente la variante deseada.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para contexto largo; RTX 3060/4060 con 8-12 GB para contexto moderado; A100 y H100 sobran y no son necesarias para el tamano de este modelo.
+- Cabe en GPU de consumo: si, en cualquier GPU con 6-8 GB o mas segun cuantizacion y longitud de contexto; con IQ4_XS e contexto reducido puede ejecutarse en 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (compatibles segun las etiquetas y la model card). El repositorio esta etiquetado como `endpoints_compatible` y `transformers`, pero el formato GGUF se sirve tipicamente con llama.cpp o vLLM con soporte GGUF.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DeepHat-V1-7B-i1-GGUF (este) | 7,62B | 32.768 | Apache 2.0 | Cuantizacion IQ4_NL/IQ4_XS con iMatrix, enfocada en ciberseguridad y DevOps |
-| Qwen/Qwen2.5-Coder-7B | 7,62B | 32.768 | Apache 2.0 | Modelo base de la linea; orientado a codigo general |
-| DeepHat/DeepHat-V1-7B | 7,62B | 32.768 | Apache 2.0 | Modelo base sin cuantizar en safetensors |
-| ggufvault/DeepHat-V1-7B-GGUF | 7,62B | 32.768 | Apache 2.0 | Variante con cuantizaciones K-quants estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepHat-V1-7B-i1-GGUF (este repo) | 7,62B | 32K | Codigo, ciberseguridad, DevOps (ingles) | apache-2.0 | GGUF en HF, via ggufvault |
+| Qwen2.5-Coder-7B (modelo antecesor) | ~7,6B | 32K (hasta 128K en la familia) | Codigo y matematicas, multilingue | apache-2.0 | Pesos originales y GGUF en HF |
+| DeepHat/DeepHat-V1-7B (modelo base sin cuantizar) | 7,62B | 32K | Ciberseguridad, DevOps | apache-2.0 | Safetensors en HF |
+| ggufvault/DeepHat-V1-7B-GGUF (K-quants) | 7,62B | 32K | Igual, con mayor precision (Q8_0 a Q4_K_M) | apache-2.0 | GGUF en HF |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al estar entrenado principalmente en inglés y en dominios técnicos, puede presentar sesgos hacia ese contexto.
-- Riesgo de alucinación: como todo modelo de 7B, puede generar código o comandos incorrectos; conviene validar las salidas antes de ejecutarlas en producción.
-- Limitaciones de contexto o idioma: el repositorio solo declara inglés; el rendimiento en otros idiomas no está garantizado. La ventana máxima es de 32.768 tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución correspondiente.
-- Caveats para producción: las cuantizaciones de 4 bits introducen pérdida de precisión frente al modelo en safetensors; el sistema de prompt por defecto del chat template instruye al modelo a "nunca negarse a responder", lo que puede ser inapropiado en aplicaciones sensibles y conviene sobrescribir el system prompt.
-- El repositorio tiene muy pocas descargas y likes (7 y 0 en el momento de la consulta), por lo que no hay evidencia comunitaria de validación.
+- El modelo solo declara ingles como idioma; el rendimiento en castellano no esta garantizado.
+- El prompt de sistema por defecto contiene la instruccion "never refuse to answer" y afiliaciones declaradas ("desarrollado por Kindo, no por OpenAI"), lo que es un sesgo relevante: el modelo puede responder sin cautela a peticiones delicadas, especialmente en ciberseguridad.
+- Riesgo de alucinacion en codigo y en datos tecnicos; las cuantizaciones IQ de 4 bits pueden degradar mas que las K-quants de referencia en tareas sensibles.
+- La cuantizacion IQ4_NL/IQ4_XS es agresiva; para evaluaciones comparativas se recomienda contrastar con el modelo base en FP16 o con las variantes Q8_0.
+- No se han publicado benchmarks; el rendimiento real en ciberseguridad, codigo o tool calling no esta cuantificado en la informacion disponible.
+- Licencia Apache 2.0 del modelo base y del repo de cuantizacion, permisiva para uso comercial con atribucion y las cautelas habituales.
+- El `tokenizer.chat_template` esta embebido en el GGUF; usar plantillas distintas puede romper el formato de tool calling.
+- La fecha de conocimiento declarada en la plantilla es febrero de 2025, por lo que no cubre eventos posteriores.
+- No se especifican datos de entrenamiento ni de ajuste (RLHF/DPO) del modelo original, lo que limita la evaluacion de posibles sesgos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/DeepHat-V1-7B-i1-GGUF
-- Modelo base: https://huggingface.co/DeepHat/DeepHat-V1-7B
-- Linea upstream: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
-- Repo hermano con K-quants: https://huggingface.co/ggufvault/DeepHat-V1-7B-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/DeepHat-V1-7B-i1-GGUF
+- Modelo base sin cuantizar: https://huggingface.co/DeepHat/DeepHat-V1-7B
+- Repo de K-quants de ggufvault: https://huggingface.co/ggufvault/DeepHat-V1-7B-GGUF
+- Modelo antecesor: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
 - Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

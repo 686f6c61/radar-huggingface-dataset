@@ -2,103 +2,100 @@
 
 ## Resumen
 
-d1-2B-LiteRT es la conversión al formato LiteRT (TFLite) del modelo LiquidAI/d1-2B, un modelo de decisión desarrollado por Liquid AI para texto, imágenes y vídeo, construido a partir de LiquidAI/LFM3-VL-2B. El repositorio lo mantiene la comunidad litert-community y está pensado para inferencia on-device mediante la API CompiledModel de ai-edge-litert 2.3.0, generado con litert-torch 0.10.0. A diferencia de un modelo generativo convencional, d1-2B no genera tokens: recibe un estado (una cadena, cualquier valor JSON o imágenes) y un conjunto de preguntas nombradas, y devuelve en un único forward pass respuestas tipadas con sus probabilidades.
+d1-2B-LiteRT es la conversion a LiteRT del modelo de decision LiquidAI/d1-2B, publicada por la comunidad litert-community. El modelo original, desarrollado por Liquid AI, lee un estado (una cadena de texto, cualquier valor JSON o, cuando las imagenes constituyen todo el estado, nada) junto con un numero variable de preguntas con nombre y devuelve respuestas tipadas con sus probabilidades en un unico forward pass, sin generar tokens. Es, por tanto, un modelo "decision" orientado a clasificacion estructurada y extraccion de campos, asi como a localizacion de objetos e instancias en imagenes.
 
-La relevancia de esta conversión es que traslada un modelo de decisión multimodal de 2B parámetros al ecosistema móvil y de borde: los grafos de decisión se distribuyen en ficheros separados según la longitud máxima de secuencia (128, 256, 512, 1.024, 2.048, 4.096 y 6.144 tokens), además de una variante que procesa ocho secuencias de hasta 128 tokens en una sola llamada y un fichero que agrupa los ocho grafos sobre una única copia de los pesos. Cinco de los grafos incluyen compilación ahead-of-time para la NPU del Qualcomm SM8850 (el chip del Galaxy S26).
+La conversion usa litert-torch 0.10.0 para la API CompiledModel de ai-edge-litert 2.3.0 y se distribuye como archivos `.tflite` junto con un host en Python para escritorio que no requiere PyTorch. El modelo base, LiquidAI/d1-2B, es un modelo de 2B parametros derivado de LiquidAI/LFM3-VL-2B, de modo que hereda capacidades de vision y lenguaje (pipeline `image-text-to-text`).
 
-El repositorio incluye además el host Python de escritorio sin dependencia de PyTorch, los ficheros de torre visual (uno por forma de lienzo), el tokenizador, la tabla de embeddings, fixtures de test y los scripts de conversión. La licencia es LFM1.0 (lfm1.0, marcada como "other" en Hugging Face), lo que condiciona el uso comercial.
+Su relevancia actual radica en que permite ejecutar el modelo en dispositivos (Android con LiteRT, GPU Metal en Apple) con grafos compilados para la NPU del Qualcomm SM8850, manteniendo fidelidad numerica respecto al modelo de referencia en float32 (desviacion maxima de 3.68e-5 en probabilidades). La fecha de creacion es el 2 de noviembre de 2026 y la ultima actualizacion, el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con cabecera de decisión (basado en LiquidAI/LFM3-VL-2B); inferencia sin generación de tokens |
-| Parametros totales | 2B (heredados del modelo base LiquidAI/d1-2B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | hasta 6.144 tokens (grafos de decisión separados para 128, 256, 512, 1.024, 2.048, 4.096 y 6.144 tokens) |
-| Tipos de cuantizacion | fp16 en capas fully-connected (`fp16fc`) en los grafos publicados; atención en bloques de consulta de 1.024 en los grafos de 4.096 y 6.144 tokens; precisión float32 en la referencia |
+| Arquitectura | Modelo de decision basado en LiquidAI/LFM3-VL-2B (graph LiteRT/tflite, sin generacion autoregresiva) |
+| Parametros totales | 2B (heredados de LiquidAI/d1-2B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128, 256, 512, 1,024, 2,048, 4,096 y 6,144 tokens (un grafo por longitud; grafo 4096 y 6144 con atencion en bloques de consulta de 1,024) |
+| Tipos de cuantizacion | fp16 en los grafos (nombre `fp16fc`), computo en float32 en la ruta CPU/Metal |
 | Idiomas soportados | no disponible |
-| Licencia | LFM1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | LiteRT / TFLite (`.tflite`), más tokenizador, tabla de embeddings y scripts de conversión |
+| Licencia | lfm1.0 (licencia "other" segun metadatos de Hugging Face) |
+| Formato de pesos | `.tflite` (LiteRT); incluye tokenizer, tabla de embeddings y fixtures de test |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/d1-2B es un modelo de decisión de Liquid AI para texto, imágenes y vídeo construido sobre LiquidAI/LFM3-VL-2B. Su funcionamiento difiere del de un LLM generativo: lee un estado (cadena, cualquier valor JSON, o nada cuando las imágenes constituyen todo el estado) y cualquier número de preguntas nombradas sobre él, y devuelve respuestas tipadas con sus probabilidades en un solo forward pass, sin generar tokens. Los tipos de respuesta soportados incluyen `noul` (sí/no), `choice` (una o varias opciones nombradas), `score` (nivel ordenado), `text`, `number` y `date` (con su span en el estado), `number` con `range` (estimación con intervalo) y `box`/`boxes` (detección de objetos en imagen). Las peticiones y respuestas siguen `system_one()` y `system_one_batch()` del código del proveedor.
+La arquitectura subyacente es la del modelo LiquidAI/d1-2B, que a su vez se construye sobre LiquidAI/LFM3-VL-2B. A diferencia de un modelo generativo, el grafo de decision recibe las embeddings de los tokens de una secuencia junto con dos tablas pequenas que indican que posiciones atienden a cuales, y devuelve los estados ocultos tras la normalizacion final. Las preguntas y respuestas se procesan en un unico forward pass mediante las interfaces `system_one()` y `system_one_batch()` del proveedor (codigo `api.py`, `prompt.py`, etc.).
 
-La conversión a LiteRT se realizó con litert-torch 0.10.0 para la API CompiledModel de ai-edge-litert 2.3.0. Los grafos de decisión reciben los embeddings de los tokens de una secuencia y dos tablas pequeñas que definen qué posiciones ven a cuáles, y devuelven los hidden states tras la normalización final. El host lee las peticiones con el código del proveedor sin modificar (`api.py`, `prompt.py` y otros ficheros de `provider/`), escribe los embeddings, selecciona el grafo adecuado y extrae las respuestas. La validación se hizo contra el código del proveedor en float32 sobre CPU: sobre 520 peticiones de test, los ficheros coincidieron en la opción más probable en toda pregunta que no fuera un empate cercano y las probabilidades quedaron dentro de 3,68e-5 de la referencia. No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni uso de RLHF/DPO en la información proporcionada.
+La distribucion en LiteRT incluye siete grafos de decision (hasta 128, 256, 512, 1,024, 2,048, 4,096 y 6,144 tokens), un grafo que ejecuta ocho secuencias de hasta 128 tokens en una llamada, y un grafo unificado que contiene los ocho grafos sobre una sola copia de los pesos. Ademas, siete archivos "tower" convierten imagenes en tokens (uno por forma de lienzo), y cinco de los grafos de decision estan compilados ahead-of-time para la NPU del Qualcomm SM8850 (Galaxy S26).
+
+No se dispone de informacion sobre la composicion del dataset de entrenamiento, numero de tokens, ni uso de RLHF o DPO en la documentacion proporcionada. La referencia numerica para las comprobaciones es el codigo del proveedor en float32 sobre CPU; en Apple M4 Max (CPU y Metal GPU, float32) la conversion paso las 520 peticiones de test con la misma opcion mas probable en todas las preguntas no empatadas y probabilidades dentro de 3.68e-5 del original.
 
 ## Capacidades
 
-- Decisión tipada sobre un estado: respuestas sí/no (`noul`), elección entre opciones nombradas (`choice`, simple o múltiple), nivel ordenado (`score`), extracción de texto, número o fecha con su span (`text`, `number`, `date`), estimación con intervalo (`number` con `range`).
-- Detección y localización de objetos en imagen mediante `box` y `boxes` (uno o todos los objetos de una imagen).
-- Procesamiento multimodal: texto, imágenes y vídeo (según la descripción del modelo base).
-- Procesamiento por lotes: `system_one_batch()` y un grafo específico que ejecuta ocho secuencias de hasta 128 tokens en una sola llamada.
-- Respuestas con probabilidades calibradas por opción, útiles para umbrales y lógica de enrutamiento posterior.
-- Sin generación de tokens: la salida es estructurada y de longitud fija por pregunta, lo que facilita su integración en pipelines deterministas.
-- Ejecución on-device: grafos compilados ahead-of-time para la NPU del Qualcomm SM8850 y ejecución en GPU/CPU mediante LiteRT.
+- Decision tipada sin generacion de tokens: respuestas "si/no" (`noul`), eleccion de una o varias opciones (`choice`), nivel ordenado (`score`).
+- Extraccion de campos con span: `text`, `number`, `date`, y estimaciones numericas con intervalo (`number` con `range`).
+- Vision: localizacion de objetos e instancias en imagenes (`box`, `boxes`) y preguntas sobre imagenes.
+- Procesamiento de estado multimodal: cadenas, cualquier valor JSON, o solo imagenes cuando estas constituyen el estado.
+- Multiples preguntas con nombre en una sola llamada, con probabilidades por opcion.
+- Inferencia en dispositivo (on-device) con LiteRT, incluyendo NPU Qualcomm SM8850 en Android y Metal en Apple.
+- Host de escritorio en Python sin PyTorch, con tokenizer incluido.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto del ticket y devuelve simultáneamente si el cliente pide reembolso (`noul`), qué equipo debe atenderlo (`choice`), qué temas aborda (`choice` múltiple) y su urgencia (`score`). Es adecuado porque resuelve varias preguntas en un único forward pass con probabilidades, tal como muestra el ejemplo de la model card (189 tokens de entrada, sin tokens de salida).
-- Enrutamiento y clasificación en el borde: al ejecutarse en NPU de móvil (70,1 ms por llamada en la NPU del Galaxy S26) o GPU (736,8 ms en la GPU del Pixel 11 Pro a float32), permite clasificar y decidir localmente sin enviar datos a la nube.
-- Extracción de campos estructurados: lectura de fechas, números y textos con su span en documentos o mensajes, útil para poblar formularios o bases de datos a partir de texto libre.
-- Verificación visual en aplicaciones móviles: con los ficheros de torre visual y los tipos `box`/`boxes`, se puede detectar y localizar objetos en una imagen capturada por el dispositivo.
-- Automatización de atención al cliente multi-turno: combinado con un orquestador externo, el modelo actúa como clasificador y extractor de intenciones por turno, manteniendo decisiones consistentes gracias a las probabilidades por opción.
-- Control de calidad y umbrales: al devolver probabilidades por opción, se pueden definir umbrales de confianza y derivar los casos dudosos a revisión humana o a un modelo mayor.
-- Procesamiento por lotes en servidor de borde: el grafo de ocho secuencias de hasta 128 tokens permite clasificar lotes pequeños de peticiones cortas en una sola llamada.
+- Triaje de tickets de soporte: clasificar un ticket en equipos (billing, shipping, technical), detectar temas multiples y urgencia en una sola llamada, como muestra el ejemplo de la model card, agrupando varias preguntas siempre que la longitud del estado quepa en alguno de los grafos disponibles (hasta 6,144 tokens).
+- Extraccion estructurada de datos de documentos JSON: leer importes, fechas o textos con su span y valores con intervalo, sin generacion de tokens, reduciendo el riesgo de alucinacion en campos numericos.
+- Deteccion y localizacion de instancias en imagenes: usar los grafos `box`/`boxes` con el tower de imagen adecuado a la forma del lienzo para tareas de localizacion sobre imagenes.
+- Filtrado y enrutado en dispositivos moviles: ejecutar el grafo compilado para NPU en Qualcomm SM8850 con latencias de 70.1 ms por llamada (una pregunta en Galaxy S26), adecuado para decisiones en tiempo real en telefono.
+- Clasificacion batch de respuestas cortas: el grafo de ocho secuencias de hasta 128 tokens en una llamada permite procesar lotes pequenos con una sola ejecucion del modelo, util para formularios o encuestas.
+- Priorizacion en bandeja de entrada: usar preguntas `score` con niveles ordenados (low/medium/high) y probabilidades para ordenar elementos por urgencia.
+- Evaluacion local sin dependencias de PyTorch: el host de Python en escritorio permite integrar el modelo en pipelines de analisis sin entorno de aprendizaje profundo, con verificacion numerica frente a la referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona métricas de fidelidad y latencia de la conversión:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Se dispone de datos de rendimiento y fidelidad reportados por el autor:
 
-| Medición | Contexto | Resultado |
-|---|---|---|
-| Fidelidad de probabilidades | 520 peticiones de test, CPU float32 (M4 Max) | diferencia máxima de 3,68e-5 respecto a la referencia |
-| Fidelidad de probabilidades | 520 peticiones de test, GPU Metal float32 (M4 Max) | diferencia máxima de 3,68e-5 respecto a la referencia |
-| Latencia, una pregunta | Apple M4 Max, Metal, float32 | mediana de 40,9 ms |
-| Latencia, tres preguntas | Apple M4 Max, Metal, float32, una llamada | mediana de 41,3 ms |
-| Latencia, una pregunta | NPU Qualcomm SM8850 (Galaxy S26), grafo compilado para el chip | 70,1 ms |
-| Latencia, una pregunta | GPU Pixel 11 Pro, float32 | 736,8 ms |
-| Tokens de entrada / salida | Ejemplo de ticket de soporte | 189 de entrada, 0 de salida |
-
-En el ejemplo de la model card, las probabilidades coinciden hasta el quinto decimal entre el proveedor en CPU float32, esta conversión en CPU y esta conversión en Metal float32 (por ejemplo, `refund` = 0,99690; `team` billing = 0,71030; `urgency` medium = 0,67318), con una diferencia máxima antes de redondear de 1,7e-6.
+| Metrica | Valor |
+|---|---|
+| Latencia, 1 pregunta (M4 Max, Metal, float32) | 40.9 ms (mediana) |
+| Latencia, 3 preguntas en una llamada (M4 Max, Metal, float32) | 41.3 ms |
+| Latencia, 1 pregunta en NPU (Galaxy S26, SM8850) | 70.1 ms |
+| Fidelidad vs referencia float32 CPU | Diferencia maxima 3.68e-5 en probabilidades; 520 peticiones de test superadas |
+| Ejemplo del ticket (refund/team/topics/urgency) | Probabilidades coincidentes en proveedor CPU, repo CPU y repo Metal (redondeadas a 5 decimales) |
 
 ## Requisitos de hardware
 
-- Tamaño de los ficheros: cada grafo de decisión ocupa entre 2,93 GB (128 tokens) y 2,96 GB (6.144 tokens); el repositorio completo suma 44,8 GB.
-- VRAM/RAM estimada para inferencia: en torno a 3 GB por grafo de decisión en los formatos publicados (fp16 en capas FC), más los ficheros de torre visual y la tabla de embeddings.
-- Ejecución en móvil: verificada en la NPU del Qualcomm SM8850 (Galaxy S26) y en la GPU del Pixel 11 Pro mediante LiteRT 2.2.0.
-- Ejecución en escritorio: verificada en Apple M4 Max con CPU y GPU Metal a float32.
-- Cabe en GPU de consumidor con al menos 4 GB de memoria libre para un único grafo; no se dispone de datos de ejecución en GPUs NVIDIA en la información proporcionada.
-- Despliegue: API CompiledModel de ai-edge-litert 2.3.0, LiteRT 2.2.0 en Android, y host Python de escritorio incluido en el repositorio (sin PyTorch). No se mencionan soportes de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia: 40,9 ms (M4 Max, Metal, float32, una pregunta), 70,1 ms (NPU SM8850) y 736,8 ms (GPU Pixel 11 Pro, float32). No se dispone de datos de throughput para lotes grandes.
+- VRAM/RAM estimada: los grafos de decision ocupan entre 2.93 GB y 2.96 GB por archivo (p. ej. `d1-2b_decide_L128_fp16fc.tflite` 2,934,923,056 bytes; `L6144` 2,961,934,864 bytes), por lo que la inferencia requiere en torno a 3 GB de memoria; el repo completo ocupa 44.8 GB.
+- Apple: probado en Apple M4 Max con CPU y Metal GPU a float32.
+- Android: probado en Galaxy S26 (NPU Qualcomm SM8850, grafos compilados ahead-of-time) y en Pixel 11 Pro (GPU, float32).
+- Cabe en consumer GPU de gama alta y en portatiles con 8-16 GB de memoria unificada; no hay datos de requisitos para GPU dedicadas de escritorio (A100, H100, RTX 4090) en la informacion disponible.
+- Despliegue: LiteRT (ai-edge-litert 2.3.0 CompiledModel) en dispositivo; host Python para escritorio; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 40.9-41.3 ms en M4 Max (Metal, float32) y 70.1 ms en NPU SM8850; throughput de produccion no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato/ejecucion | Licencia | Rendimiento/referencia |
 |---|---|---|---|---|---|
-| d1-2B-LiteRT (este) | 2B | hasta 6.144 tokens | LiteRT/TFLite, on-device (NPU/GPU/CPU) | LFM1.0 | Conversión cuantizada de d1-2B; salida tipada sin generación de tokens |
-| LiquidAI/d1-2B | 2B | no disponible | Pesos originales del proveedor (PyTorch) | LFM1.0 | Modelo de decisión de referencia; sin compilación on-device |
-| LiquidAI/LFM3-VL-2B | 2B | no disponible | Pesos originales | LFM1.0 | Modelo base multimodal sobre el que se construye d1-2B |
+| d1-2B-LiteRT (este) | 2B | 128-6,144 tokens (por grafo) | LiteRT/tflite, on-device (CPU/GPU/NPU) | lfm1.0 | 40.9 ms M4 Max; 70.1 ms NPU SM8850; fidelidad 3.68e-5 |
+| LiquidAI/d1-2B | 2B | no disponible | Modelo original, referencia float32 CPU | no disponible en la documentacion | Referencia de todos los checks |
+| LiquidAI/LFM3-VL-2B | 2B | no disponible | Modelo visual-lenguaje base | no disponible en la documentacion | Base arquitectonica de d1 |
+| Otros modelos de decision on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos de decisión comparables en la información proporcionada.
+No hay datos suficientes para comparar frente a modelos externos de clasificacion o extraccion estructurada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; solo responde a preguntas tipadas predefinidas sobre un estado.
-- Las respuestas son probabilísticas; en empates cercanos la opción más probable puede diferir de la referencia, según advierte la propia model card.
-- La licencia LFM1.0 (marcada como "other" en Hugging Face) impone condiciones específicas; es necesario revisar el fichero LICENSE antes de cualquier uso comercial.
-- El repositorio ocupa 44,8 GB y cada grafo individual ronda los 3 GB, lo que limita su distribución y almacenamiento en dispositivos con poco espacio.
-- Los grafos de 4.096 y 6.144 tokens usan atención en bloques de consulta de 1.024, lo que puede afectar al comportamiento en secuencias muy largas.
-- La validación publicada se limita a 520 peticiones de test y a plataformas concretas (M4 Max, Galaxy S26, Pixel 11 Pro); no hay datos de robustez en otros dominios ni de sesgos.
-- No se dispone de información sobre idiomas soportados, por lo que el rendimiento multilingüe no está garantizado.
-- Riesgo de alucinación en la extracción de spans (`text`, `number`, `date`) no cuantificado en la información disponible.
-- La compilación ahead-of-time solo cubre la NPU del Qualcomm SM8850; en otros chips se depende de la ejecución en GPU/CPU de LiteRT.
+- Es un modelo de decision, no generativo: no produce texto libre ni respuestas abiertas; las salidas se limitan a los tipos definidos (`noul`, `choice`, `score`, `text`, `number`, `date`, `box`, `boxes`).
+- La longitud maxima esta acotada a 6,144 tokens (con atencion en bloques de 1,024); secuencias mayores requieren otro grafo o particionar el estado.
+- La fidelidad frente al original esta verificada en 520 peticiones de test; en empates cercanos la opcion mas probable puede diferir (el autor lo declara explicitamente para "near ties").
+- Idiomas soportados no documentados; el uso en castellano no esta validado en la informacion disponible.
+- Licencia lfm1.0 (etiquetada como "other"): es necesario revisar el archivo LICENSE antes de uso comercial; no se dispone del texto de la licencia en la informacion proporcionada.
+- Riesgo de error en tareas fuera del dominio de decision tipada, en imagenes de formatos de lienzo no cubiertos por los siete tower files, o en hardware distinto del probado.
+- NPU solo cubierta en Qualcomm SM8850 (Galaxy S26); en otros chips se depende de CPU/GPU y de LiteRT 2.2.0 o superior.
+- Repositorio de gran tamano (44.8 GB): descarga e integracion requieren planificacion de almacenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/d1-2B-LiteRT
+- Repositorio LiteRT: https://huggingface.co/litert-community/d1-2B-LiteRT
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
-- Modelo base de la familia visual: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Model card del modelo fuente: https://huggingface.co/LiquidAI/d1-2B
-- Blog de Liquid AI sobre d1: https://www.liquid.ai/blog/open-d1
+- Base arquitectonica: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Blog de Liquid AI: https://www.liquid.ai/blog/open-d1

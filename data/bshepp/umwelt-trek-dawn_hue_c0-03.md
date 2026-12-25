@@ -2,107 +2,95 @@
 
 ## Resumen
 
-`bshepp/umwelt-trek-dawn_hue_C0.03` es un clasificador binario de regresión logística publicado por el investigador bshepp dentro del proyecto Silicon Dreaming / umwelt-trek. No es un modelo de lenguaje: es un modelo de escena ("scene model") que estima, minuto a minuto, la probabilidad de que se haya producido el amanecer a partir de los sensores integrados de un portátil (micrófonos convertidos en espectros, recuentos de Bluetooth y WiFi, barridos de radio, calidad de GPS, una caja IMU y una placa de luz). El modelo se entrenó con datos privados de un único portátil y una única persona, y se evalúa con validación leave-one-local-day-out.
+`umwelt-trek` línea `dawn_hue_C0.03` es un modelo de regresión logística entrenado con scikit-learn que forma parte del proyecto de investigación en sensado personal Silicon Dreaming, desarrollado por el usuario bshepp. El modelo puntúa cada minuto de un día local con una probabilidad calibrada de que ese minuto pertenezca al amanecer (definido a partir de un sensor de luz), combinando 384 características estandarizadas derivadas de los sensores de un portátil: espectros de micrófono, recuentos y conjuntos con hash de Bluetooth y WiFi, barridos de radio, calidad de GPS, una caja IMU y una placa de luz.
 
-La relevancia del artefacto es metodológica más que de rendimiento: publica la semilla exacta del "project zoo" junto con sus puntuaciones honestas en días no vistos, incluida una calibración post-hoc y una tabla de fiabilidad por bins de probabilidad. El autor advierte explícitamente de que la línea no supera al predictor constante en log-loss calibrado y de que debe usarse como ranking, no como probabilidad. El paquete solo es utilizable con el extractor de características del proyecto, que se publica por separado.
+Es relevante no por su rendimiento aislado, sino por el enfoque metodológico: evaluación leave-one-local-day-out sobre 13 días retenidos (13 094 minutos), calibración post-hoc con temperature scaling y publicación de las puntuaciones honestas, incluida la advertencia explícita de que el modelo no supera al predictor constante en log-loss calibrado. Con una AUC de 0,820 y 590 positivos, funciona mejor como ranker que como estimador de probabilidad absoluta.
 
-Se trata de un modelo de 384 columnas de entrada estandarizadas sobre el que se aplica una sigmoide con coeficientes e intercepto, seguida de un escalado de temperatura. No hay arquitectura neuronal, ni contexto, ni generación de texto: cualquier uso requiere reproducir el pipeline de sensores del repositorio umwelt-trek.
+Los datos de entrenamiento son privados y no se publican; el paquete de pesos solo es utilizable junto con el extractor de características del proyecto, que se distribuye por separado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresión logística (clasificador lineal binario) con calibración post-hoc por escalado de temperatura |
-| Parametros totales | 384 coeficientes + intercepto (385 parametros entrenables); no disponible el recuento exacto en el fichero |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 384 columnas, una fila por minuto) |
-| Tipos de cuantizacion | no disponible (no se documentan; el formato es JSON con coeficientes en coma flotante) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Regresión logística (scikit-learn) sobre 384 características estandarizadas |
+| Parámetros totales | 384 coeficientes + 1 intercepto (+ mapa de calibración con temperatura T ≈ 2,0); número exacto no disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de vector de 384 dimensiones por minuto, sin ventana secuencial) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica (no es un modelo de lenguaje) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | `model.json` (coeficientes, nombres de columnas, media y desviación) y `calib.json` (parámetro T); no safetensors ni GGUF |
+| Formato de pesos | `model.json` y `calib.json` (parámetros en JSON, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión logística sobre 384 columnas estandarizadas. La inferencia se define en la model card como `p = sigmoid(((x - mu) / sd) @ coef.T + intercept)` seguida de un mapa de calibración; una entrada ausente cuenta como 0 tras el escalado. Se excluyeron los prefijos `sys_`, `usb_`, `light_` y `opt_`, se descartaron las banderas de presencia y se fijó el hiperparámetro de regularización C en 0.03. La calibración usa escalado de temperatura con T = 2.0, ajustado leave-one-day-out sobre las creencias del conjunto de retención.
+El modelo es un clasificador lineal binario (regresión logística con penalización L2, `C = 0.03`) entrenado sobre 384 columnas estandarizadas (`mu` y `sd` se aplican antes del producto con los coeficientes). Las características provienen de sensores del propio portátil: espectros de micrófono, recuentos y estadísticas de señal de Bluetooth y WiFi (nunca identificadores, solo conteos y hashes con sal), barridos de radio, calidad de GPS, medidas de una caja IMU y una placa de luz. Se excluyeron los prefijos `sys_`, `usb_`, `light_` y `opt_`, y se descartaron los indicadores de presencia (presence dropout 0,0).
 
-Los datos de entrenamiento son privados y no se publican. La evaluación cubre 13.094 minutos puntuados sobre 13 días locales retenidos (de 36 días en la tabla, entre el 24 de septiembre de 2026 y el 5 de noviembre de 2026), con 590 positivos y 10 episodios de amanecer. La etiqueta de amanecer se construye a partir de un sensor de luz: el primer minuto del día local cuya mediana de cinco minutos cruza los 10 lux, con una tolerancia de ±30 minutos. Solo los días con sensor de luz adjunto pueden puntuarse, y solo aquellos cuyo registro de luz cubre el inicio contribuyen un amanecer. El sensing es de solo recepción: Bluetooth y WiFi entran como recuentos, estadísticas de señal y hashes con sal, nunca como identificadores; no se almacenan audio ni imágenes, solo espectros y resúmenes de color.
+El etiquetado se construye a partir de un sensor de luz: el amanecer se define como el primer minuto del día local en el que la mediana de cinco minutos cruza 10 lux, con una tolerancia de ±30 minutos. El entrenamiento y la evaluación usan validación leave-one-local-day-out (13 días retenidos, 13 094 minutos puntuados, 590 positivos y 10 episodios). La calibración se ajusta post-hoc con temperature scaling (`T` ≈ 2,0) mediante leave-one-day-out sobre las creencias retenidas. La inferencia es una única operación `p = sigmoid(((x - mu) / sd) @ coef.T + intercept)` seguida del mapa de calibración, donde una entrada ausente cuenta como 0 tras el escalado.
 
 ## Capacidades
 
-- Clasificación binaria por minuto de la ocurrencia del amanecer a partir de señales de sensores de un portátil.
-- Fusión de sensores heterogéneos: espectros de micrófono, recuentos y conjuntos hasheados de Bluetooth y WiFi, barridos de radio, calidad de GPS, caja IMU y placa de luz.
-- Manejo de entradas ausentes: un minuto con un sensor caído se puntúa igualmente con ese grupo en blanco (valor 0 tras el escalado).
-- Puntuación con calibración de temperatura ajustada fuera de muestra por día.
-- Salida de ranking: las probabilidades ordenan los minutos razonablemente, aunque el valor absoluto no es fiable.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, visión, audio ni capacidades multilingües.
+- Puntuación por minuto de la probabilidad de estar en el amanecer local (detección de eventos).
+- Fusión de sensores heterogéneos: audio espectral, radio (Bluetooth/WiFi), GPS, IMU y luz en un único vector de 384 características.
+- Ranking de minutos por orden de probabilidad (el modelo funciona como ranker).
+- Manejo robusto de grupos de sensores ausentes (se rellenan con 0 tras el escalado, sin descartar el minuto).
+- Salida calibrada mediante temperature scaling con tabla de fiabilidad publicada.
+- No dispone de capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación metodológica sobre evaluación honesta: sirve como ejemplo reproducible de cómo reportar cobertura, calibración y tablas de fiabilidad por bins en un modelo de sensores con datos privados; el repositorio incluye un conjunto de datos inventado para ejecutar el pipeline.
-- Reproducción del pipeline de sensores: permite validar el extractor de características de umwelt-trek sobre registros propios, comparando las 384 columnas generadas con las esperadas por el modelo.
-- Estudio de fusión de sensores de bajo coste: útil para analizar qué grupos de señales (radio, IMU, espectros) aportan información sobre eventos ambientales en un portátil convencional, sin hardware dedicado más allá de la placa de luz.
-- Docencia sobre calibración y métricas: la comparación entre log-loss bruto (0.334), calibrado (0.248) y del predictor constante (0.184) es un caso práctico de por qué la calibración post-hoc no arregla un mal ranking.
-- Referencia para diseño de etiquetado con hardware propio: el esquema de etiqueta de amanecer (cruce de 10 lux en mediana de cinco minutos, ±30 minutos) y la construcción de nodos de luz con TSL2591, AS7341 y LTR390 sirven de plantilla para experimentos similares.
-- Auditoría de privacidad en sensing pasivo: el modelo documenta un esquema receive-only con hashes con sal y sin identificadores, útil como referencia para diseñar capturas de sensores que no almacenen datos personales.
+- Detección de la hora local de amanecer en estudios de ritmos circadianos: el modelo puntúa cada minuto con una probabilidad calibrada y permite estimar el inicio de la luz natural sin depender exclusivamente de un sensor de luz en todos los días.
+- Segmentación de jornadas a partir de datos de sensado pasivo: útil para etiquetar automáticamente minutos como "amanecer" o "no amanecer" en tablas recolectadas por un portátil con múltiples sensores.
+- Validación metodológica de pipelines de fusión de sensores: sirve como línea base lineal interpretable frente a modelos más complejos (redes neuronales, árboles) sobre las mismas características.
+- Análisis de cobertura y calidad de datos de sensores: el modelo permite cuantificar cómo afectan los huecos de sensores (por ejemplo, barridos de radio incompletos) al rendimiento, gracias a su política de relleno con ceros.
+- Reproducción de la evaluación leave-one-day-out: al ser un modelo lineal con parámetros en JSON, se puede replicar exactamente el cálculo de AUC, Brier y log-loss sobre nuevos días retenidos.
+- Estudio de calibración de probabilidades en eventos raros (positivos = 590 de 13 094, ~4,5 %): los datos de calibración publicados sirven de ejemplo de cómo se comporta el log-loss frente a un predictor constante.
+- Integración en un pipeline de investigación reproducible: el comando `python -m umwelt_trek.predict` acepta tabla de minutos, `model.json` y `calib.json` y produce las probabilidades, lo que facilita la ejecución por lotes desde scripts o cuadernos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia (predictor constante) |
+| Métrica | Valor | Referencia (predictor constante) |
 |---|---|---|
-| AUC | 0.820 | no disponible |
-| Log-loss (bruto) | 0.334 | 0.184 |
-| Log-loss (calibrado) | 0.248 | 0.184 |
-| Brier | 0.0712 | 0.0430 |
-| Positivos | 590 | no aplica |
-| Episodios | 10 | no aplica |
-| Minutos puntuados | 13.094 | no aplica |
-| Días retenidos | 13 de 36 | no aplica |
+| AUC (held-out) | 0,820 | No disponible |
+| Log-loss (held-out) | 0,334 | 0,184 |
+| Brier (held-out) | 0,0712 | 0,0430 |
+| Log-loss calibrado (held-out) | 0,309 → 0,248 | 0,184 |
+| Positivos | 590 | — |
+| Episodios | 10 | — |
+| Minutos puntuados | 13 094 | — |
+| Días retenidos | 13 | — |
 
-Tabla de fiabilidad por bins de probabilidad (fracción de positivos observada):
-
-| Bin de p | n | Fraccion positiva |
-|---|---|---|
-| 0.0-0.1 | 8627 | 0.01 |
-| 0.1-0.2 | 1669 | 0.07 |
-| 0.2-0.3 | 851 | 0.06 |
-| 0.3-0.4 | 501 | 0.07 |
-| 0.4-0.5 | 384 | 0.13 |
-| 0.5-0.6 | 328 | 0.15 |
-| 0.6-0.7 | 223 | 0.12 |
-| 0.7-0.8 | 174 | 0.22 |
-| 0.8-0.9 | 109 | 0.31 |
-| 0.9-1.0 | 228 | 0.37 |
-
-El autor indica que, como ranker, el modelo no supera al predictor constante; debe usarse el orden de las puntuaciones, no el valor numérico.
+La model card advierte explícitamente: "Ranker: does not beat the constant predictor; use the ranking, not the number". Es decir, el modelo ordena bien los minutos (AUC 0,820) pero sus probabilidades calibradas no superan al predictor constante en log-loss.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es una regresión logística de 385 parámetros que se ejecuta en CPU.
-- GPU recomendadas: ninguna; no requiere acelerador.
-- Cabe en cualquier equipo consumer: basta con ejecutar Python y la librería sklearn (o una implementación equivalente de la fórmula de la model card).
-- Opciones de despliegue: script del repositorio umwelt-trek (`python -m umwelt_trek.predict --table out/scene_minutes.csv --model model.json --calib calib.json --out p.csv`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del modelo (producto matricial de 384 dimensiones por fila) se espera un coste despreciable por minuto, pero no se publica ninguna medición.
+- Inferencia en CPU: el modelo es una regresión logística sobre 384 características; se ejecuta en cualquier CPU sin GPU.
+- Memoria: los parámetros caben en unos pocos kilobytes (384 coeficientes + intercepto + parámetros de calibración en JSON).
+- GPU: no requiere GPU; no se han publicado recomendaciones de GPU.
+- Despliegue: la librería es scikit-learn; el proyecto distribuye el comando `python -m umwelt_trek.predict` para ejecutar la inferencia por lotes sobre una tabla de minutos.
+- Latencia y throughput: no disponibles en la información proporcionada (dependen del coste del extractor de características, no del modelo lineal).
+- El modelo solo es utilizable con el extractor de características del proyecto `umwelt-trek`, no de forma autónoma.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos de la misma categoría (clasificadores de escena sobre sensores de portátil con etiquetado de amanecer) con los que comparar parámetros, contexto, rendimiento o licencia. El propio autor enmarca el artefacto como una semilla del "project zoo" de Silicon Dreaming y no como un detector para hardware ajeno.
+No disponible. No se han proporcionado modelos comparables de la misma categoría (regresión logística sobre características de sensores de portátil para detección de eventos) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrenó con un único portátil, un único conjunto de sensores y los días de una sola persona; no es un detector generalizable a otro hardware.
-- La calibración no arregla el ranking: el log-loss calibrado (0.248) sigue por encima del predictor constante (0.184); el autor recomienda usar la puntuación como orden, no como probabilidad.
-- Solo se puntúan días con sensor de luz adjunto y cuyo registro cubra el inicio del amanecer; 23 de los 36 días de la tabla quedan fuera por falta de ese sensor.
-- El barrido de radio presenta huecos en algunos días; los minutos con sensores ausentes se puntúan con el grupo en blanco, lo que puede degradar la estimación sin aviso.
-- El paquete solo es utilizable con el extractor de características del proyecto, que no se incluye en la model card y debe obtenerse del repositorio.
-- Los datos de entrenamiento, la tabla por minuto y las creencias son privados y no se publican, lo que impide una replicación completa de las puntuaciones.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el propio modelo no está pensado como componente de producción; no hay garantías de rendimiento fuera del contexto descrito.
-- Riesgo de alucinación no aplica en el sentido habitual (no genera texto), pero sí existe riesgo de falsos positivos y negativos en la clasificación, especialmente en los bins intermedios de probabilidad, donde la fracción positiva observada se aleja del valor nominal.
-- No hay validación independiente por terceros: el feedback de @Twu31 citado en la model card se refiere a cómo se reportan los resultados, no a una validación de los modelos o los datos.
+- Entrenado sobre un único portátil, un único conjunto de sensores y los días de una sola persona; no es un detector general para otro hardware.
+- El log-loss calibrado (0,248) no supera al predictor constante (0,184); las probabilidades absolutas no deben interpretarse como fiables. Utilizar la salida como ranking.
+- Solo puede evaluarse en días con sensor de luz disponible: 13 de 36 días locales, 13 094 de 45 770 minutos, 10 amaneceres.
+- El etiquetado de amanecer depende de un sensor de luz (TSL2591, AS7341, LTR390) y de una definición concreta (cruce de 10 lux en mediana de 5 minutos, ±30 minutos).
+- Los datos de entrenamiento, la tabla por minuto y las creencias son privados y no se publican.
+- El paquete de pesos solo es utilizable con el extractor de características del proyecto, que se distribuye por separado.
+- Entradas ausentes se rellenan con 0 tras el escalado; huecos en barridos de radio pueden introducir sesgo.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el entrenamiento y los datos subyacentes no se publican, lo que limita la reproducibilidad completa.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, ni agentes, ni capacidades multilingües.
+- Sesgos: al estar entrenado sobre los días de una persona concreta y sus sensores, puede heredar sesgos específicos de ese entorno (ubicación, hábitos, equipamiento).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bshepp/umwelt-trek-dawn_hue_C0.03
-- Repositorio umwelt-trek (MIT): https://github.com/bshepp/umwelt-trek
-- Documentación del código: https://github.com/bshepp/umwelt-trek/blob/main/CODE.md
-- Artículo del proyecto en el blog de Hugging Face: https://huggingface.co/blog/bshepp/umwelt-trek-models
-- Discusión bajo el artículo (feedback de @Twu31): https://huggingface.co/Twu31
+- Hugging Face: https://huggingface.co/bshepp/umwelt-trek-dawn_hue_C0.03
+- Repositorio umwelt-trek: https://github.com/bshepp/umwelt-trek
+- Documentación CODE.md: https://github.com/bshepp/umwelt-trek/blob/main/CODE.md
+- Artículo del blog umwelt-trek-models: https://huggingface.co/blog/bshepp/umwelt-trek-models
+- Perfil del colaborador Twu31: https://huggingface.co/Twu31

@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Unlimited-OCR es un modelo de visión-lenguaje especializado en el análisis y extracción de contenido de documentos, desarrollado originalmente por Baidu (publicado el 22 de junio de 2026). Esta ficha corresponde a la conversión a formato LiteRT-LM realizada por la comunidad `litert-community`, orientada a la inferencia en dispositivos de borde (móviles Android, Apple Silicon) sin necesidad de servidores. El modelo resuelve el problema del parseo estructurado de documentos: a partir de una imagen de página devuelve el contenido organizado en bloques con etiquetas de layout, coordenadas de caja y contenido (texto, tablas en HTML, fórmulas en LaTeX).
+Unlimited-OCR en formato LiteRT-LM es una conversión del modelo de parsing de documentos Unlimited-OCR de Baidu (publicado el 22 de junio de 2026) realizada por la comunidad litert-community para ejecutarse en dispositivos de borde mediante Google LiteRT-LM. El modelo original es un vision-language de 3,3B parámetros orientado a extraer la estructura y el contenido de páginas de documentos: bloques de texto con etiqueta, caja delimitadora y contenido, tablas en HTML y fórmulas en LaTeX.
 
-Técnicamente combina un codificador visual DeepEncoder (SAM ViT-B más CLIP-L con proyector, 401M parámetros) con un decodificador de texto de 12 capas basado en DeepSeek-V2 (2.9B parámetros, con mezcla de expertos en 11 de sus capas). El total ronda los 3.3B parámetros. La conversión a LiteRT-LM cuantiza el decodificador a int8 y el codificador visual a fp16, produciendo un único archivo de 3.80 GB.
-
-Su relevancia actual radica en que demuestra OCR de documentos complejos (tablas, ecuaciones, recibos) ejecutándose íntegramente en un teléfono de gama alta: una página tarda 18-22 s en CPU en un Galaxy S26 y unos 4.4 s en un Mac con M4 Max con el decodificador en GPU. Es una alternativa práctica a pipelines OCR en la nube para aplicaciones con requisitos de privacidad o de funcionamiento offline.
+Esta conversión empaqueta el modelo en un único archivo `.litertlm` de 3,8 GB con cuantización int8 en las capas lineales del decodificador, tabla de embeddings en int8, encoder de visión y proyector en fp16, y activaciones fp32. El objetivo es permitir OCR y parsing documental completamente en local en móviles Android (probado en Galaxy S26 y Pixel 11 Pro) y en Apple Silicon, sin depender de la nube. La relevancia actual radica en que demuestra que un modelo de parsing documental con decoder MoE puede ejecutarse en un smartphone con latencias de 18–22 s por página en CPU.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision encoder DeepEncoder (SAM ViT-B + CLIP-L + proyector) + decodificador de texto de 12 capas tipo DeepSeek-V2 con MoE y sliding-window attention |
-| Parámetros totales | ~3.3B (401M vision encoder + 2.9B text decoder) |
-| Parámetros activos | 6 expertos enrutados de 64 + 2 compartidos por token en las 11 capas MoE; la primera capa es densa |
-| Longitud de contexto | 4.096 tokens (plantilla del archivo LiteRT-LM) |
-| Tipos de cuantización | Decodificador int8 en capas lineales (tabla posicional en float, activaciones fp32 declaradas para GPU); embedding int8; vision encoder y proyector fp16 |
-| Idiomas soportados | Multilingüe (sin lista cerrada en la información disponible) |
+| Arquitectura | Vision encoder (DeepEncoder: SAM ViT-B + CLIP-L con proyector, 401M params) + decoder MoE DeepSeek-V2 de 12 capas (2,9B params; primera capa densa, 11 capas MoE con 64 expertos enrutados, 6 activos por token y 2 compartidos) con sliding-window attention |
+| Parámetros totales | 3,3B (401M encoder + 2,9B decoder) |
+| Parámetros activos | No disponible (MoE con 6 de 64 expertos enrutados + 2 compartidos; no se especifica el total activo) |
+| Longitud de contexto | 4.096 tokens (prompt de 277 tokens por página; ventana de generación de 3.819 tokens) |
+| Tipos de cuantización | int8 en capas lineales del decoder y tabla de embeddings; fp16 en encoder de visión y proyector; fp32 en tabla posicional y activaciones |
+| Idiomas soportados | Multilingüe (no se detalla la lista) |
 | Licencia | MIT |
-| Formato de pesos | `.litertlm` (LiteRT-LM, con secciones de pesos externos para decodificador y embedding) |
+| Formato de pesos | `.litertlm` (LiteRT-LM, secciones de pesos externos LiteRT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño de dos etapas. Un codificador visual DeepEncoder compuesto por SAM ViT-B y CLIP-L con un proyector transforma la imagen de página en tokens visuales; en esta conversión la entrada se estandariza a una vista única de 1.024 × 1.024 píxeles que produce 273 tokens de imagen. El decodificador de texto, de 12 capas, replica el esquema de DeepSeek-V2: primera capa densa seguida de 11 capas de mezcla de expertos con 64 expertos enrutados (6 activos por token) y 2 compartidos, más atención de ventana deslizante en la que cada token generado atiende al prompt completo y a los últimos 128 tokens generados.
+El modelo combina un encoder de visión DeepEncoder (SAM ViT-B junto con CLIP-L y un proyector, 401M parámetros) que procesa la imagen de la página como una vista de 1.024 × 1.024 convertida en 273 tokens de imagen, y un decoder de texto basado en DeepSeek-V2 de 12 capas y 2,9B parámetros. La primera capa del decoder es densa y las 11 restantes son capas de mezcla de expertos (MoE) con 64 expertos enrutados (6 activos por token) y 2 compartidos. Emplea sliding-window attention: cada token generado atiende al prompt completo y a los últimos 128 tokens generados.
 
-La salida se estructura como bloques de layout: para cada bloque emite una etiqueta (`title`, `text`, `equation`, `table`, etc.), una caja delimitadora en escala 0-999 sobre la página original y el contenido del bloque, con tablas en HTML y fórmulas en LaTeX. El prompt es fijo (`document parsing.`) y no configurable por el usuario en esta conversión. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en la información proporcionada.
+El modelo escribe la página como una secuencia de bloques de layout, cada uno con una etiqueta (`title`, `text`, `equation`, `table`, etc.), una caja delimitadora en escala 0–999 y el contenido del bloque. En las pruebas de la comunidad, las tablas se emiten como HTML y las fórmulas como LaTeX. No se han publicado en la información disponible datos sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Parseo de documentos con estructura de layout: etiqueta cada bloque (título, texto, ecuación, tabla) con coordenadas de caja.
-- Reconocimiento de tablas, devueltas como HTML.
-- Reconocimiento de fórmulas matemáticas, devueltas como LaTeX.
-- Procesamiento de una página por petición, con soporte de documentos multipágina mediante peticiones secuenciales.
-- Capacidad multilingüe declarada (sin detalle de idiomas concretos).
-- Inferencia en dispositivo (on-device) en CPU o GPU mediante LiteRT-LM.
-- No dispone de tool calling, function calling ni modo de razonamiento multi-paso en la información disponible.
-- No soporta prompts arbitrarios: la plantilla del archivo fija la instrucción de parseo.
+- Parsing de documentos completo: extracción de bloques de layout con etiqueta, caja delimitadora y contenido.
+- Reconocimiento de tablas con salida HTML.
+- Reconocimiento de fórmulas matemáticas con salida LaTeX.
+- Lectura de una página por petición, con resolución fija de 1.024 × 1.024 (273 tokens de imagen).
+- Soporte multilingüe (etiqueta `multilingual`; no se detalla la lista de idiomas).
+- Ejecución en dispositivo (on-device) en CPU o GPU mediante LiteRT-LM.
+- No soporta prompts de usuario arbitrarios: la plantilla del archivo fija la instrucción `document parsing.`.
+- No dispone de tool calling, agentes ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Digitalización de documentos en el móvil sin conexión: la aplicación captura una página, la rellena a 1.024 × 1.024 con fondo gris y obtiene el texto estructurado localmente en 18-22 s en un Galaxy S26, sin enviar datos a ningún servidor.
-- Extracción de tablas de facturas y albaranes: el modelo devuelve las tablas en HTML con sus cajas, lo que permite mapear filas y columnas a un esquema de datos estructurado en el propio dispositivo.
-- Conversión de apuntes científicos y libros técnicos: las ecuaciones se devuelven en LaTeX, listas para insertarse en documentos o repositorios de investigación.
-- Procesamiento de recibos y tickets en aplicaciones de finanzas personales: el parseo por bloques con coordenadas permite separar comercio, líneas de artículo y total sin depender de plantillas rígidas.
-- Archivado documental con requisitos de privacidad: al ejecutarse en el dispositivo, el contenido no sale del terminal, lo que encaja en entornos sanitarios, legales o administrativos con datos sensibles.
-- Accesibilidad: lectura en voz alta o reflow de documentos escaneados en tiempo real desde un teléfono, con el texto estructurado por bloques y su orden de layout.
-- Digitalización por lotes en un Mac: con un M4 Max se procesan páginas a ~4.4 s con el decodificador en GPU, útil para preprocesar corpus documentales antes de indexarlos.
+- Digitalización de facturas y recibos en móvil: la app captura la página, la centra en un cuadrado gris de 1.024 × 1.024 y obtiene bloques etiquetados con sus cajas, suficiente para extraer importes y líneas de detalle sin servidor.
+- Extracción de tablas a HTML en aplicaciones de finanzas o inventario: el modelo devuelve directamente HTML de la tabla, evitando post-procesado de OCR plano a estructura.
+- Conversión de artículos científicos a texto estructurado con fórmulas en LaTeX: la etiqueta `equation` y la salida LaTeX permiten reconstruir el contenido matemático de la página.
+- Procesado de documentos multi-página en escritorio Apple Silicon: encadenando peticiones página a página (3 en un documento de prueba), con ~4,4 s por página en M4 Max una vez generada la caché.
+- Archivo documental offline en zonas sin conectividad: el modelo corre entero en el dispositivo, con 18–22 s por página en CPU de un Galaxy S26.
+- Pipeline de etiquetado y anotación de documentos: las cajas en escala 0–999 y las etiquetas de layout sirven como datos de entrenamiento para detectores de layout o clasificadores de documentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento disponibles son medidas de latencia y pruebas de corrección cualitativas de la propia model card:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible. Sí se reportan datos de corrección y latencia de pruebas propias de la conversión:
 
-| Escenario | Backend | Latencia por página | Pruebas superadas (de 18) |
-|---|---|---|---|
-| Galaxy S26 | CPU | 18-22 s | 3 casi empates |
-| Galaxy S26 | Decodificador GPU + vision CPU | 25-27 s | — |
-| Pixel 11 Pro (caché escrita) | CPU | 28-31 s | — |
-| Pixel 11 Pro (caché escrita) | GPU | 44 s | fallos en 5 de 18 |
-| Mac M4 Max (caché escrita) | GPU decodificador + CPU visión | 4.4 s | — |
-| Mac M4 Max (caché escrita) | GPU completa | 4.7 s | 15 de 18 |
-| Mac M4 Max (caché escrita) | CPU | 6.6 s | 16 de 18 + documento de 3 páginas |
-| Pixel 8a (8 GB) | CPU | 97 s (1.0 tok/s) | — |
+| Prueba | Resultado |
+|---|---|
+| Galaxy S26, CPU | 18–22 s por página (incluye creación del motor) |
+| Galaxy S26, decoder en GPU y encoder en CPU | 25–27 s por página |
+| Galaxy S26 y Pixel 11 Pro, GPU | 5 fallos de 18 pruebas de una página |
+| Galaxy S26 y Pixel 11 Pro, CPU | 3 empates cercanos de 18 pruebas |
+| Mac M4 Max, CPU | 16 de 18 pruebas de una página + documento de 3 páginas correctos |
+| Mac M4 Max, GPU | 15 de 18 pruebas de una página + documento de 3 páginas correctos |
+| Mac M4 Max, decoder GPU + encoder CPU (caché caliente) | 4,4 s por página |
+| Mac M4 Max, ambos en GPU (caché caliente) | 4,7 s por página |
+| Mac M4 Max, CPU (caché caliente) | 6,6 s por página |
 
 ## Requisitos de hardware
 
-- Tamaño del archivo: 3.80 GB (`Unlimited-OCR_int8.litertlm`), más caché del runtime de 1.6 a 4.4 GB según backend y dispositivo en la primera petición.
-- Móviles Android de gama alta (Galaxy S26, Pixel 11 Pro): funcionamiento viable, preferiblemente en CPU.
-- Móviles de 8 GB (Pixel 8a): el decodificador en GPU agota la memoria disponible (0.29 GiB libres) y el arnés de pruebas detiene la ejecución; en CPU funciona pero a 1.0 tok/s.
-- Apple Silicon: Mac con M4 Max probado; GPU (`--backend gpu`) o configuración mixta GPU/CPU.
-- iPhone: no probado por los autores en la información disponible.
-- Despliegue: exclusivamente mediante LiteRT-LM (probado con 0.19.2 y una página con 0.19.1); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Script de referencia: `ocr_unlimited.py`, con opciones `--backend`, `--vision-backend`, `--max-tokens`, `--cache-dir` y `--no-cache`.
+- Archivo único de 3,8 GB; en el primer uso se generan archivos de caché del runtime de 1,6 a 4,4 GB según backend y dispositivo.
+- Móviles Android: recomendado CPU para todo el modelo (Galaxy S26: 18–22 s/página). En un Pixel 8a (8 GB de RAM) con decoder en GPU el dispositivo se quedó sin memoria y la prueba se detuvo.
+- Apple Silicon: Mac con M4 Max probado; CPU y GPU válidos, ~4,4–6,6 s/página en caliente.
+- iPhone: no probado todavía según la model card.
+- No cabe cómodamente en GPU de consumo de gama media: 3,8 GB en int8 exige al menos ~4 GB de VRAM/RAM disponibles además del runtime y la caché.
+- Despliegue: exclusivamente vía LiteRT-LM (probado con 0.19.2 y 0.19.1) usando el script `ocr_unlimited.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Decodificación greedy (top-p con k = 1 fijado por el runtime).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato/despliegue | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Unlimited-OCR (esta conversión) | ~3.3B | 4.096 tokens | LiteRT-LM on-device | MIT | Hugging Face |
-| baidu/Unlimited-OCR (original) | ~3.3B | no disponible | Pesos originales (framework no especificado) | no disponible en la información | Hugging Face |
-| Alternativas OCR de propósito general | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia |
+|---|---|---|---|---|
+| litert-community/Unlimited-OCR (esta ficha) | 3,3B (401M encoder + 2,9B MoE decoder) | 4.096 tokens | `.litertlm`, LiteRT-LM en dispositivo | MIT |
+| baidu/Unlimited-OCR (modelo base) | 3,3B | No disponible | Pesos originales (no disponible el formato) | No disponible |
+| Otros modelos de OCR documental de ~3B | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento ni de disponibilidad de modelos alternativos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una página por petición: los documentos multipágina requieren peticiones secuenciales y no hay procesamiento por lotes nativo.
-- Prompt fijo: la plantilla del archivo impone la instrucción `document parsing.`; no se puede personalizar la tarea.
-- Redimensionado forzado: LiteRT-LM escala toda imagen a 1.024 × 1.024 sin preservar la relación de aspecto ni leer la orientación EXIF; sin el relleno gris del script, las páginas no cuadradas se deforman y los resultados no están validados en ese modo.
-- Las coordenadas de las cajas se expresan en escala 0-999 sobre la página original previa al relleno, lo que exige gestionar la transformación en la aplicación.
-- Respuesta limitada a 3.819 tokens por página (4.096 menos los 277 del prompt); páginas con contenido muy denso podrían truncarse.
-- Fallos de corrección observados: 5 de 18 pruebas fallidas con GPU en móviles y 2-3 fallos o casi empates en CPU según dispositivo.
-- Riesgo de alucinación en texto poco legible o imágenes de baja calidad; no se documentan evaluaciones de fidelidad.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- Idiomas: la cobertura multilingüe está declarada pero no detallada; no se garantiza el rendimiento en todos los idiomas.
-- Licencia MIT, que permite uso comercial, pero conviene verificar las condiciones del modelo base original de Baidu.
-- El consumo de memoria en dispositivos de 8 GB puede impedir el uso del backend GPU.
+- Un solo prompt fijo (`document parsing.`): no se puede guiar ni adaptar la extracción con instrucciones.
+- Resolución fija 1.024 × 1.024 sin preservación de aspecto: es obligatorio aplicar orientación EXIF y rellenar con gris (127, 127, 127) para evitar deformación; sin padding los resultados no están validados.
+- Una página por petición, con conversación nueva en cada una; no hay procesado nativo de documentos multipágina más allá de iterar.
+- Cajas delimitadoras en escala 0–999 referidas a la página original antes del padding.
+- Fallos observados: la GPU en Android falló 5 de 18 pruebas de una página; el CPU tuvo 3 empates cercanos.
+- Riesgo de alucinación no cuantificado en la información disponible; se recomienda validar en documentos críticos.
+- Consumo de memoria alto para móviles de 8 GB: con GPU el proceso puede agotar memoria.
+- El primer uso genera caché de 1,6–4,4 GB adicionales en disco; gestionar con `--cache-dir` o `--no-cache`.
+- Licencia MIT, sin restricciones comerciales declaradas; el modelo base debería verificarse igualmente antes de producción.
+- No probado en iPhone.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/Unlimited-OCR
-- Modelo base original: https://huggingface.co/baidu/Unlimited-OCR
-- Script de inferencia: https://huggingface.co/litert-community/Unlimited-OCR/blob/main/ocr_unlimited.py
+- Modelo base: https://huggingface.co/baidu/Unlimited-OCR
 - Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Script de inferencia: https://huggingface.co/litert-community/Unlimited-OCR/blob/main/ocr_unlimited.py

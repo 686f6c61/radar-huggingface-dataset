@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/clairic-flash-tt-model",
   "created_at": "2026-12-20T21:03:07.000Z",
-  "updated_at": "2026-12-22T06:01:25.000Z",
+  "updated_at": "2026-12-24T21:36:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

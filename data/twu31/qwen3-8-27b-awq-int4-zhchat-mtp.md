@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-AWQ-INT4-ZhChat-MTP es una cuantizacion INT4 (W4A16) del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario Twu31. El checkpoint esta pensado para servir conversaciones interactivas en tiempo real sobre vLLM, con el modo de razonamiento (thinking) desactivado y con un unico flujo de peticiones. Su interes practico esta en que conserva intacta la cabeza especulativa MTP (multi-token prediction) del modelo original, mantiene la torre de vision y la cabeza de borrador en BF16 y cuantiza a INT8 la capa `lm_head`, lo que permite reducir el peso del modelo de 55,6 GB en BF16 a unos 18,2 GB sin renunciar a la decodificacion especulativa.
+Qwen3.8-27B-AWQ-INT4-ZhChat-MTP es una cuantización de precisión reducida del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario Twu31. El checkpoint principal emplea AutoRound con cuantización simétrica W4A16 (grupo de 128) en formato `compressed-tensors`, acompañada de una cabeza de salida en INT8 y de una cabeza borrador MTP (multi-token prediction) integrada en BF16 para decodificación especulativa. La torre de visión permanece en BF16. Aunque el nombre del repositorio conserva "AWQ", la model card aclara que las variantes reales de AWQ y GPTQ residen en ramas separadas.
 
-El modelo base es de arquitectura hibrida que combina capas de atencion lineal del tipo GDN (gated delta network) con capas de atencion completa, lo que complica el uso de la cache de prefijos y de la decodificacion especulativa; buena parte del trabajo documentado en la model card consiste en verificar que ambas funcionan y en publicar las flags de servicio que las hacen efectivas. El checkpoint esta cuantizado con AutoRound (la rama `main`), aunque el autor incluye tambien variantes AWQ y GPTQ construidas con la misma calibracion.
+El modelo resuelve el problema de servir un modelo multimodal de 27B con latencia baja sobre una única GPU: el checkpoint ocupa unos 18,2 GB en INT4 y, combinado con un borrador DFlash2 opcional en INT4, alcanza 171,64 tokens/s en respuestas de 512 tokens en un solo flujo sobre una RTX 6000 Ada de 48 GB. Su relevancia actual radica en que demuestra decodificación especulativa adaptativa por tamaño de lote sobre vLLM estándar, reduciendo la latencia de respuestas cortas en tráfico mixto sin sacrificar el rendimiento agregado.
 
-La relevancia de esta ficha es doble: por un lado, demuestra que un modelo hibrido de este tipo puede sostener turnos conversacionales de 18 tokens con TTFT en torno a 55-60 ms sobre una sola RTX 6000 Ada; por otro, advierte de que ese rendimiento depende de versiones concretas de vLLM (0.30 a 0.33) y de flags especificas. El modelo declara licencia Apache 2.0 y soporte de ingles y chino.
+El pipeline declarado es `image-text-to-text` y los idiomas soportados son inglés y chino (`en`, `zh`), con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: capas de atencion lineal GDN (gated delta network) combinadas con capas de atencion completa; torre de vision multimodal; cabeza especulativa MTP |
-| Parametros totales | 6.260.690.960 (segun safetensors del repo cuantizado); el modelo base Qwen3.8-27B declara 27B en su denominacion |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; las recetas de servicio usan `--max-model-len 12288` |
-| Tipos de cuantizacion | INT4 simetrica con grupo de 128 (W4A16), formato `compressed-tensors`; `lm_head` en INT8; torre de vision y cabeza MTP en BF16; variantes AWQ y GPTQ en ramas separadas |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer multimodal (torre de visión en BF16 + LLM con cabeza MTP); etiqueta de arquitectura `qwen3_5` |
+| Parametros totales | No disponible con verificación; el recuento de parámetros del hub no está verificado y no se debe inferir de él |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 12 288 tokens en la configuración de servicio medida (`--max-model-len 12288`); no disponible el máximo teórico del modelo base |
+| Tipos de cuantizacion | Main: AutoRound W4A16 simétrico, grupo 128, `compressed-tensors`, kernel Marlin; cabeza de salida en INT8; torre de visión y cabeza MTP en BF16; ramas alternativas AWQ y GPTQ (`llmcompressor`) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers y vLLM; kernel Marlin en SM 8.0+, Machete en Hopper) |
+| Formato de pesos | `safetensors` (68,2 GB de tamaño total del repositorio, incluyendo ramas y artefactos) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion del modelo Qwen/Qwen3.8-27B, no un modelo entrenado desde cero. La arquitectura del base es hibrida: intercala capas de atencion lineal GDN, que mantienen un estado recurrente tipo SSM, con capas de atencion completa. Esa mezcla es la razon de que la cache de prefijos y la reanudacion de la decodificacion especulativa requieran soporte especifico en vLLM, documentado en los PRs 53945 y 55178 para el estado Mamba y en el 61589 para el primer turno tras un prefijo cacheado. El modelo incluye ademas una torre de vision, lo que explica la etiqueta `image-text-to-text`, y una cabeza MTP de prediccion multi-token que actua como borrador especulativo.
+El checkpoint es una cuantización posterior al entrenamiento del modelo base Qwen/Qwen3.8-27B, no un modelo entrenado desde cero. La cuantización principal se generó con AutoRound en precisión W4A16 con tamaño de grupo 128 y empaquetado `compressed-tensors`, pensada para los kernels Marlin de vLLM. Se mantienen en mayor precisión la cabeza de salida (INT8), la torre de visión (BF16) y una cabeza MTP en BF16 que permite decodificación especulativa integrada sin borrador externo (modo MTP-2).
 
-No se detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde al modelo base y no se reproduce en la model card de la cuantizacion. Lo que si se documenta es el proceso de cuantizacion: AutoRound, AWQ y GPTQ sobre los mismos datos de calibracion, con el objetivo declarado de optimizar latencia conversacional en lugar de throughput o precision de benchmarks. Se preserva la cabeza MTP en BF16 y se verifica su funcionamiento con una tasa de aceptacion del borrador del 64 al 73 % en trafico de chat; tambien se verifica DFlash2 con el borrador oficial z-lab/Qwen3.8-27B-DFlash2 (5 capas, 3,85 GB), que rinde 10,0 ms por token con K=7 y 2,7 tokens aceptados por paso.
+La innovación técnica destacable es la combinación de esa cabeza MTP con un borrador externo DFlash2 en INT4 y con verificación adaptativa por tamaño de lote: `num_speculative_tokens_per_batch_size` configura 5 tokens especulativos con 1 petición, 7 con 2-5 peticiones y 0 (pausa de propuestas) con 6-8 peticiones. En las pruebas del autor, pausar a partir de 6 peticiones redujo la P95 de finalización de respuestas cortas en un 14,4 % frente a K7 fijo y retuvo el 99,35 % del rendimiento agregado de peticiones. Las mediciones se hicieron con vLLM `0.36.0rc1.dev521+g628f5ce85`, Marlin y CUDA graphs sobre una RTX 6000 Ada de 48 GB con 9 GiB reservados para caché KV. La model card no detalla datos de entrenamiento (tokens, composición del corpus ni si hubo RLHF/DPO); esa información corresponde al modelo base y no está disponible en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con modo thinking desactivable mediante `enable_thinking: false`.
-- Razonamiento en modo thinking (el modelo base lo soporta; esta build lo desactiva por defecto en las recetas de baja latencia).
-- Entrada de imagen y texto (`image-text-to-text`), gracias a la torre de vision conservada en BF16.
-- Decodificacion especulativa mediante cabeza MTP integrada, con aceptacion medida del 64 al 73 % en trafico conversacional.
-- Decodificacion especulativa alternativa con borrador externo DFlash2.
-- Soporte de cache de prefijos en modelo hibrido, con `--prefix-match-unit 16` y cache de estado Mamba en bfloat16.
-- Capacidades multilingues limitadas a ingles y chino segun la model card.
-- No se documenta soporte de tool calling, function calling ni uso agentico multi-paso en la informacion disponible.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Procesamiento de entradas de imagen y texto (`image-text-to-text`) gracias a la torre de visión en BF16.
+- Razonamiento y modo de pensamiento (`enable_thinking` en la plantilla de chat), con parser de razonamiento `qwen3` en vLLM.
+- Decodificación especulativa: modo MTP-2 integrado o borrador DFlash2 externo con muestreo greedy y tokens especulativos adaptativos por lote.
+- Servicio de baja latencia con prefix caching, CUDA graphs completos y parciales y programación de batches de hasta 8 peticiones.
+- Compatible con `transformers` y con la etiqueta `endpoints_compatible`.
+- Soporte de tool calling y de agentes: no disponible en la información proporcionada.
+- Capacidades de audio o vídeo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real: el modelo convierte un prompt de unos 1.500 tokens en respuestas de 20 a 60 tokens con TTFT de 55-60 ms y turnos de 235-273 ms en una RTX 6000 Ada, lo que encaja en el presupuesto de latencia de un asistente hablado.
-- Asistentes encarnados (robotica, interfaces fisicas): la combinacion de vision y baja latencia por turno permite procesar una imagen de contexto y responder en pocos cientos de milisegundos con un solo flujo.
-- Interfaces de chat con system prompt largo: la cache de prefijos con `--prefix-match-unit 16` hace que las preguntas nuevas tras un system prompt cacheado obtengan TTFT de 133 ms en vLLM 0.33 frente a 285 ms sin ella.
-- Despliegue en una sola GPU de gama profesional: con 18,2 GB en INT4 el modelo cabe en una RTX 6000 Ada y deja margen para cache KV y estado Mamba, lo que abarata el coste por instancia frente a un despliegue BF16 de 55,6 GB.
-- Respuestas largas en un solo flujo: la receta con borrador DFlash2 (10,0 ms por token) es adecuada para generacion extensa donde el coste de TTFT queda amortizado.
-- Servicio conversacional bilingue ingles-chino: util para productos dirigidos a esos dos mercados, con la salvedad de que no hay soporte declarado de castellano.
-- Evaluacion de pipelines de decodificacion especulativa: el checkpoint sirve como banco de pruebas reproducible para medir MTP y DFlash2 sobre arquitecturas hibridas en distintas versiones de vLLM.
+- Asistentes conversacionales bilingües inglés-chino: el modelo gestiona diálogos multi-turno con ventana de 12 288 tokens y prefix caching, de modo que los prefijos sistémicos repetidos no se recalculan.
+- Atención al cliente con tráfico en ráfagas: con la configuración adaptativa (pausa a partir de 6 peticiones) la P95 de finalización de respuestas cortas baja a 436,16 ms con hasta 8 peticiones concurrentes, sin perder throughput agregado.
+- Preguntas y respuestas sobre imágenes en producción: la torre de visión en BF16 permite tareas de captioning y VQA manteniendo la precisión del encoder visual mientras el LLM corre en INT4.
+- Pipelines de automatización con respuestas largas: en un solo flujo el modelo sostiene 171,64 tokens/s en respuestas de 512 tokens, adecuado para generación de informes o resúmenes extensos.
+- Despliegue econ\u00f3mico en una sola GPU de 48 GB: el checkpoint de 18,2 GB más 9 GiB de caché KV deja margen para el borrador DFlash2 en la misma RTX 6000 Ada, evitando infraestructura multi-GPU.
+- Backend de chatbots interactivos de baja latencia: el TTFT P95 medido ronda los 243-245 ms en carga mixta, dentro de los umbrales habituales para interfaces de chat en streaming.
+- Evaluación de decodificación especulativa como referencia técnica: sirve para comparar MTP-2 integrado, K7 fijo y DFlash2 adaptativo con pesos idénticos en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card reporta exclusivamente latencias medidas de extremo a extremo con un unico flujo y el mismo harness:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos son de rendimiento de servicio sobre vLLM estándar en una RTX 6000 Ada de 48 GB:
 
-| Version de vLLM | Receta | TTFT | Turno de 18 tokens | ms por token |
-|---|---|---|---|---|
-| 0.29.0 | MTP | 141 ms | 388 ms | no disponible |
-| 0.30.0 | MTP | 67 ms | 273 ms | 11,0 ms |
-| 0.30.0 (prefijo calentado) | MTP | 59 ms | 237 ms | 11,0 ms |
-| 0.31.0 | MTP | 56 ms | 247 ms (turno caliente) | 11,0 ms |
-| 0.32.0 | MTP | 58 ms | 237 ms (turno caliente) | 11,0 ms |
-| 0.33.0 | MTP | 57 ms | 235 ms (turno caliente) | 10,9 ms |
-| 0.29+ | MTP off | 51 ms | 396 ms | no disponible |
-| 0.33.0 | DFlash2 (K=7) | 84 ms | 249 ms | 10,0 ms |
+| Configuracion vLLM | Un flujo, 512 tokens (tok/s) | TTFT P95 trafico mixto | Finalizacion P95 respuestas cortas | Peticiones/s agregadas |
+|---|---:|---:|---:|---:|
+| K7 fijo | 171,73 | 243,86 ms | 509,59 ms | 5,008 |
+| Pausa a 2 | 171,73 | 242,58 ms | 437,30 ms | 4,764 |
+| Pausa a 6 | 171,64 | 244,97 ms | 436,16 ms | 4,976 |
 
-Datos adicionales: la tasa de aceptacion del borrador MTP es del 64 al 73 %; los turnos posteriores de una conversacion alcanzan 80-90 ms de TTFT con un 95-98 % de acierto de cache; el borrador DFlash2 acepta 2,7 tokens por paso con K=7. No se ofrecen cifras de throughput agregado ni de precision tras la cuantizacion.
+En el escenario de 8 peticiones activas, la P95 de finalización de respuestas cortas bajó de 513,48 ms a 438,39 ms. La reducción frente a K7 fijo fue de 73,43 ms con intervalo de confianza del 95 % de 57,73-89,00 ms. Las pruebas usaron temperatura 0 y `enable_thinking` desactivado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,2 GB para los pesos en INT4, mas cache KV y estado Mamba; el modelo base en BF16 ocupa 55,6 GB.
-- GPU recomendadas: RTX 6000 Ada (todas las mediciones de la model card), A100 y H100 (kernel Marlin en SM 8.0+, Machete en Hopper).
-- Cabe en GPU de consumo con 24 GB o mas (por ejemplo RTX 4090) al ser SM 8.9 y usar Marlin, aunque no se aportan mediciones en esa GPU.
-- Despliegue: vLLM 0.24 a 0.33 con configuracion cero; las recetas optimizadas requieren 0.29 o superior, y MTP con reanudacion de estado Mamba requiere 0.30 o superior.
-- Flags relevantes: `--enable-prefix-caching`, `--prefix-match-unit 16`, `--mamba-ssm-cache-dtype bfloat16`, `--reasoning-parser qwen3`, `--max-num-seqs 8`.
-- Latencia: TTFT de 51-67 ms y turnos de 235-396 ms segun receta en una RTX 6000 Ada; 10,0-11,0 ms por token en decodificacion.
-- Throughput: no disponible; el autor declara explicitamente que las cifras miden latencia por turno, no throughput maximo.
+- VRAM estimada: el checkpoint INT4 ocupa unos 18,2 GB según la model card; la configuración medida añade 9 GiB de caché KV (bfloat16) y reserva 9663676416 bytes, con `--gpu-memory-utilization 0.92`.
+- GPU recomendadas: RTX 6000 Ada de 48 GB, hardware con el que se validaron las cifras de rendimiento. Otras GPU con al menos 24-32 GB de VRAM son plausibles pero no están validadas en la información proporcionada.
+- GPU de consumo: cabe en consumer GPU de gama alta con 24 GB o más (por ejemplo, RTX 4090/5090) solo si se reduce la longitud de contexto o el presupuesto de caché KV; no hay mediciones publicadas para esas tarjetas.
+- Despliegue: vLLM 0.29 o superior (probado con `0.36.0rc1.dev521+g628f5ce85`), con kernels Marlin y CUDA graphs; también carga en `transformers`. Compatibilidad con llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
+- Latencia y throughput: 171,64 tokens/s en un flujo con 512 tokens de salida; TTFT P95 de 243-245 ms y finalización P95 de respuestas cortas de 436-438 ms con hasta 8 peticiones concurrentes; 4,976 peticiones/s agregadas.
+- Borrador DFlash2 opcional: revisión INT4 publicada en Twu31/Qwen3.8-27B-DFlash2-INT8-LowLatency (rama `int4`), que debe cargarse junto al modelo principal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
+| Modelo | Cuantizacion | Contexto de servicio | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Twu31/Qwen3.8-27B-AWQ-INT4-ZhChat-MTP | 6,26B en safetensors (base 27B) | no disponible (recetas a 12.288) | INT4 W4A16 + lm_head INT8 | Apache 2.0 | Baja latencia conversacional con MTP |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | BF16 (55,6 GB) | Apache 2.0 | Modelo multimodal original |
-| z-lab/Qwen3.8-27B-DFlash2 | no disponible (5 capas, 3,85 GB) | no disponible | BF16 | no disponible | Borrador especulativo DFlash2 |
+| Twu31/Qwen3.8-27B-AWQ-INT4-ZhChat-MTP (este) | AutoRound W4A16 + salida INT8 | 12 288 tokens | 171,64 tok/s (1 flujo, 512 tokens) | Apache 2.0 | Hugging Face, 428 descargas, 9 likes |
+| Rama AWQ (`awq-llmcompressor`) del mismo repo | AWQ generada con llmcompressor | No disponible | No disponible | Apache 2.0 | Misma repo, rama separada |
+| Rama GPTQ (`gptq-llmcompressor`) del mismo repo | GPTQ generada con llmcompressor | No disponible | No disponible | Apache 2.0 | Misma repo, rama separada |
+| Qwen/Qwen3.8-27B (modelo base) | BF16 | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar precision frente a otras cuantizaciones del mismo modelo ni frente a modelos de tamano similar. Las variantes AWQ y GPTQ del propio autor (ramas `awq-llmcompressor` y `gptq-llmcompressor`) tienen, segun la model card, velocidad de servicio identica por construccion.
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no reporta ninguna evaluacion de precision tras la cuantizacion INT4; el impacto en calidad frente al base BF16 es desconocido.
-- Las cifras de latencia dependen de versiones concretas de vLLM y de flags especificas; recetas de versiones antiguas (0.24) son hasta un 75 % mas lentas en turno.
-- El rendimiento esta medido con un unico flujo y `--max-num-seqs 8`; no hay datos de concurrencia alta ni de throughput agregado.
-- Solo se declaran idiomas ingles y chino; no hay soporte declarado de castellano.
-- El uso de DFlash2 desactiva los aciertos finos de cache de prefijos del modelo completo, lo que penaliza el TTFT.
-- La cabeza MTP requiere vLLM 0.30 o superior para reanudar correctamente el estado Mamba; en versiones anteriores la decodificacion especulativa puede degradarse.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se heredan los del modelo base.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B antes de uso comercial.
-- El checkpoint lo publica un tercero (Twu31), no el equipo de Qwen; no hay garantia de mantenimiento ni de equivalencia exacta con el base.
+- El nombre del repositorio mantiene "AWQ", pero los pesos de `main` son AutoRound W4A16 en `compressed-tensors`; mezclar configuraciones de las ramas AWQ o GPTQ con el kernel esperado puede causar errores de carga.
+- El repositorio incluye el nombre "ZhChat" y solo declara inglés y chino; no hay evidencia de rendimiento en castellano.
+- La cuantización INT4 introduce degradación de precisión frente al modelo base; no se han publicado evaluaciones de calidad (MMLU, HumanEval, etc.) para cuantificar esa pérdida.
+- Las cifras de rendimiento provienen de una única configuración de hardware (RTX 6000 Ada) y de una versión concreta de vLLM; no se garantizan en otras GPU ni versiones.
+- La longitud de contexto validada es de 12 288 tokens; no se ha verificado el comportamiento con contextos mayores ni el coste de memoria correspondiente.
+- El schedule adaptativo DFlash2 está especificado para un máximo de 8 peticiones concurrentes; superarlo invalida las garantías de latencia medidas.
+- El texto generado puede variar con el tamaño de lote, según advierte el propio autor.
+- La torre de visión en BF16 y la cabeza MTP en BF16 no se cuantizan, lo que mantiene un consumo de VRAM no comprimido adicional al checkpoint INT4.
+- Licencia Apache 2.0: permite uso comercial; prevalecen los términos de la licencia del modelo base Qwen/Qwen3.8-27B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Twu31/Qwen3.8-27B-AWQ-INT4-ZhChat-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
-- Borrador especulativo DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- PR de vLLM sobre estado Mamba en decodificacion especulativa: https://github.com/vllm-project/vllm/pull/53945
-- PR de vLLM sobre reanudacion especulativa: https://github.com/vllm-project/vllm/pull/55178
-- PR de vLLM sobre cache de prefijos en el primer turno: https://github.com/vllm-project/vllm/pull/61589
+- Repositorio de pesos de la model card (con variantes AWQ/GPTQ/INT4): https://huggingface.co/Twu31/Qwen3.8-27B-AWQ-INT4-MTP-LowLatency
+- Borrador DFlash2 INT8/INT4: https://huggingface.co/Twu31/Qwen3.8-27B-DFlash2-INT8-LowLatency/tree/int4
+- Repositorio vLLM usado en las pruebas: https://github.com/vllm-project/vllm/tree/628f5ce85be7dcb296b5d41c1b665ebff0ddea93
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE

@@ -5,7 +5,7 @@
   "author": "loopdesk-ai",
   "url": "https://huggingface.co/loopdesk-ai/lipika-fontclip",
   "created_at": "2026-08-26T07:10:45.000Z",
-  "updated_at": "2026-09-19T02:24:15.000Z",
+  "updated_at": "2026-12-20T15:02:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",

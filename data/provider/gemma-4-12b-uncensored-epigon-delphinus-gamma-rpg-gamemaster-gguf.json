@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 5589,
+  "downloads_30d": 7202,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Définition de provider | Dictionnaire français - La langue française",
-      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/provider",
-      "snippet": "Définitions de « provider » Définition - La langue française Un « provider » est un terme anglais utilisé pour désigner un fournisseur …Read more"
-    },
-    {
-      "title": "service provider - Traduction française – Linguee",
-      "url": "https://www.linguee.fr/anglais-francais/traduction/service+provider.html",
-      "snippet": "De très nombreux exemples de phrases traduites contenant \"service provider\" – Dictionnaire français-anglais et moteur de recherche …Read more"
-    },
-    {
-      "title": "PROVIDER | English meaning - Cambridge Dictionary",
-      "url": "https://dictionary.cambridge.org/dictionary/english/provider",
-      "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
-    },
-    {
-      "title": "Provider - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Provider",
-      "snippet": "This disambiguation page lists articles associated with the title Provider. If an internal link incorrectly led you here, you may wish to …Read more"
-    },
-    {
-      "title": "information provider - Traduction française – Linguee",
-      "url": "https://www.linguee.fr/anglais-francais/traduction/information+provider.html",
-      "snippet": "De très nombreux exemples de phrases traduites contenant \"information provider\" – Dictionnaire français-anglais et moteur de …Read more"
-    }
-  ]
+  "sources": []
 }

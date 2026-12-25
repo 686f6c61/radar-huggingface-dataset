@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Tess-4.5-26B-A3B-NVFP4-NInfer-all es un artefacto cuantizado en formato propietario `.ninfer` (version v3) del modelo Tess-4.5-26B-A3B, un fine-tune orientado a agentes y programacion desarrollado por Migel Tissera sobre Thinking Machines' Inkling 2 Mini. El modelo base tiene 26,4 mil millones de parametros totales con 3,4 mil millones activos por token, lo que lo situa en la categoria de modelos MoE de eficiencia alta. Este artefacto concreto lo publica el usuario WaveCut y empaqueta en un unico fichero el modelo, su torre de vision, el drafter DSpark y el drafter DFlash2 de incoai.
+Tess-4.5-26B-A3B-NVFP4-NInfer-all es un artefacto de inferencia en formato `.ninfer` (NInfer v3) publicado por WaveCut a partir de Tess-4.5-26B-A3B de Migel Tissera, un fine-tune orientado a tareas agénticas y de programación sobre el modelo base Inkling 2 Mini de Thinking Machines. El modelo cuenta con 26,4B parámetros totales y 3,4B activos por token, con arquitectura de mezcla de expertos (MoE) y un diseño de transformer con bucles (*looped transformer*): 24 capas almacenadas que se ejecutan como 48 visitas, repitiendo tres veces las capas centrales 6 a 17.
 
-La relevancia de esta ficha radica en que no es un lanzamiento de modelo nuevo, sino un empaquetado de inferencia especializado: requiere NInfer-all (fork de NInfer mantenido por iamwavecut) y no funciona con NInfer upstream ni con motores convencionales como llama.cpp, vLLM u Ollama. El fichero ocupa 17,7 GiB y combina cuantizacion NVFP4 en los expertos enrutados, Q8_0 en atencion y expertos de capas finales, FP32 en router y normas, y Q8_G32 e IQ4_NL en los drafters. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+El artefacto empaqueta en un único archivo el modelo cuantizado a NVFP4, la torre de visión (Q8_0, basada en la del modelo base), un borrador especulativo DSpark re-cuantizado a IQ4_NL y el borrador DFlash2 de incoai. El archivo ocupa 18.995.885.056 bytes (17,7 GiB) y se distribuye bajo licencia Apache 2.0, con soporte para entrada de texto e imagen, tool calling y razonamiento.
 
-## Especificaciones tecnicas
+La relevancia práctica de esta publicación es acotada pero concreta: es un empaquetado de un solo archivo con cuantización NVFP4 pensada para GPUs NVIDIA recientes, con decodificación especulativa integrada (DSpark o DFlash2) y soporte de contexto de hasta 65.536 tokens en el servidor NInfer-all. Requiere forzosamente el fork NInfer-all de WaveCut; las compilaciones estándar de NInfer rechazan el archivo. En el momento de la ficha registra 1.058 descargas y 1 like.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer) y mezcla de expertos (MoE); 24 capas almacenadas ejecutadas como 48 visitas, con las capas 6-17 repetidas tres veces |
-| Parametros totales | 26,4B (26B en el nombre del artefacto) |
-| Parametros activos | 3,4B por token |
-| Longitud de contexto | Hasta 65.536 tokens configurados en el servidor (`--max-context 65536`) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, capas 0-19), Q8_0 (atencion, head, tabla de tokens, expertos capas 20-23, torre de vision), FP32 (router, convoluciones, controladores de bucle, normas), Q8_G32 (proyecciones DFlash2), IQ4_NL (DSpark drafter), BF16 (convoluciones y codebooks DFlash2, proyeccion de parches) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | MoE con transformer en bucle (*looped transformer*): 24 capas almacenadas, 48 visitas (capas 6-17 tres veces) |
+| Parámetros totales | 26,4B |
+| Parámetros activos | 3,4B por token |
+| Longitud de contexto | Hasta 65.536 tokens (configurable con `--max-context`) |
+| Tipos de cuantización | NVFP4 (expertos enrutados en capas 0-19), Q8_0 (atención, head, tabla de tokens, expertos en capas 20-23, torre de visión), Q8_G32, IQ4_NL (borrador DSpark), FP32 (router, convoluciones, controladores de bucle, normas), BF16 (tablas de Markov, convoluciones y codebooks) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` v3 (fichero unico de 18.995.885.056 bytes, 17,7 GiB); el modelo base se distribuye tambien en GGUF y NVFP4 GGUF |
+| Formato de pesos | `.ninfer` v3 (archivo único de 17,7 GiB, SHA-256 `244f32d55a02407dbcf55857e99df8c9383267968ac37d28196b94cdd3214b28`, 1.246 objetos) |
+| Tamaño del repo | 19,0 GB |
+| Librería | ninfer |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini emplea una arquitectura de transformer con bucles: 24 capas almacenadas que se ejecutan como 48 visitas, repitiendo tres veces las capas centrales 6-17. Es un modelo de mezcla de expertos con 26,4B de parametros totales y 3,4B activos por token. La cuantizacion del artefacto respeta la estructura original del GGUF de referencia: los expertos enrutados de las capas 0-19 en NVFP4, la atencion y los expertos de las capas 20-23 en Q8_0, y router, convoluciones, controladores de bucle y normas en FP32.
+El modelo base es una mezcla de expertos de 26,4B parámetros con 3,4B activos por token. La innovación estructural más destacable es el esquema en bucle: 24 capas almacenadas se recorren como 48 visitas, con las capas centrales (6 a 17) ejecutadas tres veces. Los expertos enrutados de las capas 0 a 19 se almacenan en NVFP4, mientras que la atención, la head, la tabla de tokens y los expertos de las capas 20 a 23 usan Q8_0; el router, las convoluciones, los controladores de bucle y las normas permanecen en FP32. La torre de visión es idéntica tensor a tensor a la del modelo base Inkling 2 Mini, con matrices Q8_0, vectores FP32 y proyección de parches en BF16 (346 MB frente a 642 MB en BF16).
 
-Tess-4.5 es un fine-tune de Migel Tissera orientado a tareas agenticas y de programacion. El artefacto incluye ademas dos drafters para decodificacion especulativa: DSpark (re-cuantizado a IQ4_NL con cuantizacion ponderada por entrada y tablas de Markov en BF16) y DFlash2 de incoai (entrenado para el modelo base, con proyecciones Q8_G32 y convoluciones y codebooks en BF16). La torre de vision es identica tensor a tensor a la del modelo base y se toma de `mmproj-Inkling-2-Mini-Q8_0.gguf` de ggml-org. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+No se dispone en la información proporcionada de detalles sobre el conjunto de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Sí se menciona el uso de decodificación especulativa con dos borradores alternativos: DSpark (re-cuantizado de BF16 a IQ4_NL con cuantización ponderada por entrada) y DFlash2 de incoai, entrenado para el modelo base con proyecciones Q8_G32. NInfer-all también expone un parámetro `--expert-r`, orientado a reducir memoria de GPU.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a tareas agenticas.
-- Programacion y asistencia de codigo, segun los tags `agentic` y `coding`.
-- Vision: pipeline `image-text-to-text` con torre de vision Q8_0 incluida en el mismo fichero.
-- Soporte de tool calling / function calling.
-- Razonamiento multi-paso para agentes.
-- Decodificacion especulativa con dos drafters alternativos (DSpark por defecto, DFlash2 opcional con `--spec dflash2 --draft-min-p 0.5`).
-- Servidor compatible con los protocolos OpenAI y Anthropic en el puerto 8080.
-- Multilingue: solo ingles declarado.
+- Generación de texto en inglés con modo de razonamiento.
+- Entrada multimodal de texto e imagen (pipeline image-text-to-text, torre de visión Q8_0).
+- Generación de código y tareas de programación, según los tags del artefacto.
+- Soporte de tool calling y function calling.
+- Capacidades agénticas y de razonamiento multi-paso.
+- Decodificación especulativa integrada: DSpark por defecto, DFlash2 opcional (`--spec dflash2 --draft-min-p 0.5`) o desactivada (`--spec none`).
+- Servidor compatible con las APIs de OpenAI y Anthropic en el puerto 8080.
 
 ## Casos de uso
 
-- Agentes de programacion autonomos: el modelo puede ejecutar bucles de razonamiento multi-paso con tool calling, integrarse en un servidor compatible con OpenAI y Anthropic y encadenar llamadas a herramientas de edicion de codigo o ejecucion de tests.
-- Asistencia de codigo con contexto largo: los 65.536 tokens de ventana permiten cargar repositorios o ficheros extensos junto con el historial de conversacion, util para revision de cambios y refactorizaciones.
-- Analisis de capturas y diagramas: la torre de vision integrada permite pasar imagenes junto con texto para depurar interfaces, leer diagramas de arquitectura o interpretar errores en pantalla.
-- Pipelines de CI/CD con agentes: el servidor expone API compatible con OpenAI, de modo que se puede conectar a orquestadores existentes para tareas de triaje de fallos, generacion de parches o resumenes de PR.
-- Despliegue en estaciones de trabajo con GPU NVIDIA: al caber en un fichero de 17,7 GiB con cuantizacion NVFP4, es adecuado para entornos locales con una sola GPU de gama alta, sin depender de servicios en la nube.
-- Evaluacion de decodificacion especulativa: los dos drafters incluidos permiten comparar latencia y throughput entre DSpark y DFlash2 en un mismo artefacto, util para investigacion sobre inferencia acelerada.
-- Chat multimodal interno: conversaciones multi-turno con imagenes y texto para soporte tecnico o documentacion, siempre en ingles.
+- Asistencia de código en local: el modelo está orientado a programación y soporta tool calling, por lo que puede integrarse en un IDE o pipeline de CI/CD con un servidor OpenAI-compatible expuesto en el puerto 8080.
+- Agentes multi-paso: sus capacidades agénticas y el contexto de hasta 65.536 tokens permiten cadenas de llamadas a herramientas con estado persistente y razonamiento intermedio.
+- Tareas sobre capturas o documentos escaneados: la torre de visión permite describir imágenes, extraer texto o razonar sobre previsualizaciones de UI junto con el contexto textual.
+- Generación acelerada desplegada en NVIDIA: con solo 3,4B parámetros activos por token y decodificación especulativa DSpark/DFlash2, encaja en escenarios donde la latencia por token es crítica.
+- Evaluación y benchmark de artefactos NVFP4: útil para quienes comparan la calidad de la cuantización FP4 frente al original del modelo base o frente a la cuantización GGUF del autor.
+- Servidores internos con protocolo Anthropic o OpenAI: al hablar ambos protocolos, puede sustituir a endpoints comerciales en herramientas que esperan esas APIs sin modificar el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 17,7 GiB; se necesita al menos esa cantidad de VRAM para cargarlo completo, mas overhead de contexto y cache KV. Con `--max-context 65536` el consumo adicional de cache KV no esta especificado en la informacion disponible.
-- GPU recomendadas: NVIDIA con soporte CUDA. La imagen Docker se ofrece en variantes `cuda13.4` y `cuda12.9` (esta ultima indicada para Tesla V100).
-- Cabe en GPU consumer de gama alta con 24 GB o mas de VRAM (por ejemplo RTX 4090), aunque el margen para contexto largo sera limitado.
-- Opciones de despliegue: exclusivamente NInfer-all (fork `iamwavecut/ninfer-all`, release `2026-11-27.5` o posterior; build compatible `2026-12-17.4`), en Linux y Windows, o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. NInfer upstream rechaza el fichero. No hay soporte declarado para llama.cpp, vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. El artefacto incluye decodificacion especulativa (DSpark por defecto, DFlash2 opcional) para reducir latencia, pero no se publican cifras.
+- El archivo único pesa 17,7 GiB, de modo que la inferencia completa requiere GPUs con al menos ese margen de VRAM más el estado de contexto; con `--max-context 65536` la memoria adicional será apreciable.
+- La cuantización NVFP4 está soportada por GPUs NVIDIA con aceleración FP4 (arquitecturas Blackwell y posteriores). Se recomienda comprobar compatibilidad antes de desplegar.
+- Imágenes Docker disponibles: `ghcr.io/iamwavecut/ninfer-all:cuda13.4` y `cuda12.9` (esta última para Pascal y Volta).
+- Requiere exclusivamente el fork NInfer-all (rama `master`, release `2026-11-27.5` o posterior). Stock NInfer rechaza el archivo.
+- Despliegue: `ninfer-serve` en Linux y Windows con GPU NVIDIA, con imagen Docker opcional (`--gpus all -p 8080:8080`).
+- Opciones de ahorro: parámetro `--expert-r` para reducción de memoria y desactivación de borradores con `--spec none`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
-|---|---|---|---|---|---|
-| Tess-4.5-26B-A3B-NVFP4-NInfer-all | 26,4B totales, 3,4B activos | 65.536 tokens | Apache 2.0 | `.ninfer` v3, solo NInfer-all | Incluye vision, DSpark y DFlash2 en un fichero |
-| migtissera/Tess-4.5-26B-A3B | 26,4B totales, 3,4B activos | no disponible | Apache 2.0 (segun el artefacto derivado) | Pesos originales del fine-tune | Modelo base del que deriva este artefacto |
-| Thinking Machines Inkling 2 Mini | 26,4B totales, 3,4B activos | no disponible | no disponible | GGUF y otros | Modelo base original; la torre de vision de Tess es identica |
-| incoai/Inkling-2-Mini-DFlash2 | Drafter (no es un modelo completo) | no aplica | no disponible | Pesos del drafter | Drafter de decodificacion especulativa incluido en el artefacto |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all | 26,4B | 3,4B | 65.536 | Apache 2.0 | `.ninfer` v3 | Este artefacto; requiere NInfer-all |
+| migtissera/Tess-4.5-26B-A3B | 26,4B | 3,4B | no disponible | Apache 2.0 | safetensors/GGUF (original) | Modelo base del artefacto |
+| migtissera/Tess-4.5-26B-A3B-GGUF | 26,4B | 3,4B | no disponible | Apache 2.0 | GGUF (NVFP4) | Origen de los pesos y torre de visión |
+| thinkingmachines/Inkling-2-Mini | 26,4B | 3,4B | no disponible | no disponible | safetensors/GGUF | Modelo base original del fine-tune |
+| incoai/Inkling-2-Mini-DFlash2 | — | — | — | no disponible | no disponible | Borrador DFlash2 incluido en el paquete |
 
 ## Limitaciones y advertencias
 
-- Dependencia critica de motor: el fichero solo funciona con NInfer-all, un fork mantenido por un particular; NInfer upstream lo rechaza. Esto limita la portabilidad y el soporte a largo plazo.
-- El autor del fork solicita patrocinadores porque paga las GPU de su bolsillo; el mantenimiento futuro del motor no esta garantizado.
-- Solo ingles declarado: no hay soporte multilingue verificado.
-- Riesgo de alucinacion no cuantificado: no se publican benchmarks ni evaluaciones de fiabilidad.
-- La cuantizacion NVFP4 en expertos y Q8_0 en atencion puede degradar la precision frente al modelo en BF16; no se aportan mediciones de la perdida.
-- El drafter DFlash2 fue entrenado para el modelo base Inkling 2 Mini, no especificamente para el fine-tune Tess-4.5, por lo que su eficacia en este modelo no esta verificada en la informacion disponible.
-- Licencia Apache 2.0 en el artefacto, pero conviene verificar la licencia del modelo base Inkling 2 Mini y del fine-tune original antes de uso comercial en produccion.
-- El repositorio tiene muy poca traccion (985 descargas, 1 like) y fue creado en noviembre de 2026; no hay evidencia de uso en produccion.
-- Requiere GPU NVIDIA; no hay soporte declarado para CPU, Apple Silicon ni ROCm.
+- Soportado únicamente en inglés (`language: en`); no se declara cobertura multilingüe.
+- Requiere NInfer-all, un fork mantenido por una sola persona; las builds oficiales de NInfer no cargan el archivo. Dependencia fuerte de un mantenedor individual con petición explícita de patrocinio para sus costes de GPU.
+- La cuantización NVFP4 puede degradar ligeramente la calidad respecto al modelo base; no hay benchmarks publicados que permitan verificar el impacto.
+- La decodificación especulativa y el borrador DSpark han sido re-cuantizados por el autor del artefacto; cambios en los borradores respecto al GGUF original no están avalados por los autores originales.
+- Riesgo de alucinación habitual en modelos de 26B densos/MoE pequeños, especialmente en contexto largo (>32K tokens) cuando la información relevante cae en la mitad intermedia.
+- Aunque la licencia es Apache 2.0, el modelo base y los borradores provienen de repositorios cuyos términos adicionales no se detallan en la model card; revisar antes de uso comercial.
+- El tamaño de 17,7 GiB hace inviable su uso en GPUs de consumo con menos de 24 GB de VRAM salvo reduciendo contexto y usando `--expert-r`.
+- No se han publicado resultados de benchmarks que permitan comparar con alternativas de la misma categoría.
 
 ## Enlaces
 
-- Artefacto en Hugging Face: https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all
-- Modelo base Tess-4.5-26B-A3B: https://huggingface.co/migtissera/Tess-4.5-26B-A3B
-- GGUF NVFP4 de Tess-4.5-26B-A3B: https://huggingface.co/migtissera/Tess-4.5-26B-A3B-GGUF
-- Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Drafter DFlash2 de incoai: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Motor NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
-- Release compatible 2026-12-17.4: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Release 2026-11-27.5: https://github.com/iamwavecut/ninfer-all/tree/2026-11-27.5
-- Contacto del autor del fork: https://selit.ski/#contact
+- [Hugging Face: WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all](https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all)
+- [Modelo base: migtissera/Tess-4.5-26B-A3B](https://huggingface.co/migtissera/Tess-4.5-26B-A3B)
+- [GGUF de origen: migtissera/Tess-4.5-26B-A3B-GGUF](https://huggingface.co/migtissera/Tess-4.5-26B-A3B-GGUF)
+- [Modelo original: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
+- [Borrador DFlash2: incoai/Inkling-2-Mini-DFlash2](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2)
+- [Repositorio NInfer-all](https://github.com/iamwavecut/ninfer-all)
+- [Releases de NInfer-all](https://github.com/iamwavecut/ninfer-all/releases/latest)
+- [Contacto del mantenedor](https://selit.ski/#contact)

@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/GameScaling-2B-S3-i1-GGUF",
   "created_at": "2026-12-22T15:20:15.000Z",
-  "updated_at": "2026-12-23T17:10:17.000Z",
+  "updated_at": "2026-12-24T19:11:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 441,
+  "downloads_30d": 488,
   "trending_score": 0,
   "parameters": 2390384448,
   "parameters_human": "2.39B",

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mseo3/klear8b-v12s40-opd-plain-planlines-t30b54-s10",
+  "slug": "mseo3-klear8b-v12s40-opd-plain-planlines-t30b54-s10",
+  "author": "mseo3",
+  "url": "https://huggingface.co/mseo3/klear8b-v12s40-opd-plain-planlines-t30b54-s10",
+  "created_at": "2026-12-25T09:05:13.000Z",
+  "updated_at": "2026-12-25T09:09:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16392939779,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Use Pinterest Try On AI Feature 2026 - YouTube",
+      "url": "https://www.youtube.com/watch?v=XF1ln0Oi5JE",
+      "snippet": "May 20, 2026 · This Pinterest tutorial explains how to access the Try On feature, navigate the camera tools, and explore AI-powered …"
+    }
+  ]
+}

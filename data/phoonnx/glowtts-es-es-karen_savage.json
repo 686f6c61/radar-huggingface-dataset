@@ -5,7 +5,7 @@
   "author": "Phoonnx",
   "url": "https://huggingface.co/Phoonnx/glowtts-es-es-karen_savage",
   "created_at": "2026-11-14T22:56:53.000Z",
-  "updated_at": "2026-11-16T11:41:37.000Z",
+  "updated_at": "2026-12-24T18:36:31.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

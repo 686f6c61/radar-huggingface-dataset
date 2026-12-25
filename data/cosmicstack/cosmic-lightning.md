@@ -2,91 +2,85 @@
 
 ## Resumen
 
-Cosmic Lightning es un modelo de lenguaje causal compacto desarrollado por Cosmic Stack, publicado en Hugging Face bajo licencia Apache 2.0. Con aproximadamente 1.729 millones de parametros (dato extraido de los pesos safetensors del repositorio), esta orientado a inferencia eficiente en tareas de generacion de texto, codigo, resumen y seguimiento de instrucciones, sin requerir hardware de gama alta.
+Cosmic Lightning es un ajuste fino (fine-tune) del modelo LiquidAI/LFM3-1.7B de Liquid AI, publicado por el usuario cosmicstack en Hugging Face. El modelo se ha entrenado mediante destilacion a nivel de secuencia usando respuestas generadas por Qwen/Qwen3-8B como profesor, con el objetivo de trasladar parte de las capacidades conversacionales de un modelo de 8.000 millones de parametros a un modelo base de aproximadamente 1.700 millones.
 
-El modelo se presenta como una alternativa ligera para despliegues tanto en la nube como en entornos de recursos limitados, y su licencia permisiva lo hace apto para uso comercial sin restricciones relevantes. La model card indica que fue entrenado con un corpus diverso que incluye texto web de calidad, documentacion tecnica y repositorios de codigo, aunque no se detallan cifras concretas de tokens ni la fecha de corte del conocimiento.
+Se trata de un modelo de generacion de texto con 1.728.801.536 parametros y pesos en formato safetensors, compatible con la libreria transformers (requiere transformers>=5.23.0). El ajuste se realizo entrenando un adaptador LoRA que posteriormente se fusiono con los pesos base, modificando 142 de los 286 tensores de peso del modelo original.
 
-Su relevancia actual radica en la demanda creciente de modelos pequenos y eficientes que puedan ejecutarse en GPUs de consumo o incluso en CPU, cubriendo el hueco entre los LLM propietarios de gran tamano y las necesidades de desarrolladores que buscan soluciones open source verificables y auditables. Cabe senalar que el modelo es muy reciente (publicado en octubre de 2026) y cuenta con muy poca traccion en la comunidad (168 descargas y 9 likes en el momento de la ficha), por lo que no existen evaluaciones independientes publicadas.
+Su relevancia radica en que muestra un caso de destilacion ligera y de bajo coste (1.360 ejemplos de entrenamiento a partir de prompts de OpenAssistant/oasst2) sobre una arquitectura reciente como LFM3, con una licencia abierta para uso comercial bajo condiciones (LFM Open License v1.0). Es un modelo orientado a conversacion en ingles y a despliegues con requisitos moderados de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal optimizado (etiquetado como "lfm3" en los tags; detalles concretos no disponibles) |
-| Parametros totales | 1.728.801.536 (~1,73 B) |
-| Parametros activos | no disponible (no consta si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en FP16 segun ejemplos de la model card) |
-| Idiomas soportados | Ingles (con "soporte de contexto multilingue" segun el autor, sin detalle) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Derivada de LiquidAI/LFM3-1.7B (detalles de la arquitectura base no disponibles en la informacion proporcionada) |
+| Parametros totales | 1.728.801.536 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se detallan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | LFM Open License v1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un "modelo de lenguaje causal optimizado basado en Transformer", sin especificar detalles tecnicos concretos como numero de capas, dimensiones ocultas, cabezas de atencion, uso de mecanismos como GQA/MLA o tecnicas de entrenamiento avanzadas. El tag "lfm3" presente en el repositorio sugiere una relacion con la familia de arquitecturas LFM (Liquid Foundation Models), que combinan capas convolucionales y de atencion, pero el autor no lo documenta, por lo que no puede afirmarse con certeza.
+El modelo parte de LiquidAI/LFM3-1.7B y aplica un ajuste fino supervisado por destilacion de secuencia: se generaron respuestas con Qwen/Qwen3-8B para 1.360 prompts procedentes de OpenAssistant/oasst2 y se entreno un adaptador LoRA sobre el modelo base para imitar esas respuestas. El adaptador se fusiono posteriormente en los pesos, afectando a 142 de los 286 tensores. No se especifica en la informacion disponible si hubo etapas adicionales de RLHF o DPO, ni la composicion exacta del dataset mas alla de los prompts de oasst2.
 
-Sobre el entrenamiento, se indica que uso modelado estandar del lenguaje con prediccion del siguiente token sobre un corpus diverso: texto web de alta calidad y documentacion, repositorios de codigo y documentacion tecnica, y recursos multilingues. No se publican cifras de tokens de entrenamiento, composicion detallada del dataset ni si se aplicaron fases de RLHF, DPO u otro alineamiento posterior al preentrenamiento. El autor menciona entrenamiento distribuido optimizado y evaluacion continua durante el proceso, sin datos verificables.
+El entrenamiento se realizo con el modo de pensamiento desactivado (enable_thinking=False), lo que implica que el modelo no genera cadenas de razonamiento explicitas con etiquetas think. Como metrica de evaluacion se reporta la perdida sobre 78 respuestas del profesor mantenidas fuera del entrenamiento: 1,0438 antes del ajuste y 0,7917 despues. El propio autor advierte de que esta perdida mide similitud con las respuestas del profesor y no constituye un benchmark de calidad general.
 
 ## Capacidades
 
-- Generacion de texto coherente para dominios variados (escritura creativa, redaccion general).
-- Generacion de codigo: fragmentos, funciones y scripts (la model card incluye ejemplos en Python).
-- Resumencion de documentos, articulos y contenido largo.
-- Respuesta a preguntas factuales y analiticas.
-- Seguimiento de instrucciones en lenguaje natural.
-- Soporte multilingue parcial: el modelo esta centrado en ingles, con "soporte de contexto multilingue" segun el autor, sin detalle de idiomas concretos.
-- No se documenta soporte de tool calling / function calling.
-- No se documentan capacidades de agentes, razonamiento multi-paso, vision ni audio.
+- Generacion de texto en ingles con orientacion conversacional (etiqueta conversational).
+- Destilacion de respuestas de un modelo profesor de mayor tamano (Qwen3-8B), lo que busca mejorar la calidad de las respuestas respecto al modelo base.
+- Modo de pensamiento desactivado durante el entrenamiento (enable_thinking=False): no se espera razonamiento explicito con etiquetas think.
+- Compatibilidad con la libreria transformers (>=5.23.0) y con endpoints compatibles segun los metadatos del Hub.
+- Capacidades de tool calling, function calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
 
 ## Casos de uso
 
-- **Generacion de codigo asistida en el editor:** dada su capacidad documentada de escribir funciones y scripts en Python, puede integrarse en plugins de autocompletado locales donde la latencia importa y el modelo debe ejecutarse en hardware de consumo.
-- **Resumencion de documentos y articulos:** adecuado para condensar contenido largo en entornos donde no se requiere ventana de contexto extrema; conviene verificar el rendimiento en documentos cercanos al limite de contexto, que no esta publicado.
-- **Chatbots de dominio general:** su perfil de seguimiento de instrucciones y generacion conversacional lo hace util para asistentes simples de una sola tarea, tras un fine-tuning ligero con la API de `Trainer` que el propio autor documenta.
-- **Prototipado rapido de aplicaciones LLM:** el ejemplo con `pipeline("text-generation")` permite integrarlo en minutos con la libreria `transformers`, util para validar ideas antes de escalar a modelos mayores.
-- **Despliegue en edge y dispositivos con GPU modesta:** con 1,73 B de parametros y un requisito minimo declarado de 8 GB de VRAM en FP16, cabe en GPUs de consumo para inferencia local sin depender de servicios externos.
-- **Fine-tuning para dominios especificos:** la model card incluye receta de fine-tuning (3 epocas, learning rate 2e-5, batch 4), lo que facilita adaptarlo a corpus juridicos, medicos o internos de empresa con 16 GB o mas de VRAM.
-- **Clasificacion y extraccion de datos semiestructurados:** como modelo pequeno de instruccion, puede emplearse en pipelines de procesamiento de texto (extraccion de campos, normalizacion) donde modelos mayores resultan innecesarios y costosos.
+- Asistente conversacional en ingles: el modelo esta ajustado sobre prompts de oasst2, un dataset de conversaciones multi-turno, por lo que es adecuado para chatbots de proposito general en ingles con requisitos de hardware moderados.
+- Destilacion de conocimiento en produccion: sirve como ejemplo reproducible de como trasladar respuestas de un modelo profesor (Qwen3-8B) a un modelo de 1,7B para reducir costes de inferencia manteniendo un estilo de respuesta similar.
+- Prototipado rapido con transformers: al cargarse directamente con transformers>=5.23.0 y pesos safetensors, permite integrarse en pipelines de Python sin conversiones adicionales.
+- Evaluacion de tecnicas de ajuste LoRA fusionado: el modelo documenta exactamente cuantos tensores se modificaron (142 de 286) y la perdida antes y despues, lo que lo convierte en un caso de estudio para investigadores que comparan metodos de destilacion.
+- Generacion de respuestas en entornos con GPU de gama media: con 1,7B de parametros, es viable desplegarlo en GPUs consumer para tareas de generacion de texto en ingles.
+- Base para ajustes posteriores: al estar bajo LFM Open License v1.0 y con pesos abiertos, puede utilizarse como punto de partida para fine-tunes especificos de dominio en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma de forma cualitativa que el modelo logra "buenos resultados en benchmarks estandar" y que esta "optimizado para latencia y throughput", pero no incluye numeros concretos ni comparativas, y no existen evaluaciones independientes.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion reportado es la perdida sobre 78 respuestas del profesor mantenidas fuera del entrenamiento: 1,0438 antes del ajuste y 0,7917 despues, metrica que el autor indica explicitamente que no es un benchmark de calidad general.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia:** 8 GB en FP16 segun la model card; en la practica, 1,73 B de parametros en FP16 ocupan unos 3,5 GB solo de pesos, por lo que el requisito declarado incluye margen para KV cache y activaciones. Con cuantizacion a 4 bits (si se generan versiones GGUF, no disponibles actualmente) caberia en GPUs de 4-6 GB.
-- **GPU recomendadas:** NVIDIA con soporte CUDA; el autor menciona H100, A100 y RTX 4090 como configuracion optima, aunque para un modelo de este tamano son claramente sobredimensionadas para inferencia.
-- **Consumer GPUs:** si cabe; cualquier GPU con 8 GB de VRAM o mas (RTX 3060, RTX 4060 Ti, RTX 4070) deberia ejecutarlo en FP16. La model card indica que tambien puede ejecutarse en CPU (con 4 GB de RAM minima declarados, en la practica conviene mas).
-- **Fine-tuning:** 16 GB o mas de VRAM segun el autor.
-- **Opciones de despliegue:** la libreria base es `transformers` (con `torch` y `accelerate`), por lo que es compatible con pipelines de Hugging Face y, en principio, con `text-generation-inference` (TGI) y vLLM al tratarse de pesos safetensors estandar. No hay pesos GGUF publicados, por lo que llama.cpp y Ollama no estan disponibles de forma directa sin conversion propia (el tag `custom_code` puede complicar la compatibilidad con runtimes alternativos).
-- **Latencia y throughput:** no disponibles; el autor solo afirma cualitativamente que esta optimizado para ambas metricas.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1.728.801.536 parametros, en precision completa (fp32) requeriria aproximadamente 6,9 GB de VRAM; en fp16/bf16, alrededor de 3,5 GB; en cuantizacion de 8 bits, en torno a 1,8 GB; en 4 bits, aproximadamente 1 GB (estimaciones derivadas del numero de parametros, no publicadas por el autor).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU consumer: por tamano (1,7B), es compatible con GPUs consumer de gama media y alta, aunque el autor no publica requisitos especificos.
+- Opciones de despliegue: transformers (>=5.23.0) es la via documentada; endpoints compatibles segun los metadatos del Hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Longitud de contexto | Licencia | Benchmarks publicados |
-|---|---|---|---|---|
-| Cosmic Lightning | ~1,73 B | no disponible | Apache 2.0 | no disponibles |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens (128k con YaRN) | Apache 2.0 | MMLU, HumanEval, GSM8K y otros publicados |
-| Llama 3.2 1B Instruct | 1,24 B | 131.072 tokens | Licencia Llama 3.2 (restricciones de uso) | MMLU, GSM8K, IFEval y otros publicados |
-| Gemma 2 2B | 2,6 B | 8.192 tokens | Licencia Gemma (restricciones de uso) | MMLU, GSM8K y otros publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| cosmicstack/cosmic-lightning | 1.728.801.536 | No disponible | LFM Open License v1.0 | Hugging Face (0 descargas, 20 likes) | Fine-tune por destilacion de LFM3-1.7B con Qwen3-8B |
+| LiquidAI/LFM3-1.7B | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | Hugging Face | Modelo base del que deriva Cosmic Lightning |
+| Qwen/Qwen3-8B | No disponible en la informacion proporcionada (aproximadamente 8B por el nombre) | No disponible | No disponible en la informacion proporcionada | Hugging Face | Profesor usado para generar las respuestas de destilacion |
 
-Frente a estas alternativas, Cosmic Lightning ofrece una licencia Apache 2.0 sin restricciones (ventaja sobre Llama y Gemma) y un tamano similar a Qwen2.5-1.5B, pero carece de benchmarks publicados, documentacion de contexto y ecosistema de cuantizaciones, lo que dificulta su evaluacion objetiva frente a rivales mas maduros.
+Los datos de parametros, contexto y licencia de los modelos comparables no estan disponibles en la informacion proporcionada mas alla de lo indicado.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos:** no documentados por el autor; al tratarse de un modelo entrenado con texto web, cabe esperar sesgos tipicos de este tipo de corpus, sin auditorias publicadas.
-- **Riesgo de alucinacion:** reconocido explicitamente en la model card; el propio autor recomienda verificacion de hechos en aplicaciones de alto riesgo.
-- **Limitaciones de idioma:** centrado en ingles; el soporte multilingue es vago y no cuantificado, por lo que su uso en castellano debe validarse previamente.
-- **Longitud de contexto:** no publicada; el autor advierte degradacion de rendimiento en documentos largos cercanos al limite de tokens.
-- **Corte de conocimiento:** existe un corte temporal de los datos de entrenamiento no especificado, por lo que no conocera eventos recientes.
-- **Licencia:** Apache 2.0 permite uso comercial, modificacion y redistribucion sin restricciones relevantes; solo exige conservar avisos de licencia.
-- **Madurez del proyecto:** modelo muy reciente, con apenas 168 descargas, sin evaluaciones independientes, sin versiones cuantizadas y con tag `custom_code` que puede requerir revision del codigo antes de ejecutarlo (riesgo de seguridad habitual en repositorios con codigo personalizado).
-- **Usos fuera de ambito:** el autor excluye explicitamente decisiones criticas autonomas (medico, legal, financiero), generacion de contenido danino y suplantacion de identidad.
+- Entrenado unicamente en ingles: no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- Riesgo de alucinacion: es un modelo de 1,7B ajustado por imitacion de un profesor de 8B; la perdida reportada mide similitud con el profesor, no veracidad.
+- El conjunto de entrenamiento es pequeno (1.360 ejemplos), lo que puede limitar la generalizacion a dominios no representados en oasst2.
+- Modo de pensamiento desactivado (enable_thinking=False): no se espera razonamiento explicito con etiquetas think; el autor indica que fue entrenado asi y no cubre ese regimen.
+- Requiere transformers>=5.23.0, lo que puede suponer problemas de compatibilidad con entornos con versiones anteriores.
+- Licencia LFM Open License v1.0 (license: other): es necesario revisar los terminos del archivo LICENSE antes de uso comercial, ya que no es una licencia permisiva estandar como Apache 2.0 o MIT.
+- El modelo tiene 0 descargas y 20 likes en el momento de la consulta: es un proyecto reciente (creado el 2026-10-29) sin validacion comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cosmicstack/cosmic-lightning
-- Perfil del autor (Cosmic Stack): no disponible mas alla del repositorio indicado
-- Paper tecnico: no disponible
-- Blog o anuncio oficial: no disponible
-- Demo online: no disponible
+- Modelo en Hugging Face: https://huggingface.co/cosmicstack/cosmic-lightning
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/hotheadhacker/cosmic-lightning
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Modelo profesor: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset de prompts: https://huggingface.co/datasets/OpenAssistant/oasst2

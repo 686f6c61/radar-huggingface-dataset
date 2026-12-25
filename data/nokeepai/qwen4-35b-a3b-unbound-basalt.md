@@ -1,82 +1,86 @@
 # nokeepai/Qwen4-35B-A3B-Unbound-Basalt
 
 ## Resumen
-Qwen4-35B-A3B-Unbound-Basalt es una distribucion cuantizada del modelo Qwen4-35B-A3B-Unbound v2.0, publicada por nokeep labs bajo el identificador nokeepai/Qwen4-35B-A3B-Unbound-Basalt. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones de parametros activos, derivado del modelo base Qwen4-35B-A3B-Unbound, que a su vez fue reconstruido por nokeep labs a partir de los pesos BF16 verificados de Qwen/Qwen4-35B-A3B mediante un pipeline propietario de edicion de pesos y alineacion post-entrenamiento.
+Qwen4-35B-A3B-Unbound-Basalt es un paquete de conversión y cuantización publicado por nokeep labs (nokeepai) sobre su propio modelo base Qwen4-35B-A3B-Unbound v2.0, un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos derivado de Qwen/Qwen4-35B-A3B. No es un modelo entrenado desde cero: el repositorio contiene pesos ya convertidos al formato propietario Basalt, pensado para servir sobre GPU NVIDIA Blackwell (sm_120) con cuatro variantes de precisión distintas.
 
-La particularidad de esta publicacion es que no contiene pesos en BF16, sino cuatro paquetes cuantizados en formatos propietarios de NVIDIA Blackwell (sm_120): NVFP4 y MXFP8, con tablas de embedding por capa (PLE) en precision IQ4_NL o Q8_0. El pipeline declarado es image-text-to-text, por lo que el modelo conserva capacidades de vision, y soporta los idiomas ingles, chino y multilingue. Su relevancia actual radica en que ofrece una via de despliegue de un MoE de 35B en GPUs Blackwell con requisitos de VRAM reducidos (desde 32,02 GiB) y con un perfil declarado de baja tasa de rechazo (uncensored), lo que lo hace interesante para investigacion sobre alineacion y para aplicaciones que requieren respuestas directas sin capas de seguridad.
+El objetivo del release es doble: ofrecer pesos listos para producción con cuantizaciones nativas de hardware (NVFP4 y MXFP8) en GPUs Blackwell, y distribuir una variante "uncensored" del modelo que responde a peticiones sensibles sin negativas por capas. Los cuatro packs se han verificado en ejecución en sm_120 con el runtime basalt v0.10.0, incluyendo pruebas de prosa multilingüe, código Python, aritmética y OCR de visión.
 
-## Especificaciones tecnicas
+Resulta relevante por su volumen de descargas (más de 1,3 millones) y por ser una de las primeras distribuciones en activar MXFP8 y NVFP4 en un MoE de este tamaño con decodificación especulativa nativa (DFlash-2), alcanzando cientos de tokens por segundo en tareas de generación de código. El repositorio ocupa 713,1 GB por alojar cuatro packs de pesos más artefactos auxiliares.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), derivada de Qwen4-35B-A3B; pipeline image-text-to-text |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
-| Longitud de contexto | 32.768 tokens verificados en runtime (--max-context 32768); no se indica un maximo nativo distinto |
-| Tipos de cuantizacion | NVFP4, NVFP4-PLE-Q8_0, MXFP8, MXFP8-PLE-Q8_0; PLE en IQ4_NL o Q8_0 |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue; verificacion runtime en EN/DE/RU |
-| Licencia | Apache-2.0 + NOTICE |
-| Formato de pesos | .basalt (formato propietario de nokeep labs para NVIDIA Blackwell sm_120) |
+| Arquitectura | Transformer MoE (mezcla de expertos), derivada de Qwen/Qwen4-35B-A3B; expertos enrutados 0–39 |
+| Parametros totales | 35B (según denominación del modelo) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | 32.768 tokens en las pruebas de verificación (`--max-context 32768`); valor máximo de entrenamiento no disponible |
+| Tipos de cuantizacion | NVFP4 (IQ4_NL PLE), NVFP4 + Q8_0 PLE, MXFP8 (IQ4_NL PLE), MXFP8 + Q8_0 PLE; KV cache int8 |
+| Idiomas soportados | en, zh, multilingual (etiquetas del repo); pruebas verificadas en EN/DE/RU |
+| Licencia | Apache-2.0 con NOTICE adicional (atribución apreciada en APIs alojadas) |
+| Formato de pesos | `.basalt` (formato propietario del runtime basalt); cuatro packs separados |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura MoE con 35B parametros totales y 3B activos, lo que permite una inferencia mas rapida que un modelo denso de tamano equivalente. Los expertos enrutados (indices 0-39) se cuantizan directamente a MXFP8 o NVFP4 desde los pesos BF16 verificados de la v2.0. Las tablas de embedding por capa (PLE) admiten IQ4_NL o Q8_0; segun la model card, el upstream de Basalt no soporta PLE en BF16, por lo que MXFP8-PLE-Q8_0 es la version de mayor precision disponible en este formato.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) de Qwen, con 40 expertos enrutados (índices 0–39) y un ratio de activación aproximadamente 10:1 (3B activos sobre 35B totales). Esta configuración reduce el coste por token frente a un modelo denso equivalente, manteniendo la capacidad del modelo completo. Los packs de Basalt cuantizan los expertos enrutados en NVFP4 o MXFP8 y las tablas de embedding por capa (PLE) en IQ4_NL o Q8_0, con la cache KV en int8 durante las pruebas de verificación.
 
-No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La model card menciona un pipeline propietario de edicion de pesos y alineacion post-entrenamiento de nokeep labs para reducir rechazos, pero los algoritmos internos no se hacen publicos. Se menciona tambien soporte de decodificacion especulativa nativa DFlash-2 (--spec 16) y vision dinamica (--vision dynamic), asi como modo MTP (multi-token prediction) cuyo rendimiento se declara intacto.
+No se dispone en la información proporcionada de detalles del corpus de entrenamiento (número de tokens, composición, uso de RLHF o DPO), ni de detalles del proceso de cuantización más allá de que se parte de los pesos BF16 verificados de Qwen4-35B-A3B-Unbound v2.0. La innovación destacable es la decodificación especulativa nativa DFlash-2 (`--spec 16`), que acelera la generación en las pruebas oficiales de código, y la conversión completa a formatos de precisión reducida específicos de Blackwell.
 
 ## Capacidades
-- Generacion de texto y razonamiento en ingles, chino y multilingue (verificado en EN, DE y RU con prosa limpia y calculo exacto: 17 x 23 = 391).
-- Generacion de codigo y ejecucion limpia de Python, con velocidades verificadas de 368,5 tok/s (MXFP8) y 419,3 tok/s (MXFP8-PLE-Q8_0) usando decodificacion especulativa.
-- Capacidades de vision: pipeline image-text-to-text y verificacion de OCR (prueba NK-742 PASS en ambos paquetes MXFP8).
-- Modo "unbound" o baja tasa de rechazo: la model card indica 3/3 comprobaciones sensibles cumplidas directamente, con 0 rechazos.
-- Decodificacion especulativa nativa DFlash-2 (--spec 16) para acelerar la generacion.
-- Soporte de contexto de 32.768 tokens en la configuracion verificada.
-- No se menciona explicitamente soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto y razonamiento en conversaciones multi-turno.
+- Generación y ejecución de código, con pruebas verificadas de Python limpio y aritmética exacta (`17 × 23 = 391`).
+- Capacidad multimodal de visión con OCR (prueba `NK-742` PASS).
+- Etiquetas think para modo de razonamiento explícito (mencionadas en la model card del modelo base).
+- Multilingüe: inglés y chino declarados, con verificación en alemán y ruso y ausencia de fugas CJK en esos idiomas.
+- Modo "unbound" / uncensored: responde directamente a peticiones sensibles sin rechazo por capas (3/3 en pruebas de cumplimiento).
+- No hay mención a tool calling ni function calling en la información proporcionada.
+- No hay mención a soporte de audio ni a capacidades de agente multi-paso en la información proporcionada.
 
 ## Casos de uso
-- Investigacion sobre alineacion y seguridad: el perfil "unbound" con 0 rechazos en pruebas sensibles lo hace adecuado para estudiar el comportamiento de modelos sin capas de seguridad, siempre con moderacion externa obligatoria.
-- Analisis de documentos con vision: al ser un modelo image-text-to-text con OCR verificado, puede extraer texto de imagenes y documentos escaneados en flujos de digitalizacion.
-- Generacion de codigo en produccion: la ejecucion limpia de Python y las velocidades de 368-419 tok/s con decodificacion especulativa lo hacen viable para asistentes de codigo en tiempo real sobre GPUs Blackwell.
-- Razonamiento matematico directo: la verificacion de calculos exactos (17 x 23 = 391) en varios idiomas permite usarlo en tareas de aritmetica y resolucion de problemas estructurados.
-- Atencion multilingue: soporte de ingles, chino y otros idiomas (verificado en aleman y ruso) para aplicaciones de traduccion o atencion al cliente en mercados internacionales.
-- Despliegue en entornos con VRAM limitada: el paquete NVFP4 de 32,02 GiB permite servir un MoE de 35B en GPUs Blackwell con menos memoria que la version BF16.
-- Evaluacion comparativa de cuantizaciones: los cuatro paquetes (NVFP4, MXFP8 y variantes PLE) permiten medir el impacto de precision en calidad y velocidad en un mismo modelo.
-- Generacion de contenido sin filtros en entornos controlados: para aplicaciones internas donde se requiere respuesta directa a prompts sensibles, con moderacion independiente en la aplicacion.
+- Inferencia en producción sobre Blackwell: el repositorio ofrece packs NVFP4 y MXFP8 ya cuantizados que cargan directamente en el runtime basalt, evitando cuantizar uno mismo un MoE de 35B.
+- Generación de código en pipelines de CI/CD: las pruebas reportan 368,5–419,3 tokens por segundo en código Python con decodificación especulativa, lo que permite generación autocompletada o asistida de código en entornos de integración continua.
+- Procesamiento de documentos escaneados: la capacidad de visión con OCR verificada permite extraer texto de imágenes en flujos de digitalización y archivado.
+- Atención al cliente en inglés y chino: el soporte multilingüe verificado (EN/DE/RU, además de ZH declarado) lo hace apto para interfaces internacionales con ventana de contexto de 32k.
+- Investigación sobre seguridad y moderación: al ser un modelo que cumple directamente instrucciones sensibles, sirve como referencia para estudiar alineación y para construir filtros externos propios.
+- Despliegue local en hardware de usuario avanzado: los packs NVFP4 de 32,02 GiB y 41,56 GiB caben en GPUs con 48 GB o más, permitiendo ejecución local de un MoE de 35B.
+- Evaluación comparativa de precisión reducida: cuatro packs con distintas combinaciones de precisión de expertos y PLE permiten medir el impacto de cuantizar artificialmente el modelo en tareas de código, matemáticas y multilingüismo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible para esta ficha. La model card remite a la tarjeta del modelo BF16 principal (nokeepai/Qwen4-35B-A3B-Unbound) para los 16 benchmarks emparejados en BF16, las tablas de chat en 10 idiomas y el desglose de unboundBench v3. Los unicos datos de rendimiento presentes son de runtime: 368,5 tok/s en MXFP8 y 419,3 tok/s en MXFP8-PLE-Q8_0 con decodificacion especulativa DFlash-2 (--spec 16) sobre Blackwell sm_120.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona 16 benchmarks BF16 emparejados, tablas de chat multilingüe en 10 idiomas y un desglose por categoría de `unboundBench v3`, pero todos ellos se encuentran en la model card del modelo base (nokeepai/Qwen4-35B-A3B-Unbound) y no se han incluido en esta ficha.
+
+Sí se reportan mediciones de rendimiento del runtime durante la verificación: 368,5 tok/s (MXFP8) y 419,3 tok/s (MXFP8-PLE-Q8_0) en ejecución de Python con `--spec 16`, sobre GPU Blackwell sm_120, con cache KV int8 y contexto máximo de 32.768 tokens.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 32,02 GiB (NVFP4 + PLE IQ4_NL), 41,56 GiB (NVFP4 + PLE Q8_0), 46,08 GiB (MXFP8 + PLE IQ4_NL) y 55,62 GiB (MXFP8 + PLE Q8_0).
-- GPU recomendadas: NVIDIA Blackwell con compute capability sm_120; los cuatro paquetes estan verificados en runtime sobre sm_120.
-- Cabe en GPU consumer: no se confirma en la informacion disponible; los requisitos de 32-55 GiB superan la VRAM de la mayoria de GPUs consumer actuales, aunque el paquete NVFP4 de 32,02 GiB se acerca a GPUs de 32 GB.
-- Opciones de despliegue: runtime Basalt (v0.10.0 verificado), con flags --kv int8, --max-context 32768, --spec 16 y --vision dynamic. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 368,5 tok/s (MXFP8) y 419,3 tok/s (MXFP8-PLE-Q8_0) con decodificacion especulativa DFlash-2 en sm_120; no se proporcionan datos de latencia.
+- VRAM estimada para inferencia según el pack: NVFP4 con PLE IQ4_NL 32,02 GiB; NVFP4 con PLE Q8_0 41,56 GiB; MXFP8 con PLE IQ4_NL 46,08 GiB; MXFP8 con PLE Q8_0 55,62 GiB. Hay que sumar la cache KV en int8 y los buffers del runtime.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) para los packs NVFP4 y MXFP8, que son los formatos verificados; otras arquitecturas no están verificadas en la información disponible.
+- Encaje en consumer GPU: no cabe en GPUs de 24 GB con los packs oficiales; los packs de 32,02 y 41,56 GiB requieren al menos ~36–46 GB de VRAM, y los MXFP8 demandan ~48–60 GB.
+- Opciones de despliegue: runtime basalt v0.10.0 (el único verificado); llama.cpp, Ollama, vLLM y TGI no se mencionan para el formato `.basalt`.
+- Latencia y throughput: hasta 419,3 tok/s en generación de código con decodificación especulativa (`--spec 16`) sobre sm_120; no se reportan latencias por token ni en otros tipos de tarea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formatos | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Basalt | 35B totales / 3B activos | 32.768 tokens (verificado) | Apache-2.0 + NOTICE | .basalt (NVFP4, MXFP8) | Hugging Face, solo Blackwell sm_120 |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B totales / 3B activos | no disponible | Apache-2.0 + NOTICE | BF16 | Hugging Face, referencia completa con benchmarks |
-| Qwen/Qwen4-35B-A3B (stock) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Modelo original del que deriva |
-
-La comparativa se limita a las variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos alternativos de otros desarrolladores.
+| Qwen4-35B-A3B-Unbound-Basalt | 35B totales, 3B activos | 32.768 (verificado) | Basalt NVFP4/MXFP8 | Apache-2.0 + NOTICE | Cuantización específica para Blackwell; uncensored |
+| Qwen4-35B-A3B-Unbound (BF16) | 35B totales, 3B activos | no disponible | BF16 safetensors | Apache-2.0 | Modelo base; incluye los 16 benchmarks y tablas multilingües |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | no disponible | pesos originales | no disponible en la información | Modelo stock alineado, sin variante uncensored |
+| Otras variantes cuantizadas de 35B MoE | no disponible | no disponible | GGUF / otros | no disponible | No hay datos en la información proporcionada |
 
 ## Limitaciones y advertencias
-- La model card advierte explicitamente de que el modelo sigue instrucciones daninas: responde a prompts sensibles o peligrosos sin rechazos por capas de seguridad. Es obligatorio mantener moderacion y controles de aprobacion independientes antes de exponerlo a usuarios finales o conectar herramientas.
-- Riesgo de alucinacion: no se han publicado datos especificos sobre tasas de alucinacion en la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache-2.0 + NOTICE; es libre para servir, redistribuir y construir comercialmente, pero debe retenerse el archivo NOTICE conforme a la seccion 4(d) de Apache-2.0. Para APIs alojadas se aprecia atribucion a "Qwen4-35B-A3B-Unbound v2.0 by nokeep (https://nokeep.ai)".
-- Formato propietario .basalt: solo funciona con el runtime Basalt y GPUs NVIDIA Blackwell sm_120; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- PLE en BF16 no soportado por el upstream de Basalt; la mayor precision disponible es Q8_0.
-- El repositorio ocupa 713,1 GB en total (cuatro paquetes .basalt suman 175,28 GiB), lo que exige planificar el almacenamiento.
-- Idioma: la model card declara en, zh y multilingue, pero no se detalla la lista completa de idiomas soportados.
-- No se menciona soporte de tool calling ni de agentes multi-paso, por lo que no debe asumirse en produccion sin verificacion.
+- El modelo sigue instrucciones dañinas: la model card advierte explícitamente que responde a peticiones sensibles sin rechazos por capas, por lo que requiere moderación y controles propios antes de exponerlo a usuarios finales o conectarlo a herramientas.
+- Riesgo de alucinación: no se reportan tasas; como modelo base cuantizado y sin datos de evaluación en la información disponible, el riesgo es desconocido.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada.
+- Idioma: los tags declaran en, zh y multilingual; no hay cobertura de idiomas oficiales más allá de las muestras EN/DE/RU verificadas.
+- Licencia: Apache-2.0 permite uso comercial y redistribución, pero exige conservar el NOTICE según la sección 4(d) de Apache-2.0; en APIs alojadas la atribución a nokeep se pide de forma cordial, no obligatoria.
+- Hardware restringido: los packs NVFP4 y MXFP8 están verificados solo en NVIDIA Blackwell (sm_120); en otras GPUs el soporte no está documentado.
+- Formato propietario: el formato `.basalt` y el runtime basalt no son tan extendidos como GGUF o safetensors, lo que limita la portabilidad.
+- Precisión del PLE: el repositorio no incluye tablas de embedding por capa en BF16, solo IQ4_NL y Q8_0, de modo que existe una pérdida de precisión frente al BF16 original en esa parte.
+- Tamaño del repositorio: 713,1 GB sumando los cuatro packs; es necesario descargar solo el pack elegido mediante la descarga selectiva mostrada en la model card.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Repositorio Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
 - Modelo base BF16: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Sitio de nokeep labs: https://nokeep.ai/
+- Modelo stock de referencia Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Sitio de nokeep labs: https://nokeep.ai/?utm_source=huggingface&utm_medium=referral&utm_campaign=q4_unbound_v2
+- API alojada de nokeep: https://nokeep.ai/qwen4-35b-private-uncensored-api?ref=hf-qwen4
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Checksums SHA-256: SHA256SUMS.txt (en el repositorio de Hugging Face)
+- Checksums (SHA256SUMS.txt): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt/blob/main/SHA256SUMS.txt

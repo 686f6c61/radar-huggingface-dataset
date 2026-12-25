@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 288,
+  "downloads_30d": 2319,
   "trending_score": 0,
   "parameters": 4647450147,
   "parameters_human": "4.65B",
@@ -58,6 +58,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "pass@1, %",
+      "value": 73.2
+    },
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "pass@4, %",
+      "value": 78.6
+    },
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "собирается, %",
+      "value": 89.3
+    }
+  ],
   "sources": []
 }

@@ -2,100 +2,101 @@
 
 ## Resumen
 
-`ambitionmagician/qwen3vl-235b-primer` es una cuantizacion GGUF del modelo Qwen3-VL-235B-A22B-Instruct de Alibaba Cloud, publicada por el autor independiente ambitionmagician (Dr. Brent Allen Jensen, Radical Blueprinting Research) bajo el programa "Shrinking Giants". El objetivo declarado es comprimir un modelo vision-lenguaje de escala frontera (aproximadamente 471 GB en su formato original) hasta 96,4 GB, de modo que pueda ejecutarse en una unica estacion de trabajo con 256 GB de RAM y sin GPU de datacenter.
+Qwen3-VL-235B Primer es una derivacion cuantizada en GGUF del modelo multimodal Qwen3-VL-235B-A22B-Instruct de Alibaba Cloud, publicada por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) dentro del programa "Shrinking Giants". El objetivo es reducir la huella de un modelo vision-lenguaje de 235.000 millones de parametros (unos 471 GB en su formato original) hasta 96,4 GB para el modelo de lenguaje, mas un proyector de vision separado de 710 MB, de forma que pueda ejecutarse en una unica estacion de trabajo con 256 GB de RAM.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un artefacto de cuantizacion mixta con calibracion por importancia (tensores de router en F16) que afirma mantener la calidad del modelo base con la mitad del tamano de un build Q6_K convencional. Por otro, conviene tratar las cifras con cautela: la model card solo aporta una prueba A/B cualitativa de cinco prompts, el repositorio tiene cero descargas y la metadata de parametros de Hugging Face (576 millones) no concuerda con el tamano real de los ficheros publicados.
+El modelo base es un transformer multimodal de tipo MoE (Mezcla de Expertos) con 235.000 millones de parametros totales y 22.000 millones activos por token, entrenado para tareas de imagen-a-texto. La releventancia de esta version radica en que permite ejecutar un modelo de frontera de vision y lenguaje en hardware de gama alta pero asequible, sin GPU de centro de datos, mediante llama.cpp y su interfaz multimodal (llama-mtmd-cli).
 
-El modelo base subyacente es un transformer multimodal con mezcla de expertos (MoE) de Qwen, disenado para instrucciones, razonamiento, codigo y comprension de imagenes. Esta ficha describe el artefacto cuantizado y, cuando la informacion lo permite, las caracteristicas heredadas del modelo base; los datos no verificables se marcan como no disponibles.
+La cuantizacion emplea un esquema de precision mixta dinamica calibrado por importancia (imatrix), con los tensores del router mantenidos en F16. El autor compara esta build con una Q6_K estandar de 193 GB y no reporta perdidas de calidad medibles en un conjunto propio de cinco pruebas, aunque no se ha evaluado con benchmarks academicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos (MoE) heredada del modelo base Qwen3-VL-235B-A22B-Instruct; artefacto en formato GGUF |
-| Parametros totales | 235 mil millones (modelo base, segun la model card); la metadata de Hugging Face indica 576.388.336, dato inconsistente con el tamano de los ficheros |
-| Parametros activos | 22 mil millones (sufijo A22B del modelo base) |
+| Arquitectura | Transformer multimodal vision-lenguaje de tipo MoE (segun modelo base Qwen3-VL-235B-A22B-Instruct; detalles de capas y atencion no disponibles en la informacion proporcionada) |
+| Parametros totales | 235.093.634.560 |
+| Parametros activos | 22.000 millones (A22B, segun nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con esquema dinamico de precision mixta calibrado por importancia; tensores de router en F16; proyector de vision en Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero principal de 96.439.917.824 bytes y sidecar de vision de 709.896.256 bytes) |
+| Tipos de cuantizacion | GGUF con esquema de precision mixta dinamica calibrado por importancia (imatrix), tensores del router en F16; proyector de vision en Q6_K |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (archivo principal de 96.439.917.824 B y proyector de vision de 709.896.256 B) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion y recuantizacion del modelo Qwen3-VL-235B-A22B-Instruct, por lo que hereda la arquitectura del modelo base: un transformer multimodal con mezcla de expertos y 22 mil millones de parametros activos por token. La innovacion del autor no esta en el entrenamiento, sino en la compresion: se aplica un esquema de cuantizacion dinamica de precision mixta calibrado por importancia, manteniendo los tensores de router en F16 para preservar el enrutamiento del MoE. El resultado son dos ficheros, un GGUF principal de 96,4 GB y un proyector de vision independiente de 710 MB en Q6_K para el CLI multimodal de llama.cpp.
+La arquitectura subyacente corresponde al modelo Qwen3-VL-235B-A22B-Instruct de Alibaba Cloud, un transformer multimodal de tipo Mezcla de Expertos con 235.000 millones de parametros totales y 22.000 millones activos por token, orientado a tareas de texto y vision (pipeline image-text-to-text). La model card de esta derivacion no detalla el numero de capas, el mecanismo de atencion ni la composicion del conjunto de entrenamiento del modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO; esos datos corresponden a la model card original de Qwen y no se incluyen en la informacion proporcionada. La model card del artefacto solo documenta la conversion GGUF, la recuantizacion y una comparacion A/B cualitativa frente a un build Q6_K de 193 GB, sin detallar la metodologia de calibracion mas alla de la mencion al esquema por importancia.
+Esta version concreta no es un modelo entrenado desde cero: es una conversion a GGUF y una recuantizacion del modelo base. El autor aplica un esquema de precision mixta dinamica calibrado por importancia (imatrix) y mantiene los tensores del router en F16 para preservar la fidelidad de la seleccion de expertos. El modelo de lenguaje se distribuye en un unico archivo de 96,4 GB y el proyector de vision en un archivo separado de 710 MB para su uso con la CLI multimodal de llama.cpp. No se indica que se haya aplicado RLHF ni DPO en esta derivacion; cualquier ajuste de ese tipo provendria del modelo base, del que no se aportan detalles.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: la prueba A/B del autor incluye un problema matematico verbal y un silogismo logico, resueltos correctamente.
-- Generacion de codigo: el autor verifica la generacion de una funcion `fib` con resultado identico al build Q6_K.
-- Comprension de imagenes: el proyector de vision permite describir fotografias y leer texto manuscrito dentro de la imagen, segun la prueba del autor.
-- Resumen de texto: la prueba A/B reporta preservacion de todos los hechos en un resumen de una frase.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento: el autor verifica respuestas correctas en problemas de matematicas verbales y silogismos logicos.
+- Generacion de codigo: produce codigo funcional, verificado con la generacion de la funcion `fib`.
+- Capacidades de vision: describe imagenes, incluida la lectura de texto manuscrito presente en la imagen, mediante el proyector de vision emparejado con llama-mtmd-cli.
+- Resumen de texto: capaz de preservar hechos relevantes en resumenes de una frase.
+- Interaccion conversacional (tag conversational) y entrada imagen-texto.
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; la unica etiqueta de idioma es ingles.
+- Modo de razonamiento explicito, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos con imagen en estacion de trabajo: el modelo puede ejecutarse en un equipo con 256 GB de RAM y leer texto manuscrito o impreso en imagenes, lo que permite digitalizar y resumir documentos escaneados sin enviar datos a la nube.
-- Asistencia de codigo en local: con el build GGUF y llama.cpp, un equipo puede generar funciones y fragmentos de codigo en un entorno aislado, util para organizaciones con requisitos de confidencialidad estrictos.
-- Razonamiento verbal y verificacion logica: la prueba del autor sugiere que el modelo mantiene la capacidad de resolver problemas matematicos y silogismos, adecuado para tareas de analisis y validacion de argumentos.
-- Resumen de contenido multimodal: combinando el fichero principal y el proyector de vision, se pueden resumir presentaciones, capturas o fotografias con texto incrustado en un solo paso.
-- Prototipado e investigacion sobre cuantizacion: el artefacto sirve como referencia para estudiar el impacto de la precision mixta en modelos MoE de gran escala, comparando su salida con builds Q6_K.
-- Despliegue en infraestructura sin GPU de datacenter: al caber en 96,4 GB, puede ejecutarse en servidores con RAM abundante y CPU, lo que reduce el coste frente a servir el modelo original de 471 GB.
-- Evaluacion comparativa de modelos frontera: util para equipos que quieran probar un modelo de 235 mil millones de parametros antes de comprometerse con el despliegue completo del modelo base.
+- Descripcion y analisis de imagenes en local: el proyector de vision permite pasar imagenes al modelo via llama-mtmd-cli para descripcion de fotos, lectura de texto manuscrito o impreso y analisis visual, sin enviar datos a servicios en la nube.
+- Investigacion academica con modelos de gran tamano en hardware propio: un investigador con una estacion de trabajo de 256 GB de RAM puede experimentar con un modelo de 235.000 millones de parametros totales sin acceso a un cluster de GPU.
+- Prototipado de pipelines multimodal en llama.cpp: la disponibilidad conjunta de GGUF y proyector de vision permite validar flujos imagen-a-texto con la CLI oficial antes de pasar a despliegues mayores.
+- Generacion y revision de codigo en entornos aislados: la capacidad verificada de generar codigo funcional permite usar el modelo en organizaciones que exigen inferencia offline.
+- Resolucion de problemas logicos y matematicos verbales: util para asistencia en tareas de razonamiento paso a paso, con la advertencia de que solo se registro una prueba por categoria en la model card.
+- Educacion y formacion: servir como demostracion practica de cuantizacion con imatrix y ejecucion de MoE de gran escala en hardware de consumo profesional.
+- Comparacion de tecnicas de cuantizacion: el autor documenta un A/B frente a una build Q6_K, lo que lo convierte en material de referencia para evaluar precision mixta frente a cuantizacion uniforme.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evidencia de rendimiento es la comparacion A/B cualitativa del autor, con cinco prompts y una sola ejecucion por build:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente una prueba A/B propia de cinco prompts, ejecutada el 7 de diciembre de 2026 en un HP Z440 con Xeon E5-1650 v3, 256 GB de RAM y llama-mtmd-cli con el mismo proyector de vision:
 
 | Prueba | Primer (96,4 GB) | Q6_K (193,0 GB) |
 |---|---|---|
 | Problema matematico verbal | Correcto (100 km/h) | Correcto (100 km/h) |
 | Silogismo logico | Correcto | Correcto |
-| Generacion de codigo (`fib`) | Correcto | Correcto, codigo identico |
+| Generacion de codigo (`fib`) | Correcto | Correcto; codigo identico |
 | Resumen en una frase | Todos los hechos preservados | Todos los hechos preservados |
-| Vision (descripcion de foto y lectura de texto manuscrito) | Correcto | Correcto |
+| Vision (descripcion de foto, incluido texto manuscrito) | Correcto | Correcto |
 
-El resultado reportado es 5/5 frente a 5/5, sin perdida de calidad medible en este conjunto de prueba. Se trata de una muestra muy reducida y no sustituye a una evaluacion estandarizada.
+Resultado: 5/5 frente a 5/5. El autor concluye que no hay perdida de calidad medible en este conjunto de sondas, aunque el tamano de la prueba no permite extrapolar a benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto esta pensado para ejecucion en CPU con RAM abundante. El fichero principal ocupa 96,4 GB y el proyector de vision 710 MB, por lo que se necesita al menos esa cantidad de memoria mas el overhead del runtime.
-- RAM recomendada: 256 GB, segun la maquina de prueba del autor (HP Z440, Xeon E5-1650 v3).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, no cabe en GPUs de consumo como la RTX 4090 (24 GB); requeriria offloading parcial o un conjunto de GPUs de datacenter (A100 80 GB, H100 80 GB) con reparto entre varias unidades.
-- Cabe en GPU de consumo: no, salvo con offloading parcial a RAM y rendimiento muy degradado.
-- Opciones de despliegue: llama.cpp, concretamente el CLI multimodal `llama-mtmd-cli` con el fichero principal y el proyector de vision como sidecar.
-- Latencia y throughput estimados: no disponible; el autor no publica medidas de velocidad.
+- VRAM/RAM: la model card exige una estacion de trabajo con RAM suficiente para el archivo de 96,4 GB, mas el proyector de 710 MB y el overhead de llama.cpp; no se indica una cifra exacta de VRAM. El repo completo ocupa 97,1 GB.
+- GPU recomendadas: no disponibles. El autor no menciona GPU; la ejecucion documentada es en CPU sobre un Xeon E5-1650 v3 con 256 GB de RAM.
+- Encaje en GPU de consumo: no disponible. Dado el tamano de 96,4 GB, no cabe en GPUs de consumo (24 GB o menos) en una sola unidad; no hay datos sobre configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp mediante llama-mtmd-cli, con el emparejamiento de archivo principal y proyector de vision `mmproj_qwen3vl_235b_q6k`. Otros motores no se mencionan en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3vl-235b-primer (este artefacto) | 235B totales, 22B activos (segun model card) | no disponible | GGUF, 96,4 GB | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3-VL-235B-A22B-Instruct (modelo base) | 235B totales, 22B activos | no disponible | safetensors, aproximadamente 471 GB | Apache 2.0 | Hugging Face (Qwen) |
-| Build Q6_K de referencia (mencionado en la model card) | 235B totales, 22B activos | no disponible | GGUF, 193,0 GB | Apache 2.0 | No distribuido publicamente en la informacion disponible |
+| Modelo | Parametros | Formato/tamano | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3-VL-235B-A22B-Instruct (original) | 235B totales / 22B activos | Pesos originales; en el repo de esta derivacion se cifra en ~471 GB | Apache-2.0 | Modelo base oficial de Alibaba Cloud |
+| Build Q6_K de referencia (citada en la model card) | 235B totales / 22B activos | GGUF Q6_K, 193,0 GB | Apache-2.0 (derivada) | Misma calidad 5/5 en la prueba A/B del autor; casi el doble de tamano |
+| Qwen3-VL-235B Primer (este modelo) | 235B totales / 22B activos | GGUF, 96,4 GB + 710 MB de proyector | Apache-2.0 | Menor huella de las tres; sin benchmarks academicos |
 
-No se dispone de datos de rendimiento estandarizado para comparar con alternativas de la misma categoria; la unica comparacion disponible es la A/B cualitativa del propio autor.
+No se dispone de datos de modelos comparables de otros fabricantes de 235B multimodales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evidencia de calidad muy limitada: la prueba A/B se basa en cinco prompts y una sola ejecucion por build; no hay benchmarks estandarizados ni evaluacion estadistica.
-- Metadata inconsistente: Hugging Face reporta 576.388.336 parametros, cifra incompatible con un fichero GGUF de 96,4 GB y con el modelo base de 235B. Conviene verificar el artefacto antes de confiar en el.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion independiente por parte de la comunidad.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de gran escala; la cuantizacion agresiva puede amplificarlo en tareas fuera del conjunto de prueba del autor.
-- Sesgos conocidos: no documentados en la informacion disponible; se heredan los del modelo base, que no se detallan.
-- Limitaciones de contexto e idioma: no disponible; no se especifica la ventana de contexto efectiva ni los idiomas soportados tras la conversion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el artefacto es una derivacion no oficial; conviene revisar los terminos del modelo base y citar correctamente a Alibaba Cloud.
-- Requisitos de hardware elevados: 96,4 GB de memoria como minimo, lo que excluye GPUs de consumo y exige estaciones de trabajo o servidores con RAM abundante.
-- Soporte de tool calling y agentes no verificado en este artefacto, aunque el modelo base pueda soportarlo.
+- Alucinacion: el propio autor advierte de que el modelo puede ser fluido y equivocado, y recomienda verificar todo dato critico contra fuentes primarias.
+- Sesgos: no hay informacion sobre sesgos conocidos del modelo base ni de la derivacion.
+- Idiomas: la unica etiqueta de idioma es ingles; el rendimiento en castellano no esta documentado.
+- Contexto: no disponible la longitud maxima de contexto.
+- Evaluacion insuficiente: las 5 pruebas de la model card son una sonda anecdotal con una sola ejecucion por categoria, sin reproducibilidad estadistica; no sustituyen a benchmarks publicos.
+- Requisitos de memoria: precisa 256 GB de RAM en la configuracion del autor; no funcionara en equipos convencionales.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base tambien debe cumplirse sus terminos; no se aporta texto de excepciones.
+- Herramientas: es un derivado de investigacion y educacion local; los usos de produccion no estan validados por el autor.
+- Compatibilidad: el proyector de vision es un archivo separado y debe emparejarse correctamente con la build de llama.cpp; las claves y hashes SHA-256 de los archivos estan en la model card.
+- Rendimiento desconocido: no hay datos de latencia ni throughput en hardware GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ambitionmagician/qwen3vl-235b-primer
+- Hugging Face: https://huggingface.co/ambitionmagician/qwen3vl-235b-primer
 - Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-VL-235B-A22B-Instruct
-- llama.cpp (runtime recomendado por el autor): https://github.com/ggml-org/llama.cpp
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este artefacto.
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

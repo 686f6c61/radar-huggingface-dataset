@@ -2,81 +2,102 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B es un modelo de reconocimiento automático del habla (ASR) desarrollado por Qwen (Alibaba) y convertido por la comunidad litert-community al formato LiteRT-LM (`.litertlm`) para inferencia en dispositivo (on-device) con el runtime LiteRT-LM de Google. El modelo combina un codificador de audio de 24 capas con un modelo de lenguaje Qwen3 de 28 capas, con un total de 2,04 mil millones de parámetros, y produce transcripciones con etiqueta de idioma integrada.
+Qwen3-ASR-1.7B es un modelo de reconocimiento automático del habla (ASR) desarrollado por Alibaba (familia Qwen) que combina un codificador de audio de 24 capas con un modelo de lenguaje Qwen3 de 28 capas y aproximadamente 2.040 millones de parámetros totales. Esta ficha corresponde a la conversión realizada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`) de Google, pensada para inferencia en dispositivo y entornos edge sin depender de la nube.
 
-La relevancia de esta conversión radica en que empaqueta audio de entrada y texto de salida en un único archivo optimizado para ejecutarse en hardware de borde (teléfonos, dispositivos embebidos) sin necesidad de servicios en la nube. El modelo soporta 30 idiomas y 22 dialectos chinos según la model card original, y esta ficha se ha evaluado en inglés, mandarín y japonés. La versión de 30 segundos fue reescrita el 17 de noviembre de 2026 para optimizar el grafo de prefill/decode en GPU, manteniendo todos los pesos sin cambios.
+El modelo recibe audio PCM a 16 kHz y devuelve texto con una estructura fija: etiqueta de idioma (`language <nombre>`) seguida de la etiqueta `asr_text` y la transcripción. Declara identificación de idioma y transcripción para 30 idiomas, además de 22 dialectos chinos, y soporta forzado de idioma mediante un mensaje de texto dentro de la misma petición.
 
-## Especificaciones tecnicas
+La relevancia de esta versión radica en su empaquetado para LiteRT-LM: un único archivo ejecutable con el front-end log-mel, el codificador de audio, el modelo de lenguaje cuantizado en int8, la caché KV de 1024 tokens y el tokenizador, con gráficos de prefill/decode reescritos para GPU en la variante de 30 s. Licencia Apache 2.0 y soporte multilingüe amplio lo hacen adecuado para transcripción local en móviles y dispositivos embebidos.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio de 24 capas + modelo de lenguaje Qwen3 de 28 capas |
-| Parametros totales | 2,04 B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1024 tokens (KV cache) |
-| Tipos de cuantizacion | LM int8 dinámico (pesos) con tabla de embeddings int8; codificador de audio fp16 con cómputo fp32 |
-| Idiomas soportados | 30 idiomas: zh, en, yue, ar, de, fr, es, pt, id, it, ko, ru, th, vi, ja, tr, hi, ms, nl, sv, da, fi, pl, cs, fil, fa, el, hu, mk, ro |
+| Arquitectura | Híbrida audio-texto: codificador de audio de 24 capas (log-mel STFT) + modelo de lenguaje Qwen3 de 28 capas |
+| Parámetros totales | 2,04 B |
+| Parámetros activos | No es MoE; no aplica |
+| Longitud de contexto | Caché KV de 1024 tokens en el archivo LiteRT-LM; ventana de audio de 30 s (390 tokens de audio) o 15 s (195 tokens de audio) según archivo |
+| Tipos de cuantización | LM int8 dinámico + tabla de embeddings int8; codificador de audio con pesos fp16 y cómputo fp32 |
+| Idiomas soportados | 30 idiomas: zh, en, yue, ar, de, fr, es, pt, id, it, ko, ru, th, vi, ja, tr, hi, ms, nl, sv, da, fi, pl, cs, fil, fa, el, hu, mk, ro; más 22 dialectos chinos |
 | Licencia | Apache 2.0 |
 | Formato de pesos | LiteRT-LM (`.litertlm`) |
 
+Tamaño del repositorio: 13,5 GB. Tamaño de los archivos individuales: 2,70 GB (variante de 15 s) y 2,69 GB (variante de 30 s).
+
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos componentes: un codificador de audio de 24 capas que procesa ventanas de 30 segundos o 15 segundos (según el archivo) a partir de PCM de 16 kHz, y un modelo de lenguaje Qwen3 de 28 capas que genera la transcripción. El front-end de audio calcula el espectrograma log-mel internamente (STFT, banco de filtros Slaney y normalización). El codificador convierte cada ventana en un número fijo de tokens de audio: 390 tokens para el archivo de 30 segundos y 195 para el de 15 segundos.
+El modelo sigue un esquema de dos etapas propio de ASR moderno: un front-end log-mel (STFT, banco de filtros Slaney y normalización) alimenta un codificador de audio de 24 capas con proyector, que convierte la ventana de audio en un número fijo de tokens (390 para la ventana de 30 s, 195 para la de 15 s). Esos tokens de audio se insertan en la secuencia del modelo de lenguaje Qwen3 de 28 capas, que genera la respuesta en formato `language <nombre>` seguido de `asr_text` y la transcripción.
 
-El formato de salida del modelo es `language <nombre><asr_text><transcript>`, lo que permite identificar el idioma de forma automática o forzarlo añadiendo un ítem de texto `language Chinese<asr_text>` al mensaje. El prompt utilizado por la plantilla es `<|im_start|>user<|audio_start|>` + audio + `<|audio_end|><|im_end|><|im_start|>assistant\n`, correspondiente a la exportación de Qwen3-ASR de litert-torch. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La conversión de litert-community mantiene los pesos sin cambios y reorganiza los componentes en secciones del archivo: `tf_lite_audio_encoder_hw` (637 MB), `tf_lite_prefill_decode` (LM cuantizado int8 con caché KV de 1024 tokens, 1,74 GB en la variante de 30 s y 1,75 GB en la de 15 s), `tf_lite_embedder` (tabla de embeddings int8, 313 MB), `HF_Tokenizer_Zlib` (2,1 MB) y `LlmMetadataProto` (0,9 kB). El 17 de noviembre de 2026 la variante de 30 s se sustituyó por una versión con los gráficos de prefill y decode reescritos para GPU, sin modificar ningún peso. No se dispone de información detallada sobre el corpus de entrenamiento, número de tokens de audio/vídeo texto empleados, ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) con transcripción de audio a texto.
-- Identificación automática del idioma de entrada, con etiqueta `language <nombre>` en la salida.
-- Forzado de idioma mediante un ítem de texto en el mensaje (`language Chinese<asr_text>`), que hace que el modelo escriba solo la transcripción.
-- Soporte de 30 idiomas y 22 dialectos chinos según la model card original.
-- Procesamiento de clips de hasta 30 segundos (archivo de 30 s) o hasta 15 segundos por ventana (archivo de 15 s, con clips más largos procesados en múltiples ventanas).
-- Ejecución en dispositivo (on-device) mediante el runtime LiteRT-LM, sin necesidad de cambios en el runtime.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, visión o audio más allá del ASR.
+- Reconocimiento automático del habla en 30 idiomas, incluyendo chino mandarín, cantonés (yue), inglés, español, árabe, japonés, coreano y europeos principales.
+- Identificación automática de idioma en la propia salida (`language <nombre>`), con la limitación observada de devolver `language None` en algunos clips en inglés.
+- Forzado de idioma mediante un mensaje de texto `language <nombre>` + etiqueta `asr_text` dentro de la misma petición, lo que evita la etapa de identificación.
+- Reconocimiento de 22 dialectos chinos según la model card.
+- Entrada de audio PCM a 16 kHz con ventanas de 30 s o 15 s según la variante del archivo.
+- Ejecución completamente local en dispositivo (on-device / edge) mediante LiteRT-LM, sin llamadas a servicios externos.
+- Una petición contiene un único clip de audio; el tiempo de codificación y prefill es constante para clips de cualquier duración dentro de la ventana.
+- Respuesta de texto plano, sin capacidad documentada de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en aplicaciones móviles: el modelo puede ejecutarse en el CPU o GPU de un teléfono (por ejemplo, Galaxy S26) con el runtime LiteRT-LM, transcribiendo clips de hasta 30 segundos sin conexión a la nube, lo que es adecuado para aplicaciones de notas de voz o subtitulado local.
-- Subtitulado de vídeo y audio en dispositivos de borde: con el archivo de 15 segundos, los clips de hasta 15 segundos consumen la mitad del trabajo de codificador y prefill que el archivo de 30 segundos, lo que lo hace adecuado para transcripción de segmentos cortos en dispositivos con recursos limitados.
-- Asistentes de voz multilingües: el modelo identifica automáticamente el idioma de entrada (30 idiomas soportados) y transcribe, lo que permite integrarlo en asistentes que atienden usuarios en varios idiomas sin configurar el idioma manualmente.
-- Transcripción de reuniones y llamadas en dispositivos locales: la ventana de 30 segundos y la KV cache de 1024 tokens permiten procesar segmentos de conversación de forma incremental, manteniendo la privacidad al no enviar audio a servidores externos.
-- Aplicaciones de accesibilidad: transcripción de voz a texto en tiempo real para personas con discapacidad auditiva, ejecutándose localmente en el dispositivo con latencia medida de 28,5 a 28,8 tokens/s en GPU de Galaxy S26.
-- Procesamiento de audio en entornos sin conectividad: el formato `.litertlm` y el runtime LiteRT-LM permiten desplegar el modelo en dispositivos embebidos o en modo avión, adecuado para aplicaciones de campo o entornos aislados.
-- Forzado de idioma en pipelines de transcripción: añadiendo `language Chinese<asr_text>` al mensaje se obtiene solo la transcripción en el idioma especificado, útil en pipelines donde el idioma de origen es conocido y se quiere evitar la etiqueta de idioma en la salida.
+- Transcripción local en móviles Android: el archivo `.litertlm` se integra con la Kotlin Conversation API (`litertlm-android`) y transcribe clips de hasta 15 s o 30 s en el propio dispositivo, sin enviar audio a la nube, lo que resulta adecuado para aplicaciones de notas de voz y dictado con requisitos de privacidad.
+- Subtitulado de grabaciones breves en múltiples idiomas: con identificación automática de idioma y 30 idiomas cubiertos, sirve para transcribir entrevistas, mensajes de voz o clips de redes sociales sin configurar manualmente el idioma.
+- Sistemas de atención al cliente en el borde: transcripción de mensajes de voz en centros de contacto o asistentes de voz locales, donde la ventana de 15 s mantiene latencia baja (ver sección de rendimiento) y el coste por petición es nulo.
+- Aplicaciones de accesibilidad: dictado por voz en aplicaciones móviles para usuarios con movilidad reducida, ejecutándose en CPU en modo avión, sin necesidad de GPU ni conexión.
+- Investigación en ASR multilingüe: evaluación comparativa de un modelo de 2 B parámetros con encoder de 24 capas y LM de 28 capas frente a soluciones más grandes, sobre corpus como FLEURS, para estudiar el compromiso calidad/tamaño en entornos de recursos limitados.
+- Integración en dispositivos IoT o wearables con LiteRT-LM: transcripción de comandos o notas breves en hardware con memoria limitada, aprovechando la cuantización int8 del LM y el empaquetado en un único archivo.
+- Procesamiento por lotes en el borde en modo offline: aplicaciones de campo (sanidad, inspección, periodismo) que graban y transcriben en local y sincronizan después el texto, evitando transmitir datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La información disponible incluye mediciones de velocidad en Galaxy S26 (SM-S942Q) y medidas de error (CER) sobre un conjunto propio descrito como clips de FLEURS, pero no se publican resultados comparativos con MMLU, HumanEval u otros benchmarks estándar. Los datos concretos son:
 
-La model card menciona métricas de rendimiento en dispositivo: en un Galaxy S26 (SM-S942Q) con CPU de 4 hilos y LiteRT-LM 0.17.1, el archivo de 30 segundos decodificó entre 28,5 y 28,8 tokens/s en la primera de tres iteraciones tras un prefill de 512 tokens con el archivo reescrito para GPU (LiteRT-LM v0.19.0), frente a 25,4-26,4 tokens/s del archivo anterior. También se reportan tasas de error de carácter (CER) del 6,65 % en mandarín y 6,06 % en japonés con la plantilla de chat del checkpoint, y 8 de 50 clips en mandarín etiquetados como `English` con transcripción en chino.
+| Medición | Valor |
+|---|---|
+| Tokens de decodificación/s en GPU de Galaxy S26 (archivo de 30 s nuevo, 2026-11-17, LiteRT-LM 0.19.0, tras prefill de 512 tokens, primera de tres iteraciones) | 28,5–28,8 tokens/s |
+| Tokens de decodificación/s en GPU de Galaxy S26 (archivo de 30 s anterior, misma configuración) | 25,4–26,4 tokens/s |
+| CER en mandarín sobre el conjunto de evaluación (plantilla de chat del checkpoint) | 6,65 % |
+| CER en japonés sobre el conjunto de evaluación (plantilla de chat del checkpoint) | 6,06 % |
+| Identificación correcta de idioma en mandarín y japonés sobre el conjunto | 100 % |
+| Clips en inglés etiquetados como `language None` | 1 clip en ejecución CPU, 2 en ejecución GPU |
+
+Advertencias sobre los datos: las iteraciones posteriores de algunas ejecuciones en teléfono se vieron ralentizadas por el límite térmico de la GPU; el archivo nuevo de 30 s solo se probó con LiteRT-LM 0.19.0–0.19.2; los clips de más de 30 s no se evaluaron con ninguno de los dos archivos; en ejecuciones con la plantilla de chat del checkpoint, 8 de 50 clips en mandarín se etiquetaron como `English` aun con transcripción en chino.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de 30 segundos ocupa 2,69 GB y el de 15 segundos 2,70 GB en disco; el modelo está cuantizado a int8 para el LM y fp16 para el codificador de audio, por lo que la memoria necesaria en ejecución es del orden de 2-3 GB.
-- GPU recomendadas: no se especifican GPU de escritorio; el modelo está diseñado para GPU integradas en dispositivos móviles (se probó en Galaxy S26).
-- Cabe en GPU de consumo: sí, por el tamaño del archivo (aproximadamente 2,7 GB), es viable en GPU de consumo con al menos 4 GB de VRAM, aunque no se han publicado pruebas en GPU de escritorio.
-- Opciones de despliegue: runtime LiteRT-LM (versiones 0.17.1 a 0.19.2 probadas), con API Kotlin (`litertlm-android`) para Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 28,5-28,8 tokens/s en GPU de Galaxy S26 en la primera iteración tras prefill de 512 tokens (archivo de 30 s reescrito); las iteraciones posteriores pueden verse ralentizadas por el límite térmico de la GPU del teléfono. No se proporcionan datos de latencia para el archivo de 15 segundos en la información disponible.
+- VRAM/memoria estimada: el archivo de 30 s ocupa 2,69 GB y el de 15 s 2,70 GB; la sección `tf_lite_prefill_decode` consume 1,74–1,75 GB y el codificador de audio 637 MB. Los embeddings int8 suman 313 MB.
+- Ejecución en móvil: validado en Galaxy S26 (SM-S942Q) con CPU de 4 hilos (LiteRT-LM 0.17.1) y con GPU (archivo de 30 s reescrito, LiteRT-LM 0.19.0–0.19.2).
+- GPU de escritorio: no hay datos publicados de requisitos de VRAM ni de rendimiento en GPU de escritorio (A100, H100, RTX 4090). Como referencia de tamaño, el archivo cabe en GPUs con al menos 3 GB de memoria libre.
+- Consumo de memoria en CPU: no se publica cifra exacta del pico de memoria; el empaquetado en un único archivo implica cargar las secciones indicadas.
+- Opciones de despliegue: runtime LiteRT-LM (biblioteca `litert-lm-api`, `litertlm-android` con Kotlin Conversation API) y exportación de referencia desde litert-torch; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 28,5–28,8 tokens/s en GPU de Galaxy S26 con el archivo de 30 s nuevo; no hay cifras de latencia extremo a extremo publicadas, salvo que la GUI de la demo muestra los tiempos de cada transcripción (no cuantificados en el texto).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (ASR on-device) ni resultados de benchmarks que permitan establecer una comparación cuantitativa.
+| Modelo | Parámetros | Contexto/ventana | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3-ASR-1.7B (LiteRT-LM, litert-community) | 2,04 B | KV 1024 tokens; audio 15 s o 30 s | 30 + 22 dialectos chinos | Apache 2.0 | `.litertlm` | Hugging Face, 1.986 descargas |
+| Qwen/Qwen3-ASR-1.7B-hf | 2,04 B | No disponible | 30 + 22 dialectos chinos | No disponible | Transformers (safetensors) | Hugging Face |
+| Otros modelos ASR comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+Nota: no se dispone en la información proporcionada de datos de benchmarks ni de especificaciones que permitan comparar el rendimiento con Whisper u otros sistemas ASR; la única comparación publicada es la del archivo de 30 s reescrito para GPU (28,5–28,8 tokens/s) frente al archivo anterior (25,4–26,4 tokens/s).
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado para clips de hasta 30 segundos (archivo de 30 s) o ventanas de 15 segundos (archivo de 15 s); los clips de más de 30 segundos no se probaron con ninguno de los dos archivos.
-- La salida incluye la etiqueta `language <nombre>` que debe separarse en `<asr_text>` para obtener solo la transcripción; en las pruebas, un clip en inglés (dos en la ejecución en GPU) devolvió `language None` seguido de la transcripción en inglés.
-- Con la plantilla de chat del checkpoint, 8 de 50 clips en mandarín se etiquetaron como `English` con transcripción en chino, lo que indica posibles errores de identificación de idioma.
-- El archivo de 15 segundos no tiene el grafo GPU del 17 de noviembre de 2026 y conserva la forma de grafo anterior.
-- El archivo reescrito para GPU solo se probó con LiteRT-LM 0.19.0 a 0.19.2; no se probaron runtimes anteriores con él.
-- Los mensajes de sistema son ignorados por la plantilla.
-- El rendimiento en iteraciones posteriores puede degradarse por el límite térmico de la GPU del dispositivo.
-- No se dispone de información sobre sesgos conocidos ni sobre restricciones adicionales de licencia (la licencia es Apache 2.0, que permite uso comercial).
-- El modelo está orientado a ASR; no se dispone de información sobre otras capacidades (razonamiento, código, tool calling) en la documentación proporcionada.
+- Riesgo de error en la identificación de idioma: se observaron clips en inglés etiquetados como `language None` y, con la plantilla de chat del checkpoint, 8 de 50 clips en mandarín etiquetados como `English` pese a transcripción en chino.
+- Duración máxima: el archivo de 30 s codifica ventanas de 30 s y el de 15 s encadena dos ventanas para clips de entre 15,1 y 29,3 s. Los clips de más de 30 s no se probaron con ninguno de los dos archivos.
+- Restricción de una sola petición por clip: el runtime rellena con ceros el resto de la ventana, por lo que la codificación y el prefill tienen coste constante independiente de la duración real del audio; clips muy cortos no reducen dicho coste.
+- Contexto limitado: la caché KV del archivo es de 1024 tokens, lo que restringe transcripciones largas en una misma petición.
+- Compatibilidad de runtime: el archivo de 30 s reescrito para GPU solo se probó con LiteRT-LM 0.19.0–0.19.2; versiones anteriores no se validaron con él.
+- Limitaciones térmicas en móvil: las iteraciones posteriores de algunas ejecuciones en Galaxy S26 se ralentizaron por el límite térmico de la GPU.
+- Otras limitaciones no documentadas: no se informa de sesgos por idioma o acento, ni de métricas WER/CER fuera de los conjuntos evaluados (mandarín, inglés y japonés), ni de comportamiento en idiomas distintos de esos tres.
+- Licencia Apache 2.0 para el modelo base y la conversión, según la model card de litert-community; conviene verificar las condiciones del modelo base `Qwen/Qwen3-ASR-1.7B-hf` antes de uso comercial.
+- La model card indica que el runtime ignora los mensajes de sistema de la plantilla de chat.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Qwen3-ASR-1.7B
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Qwen3-ASR-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
