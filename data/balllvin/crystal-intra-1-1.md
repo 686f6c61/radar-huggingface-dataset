@@ -2,113 +2,120 @@
 
 ## Resumen
 
-Crystal Intra 1.1 es un modelo de forecasting de series temporales financieras intradía desarrollado por el usuario balllvin, construido sobre el modelo base mistralai/Timestral-5M y distribuido en formato ONNX (onnxruntime) y safetensors. Su propósito es predecir, tras cada barra de cinco minutos completada, la distribución de retorno de la próxima hora, el retorno acumulado del día, el cierre proyectado y estimaciones de volatilidad realizada en cada horizonte (5, 15, 30 y 60 minutos, y hasta el cierre). Se entrenó sobre 277 instrumentos financieros (8,75 millones de anclas), frente a los 101 instrumentos de la versión 1.0, lo que supone una ampliación de 2,74 veces.
+Crystal Intra 1.1 es un modelo de series temporales financieras desarrollado por el usuario balllvin, orientado a la predicción intradía de acciones. Actualiza el rango de retorno, la estimación de volatilidad y el cierre proyectado de un valor tras cada barra de cinco minutos completada (hasta 77 actualizaciones por jornada bursátil estadounidense). Se presenta como una actualización de Crystal Intra 1.0, con mejoras en cobertura de intervalos y reducción del sesgo hacia el cierre.
 
-La relevancia de esta versión radica en las correcciones de calibración: la cobertura del intervalo del 90 % en la apertura de 5 minutos pasa del 84,3 % al 90,4 % en el panel ciego de 24 instrumentos, y el sesgo negativo de deriva en el horizonte de cierre se reduce de -1,15 pb a 0,000 pb. El modelo tiene 9.010.096 parámetros y ocupa 0,1 GB en el repositorio. Es una release de investigación: las señales de trading permanecen desactivadas (signal="abstain") y no se declaran beneficios en vivo.
+El modelo se construye sobre `mistralai/Timestral-5M` (una base de tipo transformer temporal, cuantizada) y se distribuye en formato ONNX con 254 características de entrada, junto con 11 árboles LightGBM para el módulo de riesgo. Los metadatos del Hub indican 9.010.096 parámetros de pesos completos y un tamaño de repositorio de 0,1 GB, lo que lo hace ejecutable en CPU mediante `onnxruntime`.
+
+Su relevancia radica en que apunta a un caso de uso muy concreto y operativo (forecasting intradía de alta frecuencia con cobertura de intervalos calibrada por hora del día y régimen de volatilidad), lo que lo diferencia de modelos de lenguaje generalistas y lo acerca a modelos de producción para mesas de trading cuantitativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base mistralai/Timestral-5M, orientado a series temporales) |
-| Parametros totales | 9.010.096 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el modelo base aparece como quantized en los tags del Hub) |
-| Idiomas soportados | No disponible (tarea de forecasting numérico, no de texto) |
-| Licencia | mistral-modified-mit (etiquetada como "other" en el Hub) |
-| Formato de pesos | ONNX (onnxruntime) y safetensors |
+| Arquitectura | Transformer temporal sobre base `mistralai/Timestral-5M`, con cabezas de predicción y módulo de riesgo basado en 11 árboles LightGBM |
+| Parametros totales | 9.010.096 (metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible. Acepta hasta 19 días completos anteriores de historial, `previous` (día previo) y barras parciales del día actual (hasta 78 barras de 5 minutos) |
+| Tipos de cuantizacion | ONNX cuantizado (modelo de 36,5 MB en el repositorio; base indicada como `mistralai/Timestral-5M` cuantizada) |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no procesa texto natural) |
+| Licencia | `mistral-modified-mit` (licencia declarada como `other` con nombre `mistral-modified-mit`) |
+| Formato de pesos | ONNX (inferencia con `onnxruntime`), safetensors referenciados en tags y 11 árboles LightGBM |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que deriva de mistralai/Timestral-5M, un modelo base de 5 millones de parámetros orientado a series temporales, y de que el conjunto final tiene 9.010.096 parámetros. El entrenamiento se realizó sobre 277 instrumentos (2,74 veces los 101 de la versión 1.0), con 8,75 millones de anclas. Entre las innovaciones técnicas documentadas destacan: sustitución de OneCycleLR (que en 1.0 se detenía en el paso 500 antes del pico) por decaimiento coseno completo con EMA de 0,998 y una ratio de learning rate readout/encoder de 10x (corrigiendo la ratio de 257x que invertía u_net < 0 en 12 de 13 horizontes en 1.0); validación cruzada de 5 folds bloqueada por fecha con árboles LightGBM; y calibración empírico-bayesiana ex-ante de tod_scale (5x13, segura para medias jornadas con rem ≤ 12) y vol_scale (2x13), ajustada estrictamente sobre el conjunto de calibración.
+La arquitectura combina una red de tipo transformer temporal derivada de `mistralai/Timestral-5M` (cuyos pesos figuran como cuantizados en las etiquetas del Hub) con un pipeline de inferencia en ONNX de 254 características. La salida no es un único valor, sino un paquete estructurado: retorno proyectado del día, intervalos de retorno por horizonte, estimación de volatilidad, rango esperado y una señal de acción (`abstain` cuando las llamadas de trading están desactivadas). El módulo de riesgo se implementa con 11 árboles LightGBM, lo que aporta una puntuación de riesgo separada (Risk AUC en los benchmarks).
 
-El modelo produce 77 previsiones en una sesión completa de trading, con calibración por hora del día y por régimen de volatilidad. Los paneles históricos (blind, fresh, test) son byte-idénticos a los de crystal-intra-1.0, y los intervalos de confianza se calculan con bootstrap circular de bloques de 5 días con 3.000 muestras (seed=73).
+El entrenamiento de la versión 1.1 se realizó sobre 277 acciones estadounidenses, con 8,75 millones de actualizaciones, completando el ciclo de decaimiento coseno en las dos semillas. Frente a 1.0 (101 acciones, parada temprana en una semilla), se añadieron escalados de anchura de intervalo en función de la hora del día y del régimen de volatilidad, calibrados con datos separados de mayo a junio de 2026. Esto permitió llevar la cobertura del intervalo del 90 % en apertura del 84,3 % de 1.0 al 90,4 % de 1.1, y reducir el sesgo de cierre heredado (-1,15 pb en 1.0) hasta 0,000 pb. No se menciona RLHF ni DPO: es un modelo supervisado de predicción numérica.
 
 ## Capacidades
 
-- Forecasting de retorno a múltiples horizontes: 5, 15, 30 y 60 minutos, y hasta el cierre de sesión.
-- Estimación de volatilidad realizada en cada horizonte.
-- Intervalos de predicción calibrados (cobertura del 90 % por bucket horario y régimen de volatilidad).
-- Actualización tras cada barra de cinco minutos completada a lo largo de la sesión.
-- Calibración ex-ante por hora del día (tod_scale) y por volatilidad (vol_scale).
-- Evaluación de riesgo con AUC de 0,8869 a 0,9644 según panel.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo numérico de series temporales.
-- Señales de trading desactivadas por diseño (signal="abstain").
+- Predicción de retorno intradía con múltiples horizontes (5m, 15m, 30m, 60m y cierre), actualizada tras cada barra de 5 minutos completada.
+- Estimación de volatilidad y de rango de retorno esperado con intervalos calibrados al 90 % de cobertura.
+- Proyección del retorno de cierre del día y del retorno acumulado del día.
+- Señalización de riesgo mediante módulo LightGBM con métrica Risk AUC reportada.
+- Salida con señal de abstención (`signal="abstain"`) para desactivar llamadas de trading.
+- Inferencia en CPU con `onnxruntime`, sin requerimiento de GPU.
+- Soporte de contexto histórico de hasta 19 días completos anteriores, más el día previo y barras parciales del día actual.
+- No implementa generación de texto, visión, audio ni tool calling: es un modelo numérico puro de forecasting.
 
 ## Casos de uso
 
-- Investigación cuantitativa de señales intradía: el modelo genera distribuciones de retorno a 5, 15, 30 y 60 minutos tras cada barra de cinco minutos, lo que permite estudiar la predictibilidad de retornos a corto plazo con intervalos calibrados (cobertura del 90 % verificada en el panel ciego).
-- Gestión de riesgo intradía: las estimaciones de volatilidad realizada por horizonte (MAE mediana de 7,484 pb a 5 minutos y 11,292 pb a 60 minutos en el panel ciego) sirven para dimensionar posiciones y ajustar límites de pérdida.
-- Calibración de modelos de ejecución: la predicción del cierre proyectado y del retorno acumulado del día permite evaluar estrategias de ejecución frente a una referencia flat (el modelo iguala a flat en MAE a 15, 30, 60 minutos y cierre en el panel ciego).
-- Detección de regímenes de volatilidad: el AUC de riesgo de 0,8869 en blind y 0,9644 en unseen_v1_1 permite clasificar actualizaciones por nivel de riesgo y filtrar operaciones en entornos de alta volatilidad.
-- Backtesting y validación fuera de muestra: los paneles forward_oos (189.728 actualizaciones, 352 instrumentos, 14-22 de diciembre) y unseen_v1_1 (208.053 actualizaciones, 24 instrumentos nuevos) permiten validar la estabilidad del modelo antes de cualquier uso en producción.
-- Monitorización de deriva en producción: el sesgo medio por horizonte (0,000 pb a 15, 30, 60 minutos y cierre en blind) sirve como métrica de vigilancia para detectar degradación del modelo en datos nuevos.
-- Selección de features para modelos propietarios: las salidas calibradas por hora del día y volatilidad pueden alimentarse como features en pipelines de modelos de riesgo o de asignación de capital.
+- Monitorización intradía de carteras: el modelo actualiza el rango de retorno y la volatilidad cada 5 minutos a lo largo de las 77 barras de una jornada bursátil estadounidense, permitiendo reajustar límites de riesgo por valor en tiempo real.
+- Gestión de riesgo y dimensionamiento de posición: la salida de volatilidad por horizonte y el Risk AUC permiten escalar el tamaño de posición de forma dinámica cuando el modelo detecta régimen de alta volatilidad.
+- Alertas de ruptura de rango: el intervalo proyectado al 90 % por horizonte puede usarse para disparar alertas cuando el precio observado rompe el rango esperado, con cobertura de apertura del 90,4 % reportada.
+- Análisis de flujo de órdenes para mesas de trading: la proyección de cierre y el retorno acumulado del día sirven de referencia para decisiones de rebalanceo cerca del cierre, sin sesgo de cierre (0,000 pb en 1.1).
+- Backtesting y generación de features en pipelines cuantitativos: al ser un modelo ONNX de 36,5 MB con inferencia en CPU, puede integrarse en procesos batch sobre 114 días de datos y cientos de símbolos (los benchmarks incluyen paneles de 560.797 actualizaciones).
+- Prototipado en equipamiento modesto: al ejecutarse en CPU con `requirements-cpu.txt` y `predict_cpu.py`, un analista puede desplegar el pipeline completo en una estación de trabajo sin GPU.
+- Clasificación de régimen de volatilidad: el módulo de 11 árboles LightGBM puede usarse de forma independiente para separar sesiones tranquilas de sesiones de alta volátilidad mediante el Risk AUC reportado (0,8869-0,9644 según panel).
 
 ## Benchmarks y rendimiento
 
-Paneles de evaluación de Crystal Intra 1.1 (intervalos de confianza al 95 % con bootstrap circular de bloques de 5 días, 3.000 muestras, seed=73):
+Datos tomados de la model card. Todos los paneles usan intervalos de confianza del 95 % mediante bootstrap de bloques de 5 días con 3.000 muestras (`seed=73`). En las columnas de delta, un valor negativo indica menor error que la versión 1.0.
 
-| Panel (actualizaciones, símbolos, fechas) | 1h Return Loss (1.1) | Δ vs 1.0 (CI95) | 1h Vol MAE (1.1) | Δ vs 1.0 (CI95) | 5m Dir (nz) | Close MAE - flat | Risk AUC |
+| Panel (actualizaciones, símbolos, fechas) | 1h Return Loss | Delta vs 1.0 (CI95) | 1h Vol MAE | Delta vs 1.0 (CI95) | 5m Dir (nz) | Close MAE - flat | Risk AUC |
 |---|---:|---|---:|---|---:|---:|---:|
-| blind (207.663, 24 no vistos, 114d) | 19,3396 | -0,0113 [-0,0230, +0,0010] | 9,9851 | -0,0700 [-0,1023, -0,0359] | 51,10 % | -0,0000 | 0,8869 |
-| fresh (135.525, 16 no vistos, 114d) | 18,5393 | -0,0010 [-0,0115, +0,0102] | 9,7551 | +0,0073 [-0,0232, +0,0387] | 51,34 % | -0,0000 | 0,8877 |
-| test_all (560.797, 65 mixtos, 114d) | 17,7515 | -0,0096 [-0,0239, +0,0059] | 9,0755 | -0,0473 [-0,0700, -0,0214] | 51,15 % | -0,0000 | 0,9433 |
-| test_seen53 (53 vistos, 114d) | 18,0040 | -0,0103 | 9,1996 | -0,0478 | 51,18 % | +0,0000 | 0,9454 |
-| test_unseen12 (12 no vistos, 114d) | 16,6433 | -0,0068 | 8,5310 | -0,0448 | 51,04 % | -0,0000 | 0,9321 |
-| unseen_v1_1 (208.053, 24 nuevos, 114d) | 17,6895 | -0,0511 [-0,0767, -0,0255] | 9,2399 | -0,3817 [-0,4468, -0,3150] | 53,30 % | -0,0000 | 0,9644 |
-| forward_oos_all (189.728, 352, 14-22 dic) | 16,5013 | -0,0300 [-0,0644, +0,0044] | 8,1259 | -0,1753 [-0,2606, -0,0900] | 52,31 % | +0,0000 | 0,9494 |
-| forward_oos_unseen (40.425, 75 no vistos, 14-22 dic) | 17,1108 | -0,0109 [-0,0364, +0,0146] | 8,3677 | -0,0328 [-0,0921, +0,0264] | 51,53 % | -0,0000 | 0,9325 |
+| `blind` (207.663, 24 no vistos, 114d) | 19,3396 | -0,0113 [-0,0230, +0,0010] | 9,9851 | -0,0700 [-0,1023, -0,0359] | 51,10 % | -0,0000 | 0,8869 |
+| `fresh` (135.525, 16 no vistos, 114d) | 18,5393 | -0,0010 [-0,0115, +0,0102] | 9,7551 | +0,0073 [-0,0232, +0,0387] | 51,34 % | -0,0000 | 0,8877 |
+| `test_all` (560.797, 65 mixtos, 114d) | 17,7515 | -0,0096 [-0,0239, +0,0059] | 9,0755 | -0,0473 [-0,0700, -0,0214] | 51,15 % | -0,0000 | 0,9433 |
+| `test_seen53` (53 vistos, 114d) | 18,0040 | -0,0103 | 9,1996 | -0,0478 | 51,18 % | +0,0000 | 0,9454 |
+| `test_unseen12` (12 no vistos, 114d) | 16,6433 | -0,0068 | 8,5310 | -0,0448 | 51,04 % | -0,0000 | 0,9321 |
+| `unseen_v1_1` (208.053, 24 nuevos, 114d) | 17,6895 | -0,0511 [-0,0767, -0,0255] | 9,2399 | -0,3817 [-0,4468, -0,3150] | 53,30 % | -0,0000 | 0,9644 |
+| `forward_oos_all` (189.728, 352, 14-22 dic) | 16,5013 | -0,0300 [-0,0644, +0,0044] | 8,1259 | -0,1753 [-0,2606, -0,0900] | 52,31 % | +0,0000 | 0,9494 |
+| `forward_oos_unseen` (40.425, 75 no vistos, 14-22 dic) | 17,1108 | -0,0109 [-0,0364, +0,0146] | 8,3677 | -0,0328 [-0,0921, +0,0264] | 51,53 % | -0,0000 | 0,9325 |
 
-Precisión a corto plazo en el panel ciego de 24 instrumentos:
+Comparación con versiones anteriores en subconjuntos emparejados con el `benchmark.json` de 1.0:
 
-| Horizonte | Actualizaciones | MAE mediana | MAE flat | 1h/H Loss | Vol MAE | Dirección (nz) | Cobertura 90 % | Sesgo medio |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 5 min | 207.663 | 12,188 | 12,188 | 8,380 | 7,484 | 51,10 % | 90,96 % | -0,001 |
-| 15 min | 202.245 | 20,503 | 20,503 | 14,086 | 9,028 | 50,43 % | 91,04 % | +0,000 |
-| 30 min | 194.118 | 28,254 | 28,254 | 19,433 | 9,962 | 50,21 % | 90,79 % | +0,000 |
-| 60 min | 177.864 | 38,544 | 38,544 | 26,536 | 11,292 | 50,29 % | 91,27 % | +0,000 |
-| Hasta cierre | 207.652 | 63,142 | 63,142 | 43,336 | 14,815 | 50,72 % | 90,38 % | -0,000 |
+| Panel (filas) | Modelo | 1h return loss | 1h vol MAE |
+|---|---|---:|---:|
+| `blind` (172.448) | Crystal Intra 1.1 | 18,5675 | 9,5887 |
+| `blind` (172.448) | Crystal Intra 1.0 | 18,5743 | 9,6134 |
+| `blind` (172.448) | Beta | 18,5973 | 9,8154 |
+| `blind` (172.448) | Alpha | 18,6148 | 9,7821 |
+| `blind` (172.448) | Flat | 26,9914 | no disponible |
+| `fresh` (38.694) | Crystal Intra 1.1 | 18,2332 | 9,5798 |
+| `fresh` (38.694) | Crystal Intra 1.0 | 18,2353 | 9,5625 |
+| `test` (160.072) | Crystal Intra 1.1 | 17,4654 | 8,9264 |
+| `test` (160.072) | Crystal Intra 1.0 | 17,4737 | 8,9619 |
 
-Referencia histórica de Alpha y Beta sobre subconjuntos emparejados de 1.0: en blind (172.448 filas), Alpha obtiene 1h rl = 18,6148, 1h vae = 9,7821, 5m dir = 51,29 %; Beta 18,5973, 9,8154 y 51,33 %; 1.0 18,5743, 9,6134 y 51,49 %. En fresh (38.694 filas): Alpha 18,2608, 9,6991, 51,36 %; Beta 18,2461, 9,7110, 51,90 %; 1.0 18,2353, 9,5625, 52,04 %. En test (160.072 filas): Alpha 17,4978, 9,0830, 51,52 %; Beta 17,4924, 9,1441, 51,58 %; 1.0 17,4737, 8,9619, 51,59 %. En blind (207.663 filas), 1.1 supera a No-Change Flat en MAE a 5 minutos (12,1877 frente a 12,1879) e iguala a flat (-0,0000 pb) a 15, 30, 60 minutos y cierre, frente al error de +0,125 pb en cierre de 1.0.
+Otros datos reportados: en `blind` (207.663 filas), 1.1 supera al pronóstico plano en MAE a 5m (12,1877 frente a 12,1879) y empata con el plano (-0,0000 pb) a 15m, 30m, 60m y cierre (1.0 era +0,125 pb peor que el plano en el cierre). La cobertura del intervalo del 90 % en apertura pasa del 84,3 % (1.0) al 90,4 % (1.1), y la cobertura en cierre de alta volatilidad pasa del 85,9 % al 87,8 %. No se reportan benchmarks de MMLU, HumanEval ni GSM8K porque el modelo no es de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 9.010.096 parámetros (aproximadamente 36 MB en FP32 y 18 MB en FP16), el modelo es muy pequeño y cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: no se especifican. Por tamaño, cualquier GPU consumer (RTX 3060, RTX 4090) o incluso CPU sería suficiente; no hay datos de latencia ni throughput publicados.
-- Cabe en GPU consumer: sí, por tamaño de parámetros (9 millones), aunque no se aportan mediciones de rendimiento.
-- Opciones de despliegue: onnxruntime (librería declarada en el Hub) y safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU. El modelo ONNX ocupa 36,5 MB y el repositorio completo 0,1 GB.
+- GPU recomendadas: no se especifica ninguna; el modelo está diseñado para ejecutarse en CPU con `onnxruntime`. No hay requisito de GPU.
+- Cabida en GPU de consumo: irrelevante, al no requerir GPU. Cualquier equipo con CPU moderna puede ejecutarlo.
+- Opciones de despliegue: `onnxruntime` en CPU (script `predict_cpu.py` y `requirements-cpu.txt` incluidos en el repositorio). No se menciona soporte para vLLM, llama.cpp, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. El benchmark reporta volumen de actualizaciones (hasta 560.797 en un panel de 114 días y 65 símbolos), lo que indica que el pipeline está pensado para procesar muchas barras por jornada, pero no se publican cifras de latencia por llamada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entradas | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Crystal Intra 1.1 | 9.010.096 | No disponible | blind: 1h RL 19,3396, 5m dir 51,10 %, Risk AUC 0,8869 | mistral-modified-mit | Hugging Face (balllvin/crystal-intra-1.1) |
-| Crystal Intra 1.0 | No disponible | No disponible | blind: 1h RL 18,5743 (subconjunto emparejado), 5m dir 51,29 % | mistral-modified-mit | Hugging Face (balllvin/crystal-intra-1.0) |
-| Crystal Intra Alpha | No disponible | No disponible | blind: 1h RL 18,6148, 5m dir 51,29 % | no disponible | Hugging Face (balllvin/crystal-intra-alpha) |
-| Crystal Intra Beta | No disponible | No disponible | blind: 1h RL 18,5973, 5m dir 51,33 % | no disponible | Hugging Face (balllvin/crystal-intra-beta) |
+| Crystal Intra 1.1 | 9.010.096 | Hasta 19 días de historial, día previo y barras parciales del día actual | 1h Return Loss 19,3396 en `blind`; vol MAE 9,9851; 5m Dir 51,10 % | `mistral-modified-mit` | Hugging Face (balllvin/crystal-intra-1.1) |
+| Crystal Intra 1.0 | No disponible | Igual que 1.1 | 1h Return Loss 18,5743 en subconjunto emparejado; cobertura apertura 84,3 % | No disponible | Hugging Face (balllvin/crystal-intra-1.0) |
+| Crystal Intra Beta | No disponible | No disponible | 1h Return Loss 18,5973 en subconjunto emparejado | No disponible | Hugging Face (balllvin/crystal-intra-beta) |
+| Crystal Intra Alpha | No disponible | No disponible | 1h Return Loss 18,6148 en subconjunto emparejado | No disponible | Hugging Face (balllvin/crystal-intra-alpha) |
 
-No se dispone de comparativas frente a modelos de forecasting de series temporales ajenos a esta familia.
+No se dispone de comparativas con modelos de forecasting financiero de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release de investigación: las señales de trading están desactivadas (signal="abstain") y no se declaran beneficios en vivo.
-- Los deltas de 1h return loss en blind (-0,0113), fresh (-0,0010) y test_all (-0,0096) tienen intervalos de confianza al 95 % que cruzan cero; en fresh, el delta de vol MAE (+0,0073) también cruza cero.
-- La precisión direccional a 5 minutos es marginal: 51,10 % en blind (frente a 51,29 % de 1.0, con CI95 [-0,40, +0,04] pp), y en horizontes de 15, 30 y 60 minutos la dirección no supera el 50,43 %.
-- En el panel ciego, el MAE a 15, 30 y 60 minutos y cierre iguala al de la referencia flat, sin mejora en error absoluto de retorno.
-- El sesgo negativo de deriva en el cierre se reduce a 0,000 pb, pero la cobertura del 90 % en la hora de cierre es del 86,5 % y en el cuarto de alta volatilidad del 87,8 %, por debajo del 90 % nominal.
-- No hay información sobre sesgos, idiomas ni riesgos de alucinación: es un modelo numérico, no generativo de texto.
-- Licencia mistral-modified-mit: es necesario revisar el archivo LICENSE del repositorio para conocer las restricciones exactas de uso comercial, ya que el Hub la etiqueta como "other".
-- El modelo no ha sido validado en instrumentos fuera de los paneles descritos; la generalización a otros mercados o activos no está demostrada.
-- Sin datos de latencia ni throughput, no se puede garantizar su viabilidad en despliegues de baja latencia sin pruebas propias.
+- El modelo está especializado en acciones estadounidenses (277 en entrenamiento) y en barras de cinco minutos; no se ha validado sobre otros mercados, otros activos ni otras frecuencias.
+- Los márgenes de mejora sobre 1.0 en algunos paneles son muy pequeños y los intervalos de confianza del 95 % cruzan cero en varios casos (`blind`, `fresh`, `forward_oos_unseen`), por lo que la superioridad no es concluyente en todos los conjuntos.
+- La cobertura del intervalo del 90 % se calibró con datos de mayo a junio de 2026; cambios de régimen de mercado posteriores pueden desviar la calibración.
+- La señal de dirección a 5 minutos se sitúa en torno al 51-53 %, apenas por encima del azar, por lo que no debe usarse como estrategia de trading autónoma.
+- No se detalla la composición del dataset de entrenamiento ni si hubo datos de las mismas fechas que los paneles de test; existe riesgo de fuga de información no verificable externamente.
+- Riesgo de alucinación: no aplica en el sentido de texto, pero sí riesgo de sobreajuste en la proyección de cierre y de volatilidad; la versión 1.0 ya presentaba un sesgo de -1,15 pb hacia el cierre.
+- La licencia `mistral-modified-mit` impone condiciones heredadas de Mistral; es necesario revisar el archivo `LICENSE` antes de uso comercial.
+- El modelo base `mistralai/Timestral-5M` está cuantizado y el repositorio solo incluye ONNX; no hay pesos en safetensors para reentrenamiento directo, lo que dificulta el fine-tuning.
+- La madurez del modelo es muy temprana: 48 descargas, 0 likes y fecha de publicación de 23 de diciembre de 2026.
+- No se han publicado cifras de latencia ni throughput en CPU, lo que impide garantizar uso en producción de baja latencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/balllvin/crystal-intra-1.1
-- Crystal Intra 1.0: https://huggingface.co/balllvin/crystal-intra-1.0
-- Crystal Intra Alpha: https://huggingface.co/balllvin/crystal-intra-alpha
-- Crystal Intra Beta: https://huggingface.co/balllvin/crystal-intra-beta
-- Dataset de benchmarks 1.0: https://huggingface.co/datasets/balllvin/crystal-intra-benchmarks
-- Modelo base: mistralai/Timestral-5M (referenciado en los metadatos del Hub; no se proporciona URL directa en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/balllvin/crystal-intra-1.1
+- Versión anterior Crystal Intra 1.0: https://huggingface.co/balllvin/crystal-intra-1.0
+- Variante Alpha: https://huggingface.co/balllvin/crystal-intra-alpha
+- Variante Beta: https://huggingface.co/balllvin/crystal-intra-beta
+- Dataset de benchmarks: https://huggingface.co/datasets/balllvin/crystal-intra-benchmarks
+- Modelo base: https://huggingface.co/mistralai/Timestral-5M

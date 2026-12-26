@@ -2,104 +2,106 @@
 
 ## Resumen
 
-dots.scribe-fp8 es un modelo de reconocimiento automático del habla (ASR) con diarización de hablantes y atribución de hablante, desarrollado por dots studio. Está afinado a partir de Qwen/Qwen3-Omni-30B-A3B-Instruct y se distribuye en formato FP8 con licencia Apache 2.0. Su propuesta principal es el tratamiento de habla solapada en conversaciones multipartícipe (el clásico problema de "cóctel"), detectando y transcribiendo hablantes concurrentes en lugar de descartar interrupciones, y devolviendo quién habló, cuándo y qué dijo en un único objeto JSON válido según esquema.
+dots.scribe-fp8 es un modelo de reconocimiento automático del habla (ASR) con diarización de hablantes y detección de solapamiento, desarrollado por dots studio y publicado en Hugging Face. Se trata de un fine-tuning del modelo Qwen/Qwen3-Omni-30B-A3B-Instruct, orientado a transcripción de conversaciones multi-hablante en escenarios de "cocktail party", es decir, reuniones y entornos reales donde varias personas hablan a la vez. El checkpoint publicado en esta ficha está cuantizado en FP8 y pertenece a la familia dots.scribe, que también incluye una variante en BF16 y un modelo destilado más pequeño denominado dots.scribe-mini.
 
-El modelo se apoya en la arquitectura MoE del Thinker de Qwen3-Omni, con aproximadamente 31.700 millones de parámetros totales según los metadatos del Hub. La model card reporta un 91,90 % de recall de solapamiento sostenido y un 5,43 % de DER en el benchmark ciego CHiME-8 NOTSOFAR-1 (160 sesiones), además de un 84,57 % de recall de solapamiento en seis particiones de reuniones bilingües. El contexto declarado en el entrenamiento SFT es de 64K tokens, con un límite por defecto de 20 minutos de audio por petición en el modelo de 30B.
+El problema que aborda es la transcripción de audio con múltiples hablantes y solapamiento de voces, un caso especialmente difícil para los sistemas ASR tradicionales que dependen de diarizadores externos o de ventanas deslizantes. dots.scribe integra la detección de solapamiento, la diarización y la transcripción en un único modelo end-to-end, con soporte nativo de contexto largo (hasta 20 minutos por petición en el modelo de 30B, según la model card). Su relevancia radica en que ofrece un enfoque "overlap-first" con métricas publicadas sobre el benchmark CHiME-8 NOTSOFAR-1.
 
-Es relevante ahora porque propone una alternativa end-to-end a los pipelines tradicionales de ASR más diarizador externo con ventanas deslizantes, y porque el ecosistema (checkpoint BF16, variante mini destilada de 1,7B, informe técnico y receta de audio largo) se ha publicado de forma coordinada en diciembre de 2026.
+La arquitectura subyacente es la del Thinker de Qwen3-Omni, un modelo MoE, y el checkpoint cuenta con aproximadamente 31.700 millones de parámetros totales según los metadatos del Hub, con un tamaño de repositorio de 34,5 GB. Está publicado bajo licencia Apache 2.0 y admite inferencia con vLLM y transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen3-Omni MoE Thinker), pipeline `qwen3_omni_moe` |
-| Parametros totales | 31.719.205.488 (~31,7B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 64K tokens (contexto de entrenamiento SFT); 20 minutos de audio por petición por defecto en el modelo de 30B |
-| Tipos de cuantizacion | FP8 (checkpoint publicado); existe checkpoint BF16 en `dots-studio/dots.scribe` |
-| Idiomas soportados | chino (zh) e inglés (en) |
+| Arquitectura | MoE basada en Qwen3-Omni MoE Thinker (fine-tuning de Qwen/Qwen3-Omni-30B-A3B-Instruct) |
+| Parametros totales | 31.719.205.488 (aprox. 31,7 mil millones) |
+| Parametros activos | no disponible explicitamente; el modelo base se denomina 30B-A3B, lo que sugiere del orden de 3 mil millones activos, pero no se confirma en la informacion proporcionada |
+| Longitud de contexto | no disponible como numero exacto; la model card menciona SFT con contexto de 64K y segmentos recomendados de hasta 20 minutos por peticion en el modelo 30B |
+| Tipos de cuantizacion | FP8 (este checkpoint); BF16 disponible en dots.scribe; se menciona conversion a GGUF para la variante mini |
+| Idiomas soportados | zh (chino), en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con `transformers` y vLLM) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-dots.scribe se construye sobre el Thinker de la arquitectura Qwen3-Omni MoE, un modelo multimodal de mezcla de expertos. El pipeline declarado en el Hub es `qwen3_omni_moe` y el checkpoint es un ajuste fino (`finetune`) del modelo base Qwen/Qwen3-Omni-30B-A3B-Instruct. El autor no detalla en la información disponible el número de expertos, la dimensión oculta ni la configuración exacta de atención.
+dots.scribe se construye sobre la arquitectura MoE del Thinker de Qwen3-Omni, partiendo del checkpoint Qwen/Qwen3-Omni-30B-A3B-Instruct mediante fine-tuning. El objetivo de diseno es realizar de forma end-to-end la transcripcion, la diarizacion y la deteccion de solapamiento, sin depender de diarizadores externos ni de ventanas deslizantes. La model card menciona una innovacion central denominada TM2S (alineamiento temporal decimal intercalado, "interleaved decimal temporal alignment"), que permite representar marcas temporales dentro del texto generado.
 
-El entrenamiento combina, según el informe técnico citado en la model card, alineamiento temporal decimal intercalado (TM2S), generación sintética de datos multipartícipe en pista dual, SFT con contexto de 64K y post-entrenamiento con GSPO-token. La evaluación cubre reuniones bilingües, CHiME-8 NOTSOFAR-1, conversaciones fuera de dominio y ASR de hablante único. La model card menciona además que la variante mini se destiló desde el modelo de 30B y se entrenó con el mismo enfoque de refuerzo.
+Segun el informe tecnico referenciado (arXiv:2612.37240), el entrenamiento incluye generacion sintetica de datos multi-hablante en dos pistas ("dual-track synthetic multi-party data generation"), ajuste supervisado con contexto de 64K y post-entrenamiento con GSPO-token. Las evaluaciones cubren reuniones bilingues, el benchmark CHiME-8 NOTSOFAR-1, conversaciones fuera de dominio y ASR de hablante unico. La variante mini se obtuvo destilando conocimiento del modelo de 30B sobre Qwen3-ASR-1.7B y aplicando el mismo enfoque de refuerzo.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en chino e inglés, con salida de transcripción.
-- Diarización de hablantes y ASR con atribución de hablante (speaker-attributed ASR) en un único paso.
-- Detección y transcripción de habla solapada: 91,90 % de recall de solapamiento sostenido (métrica `SOR@0.6s`, solapamiento ≥600 ms con ≥50 % de cobertura) en CHiME-8 NOTSOFAR-1.
-- Salida estructurada en JSON válido según esquema, además de formatos RTTM, SRT y VTT.
-- Procesamiento de audio largo: 20 minutos por petición por defecto en el modelo de 30B, con receta experimental para audio de escala horaria.
-- Compatibilidad con vLLM (v0.32.0 indicado en la model card) y con `transformers`.
-- Sin ventanas deslizantes ni diarizador externo: el pipeline es end-to-end.
-- Soporte de tool calling, agentes, visión o modo de razonamiento extendido: no disponible en la información proporcionada para este ajuste.
+- Reconocimiento automatico del habla en chino e ingles.
+- Diarizacion de hablantes integrada (tag `speaker-diarization`).
+- ASR con atribucion de hablante (tag `speaker-attributed-asr`).
+- Deteccion y transcripcion de habla solapada ("overlap-first").
+- Generacion de transcripciones con marcas temporales y atribucion de hablante.
+- Formatos de salida multiples: JSON, RTTM, SRT y VTT.
+- Procesamiento de audio de larga duracion por peticion (hasta 20 minutos en el modelo 30B segun la model card).
+- Compatibilidad con inferencia en vLLM (version v0.32.0 mencionada en la model card) y transformers.
+- Compatibilidad con endpoints del Hub (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Actas de reuniones multipartícipe: el modelo transcribe y atribuye cada intervención a su hablante en una sola pasada, con detección explícita de interrupciones y solapamientos, lo que permite generar actas con marcas de tiempo y hablante sin post-procesado de diarización.
-- Subtitulado y transcripción de contenido audiovisual: la salida directa en SRT y VTT con marcas de hablante simplifica la generación de subtítulos para vídeo en inglés y chino.
-- Análisis de grabaciones de atención al cliente: la combinación de ASR con atribución de hablante permite separar agente y cliente en llamadas, incluso cuando se pisan, y exportar a JSON para su ingestión en sistemas de analítica.
-- Sistemas de búsqueda y recuperación sobre audio: la salida JSON con hablante, tiempo y texto facilita indexar transcripciones con metadatos y construir búsqueda por hablante o por intervalo temporal.
-- Investigación en diálogo y solapamiento: el modelo sirve como referencia end-to-end para experimentos sobre detección de habla concurrente, con métricas publicadas (SOR, DER, tcp) que permiten comparación directa.
-- Generación de conjuntos de datos etiquetados: el esquema JSON y los formatos RTTM permiten usar el modelo para preetiquetar audio y producir datos de entrenamiento para diarizadores o sistemas ASR propios.
-- Cumplimiento y trazabilidad de reuniones: la salida con atribución de hablante y marcas de tiempo permite auditorías de quién dijo qué y cuándo en entornos con requisitos de registro.
+- Transcripcion de reuniones multi-hablante: el modelo detecta y transcribe voces solapadas y atribuye cada intervencion a un hablante, lo que permite generar actas con identificacion de participantes sin un diarizador externo.
+- Generacion de subtitulos SRT/VTT para contenido grabado: la salida directa en formatos de subtitulos con marcas temporales simplifica la integracion en pipelines de postproduccion de video.
+- Analisis forense o de calidad de grabaciones: la salida RTTM con segmentos por hablante y marcas de solapamiento facilita el analisis posterior de quien hablo y cuando.
+- Sistemas de notas para entornos de reunion (salas, conferencias): el enfoque overlap-first es adecuado para escenarios de cocktail party como el benchmark CHiME-8 NOTSOFAR-1, donde otros ASR pierden intervenciones solapadas.
+- Transcripcion bilingue chino-ingles: util en reuniones con participantes que alternan entre ambos idiomas, ya que el modelo declara soporte para zh y en.
+- Integracion en servicios desplegados con vLLM: al ser compatible con endpoints y vLLM, puede servir peticiones de transcripcion de forma concurrente en infraestructura propia.
+- Procesamiento de audio largo por segmentos: la model card propone segmentos de hasta 20 minutos por peticion en el modelo 30B, lo que permite procesar reuniones extensas troceando el audio y consolidando resultados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Resultado | Notas |
-|---|---|---|
-| CHiME-8 NOTSOFAR-1 (ciego, 160 sesiones) | 91,90 % SOR@0.6s | Recall de solapamiento sostenido (≥600 ms, ≥50 % cobertura) |
-| CHiME-8 NOTSOFAR-1 | 5,43 % DER@0.25s | Error de diarización |
-| CHiME-8 NOTSOFAR-1 | 23,25 % tcp@5s | Métrica de tiempo de cambio de hablante |
-| 6 particiones de reuniones bilingües | 84,57 % recall de solapamiento | +21 a +67 puntos sobre modelos end-to-end competidores, según la model card |
-| dots.scribe-mini (referencia de la familia) | 14,88 % cpWER/cpCER y 6,26 % DER | Promedio en seis particiones de reuniones; no corresponde al modelo de 30B |
+La model card reporta resultados sobre el benchmark ciego de reuniones de un solo canal CHiME-8 NOTSOFAR-1 (160 sesiones):
 
-No se han publicado en la información disponible resultados de benchmarks generales de texto (MMLU, HumanEval, GSM8K) para este ajuste.
+| Metrica | Valor | Descripcion |
+|---|---|---|
+| SOR@0.6s | 91,90% | Recall de habla solapada sostenida (>=600 ms de solapamiento con >=50% de cobertura) |
+| DER@0.25s | 5,43% | Tasa de error de diarizacion con tolerancia de 0,25 s |
+| tcp@5s | 23,25% | Metrica tcp con tolerancia de 5 s |
+
+No se han publicado en la informacion proporcionada resultados de benchmarks adicionales como MMLU, HumanEval o GSM8K, que no aplican a la tarea de ASR. La model card menciona que la variante mini obtiene una media de 14,88% cpWER/cpCER y 6,26% DER en seis particiones de reunion, pero no se incluyen aqui cifras comparativas completas del modelo de 30B.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 34,5 GB en FP8, por lo que la inferencia en FP8 requiere del orden de 35 GB de VRAM más overhead de activaciones y KV cache; el checkpoint BF16 equivalente necesitaría aproximadamente el doble.
-- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para FP8 sin cuantización adicional; A100 40 GB o L40S 48 GB pueden requerir cuidado con el overhead de contexto largo.
-- GPU de consumo: no cabe en GPUs de consumo de 24 GB (RTX 4090) en FP8 sin cuantización adicional; no se dispone de datos de cuantizaciones GGUF para este checkpoint.
-- Opciones de despliegue: vLLM (v0.32.0 indicado en la model card), `transformers`; no se mencionan Ollama, llama.cpp ni TGI en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repositorio pesa 34,5 GB en FP8. Como referencia orientativa, el checkpoint en FP8 requiere del orden de 32 GB de memoria solo para los pesos, mas el overhead de activaciones y KV cache; el checkpoint BF16 de dots.scribe ocuparia aproximadamente el doble. No se dispone de cifras oficiales de VRAM en la informacion proporcionada.
+- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del checkpoint en FP8 (34,5 GB), previsiblemente se necesita una GPU con al menos 40 GB (por ejemplo, A100 40 GB o A100/H100 de 80 GB) o varias GPU para repartir los pesos; esto es una inferencia del editor, no un dato oficial.
+- Cabe en GPU de consumo: no hay datos oficiales. Un checkpoint de 34,5 GB en FP8 no cabe en tarjetas consumer de 24 GB (RTX 4090) sin offloading o cuantizacion adicional; no se confirma en la informacion proporcionada.
+- Opciones de despliegue: vLLM (la model card menciona la version v0.32.0) y transformers. La model card tambien indica que la variante mini puede convertirse a GGUF y ejecutarse con speech.cpp en Metal o CPU, pero esto aplica a la mini, no al modelo de 30B.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dots.scribe-fp8 | ~31,7B (MoE) | 64K tokens; 20 min de audio por defecto | ASR + diarización end-to-end con detección de solapamiento | Apache 2.0 | Hugging Face y HF Spaces |
-| dots.scribe-mini | 1,7B (base Qwen3-ASR-1.7B) | Hasta 40 min de audio por defecto | Destilado del 30B, mismo enfoque | no disponible en la información | Hugging Face |
-| MOSS | no disponible | no disponible | Comparado en los benchmarks de la familia | no disponible | no disponible |
-| Nemotron 3.5 | no disponible | no disponible | Comparado en los benchmarks de la familia | no disponible | no disponible |
+| dots.scribe-fp8 | ~31,7 mil millones (MoE) | 20 min por peticion (modelo 30B); SFT con 64K | ASR + diarizacion + solapamiento, FP8 | Apache 2.0 | Hugging Face (esta ficha) |
+| dots.scribe (BF16) | ~31,7 mil millones (MoE) | 20 min por peticion segun model card | ASR + diarizacion + solapamiento, BF16 | Apache 2.0 | Hugging Face (misma familia) |
+| dots.scribe-mini | 1,7B (basado en Qwen3-ASR-1.7B) | hasta 20 min en speech.cpp; hasta 40 min offline en vLLM | Destilado del modelo 30B | La model card referencia la coleccion dots.scribe; no se detalla en esta ficha | Hugging Face y ModelScope |
+| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30B-A3B (MoE) | no disponible | Modelo omni multimodal (modelo base) | no disponible en esta ficha | Hugging Face |
 
-La model card menciona comparaciones frente a MOSS y Nemotron 3.5 en el contexto de la variante mini, pero no se detallan sus especificaciones en la información disponible.
+La model card menciona ademas comparaciones con MOSS y Nemotron 3.5 en el contexto de la mini, pero no se incluyen datos numericos de esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo chino e inglés; no se declara soporte para castellano ni otros idiomas.
-- Riesgo de alucinación en audio de baja calidad, ruido o hablantes no vistos en entrenamiento: no se publican tasas de error por condición acústica en la información disponible.
-- Sesgos: no se documentan análisis de sesgo por acento, género o edad en la model card.
-- Límite de audio: 20 minutos por petición por defecto en el modelo de 30B; la receta para audio de escala horaria es experimental y requiere comprobaciones de chunks incompletos y reconciliación de turnos en fronteras.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones heredadas del modelo base Qwen3-Omni-30B-A3B-Instruct.
-- El checkpoint FP8 puede introducir pérdida de precisión frente al BF16; no se publican métricas comparativas FP8 frente a BF16 en la información disponible.
-- Requiere infraestructura de GPU de gama alta (≈35 GB de VRAM en FP8); no es desplegable en GPUs de consumo sin cuantización adicional.
-- Los benchmarks reportados son mayoritariamente de reuniones y dominios de habla solapada; el rendimiento en ASR de hablante único y fuera de dominio se evalúa en el informe técnico, pero no se detalla en la información disponible.
+- El modelo solo declara soporte para chino e ingles (zh, en); no se confirma soporte para otros idiomas.
+- No se dispone de datos sobre sesgos conocidos.
+- Como todo modelo de reconocimiento del habla, puede presentar errores con acento marcado, ruido de fondo o terminologia especializada; la model card no reporta tasas de alucinacion.
+- La longitud recomendada de segmento es de hasta 20 minutos por peticion en el modelo de 30B; la evaluacion para audio mas largo (hasta 40 minutos en vLLM en la variante mini) esta incompleta segun la model card.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3-Omni-30B-A3B-Instruct y de los pesos derivados.
+- El checkpoint FP8 puede degradar la precision frente al BF16; la model card recomienda el BF16 para reproducir los benchmarks.
+- El uso en produccion de audio muy largo requiere recetas adicionales (la model card menciona una receta experimental de audio largo con comprobacion de fragmentos incompletos y reconciliacion de turnos solapados).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dots-studio/dots.scribe-fp8
-- Checkpoint BF16: https://huggingface.co/dots-studio/dots.scribe
-- Variante mini: https://huggingface.co/dots-studio/dots.scribe-mini
-- Colección dots.scribe: https://huggingface.co/collections/dots-studio/dotsscribe
+- Hugging Face: https://huggingface.co/dots-studio/dots.scribe-fp8
+- Coleccion dots.scribe en Hugging Face: https://huggingface.co/collections/dots-studio/dotsscribe
+- Checkpoint BF16 dots.scribe: https://huggingface.co/dots-studio/dots.scribe
+- Checkpoint BF16 dots.scribe-mini: https://huggingface.co/dots-studio/dots.scribe-mini/tree/main
+- ModelScope dots.scribe-mini: https://modelscope.ai/models/dots-studio/dots.scribe-mini
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/dots-studio/dots-scribe
-- Demo interactiva (9 ejemplos): https://studio-dots-ai.github.io/dots.scribe/
+- Demo interactiva: https://studio-dots-ai.github.io/dots.scribe/
+- Informe tecnico (PDF): https://arxiv.org/pdf/2612.37240
 - Repositorio GitHub: https://github.com/studio-dots-ai/dots.scribe
-- Documentación de uso: https://github.com/studio-dots-ai/dots.scribe/blob/main/docs/USAGE.md
-- Informe técnico (PDF): https://arxiv.org/pdf/2612.37240
+- Documentacion de uso: https://github.com/studio-dots-ai/dots.scribe/blob/main/docs/USAGE.md
 - Sitio de dots studio: https://studio.dots.ai/
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- README en chino: https://huggingface.co/dots-studio/dots.scribe-fp8/blob/main/README_zh.md
+- Licencia: https://huggingface.co/dots-studio/dots.scribe-fp8/blob/main/LICENSE

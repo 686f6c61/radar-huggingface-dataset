@@ -1,93 +1,83 @@
 # thomashallock/abacus-column-counter
 
 ## Resumen
+`abacus-column-counter` es un modelo de clasificación de imágenes desarrollado por el usuario thomashallock que identifica el tipo de ábaco (Abacus Studio impreso en 3D o sorobán 1/4) y el número de columnas o varillas a partir de una imagen enderezada del mismo. Forma parte del lector de cámara de la aplicación abaci.one, situándose entre `abacus-frame-finder` (que detecta las esquinas del marco) y `abacus-row-reader` (que lee la fila completa).
 
-`abacus-column-counter` es una red neuronal convolucional de 2,95 M de parámetros (11,8 MB en formato TF.js) desarrollada por thomashallock que clasifica imágenes de ábacos: identifica el tipo de ábaco (Abacus Studio impreso en 3D o sorobán 1/4) y cuenta sus columnas o varillas, además de localizar la posición de cada una mediante un mapa de calor de 192 bins. Es el componente intermedio de la cadena de visión por computador de la aplicación abaci.one: recibe el marco ya enderezado por `abacus-frame-finder` y entrega los cortes que utiliza `abacus-column-reader`.
+Se trata de una red convolucional de 2,95 millones de parámetros (11,8 MB en formato TF.js) entrenada desde cero exclusivamente con datos sintéticos renderizados en Blender, sin fotografías reales ni pesos preentrenados. La versión 3 amplía el reconocimiento a sorobanes pequeños de 3 a 8 varillas y añade el modo Desk View de macOS, además de corregir el orden de canales (BGR en lugar de RGB) y reducir los falsos rechazos.
 
-Su relevancia radica en que sustituye la heurística anterior de la aplicación, que asumía un número fijo de columnas según la configuración del usuario y dividía el ábaco en intervalos iguales. Con este modelo, la aplicación corta el ábaco en sus columnas reales. Está entrenado desde cero exclusivamente con datos sintéticos renderizados en Blender, sin pesos preentrenados ni fotografías reales, y se ejecuta íntegramente en el navegador mediante TensorFlow.js.
-
-La versión 3 añade seis clases nuevas para sorobanes pequeños de 3 a 8 varillas, soporte para la vista de escritorio (Desk View) de las cámaras de MacBook y una regla más permisiva para declarar "no se puede contar". El modelo está en producción en abaci.one desde el 9 de diciembre de 2026.
+Su relevancia radica en que sustituye la suposición previa de columnas fijas por una segmentación basada en las columnas reales del ábaco, ejecutándose íntegramente en navegador mediante TensorFlow.js.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con encoder de 5 niveles (stride 32), decoder tipo U-Net hasta stride 2, mapa de calor 1D promediado en altura y cabeza de clasificación (Dense 256 → 35) |
+| Arquitectura | Red convolucional tipo encoder-decoder (U-Net) de 5 niveles con cabecera de clasificación densa |
 | Parametros totales | 2.951.988 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 96 × 384 × 3 píxeles) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 96 x 384 x 3 píxeles) |
 | Tipos de cuantizacion | no disponible (pesos exportados en float32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TF.js graph model (`model.json` + `group1-shard1of1.bin`, 11,8 MB) y Keras 3 (`.keras`, 35,7 MB) |
+| Formato de pesos | TF.js (model.json + group1-shard1of1.bin), Keras 3 (.keras) |
 
 ## Arquitectura y entrenamiento
+La red consta de un encoder convolucional de cinco niveles con stride 32, un decoder tipo U-Net que retorna a stride 2, un mapa de calor unidimensional promediado en altura y una cabecera de clasificación sobre las características profundas aplanadas junto con el perfil de anchura (Dense 256 → 35). La salida total es un tensor de `(N, 227)` logits: 192 bins de mapa de calor (cada bin corresponde a x = 2·b + 0,5 píxeles) más 35 clases (34 pares tipo/conteo y "can't count").
 
-La red es una CNN pura construida con capas estándar de Keras: un encoder convolucional de cinco niveles con stride 32, un decoder tipo U-Net que vuelve a stride 2, un mapa de calor unidimensional promediado en altura y una cabeza de clasificación que combina las características profundas aplanadas con el perfil de anchura (Dense 256 → 35 logits). La salida total es de 227 logits: 192 bins de mapa de calor (el bin *b* corresponde a x = 2·b + 0,5 px en el lienzo) más 35 clases (34 pares tipo/conteo definidos en `counter.json` y una clase "no se puede contar").
-
-El entrenamiento es completamente sintético: todas las imágenes son renderizados de Blender, sin fotografías reales ni pesos preentrenados. La versión 2 se entrenó desde cero y cada iteración posterior partió de los pesos anteriores. Los datos de la versión 3 incluyen vistas de escritorio de abaci y sorobanes, los nuevos aspectos visuales (cubiertas superiores cortas, cuentas casi en contacto, escritura en los travesaños, marcos oscuros con cuentas claras, escritorios del color del marco), sorobanes pequeños de 3 a 8 varillas y la compresión de profundidad medida en la vista de escritorio. No se menciona RLHF ni DPO, al no tratarse de un modelo de lenguaje.
-
-La entrada es un tensor `(N, 96, 384, 3)` en orden de canales azul-verde-rojo (orden de OpenCV, no RGB), con valores 0-255, correspondiente al marco enderezado desde sus cuatro esquinas sobre un lienzo normalizado en anchura con márgenes laterales de 32 mm y 12 mm arriba y abajo. La regla de lectura de la aplicación exige que la clase con mayor probabilidad tenga al menos 0,95 y que exactamente ese número de picos del mapa de calor superen 0,5; en caso contrario devuelve "no estoy seguro" y la aplicación recurre a la configuración del usuario.
+El entrenamiento se realizó íntegramente con imágenes renderizadas en Blender de ábacos Studio (3 a 21 columnas) y sorobanes 1/4 (3 a 8, 9, 11, 13, 15, 17, 19, 21, 23 y 27 varillas). La versión 2 se entrenó desde cero y las versiones posteriores partieron de los pesos anteriores. La versión 3 añadió sorobanes pequeños, vistas Desk View con compresión en profundidad, nuevas condiciones de iluminación y apariencia, y relajó el criterio de rechazo. La entrada es un tensor `(N, 96, 384, 3)` en orden azul-verde-rojo con valores 0-255, obtenido al enderezar el marco desde sus cuatro esquinas sobre un lienzo normalizado en anchura con márgenes laterales de 32 mm y superior/inferior de 12 mm.
 
 ## Capacidades
-
-- Clasificación de imágenes de ábacos: distingue entre Abacus Studio (impreso en 3D, de 3 a 21 columnas) y sorobán 1/4 (de 3 a 8, 9, 11, 13, 15, 17, 19, 21, 23 o 27 varillas).
-- Conteo de columnas o varillas con localización espacial: emite un mapa de calor de 192 bins que marca dónde está cada columna, información crítica para el recorte posterior.
-- Detección de casos no válidos: devuelve la clase "no se puede contar" cuando la abertura por la que corren las cuentas no está completa en el lienzo o el contorno pierde un extremo.
-- Funcionamiento en el navegador mediante TensorFlow.js, sin servidor ni conexión de red.
-- Soporte para dos fuentes de cámara: teléfono en soporte y vista de escritorio de MacBook.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, por ser un modelo de visión especializado.
+- Clasificación del tipo de ábaco (Abacus Studio o sorobán 1/4) y del número de columnas o varillas.
+- Localización de cada columna o varilla mediante mapa de calor codificado en 192 bins.
+- Detección de casos no clasificables ("can't count") y abstención ("not sure") cuando la confianza es inferior a 0,95 o los picos del mapa no coinciden con el conteo.
+- Funcionamiento en navegador y en dispositivo mediante TensorFlow.js.
+- Reconocimiento de sorobanes pequeños de 3 a 8 varillas.
+- Soporte para vistas de cámara de teléfono y Desk View de macOS.
+- Sin capacidades de texto, código, visión general, tool calling ni agentes; es un modelo de visión especializado en una única tarea.
 
 ## Casos de uso
-
-- Lectura de ábaco en tiempo real desde el navegador: la aplicación captura la imagen, `abacus-frame-finder` endereza el marco y este modelo identifica el tipo y cuenta las columnas antes de pasar cada corte a `abacus-column-reader`. La inferencia se ejecuta en el dispositivo con TF.js, sin enviar imágenes a ningún servidor.
-- Digitalización de sorobanes infantiles: la versión 3 incorpora las clases de 3 a 8 varillas, lo que permite usar la aplicación con los ábacos pequeños que emplean niños en el aula sin configurar manualmente el número de varillas.
-- Uso con la cámara integrada de un MacBook: la vista de escritorio, con su perspectiva pronunciada y su compresión de profundidad, está contemplada en el entrenamiento, de modo que la aplicación puede leer el ábaco desde el escritorio sin teléfono en soporte.
-- Control de calidad en la fabricación de ábacos impresos en 3D: el modelo verifica automáticamente que un Abacus Studio tiene el número de columnas esperado (de 3 a 21) a partir de una fotografía enderezada.
-- Integración en pipelines de visión propios: los archivos TF.js son idénticos byte a byte a los que sirve abaci.one como `column-counter/joint-c2dSF-f32-20261209`, por lo que cualquier desarrollador puede reproducir el comportamiento de producción con el código abierto de `apps/web/src/lib/vision/`.
-- Filtrado previo en aplicaciones de reconocimiento de ábacos: la clase "no se puede contar" y el umbral de confianza de 0,95 permiten descartar capturas defectuosas antes de invocar el lector de columnas, evitando errores en cascada.
-- Referencia para entrenamiento con datos sintéticos: el modelo y su kit de entrenamiento (con `counter/score2.py` como referencia en Python) sirven como ejemplo de pipeline completo de renderizado en Blender, exportación a TF.js y despliegue en navegador.
+- Corrección de ejercicios de cálculo con ábaco en aula: la aplicación captura una foto del ábaco, el modelo identifica tipo y número de columnas, y `abacus-row-reader` lee cada fila sobre las posiciones segmentadas.
+- Lectura de ábacos infantiles de pocas varillas en aplicaciones educativas: la versión 3 reconoce sorobanes de 3 a 8 varillas, el tamaño habitual en aulas de primaria.
+- Digitalización de ábacos impresos en 3D (Abacus Studio): el modelo distingue la variante de hasta 21 columnas y la segmenta para lectura automática.
+- Aplicaciones de escritorio con cámara integrada: la compatibilidad con Desk View de macOS permite usar el portátil como lector sin soporte físico adicional.
+- Control de calidad en fabricación de ábacos impresos: verificación automática del número de columnas a partir de una fotografía enderezada.
+- Asistencia a personas con discapacidad visual: integración en el flujo de cámara de abaci.one para reconocer la configuración del ábaco y leer su estado.
+- Investigación sobre visión con datos sintéticos: el modelo sirve como caso de estudio de entrenamiento exclusivamente con renders de Blender, sin fotografías reales.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que las versiones anteriores conservan sus propias puntuaciones en sus etiquetas (`v2-20261204` con puntuaciones de desarrollo y `v1-20261203` con puntuaciones retenidas), pero no incluye cifras concretas de precisión ni comparaciones numéricas para esta versión.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card indica que cada versión conserva sus propias puntuaciones en su etiqueta correspondiente (`v2-20261204` y `v1-20261203`), pero no incluye valores concretos en el texto proporcionado.
 
 ## Requisitos de hardware
-
-- VRAM estimada: inferior a 50 MB para el modelo TF.js de 11,8 MB en float32; el modelo Keras de 35,7 MB requiere algo más de memoria durante la carga.
-- GPU recomendadas: no requiere GPU dedicada; está diseñado para ejecutarse en el navegador con WebGL o WebGPU mediante TensorFlow.js, tanto en equipos de escritorio como en móviles.
-- Cabe en cualquier GPU de consumo e incluso en CPU; con 2,95 M de parámetros y una entrada de 96 × 384, la inferencia es viable en tiempo real en dispositivos móviles.
-- Opciones de despliegue: TensorFlow.js (`tf.loadGraphModel('model.json')`) en navegador; Keras 3 en Python para reevaluación o reentrenamiento.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; el modelo pesa 11,8 MB en TF.js y 35,7 MB en Keras (float32), por lo que cabría en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, GPU integrada o en el navegador mediante WebGL/WebGPU.
+- Cabe en cualquier GPU consumer actual y en dispositivos móviles.
+- Opciones de despliegue: TensorFlow.js en navegador (la vía principal, según el flujo de abaci.one), Keras 3 en Python y conversión a otros formatos mediante TensorFlow.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
+No hay datos de modelos comparables en la información proporcionada. Los modelos relacionados citados en la model card pertenecen al mismo pipeline y no son alternativas equivalentes: `abacus-frame-finder` detecta las esquinas del marco y `abacus-row-reader` lee la fila completa.
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de clasificación de ábacos; los únicos modelos relacionados son los otros componentes de la misma cadena de abaci.one:
-
-| Modelo | Función | Parámetros | Licencia |
-|---|---|---|---|
-| `abacus-frame-finder` | Localiza las cuatro esquinas del marco | no disponible | no disponible |
-| `abacus-column-counter` | Identifica tipo y cuenta columnas; localiza cada una | 2,95 M | Apache 2.0 |
-| `abacus-column-reader` | Lee el valor de cada columna | no disponible | no disponible |
+| Modelo | Funcion | Parametros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| abacus-column-counter | Tipo y cuenta de columnas/varillas | 2,95 M | Apache 2.0 | Hugging Face (TF.js, Keras) |
+| abacus-frame-finder | Esquinas del marco | no disponible | no disponible | Hugging Face |
+| abacus-row-reader | Lectura de fila completa | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Entrenado solo con datos sintéticos renderizados en Blender: el rendimiento con fotografías reales fuera de las condiciones simuladas (iluminación, ángulos, materiales) no está documentado.
-- Depende de un preprocesado estricto: la entrada debe ser el marco enderezado con el warp exacto de `columnCounter.ts` (márgenes de 32 mm laterales y 12 mm arriba y abajo, anchura recortada a 35-760 mm) y en orden de canales azul-verde-rojo; alimentarlo en RGB produce resultados incorrectos.
-- La lista de clases debe leerse de `counter.json`, nunca por posición: las seis clases nuevas de sorobanes pequeños se añadieron después de los demás sorobanes.
-- Umbral de confianza alto (0,95 de probabilidad de clase y exactamente ese número de picos ≥ 0,5): en condiciones dudosas el modelo devuelve "no estoy seguro" y la aplicación recurre a la configuración del usuario, lo que puede degradar silenciosamente la precisión del recorte.
-- En el teléfono se exigen dos ejecuciones consecutivas coincidentes antes de aceptar el resultado, lo que añade latencia.
-- El modelo solo cubre los tipos y conteos listados (Abacus Studio de 3 a 21 columnas; sorobán de 3 a 8, 9, 11, 13, 15, 17, 19, 21, 23 o 27 varillas); ábacos de otras configuraciones caerán en "no se puede contar".
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero no se ofrece garantía alguna sobre el rendimiento en producción.
-- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling ni multilingües.
+- Entrenado únicamente con datos sintéticos de Blender; el rendimiento sobre fotografías con condiciones no vistas (iluminación, oclusiones, ángulos extremos) no está garantizado.
+- Riesgo de clasificación errónea en ábacos cuyo trazo de marco o apertura quede cortado en el lienzo, casos marcados como "can't count".
+- La salida depende de la regla de lectura de la aplicación (umbral de probabilidad ≥ 0,95 y coincidencia exacta de picos ≥ 0,5); fuera de ese flujo hay que reimplementar la lógica de postprocesado.
+- El orden de canales es BGR, no RGB; la model card advierte explícitamente de ello en las versiones 1 y 2, y la versión 3 lo sigue manteniendo.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, sin restricciones destacables para producción.
+- No se publican métricas de precisión en el texto disponible, por lo que no es posible evaluar cuantitativamente su fiabilidad.
+- La lista de clases debe leerse dinámicamente desde `counter.json`; posiciones fijas en el código pueden romperse al añadirse clases en versiones futuras.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/thomashallock/abacus-column-counter
+- Repositorio Hugging Face: https://huggingface.co/thomashallock/abacus-column-counter
 - Versión anterior v2: https://huggingface.co/thomashallock/abacus-column-counter/tree/v2-20261204
 - Versión anterior v1: https://huggingface.co/thomashallock/abacus-column-counter/tree/v1-20261203
-- Modelo previo de la cadena: https://huggingface.co/thomashallock/abacus-frame-finder
-- Modelo posterior de la cadena: https://huggingface.co/thomashallock/abacus-column-reader
+- Modelo complementario frame-finder: https://huggingface.co/thomashallock/abacus-frame-finder
+- Modelo complementario row-reader: https://huggingface.co/thomashallock/abacus-row-reader
+- Modelo anterior column-reader: https://huggingface.co/thomashallock/abacus-column-reader
 - Aplicación abaci.one: https://abaci.one
-- Generador de ábacos Abacus Studio: https://abaci.one/create/abacus
-- Código de visión de la aplicación: https://github.com/antialias/abaci-one/tree/main/apps/web/src/lib/vision
+- Repositorio de código del pipeline de visión: https://github.com/antialias/abaci-one/tree/main/apps/web/src/lib/vision
+- Página de creación de ábacos: https://abaci.one/create/abacus

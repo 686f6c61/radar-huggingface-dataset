@@ -2,88 +2,85 @@
 
 ## Resumen
 
-`BuboAI/minicpm5-2b-lora-cs-v3` es un adaptador LoRA en FP16 publicado por BuboAI sobre el modelo base `openbmb/MiniCPM5-2B`. No es un modelo completo, sino un conjunto de pesos de ajuste fino (rango 32, escala 1.0, sin rsLoRA) que se aplica en tiempo de ejecucion sobre el modelo base y ocupa 100,5 MB en 588 tensores distribuidos en 42 capas. El repositorio completo, que incluye el adaptador y sus artefactos asociados, pesa 1,2 GB.
+minicpm5-2b-lora-cs-v3 es un adaptador LoRA de precisión FP16 desarrollado por BuboAI sobre el modelo base `openbmb/MiniCPM5-2B`. No se trata de un modelo completo, sino de un ajuste fino de rango 32 (`r=32`, `scale=1.0000`, sin rsLoRA) pensado para ser intercambiable en tiempo de ejecución en dos runtimes concretos: `mlx-swift-lm` (Apple MLX para Apple Silicon) y `BuboCoreMLRunner` mediante un empaquetado `lora_pack` sobre la Neural Engine (IOSurface), además de la carpeta `lora_adapter/` compatible con la librería `peft` de Hugging Face.
 
-El adaptador se ha entrenado sobre el dataset `BuboAI/bubo-vlm-sft-v3` y esta orientado a tres capacidades concretas: tool calling con esquema JSON de estilo OpenAI, integracion con Home Assistant (`hyb5`), citas RAG mediante secciones `# KNOWLEDGE` y respuestas breves para modo voz. Ademas, el autor declara fluidez nativa en checo (cs) e ingles (en). Su interes practico radica en que es un adaptador "runtime-swappable" disenado para ejecutarse en Apple Silicon a traves de MLX y en la Neural Engine (ANE) mediante CoreML, lo que permite intercambiar el ajuste sin recargar el modelo base.
+El adaptador se entrenó sobre el conjunto o modelo `BuboAI/bubo-vlm-sft-v3` y busca añadir al modelo base capacidades concretas: tool calling con esquemas JSON de estilo OpenAI, integración con Home Assistant (`hyb5`), citación de RAG bajo la convención `# KNOWLEDGE`, brevedad orientada a modo voz y fluidez nativa en checo (CS) e inglés (EN). El repositorio pesa 0,3 GB y el adaptador unificado en FP16 ocupa 100,5 MB repartidos en 588 tensores y 42 capas.
 
-La relevancia actual es limitada pero especifica: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado informacion sobre benchmarks ni sobre el modelo base en los datos disponibles.
+Su relevancia actual es acotada pero específica: es una pieza de despliegue en local sobre hardware Apple, con licencia Apache 2.0, que permite adaptar un modelo de 2B sin recargar los pesos completos y con evaluación declarada de pérdida (`1.2596` en el paso 360) y un smoke test posterior de 6 de 7 sondas superadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer MiniCPM5-2B; rango r=32, escala 1.0, use_rslora=False |
-| Parametros totales | No disponible (adaptador de 100,5 MB en FP16; el modelo base no se detalla) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer MiniCPM5-2B; r=32, scale=1.0000, use_rslora=False |
+| Parametros totales | No disponibles para el adaptador; modelo base de 2B (MiniCPM5-2B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16 (adaptador); no se indican otras cuantizaciones |
+| Tipos de cuantizacion | FP16 (adaptador unificado); cuantizaciones del modelo base no disponibles |
 | Idiomas soportados | Checo (cs) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapters.safetensors + adapter_config.json), empaquetado CoreML lora_pack y subcarpeta peft lora_adapter/ |
+| Formato de pesos | safetensors (MLX), lora_pack para CoreML ANE, carpeta `lora_adapter/` para peft |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 32 aplicado sobre el modelo base `openbmb/MiniCPM5-2B`. Segun la model card, el adaptador contiene 588 tensores repartidos en 42 capas, con un tamano unificado en FP16 de 100,5 MB y una escala de 1.0 sin rsLoRA. El ajuste se realizo sobre el dataset `BuboAI/bubo-vlm-sft-v3`, que segun la descripcion cubre tool calling con esquema JSON de OpenAI, integracion con Home Assistant (`hyb5`), citas RAG mediante `# KNOWLEDGE` y respuestas concisas para modo voz, ademas de fluidez en checo e ingles.
+El artefacto es un adaptador LoRA, no un modelo completo. Tiene rango 32, escala 1.0000 y no emplea rsLoRA (`use_rslora=False`), lo que indica un ajuste clásico de bajo rango sobre las matrices del modelo base `openbmb/MiniCPM5-2B`. El adaptador unificado en FP16 contiene 588 tensores distribuidos en 42 capas y ocupa 100,5 MB, con un tamaño total de repositorio de 0,3 GB. Está diseñado para cargarse como contenedor LoRA (`adapters.safetensors` + `adapter_config.json`) en `mlx-swift-lm`, como `lora_pack` en `BuboCoreMLRunner` sobre la Neural Engine, o como subcarpeta `lora_adapter/` en `peft`.
 
-El checkpoint publicado corresponde al paso 240 de entrenamiento, marcado como "LIVE BEST @ STEP 240", con una perdida de evaluacion de 1,1618. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal declarada es la portabilidad del adaptador entre tres runtimes: `mlx-swift-lm` (mediante `LoRAContainer`), `BuboCoreMLRunner` (con `lora_pack` sobre IOSurface de la ANE) y `peft` de Hugging Face (subcarpeta `lora_adapter/`).
+El entrenamiento se realizó sobre `BuboAI/bubo-vlm-sft-v3`, un conjunto orientado a SFT que cubre tool calling con JSON Schema al estilo OpenAI, integración con Home Assistant (`hyb5`), citación de RAG mediante la convención `# KNOWLEDGE`, concisión para modo voz y fluidez en checo e inglés. La mejor pérdida de evaluación reportada es `1.2596` en el paso 360, y la evaluación posterior de humo (post-train smoke eval) superó 6 de 7 sondas. El número total de tokens de entrenamiento, la composición exacta del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Tool calling con esquema JSON de estilo OpenAI, segun la model card.
-- Integracion con Home Assistant mediante el formato `hyb5`.
-- Citas RAG a partir de secciones `# KNOWLEDGE`.
-- Modo voz con respuestas breves.
-- Fluidez declarada en checo (cs) e ingles (en).
-- Ejecucion en Apple Silicon mediante MLX y en la Neural Engine mediante CoreML.
-- Intercambio en tiempo de ejecucion del adaptador sin recargar el modelo base.
-- No se documentan capacidades de vision, audio, razonamiento multi-paso ni agentes mas alla del tool calling mencionado.
+- Generación de texto y conversación en checo e inglés con fluidez nativa declarada.
+- Tool calling con validación mediante esquemas JSON de estilo OpenAI.
+- Integración con Home Assistant mediante el protocolo o convención `hyb5`.
+- Citación de fuentes en pipelines de RAG mediante la marca `# KNOWLEDGE`.
+- Modo voz con respuestas breves y concisas.
+- Ejecución local en Apple Silicon mediante MLX y CoreML (Neural Engine), con intercambio de adaptador en tiempo de ejecución.
+- Compatibilidad con `peft` para cargar el adaptador sobre el modelo base en entornos Hugging Face.
+- Razonamiento multi-paso y comportamiento de agente: no disponibles de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente domotico con Home Assistant: el adaptador esta ajustado especificamente al formato `hyb5` de Home Assistant, por lo que puede integrarse en un flujo local en Apple Silicon para interpretar ordenes del usuario y emitir llamadas a servicios del hogar con respuestas concisas.
-- Tool calling en aplicaciones locales: al cubrir el esquema JSON de OpenAI, puede emplearse en clientes de escritorio o moviles que necesiten invocar funciones estructuradas sin depender de una API en la nube.
-- RAG con citas: el ajuste sobre secciones `# KNOWLEDGE` permite construir respuestas que citen fragmentos recuperados, util en asistentes documentales que requieran trazabilidad de fuentes.
-- Asistentes de voz en tiempo real: el modo voz con respuestas breves reduce la latencia percibida y el coste de sintesis en aplicaciones de dictado o comandos hablados.
-- Despliegue en portatiles y equipos Apple: al ejecutarse via MLX y CoreML sobre Apple Silicon, es adecuado para aplicaciones de escritorio que deban funcionar sin GPU dedicada ni conexion a internet.
-- Atencion en checo e ingles: util para productos dirigidos al mercado checo que necesiten un asistente bilingue local con tool calling.
-- Prototipado de adaptadores intercambiables: el diseno "runtime-swappable" permite mantener un modelo base cargado y cambiar el LoRA segun la tarea (domotica, RAG, voz) en memoria.
+- Asistente doméstico sobre Home Assistant: el adaptador incorpora la convención `hyb5` y tool calling con JSON Schema, lo que permite invocar servicios y entidades del hogar desde un modelo de 2B ejecutado en local en un Mac o dispositivo Apple Silicon.
+- Atención al cliente en checo e inglés: la fluidez nativa en ambos idiomas y el modo voz conciso lo hacen apto para respuestas breves en canales de chat o telefonía automatizada.
+- Pipelines de RAG con trazabilidad: la convención `# KNOWLEDGE` obliga o favorece la citación de fragmentos recuperados, útil en asistentes documentales internos donde se debe mostrar la fuente.
+- Aplicaciones de escritorio y móviles en Apple Silicon: al ser un adaptador de 100,5 MB cargable con `mlx-swift-lm` o `BuboCoreMLRunner`, se puede integrar en apps nativas sin distribuir un modelo completo de varios gigabytes.
+- Intercambio de adaptadores en producción: el mismo modelo base puede atender distintas tareas cargando adaptadores LoRA diferentes en tiempo de ejecución, lo que reduce huella de disco y memoria.
+- Prototipado de agentes con function calling: útil para validar esquemas JSON y flujos de herramientas antes de escalar a modelos mayores, con un coste de cómputo reducido.
+- Automatización de tareas locales con privacidad: ejecución íntegra en dispositivo sin envío de datos a la nube, adecuada para entornos domésticos o empresariales con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado es la perdida de evaluacion de 1,1618 en el paso 240 del entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento reportados son la mejor pérdida de evaluación (`1.2596` en el paso 360) y la evaluación de humo posterior al entrenamiento (6 de 7 sondas superadas).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el adaptador ocupa 100,5 MB en FP16; el requisito total depende del modelo base `openbmb/MiniCPM5-2B`, cuyo tamano exacto en memoria no se detalla en la informacion disponible.
-- GPU recomendadas: no disponible. El diseno apunta a Apple Silicon (MLX y CoreML ANE), no a GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no se documenta soporte para RTX 4090 ni otras GPU de consumo; los runtimes citados son `mlx-swift-lm`, `BuboCoreMLRunner` y `peft`.
-- Opciones de despliegue: `mlx-swift-lm` con `LoRAContainer` (adapters.safetensors + adapter_config.json), `BuboCoreMLRunner` con `lora_pack` sobre IOSurface de la ANE, y `peft` de Hugging Face usando la subcarpeta `lora_adapter/`.
+- VRAM/unified memory: adaptador FP16 de 100,5 MB; el modelo base MiniCPM5-2B requiere memoria adicional no especificada en la información disponible.
+- GPU recomendadas: hardware Apple Silicon con soporte MLX y Neural Engine (CoreML), dado que los runtimes declarados son `mlx-swift-lm` y `BuboCoreMLRunner`.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente para el modelo base de 2B; no hay datos específicos de modelos concretos.
+- Opciones de despliegue: `mlx-swift-lm` (contenedor LoRA con `adapters.safetensors` y `adapter_config.json`), `BuboCoreMLRunner` (`lora_pack` sobre IOSurface de la ANE) y `peft` en Hugging Face (`lora_adapter/`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BuboAI/minicpm5-2b-lora-cs-v3 | Adaptador LoRA sobre MiniCPM5-2B (100,5 MB FP16) | No disponible | Eval loss 1,1618 (step 240) | Apache 2.0 | Hugging Face, 0 descargas |
-| openbmb/MiniCPM5-2B (modelo base) | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Hugging Face |
-| BuboAI/bubo-vlm-sft-v3 (dataset de entrenamiento) | No aplica (dataset) | No aplica | No aplica | No disponible | Referenciado en la model card |
-
-No se dispone de datos suficientes para comparar con alternativas de la misma categoria (adaptadores LoRA para tool calling en Apple Silicon), por lo que la comparativa se limita al modelo base y al dataset citados por el autor.
+| BuboAI/minicpm5-2b-lora-cs-v3 | Adaptador LoRA r=32 sobre MiniCPM5-2B (100,5 MB en FP16) | No disponible | Eval loss 1.2596; smoke eval 6/7 | Apache 2.0 | Hugging Face, MLX, CoreML |
+| openbmb/MiniCPM5-2B | 2B | No disponible en la información | No disponible | No disponible en la información | Hugging Face |
+| Otros adaptadores LoRA sobre MiniCPM5-2B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no tiene descargas ni likes en el momento de la consulta, y la model card no incluye evaluaciones independientes ni benchmarks publicos.
-- Es un adaptador LoRA, no un modelo autonomo: requiere cargar `openbmb/MiniCPM5-2B` y aplicar el adaptador con uno de los runtimes compatibles.
-- La longitud de contexto, el numero de parametros del modelo base y los detalles de entrenamiento no estan disponibles, lo que impide estimar limites reales de contexto o coste computacional.
-- El ajuste esta muy especializado en Home Assistant (`hyb5`), tool calling JSON y citas RAG; fuera de esos dominios el comportamiento puede degradarse respecto al modelo base.
-- Los idiomas declarados son checo e ingles; no hay evidencia de soporte para castellano ni otros idiomas.
-- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un ajuste de bajo rango sobre un modelo de 2B, el riesgo de alucinacion en tareas abiertas es relevante y debe validarse en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que debe verificarse antes de desplegar.
-- El soporte se limita a runtimes de Apple (MLX, CoreML ANE) y a `peft`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Es un adaptador LoRA: no funciona de forma autónoma y requiere cargar el modelo base `openbmb/MiniCPM5-2B` con los runtimes compatibles indicados.
+- La longitud de contexto y las capacidades de razonamiento no están documentadas; el comportamiento fuera de los dominios de entrenamiento (tool calling, Home Assistant, RAG, voz) puede degradarse.
+- El ajuste cubre únicamente checo e inglés; otros idiomas no están garantizados.
+- Riesgo de alucinación inherente a modelos de 2B, especialmente en tool calling con esquemas complejos o en citas RAG; conviene validar las salidas JSON y las referencias `# KNOWLEDGE`.
+- El smoke eval de 6 de 7 sondas implica que al menos una prueba falló; no se detalla cuál ni su impacto.
+- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base `openbmb/MiniCPM5-2B` antes de desplegar en producción.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la madurez y el soporte comunitario son muy limitados.
+- No se dispone de benchmarks estandarizados (MMLU, HumanEval, GSM8K) que permitan comparar su calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BuboAI/minicpm5-2b-lora-cs-v3
+- Hugging Face: https://huggingface.co/BuboAI/minicpm5-2b-lora-cs-v3
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Dataset de entrenamiento citado: `BuboAI/bubo-vlm-sft-v3` (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

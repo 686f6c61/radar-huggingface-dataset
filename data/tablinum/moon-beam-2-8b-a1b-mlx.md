@@ -2,93 +2,112 @@
 
 ## Resumen
 
-Moon-Beam 2 · 8B-A1B · MLX 4-bit mix es una cuantizacion en formato MLX del modelo MoE Moon-Beam 2 8B-A1B, publicada por el usuario tablinum. El modelo base emplea una arquitectura de mezcla de expertos con 7.893.392.800 parametros totales y aproximadamente 1000 millones de parametros activos por token, lo que lo situa en la categoria de modelos eficientes en computo durante la inferencia. Esta version concreta esta pensada para ejecutarse en Apple Silicon mediante el framework MLX y el backend Metal.
+Moon-Beam 2 8B-A1B-MLX es una distribucion cuantizada en formato MLX del modelo Moon-Beam 2, desarrollado por tablinum, un modelo de mezcla de expertos (MoE) disenado para ejecutarse en Macs con Apple Silicon a traves del framework MLX. El modelo combina 8.000 millones de parametros totales con aproximadamente 1.000 millones de parametros activos por token, y una ventana de contexto de 3.145.728 tokens, una cifra muy por encima de los modelos tipicos de su rango de tamano.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion mixta: los expertos enrutados usan cuantizacion afina de 4 bits, mientras que la atencion, los expertos compartidos, la primera capa densa, los embeddings y la cabeza de salida emplean cuantizacion afina de 8 bits, todo con tamano de grupo 64. El fichero de pesos ocupa 4,92 GB, lo que permite desplegar un modelo de casi 8000 millones de parametros en equipos con memoria unificada moderada.
+Esta publicacion concreta se dirige a equipos que trabajan con MLX: empaqueta los pesos en un unico archivo safetensors de 4,9 GB en el que los expertos enrutados se almacenan en 4 bits y el resto de capas en 8 bits. El modelo base sin cuantizar esta disponible por separado, al igual que una version GGUF orientada a llama.cpp, que el propio autor recomienda para la mayoria de usuarios de Mac.
 
-El modelo esta etiquetado con la arquitectura bailing_hybrid y declara soporte unicamente para ingles. La licencia es MIT, lo que facilita su uso comercial. No obstante, la model card advierte de que el rendimiento en Apple Silicon y la precision en contexto largo aun no se han medido para esta build, y que la validacion se realizo en Linux con el backend CPU de MLX.
+Su relevancia actual radica en la arquitectura híbrida `bailing_hybrid`, el contexto de 3M tokens y la integracion con terrabeam, un sistema de "ledger" de sesion que actua como memoria externa del harness. Segun los datos del autor, con ese ledger el modelo resuelve 77 de 100 tareas del benchmark Staircase, frente a 8 sin el, y eleva el resultado en WorkBench del 27,3% al 89,6%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_hybrid (mezcla de expertos, MoE) |
-| Parametros totales | 7.893.392.800 |
-| Parametros activos | aproximadamente 1B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit afina (expertos enrutados) y 8-bit afina (atencion, expertos compartidos, primera capa densa, embeddings y cabeza de salida), grupo 64 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | MoE sobre arquitectura hibrida (`bailing_hybrid`); transformador con expertos enrutados, detalle completo no disponible |
+| Parametros totales | 8B (segun la model card); alcance del recuento en HF no verificado |
+| Parametros activos | Aproximadamente 1B por token |
+| Longitud de contexto | 3.145.728 tokens |
+| Tipos de cuantizacion | 4 bits para expertos enrutados, 8 bits para el resto |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors para MLX; tamano del repo 4,9 GB; archivo unico de 4,92 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura de mezcla de expertos denominada bailing_hybrid, con 8B de parametros totales y aproximadamente 1B activos por token. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica la innovacion tecnica concreta que justifica la etiqueta hybrid, mas alla de la propia naturaleza MoE.
+Moon-Beam 2 emplea una arquitectura híbrida etiquetada como `bailing_hybrid`, combinando mecanismos de atencion con un bloque MoE en el que, del total de 8B parametros, solo aproximadamente 1B se activa por token. El modelo base es `tablinum/Moon-Beam-2-8B-A1B`, y la version MLX es una cuantizacion mixta (4 bits en expertos, 8 bits en el resto) generada a partir de el. El contexto nominativo es de 3.145.728 tokens.
 
-La model card del modelo base menciona un proceso de entrenamiento en tres etapas (Stage 3 como checkpoint final) y una implementacion de bucle de dos pasadas (two-pass loop) disponible en la release fuente. Esta cuantizacion MLX se genera en una sola pasada a partir de ese checkpoint final. No se dispone de informacion adicional sobre datos de entrenamiento ni sobre el proceso de alineacion.
+El modelo cuenta con un modo de razonamiento activado por defecto, controlable mediante etiquetas think y desactivable con `enable_thinking: false` en los argumentos de la plantilla de chat. La documentacion menciona una fase final de entrenamiento en contexto largo: Checkpoint 1 corresponde a los pesos antes de ese entrenamiento y, sobre los pesos finales, el autor indica que repitio las pruebas GSM8K y AA-LCR con resultados coincidentes. Los detalles sobre dataset, numero de tokens y tecnicas de alineamiento (RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
-- Razonamiento aritmetico basico: la validacion de la model card muestra que el modelo responde correctamente a una multiplicacion simple (17 x 23 = 391) dentro de los 128 tokens de prueba.
-- Ejecucion eficiente en Apple Silicon mediante MLX y el backend Metal.
-- Capacidad de ejecucion en CPU mediante el backend CPU de MLX, segun la validacion realizada en Linux.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y modo de razonamiento activado por defecto (etiquetas think), desactivable por peticion.
+- Razonamiento matematico avanzado, con resultados en GSM8K, MATH-500, AIME 2024/2025/2026, HMMT, IMO-AnswerBench y Humanity's Last Exam.
+- Procesamiento de conversaciones de hasta 3.145.728 tokens, con recuperacion de informacion dependiente de un ledger externo proporcionado por terrabeam.
+- Integracion como servidor compatible con la API de OpenAI via `mlx_lm.server` en `/v1`.
+- Ejecucion en Apple Silicon mediante MLX con decodificacion local.
+- Soporte de preguntas factuales apoyado por una biblioteca de referencia de 6,6 GB opcional del ecosistema terrabeam.
+- Sin capacidad de vision, audio ni tool calling documentada en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatiles Apple Silicon: gracias a su fichero de 4,92 GB y a la cuantizacion mixta 4/8 bits, el modelo puede cargarse en equipos con memoria unificada de 8 GB o superior, permitiendo generar texto sin conexion y sin GPU dedicada.
-- Prototipado rapido de asistentes conversacionales en macOS: la integracion con mlx-lm permite lanzar el modelo con un solo comando (`mlx_lm.generate`) y evaluar respuestas conversacionales en ingles antes de invertir en infraestructura.
-- Pruebas de concepto de arquitecturas MoE en entornos de investigacion: al tener solo ~1B de parametros activos por token, el coste computacional por token es bajo, lo que facilita experimentar con tecnicas de enrutamiento y cuantizacion en hardware de consumo.
-- Validacion de pipelines de cuantizacion MLX: el modelo sirve como caso de estudio para comparar la calidad de la cuantizacion mixta 4/8 bits frente a la version de 8 bits completa (Moon-Beam-2-8B-A1B-MLX-8bit) en tareas de generacion.
-- Educacion y demostraciones: su tamano contenido y su licencia MIT permiten usarlo en talleres y cursos sobre modelos MoE y despliegue en Apple Silicon sin restricciones de licencia.
-- Generacion de texto en ingles para tareas auxiliares (resumenes, reescritura, respuestas cortas) en entornos donde no se dispone de GPU NVIDIA y se prefiere evitar servicios en la nube por privacidad.
+- Asistencia sobre conversaciones muy largas: con 3.145.728 tokens de ventana y el ledger de terrabeam, el modelo puede seguir el hilo de transcripciones, registros de soporte o historiales de negocio de cientos de miles de tokens sin reentrenar.
+- Resolucion de problemas matematicos en local: sus resultados en GSM8K (95,53% segun la grafica del autor) y MATH-500 (86,00%) permiten usar el modelo como verificador o generador de soluciones en entornos sin conexion.
+- Analisis de corpus documentales extensos: el benchmark Staircase plantea tareas sobre conversaciones de negocio en crecimiento; con el ledger, el modelo localiza pasajes relevantes y responde, resolviendo 77 de 100 tareas.
+- Automatizacion de tareas de oficina: en WorkBench (432 tareas en conversaciones de 8K a 256K tokens), el ledger eleva el resultado del 27,3% al 89,6%, lo que hace viable el uso sobre flujos administrativos reales.
+- Desarrollo de herramientas para Mac: el servidor OpenAI-compatible en `http://127.0.0.1:8000/v1` permite conectar editores, IDEs y scripts con la API estandar sin GPU dedicada.
+- Entornos de investigacion sobre memoria externa en LLM: la pareja modelo-ledger sirve de banco de pruebas para estudiar fallos de recuperacion (8/100 sin ledger frente a 77/100 con ledger).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la grafica de la model card. Cada columna muestra los resultados de Moon-Beam 1 y, a continuacion, los de Checkpoint 1 de Moon-Beam 2 con dos pasadas (pesos anteriores al entrenamiento en contexto largo).
 
-La unica validacion reportada es funcional: el modelo cargo y genero texto en Linux con el backend CPU de MLX 0.32.4 y mlx-lm 0.32.2, alcanzo la respuesta 391 en su razonamiento y se detuvo en el limite de prueba de 128 tokens, con un pico de memoria de 4,99 GB. No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput en Apple Silicon.
+| Prueba | Moon-Beam 1 | Checkpoint 1 (dos pasadas) |
+|---|---|---|
+| GSM8K-Platinum | 98,10% | 97,77% |
+| GSM8K | 95,53% | 95,38% |
+| MATH-500 | 86,00% | 87,40% |
+| AIME 2024 | 72,08% | 75,42% |
+| AIME 2026 | 60,83% | 64,17% |
+| AIME 2025 | 55,00% | 60,00% |
+| GPQA Diamond | 54,17% | 60,86% |
+| HMMT Feb 2025 | 52,92% | 43,75% |
+| HMMT Feb 2026 | 31,82% | 34,09% |
+| IMO-AnswerBench | 18,75% | 32,00% |
+| Humanity's Last Exam | 5,89% | 6,81% |
+
+| Prueba de contexto largo | Sin ledger | Con ledger (terrabeam) |
+|---|---|---|
+| Staircase (100 tareas, 8K a 3M tokens) | 8/100 | 77/100 |
+| Staircase con pasaje correcto dado directamente | 99/100 | no aplica |
+| WorkBench (432 tareas, 8K a 256K tokens) | 27,3% | 89,6% |
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: el fichero de pesos ocupa 4,92 GB; la validacion reporta un pico de 4,99 GB en CPU, por lo que se recomienda al menos 6-8 GB de memoria disponible para margen de contexto y cache KV.
-- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4) con backend Metal; tambien funciona en CPU con el backend CPU de MLX.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada de 8 GB o superior; no esta pensado para GPUs NVIDIA consumer, ya que el formato es MLX.
-- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`), libreria MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles; la model card indica que el rendimiento en Apple Silicon aun no se ha medido.
+- Apple Silicon obligatorio para esta publicacion: la libreria MLX solo funciona en Macs con chip Apple (M1 o posterior). Repo de 4,9 GB, archivo unico de 4,92 GB.
+- Sustituye el calculo de VRAM por el requisito de memoria unificada del Mac; el autor no publica cifras de memoria unificada minima. No se infiere a partir del alcance de parametros.
+- Las versiones descargables via terrabeam anaden 6,6 GB adicionales (biblioteca de referencia) salvo que se use `--no-engram`.
+- Opciones de despliegue: `mlx_lm.generate` para pruebas y `mlx_lm.server` para API OpenAI; requiere `mlx-lm>=0.32.2`. La version GGUF del modelo esta disponible para llama.cpp y otros runners de Mac.
+- Ajustes recomendados por el autor: `temp 1.0`, `top-p 0.95`, `top-k 20`, `max-tokens 32768`. Sin ellos, la decodificacion voraz puede caer en bucles de repeticion y los limites por defecto son 100 tokens en `generate` y 512 en `server`.
+- Latencia y throughput no disponibles en la documentacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B-MLX (este) | 7.893.392.800 | ~1B | no disponible | MIT | MLX safetensors 4/8-bit |
-| Moon-Beam-2-8B-A1B-MLX-8bit | no disponible | ~1B | no disponible | MIT | MLX safetensors 8-bit |
-| Moon-Beam-2-8B-A1B (completo) | 7.893.392.800 | ~1B | no disponible | MIT | safetensors |
-| Moon-Beam-2-8B-A1B-GGUF | no disponible | ~1B | no disponible | MIT | GGUF |
+No se dispone en la informacion proporcionada de datos de otros modelos comparables (parametros, contexto, rendimiento). La comparativa interna disponible es con la generacion anterior, Moon-Beam 1, y con Checkpoint 1 de Moon-Beam 2 en las tablas de benchmarks y resultados del punto anterior.
 
-Las alternativas comparadas son variantes del mismo modelo base publicadas por el mismo autor, por lo que comparten arquitectura y licencia; las diferencias principales son el formato y el nivel de cuantizacion. No se dispone de datos de rendimiento comparativo entre ellas en la informacion proporcionada.
+| Aspecto | Moon-Beam 2 MLX 4-bit | Version GGUF | Pesos completos |
+|---|---|---|---|
+| Formato | MLX safetensors | GGUF | safetensors |
+| Tamano | 4,92 GB | no disponible | no disponible |
+| Ledger de sesion | manual | activado por defecto | manual |
+| Uso recomendado | equipos MLX | Mac con un comando | entrenamiento o investigacion |
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte para ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- No se han publicado mediciones de precision en contexto largo para esta build, segun advierte la propia model card.
-- El rendimiento en Apple Silicon (Metal) no se ha medido; la validacion se realizo en CPU, por lo que las cifras de latencia y throughput en equipos Mac son desconocidas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre calidad o idoneidad para produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-04; se trata de una publicacion muy reciente y sin validacion comunitaria.
-- Al ser una cuantizacion, puede presentar degradacion de calidad respecto al checkpoint completo, especialmente en tareas de razonamiento complejo.
-- El formato MLX limita su despliegue a entornos Apple o a MLX en CPU; no es directamente compatible con ecosistemas NVIDIA (vLLM, TGI) sin conversion.
+- Solo soporta ingles como idioma, segun la model card.
+- Sin el ledger de terrabeam, el modelo resuelve solo 8 de 100 tareas en Staircase: la recuperacion de pasajes en contexto largo no es fiable por si sola en estas tareas.
+- El uso por defecto de decodificacion voraz en `mlx-lm` provoca bucles de repeticion; hay que fijar `temp 1.0`, `top-p 0.95` y `top-k 20`.
+- Código personalizado (`custom_code`): requiere confiar en la implementacion del repositorio al cargarlo.
+- El modo de razonamiento (etiquetas think) esta activado por defecto, lo que incrementa tokens generados y latencia.
+- Riesgo de alucinacion en preguntas factuales: el propio autor necesita una biblioteca de referencia de 6,6 GB para mitigarlo.
+- No hay evidencia en la documentacion de tool calling ni de uso como agente con ejecucion de herramientas.
+- Licencia MIT: permite uso comercial, con la obligacion de excluir garantias y conservar el aviso de copyright.
+- El autor advierte que esta version esta pensada para equipos MLX; para uso general en Mac recomienda la version GGUF.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX
-- Modelo base (pesos completos): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
-- Version GGUF y builds de bucle: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Version NVFP4: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4
-- Version MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit
-- Digests de pesos (SHA256SUMS): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX/blob/main/SHA256SUMS
+- Repo del modelo: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX
+- Modelo base: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
+- Version GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Paper: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html
+- Dataset Staircase: https://huggingface.co/datasets/tablinum/staircase
+- Repo terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Release de terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5

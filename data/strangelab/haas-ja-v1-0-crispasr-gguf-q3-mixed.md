@@ -2,111 +2,114 @@
 
 ## Resumen
 
-Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed es una cuantización en formato GGUF (Q3 mixta) de un modelo de reconocimiento automático del habla (ASR) especializado en japonés, publicado por el usuario strangelab y derivado de cstr/Haas-ja-v1.0-GGUF. El modelo está orientado a la transcripción de audio en japonés y a la generación de subtítulos en formato SRT, y se distribuye específicamente para su uso con CrispASR, una herramienta de transcripción y subtitulado basada en la librería ggml.
+Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed es una cuantizacion mixta en formato GGUF del modelo de reconocimiento automatico del habla (ASR) japones Haas-ja v1.0, publicado por el usuario strangelab a partir del modelo base cstr/Haas-ja-v1.0-GGUF. El modelo esta orientado a la transcripcion de audio en japones y a la generacion de subtitulos en formato SRT mediante el motor CrispASR, con especial atencion a la reduccion del tamano de descarga frente a la cuantizacion Q4_K de referencia.
 
-La propuesta principal de esta variante es reducir el tamaño de descarga de los pesos un 23,6 % respecto a la cuantización Q4_K de referencia (295,1 MB frente a 386,4 MB), manteniendo una calidad de transcripción muy cercana en términos de ediciones de caracteres sobre varios conjuntos de prueba en japonés. Con 615.896.096 parámetros de pesos completos según los metadatos del Hub y un repositorio de 0,3 GB, es un modelo compacto pensado para ejecutarse en hardware modesto, incluso en CPU, lo que lo hace relevante para flujos de subtitulado local sin depender de servicios en la nube.
+La cuantizacion Q3 mixta ocupa 295,1 MB de pesos descargables frente a los 386,4 MB de la variante Q4_K, lo que supone una reduccion del 23,6 % en el tamano de descarga con una variacion muy pequena en la calidad de transcripcion segun las mediciones declaradas por el autor. El modelo cuenta con 615.896.096 parametros y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial y modificaciones.
 
-La ficha se centra en lo que el autor declara en la model card y en los metadatos del Hub; no se dispone de información sobre la arquitectura interna, los datos de entrenamiento ni el proceso de ajuste del modelo base.
+Su relevancia actual radica en que permite ejecutar transcripcion japonesa de calidad razonable en equipos con recursos muy limitados, incluidos portatiles sin GPU dedicada, gracias a la combinacion de un modelo de algo mas de 600 millones de parametros y una cuantizacion agresiva pero selectiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR en formato ggml/GGUF; arquitectura interna no declarada) |
-| Parametros totales | 615.896.096 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | no disponible (modelo ASR en formato GGML/GGUF; el autor no detalla la arquitectura interna) |
+| Parametros totales | 615.896.096 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3 mixta (esta variante); el modelo base dispone de Q4_K y Q8_0 según los benchmarks declarados |
-| Idiomas soportados | japonés (ja) |
+| Tipos de cuantizacion | Q3 mixta (variante principal); el modelo base dispone de Q2, Q3 y Q4_K; se compara frente a Q4_K y Q8_0 |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería ggml) |
+| Formato de pesos | GGUF (libreria ggml) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo (tipo de red, mecanismo de atención, encoder/decoder) ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo único que indican los metadatos es que se trata de un modelo de reconocimiento automático del habla en formato GGUF, derivado mediante cuantización de cstr/Haas-ja-v1.0-GGUF, y que esta variante concreta aplica una cuantización Q3 mixta.
+El autor no publica detalles sobre la arquitectura interna del modelo base Haas-ja v1.0, mas alla de que se trata de un modelo de reconocimiento automatico del habla para japones con 615.896.096 parametros y que se distribuye en formato GGML/GGUF. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
 
-La innovación destacable de esta publicación es precisamente la estrategia de cuantización mixta en Q3, que reduce el tamaño de descarga un 23,6 % respecto a Q4_K (295,1 MB frente a 386,4 MB) con una degradación mínima en las métricas de edición de caracteres declaradas por el autor. El modelo está empaquetado para CrispASR, una herramienta que genera subtítulos SRT a partir de audio, con soporte para división de líneas por puntuación (por ejemplo, a 50 caracteres) y tolerancia de cobertura de 250 ms en las pruebas declaradas.
+La innovacion destacable de esta variante concreta es la cuantizacion mixta en Q3: en lugar de aplicar un unico esquema de cuantizacion a todas las capas, el autor combina precisiones distintas para reducir el tamano de descarga un 23,6 % respecto a Q4_K (de 386,4 MB a 295,1 MB) manteniendo una calidad de transcripcion muy cercana a la de la variante Q4_K segun sus propias mediciones. El modelo esta empaquetado para el motor CrispASR, que gestiona la inferencia y la generacion de subtitulos SRT.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés (pipeline automatic-speech-recognition).
-- Generación de subtítulos en formato SRT a partir de audio, con división de líneas por puntuación configurable.
-- Transcripción de audio de conversaciones multi-turno y de lecturas continuas (según los conjuntos de prueba declarados: FM Amagasaki, J-WAVE, IngCrowd, LibriVox y clips de lectura y actuación).
-- Ejecución local mediante la librería ggml, sin dependencia de servicios en la nube.
-- No se declara soporte de tool calling, function calling, agentes, visión, audio de entrada más allá del ASR, ni modo de razonamiento.
+- Transcripcion de voz a texto en japones (automatic-speech-recognition).
+- Generacion de subtitulos en formato SRT a partir de audio.
+- Segmentacion de subtitulos con opciones de division por numero de caracteres (el autor mide resultados con division a 50 caracteres y con el editor estandar).
+- Manejo de conversaciones continuas de cierta duracion: el autor evalua clips de hasta 581,26 segundos de audio acumulado en cinco conversaciones.
+- Cobertura de turnos cortos de habla: el autor mide explicitamente los turnos de un segundo o menos (99 turnos de referencia en su conjunto de prueba).
+- Ejecucion local mediante el motor CrispASR en macOS (las mediciones se realizaron con CrispASR 0.8.59 en macOS).
+- No se documentan capacidades de vision, audio a texto con traduccion, tool calling ni agentes.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo en japonés: el modelo genera archivos SRT directamente desde el audio, con opciones de división de líneas por puntuación (50 caracteres en las pruebas declaradas) y control de duración de las cues, lo que lo hace adecuado para canales de vídeo, podcasts o material educativo en japonés.
-- Transcripción de programas de radio y emisiones en directo: los conjuntos de prueba declarados incluyen emisiones de FM Amagasaki y J-WAVE, por lo que el modelo está evaluado en audio de radio real con ruido y locución continua.
-- Actas y transcripciones de conversaciones: las pruebas sobre conversaciones de IngCrowd (dos conversaciones continuas, 1969 caracteres de referencia) indican que el modelo está pensado para diálogo multi-turno, útil para actas de reuniones o entrevistas en japonés.
-- Audiolibros y lecturas: las pruebas sobre dos lecturas continuas de LibriVox (1109 caracteres de referencia) muestran que el modelo también se ha evaluado en locución leída, útil para transcribir audiolibros o material narrado.
-- Procesamiento por lotes en servidores modestos: con 295,1 MB de pesos en Q3 mixta, el modelo puede ejecutarse en CPU o en GPU de gama baja para pipelines de transcripción masiva sin coste de API.
-- Integración en herramientas de edición de subtítulos: al estar empaquetado para CrispASR, se puede usar como motor de transcripción dentro de flujos de edición que necesiten cues con límites de caracteres y duración (por ejemplo, cues de más de 24 caracteres o más de 6 segundos según las métricas declaradas).
-- Transcripción de clips cortos de lectura y actuación: las pruebas sobre 48 + 48 clips de lectura y actuación (1809 y 1844 caracteres de referencia) indican un uso adecuado para material de locución corta, como anuncios o fragmentos de doblaje.
+- Generacion automatica de subtitulos SRT para videos en japones: el modelo produce directamente pistas SRT con marcas de tiempo, por lo que puede integrarse en un flujo de postproduccion para subtitular contenido audiovisual japones sin intervencion manual inicial.
+- Transcripcion de podcasts y programas de radio japoneses: el autor evalua el modelo con audio de FM Amagasaki y J-WAVE, emisoras reales, lo que indica que el modelo esta pensado para audio de radiodifusion con locucion continua.
+- Archivo y busqueda de audio historico: al transcribir grabaciones japonesas a texto plano, permite indexar y buscar contenido hablado en archivos de audio que de otro modo no serian consultables.
+- Subtitulado de clases y conferencias en japones: la capacidad de dividir subtitulos por numero de caracteres facilita la lectura en pantalla de transcripciones de charlas tecnicas o academicas.
+- Procesamiento en equipos con recursos limitados: con 295,1 MB de pesos, el modelo puede desplegarse en portatiles o servidores modestos para transcripcion por lotes sin necesidad de GPU dedicada.
+- Prototipado de aplicaciones de voz en japones: desarrolladores que necesiten un motor ASR japones de codigo abierto bajo licencia Apache 2.0 pueden integrarlo en demos y pruebas de concepto sin restricciones de licencia comercial.
+- Analisis de conversaciones para investigacion linguistica: el autor lo evalua con conversaciones de IngCrowd, por lo que es adecuado para transcribir dialogos y estudiar fenomenos conversacionales en japones.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son los declarados por el autor en el model-index de la model card (no verificados). Las métricas de ediciones de caracteres son recuentos absolutos contra transcripciones de referencia; menor es mejor. La comparación es entre esta variante Q3 mixta y la cuantización Q4_K de referencia.
+Los datos siguientes son los declarados por el autor en la model card (no verificados de forma independiente). La metrica principal es el numero de ediciones de caracteres frente a transcripciones de referencia: cuanto menor, mejor.
 
 | Conjunto de prueba | Caracteres de referencia | Ediciones Q3 mixta | Ediciones Q4_K | Diferencia |
 |---|---|---|---|---|
 | FM Amagasaki | 2540 | 201 | 217 | -16 |
 | J-WAVE | 2266 | 163 | 154 | +9 |
 | IngCrowd (dos conversaciones) | 1969 | 558 | 565 | -7 |
-| Primeros 48 clips de lectura y actuación | 1809 | 78 | 76 | +2 |
-| 48 clips adicionales de lectura y actuación | 1844 | 73 | 70 | +3 |
+| Primeros 48 clips leidos y actuados | 1809 | 78 | 76 | +2 |
+| 48 clips adicionales leidos y actuados | 1844 | 73 | 70 | +3 |
 | Dos lecturas continuas de LibriVox | 1109 | 194 | 186 | +8 |
 
-| Métrica | Q3 mixta | Q4_K |
+| Metrica de tamano | Q3 mixta | Q4_K |
 |---|---|---|
 | Descarga de pesos (MB) | 295,1 | 386,4 |
-| Reducción de descarga vs Q4_K (%) | 23,6 | — |
+| Reduccion de descarga | 23,6 % | referencia |
 
-Evaluación adicional declarada sobre cinco extractos de conversación en japonés (IngCrowd/japanese-themed-dialogue, CrispASR 0.8.59 en macOS, división por puntuación a 50 caracteres, tolerancia de cobertura de 250 ms): 5 conversaciones, 581,26 s de audio, 3597 caracteres de referencia normalizados, 99 turnos de referencia de hasta un segundo. Resultados declarados:
+Resultados adicionales del autor sobre cinco extractos de conversacion japonesa (IngCrowd/japanese-themed-dialogue, 581,26 s de audio, 3597 caracteres normalizados, 99 turnos de referencia de hasta un segundo, CrispASR 0.8.59 en macOS, tolerancia de cobertura de 250 ms):
 
-| Configuración | Ediciones de caracteres | Turnos cortos sin cue | Habla sin cubrir (s) |
-|---|---|---|---|
-| Compacta | 1089 | 7 | 36,16 |
-| Q4_K original | 1105 | 9 | 40,67 |
-| Q4_K diálogo | 1225 | 16 | 61,43 |
-| Q8_0 diálogo | 1189 | 14 | 57,29 |
+| Metrica | Q3 mixta | Q4_K original | Q4_K dialogue | Q8_0 dialogue |
+|---|---|---|---|---|
+| Ediciones de caracteres | 1089 | 1105 | 1225 | 1189 |
+| Turnos cortos sin subtitulo | 7 | 9 | 16 | 14 |
+| Habla sin cubrir (s) | 36,16 | 40,67 | 61,43 | 57,29 |
 
-Métricas de cues declaradas para la CLI compacta sin flags de división: 89 cues totales, 46 cues de más de 24 caracteres, 39 cues de más de 6 segundos y 12 cues de menos de 1 segundo. Para el editor compacto estándar: 125 cues totales, 55 de más de 24 caracteres, 35 de más de 6 segundos y 18 de menos de 1 segundo.
-
-No se han publicado resultados de benchmarks estándar (WER/CER sobre corpus públicos como Common Voice o JSUT) en la información disponible.
+El autor tambien mide la segmentacion de subtitulos: con la CLI compacta sin opciones de division se generan 89 subtitulos, de los cuales 46 superan los 24 caracteres y 39 superan los seis segundos, con 12 subtitulos de menos de un segundo; con el editor estandar se generan 125 subtitulos, 55 por encima de 24 caracteres, 35 por encima de seis segundos y 18 de menos de un segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 295,1 MB de pesos en Q3 mixta, la huella de memoria es muy reducida y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por el tamaño del modelo, cualquier GPU con unos pocos GB de VRAM es suficiente, y también es viable la ejecución en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en hardware integrado.
-- Opciones de despliegue: CrispASR (herramienta objetivo declarada), y en general cualquier runtime compatible con GGUF/ggml (llama.cpp y derivados). No se declara soporte específico de vLLM, TGI u Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 295,1 MB de pesos en Q3 mixta, el modelo cabe holgadamente en cualquier GPU con 1 GB o mas de memoria, y en CPU.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3060, RTX 4090) es sobrada. Tambien puede ejecutarse en Apple Silicon mediante CrispASR, como reflejan las pruebas del autor en macOS.
+- Cabe en GPU consumer: si, con amplio margen, dado que los pesos ocupan unos 295 MB.
+- Opciones de despliegue: CrispASR (motor de referencia del autor, con CLI y editor de subtitulos), y en general cualquier runtime compatible con GGML/GGUF. No se documentan configuraciones especificas para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. Las mediciones del autor se centran en calidad de transcripcion, no en velocidad.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La única comparación disponible es interna, entre esta variante Q3 mixta y las cuantizaciones Q4_K y Q8_0 del mismo modelo base (ver sección de benchmarks). No se han facilitado datos de otros modelos ASR en japonés (por ejemplo, Whisper o modelos especializados) para establecer una comparativa.
+| Modelo | Parametros | Contexto | Calidad (ediciones en pruebas del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed | 615.896.096 | no disponible | 201 / 163 / 558 en Amagasaki / J-WAVE / IngCrowd | Apache 2.0 | Hugging Face, GGUF |
+| Haas-ja-v1.0 GGUF Q4_K (referencia) | 615.896.096 | no disponible | 217 / 154 / 565 | Apache 2.0 | Hugging Face, GGUF |
+| Haas-ja-v1.0 GGUF Q8_0 (variante dialogue) | 615.896.096 | no disponible | 1189 en el conjunto de conversaciones | Apache 2.0 | Hugging Face, GGUF |
+| Otros modelos ASR japoneses (p. ej. Whisper, ReazonSpeech) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed | 615.896.096 | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Haas-ja-v1.0-GGUF (Q4_K) | no disponible | no disponible | Apache 2.0 (según modelo base) | Hugging Face (GGUF) |
-| Haas-ja-v1.0-GGUF (Q8_0) | no disponible | no disponible | Apache 2.0 (según modelo base) | Hugging Face (GGUF) |
+La comparativa se limita a las variantes del mismo modelo base documentadas por el autor; no se han encontrado en la informacion disponible datos de benchmarks con modelos ASR japoneses de terceros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se declaran sesgos específicos en la información disponible.
-- Riesgo de alucinación: no se cuantifica; en ASR, el riesgo se traduce en sustituciones, omisiones e inserciones de texto, reflejadas en las métricas de ediciones de caracteres declaradas (por ejemplo, 558 ediciones sobre 1969 caracteres de referencia en IngCrowd).
-- Limitaciones de idioma: el modelo solo declara soporte de japonés (ja); no se garantiza su funcionamiento en otros idiomas.
-- Limitaciones de cobertura temporal: en las pruebas declaradas sobre conversaciones, quedan 36,16 s de habla sin cubrir con la configuración compacta (40,67 s con Q4_K original y 61,43 s con Q4_K diálogo), lo que indica que pueden perderse fragmentos de audio en conversaciones densas.
-- Limitaciones de formato de subtítulos: la CLI compacta sin flags de división genera 46 cues de más de 24 caracteres y 39 cues de más de 6 segundos sobre 89 cues totales, por lo que puede requerir ajuste de parámetros de división para cumplir normas de subtitulado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se declaran restricciones adicionales.
-- Caveats para producción: los resultados de benchmarks son declarados por el autor y no están verificados; el modelo está empaquetado específicamente para CrispASR y su uso con otros runtimes GGUF no está documentado; no se dispone de información sobre la arquitectura ni sobre el modelo base más allá de su identificador.
+- El modelo solo soporta japones; no se documenta ningun otro idioma.
+- La cuantizacion Q3 puede degradar la calidad en audio con ruido o acentos no representados en los conjuntos de prueba del autor; las diferencias frente a Q4_K son pequenas pero existen (por ejemplo, J-WAVE empeora de 154 a 163 ediciones).
+- En conversaciones continuas y clips cortos el rendimiento es sensiblemente peor que en audio leido: 1089 ediciones sobre 3597 caracteres en el conjunto de conversaciones frente a 78 ediciones sobre 1809 caracteres en clips leidos y actuados.
+- La segmentacion de subtitulos con la CLI compacta sin opciones de division produce un numero elevado de subtitulos demasiado largos (46 de 89 superan los 24 caracteres); conviene configurar la division.
+- La cobertura de habla no es completa: quedan 36,16 segundos sin cubrir en el conjunto de conversaciones y 7 turnos cortos sin subtitulo.
+- Todos los resultados de benchmark son declarados por el autor y figuran como no verificados; no se ha realizado validacion independiente.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta detalles de la procedencia de los datos de entrenamiento del modelo base, por lo que conviene revisar la model card del modelo base cstr/Haas-ja-v1.0-GGUF antes de un despliegue en produccion.
+- El formato GGUF y la libreria ggml implican que el modelo no se ejecuta directamente con frameworks como PyTorch o Transformers sin un runtime compatible.
+- El autor no documenta la arquitectura interna, el contexto maximo ni la ventana de audio procesable de una vez, lo que limita la planificacion de despliegues.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed
+- Modelo en Hugging Face: https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed
 - Modelo base: https://huggingface.co/cstr/Haas-ja-v1.0-GGUF
-- Model card y mediciones del autor: https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed/blob/5443dc277a8e93e4f7297cba46ffd20ea561b652/README.md
-- Dataset de evaluación declarado: https://huggingface.co/datasets/IngCrowd/japanese-themed-dialogue
+- Mediciones y limitaciones del autor (README): https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed/blob/5443dc277a8e93e4f7297cba46ffd20ea561b652/README.md
+- Conjunto de datos de conversacion japonesa citado: https://huggingface.co/datasets/IngCrowd/japanese-themed-dialogue
+- Repositorio o documentacion de CrispASR: no disponible en la informacion proporcionada.

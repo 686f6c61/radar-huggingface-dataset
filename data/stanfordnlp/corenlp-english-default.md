@@ -2,109 +2,91 @@
 
 ## Resumen
 
-`stanfordnlp/corenlp-english-default` es el repositorio de artefactos de modelos por defecto para el pipeline de **CoreNLP en ingles**, publicado por el grupo Stanford NLP en Hugging Face. No se trata de un modelo generativo ni de un LLM conversacional, sino del paquete de modelos estadisticos y neuronales que la herramienta CoreNLP (implementada en Java) carga para producir anotaciones linguisticas sobre texto: limites de token y de frase, etiquetado morfosintactico (POS), entidades nombradas (NER), valores numericos y temporales, analisis de dependencias y de constitucion, correferencia, sentimiento, atribucion de citas y extraccion de relaciones.
+`stanfordnlp/corenlp-english-default` es el paquete de modelos por defecto para ingles de CoreNLP, el conjunto de herramientas de procesamiento del lenguaje natural en Java desarrollado por el Stanford NLP Group. No es un modelo generativo: agrupa los modelos estadisticos y neuronales que CoreNLP utiliza para producir anotaciones linguisticas sobre texto, como segmentacion de tokens y frases, etiquetado morfosintactico (POS), reconocimiento de entidades nombradas, valores numericos y temporales, analisis de dependencias y constituyentes, correferencia, analisis de sentimiento, atribucion de citas y extraccion de relaciones.
 
-El repositorio ocupa 2,8 GB y fue creado el 2 de marzo de 2022, con una actualizacion automatica registrada el 27 de septiembre de 2026. La model card indica que tanto esta ficha como el repositorio se generaron de forma automatica mediante el script `hugging_corenlp.py` del repositorio `stanfordnlp/huggingface-models`, por lo que no incluye detalles de arquitectura por componente, recuento de parametros ni datos de entrenamiento.
+El repositorio ocupa 3,3 GB y se publica bajo licencia GPL-2.0, lo que condiciona su integracion en productos propietarios. Esta pensado para su uso dentro de la libreria CoreNLP (Java) y su servidor HTTP, no como pesos de un unico transformer: la model card no documenta un modelo concreto, sino el paquete "english-default" que CoreNLP carga por defecto para el pipeline en ingles.
 
-Su relevancia actual es la de servir como dependencia lista para descargar desde Hugging Face para proyectos que ya usan CoreNLP en produccion: permite fijar versiones de los modelos en lugar de obtenerlos por otros canales, con la salvedad importante de que la licencia es GPL-2.0 y de que el ambito se limita al idioma ingles. Con 0 descargas y 2 "me gusta" en el momento de la consulta, su adopcion via Hugging Face es marginal dentro del ecosistema de la plataforma.
+Su relevancia actual es la de una referencia historica y una alternativa practica para pipelines de anotacion linguistica deterministas, auditables y con licencia abierta, frente a soluciones basadas en LLM. El repositorio se prepara automaticamente con el script `hugging_corenlp.py` del repositorio `stanfordnlp/huggingface-models`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de modelos del pipeline CoreNLP; la model card no detalla la arquitectura de cada componente) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica / no disponible (no es un modelo generativo con ventana de contexto; CoreNLP procesa documentos segmentados en frases) |
-| Tipos de cuantizacion | no disponible (no se documentan variantes cuantizadas) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | No disponible (paquete de modelos estadisticos y neuronales de CoreNLP: CRF, perceptron estructurado, modelos neuronales segun el anotador; no se especifica en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende de la memoria y configuracion del pipeline de CoreNLP; no es un modelo de contexto) |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos cuantizados) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | GPL-2.0 |
-| Formato de pesos | no disponible en la informacion proporcionada; el repositorio contiene 2,8 GB de artefactos de modelos del pipeline CoreNLP |
-| Autor | stanfordnlp |
-| Tipo de modelo | suite de anotadores linguisticos (NLP pipeline), no generativo |
-| Tareas cubiertas | tokenizacion, segmentacion de frases, POS, NER, valores numericos y temporales, dependencias, constitucion, correferencia, sentimiento, atribucion de citas, relaciones |
-| Tamano del repositorio | 2,8 GB |
-| Fecha de creacion | 2022-03-02 |
-| Ultima actualizacion | 2026-09-27 |
-| Descargas | 0 |
-| Likes | 2 |
+| Formato de pesos | No disponible (artefactos serializados de CoreNLP en Java; el repositorio pesa 3,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna de los componentes incluidos en el repositorio. La model card se limita a indicar que CoreNLP es una herramienta integral de procesamiento de lenguaje natural en Java y a enumerar las anotaciones que permite derivar, sin especificar si cada anotador se basa en modelos de secuencia, redes neuronales o componentes hibridos. Tampoco se detalla el numero de parametros de cada anotador ni como se distribuyen esos 2,8 GB entre los distintos modelos.
+La model card no describe una arquitectura unica. El identificador corresponde al paquete de modelos por defecto de CoreNLP para ingles, que integra un anotador por cada tarea del pipeline: separacion de frases, tokenizacion, POS, lematizacion, NER, normalizacion de valores numericos y temporales, parseo de dependencias y constituyentes, correferencia, sentimiento, atribucion de citas y relaciones. Cada uno de esos anotadores tiene su propia arquitectura y sus propios datos de entrenamiento, y no se detallan en la informacion disponible.
 
-Respecto a los datos de entrenamiento, no hay informacion disponible: no se indica el volumen de tokens, la composicion del corpus, si hubo ajuste por RLHF o DPO, ni ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal u otras). El unico dato de proceso documentado es que los artefactos se empaquetaron y publicaron de forma automatica mediante el script `hugging_corenlp.py` del repositorio `stanfordnlp/huggingface-models`, con fecha de ultima actualizacion del 27 de septiembre de 2026.
+No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El repositorio se actualiza mediante una generacion automatica con `hugging_corenlp.py`, y la model card indica como ultima actualizacion el 26 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de frases en textos en ingles.
-- Etiquetado de partes de la oracion (POS tagging).
-- Reconocimiento de entidades nombradas (personas, organizaciones, lugares y otras categorias cubiertas por CoreNLP).
-- Normalizacion y deteccion de valores numericos y expresiones temporales.
-- Analisis sintactico de dependencias y de constitucion (parseo de dependencias y de constituyentes).
-- Resolucion de correferencia entre menciones a lo largo de un documento.
-- Analisis de sentimiento a nivel de porciones de texto.
-- Atribucion de citas (identificacion de quien dice que en discurso con comillas).
-- Extraccion de relaciones entre entidades.
-- No dispone de generacion de texto, razonamiento generativo, codigo ni matematicas: no es un modelo de lenguaje.
-- No dispone de soporte de tool calling ni de function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingues: no, unicamente ingles en este repositorio.
-- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio.
+- Segmentacion de tokens y de frases sobre texto en ingles.
+- Etiquetado de partes de la oracion (POS) y anotaciones morfosintacticas adicionales.
+- Reconocimiento de entidades nombradas (NER).
+- Reconocimiento y normalizacion de valores numericos y temporales (timex).
+- Analisis sintactico de dependencias y de constituyentes.
+- Resolucion de correferencia.
+- Analisis de sentimiento.
+- Atribucion de citas (quote attribution).
+- Extraccion de relaciones.
+- Ejecucion como servidor HTTP y como libreria Java; interoperabilidad con el ecosistema `hugging_corenlp` de Hugging Face.
+- No dispone de capacidades de generacion de texto, razonamiento libre, tool calling ni modo de pensamiento.
 
 ## Casos de uso
 
-- Indexacion y busqueda de corpus documentales: el pipeline extrae entidades, frases y relaciones de documentos completos, de modo que los resultados se pueden volcar a un indice (por ejemplo, Elasticsearch) para busquedas por entidad o por relacion en lugar de por palabra clave.
-- Extraccion de informacion en el ambito legal o administrativo: la combinacion de NER, normalizacion temporal y extraccion de relaciones permite construir lineas de tiempo de eventos (fechas, partes implicadas, obligaciones) a partir de expedientes en ingles.
-- Analisis de prensa y discurso publico: la atribucion de citas y el analisis de sentimiento permiten descomponer un articulo en declaraciones atribuidas a cada fuente y medir la polaridad de cada una, util para monitorizacion de medios.
-- Construccion de grafos de conocimiento: la correferencia agrupa todas las menciones de una misma entidad a lo largo de un documento, lo que resulta necesario antes de poblar un grafo con nodos de entidad no duplicados.
-- Preprocesado para otros sistemas de machine learning: el etiquetado POS, los lemas y los arboles de dependencias se pueden usar como caracteristicas de entrada en clasificadores o para construir conjuntos de datos anotados a escala.
-- Normalizacion de expresiones temporales en asistentes internos: la deteccion de valores numericos y temporales permite convertir menciones como fechas o cantidades en formatos estructurados antes de enviarlas a un sistema de agenda o de facturacion.
-- Procesamiento por lotes en entornos Java sin GPU: al ser una herramienta Java con modelos servidos desde este repositorio, encaja en backends empresariales que ejecutan procesos nocturnos de anotacion sobre volumenes grandes de texto.
-- Enriquecimiento de registros de atencion al cliente en ingles: el sentimiento y la extraccion de entidades permiten clasificar y etiquetar tickets historicos para analitica posterior.
+- Anonimizacion y redaccion de entidades en textos clinicos o legales en ingles: el pipeline detecta personas, organizaciones y lugares mediante NER, y despues se sustituyen por marcadores antes de almacenar o compartir el documento.
+- Extraccion de relaciones para construccion de grafos de conocimiento: la salida de los anotadores de dependencias y relaciones permite transformar noticias o informes en triplas estructuradas listas para una base de datos.
+- Analisis de sentimiento en resenas y encuestas: el anotador de sentimiento de CoreNLP clasifica frases y oraciones como positivas, negativas o neutras, lo que permite agregar resultados a nivel de documento.
+- Normalizacion de fechas y cantidades en informes: el anotador de timex y valores numericos convierte expresiones como "el próximo 12 de marzo" en valores normalizados, util en tareas de indexacion temporal.
+- Resolucion de correferencia para resumenes y sistemas de preguntas y respuestas: el anotador de coreferencia enlaza menciones a una misma entidad, lo que mejora el enlazado de entidades y la trazabilidad en documentos largos.
+- Analisis sintactico en pipelines de formacion o investigacion linguistica: la salida de constituyentes y dependencias sirve como capa base para estudios gramaticales o para preparar datos de entrenamiento de otros modelos.
+- Servidor de anotaciones para equipos internos: CoreNLP puede exponerse como servicio HTTP en Java, de modo que varios componentes de una organizacion consuman las mismas anotaciones con un esquema coherente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas de evaluacion (ni F1 de NER, ni exactitud de POS, ni resultados en MMLU, HumanEval, GSM8K o conjuntos equivalentes), y la busqueda web realizada no devolvio resultados relevantes sobre este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. CoreNLP es una herramienta Java orientada a ejecucion en CPU; la informacion proporcionada no documenta requisitos de GPU ni uso de CUDA.
-- GPU recomendadas: no disponibles. No se documenta ninguna GPU concreta (A100, H100, RTX 4090 u otras) para este repositorio.
-- Viabilidad en GPU de consumo: no aplica segun la informacion disponible; el consumo relevante es de memoria RAM del proceso Java, no de VRAM.
-- Memoria: el repositorio ocupa 2,8 GB en disco. Como referencia de planificacion, conviene reservar al menos esa cantidad de memoria para cargar los anotadores que se vayan a usar, aunque el desglose exacto por anotador no esta documentado. El dato preciso de RAM minima y recomendada es no disponible.
-- Opciones de despliegue: la via documentada es la propia libreria CoreNLP en Java, que descarga o carga estos modelos; la model card enlaza a la web oficial y al repositorio de GitHub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un pipeline de anotacion no generativo. Existen wrappers de terceros (por ejemplo, para Python) mencionados de forma general en el ecosistema, pero no aparecen en la informacion proporcionada.
-- Latencia y throughput: no disponibles. No se publican mediciones de velocidad ni de documentos procesados por segundo.
+- El paquete completo ocupa 3,3 GB en disco; el espacio de trabajo de CoreNLP en memoria puede ser de varios GB adicionales segun los anotadores activos.
+- No se documenta VRAM, porque no es un modelo de deep learning unitario con requisitos de GPU definidos; puede ejecutarse en CPU.
+- GPU: no disponible. No se especifican GPUs recomendadas ni soporte GPU en la model card.
+- Cabe en una maquina de sobremesa con suficiente RAM y en instancias cloud de proposito general; cualquier GPU con memoria suficiente para el pipeline que se cargue (no detallado).
+- Opciones de despliegue: libreria Java de CoreNLP y su servidor HTTP incluido; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de rendimiento de alternativas, por lo que la comparacion se limita a caracteristicas verificables de forma general. Los datos de las alternativas no proceden de la busqueda realizada y deben confirmarse en sus propias fichas.
-
-| Herramienta | Autor | Enfoque | Licencia | Idiomas | Rendimiento comparado |
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CoreNLP (english-default) | Stanford NLP | Pipeline Java de anotacion linguistica | GPL-2.0 | Ingles | no disponible |
-| Stanza | Stanford NLP | Pipeline NLP en Python sobre modelos neuronales | Confirmar en su repositorio | Multilingue | no disponible |
-| spaCy | Explosion | Pipeline NLP en Python, modelos por idioma | MIT (confirmar en su repositorio) | Multilingue | no disponible |
-| NLTK | NLTK Project | Toolkit educativo y de investigacion en Python | Apache 2.0 (confirmar en su repositorio) | Multilingue | no disponible |
-
-No se han encontrado en la informacion disponible comparaciones directas de parametros, contexto, rendimiento o cobertura frente a este repositorio concreto.
+| stanfordnlp/corenlp-english-default | No disponible | No disponible | Anotacion linguistica completa en ingles | GPL-2.0 | Hugging Face (repo de 3,3 GB) |
+| spaCy `en_core_web_trf` / `en_core_web_sm` | No disponible | No disponible | Pipeline linguistico (POS, NER, dependencias) | MIT (codigo); modelos con licencias propias | Paquetes de spaCy |
+| Stanza `en_...` (Stanford) | No disponible | No disponible | Pipeline linguistico multi-idioma basado en redes neuronales | GPL-2.0 / Apache 2.0 segun componentes | Hugging Face y GitHub de Stanza |
+| No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no responde a instrucciones, no soporta chat, tool calling ni uso como agente. Cualquier expectativa en ese sentido es incorrecta.
-- Idioma: los modelos estan entrenados unicamente para ingles. Aplicarlos a texto en castellano u otros idiomas produce anotaciones poco fiables.
-- Licencia GPL-2.0: permite uso comercial, pero es una licencia copyleft. La distribucion de obras derivadas o la integracion mediante enlace con software propietario puede activar obligaciones de liberacion del codigo bajo la misma licencia. Es un punto critico que debe revisar el departamento legal antes de incorporarlo a un producto cerrado.
-- Ausencia de trazabilidad de rendimiento: no hay metricas publicadas en la informacion disponible, por lo que no es posible estimar la calidad de las anotaciones sin una evaluacion propia sobre el dominio de destino.
-- Riesgo de error en tareas sensibles: como cualquier sistema estadistico de anotacion, puede producir errores en NER, correferencia, dependencias y sentimiento, especialmente con texto informal, jerga, dominios especializados o ruido de OCR. No debe usarse como fuente unica de verdad en flujos con consecuencias legales o economicas.
-- Sin informacion de sesgos: la model card no documenta evaluaciones de sesgo demografico, geografico o de dominio, ni la composicion del corpus de entrenamiento.
-- Mantenimiento: la ficha se genera de forma automatica y la fecha de ultima actualizacion registrada (2026-09-27) corresponde al proceso de empaquetado, no necesariamente a una revision del contenido de los modelos.
-- Adopcion baja en Hugging Face: 0 descargas y 2 likes en el momento consultado, lo que reduce la probabilidad de encontrar soporte comunitario especifico para esta publicacion.
-- La busqueda web asociada no devolvio resultados pertinentes: los enlaces obtenidos correspondian a sitios sin relacion con el modelo, por lo que no se han incorporado como referencias.
+- Solo cubre ingles: no se debe usar con texto en otros idiomas sin cambiar el paquete de modelos.
+- Licencia GPL-2.0: su uso en productos propietarios o distribuciones cerradas exige revisar las obligaciones de copyleft; conviene consultar con el equipo legal antes de integrarlo.
+- No es un generador: no produce texto libre, no razona y no admite tool calling; cualquier expectativa de ese tipo no se cumple.
+- No se documentan sesgos, cobertura de dominios ni tasas de alucinacion o error; la model card no publica evaluaciones.
+- La arquitectura, el entrenamiento y el rendimiento no se pueden verificar con la informacion disponible.
+- El repositorio se actualiza automaticamente; conviene fijar una version o commit concreto en produccion para evitar cambios no controlados.
+- Los componentes individuales del paquete (p. ej., sentimiento o relaciones) pueden no estar mantenidos al mismo ritmo ni tener la misma calidad; no se aportan datos al respecto.
+- CoreNLP y sus modelos estan orientados a Java; integrarlos en stacks Python requiere el servidor HTTP o wrappers, con la sobrecarga que ello implica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stanfordnlp/corenlp-english-default
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/corenlp-english-default
 - Web oficial de CoreNLP: https://stanfordnlp.github.io/CoreNLP
 - Repositorio GitHub de CoreNLP: https://github.com/stanfordnlp/CoreNLP
-- Repositorio de empaquetado para Hugging Face: https://github.com/stanfordnlp/huggingface-models (referenciado en la model card como origen del script `hugging_corenlp.py`)
-- Paper, blog o demo especificos: no disponibles en la informacion proporcionada.
+- Repositorio de generacion de modelos en HF: https://github.com/stanfordnlp/huggingface-models

@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "anwashsaleem/vault",
+  "slug": "anwashsaleem-vault",
+  "author": "anwashsaleem",
+  "url": "https://huggingface.co/anwashsaleem/vault",
+  "created_at": "2026-12-26T07:13:08.000Z",
+  "updated_at": "2026-12-26T12:49:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en",
+    "ur"
+  ],
+  "tags": [
+    "onnx",
+    "vault",
+    "privacy",
+    "pii",
+    "span-tagging",
+    "int8",
+    "on-device",
+    "roman-urdu",
+    "token-classification",
+    "en",
+    "ur",
+    "dataset:anwashsaleem/vault-prompt-privacy",
+    "base_model:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "base_model:quantized:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 253902600,
+  "storage_human": "254 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "vault-prompt-privacy v2 test",
+      "metric": "Strict micro F1",
+      "value": 0.51
+    },
+    {
+      "task": null,
+      "dataset": "vault-prompt-privacy v2 test",
+      "metric": "Relaxed micro F1",
+      "value": 0.692
+    },
+    {
+      "task": null,
+      "dataset": "vault-prompt-privacy v2 test",
+      "metric": "Message-level micro F1",
+      "value": 0.881
+    }
+  ],
+  "sources": []
+}

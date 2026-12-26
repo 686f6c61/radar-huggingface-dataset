@@ -2,89 +2,108 @@
 
 ## Resumen
 
-`roman-urdu-sentiment-xlmr` es un modelo de clasificación de texto publicado por el usuario `tufanalkhuruj` en Hugging Face, construido sobre la arquitectura XLM-RoBERTa y orientado, segun su identificador, al analisis de sentimiento en roman urdu (urdu escrito con alfabeto latino). El repositorio contiene pesos en formato safetensors con 278.045.186 parametros y un tamano aproximado de 1,1 GB, lo que corresponde a un encoder XLM-RoBERTa de tamano base con una cabeza de clasificacion.
+Roman Urdu Sentiment XLM-R es un modelo de clasificacion de sentimiento binario (positivo/negativo) desarrollado por el usuario tufanalkhuruj mediante fine-tuning de `FacebookAI/xlm-roberta-base` sobre texto en roman urdu, es decir, urdu escrito con alfabeto latino. El modelo aborda un caso frecuente en redes sociales de Pakistan y comunidades de la diaspora: comentarios code-mixed y con ortografia inconsistente que los clasificadores entrenados solo en ingles o en urdu nativo manejan mal. Se publica como modelo de transformers con pesos en safetensors y licencia MIT.
 
-El modelo es relevante porque el roman urdu es una variante informal muy extendida en redes sociales y mensajeria, escasamente cubierta por modelos de proposito general, y un clasificador especializado de sentimiento en esta variante puede integrarse en pipelines de moderacion, analisis de opinion o monitorizacion de marca. No obstante, la model card esta practicamente vacia (plantilla autogenerada de Hugging Face sin rellenar), por lo que no hay informacion publicada sobre datos de entrenamiento, etiquetas, metricas ni licencia.
+El ajuste se realizo sobre el dataset RUSAD (11.000 textos etiquetados de forma binaria), con division 70/15/15 y una longitud maxima de secuencia de 128 tokens. El modelo tiene 278.045.186 parametros (arquitectura transformer encoder de tipo RoBERTa), ocupa 1,1 GB en el repositorio y reporta un macro F1 de 0,825 en el conjunto de test reservado (1.650 textos), frente a 0,845 en validacion. Es relevante porque ofrece una linea base reproducible y con evaluacion honesta para una tarea de bajo recurso, y porque supera a alternativas ligeras como TF-IDF con SVM o regresion logistica (0,822-0,823) y a mBERT o MuRIL en la comparacion de validacion.
 
-Se trata de un modelo con 0 descargas y 0 likes en el momento de la consulta, sin documentacion tecnica asociada, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
+El modelo esta pensado para clasificacion de texto en produccion y analisis de opinion en redes sociales, no para generacion. Su tamano lo situa en el rango de los modelos base de 300 millones de parametros, por lo que puede ejecutarse en GPU de gama media y en CPU con latencias razonables para lotes pequenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer, text-classification) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) |
 | Parametros totales | 278.045.186 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa base admite hasta 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica via librerias de inferencia) |
-| Idiomas soportados | no disponible en la model card; por identificador, orientado a roman urdu |
-| Licencia | no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128 tokens (longitud maxima usada en entrenamiento; XLM-R base soporta hasta 512) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; al ser un modelo de 278 M de parametros es compatible con cuantizacion dinamica int8 en PyTorch y con exportacion a ONNX |
+| Idiomas soportados | ur (roman urdu, urdu en alfabeto latino); el tag de idioma declarado en la model card es `ur` |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
+| Pipeline | text-classification (clasificacion binaria) |
+| Modelo base | FacebookAI/xlm-roberta-base |
+| Tamano del repositorio | 1,1 GB |
 | Libreria | transformers |
-| Tamano del repo | 1,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura XLM-RoBERTa, un encoder transformer multilingue preentrenado con enmascaramiento de tokens sobre corpus multilingues (el paper de referencia es el de Conneau et al., arXiv:1910.09700, citado en los tags del repositorio). Sobre ese backbone se ha anadido una cabeza de clasificacion de secuencia para la tarea de analisis de sentimiento, lo que explica el recuento de 278 millones de parametros, coherente con XLM-RoBERTa base mas la cabeza.
+El modelo es un fine-tuning completo de `xlm-roberta-base`, un transformer encoder con atencion bidireccional y tokenizador SentencePiece entrenado originalmente sobre 100 idiomas. La cabeza de clasificacion es la estandar de `AutoModelForSequenceClassification` con dos clases (positivo y negativo). El contexto efectivo durante el fine-tuning se limita a 128 tokens, suficiente para comentarios y tuits cortos, pero insuficiente para resenas largas.
 
-No hay informacion disponible sobre el conjunto de datos de ajuste fino, el numero de ejemplos, el esquema de etiquetas (binario positivo/negativo, ternario, escalas de intensidad), el regimen de entrenamiento (precision, hiperparametros, epocas) ni si se aplicaron tecnicas de regularizacion o aumento de datos. Tampoco se documenta si el ajuste se hizo solo con texto en roman urdu o con mezcla de urdu en alfabeto arabe y roman urdu. La model card no incluye ninguna innovacion tecnica destacable ni detalles de decodificacion, al ser un modelo discriminativo de clasificacion.
+El entrenamiento se realizo sobre el dataset RUSAD (Roman Urdu Sentiment Analysis Dataset), 11.000 textos informales con etiquetas binarias, creado por Mehmood, Essam y Malik (2018) y disponible en el UCI Machine Learning Repository bajo licencia CC BY 4.0. El dataset mezcla tematicas (comentarios de dramas, politica y algunas resenas de moviles) e incluye menciones @, emojis, jerga y ortografia inconsistente. El split fue 70% entrenamiento, 15% validacion y 15% test, estratificado con semilla 42. Los hiperparametros fueron: hasta 4 epocas con early stopping, learning rate 2e-5, batch size 16 y longitud maxima 128. El preprocesado aplicado fue: minúsculas, eliminacion de enlaces y menciones, colapso de letras repetidas (por ejemplo, "bakwaaas" a "bakwas") y normalizacion de espacios, conservando emojis, puntuacion y digitos. No hay informacion sobre RLHF, DPO ni datos adicionales fuera de RUSAD.
 
 ## Capacidades
 
-- Clasificacion de texto: asigna una etiqueta de sentimiento a una secuencia de entrada, segun el pipeline `text-classification`.
-- Procesamiento de roman urdu: el identificador del modelo sugiere especializacion en urdu romanizado, aunque no se documenta el rendimiento real.
-- Representaciones contextuales: al ser un encoder XLM-RoBERTa, puede extraer embeddings de frases o tokens para tareas auxiliares.
-- Multilingue potencial: el backbone XLM-RoBERTa es multilingue por construccion, pero no hay confirmacion de que el ajuste fino preserve calidad en otros idiomas.
-- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni modos de pensamiento, al ser un modelo discriminativo.
-- No dispone de capacidades de vision ni audio.
+- Clasificacion binaria de sentimiento (positivo/negativo) en texto roman urdu.
+- Manejo de texto informal con emojis, menciones, jerga y ortografia variable, siempre que se aplique el preprocesado recomendado por el autor.
+- Aplicacion en el pipeline `text-classification` de transformers, con salida estandar de etiqueta y puntuacion.
+- Capacidad multilingue indirecta heredada de XLM-R, pero no evaluada en otros idiomas.
+- No soporta tool calling, generacion de texto, agentes, razonamiento multi-paso ni modalidades de vision o audio.
+- No dispone de clase neutra ni de etiquetas de intensidad.
 
 ## Casos de uso
 
-- Moderacion de comentarios en redes sociales: clasificar automaticamente mensajes en roman urdu como positivos o negativos para priorizar revision humana o activar alertas de toxicidad, aprovechando que el modelo esta ajustado a la variante informal del urdu.
-- Analisis de opinion de marca: procesar menciones y resenas escritas en roman urdu en plataformas como X, Facebook o YouTube para agregar sentimiento por campana o producto.
-- Monitorizacion de atencion al cliente: clasificar tickets y mensajes de chat en roman urdu para enrutar quejas hacia equipos de escalado y detectar clientes insatisfechos en tiempo real.
-- Investigacion en procesamiento de lenguaje de bajos recursos: usar el modelo como linea base en estudios sobre analisis de sentimiento en variedades romanizadas del urdu, comparando con modelos multilingues genericos.
-- Enriquecimiento de datasets: etiquetar automaticamente grandes volumenes de texto en roman urdu para construir corpus anotados que alimenten otros modelos o analisis estadisticos.
-- Filtrado de resenas en comercio electronico: clasificar opiniones de productos escritas en roman urdu para generar resumenes de satisfaccion por categoria, siempre que se valide previamente la calidad del clasificador.
-- Deteccion temprana de crisis: monitorizar conversaciones publicas en roman urdu para identificar picos de sentimiento negativo asociados a incidentes o quejas virales.
+- Monitorizacion de marca en redes sociales: el modelo clasifica comentarios de usuarios en roman urdu como positivos o negativos, permitiendo agregar metricas diarias de opinion sobre una marca o producto en comunidades pakistanies. Su ventana de 128 tokens encaja con comentarios cortos de Facebook, X o YouTube.
+- Analisis de audiencia de contenido televisivo y politico: dado que RUSAD incluye comentarios de dramas y de politica, el modelo puede usarse para segmentar la reaccion del publico a episodios, debates o figuras politicas y derivar un indice de sentimiento por tema.
+- Priorizacion de tickets de soporte en centros de atencion en Pakistan: el modelo puede etiquetar en segundo plano los mensajes de clientes escritos en roman urdu como negativos para enrutarlos a agentes humanos con mayor prioridad, reduciendo el tiempo de primera respuesta.
+- Filtrado de resenas de moviles: RUSAD contiene resenas de telefonos; el modelo sirve como capa de pre-clasificacion para detectar quejas potenciales antes de un analisis mas fino con un modelo mas grande o con anotacion humana.
+- Investigacion academica en NLP de bajo recurso: sirve como linea base reproducible y documentada para comparar tecnicas de normalizacion ortografica, modelos multilingues (mBERT, MuRIL) o enfoques basados en tf-idf en roman urdu.
+- Pipelines de analisis de sentimiento en tiempo casi real para medios digitales: con 278 M de parametros y secuencias de 128 tokens, puede ejecutarse en CPU o en una unica GPU de consumo para procesar flujos de comentarios en lotes con latencias bajas.
+- Etiquetado asistido para crear nuevos corpus: usar el modelo para pre-anotar grandes volumenes de texto roman urdu y pasar despues a revision humana, acelerando la construccion de datasets propios en dominios especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor (macro F1) sobre RUSAD. La puntuacion de test corresponde a este modelo y se obtuvo sobre 1.650 textos reservados; las demas son puntuaciones de validacion usadas para seleccionar el mejor modelo:
+
+| Modelo | Macro F1 | Conjunto |
+|---|---|---|
+| TF-IDF + regresion logistica | 0,822 | validacion |
+| TF-IDF + SVM lineal | 0,823 | validacion |
+| MuRIL | 0,808 | validacion |
+| mBERT | 0,827 | validacion |
+| XLM-R | 0,845 | validacion |
+| XLM-R (este modelo) | 0,825 | test |
+
+El modelo cometio 288 errores sobre 1.650 textos de test. En una muestra de 20 errores, los fallos se concentraron en negaciones, sarcasmo, expresiones idiomaticas, sentimiento mixto, variantes ortograficas y algunas etiquetas dudosas del propio dataset. No hay datos de benchmarks externos (MMLU, HumanEval, GSM8K, etc.) porque el modelo no esta orientado a esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,1 GB y 2,5 GB en funcion de la precision (fp32 completo ~1,1 GB de pesos; fp16 ~0,55 GB; int8 ~0,28 GB), mas overhead de activaciones y batch.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con lotes grandes. En entornos de servidor, A100, H100, L4 o T4 son mas que suficientes y permiten alto throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU con latencias aceptables para lotes pequenos.
-- Opciones de despliegue: transformers con PyTorch, Text Embeddings Inference (TEI, indicado en los tags), endpoints compatibles, ONNX Runtime, y cuantizacion dinamica con PyTorch o Optimum. No se documenta soporte GGUF ni llama.cpp, al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles; al tratarse de un encoder de 278M de parametros, en GPU moderna se esperan latencias de milisegundos por secuencia y throughput de cientos a miles de secuencias por segundo con batching, pero son estimaciones no confirmadas por el autor.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB de pesos mas activaciones; en fp16 o bf16, aproximadamente 560 MB de pesos.
+- Compatible con cuantizacion dinamica int8 en PyTorch (orden de 280 MB de pesos), aunque el autor no publica pesos cuantizados.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problemas. En H100 o A100 el cuello de botella sera la longitud corta de secuencia (128) mas que la memoria.
+- Cabe con holgura en GPU de consumo, incluidas iGPU con memoria compartida si se usa cuantizacion o fp16.
+- Tambien puede ejecutarse en CPU para lotes pequenos; con 278 M de parametros y 128 tokens, el rendimiento esperado es de decenas de inferencias por segundo en CPU moderno multinucleo, aunque el autor no publica cifras.
+- Opciones de despliegue: `transformers` con `pipeline`, exportacion a ONNX y `optimum`, servidores de inferencia genericos basados en transformers (TGI, Triton, TorchServe) y `infinity`. No se distribuye version GGUF, por lo que `llama.cpp` y Ollama no son aplicables directamente sin conversion manual desde safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Macro F1 en RUSAD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| roman-urdu-sentiment-xlmr | 278M | no disponible (XLM-R base: 512) | Clasificacion de sentimiento en roman urdu | no disponible | Hugging Face, 0 descargas |
-| xlm-roberta-base | 278M | 512 | Representaciones multilingues (base para fine-tuning) | MIT | Hugging Face, ampliamente usado |
-| bert-base-multilingual-cased | 178M | 512 | Representaciones multilingues | Apache 2.0 | Hugging Face, ampliamente usado |
-| Modelos de sentimiento en urdu (p. ej. fine-tunes de XLM-R o mBERT) | ~180-280M | 512 | Clasificacion de sentimiento en urdu | variable | Hugging Face, disponibilidad variable |
+| Roman Urdu Sentiment XLM-R (este) | 278 M | 128 tokens en entrenamiento (512 nativos) | 0,825 (test) | MIT | Hugging Face |
+| XLM-RoBERTa base sin ajustar | 278 M | 512 | no aplica (sin ajuste) | MIT | Hugging Face |
+| mBERT | ~178 M | 512 | 0,827 (validacion) | Apache 2.0 | Hugging Face |
+| MuRIL | ~237 M | 512 | 0,808 (validacion) | Apache 2.0 | Hugging Face |
+| TF-IDF + SVM lineal | no aplica | no aplica | 0,823 (validacion) | no aplica | implementacion propia |
 
-La comparativa se basa en caracteristicas conocidas de los backbones; no hay datos publicados de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+La comparacion con mBERT y MuRIL no es completamente equivalente porque sus puntuaciones son de validacion y la de este modelo es de test. En condiciones comparables por validacion, XLM-R obtiene 0,845, por encima de mBERT (0,827) y MuRIL (0,808), lo que sugiere una ventaja moderada del modelo base sobre los competidores multilingues evaluados.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay documentacion de datos de entrenamiento, etiquetas, metricas ni procedencia, lo que impide evaluar su calidad de forma rigurosa.
-- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- Riesgo de alucinacion y sesgo: al ser un clasificador, el riesgo se manifiesta como etiquetas erroneas sistematicas; sin evaluacion publicada no se conocen sesgos por dominio, genero, religion o dialecto.
-- Cobertura idiomatica incierta: no se confirma si el modelo maneja variantes del roman urdu (ortografias inconsistentes, mezcla con ingles, emojis) ni si generaliza a urdu en alfabeto arabe.
-- Sin benchmarks: no existen numeros publicados de precision, recall o F1, por lo que no se puede comparar con alternativas.
-- Repositorio sin traccion: 0 descargas y 0 likes sugieren que el modelo no ha sido validado por la comunidad.
-- Longitud de contexto no confirmada: aunque XLM-RoBERTa base admite 512 tokens, no se documenta si el ajuste respeta ese limite.
-- Uso en produccion desaconsejado sin validacion propia: se recomienda construir un conjunto de evaluacion en roman urdu y medir el rendimiento antes de integrarlo en sistemas reales.
+- Solo dos clases (positivo y negativo); no hay etiqueta neutral, lo que fuerza a clasificar como positiva o negativa cualquier texto neutro o ambiguo.
+- El sarcasmo y el uso jocoso de insultos provocan errores sistematicos.
+- El dataset original mezcla dominios (dramas, politica, moviles), por lo que el rendimiento puede degradarse en dominios no representados, como comercio electronico o atencion sanitaria.
+- El preprocesado elimina menciones y enlaces; omitirlo en produccion puede reducir la calidad de las predicciones.
+- Los textos con palabras censuradas o disfrazadas (por ejemplo, con @ o numeros intercalados) no estan bien representados en entrenamiento y puede fallar con ellos.
+- La evaluacion se limita a un split del mismo dataset; no hay pruebas en comentarios recogidos de forma independiente ni en otros registros o dialectos.
+- El modelo hereda sesgos del corpus RUSAD y puede amplificarlos al aplicarse a nuevos datos.
+- Licencia MIT para el modelo, pero el dataset RUSAD tiene licencia CC BY 4.0: si se redistribuyen datos derivados, deben mantenerse las atribuciones correspondientes.
+- La longitud maxima entrenada de 128 tokens puede truncar textos largos; si se procesan textos mayores, los resultados no estan garantizados.
+- Riesgo de alucinacion no aplica directamente (es un clasificador), pero si existe riesgo de sobreconfianza en las puntuaciones de salida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tufanalkhuruj/roman-urdu-sentiment-xlmr
-- Paper de XLM-RoBERTa (citado en los tags): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/tufanalkhuruj/roman-urdu-sentiment-xlmr
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Dataset RUSAD (UCI): https://archive.ics.uci.edu/dataset/854/roman+urdu+sentiment+analysis+dataset+(rusad)
+- DOI del dataset: https://doi.org/10.24432/C59046
+- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/legalcode

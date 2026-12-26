@@ -2,104 +2,107 @@
 
 ## Resumen
 
-ANTRU 2 Pilot Preview (v0.2) es un ajuste fino del modelo vision-lenguaje Qwen/Qwen3-VL-8B-Instruct, desarrollado por ANTRUhub. Se trata de un modelo multimodal de aproximadamente 8.190 millones de parámetros, orientado a tareas de agente: selección de herramientas (tool calling), edición de código en repositorios y lectura de capturas de pantalla. Su propósito es funcionar como motor local detrás de aplicaciones de agente como OpenCode, eligiendo la herramienta correcta y generando llamadas con formato válido.
+ANTRU-2-Pilot-Preview es un modelo vision-lenguaje de aproximadamente 8.190 millones de parámetros desarrollado por ANTRUhub mediante un ajuste fino QLoRA (4 bits, rango 32) sobre Qwen/Qwen3-VL-8B-Instruct. Su objetivo es actuar como agente local de programación: elegir la herramienta correcta, emitir llamadas a herramientas con formato válido, editar código dentro de un repositorio y leer capturas de pantalla. Se publica en formato GGUF para llama.cpp y herramientas compatibles, lo que permite ejecución local.
 
-El ajuste se realizó mediante QLoRA de 4 bits (rango 32) sobre el modelo base, con el codificador visual congelado, y se distribuye en formato GGUF para llama.cpp, LM Studio y herramientas compatibles. La versión v0.2 se entrenó sobre v0.1 con datos abiertos publicados después del modelo base (septiembre de 2025), e incluye una mezcla de trayectorias de edición de repositorio verificadas por ejecución y de acciones GUI de Windows.
+La versión v0.2 (diciembre de 2026) se entrenó de forma incremental sobre v0.1 e incorpora correcciones de código verificadas por ejecución y acciones de interfaz gráfica de Windows a partir de capturas. El autor lo presenta explícitamente como una vista preliminar con limitaciones reconocidas: la selección de herramientas mejora respecto al modelo base (49,0 % frente a 30,6 % en 49 turnos de agente reservados), pero el clic sobre pantalla sigue siendo débil y los argumentos exactos de las herramientas apenas alcanzan el 7,1 %.
 
-Es relevante porque demuestra un flujo de ajuste reproducible con recursos gratuitos (GPUs de Kaggle) y publica resultados de evaluación honestos, incluidos los puntos débiles: mejora sustancialmente la selección de herramientas y el formato de llamada, pero el rendimiento en clics sobre pantalla sigue siendo muy bajo (4 % de acierto dentro del objetivo).
+Su relevancia actual radica en que ocupa un nicho poco cubierto: agentes de código de tamaño medio (8B) con capacidades de visión, licencia Apache-2.0 y pesos GGUF listos para despliegue local en aplicaciones como OpenCode, con un esquema de entrenamiento reproducible en GPU gratuitas de Kaggle.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (hereda la de Qwen3-VL-8B-Instruct), ajuste QLoRA 4-bit con codificador visual congelado |
+| Arquitectura | Vision-lenguaje basada en Qwen3-VL-8B-Instruct (ajuste fino QLoRA 4 bits, rango 32) |
 | Parámetros totales | 8.190.735.360 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la ficha; el entrenamiento usó 8.192 tokens de longitud máxima de secuencia |
-| Tipos de cuantización | GGUF (el repositorio contiene archivos GGUF); no se detallan los niveles concretos |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | GGUF (cuantizaciones concretas no disponibles) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen3-VL-8B-Instruct |
-| Tamaño del repositorio | 12,9 GB |
-| Librería | gguf (llama.cpp) |
-| Entrada | Texto e imágenes (pipeline image-text-to-text) |
+| Formato de pesos | GGUF (librería: gguf; compatible con llama.cpp y LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-8B-Instruct, un transformer multimodal de unos 8.000 millones de parámetros que procesa texto e imágenes. El ajuste se aplicó con QLoRA sobre el base cuantizado a 4 bits, manteniendo congelado el codificador visual: rango 32, alpha 32, dropout 0, tasa de aprendizaje 5e-5 con programación coseno y 3 % de calentamiento, batch de 1 por dispositivo con 16 pasos de acumulación de gradiente, longitud máxima de 8.192 tokens e imágenes de hasta 1280 × 800 píxeles. Se entrenó durante 1 época (92 pasos para v0.2) con pérdida final de 0,415, en dos sesiones de GPUs gratuitas de Kaggle con reanudación desde checkpoints.
+El modelo parte de Qwen/Qwen3-VL-8B-Instruct, un modelo vision-lenguaje de unos 8B de parámetros, y se ajusta mediante QLoRA en 4 bits con rango 32. El entrenamiento se realizó en GPU gratuitas de Kaggle en sesiones cortas con reanudación desde checkpoints. La versión v0.2 se entrenó sobre v0.1, de modo que acumula lo aprendido en la versión anterior: uso de la aplicación de agente OpenCode, edición de repositorios y recuperación de errores.
 
-Los datos provienen de cuatro fuentes abiertas: nvidia/Nemotron-SFT-OpenCode-v1 (CC-BY-4.0), TIGER-Lab/SWE-Next-SFT-Trajectories (MIT), nvidia/SWE-Hero-openhands-trajectories (CC-BY-4.0) y vyokky/GUI-360 (MIT). El proceso de filtrado incluye deduplicación exacta y aproximada (MinHash LSH, similitud 0,8) y un filtro de dificultad por pérdida del modelo base que descarta el 30 % más fácil y el 2 % más difícil de cada fuente. La mezcla de entrenamiento de v0.2 fue de 1.470 ejemplos (unos 10 millones de tokens), con un 30 % de ejemplos de v0.1 reproducidos para mitigar el olvido catastrófico. El modelo se entrenó de forma incremental: v0.2 parte de v0.1, que a su vez se construyó sobre el base.
+Los conjuntos de datos declarados en las etiquetas del repositorio son nvidia/Nemotron-SFT-OpenCode-v1, TIGER-Lab/SWE-Next-SFT-Trajectories, nvidia/SWE-Hero-openhands-trajectories y vyokky/GUI-360. No se indica el número de tokens de entrenamiento ni si se aplicaron RLHF o DPO. El autor publica además seis "skills" (carpetas con un SKILL.md y un pequeño programa en Python) en el repositorio, que no modifican los pesos: `name-magnet`, `guess-first`, `scent-trail`, `zoom-ladder`, `fact-notebook` y `web-scout`. Estas skills se validaron con Claude Haiku 5.5 como sustituto, no con ANTRU 2 Pilot, y su efecto sobre el modelo no se ha medido.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta texto e imágenes (capturas de pantalla, diseños de interfaz, diagramas).
-- Tool calling / function calling: principal capacidad entrenada; genera llamadas con formato válido en el 87,8 % de los casos evaluados.
-- Selección de herramientas: elige la herramienta correcta en el 49,0 % de 49 turnos de agente reservados, frente al 30,6 % del modelo base.
-- Uso como agente: diseñado para aplicaciones como OpenCode, con edición de repositorios y recuperación de errores.
-- Edición de código en repositorios: entrenado con trayectorias de correcciones verificadas por ejecución.
-- Acciones GUI de Windows a partir de capturas: capacidad entrenada pero con rendimiento muy bajo (4 % de clics dentro del objetivo).
-- Multilingüe: limitado al inglés según la model card.
-- No se mencionan modo de razonamiento extendido, audio ni otras modalidades adicionales.
+- Generación de texto y razonamiento en inglés con entrada de imágenes (capturas de pantalla, diseños de interfaz y diagramas).
+- Llamada a herramientas (tool calling) con formato mejorado respecto al modelo base: 87,8 % de llamadas válidas frente a 38,8 % del base en las pruebas publicadas.
+- Elección de herramienta en turnos de agente: 49,0 % frente a 30,6 % del modelo base.
+- Edición de código en repositorios y corrección de errores con verificación por ejecución (aprendido en v0.1 y v0.2).
+- Recuperación de errores durante tareas de agente (capacidad entrenada en v0.1).
+- Acciones de interfaz gráfica de Windows a partir de capturas de pantalla (capacidad entrenada en v0.2, con rendimiento bajo según el propio autor).
+- Uso como agente multi-paso detrás de aplicaciones como OpenCode.
+- Integración con skills externas que añaden memoria entre conversaciones (fact-notebook) y acceso web (web-scout) mediante Python, sin reentrenar el modelo.
 
 ## Casos de uso
 
-- Integración en aplicaciones de agente de código (OpenCode y similares): el modelo actúa como motor de decisión que elige la herramienta adecuada y emite llamadas con formato correcto; su 87,8 % de llamadas válidas lo hace utilizable en bucles de agente con validación posterior.
-- Edición asistida de repositorios: entrenado con trayectorias SWE de correcciones verificadas por ejecución, puede proponer parches y recuperarse de errores de compilación o test dentro de un flujo iterativo.
-- Revisión de capturas de pantalla e interfaces: la entrada de imagen permite analizar diseños de UI o diagramas y responder preguntas sobre ellos, aunque no debe usarse para pulsar elementos.
-- Automatización de flujos con herramientas externas: en pipelines donde el modelo debe decidir entre búsqueda, lectura de archivos o ejecución de comandos, la mejora en selección de herramienta (49 % frente a 30,6 %) reduce llamadas erróneas.
-- Despliegue local en estación de trabajo: al estar en GGUF y con licencia Apache-2.0, puede ejecutarse con llama.cpp o LM Studio sin dependencia de la nube, adecuado para entornos con requisitos de privacidad.
-- Evaluación y experimentación de ajustes QLoRA: el repositorio documenta datos, hiperparámetros y evaluación, por lo que sirve como referencia reproducible para quien quiera replicar el método con GPUs de gama media.
-- Prototipado de asistentes de escritorio para Windows: la parte de acciones GUI existe pero con 4 % de acierto; solo es viable como experimento, no como producto.
+- Asistente de programación local en un IDE o en OpenCode: el modelo elige la herramienta adecuada en un 49,0 % de los turnos reservados y emite llamadas con formato válido en un 87,8 % de los casos, por lo que sirve para flujos de edición de repositorio donde la latencia y la privacidad importan más que la precisión absoluta.
+- Edición y corrección de errores en repositorios pequeños: entrenado sobre trayectorias SWE (SWE-Next y SWE-Hero) y datos de OpenCode, puede recibir el contexto de un fallo, localizar el fichero afectado y proponer un parche que el agente valida ejecutando los tests.
+- Automatización de tareas de escritorio en Windows de baja criticidad: con la skill `zoom-ladder` puede localizar un botón mediante selección iterativa de regiones sobre una captura; adecuado para prototipos y entornos controlados, no para producción sin supervisión.
+- Revisión de interfaces a partir de capturas: al aceptar imagen y texto, puede describir una pantalla, extraer la jerarquía de controles o señalar diferencias entre un diseño y su implementación.
+- Agente de soporte con acceso a documentación y web: combinando las skills `web-scout` y `fact-notebook`, puede buscar información actual, guardarla con fuente y fecha y responder en sesiones posteriores sin reentrenar.
+- Pipeline de CI/CD como paso de generación de parches: al ser GGUF y ejecutable con llama.cpp, puede desplegarse en un runner sin GPU de gama alta para proponer correcciones sobre ficheros concretos, dejando la validación al sistema de integración.
+- Evaluación e investigación de agentes pequeños: útil como línea base reproducible de un agente de 8B con visión y licencia permisiva para comparar estrategias de prompting, skills y cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre conjuntos reservados, comparados con el modelo base y la versión v0.1:
+El autor publica una "release gate" con tres pruebas sobre las mismas preguntas, excluidas del entrenamiento. La tabla está truncada en la información disponible: la fila de clic en GUI solo muestra el nombre del test.
 
 | Test | Qwen3-VL-8B (base) | ANTRU 2 Pilot v0.1 | ANTRU 2 Pilot v0.2 |
 |---|---|---|---|
 | Herramienta correcta elegida (49 turnos de agente reservados) | 30,6 % | 28,6 % | 49,0 % |
 | Llamada a herramienta válida (formato correcto) | 38,8 % | 67,3 % | 87,8 % |
 | Argumentos de herramienta exactos | 2,7 % | 6,0 % | 7,1 % |
-| Clic GUI dentro del objetivo (100 capturas GUI-360 reservadas) | 6,0 % | 5,0 % | 4,0 % |
+| Clic en GUI (resultado) | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. Los conjuntos de evaluación son pequeños (49 y 100 elementos), por lo que diferencias de pocos puntos pueden ser ruido.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estándar de visión en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio GGUF ocupa 12,9 GB, lo que da una referencia del orden de magnitud para los archivos publicados.
-- GPU recomendadas: no especificadas por el autor. Para un modelo de 8.190 millones de parámetros en GGUF, la inferencia completa en precisión nativa requiere del orden de 16 GB de VRAM; las cuantizaciones de 4 a 5 bits lo sitúan en el rango de 5 a 6 GB.
-- GPU de consumo: cabe en tarjetas de consumo con 8 GB o más usando cuantizaciones de 4 bits; no hay datos oficiales de compatibilidad con modelos concretos.
-- Opciones de despliegue: llama.cpp y LM Studio (formatos GGUF), además de otros clientes compatibles con GGUF. No se menciona soporte de vLLM ni TGI para estos pesos.
+- VRAM estimada: 8.190 millones de parámetros. En GGUF a 4 bits rondaría los 5-6 GB, en Q8 unos 9 GB y en FP16 unos 16-17 GB; estas cifras son estimaciones a partir del tamaño, no datos publicados por el autor.
+- GPU recomendadas: no hay recomendaciones del autor. Por tamaño, una RTX 4090 (24 GB) permite FP16 con holgura y cuantizaciones altas; una RTX 3060 de 12 GB permite cuantizaciones de 4 a 8 bits.
+- Cabe en GPU de consumo: sí, en modelos con 8-12 GB de VRAM usando cuantización de 4 a 6 bits.
+- Opciones de despliegue: llama.cpp y LM Studio de forma nativa (formato GGUF); Ollama y vLLM pueden servir GGUF según soporte, no verificado por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ANTRU 2 Pilot v0.2 | 8.190 M | No disponible (entrenado con 8.192) | Agente, tool calling, código, visión | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3-VL-8B-Instruct | ~8.000 M | No disponible en esta ficha | Vision-lenguaje general | Apache-2.0 (según la ficha) | Hugging Face |
-| ANTRU 2 Pilot v0.1 | ~8.190 M | No disponible | Agente y edición de repositorios | Apache-2.0 | Versión anterior del mismo autor |
+No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada; la comparación se limita a características declaradas.
 
-La comparativa con otros modelos de agente de tamaño similar (por ejemplo, variantes ajustadas de Qwen o Llama para tool calling) no está disponible en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|
+| ANTRU-2-Pilot-Preview | 8,19B | No disponible | Apache-2.0 | GGUF | Agente de código y GUI con visión, ajuste QLoRA de Qwen3-VL-8B |
+| Qwen3-VL-8B-Instruct | ~8B | No disponible | Apache-2.0 (según el autor del ajuste) | No disponible en esta ficha | Modelo base vision-lenguaje general |
+| ANTRU-3B | No disponible | No disponible | No disponible | No disponible | Modelo anterior de ANTRUhub |
+| ANTRU-LEDGE | No disponible | No disponible | No disponible | No disponible | Modelo anterior de ANTRUhub |
+
+En las pruebas del autor, ANTRU-2-Pilot v0.2 supera al base Qwen3-VL-8B-Instruct en herramienta correcta (49,0 % frente a 30,6 %) y en formato de llamada válido (87,8 % frente a 38,8 %), y ambos son igual de débiles en argumentos exactos (7,1 % frente a 2,7 %).
 
 ## Limitaciones y advertencias
 
-- Los argumentos exactos de las llamadas a herramienta solo coinciden en el 7,1 % de los casos: el modelo acierta qué herramienta usar, pero rara vez completa todos los parámetros como en la referencia.
-- Las acciones GUI son poco fiables: 4 % de clics dentro del objetivo, por debajo del 6 % del modelo base; no debe confiarse en él para pulsar sobre pantalla.
-- Los conjuntos de evaluación son pequeños (49 y 100 elementos), de modo que las diferencias de pocos puntos pueden no ser significativas.
-- Es una versión preview (v0.2) y el propio autor advierte de que no es un producto final.
-- Idiomas: solo inglés; no hay garantía de comportamiento en castellano ni en otros idiomas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo, existe riesgo de inventar rutas, APIs o argumentos de herramienta.
-- Licencia Apache-2.0: permite uso comercial, pero se heredan las condiciones del modelo base Qwen3-VL-8B-Instruct.
-- El proceso de entrenamiento se realizó en sesiones cortas con GPUs gratuitas de Kaggle, con reanudación desde checkpoints; no se documentan evaluaciones de estabilidad en producción ni de latencia.
+- Es una vista preliminar: el propio autor advierte de que el clic en pantalla es débil (menciona un 4 % en la sección de límites) y que la elección de herramienta, aunque mejor que el base, sigue en el 49,0 %.
+- Los argumentos exactos de las herramientas solo coinciden en el 7,1 % de los casos, lo que limita su fiabilidad en automatizaciones sin verificación posterior.
+- Riesgo de alucinación y de "estar equivocado con confianza": una de las skills (`guess-first`) se diseñó específicamente para contrarrestar este comportamiento.
+- Tendencia a repetir pasos en tareas largas, según la motivación de la skill `scent-trail`.
+- El conocimiento está congelado en la fecha de entrenamiento; sin la skill `web-scout` no accede a información posterior.
+- Solo inglés declarado: no hay garantía de calidad en castellano ni en otros idiomas.
+- Soporte de idiomas y de acciones GUI limitado a Windows según la descripción del entrenamiento de v0.2.
+- Licencia Apache-2.0: permite uso comercial, pero al derivar de Qwen3-VL-8B-Instruct conviene verificar las condiciones aplicables al modelo base.
+- Las skills se validaron con Claude Haiku 5.5 y no con ANTRU-2-Pilot; su efecto real sobre el modelo no está medido.
+- No se publican datos de contexto máximo, cuantizaciones concretas disponibles, latencia ni throughput.
+- Cero "likes" y 2.079 descargas en el momento de la consulta: comunidad y validación externa incipientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ANTRUhub/ANTRU-2-Pilot-Preview
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Paper citado (Iterative Narrowing): https://arxiv.org/abs/2411.13591
 - Dataset nvidia/Nemotron-SFT-OpenCode-v1: https://huggingface.co/datasets/nvidia/Nemotron-SFT-OpenCode-v1
 - Dataset TIGER-Lab/SWE-Next-SFT-Trajectories: https://huggingface.co/datasets/TIGER-Lab/SWE-Next-SFT-Trajectories
 - Dataset nvidia/SWE-Hero-openhands-trajectories: https://huggingface.co/datasets/nvidia/SWE-Hero-openhands-trajectories
 - Dataset vyokky/GUI-360: https://huggingface.co/datasets/vyokky/GUI-360
+- Repositorio de skills del autor: https://huggingface.co/ANTRUhub/ANTRU-2-Pilot-Preview/tree/main/skills (ruta dentro del repositorio, no verificada de forma independiente)

@@ -1,77 +1,71 @@
 # morphi-data/MoRA-World
 
 ## Resumen
+MoRA-World es un adaptador LoRA publicado por morphi-data que convierte el modelo generativo MiniMax-H3 en un world model condicionado por acciones para manipulacion robotica. En lugar de entrenar un modelo desde cero, se especializa el backbone multimodal MiniMax-H3 (33B, segun el modelo base referenciado SolarWM-H3-33B) mediante un adaptador para predecir video image-to-video condicionado por la accion del robot, que es la senal necesaria para planificar y evaluar politicas en robotica.
 
-MoRA-World es un repositorio de pesos publicado por el usuario morphi-data en Hugging Face bajo licencia Apache 2.0. La model card asociada es mínima: contiene únicamente la declaración de licencia, sin descripción del modelo, de su arquitectura ni de sus capacidades. El nombre sugiere una relación con técnicas de adaptación de bajo rango (LoRA y variantes como MoRA), pero esta interpretación no está confirmada por ninguna documentación del autor.
+El modelo resuelve el problema de disponer de un simulador implicito de bajo coste: dado un estado visual y una accion candidata, genera la trayectoria visual esperada, lo que permite evaluar politicas sin entorno fisico y generar datos sinteticos. Su relevancia es alta porque el pipeline image-to-video esta ampliamente soportado por librerias de difusion y video, y porque el adaptador es ligero en parametros (aunque el repo pesa 23,1 GB, propio de un LoRA sobre un backbone de 33B).
 
-En el momento de la consulta, el repositorio registra 0 descargas y 0 likes, y no declara pipeline, idiomas soportados ni etiquetas descriptivas más allá de la licencia y la región. Se trata, por tanto, de un artefacto sin documentación técnica verificable, lo que impide evaluar su idoneidad para producción o investigación sin inspeccionar directamente los ficheros del repositorio.
-
-La relevancia actual es limitada: al no existir model card detallada ni resultados publicados, no es posible determinar qué problema resuelve ni compararlo con alternativas. Esta ficha documenta la información disponible y marca explícitamente como "no disponible" todos los datos ausentes.
+No obstante, la informacion publica disponible del repo es muy limitada: no hay licencias de idiomas declaradas, no hay benchmarks publicados y el acceso esta restringido (gated). Esta ficha refleja unicamente los datos disponibles.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Adaptador LoRA sobre modelo base multimodal de generacion de video (MiniMax-H3 / SolarWM-H3-33B); flujo image-to-video action-conditioned |
+| Parametros totales | no disponible (modelo base de 33B segun la referencia SolarWM-H3-33B; el adaptador LoRA no detalla rango ni capas) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | minimax-h3-community-license-agreement (licencia "other" con acceso gated) |
+| Formato de pesos | no disponible (repo de 23,1 GB; se infiere pytorch/safetensors por el tag pytorch, no confirmado) |
 
 ## Arquitectura y entrenamiento
+MoRA-World se estructura como un adaptador LoRA acoplado a MiniMax-H3, y toma como modelo base de partida tanto MiniMaxAI/MiniMax-H3 como junchaoh-cs/SolarWM-H3-33B (33 mil millones de parametros). La tarea declarada es image-to-video condicionado por acciones (action-conditioned video), aplicada a manipulacion robotica y world modeling: a partir de una imagen inicial y una accion, el modelo predice la evolucion visual de la escena.
 
-No se ha publicado información sobre la arquitectura del modelo en la model card disponible. El repositorio no incluye descripción de si se trata de un transformer denso, una arquitectura MoE, un modelo híbrido o un adaptador de bajo rango. Tampoco hay datos sobre el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens utilizados ni sobre si se aplicaron técnicas de alineación como RLHF o DPO.
-
-El nombre "MoRA-World" podría sugerir un adaptador o una variante de las técnicas de bajo rango (LoRA, MoRA), pero no existe documentación que lo confirme. Cualquier afirmación sobre su arquitectura o proceso de entrenamiento sería especulativa y no debe tomarse como base para decisiones técnicas.
+No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset (tipos de robots, tareas, datasets de trayectorias), si hubo RLHF/DPO ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). Tampoco consta informacion sobre el rango del LoRA ni que capas se adaptan.
 
 ## Capacidades
-
-- No se han documentado capacidades específicas del modelo en la información disponible.
-- No hay constancia de soporte de tool calling o function calling.
-- No hay constancia de soporte para agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas soportados.
-- No se mencionan capacidades especiales como modo de razonamiento, visión o audio.
+- Generacion de video image-to-video condicionado por acciones para manipulacion robotica.
+- Prediccion de trayectorias visuales dadas una imagen inicial y una accion candidata (world modeling implicito).
+- Aplicable a planificacion de politicas y evaluacion de acciones sin entorno fisico.
+- Tags que indican uso en robotica, manipulacion y modelado del mundo.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-step: no disponible.
+- Capacidades multilingues: no disponibles (no se declara idioma).
+- Capacidades especiales (thinking mode, vision, audio): no disponible. El pipeline image-to-video implica vision, pero no se especifican mas capacidades.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas sin información sobre la arquitectura, el tamaño, el contexto o las capacidades del modelo. Los siguientes escenarios quedan condicionados a la inspección directa del repositorio:
-
-- Evaluación de adaptadores de bajo rango: si el repositorio contiene pesos de tipo adaptador (LoRA/MoRA), podría emplearse para aplicar ajustes específicos sobre un modelo base, siempre que se documente el modelo base compatible.
-- Integración en pipelines de inferencia: solo sería viable tras identificar el formato de pesos y la arquitectura, y verificar la compatibilidad con frameworks como vLLM, llama.cpp u Ollama.
-- Fine-tuning posterior: un adaptador de bajo rango podría servir como punto de partida para ajustes adicionales, pero requiere confirmar el modelo base y el formato.
-- Reproducción de experimentos: si el autor publica código o paper asociado, el repositorio podría utilizarse para replicar resultados, aunque no hay enlaces disponibles.
-- Despliegue en producción: no recomendable sin model card completa, benchmarks y verificación de licencia de los datos de entrenamiento.
-- Uso comercial: la licencia Apache 2.0 lo permitiría en principio, pero la ausencia de documentación sobre el origen de los datos impide evaluar riesgos legales.
+- Evaluacion de politicas en simulacion persistente: usar el modelo como world model para generar la evolucion visual de una escena tras aplicar cada accion candidata y puntuar la adherencia al objetivo, reduciendo el coste de simulacion fisica.
+- Generacion de datos sinteticos de manipulacion: producir videos de trayectorias condicionadas por acciones para aumentar datasets de entrenamiento de politicas de imitacion en robotica.
+- Planificacion por busqueda visual: comparar visualmente varias acciones candidatas antes de ejecutar en el robot real, como paso de validacion.
+- Entrenamiento de politicas en mundo simulado: integrar el modelo en entornos simulados para RL o aprendizaje por imitacion offline.
+- Validacion de tareas de manipulacion en entornos industriales: previsualizar el resultado probable de una accion antes de enviarla al brazo robotico.
+- Investigacion en world models: usar el adaptador como referencia de especializacion LoRA sobre backbones de video para estudiar transferencia de dominio.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
+- VRAM estimada para inferencia: no disponible. El tamano del repo es de 23,1 GB; el backbone referenciado es de 33B, pero no se detalla la cuantizacion ni la memoria exacta de ejecucion.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha especificado.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (pipeline image-to-video; no se enumeran vLLM, llama.cpp, Ollama, TGI, etc.).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. Al desconocerse la arquitectura, el tamaño y las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoría.
+No disponible. No se proporcionan modelos comparables de la misma categoria ni datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; no hay documentación sobre los datos de entrenamiento.
-- Riesgo de alucinación: no evaluable sin benchmarks ni descripción del modelo.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero se desconoce la procedencia de los datos de entrenamiento y los posibles derechos de terceros asociados.
-- Caveats para producción: la ausencia de model card, de pipeline declarado y de benchmarks hace desaconsejable su uso en producción sin una inspección previa del repositorio. El repositorio registra 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- Fecha de creación y actualización: 2026-12-23, sin actualizaciones posteriores registradas en la información disponible.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo.
+- Licencia minimax-h3-community-license-agreement: se deben revisar las clausulas antes de uso comercial o redistribucion.
+- Modelo muy reciente (creado y actualizado el 23 de diciembre de 2026): sin pruebas de robustez publicadas, 0 descargas y 0 likes.
+- Riesgo de alucinacion visual: no hay datos publicados sobre fidelidad fisica ni tasas de error a largo plazo.
+- Sin informacion sobre sesgos conocidos, idiomas ni limitaciones de contexto.
+- No se especifica cuantizacion ni formato de pesos; la integracion en pipelines de produccion requerira verificar el formato real.
+- Es un adaptador LoRA dependiente de MiniMax-H3/SolarWM-H3-33B; cualquier despliegue debe cargar tambien el backbone correspondiente.
+- Falta documentacion de entrenamiento (datasets, tareas, robots), lo que limita saber si el adaptador generaliza fuera del dominio de manipulacion.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/morphi-data/MoRA-World
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de código o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/morphi-data/MoRA-World
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo base SolarWM-H3-33B: https://huggingface.co/junchaoh-cs/SolarWM-H3-33B

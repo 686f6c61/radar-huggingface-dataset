@@ -2,105 +2,109 @@
 
 ## Resumen
 
-nusarag-mmbert-embed-onnx es un modelo de embeddings de frases (dense retriever) especializado en recuperación de información para RAG en indonesio, con cobertura de lenguas regionales (javanés, sondanés), malayo e inglés. Lo desarrolla el usuario independiente ridloabelian a partir de jhu-clsp/mmBERT-small, un modelo de arquitectura ModernBERT con 140.493.696 parámetros y tamaño oculto de 384 dimensiones. Resuelve un problema concreto: los retrievers densos habituales para indonesio truncan a 128-512 tokens y fallan en documentos largos (pasajes regulatorios de más de 800 palabras) y en consultas coloquiales con abreviaturas extremas o mezcla de código.
+NusaRAG-mmBERT-Embed v1 es un modelo de embeddings densos para recuperación (retrieval) en indonesio y lenguas regionales de Indonesia, publicado por el usuario ridloabelian. Se construye mediante fine-tuning de jhu-clsp/mmBERT-small, un modelo de arquitectura ModernBERT con contexto nativo de 8.192 tokens y dimensión oculta de 384, especializado en consultas asimétricas propias de RAG: argot de WhatsApp y abreviaturas extremas, mezcla de lenguas regionales (javanés, sundanés, minang, batak, makassar) con inglés e indonesio, y pasajes regulatorios de más de 800 palabras donde la respuesta aparece más allá del token 512.
 
-El modelo combina Matryoshka Representation Learning (dimensiones anidadas de 384, 256, 128 y 64) con entrenamiento InfoNCE sobre negativos duros, y se distribuye en dos formatos: pesos SentenceTransformers en FP16 y un ONNX cuantizado selectivamente a QUInt8 de 162,85 MB pensado para navegador y edge. La ventana de contexto nativa es de 8.192 tokens gracias a RoPE, lo que permite indexar documentos completos sin truncar.
+El modelo aplica Matryoshka Representation Learning con dimensiones anidadas 384 → 256 → 128 → 64, de modo que puede recortarse la dimensión del embedding sin reentrenar, y se distribuye en dos formatos: pesos FP16 en safetensors para SentenceTransformers, y un ONNX cuantizado selectivamente en QUInt8 de 162,85 MB para despliegue en CPU y edge con 26,4 ms por consulta y una paridad de coseno media de 0,99457 frente a FP16. Su relevancia radica en cubrir un hueco habitual: los retrievers multilingües de ventana corta (128-512 tokens) colapsan en pasajes largos y en argot informal indonesio, mientras que este modelo mantiene nDCG@10 de 0,7163-0,7378 incluso en trampas de contexto largo.
 
-Es relevante ahora porque demuestra que un modelo pequeño (140 M de parámetros) puede superar a alternativas mayores en dominios específicos cuando se entrena con datos representativos del registro real de los usuarios, y porque ofrece un camino práctico de despliegue en CPU con latencia de 26,4 ms por consulta.
+La licencia MIT y la disponibilidad en ONNX INT8 lo hacen directamente desplegable en pipelines de RAG con presupuesto de memoria reducido, sin depender de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer bidireccional, base jhu-clsp/mmBERT-small) |
+| Arquitectura | ModernBERT (encoder transformer con RoPE), base jhu-clsp/mmBERT-small |
 | Parametros totales | 140.493.696 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens (contexto nativo con RoPE) |
-| Tipos de cuantizacion | FP16 (safetensors), QUInt8 selectivo (ONNX) |
-| Idiomas soportados | indonesio (id), javanés (jv), sondanés (su), malayo (ms), inglés (en) |
+| Longitud de contexto | 8.192 tokens nativos |
+| Tipos de cuantizacion | FP16 (safetensors), QUInt8 selectivo (ONNX INT8) |
+| Idiomas soportados | id, jv, su, ms, en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16) y ONNX (INT8), con script de inferencia en Python puro |
-| Dimension de embedding | 384, con truncamiento Matryoshka a 256, 128 y 64 |
+| Formato de pesos | safetensors (model.safetensors) y ONNX (onnx/nusarag-mmbert-embed-v1-int8.onnx) |
+| Dimension de embedding | 384d con Matryoshka (384 / 256 / 128 / 64) |
 | Tamano del repositorio | 0,5 GB |
-| Tamano del ONNX INT8 | 162,85 MB |
+| Libreria | sentence-transformers |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mmBERT-small, un encoder ModernBERT de 140 M de parámetros con 384 dimensiones ocultas y atención con RoPE que soporta 8.192 tokens de contexto. Sobre esa base se aplica un ajuste fino con Matryoshka Representation Learning, de modo que un único vector de 384 dimensiones puede truncarse a 256, 128 o 64 dimensiones conservando la mayor parte de la calidad de recuperación. El objetivo de entrenamiento es InfoNCE con negativos duros minados mediante BM25, y se definen prompts diferenciados para consulta y documento (asymmetric retrieval).
+El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT de 140,5 millones de parámetros con tamaño de repo de 0,5 GB, atención con RoPE que soporta de forma nativa 8.192 tokens de contexto y dimensión oculta de 384. El fine-tuning se realizó con Matryoshka Representation Learning sobre dimensiones 384 → 256 → 128 → 64 y con una pérdida de tipo Hard-Negative InfoNCE, orientada a consultas de usuario indonesias asimétricas: argot y abreviaturas extremas de WhatsApp, mezcla de código indonesio-inglés con lenguas regionales y pasajes regulatorios o legales largos donde la evidencia está enterrada más allá del token 512.
 
-Los datos de entrenamiento cubren tres registros: consultas coloquiales de WhatsApp con abreviaturas extremas, mezcla de código indonesio-inglés y lenguas regionales (javanés, sondanés, minang, batak, makasar), y pasajes regulatorios y legales de más de 800 palabras donde la respuesta aparece más allá del token 512. La evaluación se realizó sobre NusaRAG-Bench y TyDiQA-ID con separación estricta de clústeres, consultas y pasajes (solapamiento cero); en TyDiQA-ID se eliminaron 49 solapamientos entre train y validación antes de minar negativos. El estudio de cuantización selectiva identificó que un QUInt8 ingenuo degradaba la similitud coseno a 0,8876 por recorte de valores atípicos en las proyecciones GeGLU; la receta final mantiene nodos en FP32 y alcanza una paridad coseno media de 0,99457 (mínima de 0,987048).
+Los datos de entrenamiento provienen de los conjuntos ridloabelian/nusarag-bench y google-research-datasets/tydiqa, con minería de negativos duros mediante BM25 sobre los splits. La evaluación se hizo con los splits de NusaRAG-Bench y una porción de TyDiQA-ID sin fugas (se eliminaron 49 solapamientos entre train y validación). El modelo se distribuye con definiciones de prompt internas para "query" y "document", lo que permite codificar consultas y documentos de forma asimétrica sin plantillas manuales. La cuantización ONNX no se hizo de forma ingenua: un QUInt8 con reduce_range=True únicamente excluyendo las 44 MatMul dinámicas de atención sufría recorte de valores atípicos en las proyecciones have down mlp.Wo de GeGLU (coseno FP32 vs QUInt8 de 0,8876), por lo que se llevó a cabo una auditoría selectiva de cinco candidatos sobre una sonda mixta de 24 elementos (8 consultas de argot, 8 documentos cortos y 8 documentos largos de 1.536 tokens) para obtener la receta publicada.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y recuperación densa (pipeline sentence-similarity).
-- Recuperación asimétrica consulta-documento con prompts específicos para cada rol.
-- Contexto largo de hasta 8.192 tokens, apto para pasajes legales y regulatorios completos.
-- Representaciones Matryoshka truncables a 256, 128 y 64 dimensiones para indexación escalonada.
-- Cobertura multilingüe de indonesio, javanés, sondanés, malayo e inglés, incluyendo mezcla de código.
-- Robustez ante jerga, abreviaturas extremas y registro informal de mensajería.
-- Inferencia en CPU y edge mediante ONNX INT8, con paridad casi total respecto a FP16.
-- No soporta tool calling, agentes, visión ni audio: es exclusivamente un encoder de recuperación.
+- Generación de embeddings de oración y pasaje para similitud semántica y recuperación densa (feature-extraction).
+- Recuperación asimétrica consulta-documento con prompt integrado "query" / "document".
+- Contexto largo de 8.192 tokens para codificar documentos extensos sin truncado.
+- Representaciones Matryoshka recortables a 384, 256, 128 o 64 dimensiones sin reentrenar.
+- Multilingüe en indonesio (id), javanés (jv), sundanés (su), malayo (ms) e inglés (en), incluyendo mezcla de código indonesio-inglés.
+- Robustez ante argot informal y abreviaturas extremas de mensajería (WhatsApp).
+- Inferencia en CPU y edge mediante el ONNX INT8 incluido (162,85 MB, 26,4 ms/consulta).
+- Compatible con Text Embeddings Inference (endpoints_compatible) y con SentenceTransformers.
+- No es un modelo generativo: no realiza tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- RAG sobre documentación regulatoria indonesia: el modelo indexa pasajes de más de 800 palabras sin truncar gracias a sus 8.192 tokens, de modo que la cláusula relevante que aparece tras el token 512 sigue siendo recuperable; los encoders de 128 tokens obtienen 0,0488 nDCG@10 en este escenario frente a 0,7378 del modelo.
-- Atención al cliente en WhatsApp: las consultas reales llegan con abreviaturas y jerga ("bpjs pbi mati trs sesek napas"); el ajuste con negativos duros sobre ese registro permite recuperar la respuesta correcta en el Top-10 en aproximadamente el 95 % de los casos.
-- Búsqueda multilingüe en lenguas regionales: permite consultar en javanés o sondanés y recuperar documentos en indonesio estándar o malayo, útil para administraciones y ONG que operan en varias islas.
-- Despliegue en navegador o dispositivos de borde: el ONNX INT8 de 162,85 MB con 26,4 ms por consulta en CPU permite búsqueda semántica local sin servidor GPU, por ejemplo en aplicaciones móviles de campo con conectividad limitada.
-- Indexación por capas con Matryoshka: se pueden generar vectores de 64 dimensiones para un primer filtrado masivo y refinar con 384 dimensiones solo los candidatos, reduciendo coste de almacenamiento y latencia en pipelines de recuperación a gran escala.
-- Filtrado previo en sistemas híbridos: combinado con BM25 y con el reranker nusarag-qwen3-reranker-0.6b del mismo autor, cubre la etapa de recuperación densa para consultas parafraseadas donde la coincidencia léxica falla.
-- Moderación y deduplicación de contenido en indonesio: los embeddings permiten agrupar pasajes casi duplicados o detectar similitud entre textos con registro informal y formal.
+- RAG sobre normativa y documentación legal indonesia: el modelo codifica pasajes regulatorios de más de 800 palabras con ventana de 8.192 tokens, de modo que la evidencia situada más allá del token 512 sigue siendo recuperable; en el split de trampas de contexto largo obtiene nDCG@10 de 0,7163-0,7378 frente al colapso de los modelos de 128 tokens.
+- Atención al cliente con mensajes informales: el fine-tuning sobre argot de WhatsApp y abreviaturas permite indexar conversaciones de usuario y recuperar pasajes relevantes con nDCG@10 de 0,819-0,8368 en el split de slang asimétrico.
+- Recuperación multirregional en Indonesia: soporta consultas que mezclan javanés, sundanés, minang, batak o makassar con indonesio e inglés, con 0,824-0,8352 de nDCG@10 en el split regional code-mix, adecuado para bases de conocimiento provinciales o bilingües.
+- Búsqueda de preguntas y respuestas sobre TyDiQA-ID: como retriever de primera etapa en un pipeline de QA en indonesio, alcanza 0,9396-0,9416 de nDCG@10 en validación de TyDiQA-ID.
+- Despliegue en edge o servidor sin GPU: el ONNX INT8 de 162,85 MB con 26,4 ms por consulta en CPU permite servir recuperación densa en servicios con presupuesto reducido, manteniendo 0,984-0,99457 de paridad de coseno con FP16.
+- Indexación con presupuesto de almacenamiento ajustado: gracias a Matryoshka, se puede usar la versión de 64d (0,7352-0,7461 de nDCG@10 en slang y code-mix) en una primera etapa rápida y reordenar con la de 384d o con un modelo reranker.
+- Higiene de datos y deduplicación semántica en corpus indonesios: la dimensión 384d FP16/INT8 permite calcular similitud entre documentos largos sin truncar a 512 tokens.
+- Integración en pipelines de búsqueda híbrida: la model card recomienda combinarlo con BM25 o con ridloabelian/nusarag-qwen3-reranker-0.6b para mejorar la precisión de segunda etapa sobre paráfrasis y cláusulas de exclusión sutiles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre NusaRAG-Bench y TyDiQA-ID. Métrica: nDCG@10, con Recall@10 entre paréntesis cuando está disponible.
+Datos declarados por el autor del modelo (no verificados externamente) en NusaRAG-Bench + TyDiQA-ID sin fugas. Métrica: nDCG@10, con Recall@10 entre paréntesis donde la model card lo aporta.
 
-| Modelo / precision | Asymmetric slang (n=500) | Regional code-mix (n=500) | Long-context traps (n=300) | TyDiQA-ID validation (n=565) |
+| Modelo / precision | test_asymmetric_slang (n=500) | test_regional_codemix (n=500) | test_long_context_traps (n=300, respuesta >=660 palabras) | tydiqa_id_validation (n=565) |
 |---|---|---|---|---|
-| mmBERT-small sin ajustar | 0,2947 | 0,2334 | 0,0000 | 0,2066 |
+| mmBERT-small sin entrenar | 0,2947 | 0,2334 | 0,0000 | 0,2066 |
 | BM25Okapi (línea base léxica) | 0,8791 (0,9440 R@10) | 0,8734 (0,9460 R@10) | 0,8890 (0,9433 R@10) | 0,9166 (0,9646 R@10) |
-| all-indo-e5-small-v4 (128 tok) | 0,8266 (0,9560 R@10) | 0,8100 (0,9540 R@10) | 0,0488 (0,0000 R@1) | 0,9747 (0,9965 R@10) |
-| NusaRAG-mmBERT FP16 384d | 0,8368 (0,9560 R@10) | 0,8352 (0,9520 R@10) | 0,7078 (0,8200 R@10) | 0,9416 (0,9805 R@10) |
-| NusaRAG-mmBERT FP16 256d | 0,8204 (0,9520 R@10) | 0,8208 (0,9640 R@10) | 0,7378 (0,8433 R@10) | 0,9401 (0,9788 R@10) |
-| NusaRAG-mmBERT INT8 ONNX 384d | 0,8190 (0,9480 R@10) | 0,8240 (0,9500 R@10) | 0,6952 (0,8167 R@10) | 0,9396 (0,9770 R@10) |
-| NusaRAG-mmBERT INT8 ONNX 256d | 0,8058 (0,9420 R@10) | 0,8144 (0,9520 R@10) | 0,7163 (0,8367 R@10) | 0,9381 (0,9805 R@10) |
-| NusaRAG-mmBERT INT8 ONNX 128d | 0,7990 (0,9200 R@10) | 0,8108 (0,9320 R@10) | 0,6703 (0,8000 R@10) | 0,9298 (0,9752 R@10) |
-| NusaRAG-mmBERT INT8 ONNX 64d | 0,7352 (0,8760 R@10) | 0,7461 (0,8840 R@10) | 0,5804 (0,7133 R@10) | 0,8949 (0,9611 R@10) |
+| LazarusNLP/all-indo-e5-small-v4 (128 tokens) | 0,8266 (0,9560 R@10) | 0,8100 (0,9540 R@10) | 0,0488 (0,0000 R@1 / 0,1367 R@10) | 0,9747 (0,9965 R@10) |
+| NusaRAG-mmBERT (PyTorch FP16, 384d) | 0,8368 (0,9560 R@10) | 0,8352 (0,9520 R@10) | 0,7078 (0,8200 R@10) | 0,9416 (0,9805 R@10) |
+| NusaRAG-mmBERT (PyTorch FP16, 256d) | 0,8204 (0,9520 R@10) | 0,8208 (0,9640 R@10) | 0,7378 (0,8433 R@10) | 0,9401 (0,9788 R@10) |
+| NusaRAG-mmBERT (INT8 ONNX, 384d) | 0,8190 (0,9480 R@10) | 0,8240 (0,9500 R@10) | 0,6952 (0,8167 R@10) | 0,9396 (0,9770 R@10) |
+| NusaRAG-mmBERT (INT8 ONNX, 256d) | 0,8058 (0,9420 R@10) | 0,8144 (0,9520 R@10) | 0,7163 (0,8367 R@10) | 0,9381 (0,9805 R@10) |
+| NusaRAG-mmBERT (INT8 ONNX, 128d) | 0,7990 (0,9200 R@10) | 0,8108 (0,9320 R@10) | 0,6703 (0,8000 R@10) | 0,9298 (0,9752 R@10) |
+| NusaRAG-mmBERT (INT8 ONNX, 64d) | 0,7352 (0,8760 R@10) | 0,7461 (0,8840 R@10) | 0,5804 (0,7133 R@10) | 0,8949 (0,9611 R@10) |
 
-Lectura de los datos: en los escenarios de slang y mezcla de código, BM25 supera ligeramente al modelo denso (0,8791 y 0,8734 frente a 0,8368 y 0,8352 en FP16), por lo que el autor recomienda una fusión híbrida. La ventaja del modelo aparece en pasajes largos (0,7378 frente a 0,0488 del modelo de 128 tokens) y en TyDiQA-ID se mantiene cerca del mejor resultado (0,9416 frente a 0,9747). La cuantización INT8 pierde entre 0,01 y 0,02 puntos de nDCG@10 respecto a FP16.
+Observaciones del autor: los modelos densos de ventana corta (128 tokens) colapsan en las trampas de contexto largo (0,0488 de nDCG@10 y 0,0000 de Recall@1 para all-indo-e5-small-v4), mientras que NusaRAG-mmBERT alcanza 0,7378 (FP16 256d) y 0,7163 (ONNX 256d) y captura el documento relevante en Top-10 en alrededor del 95% de las consultas de argot y regionales. BM25Okapi es fuerte en la primera etapa léxica sobre agregados de dominio sintéticos, por lo que se recomienda fusión híbrida BM25 + NusaRAG o el emparejamiento con el reranker del mismo autor. Importante: estos resultados son declarados por el autor y figuran como "verified: false" en el model-index.
 
 ## Requisitos de hardware
 
-- VRAM para FP16: aproximadamente 0,3 GB de pesos (140 M de parámetros), más memoria de activaciones; cabe en cualquier GPU consumer con 2 GB o más.
-- VRAM para ONNX INT8: 162,85 MB de pesos; la inferencia puede ejecutarse íntegramente en CPU.
-- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100 o H100 para lotes grandes; el modelo no requiere GPU de centro de datos.
-- Consumer GPU: sí, en cualquier GPU con al menos 2 GB de VRAM; también funciona en CPU sin problemas.
-- Opciones de despliegue: sentence-transformers (PyTorch), ONNX Runtime (incluido el script inference_example.py en Python puro), Text Embeddings Inference (la model card incluye la etiqueta text-embeddings-inference), y cualquier servidor compatible con endpoints de embeddings.
-- Latencia: 26,4 ms por consulta en CPU con el ONNX INT8 según el autor; el throughput no está publicado.
-- Almacenamiento de índice: 64 dimensiones en float32 ocupan 256 bytes por documento, frente a 1.536 bytes con 384 dimensiones, lo que permite escalar el índice con Matryoshka.
+- VRAM estimada para inferencia FP16: alrededor de 0,3 GB solo para los pesos (140,5 millones de parámetros), más el overhead de activaciones según el batch y la longitud de secuencia; para 8.192 tokens conviene prever varios GB adicionales durante el prefill.
+- VRAM estimada para inferencia ONNX INT8: 162,85 MB de pesos, apta para CPU y dispositivos con memoria muy limitada.
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente para FP16; el modelo es de gama pequeña, por lo que A100, H100, L4 o RTX 4090 resultan sobredimensionadas salvo por volumen de throughput.
+- Cabe en GPU de consumo: sí, en tarjetas consumer como RTX 3060, RTX 4060, RTX 4070 o superiores, y en la práctica también en CPU mediante el ONNX INT8.
+- Opciones de despliegue: SentenceTransformers (PyTorch), ONNX Runtime, Text Embeddings Inference (endpoints_compatible) y llama.cpp/Ollama no están indicados en la información disponible; la model card incluye un inference_example.py en Python puro como fallback.
+- Latencia y throughput: 26,4 ms por consulta en CPU con el ONNX INT8; el resto de cifras de latencia y throughput no están disponibles.
+- Paridad de cuantización: coseno medio de 0,99457 entre FP32 y QUInt8 selectivo, con mínimo de 0,987048 en consultas de argot, documentos cortos y documentos largos de 1.536 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | nDCG@10 slang | nDCG@10 pasajes largos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NusaRAG-mmBERT-embed | 140 M | 8.192 tok | 0,8368 (FP16) | 0,7378 (FP16 256d) | MIT | Hugging Face, ONNX incluido |
-| all-indo-e5-small-v4 | no disponible (small) | 128 tok | 0,8266 | 0,0488 | no disponible en la informacion | Hugging Face |
-| BM25Okapi | no aplica | sin limite practico | 0,8791 | 0,8890 | algoritmo abierto | cualquier libreria |
-| mmBERT-small sin ajustar | 140 M | 8.192 tok | 0,2947 | 0,0000 | no disponible en la informacion | Hugging Face |
-
-BM25 gana en coincidencia léxica exacta pero no captura paráfrasis ni sinónimos; all-indo-e5-small-v4 es competitivo en TyDiQA-ID pero colapsa en documentos largos por su ventana de 128 tokens. El modelo de este análisis es el único de la comparativa con licencia MIT explícita y distribución ONNX lista para edge.
+| Modelo | Parametros | Contexto | Retriever indonesio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NusaRAG-mmBERT-Embed v1 (ONNX/FP16) | 140,5 M (384d, Matryoshka 384/256/128/64) | 8.192 tokens | Sí, con splits propios y ONNX INT8 | MIT | Hugging Face, ONNX incluido |
+| jhu-clsp/mmBERT-small | 140,5 M (dimensión oculta 384) | 8.192 tokens | Base sin fine-tuning de retrieval | no disponible en la información | Hugging Face |
+| LazarusNLP/all-indo-e5-small-v4 | no disponible en la información | 128 tokens | Sí; 0,9747 nDCG@10 en TyDiQA-ID, 0,0488 en contexto largo | no disponible en la información | Hugging Face |
+| BM25Okapi | no aplica (léxico) | sin límite de contexto | No es denso; 0,8890 en contexto largo pero requiere coincidencia léxica | no aplica | Librería estándar |
+| ridloabelian/nusarag-qwen3-reranker-0.6b | 0,6 B (reranker) | no disponible | Complemento de segunda etapa, no retriever | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y figuran como no verificados en el model-index; no han pasado revisión independiente.
-- BM25 supera al modelo en slang y mezcla de código en primera etapa; usarlo solo como retriever denso puede perder precisión frente a una fusión híbrida.
-- El rendimiento en TyDiQA-ID es inferior al de all-indo-e5-small-v4 (0,9416 frente a 0,9747), por lo que la elección depende del dominio.
-- La cuantización INT8 introduce una pérdida de 0,01 a 0,02 puntos de nDCG@10; para máxima precisión conviene FP16 o una verificación con el conjunto propio.
-- Cobertura lingüística limitada a indonesio, javanés, sondanés, malayo e inglés; no hay evidencia de rendimiento en otras lenguas.
-- Riesgo de alucinación no aplica directamente al ser un encoder, pero la recuperación puede devolver pasajes semánticamente próximos y factualmente irrelevantes; se recomienda reranking.
-- El modelo no genera texto ni razona: no debe usarse como LLM ni para tareas de generación.
-- El repositorio tiene 34 descargas y 0 likes, lo que indica escasa validación por la comunidad; conviene evaluar con datos propios antes de producción.
-- La licencia MIT permite uso comercial sin restricciones adicionales, pero el modelo base mmBERT-small debe verificarse por separado.
+- Los benchmarks del model-index están marcados como no verificados ("verified: false"); proceden del autor y no han sido reproducidos de forma independiente.
+- BM25Okapi supera al modelo en los splits de slang (0,8791 frente a 0,8368) y regional code-mix (0,8734 frente a 0,8352), y también en contexto largo (0,8890 frente a 0,7378); el modelo no debe asumirse superior a una búsqueda léxica en todos los escenarios.
+- En TyDiQA-ID, all-indo-e5-small-v4 obtiene mejor nDCG@10 (0,9747 frente a 0,9416); el modelo destaca sobre todo en contexto largo y en consultas informales, no en QA formal.
+- Uso de la dimensión 64d degrada notablemente la calidad (0,5804 en contexto largo y 0,7352 en slang); solo es recomendable en primera etapa o como índice comprimido con reordenación posterior.
+- El modelo está limitado a cinco idiomas (id, jv, su, ms, en); el rendimiento en otras lenguas no está documentado.
+- Las consultas de evaluación están en indonesio; el comportamiento fuera de ese dominio lingüístico y de los registros evaluados no está garantizado.
+- Licencia MIT: permite uso comercial, modificación y redistribución con atribución de aviso de copyright; no hay restricciones de uso comercial documentadas.
+- Al ser un modelo de embeddings, no genera texto ni decide: los errores de alucinación deben gestionarse en el generador posterior del pipeline RAG.
+- La cuantización ONNX requiere la receta selectiva del autor; una cuantización QUInt8 ingenua degrada la paridad (coseno 0,8876 frente a 0,99457).
+- Sesgos específicos de datos no documentados; el argot y las lenguas regionales cubiertas se limitan a los presentes en NusaRAG-Bench y TyDiQA.
+- No se ha documentado rendimiento en vLLM, llama.cpp ni Ollama.
 
 ## Enlaces
 
@@ -109,3 +113,5 @@ BM25 gana en coincidencia léxica exacta pero no captura paráfrasis ni sinónim
 - Dataset de evaluación: https://huggingface.co/datasets/ridloabelian/nusarag-bench
 - Dataset TyDiQA: https://huggingface.co/datasets/google-research-datasets/tydiqa
 - Reranker complementario: https://huggingface.co/ridloabelian/nusarag-qwen3-reranker-0.6b
+- Script de inferencia: inference_example.py (incluido en el repositorio del modelo)
+- Artículo referenciado (arXiv:2612.31735): no se ha encontrado enlace directo en la información disponible; referencia en los tags del modelo.

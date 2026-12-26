@@ -2,112 +2,110 @@
 
 ## Resumen
 
-ufakzeka-2-GGUF es la distribución en formato GGUF del modelo ufakzeka-2, un modelo de lenguaje de 1.507 millones de parámetros (~1,51 B) desarrollado por ufak AI y afinado a partir de Qwen/Qwen3.5-2B-Base. Está diseñado como un modelo "Turkish-first": prioriza el turco como idioma principal, con soporte de inglés como segundo idioma, y añade capacidades de tool calling orientadas a conversaciones multi-turno.
+ufakzeka-2 es un modelo de lenguaje de 1.510 millones de parámetros (1,51 B) orientado al turco como idioma principal, desarrollado por ufak AI a partir de `Qwen/Qwen3.5-2B-Base` mediante ajuste fino. Esta ficha corresponde a la publicación GGUF del modelo (`ufakai/ufafzeka-2-GGUF`), preparada para su ejecución en llama.cpp en CPU, GPU y navegador, e incluye dos archivos cuantizados (Q4_K_M y Q3_K_M) con matriz de importancia (imatrix) común.
 
-El repositorio publica dos cuantizaciones (Q4_K_M y Q3_K_M) construidas con una importance matrix común calculada sobre el modelo bf16, verificadas bloque a bloque contra una simulación exacta de los cuantizadores de llama.cpp y evaluadas con llama.cpp en el commit `467be7e230bcba3ba9464fd6b3e594b3c6ed1beb`. La relevancia de esta release radica en que el autor documenta de forma explícita las reglas de publicación, las pérdidas medidas frente a bf16 y los puntos débiles conocidos del modelo, algo poco habitual en releases de cuantizaciones.
+El modelo está entrenado en siete modos de respuesta (chat, voz, llamadas a herramientas, herramientas ofrecidas pero no necesarias, respuesta a partir de un texto, matemáticas y código) y está optimizado para tool calling, decodificación lingüística en turco e inglés (y árabe según los tags), y conversaciones multiturno. La relevancia de esta ficha radica en la documentación exhaustiva de su proceso de cuantización, con reglas de liberación explícitas y evaluación frente al modelo bf16 de referencia.
 
-El modelo base antes del fine-tuning se publica como ufakai/ufakzeka-2-base, y existe una demo en navegador que ejecuta estos mismos ficheros GGUF.
+La publicación incluye la versión base sin ajuste fino (`ufakai/ufakakzeka-2-base`), el artículo técnico en arXiv (2612.39131) y el repositorio de código con la simulación de cuantizadores de llama.cpp y la destilación consciente de cuantización (QAD). El modelo está bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B-Base; tag `qwen3_5`) |
-| Parametros totales | 1.507.483.456 (~1,51 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M y Q3_K_M (GGUF) |
-| Idiomas soportados | Turco (tr), inglés (en) |
+| Arquitectura | Transformer basada en Qwen3.5 (según tags: qwen3_5); detalles específicos no disponibles |
+| Parametros totales | 1.507.483.456 (≈1,51 B) |
+| Parametros activos | No aplica (no es MoE; no disponible confirmación explícita) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (969,6 MB) y Q3_K_M (794,7 MB); ambos con importance matrix |
+| Idiomas soportados | Turco (tr), inglés (en); árabe (ar) según tag de metadatos del Hub |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base ufakai/ufakzeka-2) |
+| Formato de pesos | GGUF (safetensors en el modelo base bf16 `ufakai/ufakakzeka-2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B-Base y se afina en siete modos de operación declarados por el autor: chat, voz, tool calls, herramientas ofrecidas pero no necesarias, respuesta a partir de un texto, matemáticas y código. El modelo base previo al fine-tuning se distribuye como ufakai/ufakzeka-2-base.
+La arquitectura deriva de Qwen3.5 (tag `qwen3_5`), un transformer de 1,51 B parámetros afinado por ufak AI para turco. El modelo base pre-ajuste se publica como `ufakai/ufakakzeka-2-base`. El ajuste cubrió siete modos: chat, voz, llamadas a herramientas, herramientas ofrecidas pero innecesarias, respuesta a partir de texto, matemáticas y código.
 
-La cuantización se realizó con dos estrategias distintas. El fichero Q4_K_M es una cuantización directa de los pesos bf16 con una importance matrix; el fichero Q3_K_M se obtuvo mediante destilación con conciencia de cuantización (QAD), en la que el modelo bf16 actúa como profesor y los pesos del estudiante pasan por una simulación exacta de los cuantizadores por bloques de llama.cpp durante el entrenamiento, con divergencia KL sobre las respuestas del propio modelo como función de pérdida. El autor indica que el proceso de destilación consumió 3,43 horas de GPU en una H200. Todos los ficheros comparten una única importance matrix calculada sobre respuestas generadas por checkpoints del modelo en los siete modos entrenados, y se verificó que tokenizan 280 prompts de prueba (80.526 tokens) exactamente igual que el tokenizador de entrenamiento.
+El proceso de cuantización está documentado con rigor: ambos archivos GGUF comparten una matriz de importancia calculada a partir de las respuestas del modelo bf16 en los siete modos. El archivo Q4_K_M se obtiene por cuantización simple del modelo bf16; el Q3_K_M se produce mediante destilación consciente de cuantización (QAD), donde el modelo bf16 actúa como profesor y los pesos del estudiante pasan por una simulación exacta de los cuantizadores por bloques de llama.cpp durante el entrenamiento, con divergencia KL como pérdida. La ejecución de destilación consumió 3,43 GPU-horas en una H200. La liberación sigue tres reglas explícitas: la suma de 11 métricas debe ser al menos 97 % de bf16 en Q4 y 95 % en Q3; los archivos destilados no deben caer por debajo de su contraparte simple en ninguna tarea; y no se admiten pérdidas mayores de 3 puntos frente a bf16 en matemáticas en turco y llamadas a herramientas estrictas. El archivo Q4_K_M cumple las reglas aplicables (98,75 % de la suma de métricas, mayor pérdida de 2,2 puntos en gsm8k-tr con solo la pregunta). El archivo QAD Q3_K_M cumple las reglas 1 y 3 (96,47 %, mayor pérdida de 2,4 puntos) pero falla la regla 2, ya que puntúa por debajo del archivo simple en 9 tareas, aunque se publica igualmente. El archivo simple Q3_K_M no superó las reglas de liberación.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco e inglés.
-- Tool calling y function calling, con evaluación específica de exactitud de llamada y de nombre de función.
-- Tareas multi-turno con herramientas, incluyendo el caso de herramientas ofrecidas pero no necesarias.
-- Razonamiento matemático (evaluado en GSM8K en inglés y en dos traducciones al turco: gsm8k-tr y BILGEM-AI GSM8K-TR).
-- Generación de código (evaluado con HumanEval+).
-- Seguimiento de instrucciones (IFEval e IFEval-tr en modo prompt strict).
-- Respuesta fundamentada a partir de un texto proporcionado (evaluado con XQuAD-tr en F1 y con un prompt de compuerta que mide rechazos incorrectos).
-- Modo de voz, según los modos de entrenamiento declarados por el autor.
-- Capacidades multilingües limitadas a turco e inglés.
+- Generación de texto conversacional en turco e inglés, con soporte adicional de árabe según el tag de idioma del Hub.
+- Razonamiento y matemáticas: evaluación con gsm8k-tr, BILGEM-AI GSM8K-TR, English GSM8K.
+- Generación de código y evaluación con HumanEval+.
+- Tool calling y function calling: exactitud en nombre y llamada de herramientas; escenario de herramientas ofrecidas pero no necesarias.
+- Tareas multiturno con éxito medido en tareas de herramientas multiturno.
+- Respuesta a partir de texto (grounded QA), evaluada con XQuAD-tr.
+- Seguimiento de instrucciones: IFEval e IFEval-tr (formato estricto).
+- Modo de voz: uno de los siete modos de entrenamiento.
+- Capacidad de decodificación greedy y con muestreo; el modelo soporta ambos regímenes.
+- Compatible con endpoints (`endpoints_compatible`) y con `llama-server --jinja`.
 
 ## Casos de uso
 
-- Atención al cliente en turco: el modelo está afinado específicamente para turco y para conversaciones multi-turno con herramientas, lo que permite gestionar diálogos de soporte con consultas a sistemas externos mediante tool calling. La longitud de contexto no está publicada, por lo que habría que verificarla antes de desplegar conversaciones largas.
-- Asistentes con function calling en producción: el autor evalúa explícitamente la exactitud de llamadas y de nombres de función, además del éxito en tareas multi-turno con herramientas, lo que lo hace adecuado para agentes que invocan APIs.
-- Ejecución en navegador: los ficheros GGUF están pensados para llama.cpp en CPU, GPU y navegador, y la demo pública en sohbet.ufakzeka.com/en ejecuta estos mismos ficheros, por lo que sirve para prototipos de interfaz web sin backend de inferencia.
-- Despliegue en hardware modesto: con 969,6 MB (Q4_K_M) o 794,7 MB (Q3_K_M), el modelo cabe en equipos de consumo y en entornos con VRAM limitada, útil para aplicaciones locales de escritorio.
-- Resolución de problemas matemáticos en turco: el modelo se evalúa en dos traducciones distintas de GSM8K al turco, lo que lo hace candidato para tutores o asistentes educativos en ese idioma, con la advertencia de que Q3_K_M pierde puntos en esa tarea.
-- Respuesta fundamentada sobre documentos: el modo de respuesta a partir de un texto está entrenado y evaluado con XQuAD-tr, por lo que puede usarse en pipelines de preguntas y respuestas sobre pasajes en turco, vigilando la tasa de rechazos incorrectos.
-- Generación de código asistida: con soporte de HumanEval+ y de tool calling, puede integrarse en asistentes de programación, aunque el foco del modelo es el turco y no un modelo especializado en código.
+- Asistente conversacional en turco para atención al cliente: el modelo está entrenado específicamente en turco y mantiene conversaciones multiturno; su tamaño (1,51 B) permite desplegarlo en CPU o GPU de gama media para respuestas de baja latencia en servicios de soporte.
+- Ejecución de agentes con tool calling en llamadas a APIs: el entrenamiento incluye llamadas a herramientas y el escenario de herramientas ofrecidas pero no necesarias, lo que permite integrar el modelo en flujos de orquestación de agentes donde debe decidir cuándo invocar una función y cuándo responder directamente.
+- Resolución de problemas matemáticos en turco: los benchmarks gsm8k-tr y BILGEM-AI GSM8K-TR muestran un desempeño específico; el modelo es adecuado para aplicaciones educativas o tutoría en turco, aunque con las limitaciones documentadas en el archivo Q3_K_M.
+- Generación de código asistida: soporta HumanEval+ y tool calling, lo que permite su uso en asistentes de IDE locales o en pipelines de revisión de código para desarrolladores que trabajan en turco o inglés.
+- Ejecución en navegador: la publicación GGUF está pensada para llama.cpp en navegador (la demo en `sohbet.ufakzeka.com` ejecuta estos archivos), lo que permite ofrecer un chat privado sin envío de datos a servidores externos.
+- Respuesta grounded sobre documentos: el modo de respuesta a partir de texto y las métricas XQuAD-tr lo habilitan para sistemas de preguntas y respuestas sobre documentos en turco, con la caveat de que el archivo QAD tiene un F1 de grounded inferior al archivo simple.
+- Despliegue en dispositivos con restricciones de recursos: el archivo Q3_K_M (794,7 MB) permite ejecución en equipos con poca VRAM o RAM, a cambio de las pérdidas documentadas en matemáticas y grounded QA.
+- Investigación sobre cuantización consciente de cuantización: el repositorio de código y el paper describen la simulación de cuantizadores de llama.cpp y el método QAD, útil para investigadores en compresión de modelos.
 
 ## Benchmarks y rendimiento
 
-El autor publica la suma de 11 medidas como porcentaje respecto a bf16, y varios resultados individuales. No se dispone de la tabla completa de las 11 medidas.
-
-| Metrica | bf16 | Q4_K_M | Q3_K_M (QAD) | Q3_K_M (plain) |
-|---|---|---|---|---|
-| Suma de 11 medidas (% de bf16) | 100% | 98,75% | 96,47% | 94,42% |
-| gsm8k-tr (solo pregunta) | 61,2 | pérdida máx. de 2,2 puntos | no disponible | 57,3 |
-| BILGEM-AI GSM8K-TR | 65,8 | no disponible | no disponible | 62,2 |
-| XQuAD-tr F1 (gate prompt) | 57,2 | no disponible | 56,6 | 62,3 |
-| XQuAD-tr F1 (system text fundamentado) | 63,9 | no disponible | 63,1 | 65,1 |
-| Rechazos incorrectos (% de preguntas respondibles) | no disponible | no disponible | 10,7% | 6,6% |
+| Metrica | bf16 (referencia) | Q4_K_M | Q3_K_M (QAD) | Q3_K_M (simple) |
+|---|---:|---:|---:|---:|
+| Suma de 11 metricas (share de bf16) | 100 % | 98,75 % | 96,47 % | 94,42 % |
+| gsm8k-tr (solo pregunta) | 61,2 | mayor pérdida 2,2 pts | mayor pérdida 2,4 pts | 57,3 (pérdida 3,9) |
+| BILGEM-AI GSM8K-TR | 65,8 | no disponible | 63,6 | 62,2 |
 | English GSM8K | 63,0 | no disponible | 57,8 | 48,6 |
 | TurkishMMLU | no disponible | no disponible | 49,0 | 47,8 |
-| Valores inventados en 61 ítems de tool test no puntuables exactamente | 6,6% | no disponible | 8,2% | 13,1% |
+| XQuAD-tr F1 (gate prompt) | 57,2 | no disponible | 56,6 | 62,3 |
+| XQuAD-tr F1 (grounded system text) | 63,9 | no disponible | 63,1 | 65,1 |
+| Tasa de respuesta incorrecta en preguntas respondibles (gate prompt) | no disponible | no disponible | 10,7 % | 6,6 % |
+| Invención de valores no proporcionados (61 ítems de herramientas) | 6,6 % | no disponible | 8,2 % | 13,1 % |
 
-Evaluación cualitativa: en 300 conversaciones cotidianas en turco leídas por evaluadores de IA a ciegas, donde las dos lecturas con muestreo coincidieron, se prefirió el fichero Q3_K_M QAD nuevo frente a una versión anterior en 95 conversaciones y la anterior en 72. El turco torpe apareció en el 14,7% y el 11,0% de las conversaciones en las lecturas con muestreo (frente al 19,3% y 19,0% de la versión anterior) y en el 9,0% en lectura greedy (frente al 8,3% anterior, 2 conversaciones de 300 más, por encima del margen de 0,3 puntos que el autor se había fijado).
+Notas adicionales: el archivo QAD fue evaluado frente a un Q3_K_M de una pasada de entrenamiento anterior con lectores de IA sobre 300 conversaciones turcas cotidianas; donde ambos muestreos coincidieron, prefirieron el nuevo en 95 conversaciones frente a 72 el anterior. En muestreo, el nuevo archivo marcó menos respuestas copiadas y menos turco torpe (14,7 % y 11,0 % frente a 19,3 % y 19,0 % del anterior). En decodificación greedy, el nuevo archivo tuvo turco torpe en 9,0 % frente a 8,3 % del anterior (2 conversaciones de 300 de diferencia, por encima del umbral de 0,3 puntos permitido por su regla). El archivo Q4_K_M no tiene datos individuales por tarea publicados en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada por el autor. Como referencia por tamaño de fichero, Q4_K_M ocupa 969,6 MB y Q3_K_M 794,7 MB en disco, a lo que hay que sumar la caché KV y el overhead del runtime.
-- GPU recomendadas: no disponibles en la información proporcionada. El autor menciona ejecución en CPU, GPU y navegador mediante llama.cpp.
-- Cabe en GPU de consumo: sí, por el tamaño de los ficheros (por debajo de 1 GB), aunque el autor no publica mediciones en tarjetas concretas.
-- Opciones de despliegue: llama.cpp, incluido `llama-server --jinja` (el autor verificó el renderizado de plantillas con este comando en seis prompts de control); también ejecutable en navegador. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El único dato de cómputo publicado es que la destilación QAD consumió 3,43 horas de GPU en una H200.
-- Requisito de versión: hace falta una build de llama.cpp lo bastante reciente como para conocer la arquitectura Qwen3.5; las evaluaciones se hicieron con el commit `467be7e230bcba3ba9464fd6b3e594b3c6ed1beb`.
+- VRAM estimada: Q4_K_M (969,6 MB) requiere aproximadamente 1,2-1,5 GB de VRAM o RAM para inferencia; Q3_K_M (794,7 MB) requiere aproximadamente 1,0-1,2 GB.
+- GPU recomendadas: no se especifican en la información; por el tamaño, cabe en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 y series similares, así como en Apple Silicon.
+- Cabe en GPU consumer: sí, ambos archivos caben en cualquier GPU con al menos 2 GB de VRAM.
+- CPU: ejecutable en CPU mediante llama.cpp; también en navegador.
+- Opciones de despliegue: llama.cpp (versión reciente con soporte para la arquitectura Qwen3.5; se mencionan los commits `467be7e230bcba3ba9464fd6b3e594b3c6ed1beb` y una versión precompilada más nueva), `llama-server --jinja`, y por ser GGUF es compatible con Ollama y otros runners GGUF. No se mencionan vLLM ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles. La destilación QAD consumió 3,43 GPU-horas en una H200, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ufakzeka-2-GGUF (Q4_K_M / Q3_K_M) | 1,51 B | no disponible | tr, en | Apache 2.0 | Afinado desde Qwen3.5-2B-Base, Turkish-first, tool calling |
-| ufakai/ufakzeka-2 (bf16) | 1,51 B | no disponible | tr, en | Apache 2.0 | Modelo de referencia sin cuantizar |
-| ufakai/ufakzeka-2-base | no disponible | no disponible | no disponible | no disponible | Base antes del fine-tuning |
-| Qwen/Qwen3.5-2B-Base | no disponible | no disponible | no disponible | no disponible | Modelo origen del fine-tuning |
+| ufakzeka-2 (este) | 1,51 B | no disponible | Apache 2.0 | Hugging Face (GGUF, bf16), demo navegador | Ajustado para turco; tool calling; dos cuantizaciones GGUF |
+| Qwen/Qwen3.5-2B-Base | ≈2 B (base) | no disponible | no disponible | Hugging Face | Modelo base del que deriva ufakzeka-2; sin ajuste específico para turco |
+| ufakzeka-2-base | 1,51 B | no disponible | Apache 2.0 | Hugging Face | Versión pre-ajuste fino publicada por el autor |
+| Otros modelo turco de ~1-2 B | no disponible | no disponible | no disponible | no disponible | No se identifican comparables en la información proporcionada |
 
-No se han publicado en la información disponible comparaciones numéricas con otros modelos abiertos de tamaño similar; el autor menciona que la model card de ufakai/ufakzeka-2 incluye una comparación con otros modelos abiertos, pero los datos no están en el material proporcionado.
+No se dispone de datos de comparación directa con otros modelos turcos del mismo tamaño en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- El fichero Q3_K_M (QAD) no cumple la regla de publicación número 2 del autor: puntúa por debajo del fichero plano en 9 tareas, con diferencia superior al ruido en respuesta a partir de un texto. El autor lo publica aun así y lo advierte explícitamente.
-- El fichero Q3_K_M (QAD) pierde calidad en respuesta fundamentada: F1 de 56,6 frente a 62,3 del fichero plano en XQuAD-tr con gate prompt, y 10,7% de rechazos incorrectos frente a 6,6%, porque responde con frases más largas.
-- El fichero Q3_K_M plano no cumple las reglas de publicación: se queda en 94,42% (mínimo exigido 95%) y pierde 3,9 puntos en gsm8k-tr y 3,6 en BILGEM-AI GSM8K-TR, por encima de los 3 puntos permitidos.
-- En 61 ítems de prueba de herramientas no puntuables exactamente, el fichero plano inventó un valor en el 13,1% de los casos, el QAD en el 8,2% y bf16 en el 6,6%: riesgo de alucinación en argumentos de tool calls.
-- El fichero Q3_K_M (QAD) incumple la línea de control de turco torpe en lectura greedy: 9,0% frente a 8,3% de la versión anterior, 2 conversaciones de 300 por encima del margen permitido de 0,3 puntos.
-- Cobertura lingüística limitada a turco e inglés; no se declaran otros idiomas.
-- La longitud de contexto no está publicada, lo que impide planificar despliegues con ventanas largas.
-- Dependencia de versión de llama.cpp: se requiere una build que soporte la arquitectura Qwen3.5; versiones antiguas no cargarán el modelo.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3.5-2B-Base, cuya licencia no se detalla en la información proporcionada.
-- Las evaluaciones se hicieron con decodificación greedy y con prompts concretos (gate prompts, system text); el rendimiento en otros formatos de prompt no está medido.
+- Alucinación en tool calling: en 61 ítems de prueba de herramientas no puntuables exactamente (por falta de argumentos en la referencia), el archivo QAD inventó valores en el 8,2 % de los casos, el simple en el 13,1 % y bf16 en el 6,6 %.
+- Turco torpe: en la evaluación con lectores de IA, el archivo QAD mostró turco torpe en el 14,7 % y 11,0 % de las conversaciones muestreadas; en greedy, 9,0 % frente al 8,3 % del archivo anterior (2 conversaciones de 300, por encima del umbral permitido por su regla).
+- El archivo Q3_K_M (QAD) falla la regla de liberación número 2 (puntúa por debajo del archivo simple en 9 tareas), aunque se publica. No debe asumirse que sea equivalente al archivo simple.
+- El archivo Q3_K_M (QAD) pierde calidad en grounded QA: XQuAD-tr F1 de 56,6 frente a 62,3 del archivo simple, con mayor tasa de rechazo incorrecto (10,7 % frente a 6,6 %).
+- El archivo Q4_K_M presenta su mayor pérdida (2,2 puntos) en gsm8k-tr con solo la pregunta; el bf16 de referencia obtiene 61,2.
+- El modelo está orientado al turco; el inglés tiene métricas inferiores en matemáticas (English GSM8K: 57,8 en QAD frente a 63,0 en bf16). El árabe figura en los tags, pero no hay resultados de evaluación en la información.
+- Limitaciones de contexto: la longitud de contexto no está documentada en la información proporcionada; debe verificarse antes de desplegar en aplicaciones que requieran ventanas largas.
+- Requisito de versión: los archivos requieren una versión de llama.cpp lo suficientemente reciente para reconocer la arquitectura Qwen3.5.
+- Licencia Apache 2.0: permite uso comercial; no obstante, deben revisarse las obligaciones de atribución.
+- El archivo Q3_K_M simple no superó las reglas de liberación (suma de métricas 94,42 % frente al mínimo de 95 %; pérdida de 3,9 puntos en gsm8k-tr y 3,6 en BILGEM-AI GSM8K-TR, por encima del límite de 3).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ufakai/ufakzeka-2-GGUF
-- Modelo base (bf16): https://huggingface.co/ufakai/ufakzeka-2
-- Modelo base antes del fine-tuning: https://huggingface.co/ufakai/ufakzeka-2-base
-- Modelo origen: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Modelo GGUF en Hugging Face: https://huggingface.co/ufakai/ufakzeka-2-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/ufakai/ufakzeka-2
+- Versión pre-ajuste: https://huggingface.co/ufakai/ufakzeka-2-base
+- Artículo técnico (arXiv): https://arxiv.org/abs/2612.39131
+- Repositorio de código: https://github.com/ufakai/ufakzeka-2
+- Demo en navegador (inglés): https://sohbet.ufakzeka.com/en
 - Página del modelo: https://ufakzeka.com/en/ufakzeka-2
-- Demo en navegador: https://sohbet.ufakzeka.com/en
-- Código, simulación de cuantizadores y reglas de publicación: https://github.com/ufakai/ufakzeka-2
-- Sumas de verificación: fichero `SHA256SUMS` en el repositorio GGUF
-- Commit de llama.cpp usado en la evaluación: `467be7e230bcba3ba9464fd6b3e594b3c6ed1beb`

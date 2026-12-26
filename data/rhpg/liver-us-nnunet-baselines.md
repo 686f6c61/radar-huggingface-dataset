@@ -2,90 +2,87 @@
 
 ## Resumen
 
-El modelo `rhpg/liver-us-nnunet-baselines` es un conjunto de modelos de segmentación semántica basados en la arquitectura nnU-Net, desarrollados por Robert Price (usuario `rhpg` en Hugging Face y GitHub) para la segmentación automática de hígado y masas hepáticas en imágenes de ultrasonido. El repositorio aloja los pesos entrenados de los "baselines" (líneas base) que se utilizan como referencia en el estudio del autor sobre eficiencia de datos y rendimiento en la segmentación hepática por ecografía.
+Repositorio de checkpoints de nnU-Net para deteccion de masas hepaticas en ecografia (ultrasonido), publicado por rhpg y asociado al estudio *Low-cost liver mass detection on ultrasound: a deep-learning efficiency study*. No es un modelo de lenguaje, sino un conjunto de pesos de segmentacion medica entrenados con la libreria nnU-Net v2, organizados en cuatro experimentos: eficiencia de entrenamiento, eficiencia de datos, ablacion de aumento de brillo y ablacion de ruido gaussiano.
 
-El modelo resuelve un problema clínico relevante: la delineación precisa del hígado y de las lesiones (masas) en ultrasonido, una tarea difícil por el ruido inherente de la imagen ecográfica y la variabilidad anatómica. Según los resultados publicados en el repositorio de GitHub, el modelo alcanza un Dice de 0.901 para la segmentación del hígado y de 0.648 para la segmentación de masas cuando se entrena con las 625 imágenes completas del conjunto de datos. El estudio muestra que la detección del contorno hepático es eficiente en términos de datos (logra 0.886 Dice con solo 200 imágenes), mientras que la detección de masas sigue siendo una tarea que requiere más datos y no muestra una meseta de rendimiento en los tamaños evaluados.
+El repositorio contiene 40 checkpoints finales (5 folds por carpeta de experimento) y 140 checkpoints intermedios (milestone) de los experimentos 01 y 02, con un peso total de aproximadamente 66,7 GB. La utilidad principal es la reproducibilidad experimental: permite comparar el rendimiento de la segmentacion con distintos tamanos de conjunto de entrenamiento (74, 147, 294 y 588 imagenes) y distintos regimenes de aumento de datos.
 
-El modelo está publicado bajo licencia Apache-2.0, lo que permite su uso comercial y modificación. El repositorio de Hugging Face tiene un tamaño de 2.6 GB, pero no se especifican detalles sobre el número exacto de parámetros, la arquitectura interna concreta (aunque se sabe que es nnU-Net) ni los datos de entrenamiento en la model card. La información disponible es limitada, pero el modelo es relevante para la comunidad de imagen médica por su enfoque en un dominio específico y su carácter de referencia.
+Es relevante ahora por su enfoque en eficiencia de datos y coste bajo en un dominio con escasez de imagenes etiquetadas como es la ecografia hepatica. La licencia CC-BY-4.0 permite reutilizacion con atribucion, y el codigo de entrenamiento e inferencia esta publicado en GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (U-Net 2D o 3D, no se especifica la variante exacta) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de visión por computadora, no procesa texto) |
-| Tipos de cuantizacion | no disponible (no se mencionan cuantizaciones; probablemente pesos completos en formato de PyTorch) |
-| Idiomas soportados | no aplicable (modelo de vision) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (probablemente archivos .pth o .pt de PyTorch, no safetensors ni GGUF) |
+| Arquitectura | nnU-Net v2 (red de segmentacion convolutional tipo U-Net, configuracion auto-generada por nnU-Net) |
+| Parametros totales | no disponible (depende de la configuracion de nnU-Net generada en `plans.json`; no se indica cifra) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision/segmentacion, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints en `.pth` de PyTorch; no se documentan versiones cuantizadas) |
+| Idiomas soportados | no disponible (entrada de imagen, no texto) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | PyTorch `.pth` (`checkpoint_final.pth`, `checkpoint_epoch<N>.pth`), mas ficheros `plans.json`, `dataset.json` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en nnU-Net, un marco de trabajo de segmentación médica que adapta automáticamente la arquitectura de U-Net al conjunto de datos de entrada. nnU-Net es un sistema de segmentación semántica que configura automáticamente el preprocesamiento, la arquitectura de la red, el entrenamiento y la inferencia para cada nuevo dataset. Aunque no se especifican los detalles concretos de la configuración (número de capas, filtros, etc.), se sabe que el modelo fue entrenado para segmentar dos clases: hígado y masas (lesiones) en imágenes de ultrasonido. El repositorio de GitHub indica que se usaron 625 imágenes de entrenamiento a escala completa y que se evaluó la eficiencia de datos con subconjuntos de 200, 400 y 625 imágenes. No se menciona el uso de técnicas como RLHF o DPO, ya que es un modelo de visión y no de lenguaje. Tampoco se indica la composición exacta del dataset ni el número total de épocas o pasos de entrenamiento.
+Los checkpoints corresponden a nnU-Net v2, un framework de segmentacion medica que autoconfigura la arquitectura (U-Net con conexiones residuales y normalizacion segun las caracteristicas del dataset), el preprocesado, las estrategias de parche y el esquema de aumento de datos. La entrada son imagenes ecograficas en escala de grises de un canal, en PNG de 8 bits y con el nombre `<case_id>_0000.png`. La salida es una mascara de segmentacion binaria de la masa hepatica.
+
+El entrenamiento se organiza en cuatro experimentos con distinto numero de imagenes en el conjunto de entrenamiento (antes de dividir en folds): 588 imagenes para el experimento 01 (eficiencia de entrenamiento, 1.000 epocas), y 74, 147, 294 y 588 imagenes para el experimento 02 (eficiencia de datos, 150 epocas). Los experimentos 03 y 04 realizan ablaciones de aumento de brillo y de ruido gaussiano sobre los pools de 74 y 588 imagenes. Cada carpeta incluye checkpoints finales para los folds 0 a 4. Los checkpoints intermedios (milestone) de los experimentos 01 y 02 se guardaron sin annealing completo de la tasa de aprendizaje. No se documenta en la informacion disponible el numero total de tokens ni, al no ser un modelo de lenguaje, el detalle de composicion del dataset mas alla del numero de imagenes y los folds.
 
 ## Capacidades
 
-- Segmentación semántica de hígado en imágenes de ultrasonido, con un Dice de 0.901 a escala completa (625 imágenes de entrenamiento).
-- Segmentación de masas hepáticas (lesiones) en las mismas imágenes, con un Dice de 0.648 a escala completa.
-- Detección del límite hepático de forma eficiente en términos de datos: alcanza un Dice de 0.886 con solo 200 imágenes de entrenamiento.
-- Capacidad de generalización a distintos tamaños de conjunto de datos (200, 400, 625 imágenes) según los experimentos reportados.
-- No se ha reportado soporte para otras modalidades (CT, MRI) ni para tareas de clasificación o detección de objetos.
-- No se menciona soporte para tool calling ni agentes, al ser un modelo de visión puro.
+- Segmentacion de masas hepaticas en imagenes ecograficas de un solo canal en escala de grises.
+- Inferencia por fold individual (`-f 0`) o ensemble de los cinco folds promediando logits (`-f 0 1 2 3 4`).
+- Evaluacion de eficiencia de datos: modelos entrenados con 74, 147, 294 y 588 imagenes para estudiar el efecto del tamano del conjunto de entrenamiento.
+- Evaluacion de eficiencia de entrenamiento: seguimiento a 8 hitos de epoca (25, 50, 75, 100, 150, 300, 500, 750) en el experimento 01.
+- Ablaciones controladas de aumento de datos: brillo y ruido gaussiano.
+- Reproducibilidad con checksums SHA-256 incluidos en el repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Planificación quirúrgica hepática: el modelo puede delinear automáticamente el hígado y las lesiones en ultrasonidos preoperatorios, ayudando a los cirujanos a evaluar la extensión de la enfermedad y planificar resecciones.
-- Seguimiento de lesiones hepáticas en pacientes con enfermedad hepática crónica: la segmentación automática permite medir cambios en el tamaño y número de masas a lo largo del tiempo.
-- Evaluación de la eficacia de tratamientos oncológicos: al cuantificar el volumen tumoral mediante la segmentación, se puede monitorizar la respuesta a terapias como la quimioembolización o la ablación.
-- Investigación clínica en radiología: el modelo sirve como herramienta de anotación automática para estudios que requieren segmentaciones de hígado y masas en grandes cohortes de ultrasonidos.
-- Entrenamiento de modelos de diagnóstico asistido: puede integrarse como componente de un sistema más amplio que combine la segmentación con clasificación de patologías.
-- Evaluación de la eficiencia de datos en aprendizaje profundo para imagen médica: el modelo se presenta como baseline para estudiar cómo la cantidad de datos de entrenamiento afecta al rendimiento de la segmentación, útil para investigadores.
+- Comparativa de eficiencia de datos en investigacion: entrenar modelos con 74 frente a 588 imagenes y medir la caida de rendimiento para justificar el coste de anotacion en estudios ecograficos.
+- Reproduccion de resultados publicados: ejecutar `nnUNetv2_predict_from_modelfolder` con los checkpoints finales y aplicar el filtro de piso de ruido documentado para replicar las metricas del estudio.
+- Punto de partida para transferencia a otros dominios de ecografia: reentrenar o afinar la configuracion de nnU-Net sobre datasets propios de segmentacion de ultrasonido.
+- Analisis del efecto de aumentos de datos: usar las ablaciones de brillo y de ruido gaussiano para decidir que aumentos incluir en pipelines de segmentacion medica.
+- Seleccion de modelo por coste computacional: comparar checkpoints de 150 epocas frente a 1.000 epocas y elegir el punto de equilibrio latencia/precision.
+- Estimacion de sensibilidad a cortes del entrenamiento: los milestone sin annealing permiten estudiar curvas de aprendizaje y la relevancia del decaimiento de learning rate.
+- Integracion en pipelines de analisis con validacion de integridad mediante `SHA256SUMS` antes de usar los pesos en produccion o en estudios multicentricos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks formales en la información proporcionada. Sin embargo, el repositorio de GitHub reporta los siguientes valores de Dice (coeficiente de similitud de Dice) para la segmentación:
-
-| Conjunto de entrenamiento | Dice hígado | Dice masas |
-|---|---|---|
-| 200 imágenes | 0.886 | no disponible |
-| 625 imágenes (escala completa) | 0.901 | 0.648 |
-
-No se comparan con otros modelos en los datos disponibles. Se trata de resultados de validación interna del autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al estudio y al repositorio de GitHub para las metricas de deteccion, y advierte de que las mascaras crudas de nnU-Net no reproducen las metricas reportadas sin aplicar el filtro de piso de ruido (elimina componentes 8-conexos menores que `int(0.0003 x area de la imagen en pixeles)`, 0,03 %).
 
 ## Requisitos de hardware
 
-No se han publicado requisitos específicos de hardware para este modelo. Dado que es un modelo nnU-Net típico de segmentación 2D o 3D, se puede estimar:
-
-- VRAM: para una imagen de ultrasonido típica (p.ej. 512x512 píxeles), un modelo nnU-Net 2D con parámetros estándar puede requerir entre 4 y 8 GB de VRAM en inferencia, dependiendo de la profundidad y los filtros.
-- GPU recomendadas: se puede ejecutar en GPUs de consumo como NVIDIA RTX 3080/3090 o superiores, así como en GPUs de datacenter como A100.
-- Si cabe en consumer GPU: sí, para imágenes de 2D es probable que quepa en una RTX 2080 Ti o superior.
-- Opciones de despliegue: dado que es un modelo de PyTorch, se puede servir con frameworks como TorchServe, ONNX Runtime o directamente con el script de inferencia de nnU-Net. No se menciona soporte para vLLM, Ollama o llama.cpp, que son para modelos de lenguaje.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende de la configuracion generada por nnU-Net y del tamano de parche. Con el tamano del repositorio (66,7 GB) y 180 checkpoints, el almacenamiento en disco es el requisito dominante.
+- GPU recomendadas: no disponible; por tratarse de nnU-Net v2, es compatible con GPU NVIDIA con PyTorch. No se documentan modelos concretos (A100, H100, RTX 4090).
+- Compatibilidad con GPU consumer: no disponible en la informacion proporcionada; debe verificarse segun el `plans.json` concreto.
+- Opciones de despliegue: `nnUNetv2_predict_from_modelfolder` (nnU-Net v2 nativo), con `-chk checkpoint_final.pth` o `checkpoint_epoch<N>.pth` y `-f` para folds o ensemble. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en el mismo dominio (segmentación hepática en ultrasonido) dentro del contexto de este ficha. No hay alternativas documentadas en los datos proporcionados. Por lo tanto, la comparativa no está disponible.
+| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| rhpg/liver-us-nnunet-baselines | nnU-Net v2 para ecografia hepatica | contra 8-bit PNG un canal | cc-by-4.0 | Hugging Face + GitHub |
+| Otros checkpoints nnU-Net de segmentacion medica | nnU-Net (v1/v2) | depende del dataset | variable | no disponible comparativa concreta |
+| Segmentadores tipo SAM / MedSAM | segmentacion promptable | imagen + prompt | variable | no disponible comparativa concreta |
+
+No se dispone en la informacion proporcionada de resultados cuantitativos para comparar este repositorio con alternativas concretas de segmentacion hepatica en ecografia; la comparativa se limita a tipo de arquitectura, licencia y forma de distribucion.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para imágenes de ultrasonido del hígado, por lo que su rendimiento en otros tipos de imagen (TC, RM) o en otras regiones anatómicas no está garantizado.
-- La segmentación de masas tiene un Dice de 0.648 a escala completa, lo que indica que la detección de lesiones es considerablemente menos precisa que la del hígado. Esto puede llevar a falsos negativos o positivos en aplicaciones clínicas.
-- El modelo no se ha validado en entornos clínicos prospectivos; es una herramienta de investigación y no debe usarse como diagnóstico sin supervisión médica.
-- La eficiencia de datos del modelo para la detección de masas es baja: no muestra una mejora clara al aumentar los datos de entrenamiento, lo que sugiere que la tarea es intrínsecamente difícil.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías de exactitud clínica.
-- No se ha publicado información sobre sesgos o alucinaciones (no aplica a modelos de visión de la misma manera que a modelos de lenguaje).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene ventana de contexto en tokens.
+- Las metricas de deteccion reportadas no se reproducen con las mascaras crudas; es obligatorio aplicar el filtro de piso de ruido del 0,03 % del area de la imagen.
+- Los checkpoints milestone no tienen annealing completo de la tasa de aprendizaje, por lo que no son comparables en calidad con los finales.
+- El entrenamiento esta restringido a ecografia hepatica en escala de grises de 8 bits y de un canal; entradas en color, otras modalidades o distinto formato pueden producir resultados no validos.
+- El repositorio pesa unos 67 GB; las descargas parciales deben incluir los ficheros `plans.json`, `dataset.json` y `SHA256SUMS` para usar los checkpoints.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento en poblaciones concretas; no hay informacion sobre validacion multicentrica ni sobre variabilidad entre equipos de ultrasonido.
+- La licencia CC-BY-4.0 exige atribucion; verificar los terminos de uso clinico y regulatorios antes de aplicar los pesos en entornos asistenciales.
+- Uso experimental de investigacion; no se indica que estos pesos esten aprobados como dispositivo medico.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rhpg/liver-us-nnunet-baselines
-- Repositorio GitHub: https://github.com/roprice/liver-us-nnunet-baselines
-- README del repositorio GitHub: https://github.com/roprice/liver-us-nnunet-baselines/blob/main/README.md
-- (No se encontraron otros enlaces relevantes en la búsqueda web)</think>## Resumen
-
-El modelo `rhpg/liver-us-nnunet-baselines` es un conjunto de modelos de segmentación semántica basados en la arquitectura nnU-Net, desarrollados por Robert Price (usuario `rhpg`) para la segmentación automática del hígado y de masas hepáticas en imágenes de ultrasonido. El repositorio en Hugging Face contiene los pesos de los modelos de referencia ("baselines") que se emplean en el estudio de eficiencia de datos y rendimiento en esta tarea clínica.
-
-El modelo resuelve el problema de la delineación precisa de estructuras hepáticas en ecografía, una tarea difícil por el ruido inherente de la imagen y la variabilidad anatómica. Según los datos publicados en el repositorio de GitHub del autor, con el conjunto de entrenamiento completo (625 imágenes) el modelo alcanza un Dice de 0.901 en la segmentación del hígado y de 0.648 en la segmentación de masas. La detección del contorno hepático es eficiente en términos de datos (Dice de 0.886 con solo 200 imágenes), mientras que la detección de masas no muestra una curva de mejora clara con el aumento de datos, lo que confirma que es el reto más difícil y clínicamente relevante.
-
-El modelo se publica bajo licencia Apache-2.0, lo que permite uso comercial y modificaciones. El repositorio de Hugging Face tiene un tamaño de 2.6 GB. La model card es mínima y no proporciona detalles sobre arquitectura interna, parámetros exactos ni composición del dataset de entrenamiento. Esta ficha se basa en la información disponible en Hugging Face y en los resultados de la búsqueda web.
+- Hugging Face: https://huggingface.co/rhpg/liver-us-nnunet-baselines
+- Repositorio GitHub y codigo de entrenamiento: https://github.com/roprice/low-cost-liver-mass-detection-on-ultrasound
+- Filtro de piso de ruido (codigo): https://github.com/roprice/low-cost-liver-mass-detection-on-ultrasound/blob/release_v1.0/analysis/predictions_dataset/build_predictions_dataset.py#L168-L178
+- Cita Zenodo (Version 1.0): https://doi.org/10.5281/zenodo.25031487

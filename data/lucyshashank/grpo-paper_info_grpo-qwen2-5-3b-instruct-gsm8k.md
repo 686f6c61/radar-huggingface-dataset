@@ -2,88 +2,98 @@
 
 ## Resumen
 
-Checkpoint intermedio de Qwen2.5-3B-Instruct publicado automaticamente por el pipeline GRPO-Composer, un sistema de entrenamiento con refuerzo (RLVR) mediante GRPO sobre el framework verl. El modelo parte de Qwen2.5-3B-Instruct (3.397.103.616 parametros, bfloat16) y se ha ajustado durante 20 de las 116 iteraciones previstas con el preset de datos gsm8k, por lo que se trata de un artefacto en progreso y no de un modelo final.
+`LucyShashank/grpo-paper_info_grpo-qwen2.5-3b-instruct-gsm8k` es un checkpoint de ajuste fino derivado de Qwen2.5-3B-Instruct, generado automaticamente por el framework GRPO-Composer. Se ha entrenado con GRPO (Group Relative Policy Optimization) en su variante RLVR (reinforcement learning with verifiable rewards) usando el preset de dataset `gsm8k`, el conjunto de problemas aritmeticos de primaria en ingles ampliamente usado como banco de pruebas de razonamiento matematico. El autor del repositorio es LucyShashank y el checkpoint se publico en el Hub el 23 de diciembre de 2026.
 
-La variante, etiquetada como `paper_info_grpo`, corresponde a un experimento del autor LucyShashank orientado a estudiar el comportamiento de GRPO con recompensas verificables en tareas de matematica escolar. Se publica principalmente como registro reproducible: incluye `training_metrics.csv` con el historial completo de metricas y `_composer_resume/` con el estado del dataloader y del scheduler para reanudar el entrenamiento a mitad de epoca.
+El modelo cuenta con 3.397.103.616 parametros en `bfloat16` y una longitud de contexto heredada de la familia Qwen2.5-3B (no documentada en la informacion proporcionada). El entrenamiento consta de 116 pasos completados, con logs de metricas por paso (`training_metrics.csv`) y estado de reanudacion del dataloader y del scheduler en `_composer_resume/`. Su interes radica en servir como ejemplo reproducible de un pipeline de RLVR sobre un modelo pequeno de 3B con `verl`, y como base para estudiar la dinamica de GRPO en problemas GSM8K.
 
-Su relevancia es metodologica mas que de rendimiento: sirve para inspeccionar la dinamica de entrenamiento (entropia del actor 0,215929, pg_loss -1,11649, recompensa media 0,558594, longitud media de respuesta 173,463 tokens) y como punto de partida para reproducir o continuar un experimento de RLVR con Qwen2.5-3B.
+La relevancia practica es limitada: los propios logs publicados muestran una recompensa de validacion `val-core/openai/gsm8k/reward/mean@1` igual a `0`, `critic/score/mean` igual a `0` y un `kl_loss` de `0`, lo que sugiere que el checkpoint no ha adquirido una mejora medible en GSM8K en el momento de su publicacion. Debe tratarse como material experimental para investigacion, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen2 (base Qwen2.5-3B-Instruct) |
+| Arquitectura | Transformer tipo Qwen2 (familia Qwen2.5-3B-Instruct) |
 | Parametros totales | 3.397.103.616 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | no disponible (los pesos se publican en bfloat16) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint fusionado en bfloat16), config.json, tokenizer.json |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible de forma explicita; los pesos se publican en bfloat16 y son compatibles con cuantizacion posterior a 4/8 bits por la comunidad |
+| Idiomas soportados | No disponibles (el modelo base Qwen2.5-3B-Instruct cubre multilingue, pero no se documenta en esta ficha) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (checkpoint fusionado en bfloat16) + config.json + tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-3B-Instruct: un transformer decoder-only de 3.397.103.616 parametros con atencion causal estandar, pesos en bfloat16 y tokenizador propio de Qwen2.5. El ajuste se realiza con GRPO-Composer, un pipeline que aplica Group Relative Policy Optimization (GRPO) en el marco verl con recompensas verificables (RLVR) sobre el preset gsm8k. La configuracion registrada marca `actor/kl_loss = 0`, es decir, sin penalizacion KL efectiva respecto al modelo de referencia en el ultimo paso registrado.
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct, un modelo denso de tipo transformer con mecanismos de atencion estandar para la familia Qwen2. El ajuste se ha realizado con GRPO, un algoritmo de optimizacion de politica por grupos que prescinde del critic clasico y estima ventajas relativas dentro de grupos de respuestas generadas. En esta configuracion concreta, la metrica `critic/score/mean` permanece en `0`, coherente con el uso de GRPO puro sin critic. El entrenamiento se ha ejecutado con `verl` y una variante `rlvr` que extrae recompensa verificable de las respuestas frente a GSM8K.
 
-El entrenamiento esta en curso: 20 de 116 iteraciones completadas en el momento de la instantanea. Las metricas del ultimo paso registrado son `actor/entropy = 0,215929`, `actor/pg_loss = -1,11649`, `actor/reg_term = -112,785`, `critic/score/mean = 0,558594` y `response_length/mean = 173,463`. El historial completo paso a paso esta en `training_metrics.csv`, y el estado de reanudacion (dataloader en `data.pt` y RNG/scheduler en `extra_state*.pt`) en `_composer_resume/`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases adicionales de SFT, DPO o RLHF sobre el modelo base.
+Los logs muestran 116 pasos completados, con `actor/pg_loss` = `-242.129`, `actor/entropy` = `5.93479`, `actor/reg_term` = `-24212.9` y `response_length/mean` = `1019.56` tokens. Esos valores indican respuestas muy largas (mas de 1000 tokens de media) y una entropia alta, compatibles con un modelo que aun no ha convergido hacia respuestas concisas y correctas. `actor/kl_loss` = `0` sugiere que la regularizacion KL con respecto al modelo de referencia no ha registrado penalizacion efectiva en el ultimo snapshot, algo que conviene revisar antes de reutilizar la receta. No se documentan en la informacion disponible ni el numero total de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases adicionales de SFT, DPO o RLHF fuera de esta ejecucion de GRPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas heredados de Qwen2.5-3B-Instruct (idiomas concretos no disponibles en la ficha).
-- Razonamiento aritmetico y resolucion de problemas de matematicas de primaria orientados a GSM8K, objetivo del ajuste RLVR.
-- Instrucciones en formato chat, con soporte de plantilla conversacional (pipeline `text-generation`, tag `conversational`).
-- Think mode y etiquetas think propios de Qwen2.5-Instruct, heredados del modelo base.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con text-generation-inference.
-- Tool calling y capacidades de agente: no disponibles de forma verificada en este checkpoint; se heredarian del base si no se han degradado durante el ajuste.
-- Capacidades de vision y audio: no disponibles (modelo solo de texto).
+- Generacion de texto en modo conversacional (`pipeline: text-generation`, tag `conversational`), heredada del modelo base Qwen2.5-3B-Instruct.
+- Razonamiento matematico sobre problemas estilo GSM8K, objeto declarado del ajuste; la recompensa de validacion registrada es `0`, por lo que la mejora no esta demostrada.
+- Razonamiento multi-paso con cadenas de texto largo: la longitud media de respuesta es de 1019.56 tokens, lo que indica que el modelo produce trazas extensas.
+- Soporte de tool calling, function calling y agentes: no disponible explicitamente en la informacion proporcionada para este checkpoint (el modelo base Qwen2.5-3B-Instruct si lo documenta, pero no se acredita en esta ficha).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio o modo de pensamiento con etiquetas think: no disponibles en la informacion proporcionada.
+- Compatibilidad con TGI (`text-generation-inference`) y con endpoints compatibles, segun las etiquetas del Hub.
 
 ## Casos de uso
 
-- Estudio de la dinamica de GRPO: el checkpoint y su `training_metrics.csv` permiten analizar la evolucion de entropia, pg_loss y recompensa media durante las primeras 20 iteraciones y comparar variantes del pipeline.
-- Reproduccion de experimentos de RLVR: `_composer_resume/` permite reanudar el entrenamiento exactamente en la iteracion 20 sin perder el estado del dataloader ni del scheduler.
-- Evaluacion intermedia de razonamiento matematico: util para medir como evoluciona la precision en GSM8K a medida que avanza el entrenamiento, frente al Qwen2.5-3B-Instruct original.
-- Generacion de cadenas de razonamiento paso a paso: la longitud media de respuesta (173,463 tokens) indica respuestas de razonamiento moderadas, adecuadas para prompts de problemas aritmeticos.
-- Base para ajustes posteriores: al ser un checkpoint fusionado en bfloat16 y cargable con `AutoModelForCausalLM.from_pretrained`, puede usarse como punto de partida de otros experimentos de RL con verl o TRL.
-- Despliegue de bajo coste en entornos de investigacion: con 3,4 B de parametros cabe en una unica GPU consumer para inferencia en bfloat16 o cuantizado, lo que facilita pruebas rapidas de prompts.
-- Comparacion de tecnicas de recompensa: al estar etiquetado como variante `paper_info_grpo`, sirve para contrastar esta formulacion con otras variantes del mismo pipeline sobre el mismo base.
+- Investigacion reproducible sobre RLVR y GRPO: el repositorio incluye `training_metrics.csv` con las metricas paso a paso y `_composer_resume/` con el estado del dataloader y del scheduler, por lo que sirve de plantilla para replicar la receta sobre Qwen2.5-3B-Instruct y comparar curvas de recompensa frente a configuraciones alternativas.
+- Analisis de convergencia en problemas de razonamiento: con `val-core/openai/gsm8k/reward/mean@1` = `0` el checkpoint es util como caso de estudio de fallo de convergencia (respuestas largas de mas de 1000 tokens y entropia alta) y para depurar hiperparametros de GRPO.
+- Evaluacion de infraestructura `verl`: el checkpoint y su estado de reanudacion permiten verificar flujos de recuperacion tras interrupciones en entrenamientos distribuidos de 3B con `verl`.
+- Base para ajustes posteriores de pequena escala: al cargarse con `AutoModelForCausalLM.from_pretrained` en bfloat16, sirve de punto de partida para experimentos de SFT o DPO en un nodo unico con GPUs de 24 GB o mas.
+- Despliegue de pruebas de concepto con vLLM: la model card indica compatibilidad con vLLM, lo que permite montar un endpoint local para validar el esquema de conversacion de Qwen2 antes de migrar al modelo base.
+- Generacion de texto conversacional generica en entornos de laboratorio y demos internas, sin uso productivo, aprovechando el formato `conversational` de la familia Qwen2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Solo constan las metricas de entrenamiento del ultimo paso registrado: `critic/score/mean = 0,558594`, `actor/entropy = 0,215929`, `actor/pg_loss = -1,11649` y `response_length/mean = 173,463`.
+| Metrica | Valor |
+|---|---|
+| `val-core/openai/gsm8k/reward/mean@1` | 0 |
+| `actor/entropy` | 5.93479 |
+| `actor/kl_loss` | 0 |
+| `actor/pg_loss` | -242.129 |
+| `actor/reg_term` | -24212.9 |
+| `critic/score/mean` | 0 |
+| `response_length/mean` | 1019.56 tokens |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K exact match, etc.) en la informacion disponible, aparte de las metricas de entrenamiento y validacion mostradas arriba. No se dispone de tablas comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 7-8 GB solo para pesos, mas memoria para KV cache y activaciones (dependiendo de la longitud de contexto).
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4 GB; en 4 bits, alrededor de 2-2,5 GB (cuantizaciones no publicadas por el autor, pero aplicables con herramientas estandar como llama.cpp o bitsandbytes).
-- GPU recomendadas: cualquier GPU con 16 GB o mas (RTX 4080, RTX 4090, A10, L4) para bfloat16 con contexto moderado; A100 y H100 solo si se necesita batch grande o entrenamiento.
-- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 en bfloat16 o cuantizado; en GPUs de 8 GB requiere cuantizacion.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM.from_pretrained`), vLLM (explicitamente soportado segun la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y conversiones a GGUF para llama.cpp/Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en inferencia: unos 7 GB en bfloat16 con pico de activacion y KV cache; alrededor de 2-2,5 GB con cuantizacion de 4 bits (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para bfloat16 con contexto largo; para cuantizacion en 4 u 8 bits, RTX 4090 o RTX 3090 de 24 GB son suficientes.
+- Cabe en GPUs de consumo: si, en RTX 3090, RTX 4090, RTX 4080 Super y tarjetas con 8 GB o mas si se cuantiza a 4 bits. El tamano del repositorio es de 81,5 GB, por lo que conviene descargar solo los ficheros de pesos necesarios.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM.from_pretrained`), vLLM, text-generation-inference (tag TGI en el Hub) y, previsiblemente, llama.cpp u Ollama tras conversion a GGUF (no documentado).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado del entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LucyShashank/grpo-paper_info_grpo-qwen2.5-3b-instruct-gsm8k | 3.397.103.616 | no disponible (heredado del base) | En progreso (20/116 iteraciones) | no disponible | Hugging Face, safetensors |
-| Qwen/Qwen2.5-3B-Instruct | 3.100 millones aprox. (no confirmado en la informacion) | no disponible | Modelo final de referencia | no disponible en la informacion | Hugging Face |
-| Otros checkpoints GRPO sobre Qwen2.5-3B (p. ej. variantes de verl o TRL) | ~3B | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Estado / licencia | Disponibilidad |
+|---|---|---|---|---|
+| LucyShashank/grpo-paper_info_grpo-qwen2.5-3b-instruct-gsm8k | 3,40B | No disponible | Licencia no disponible; recompensa GSM8K registrada = 0 | Hub de Hugging Face, 270 descargas, 0 likes |
+| Qwen/Qwen2.5-3B-Instruct | 3,09B (aprox.) | No disponible en esta ficha | Licencia publicada por Qwen; modelo base pulido con SFT | Hub de Hugging Face |
+| Otros ajustes GRPO sobre Qwen2.5-3B-Instruct | Variable | No disponible | Depende del autor | Comunidad, no comparable de forma directa |
 
-No se dispone de datos de rendimiento comparativos para incluir en la tabla; la comparativa se limita a parametros, estado y disponibilidad.
+No se dispone de datos de benchmarks que permitan una comparativa cuantitativa con alternativas. Cualquier comparacion con el modelo base debe hacerse ejecutando la misma evaluacion GSM8K, dado que el propio checkpoint reporta recompensa 0 en validacion.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: solo 20 de 116 iteraciones completadas, por lo que el rendimiento puede ser inferior al del modelo base en tareas ajenas a GSM8K y no debe considerarse un modelo final.
-- Licencia no disponible: no se indica la licencia en la ficha, lo que impide confirmar si el uso comercial esta permitido; el modelo base Qwen2.5-3B-Instruct tiene su propia licencia que debe verificarse por separado.
-- Idiomas no documentados: no consta la lista de idiomas soportados; se asume la del base, pero no esta verificada.
-- Riesgo de alucinacion y deriva: el ajuste RLVR sobre GSM8K puede sobreespecializar las respuestas hacia el formato de problema matematico y degradar la calidad conversacional general.
-- `actor/kl_loss = 0`: sin penalizacion KL efectiva en el ultimo paso registrado, el riesgo de divergencia respecto al comportamiento del modelo base es mayor.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad para este checkpoint.
-- Longitud de contexto no verificada tras el ajuste: la ventana heredada del base no esta confirmada en la informacion disponible.
-- Uso en produccion: no recomendado como modelo de produccion sin una evaluacion exhaustiva y sin conocer la licencia.
+- La recompensa de validacion en GSM8K es `0` con `mean@1`, y `critic/score/mean` tambien es `0`: no hay evidencia de que el ajuste haya mejorado el rendimiento respecto al modelo base.
+- `actor/kl_loss` = `0` y `actor/reg_term` = `-24212.9` sugieren una regularizacion KL no operativa o mal configurada; conviene revisar la receta antes de reutilizarla.
+- La longitud media de respuesta de 1019.56 tokens encarece la inferencia y favorece trazas largas y potencialmente irrelevantes, lo que incrementa el riesgo de alucinacion en problemas aritmeticos.
+- Licencia no disponible: no se puede asumir permiso de uso comercial ni redistribucion; cualquier despliegue requiere contactar con el autor y verificar la licencia del modelo base Qwen2.5-3B-Instruct.
+- Idiomas soportados no documentados en esta ficha: el entrenamiento se ha realizado sobre GSM8K, en ingles, por lo que el comportamiento en castellano no esta garantizado.
+- Repositorio experimental con 0 likes y 270 descargas: sin mantenimiento documentado ni evaluacion independiente.
+- Tamano del repositorio de 81,5 GB, desproporcionado para un checkpoint de 3,4B en bfloat16 (unos 6,8 GB teoricos), probablemente por artefactos de estado de entrenamiento; implica requisitos de almacenamiento elevados.
+- El checkpoint es producto de una sincronizacion automatica desde GRPO-Composer; no consta revision manual de seguridad ni filtros de contenido adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LucyShashank/grpo-paper_info_grpo-qwen2.5-3b-instruct-gsm8k
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Framework verl (tag del modelo): https://github.com/volcengine/verl
-- Otros enlaces (paper, blog, demo): no disponibles en la informacion proporcionada.
+- Dataset de referencia del preset: no disponible
+- Paper de GRPO: no disponible en la busqueda web
+- Repositorio `verl`: no disponible en la busqueda web
+- Framework GRPO-Composer: no disponible en la busqueda web

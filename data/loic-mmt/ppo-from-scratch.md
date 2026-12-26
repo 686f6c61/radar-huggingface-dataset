@@ -2,88 +2,115 @@
 
 ## Resumen
 
-`loic-mmt/ppo-from-scratch` es un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo PPO (Proximal Policy Optimization) sobre el entorno `LunarLander-v2` de Gymnasium. Lo publica el usuario `loic-mmt` en Hugging Face como parte de un ejercicio de implementacion propia ("custom-implementation") asociado a un curso de deep reinforcement learning, con el objetivo de demostrar el entrenamiento de un agente PPO desde cero.
+`loic-mmt/ppo-from-scratch` es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) para el entorno `LunarLander-v2` de Gymnasium. Lo publica el usuario de Hugging Face `loic-mmt` como implementación propia ("custom-implementation") en el contexto del curso de deep reinforcement learning (etiqueta `deep-rl-course`, proyecto `cleanRL` en los hiperparámetros). No es un modelo de lenguaje: el repositorio contiene los pesos entrenados de una política neuronal para control continuo en un entorno de simulación 2D.
 
-El repositorio no contiene pesos de un modelo de lenguaje ni una red neuronal de gran tamano: es un artefacto de un agente RL con politicas y funciones de valor pequenas (redes MLP tipicas para LunarLander), entrenado durante 50 000 pasos de entorno con 4 entornos paralelos. Su relevancia es educativa y de referencia: sirve para reproducir un pipeline PPO completo (recoleccion de rollouts, GAE, clipping, normalizacion de ventajas) y para comparar hiperparametros en un entorno de control continuo de baja dimension.
+El entrenamiento se ha realizado durante 100 000 pasos de entorno con 4 entornos en paralelo, `learning_rate` de 0,00025, `gamma` 0,99 y `gae_lambda` 0,95, con normalización de ventajas y clipping de la función de pérdida (clip_coef 0,2). El resultado declarado por el autor es una recompensa media de -117,13 ± 72,86 en `LunarLander-v2`, una cifra modesta para este entorno (la recompensa de referencia para considerar el problema resuelto suele situarse en torno a 200).
 
-El rendimiento declarado por el autor es un `mean_reward` de -119,34 +/- 78,84 en LunarLander-v2, una puntuacion por debajo del umbral habitual de resolucion del entorno (200), lo que indica un entrenamiento corto o incompleto mas que un agente competitivo.
+La relevancia de este tipo de repositorio es fundamentalmente educativa y reproducible: sirve como referencia de hiperparámetros y de estructura de entrenamiento PPO, no como componente desplegable en producción. No se proporciona licencia, idiomas ni formato de pesos en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente de reinforcement learning con PPO (politica y funcion de valor, redes neuronales pequenas; arquitectura exacta no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repo indica un tamano de 0.0 GB) |
+| Arquitectura | Red neuronal de política y función de valor para PPO (detalles de capas no disponibles) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entorno de control, observaciones de LunarLander-v2) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica / no disponibles |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (el tamano del repo es 0,0 GB) |
+
+Hiperparámetros declarados en la model card:
+
+| Hiperparametro | Valor |
+|---|---|
+| Entorno | LunarLander-v2 |
+| Total timesteps | 100 000 |
+| Learning rate | 0,00025 |
+| Num envs | 4 |
+| Num steps | 128 |
+| Anneal lr | True |
+| GAE | True (gamma 0,99, lambda 0,95) |
+| Num minibatches | 4 |
+| Update epochs | 4 |
+| Norm adv | True |
+| Clip coef | 0,2 |
+| Clip vloss | True |
+| Ent coef | 0,01 |
+| VF coef | 0,5 |
+| Max grad norm | 0,5 |
+| Batch size | 512 |
+| Minibatch size | 128 |
+| Seed | 1 |
+| CUDA | True |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un agente PPO entrenado sobre `LunarLander-v2` con una implementacion propia basada en la estructura de hiperparametros de CleanRL (se observan las claves `wandb_project_name: cleanRL`, `exp_name: ppo`, `num_envs`, `num_steps`, `gae`, entre otras). La configuracion registrada en la model card es: `total_timesteps=50000`, `learning_rate=0.00025` con annealing, `num_envs=4`, `num_steps=128`, `gamma=0.99`, `gae_lambda=0.95`, `num_minibatches=4`, `update_epochs=4`, `norm_adv=True`, `clip_coef=0.2`, `clip_vloss=True`, `ent_coef=0.01`, `vf_coef=0.5`, `max_grad_norm=0.5`, `batch_size=512` y `minibatch_size=128`. El entrenamiento se ejecuto con `cuda=True`, `torch_deterministic=True` y semilla `seed=1`.
+Se trata de un agente PPO con implementación propia, según las etiquetas del repositorio, y con hiperparámetros compatibles con un flujo tipo CleanRL (los campos `wandb_project_name: cleanRL` y `wandb_entity` aparecen en la configuración). El entrenamiento usa 4 entornos paralelos, rollouts de 128 pasos, 4 minibatches y 4 épocas de actualización por rollout, con ventajas normalizadas (`norm_adv`), clipping de la política (`clip_coef` 0,2) y clipping de la pérdida de valor (`clip_vloss`). Se activa el annealing del learning rate y GAE con `gamma` 0,99 y `gae_lambda` 0,95. La ejecución se realizó con `torch_deterministic: True` y semilla 1.
 
-No se especifica en la informacion disponible la arquitectura concreta de las redes (numero de capas, unidades ocultas ni funciones de activacion), ni el numero total de episodios, ni si se aplico normalizacion de observaciones o recompensas. Tampoco hay datos sobre el dataset de entrenamiento, ya que en RL el "dataset" es la experiencia generada por interaccion con el entorno.
+No se detalla la composición de la red neuronal (número de capas, tamaños ocultos, funciones de activación), ni si el entrenamiento usó observaciones normalizadas, recompensas conformadas o técnicas auxiliares adicionales. Tampoco se especifica el número de ejecuciones o la varianza entre semillas más allá de la desviación declarada junto a la recompensa media. No hay información sobre RLHF, DPO ni otros métodos de ajuste (no aplican a un agente de refuerzo de este tipo).
 
 ## Capacidades
 
-- Control de un agente en el entorno `LunarLander-v2` (acciones discretas de propulsion y orientacion de la nave).
-- Politica estocastica entrenada con PPO, con clipping de la funcion objetivo y ventajas normalizadas (GAE con lambda 0.95).
-- Funcion de valor aprendida de forma conjunta (`vf_coef=0.5`, `clip_vloss=True`).
-- Entrenamiento reproducible: semilla fija y modo determinista de PyTorch.
-- Registro de metricas con TensorBoard (tag `tensorboard` en el repo).
-- No dispone de capacidades de generacion de texto, codigo, vision, tool calling, agentes multi-paso ni multilingue, al no ser un modelo de lenguaje.
+- Control de política continua en el entorno `LunarLander-v2` de Gymnasium (empuje, orientación y aceleración del módulo lunar).
+- Implementación PPO desde cero con soporte de GAE, ventajas normalizadas y clipping de política y de valor.
+- Registro opcional con TensorBoard (`track: False` en la configuración declarada) y compatibilidad con el ecosistema Weights & Biases (`wandb_project_name: cleanRL`).
+- Reproducibilidad con `torch_deterministic: True` y semilla fija.
+- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión, tool calling, agentes conversacionales ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Reproduccion de un pipeline PPO didactico: el repositorio permite reconstruir el ciclo completo de entrenamiento (rollouts, calculo de GAE, minibatches, actualizacion con clipping) con los hiperparametros exactos documentados, util como plantilla en cursos de RL.
-- Comparacion de hiperparametros en LunarLander-v2: sirve como linea base con `total_timesteps=50000` para medir el efecto de variar `learning_rate`, `num_steps` o `num_envs` frente a configuraciones mas largas.
-- Depuracion de implementaciones propias de PPO: al estar etiquetado como `custom-implementation`, se puede usar como referencia para validar que una implementacion nueva converge de forma similar en el mismo entorno y semilla.
-- Analisis de sensibilidad a la semilla: con `seed=1` y modo determinista, es un punto de partida para estudiar la varianza del `mean_reward` (aqui +/- 78,84) entre ejecuciones.
-- Docencia y evaluacion de algoritmos on-policy: el entorno LunarLander-v2 tiene observaciones de baja dimension (8 valores) y acciones discretas (4), lo que lo hace adecuado para demostrar PPO en aula sin requisitos de computo elevados.
-- Integracion en herramientas de seguimiento de experimentos: las etiquetas `tensorboard` y las claves de wandb (`wandb_project_name`, `wandb_entity`) indican que el flujo de entrenamiento se puede conectar a TensorBoard o Weights & Biases para visualizar curvas de recompensa y perdidas.
+- Reproducción educativa de PPO: utilizar el repo como referencia de hiperparámetros y de flujo de entrenamiento para el curso de deep reinforcement learning, ejecutando el script con la configuración declarada.
+- Evaluación de la implementación desde cero: comprobar si la lógica de GAE, clipping y actualización de minibatches reproduce el comportamiento esperado a partir de la semilla 1.
+- Punto de partida para *fine-tuning* o reentrenamiento: cargar la política como inicialización y continuar el entrenamiento con más timesteps para intentar superar la recompensa de -117,13.
+- Comparación de algoritmos en el mismo entorno: contrastar PPO con otras implementaciones (A2C, DQN, SAC) usando la misma semilla y métricas en `LunarLander-v2`.
+- Análisis de sensibilidad de hiperparámetros: el conjunto de valores (learning rate 0,00025, batch 512, clip 0,2, ent_coef 0,01) sirve como línea base para barrer parámetros y medir el impacto en la recompensa media y su desviación.
+- Docencia y demostración: ilustrar en un aula o tutorial cómo se estructura una model card de un agente de refuerzo con `model-index` y métricas declaradas.
+- Verificación de pipelines de evaluación: probar el flujo de evaluación con entornos Gymnasium y el registro de resultados en TensorBoard antes de escalar a entornos más costosos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Algoritmo | Tarea | Entorno | Metrica | Valor |
-|---|---|---|---|---|
-| PPO | reinforcement-learning | LunarLander-v2 | mean_reward | -119,34 +/- 78,84 |
+| Algoritmo | Tarea | Entorno | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| PPO | reinforcement-learning | LunarLander-v2 | mean_reward | -117,13 +/- 72,86 | No |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible. Como referencia contextual, el entorno LunarLander-v2 se considera resuelto a partir de una recompensa media de 200, por lo que el valor declarado queda muy por debajo de ese umbral.
+No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tipo de tarea (redes pequenas sobre observaciones de 8 dimensiones) el requisito es minimo, del orden de decenas de MB, aunque no hay dato confirmado en la informacion.
-- GPU recomendadas: no disponible. El entrenamiento se ejecuto con `cuda=True`, pero no se especifica el modelo de GPU.
-- Cabe en GPU consumer: previsiblemente si, dado el bajo coste computacional de LunarLander-v2, aunque no se documenta explicitamente.
-- Opciones de despliegue: no se documentan frameworks de servicio (vLLM, llama.cpp, Ollama o TGI no aplican a un agente RL). El uso previsto es cargar el agente en Python con PyTorch y evaluarlo en Gymnasium.
+- VRAM estimada: no disponible; el tamaño del repo es 0,0 GB y la configuración declara `cuda: True`, lo que implica que el autor entrenó con GPU, pero no se reporta el modelo de GPU ni el consumo.
+- Una red de política para LunarLander-v2 suele ser pequeña (MLP sobre observaciones de 8 dimensiones) y es previsible que quepa en cualquier GPU consumer e incluso en CPU, pero esta afirmación no está confirmada por datos del repo.
+- GPU recomendadas: no disponible.
+- Despliegue: no se ofrecen instrucciones de inferencia en la información disponible; al ser un agente de RL, la inferencia se realiza ejecutando la política sobre el entorno Gymnasium, no mediante servidores de inferencia como vLLM, llama.cpp, Ollama o TGI (no aplican).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada (no se indica arquitectura, numero de parametros ni resultados de otros agentes PPO sobre LunarLander-v2).
-
-| Modelo | Parametros | Contexto | Rendimiento (mean_reward) | Licencia | Disponibilidad |
+| Modelo | Tipo | Entorno | Metrica declarada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| loic-mmt/ppo-from-scratch | no disponible | no disponible | -119,34 +/- 78,84 | no disponible | Hugging Face |
-| Alternativas PPO en LunarLander-v2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| loic-mmt/ppo-from-scratch | PPO desde cero | LunarLander-v2 | mean_reward -117,13 +/- 72,86 | No disponible | Hugging Face (0 descargas, 0 likes) |
+| Otros agentes PPO de la comunidad | PPO | LunarLander-v2 | No disponible en la información proporcionada | No disponible | No disponible |
+| Algoritmos alternativos (A2C, DQN, SAC) | RL | LunarLander-v2 | No disponible en la información proporcionada | No disponible | No disponible |
+
+No se dispone de datos comparables verificados en la información proporcionada; la comparativa se limita a señalar la ausencia de referencias.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo: el `mean_reward` declarado (-119,34) esta muy lejos del umbral de resolucion de LunarLander-v2 (200), con una desviacion de +/- 78,84 que indica alta varianza entre episodios.
-- Entrenamiento corto: `total_timesteps=50000` es una cifra reducida para este entorno; los resultados no son representativos de un PPO bien convergido.
-- Resultados no verificados: el `model-index` marca `verified: false`, por lo que las metricas son autodeclaradas por el autor.
-- Licencia no especificada: no hay licencia en el repositorio, lo que impide determinar condiciones de uso comercial o redistribucion.
-- Repositorio sin pesos: el tamano indicado es 0.0 GB, por lo que no se confirma que los pesos entrenados esten disponibles para descarga.
-- Arquitectura no documentada: no se detallan capas, unidades ocultas ni normalizacion, lo que dificulta la reproduccion exacta.
-- Alcance limitado: no es un modelo de lenguaje; no tiene capacidades de texto, codigo, vision ni multilingues, y no debe evaluarse con benchmarks de LLM.
-- Sesgos: no hay informacion sobre sesgos; en RL, el comportamiento depende por completo de la funcion de recompensa del entorno.
+- La recompensa media declarada (-117,13 ± 72,86) es baja para `LunarLander-v2`: la varianza elevada (desviación de 72,86) sugiere comportamiento inestable y un rendimiento lejos de la recompensa de referencia habitual del entorno (en torno a 200 para considerarlo resuelto).
+- El entrenamiento se limita a 100 000 timesteps, lo que puede ser insuficiente para converger en este entorno.
+- Solo hay una semilla declarada (seed 1); no se reporta la varianza entre semillas.
+- No hay licencia especificada: no está claro si se permite uso comercial, redistribución o modificación.
+- No se detalla la arquitectura de la red ni el formato de los pesos; el tamaño del repo (0,0 GB) sugiere que los ficheros pueden no estar subidos o son muy pequeños.
+- El modelo solo es aplicable al entorno `LunarLander-v2`; no generaliza a otras tareas sin reentrenamiento.
+- Repositorio con 0 descargas y 0 likes: no existe validación externa ni comunidad que lo respalde.
+- No es un modelo de lenguaje: cualquier expectativa sobre texto, código, visión o capacidades multilingües carece de fundamento.
+- La métrica declarada tiene `verified: false`, por lo que debe tratarse como un dato provisional del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loic-mmt/ppo-from-scratch
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/loic-mmt/ppo-from-scratch
+- No se han encontrado otros enlaces relevantes (paper, blog, repositorio de código o demo) en la información disponible.

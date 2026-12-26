@@ -2,99 +2,88 @@
 
 ## Resumen
 
-LUVE es un sistema de generacion de video texto-a-video de ultra alta resolucion, publicado como checkpoints de inferencia en Hugging Face por el autor zhihefang y asociado al grupo NJU-PCALab. El sistema se presenta en el paper "LUVE: Latent-Cascaded Ultra-High-Resolution Video Generation with Dual Frequency Experts" (aceptado en ICML 2026) y resuelve el problema de generar video en resoluciones 2K y 4K, algo que los modelos de difusion de video nativos manejan con dificultad por el coste computacional de procesar latentes de gran tamano.
+LUVE (Latent-Cascaded Ultra-High-Resolution Video Generation with Dual Frequency Experts) es un conjunto de checkpoints de inferencia para generación de vídeo texto-a-vídeo en resoluciones ultra altas (2K y 4K), publicado por el autor zhihefang y asociado al artículo arXiv 2602.11564 (ICML 2026), con código en el repositorio NJU-PCALab/LUVE. El modelo se construye como un fine-tune sobre Wan2.1-T2V-1.3B de Wan-AI, cuyo generador de baja resolución, codificador de texto T5, tokenizador y VAE se requieren por separado y no se incluyen en estos checkpoints.
 
-La propuesta tecnica de LUVE es un enfoque de cascada latente: en lugar de generar directamente a alta resolucion, se apoya sobre Wan2.1-T2V-1.3B para producir un video latente de baja resolucion (720x1280), que despues se reescala mediante un upsampler de latentes de video entrenado (VLU) y se refina con un modulo de refinamiento de contenido de alta resolucion (HCR). La innovacion principal son los "expertos duales de frecuencia": un experto de atencion de baja frecuencia que actua en los pasos iniciales del scheduler y un experto FFN de alta frecuencia para los pasos finales, con enrutado basado en el timestep.
+La propuesta técnica es una cascada latente: primero se genera un vídeo latente de baja resolución (720x1280, 49 fotogramas a 15 FPS), después se reescala con un upsampler de latentes de vídeo entrenado (VLU) y finalmente se refina con un módulo de refinado de contenido de alta resolución (HCR) que incorpora dos expertos en frecuencia seleccionados según el timestep del scheduler. El resultado son salidas de 1472x2560 (perfil 2K) y 2176x3840 (perfil 4K).
 
-Los checkpoints publicados incluyen dos perfiles de resolucion (2K: 1472x2560 y 4K: 2176x3840), ambos con 49 fotogramas a 15 FPS, en formato safetensors bajo licencia CC-BY-4.0. Requiere los componentes originales de Wan2.1-T2V-1.3B (generador de baja resolucion, codificador de texto T5, tokenizador y VAE) por separado.
+Es relevante porque aborda uno de los cuellos de botella prácticos de la generación de vídeo difusión —escalar a 2K/4K sin reentrenar un modelo gigante desde cero— mediante un diseño de cascada con enrutado por frecuencia y un runtime específico (LUVE inference 0.3.0), bajo licencia CC-BY-4.0. El repositorio ocupa 6.5 GB e incluye los pesos en safetensors de los perfiles 2K y 4K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada latente sobre Wan2.1-T2V-1.3B: upsampler de latentes de video (VLU) + refinador de alta resolucion (HCR) con expertos duales de frecuencia (FFT) |
-| Parametros totales | no disponible (tamano del repo: 6,5 GB por perfil) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del codificador T5/umT5-xxl de Wan2.1) |
-| Tipos de cuantizacion | BF16 (runtime requiere GPU con soporte BF16) |
-| Idiomas soportados | no disponible (el codificador base umT5-xxl es multilingue) |
+| Arquitectura | Difusión texto-a-vídeo en cascada latente sobre Wan2.1-T2V-1.3B, con upsampler de latentes (VLU) y refinador HCR con dos expertos en frecuencia (atención de baja frecuencia y FFN de alta frecuencia) |
+| Parametros totales | No disponible (el checkpoint base Wan2.1-T2V-1.3B tiene 1.3B; el total de LUVE con HCR, ambos expertos y VLU no se detalla) |
+| Parametros activos | No aplica de forma estándar: enrutado por timestep entre un experto de atención y un experto FFN, no MoE clásico con top-k por token |
+| Longitud de contexto | No disponible (condicionado por el codificador de texto T5 umt5-xxl del modelo base Wan2.1) |
+| Tipos de cuantizacion | No disponible; el runtime requiere GPU CUDA con soporte BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (namespaces `hcr.` y `vlu.`) |
-
-| Parametro de generacion | 2K | 4K |
-|---|---|---|
-| Resolucion de salida | 1472x2560 | 2176x3840 |
-| Resolucion de baja resolucion previa | 720x1280 | 720x1280 |
-| Fotogramas / FPS | 49 / 15 | 49 / 15 |
-| Pasos de generacion de baja resolucion | 50 | 50 |
-| Pasos del scheduler HCR / prefijo omitido | 50 / 10 | 50 / 10 |
-| CFG / semilla por defecto | 5 / 0 | 5 / 0 |
+| Formato de pesos | safetensors (un `model.safetensors` por resolución, con namespaces `hcr.` y `vlu.`) |
 
 ## Arquitectura y entrenamiento
 
-LUVE sigue un diseno de cascada latente en tres etapas. Primero, el generador base Wan2.1-T2V-1.3B produce un video latente de baja resolucion (720x1280, 49 fotogramas) a partir del prompt de texto, usando 50 pasos de muestreo. Segundo, el modulo VLU (video latent upsampler), entrenado especificamente, reescala ese latente a la resolucion objetivo. Tercero, el modulo HCR (high-resolution content refinement) refina el latente reescalado durante 50 pasos, omitiendo los 10 primeros (prefijo omitido), para anadir detalle de alta frecuencia.
+LUVE sigue un esquema de generación de vídeo por difusión en cascada latente. La primera etapa reutiliza el generador de baja resolución de Wan2.1-T2V-1.3B para producir un latente de vídeo a 720x1280 con 49 fotogramas a 15 FPS en 50 pasos. A continuación, un upsampler de latentes de vídeo (VLU), entrenado específicamente para esta tarea, amplía el latente, y un módulo de refinado de contenido de alta resolución (HCR) lo refina en 50 pasos de scheduler con un prefijo de 5 pasos omitidos. El HCR y el VLU conviven en el mismo checkpoint: los tensores del refinador usan el prefijo `hcr.` y los del upsampler el prefijo `vlu.`.
 
-La innovacion central es el mecanismo de expertos duales de frecuencia. El modelo nativo aplica filtrado de frecuencia FFT sobre las activaciones y enruta entre dos expertos segun el timestep del scheduler en una escala de 1000 pasos: se selecciona el experto de atencion de baja frecuencia cuando `t >= 875` y el experto FFN de alta frecuencia cuando `t < 875`. El enrutado se realiza antes de convertir el timestep a BF16. Ambos expertos estan incluidos en el checkpoint unico (`model.safetensors`) de cada perfil, sin necesidad de archivos LoRA separados.
-
-No se ha publicado una descripcion del dataset de entrenamiento ni detalles de los procedimientos de entrenamiento en la informacion disponible; el model card remite al paper para el metodo de investigacion y sus experimentos.
+La innovación técnica destacada es el uso de dos expertos en frecuencia. El modelo nativo aplica filtrado de frecuencia mediante FFT sobre las activaciones y selecciona el experto de atención de baja frecuencia cuando el timestep original del scheduler cumple `t >= 875`, y el experto FFN de alta frecuencia cuando `t < 875`, en una escala de entrenamiento de 1000 pasos. El enrutado se realiza antes de convertir el timestep a BF16. Ambos expertos están integrados en el checkpoint, por lo que no requieren ficheros LoRA separados. No se aportan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video texto-a-video en 2K (1472x2560) y 4K (2176x3840), con 49 fotogramas a 15 FPS (unos 3,3 segundos de video).
-- Generacion en dos etapas: latente de baja resolucion de 720x1280 seguido de upsampling y refinado de alta resolucion.
-- Enrutado por frecuencia: el experto de baja frecuencia modela estructura global al inicio del muestreo y el de alta frecuencia anade detalle fino al final.
-- Uso del codificador de texto T5/umT5-xxl de Wan2.1 para la codificacion de prompts.
-- Validacion de integridad de pesos y rutas con `luve-generate --check-only --verify-weights`.
-- Salida en formato MP4.
-- No hay soporte documentado de tool calling, agentes, vision de entrada ni audio: es un modelo de generacion de video puro.
+- Generación de vídeo texto-a-vídeo en resolución ultra alta: perfiles nativos 2K (1472x2560) y 4K (2176x3840), con 49 fotogramas a 15 FPS.
+- Generación en cascada: produce primero un latente de baja resolución (720x1280) y lo amplía y refina con VLU y HCR.
+- Refinado guiado por frecuencia: enrutado temporal entre atención de baja frecuencia y FFN de alta frecuencia según el timestep.
+- Ejecución con CFG 5 y semilla 0 en los ajustes por defecto documentados.
+- Compatibilidad con los componentes originales de Wan2.1-T2V-1.3B (generador de baja resolución, T5 umt5-xxl, tokenizador y VAE), que deben descargarse aparte.
+- Interfaz de línea de comandos `luve-generate` para ejecutar la inferencia sobre GPU CUDA local.
+- No se documentan capacidades de tool calling, agentes, visión, audio, matemáticas o razonamiento multi-paso; es un modelo estrictamente de generación de vídeo.
 
 ## Casos de uso
 
-- Produccion de fondos de video en alta resolucion: generacion de paisajes, abstractos y fondos cinematicos en 2K/4K para cabeceras de web, videowalls o pantallas de eventos, aprovechando la resolucion nativa de salida sin upscalers externos.
-- Previsualizacion cinematografica (previz): generacion rapida de planos de referencia a partir de descripciones de texto para equipos de direccion de fotografia y storyboard, con la semilla fija (por defecto 0) para reproducibilidad.
-- Generacion de material de stock: creacion de clips cortos de unos 3 segundos con licencia CC-BY-4.0, adecuada para reutilizacion con atribucion en proyectos de contenido.
-- Investigacion en difusion de video: el enfoque de cascada latente con expertos de frecuencia y el codigo abierto del runtime permiten estudiar mecanismos de refinado de alta resolucion y compararlos con alternativas de superresolucion de video.
-- Pipelines de postproduccion: integracion en flujos de trabajo automatizados mediante la CLI `luve-generate`, con validacion previa de pesos y componentes para entornos de ejecucion desatendida.
-- Evaluacion de upscalers de latentes: el modulo VLU y su configuracion (`vlu_config.yaml`) pueden servir como referencia para desarrollar o comparar upsamplers de latentes de video.
-- Prototipado de efectos de alta frecuencia: dado que el refinado HCR opera sobre un latente ya generado, es posible reutilizar latentes de baja resolucion cacheados para iterar solo la etapa de refinado, como se hace en las propias verificaciones del release.
+- Producción de material audiovisual 4K: LUVE permite obtener clips de 2176x3840 y 49 fotogramas sin un modelo de difusión entrenado a esa resolución, usando la cascada VLU + HCR sobre el latente de 720x1280 generado por Wan2.1-T2V-1.3B.
+- Fondos y planos cinematográficos para edición profesional: los perfiles 2K (1472x2560) y 4K encajan con flujos de postproducción que exigen material de alta resolución a 15 FPS para planos cortos de unos 3,3 segundos.
+- Prototipado de vídeo en investigación sobre difusión: el diseño con expertos en frecuencia y enrutado por timestep (`t >= 875` y `t < 875`) sirve como referencia reproducible gracias al código público en NJU-PCALab/LUVE y al paper ICML 2026.
+- Contenido para pantallas de gran formato y señalización digital: la salida 4K de 2176x3840 puede reescalarse o recortarse para cartelería digital y escaparates sin pérdida evidente de detalle en el refinado.
+- Generación de loops y transiciones de escena para vídeo vertical: 49 fotogramas a 15 FPS cubren bucles cortos que pueden encadenarse en piezas más largas mediante edición posterior.
+- Evaluación comparativa de cascadas latentes: los checkpoints permiten medir el coste de añadir VLU + HCR frente a generar directamente a alta resolución, con hiperparámetros fijos (50 pasos de baja resolución, 50 pasos HCR con 5 de prefijo omitido, CFG 5, semilla 0).
+- Integración en pipelines de generación automática de vídeo bajo demanda: la CLI `luve-generate` y la carga desde directorios locales (`--model`, `--wan-model-dir`, `--gpu`) permiten automatizar trabajos por lotes en servidores Linux con Python 3.10.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de video en la informacion disponible. El model card indica explicitamente que las verificaciones del release son comprobaciones de implementacion (carga de checkpoints, consistencia numerica bit a bit entre la implementacion FFT de expertos separados y la integrada, y salida finita en un paso de denoising 4K), no benchmarks de calidad. Para los experimentos de calidad reportados hay que acudir al paper. Ademas, se advierte que una generacion completa de video 4K no ha sido verificada para este release.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en cifras concretas; el model card indica que la memoria GPU requerida depende de la resolucion, el numero de fotogramas y la implementacion de atencion. La generacion 4K a 49 fotogramas sera la configuracion mas exigente.
-- GPU recomendadas: no disponible; se requiere una GPU CUDA con soporte BF16. Por el tamano del pipeline (Wan2.1-T2V-1.3B + umT5-xxl + refinado a 2K/4K), una GPU de gama alta de datos (A100/H100) o una consumer de mucha VRAM (RTX 4090) es lo razonable, pero es una estimacion no confirmada por el autor.
-- Cabe en GPU consumer: no disponible; no hay confirmacion oficial de que quepa en GPUs consumer.
-- Opciones de despliegue: runtime propio `luve-generate` (Linux, Python 3.10, CUDA). No hay soporte documentado de vLLM, TGI, Ollama ni llama.cpp (no aplicable: no es un modelo de lenguaje). Los pesos se descargan con `huggingface_hub.snapshot_download` y los componentes de Wan2.1-T2V-1.3B deben descargarse por separado.
-- Latencia y throughput: no disponible. Como referencia estructural, cada generacion implica 50 pasos para el latente de baja resolucion mas 50 pasos HCR (con 10 omitidos), lo que situa el coste minimo en unos 90 pasos de difusion por video.
+- VRAM estimada para inferencia: no disponible de forma numérica. El autor indica que la memoria GPU necesaria depende de la resolución, el número de fotogramas y la implementación de atención.
+- GPU recomendadas: no se especifican modelos concretos; el runtime requiere una GPU CUDA compatible con BF16 sobre Linux con Python 3.10.
+- Posibilidad de ejecución en GPU de consumo: no disponible. El repositorio pesa 6.5 GB e incluye los checkpoints de 2K y 4K; además, hay que descargar aparte los componentes de Wan2.1-T2V-1.3B (incluido el codificador T5 umt5-xxl en BF16), lo que incrementa el requisito de memoria.
+- Opciones de despliegue: runtime propio LUVE inference 0.3.0 con la CLI `luve-generate`. No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Los costes de pasos son 50 pasos para la generación de baja resolución y 50 pasos para el scheduler HCR (con 5 pasos de prefijo omitidos) en cada resolución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Resolucion maxima | Parametros base | Licencia |
-|---|---|---|---|---|
-| LUVE (este modelo) | Cascada latente + expertos de frecuencia sobre Wan2.1-T2V-1.3B | 2176x3840 (4K), 49 frames | Base 1,3B + modulos VLU/HCR (total no disponible) | CC-BY-4.0 |
-| Wan2.1-T2V-1.3B (base) | Difusion texto-a-video directa | 480p nativo (720x1280 en este pipeline) | 1,3B | Apache-2.0 |
-| Wan2.1-T2V-14B | Difusion texto-a-video directa, modelo grande | 720p | 14B | Apache-2.0 |
+| Modelo | Parametros | Resolucion de salida | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LUVE 2K/4K | No disponible en total; base Wan2.1-T2V-1.3B de 1.3B | 1472x2560 (2K) y 2176x3840 (4K), 49 fotogramas, 15 FPS | No disponible | CC-BY-4.0 | Hugging Face (zhihefang/LUVE) y GitHub NJU-PCALab/LUVE |
+| Wan-AI/Wan2.1-T2V-1.3B | 1.3B | No disponible en la informacion proporcionada | No disponible | No disponible | Hugging Face (Wan-AI/Wan2.1-T2V-1.3B) |
+| Otros modelos texto-a-video de alta resolucion | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-LUVE se diferencia de sus alternativas en que no escala los parametros del generador sino la resolucion de salida mediante cascada latente y refinado por expertos de frecuencia, alcanzando 4K donde el modelo base se limita a 720x1280. Comparado con usar un modelo base mas grande (Wan2.1-T2V-14B), LUVE requiere menos capacidad de generacion pero anade la etapa de refinado HCR. No hay datos de rendimiento comparativo publicados en la informacion disponible.
+La única comparación documentada es con el modelo base Wan2.1-T2V-1.3B, del que LUVE hereda el generador de baja resolución y los componentes de codificación de texto y VAE. No hay datos en la información disponible para comparar rendimiento numérico con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- No se ha verificado una generacion completa de video 4K para este release: solo se comprobó la salida finita de un paso de denoising con la forma completa del latente de 49 fotogramas.
-- Las verificaciones publicadas son de implementacion (consistencia numerica), no de calidad de video; no establecen equivalencia con implementaciones sin FFT ni rendimiento across prompts, semillas, hardware o kernels de atencion.
-- Los checkpoints de LUVE no incluyen los componentes de Wan2.1-T2V-1.3B (generador de baja resolucion, T5, tokenizador, VAE): deben descargarse y configurarse por separado, y la generacion carga archivos locales sin descargas automaticas.
-- No hay descripcion del dataset de entrenamiento ni resultados de evaluacion de calidad en este release; hay que acudir al paper.
-- Sesgos: no documentados; al heredar el generador base Wan2.1-T2V-1.3B, puede heredar sus sesgos, pero no hay analisis publicado en la informacion disponible.
-- Riesgo de alucinacion/artefactos: propio de modelos de difusion de video; no cuantificado en este release.
-- Licencia: CC-BY-4.0 permite uso comercial con atribucion; conviene revisar tambien la licencia de los componentes base de Wan2.1 (Apache-2.0) y del tokenizador umT5-xxl de Google.
-- Los videos generados duran aproximadamente 3,3 segundos (49 frames a 15 FPS), lo que limita su uso a clips cortos.
-- Proyecto con muy poca traccion publica (0 descargas, 1 like en el momento de la ficha); la madurez del ecosistema y el soporte comunitario son limitados.
+- Dependencia externa obligatoria: los componentes de Wan2.1-T2V-1.3B (generador de baja resolución, T5 umt5-xxl, tokenizador y VAE) no están incluidos y la generación no los descarga automáticamente; es necesario obtenerlos aparte.
+- Riesgo de alucinación y artefactos visuales: como todo modelo de difusión de vídeo, puede generar contenido inconsistente con el prompt o artefactos temporales; no se publican métricas de fidelidad en la información disponible.
+- Resolución y duración acotadas: las salidas documentadas son de 49 fotogramas a 15 FPS (aproximadamente 3,3 segundos) y solo en los perfiles 2K y 4K incluidos; no se mencionan otras duraciones.
+- Idiomas: no se especifican idiomas soportados para el texto de entrada; el condicionamiento depende del T5 del modelo base.
+- Sesgos: no se documentan análisis de sesgo ni evaluación de seguridad del contenido generado.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo base Wan2.1-T2V-1.3B tiene su propia licencia, no detallada en la información disponible, que debe revisarse antes de distribuir derivados.
+- Requisitos de entorno estrictos: Linux, Python 3.10 y GPU CUDA con BF16; la VRAM necesaria no está cuantificada y crece con resolución, número de fotogramas y elección de la implementación de atención.
+- Detalle de enrutado sensible: la selección de experto (atención de baja frecuencia frente a FFN de alta frecuencia) depende del timestep original en escala de 1000 pasos (`t >= 875` frente a `t < 875`) y se ejecuta antes de la conversión a BF16, por lo que modificar el scheduler o cambiar a BF16 prematuramente puede alterar el comportamiento.
+- Runtime en versión temprana: los checkpoints están ligados a LUVE inference 0.3.0; no se garantiza compatibilidad con otras versiones u otros motores de inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zhihefang/LUVE
-- Paper (arXiv): https://arxiv.org/abs/2602.11564
-- Codigo e instrucciones de instalacion (GitHub): https://github.com/NJU-PCALab/LUVE
+- Paper (arXiv 2602.11564): https://arxiv.org/abs/2602.11564
+- Código e instrucciones de instalación: https://github.com/NJU-PCALab/LUVE
 - Modelo base Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B

@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "wcs2024/smt-safept-safemid-post",
+  "slug": "wcs2024-smt-safept-safemid-post",
+  "author": "wcs2024",
+  "url": "https://huggingface.co/wcs2024/smt-safept-safemid-post",
+  "created_at": "2026-12-26T16:28:57.000Z",
+  "updated_at": "2026-12-26T16:29:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "chat",
+    "safety",
+    "post-training",
+    "research",
+    "conversational",
+    "en",
+    "dataset:HuggingFaceH4/ultrachat_200k",
+    "dataset:allenai/wildguardmix",
+    "dataset:allenai/wildjailbreak",
+    "base_model:wcs2024/smt-safept-safemid",
+    "base_model:finetune:wcs2024/smt-safept-safemid",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1812039680,
+  "parameters_human": "1.81B",
+  "storage_bytes": 3624104664,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": "wcs2024/smt-safept-safemid",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "From Concept to Reality: Celebrating the First Cohort of Pioneering ...",
+      "url": "https://www.bio.xyz/blog-posts/celebrating-the-first-cohort-of-pioneering-biotech-daos",
+      "snippet": "Apr 27, 2023 · Today, we’re proud to celebrate the graduation of bio.xyz’s first cohort of biotech DAOs, marking a significant …"
+    }
+  ]
+}

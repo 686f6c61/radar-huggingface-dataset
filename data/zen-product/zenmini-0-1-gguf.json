@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "ZEN-PRODUCT/ZenMini-0.1-GGUF",
+  "slug": "zen-product-zenmini-0-1-gguf",
+  "author": "ZEN-PRODUCT",
+  "url": "https://huggingface.co/ZEN-PRODUCT/ZenMini-0.1-GGUF",
+  "created_at": "2026-12-26T11:44:37.000Z",
+  "updated_at": "2026-12-26T11:49:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "en",
+    "base_model:ZEN-PRODUCT/ZenMini-0.1",
+    "base_model:quantized:ZEN-PRODUCT/ZenMini-0.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 99114048,
+  "parameters_human": "99.1M",
+  "storage_bytes": 576658848,
+  "storage_human": "577 MB",
+  "context_length": 8192,
+  "base_model": "ZEN-PRODUCT/ZenMini-0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

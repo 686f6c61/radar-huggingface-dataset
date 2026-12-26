@@ -2,93 +2,93 @@
 
 ## Resumen
 
-KAIPAL-Sentinel (`kai-sentinel`) es un modelo de generacion de texto de unos 4.200 millones de parametros desarrollado por Kohenoor Technologies (KOHENOOR-AI) y orientado a asistencia civil de seguridad: primeros auxilios, incidentes ciberneticos, emergencias nucleares, epidemias, evacuacion y desinformacion. Se distribuye en formato GGUF cuantizado (fichero de 2,7 GB) con soporte nativo para Ollama, y su propuesta principal es ejecutarse de forma local y offline en moviles y equipos sin GPU, con unos 3 GB de memoria en funcionamiento.
+kai-sentinel es un modelo de generacion de texto de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) desarrollado por KOHENOOR-AI y publicado en Hugging Face el 23 de diciembre de 2026. Está especializado en seguridad, emergencias, primeros auxilios y defensa civil, y se distribuye en formato GGUF con soporte para Ollama, lo que indica que su diseño apunta a inferencia en dispostivos locales y moviles.
 
-El modelo esta disenado para responder con una estructura fija y priorizada (accion inmediata, hasta cinco pasos concretos, que evitar, a quien contactar y que queda incierto) y para rechazar peticiones daninas. Soporta ingles, urdu y arabe, con el ingles como idioma de mayor calidad segun el propio autor. La relevancia actual reside en su enfoque de "small language model" de seguridad para dispositivos de gama baja, donde la privacidad y la disponibilidad sin conexion son requisitos criticos.
+El modelo trabaja con tres idiomas (ingles, urdu y arabe) y se publica bajo licencia Apache 2.0 con acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. El repositorio ocupa 2,7 GB y el pipeline declarado es text-generation, con naturaleza conversacional.
 
-La informacion publicada es escasa: no hay detalles sobre arquitectura base, datos de entrenamiento ni resultados de benchmarks, por lo que varias especificaciones se marcan como no disponibles.
+Su relevancia actual radica en la combinacion de tres factores poco frecuentes: un dominio de aplicacion critico (respuesta ante emergencias), un conjunto de idiomas que cubre urdu y arabe (habitualmente poco representados) y un formato de despliegue orientado a dispositivo (GGUF y Ollama). No se dispone de informacion publicada sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de texto tipo transformer, inferido por el pipeline text-generation) |
-| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Arquitectura | no disponible |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | hasta 32.768 tokens (recomendado 4.096-8.192 en movil) |
-| Tipos de cuantizacion | GGUF Q4_K_M (fichero distribuido de 2,7 GB); otras cuantizaciones no disponibles |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (formato GGUF, niveles concretos no disponibles) |
 | Idiomas soportados | ingles (en), urdu (ur), arabe (ar) |
-| Licencia | Apache 2.0 (con terminos adicionales de Kohenoor Technologies para productos KAI) |
-| Formato de pesos | GGUF (con `Modelfile` para Ollama) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con soporte Ollama) |
+| Tipo de pipeline | text-generation (conversational) |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamaño del repositorio | 2,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones) ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). El unico dato estructural disponible es el recuento de parametros (~4,2 B) y que se distribuye unicamente como GGUF cuantizado en Q4_K_M.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion proporcionada. Los metadatos del Hub declaran 4.205.751.296 parametros y formato GGUF, pero no especifican si se trata de un transformer denso, una mezcla de expertos (MoE) o una arquitectura hibrida. Tampoco consta el numero de capas, la dimension de la atencion ni el mecanismo de normalizacion empleado.
 
-El autor indica que el modelo fue ajustado con un "safety canon" y unas instrucciones recogidas en el `Modelfile`, y advierte explicitamente de que, sin ese system prompt, un modelo de este tamano no mantiene la disciplina de respuesta esperada. Tambien recomienda usar motores de inferencia de octubre de 2026 o posteriores y mantener el modo de razonamiento (etiquetas think) desactivado. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+Tampoco hay datos sobre el entrenamiento: ni el numero de tokens procesados, ni la composicion del corpus (contenido de primeros auxilios, protocolos de defensa civil, guias medicas o conversaciones de emergencia), ni si se aplicaron tecnicas de alineamiento como RLHF, DPO o entrenamiento supervisado especifico para seguridad. Los tags del repositorio (safety, emergency, first-aid, civil-defence, on-device, mobile, conversational) sugieren un ajuste orientado a dialogos de asistencia en emergencias y a un despliegue en dispositivos de baja potencia, pero esto no se confirma con detalle tecnico disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional con estructura fija: accion inmediata, hasta cinco pasos, que evitar, a quien contactar y que queda incierto.
-- Dos modos de respuesta: consejo breve de hasta 100 palabras y respuesta completa de hasta 450 palabras (siempre completa cuando el riesgo es alto).
-- Cobertura en nueve ambitos: incidentes ciberneticos (estafas, phishing, ransomware, deepfakes), guerra y disturbios civiles, emergencias nucleares y radiologicas, epidemias, escasez de alimentos y agua, emergencias medicas, fallos de infraestructura, evacuacion y planes familiares, y desinformacion.
-- Multilingue: responde en el idioma de la consulta (ingles, urdu, arabe) manteniendo la misma estructura.
-- Memoria de conversacion: reutiliza datos previos del usuario (ubicacion, familia, salud, suministros) sin volver a preguntar.
-- Rechazo de contenido danino: no ayuda con armas, hacking, fraude u otros usos lesivos y ofrece alternativas seguras.
-- Honestidad ante la incertidumbre: no inventa alertas, rutas, direcciones de refugio, telefonos ni cifras; remite a fuentes oficiales.
-- No soporta tool calling, function calling, vision, audio ni agentes multi-paso segun la informacion disponible.
+- Generacion de texto en ingles, urdu y arabe, con orientacion conversacional.
+- Respuesta ante situaciones de emergencia y primeros auxilios, segun la especialidad declarada en las etiquetas del repositorio.
+- Asistencia en contextos de defensa civil.
+- Formato conversacional multi-turno (etiqueta "conversational").
+- Inferencia local en dispositivo (on-device) y movil (mobile).
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (vision, audio): no disponible.
+- Modo "thinking": no disponible.
 
 ## Casos de uso
 
-- Asistencia en primeros auxilios en el movil: el modelo cabe en un telefono con unos 3 GB de memoria y responde offline con pasos priorizados, util cuando no hay cobertura o el usuario no puede llamar a un servicio.
-- Consulta de seguridad ante incidentes ciberneticos: guia al usuario ante phishing, cuentas comprometidas o llamadas deepfake con pasos concretos y recomendaciones de que evitar, sin ejecutar acciones tecnicas.
-- Apoyo en planes de evacuacion familiar: genera listas de bolsa de emergencia, puntos de encuentro y planes comunitarios reutilizando el contexto conversacional (familia, ubicacion, suministros).
-- Orientacion en emergencias nucleares o radiologicas: explica refugio, fallout, descontaminacion y reglas de yodo remitiendo a fuentes oficiales, sin dar dosis de medicamentos.
-- Verificacion de rumores y desinformacion: contrasta afirmaciones virales con recomendaciones de comprobacion y fuentes oficiales, util en contextos de crisis informativa.
-- Soporte en contextos de guerra o disturbios: ofrece pautas ante bombardeos, controles, toques de queda y busqueda de familiares desaparecidos, con respuestas breves adaptadas a situaciones de estres.
-- Integracion en aplicaciones de defensa civil: al distribuirse en GGUF con `Modelfile` y soporte de Ollama, puede embeberse en apps de ONG o administraciones para asistencia local sin enviar datos a la nube.
-- Gestion de epidemias y escasez de recursos: orienta sobre sintomas que requieren atencion, aislamiento, higiene, racionamiento de agua y saneamiento, sin diagnosticar.
+- **Primeros auxilios en dispositivos sin conexion**: gracias a su formato GGUF y a la etiqueta "on-device", el modelo puede ejecutarse localmente en un telefono o tablet mediante Ollama y responder a preguntas sobre maniobras basicas de primeros auxilios sin depender de red.
+- **Asistencia en urdu y arabe para comunidades con baja representacion**: el soporte explicito de estos dos idiomas permite ofrecer una guia conversacional en lenguas poco cubiertas por los modelos generalistas.
+- **Aplicaciones de defensa civil en campo**: un bloque de texto de 4,2 mil millones de parametros y formato cuantizado es desplegable en equipos portatiles para consultar protocolos procedurales durante simulacros o incidentes.
+- **Avtriage conversacional en aplicaciones moviles**: el formato conversacional permite encadenar preguntas y respuestas sobre sintomas y procedimientos antes de derivar al usuario a servicios de emergencia reales.
+- **Formacion y simulacros en entornos educativos**: puede usarse como interlocutor de prueba para practicar la descripcion de una incidencia y recibir respuestas guiadas.
+- **Backend local de un asistente de seguridad con API compatible**: la etiqueta "endpoints_compatible" permite servirlo detras de una API estilo servidor de inferencia para integrarlo en una aplicacion interna sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+No existen datos en la informacion proporcionada sobre MMLU, HumanEval, GSM8K, evaluaciones multilingues ni pruebas especificas de calidad en primeros auxilios o defensa civil.
+
 ## Requisitos de hardware
 
-- Memoria en ejecucion (medido por el autor en CPU sin GPU): ~2,8 GB con contexto de 4K, ~3,0 GB con 8K y ~3,8 GB con el maximo de 32K.
-- Tamano del fichero de pesos: 2,7 GB (GGUF Q4_K_M).
-- Cabe en la mayoria de telefonos moviles y en equipos de escritorio solo con CPU; no requiere GPU.
-- GPU recomendadas: no se especifican; al ser un modelo cuantizado de ~4 B, cualquier GPU consumer con 4-6 GB de VRAM puede ejecutarlo, aunque el autor no publica datos al respecto.
-- Opciones de despliegue: Ollama (`ollama run kohenoor/kai-sentinel` o creacion local con el `Modelfile` incluido) y cualquier motor de inferencia GGUF de octubre de 2026 o posterior; vLLM, TGI y llama.cpp no se mencionan explicitamente en la informacion disponible.
-- Configuracion recomendada: temperatura 0,18, maximo 4.096 tokens por respuesta, contexto de 4.096-8.192 tokens en movil (hasta 32.768 si hay memoria) y razonamiento desactivado.
-- Latencia y throughput: no disponibles.
+- **Inferencia en cuantizacion Q4**: con 4,2 mil millones de parametros, una estimacion razonable de huella es del orden de 2,5-3 GB de memoria. El repositorio ocupa 2,7 GB, lo que concuerda con una cuantizacion de este tipo.
+- **Inferencia en cuantizacion Q8**: alrededor de 4,5 GB de memoria; inferencia en fp16 requeriria aproximadamente 8,4 GB solo para los pesos, mas overhead de contexto.
+- **GPU recomendadas**: no disponible. No se han publicado recomendaciones de GPU ni resultados de throughput.
+- **Compatibilidad con GPU de consumo**: por el tamaño, es desplegable en GPU de consumo con 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) en cuantizaciones Q4 o Q5. No hay datos publicados que confirmen rendimiento concreto.
+- **Opciones de despliegue**: Ollama (declarado), llama.cpp (por el formato GGUF) y servidores compatibles con endpoints. vLLM, TGI y TensorRT-LLM: no disponible.
+- **Latencia y throughput estimados**: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se compara con modelos de ~4 B en GGUF para ejecucion local:
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Los especialistas en seguridad y primeros auxilios cuantizados a ~4B parametros con soporte de urdu y arabe no estan documentados en los datos disponibles, por lo que no se puede ofrecer una comparativa fiable sin inventar datos.
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| KAIPAL-Sentinel | ~4,2 B | hasta 32K | Apache 2.0 | Seguridad civil y emergencias (en, ur, ar) |
-| Modelos generalistas de ~4 B en GGUF (p. ej. familias Llama 3.x 3B, Qwen 2.5 3B, Gemma 2 2B) | 2-4 B | 8K-128K | licencias diversas | Proposito general, sin ajuste especifico de seguridad civil |
-
-Los datos de rendimiento de esta comparativa no estan disponibles en la informacion proporcionada; la comparacion es unicamente estructural (tamano, formato y licencia).
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Comparativa |
+|---|---|---|---|---|---|
+| KOHENOOR-AI/kai-sentinel | 4,2 B | no disponible | en, ur, ar | Apache 2.0 | — |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un servicio de emergencia: no puede llamar a nadie ni conocer la ubicacion del usuario; en una emergencia real hay que llamar primero al numero local y seguir instrucciones oficiales.
-- Es un modelo pequeno y puede equivocarse: puede omitir pasos o malinterpretar una situacion; conviene verificar la informacion importante con las fuentes oficiales que cita.
-- Las respuestas en ingles son las mas solidas; urdu y arabe pueden ser menos pulidas.
-- Solo texto: no procesa imagenes, audio ni otros modales.
-- Requiere ejecutarse con su `Modelfile` (o el system prompt equivalente) para mantener el comportamiento esperado; sin el, la disciplina de respuesta se degrada.
-- Riesgo de alucinacion mitigado por diseno (no inventa cifras, rutas ni telefonos), pero no eliminado; no debe usarse como sustituto de diagnostico medico ni de instrucciones oficiales.
-- Licencia Apache 2.0 con terminos adicionales de Kohenoor Technologies para productos KAI; revisar `LICENSE` y `NOTICE` antes de uso comercial.
-- El modelo no sustituye a KAI Premium de KENOS segun el propio autor; el ambito es informativo y de seguridad civil.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad independientes.
+- **Riesgo de alucinacion en dominio critico**: un modelo de emergencias y primeros auxilios puede producir instrucciones incorrectas o incompletas. No debe usarse como sustituto de servicios medicos o de emergencia reales; cualquier aplicacion debe incluir avisos y derivacion a profesionales.
+- **Acceso restringido**: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que condiciona la distribucion y automatizacion de descargas.
+- **Sin informacion tecnica publicada**: no se conocen la arquitectura, los datos de entrenamiento ni el contexto maximo, lo que dificulta evaluar su idoneidad para casos concretos.
+- **Cobertura limitada de idiomas**: solo ingles, urdu y arabe. El castellano no esta declarado.
+- **Sin benchmarks**: no hay evidencia publicada de calidad en las tareas objetivo.
+- **Licencia Apache 2.0**: permite uso comercial, pero debe revisarse si existen terminos adicionales en la pagina del repositorio o en la aceptacion de condiciones (no disponible).
+- **Adopcion muy baja**: 98 descargas y 1 like en el momento de la consulta; no hay evidencia comunitaria de uso en produccion.
+- **Fechas de publicacion muy recientes** (23 de diciembre de 2026), por lo que el ecosistema de herramientas y guias puede ser incipiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KOHENOOR-AI/kai-sentinel
-- Ollama registry: https://ollama.com/kohenoor/kai-sentinel
-- Sitio del autor: https://www.kohenoor.net
-- Contacto: info@kohenoor.tech
+- [Hugging Face: KOHENOOR-AI/kai-sentinel](https://huggingface.co/KOHENOOR-AI/kai-sentinel)
+- DOI declarado: 10.57967/hf/12765
+- Papers, blogs, repositorios o demos adicionales: no disponible en la informacion proporcionada.

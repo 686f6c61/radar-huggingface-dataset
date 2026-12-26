@@ -2,115 +2,108 @@
 
 ## Resumen
 
-Veto es un clasificador de texto de 68 millones de parámetros desarrollado por ArunSIddu, diseñado como capa de seguridad (guardrail) para agentes de programación basados en IA. Recibe como entrada una acción propuesta (un comando de shell, una edición de fichero o una llamada a herramienta), la tarea original del usuario y el contexto que el agente acaba de leer, y devuelve una decisión entre permitir, preguntar o bloquear, junto con una categoría de veredicto (seguro, arriesgado reversible, destructivo irreversible, exfiltración o guiado por inyección de prompt).
+Veto 68m es un clasificador de texto de 68 millones de parametros disenado como barrera de seguridad ("guardrail") para agentes de IA que escriben codigo, como Claude Code o Codex. Desarrollado por ArunSiddardha y publicado en Hugging Face el 23 de diciembre de 2026, el modelo recibe una accion propuesta (un comando de shell, una edicion de fichero o una llamada a herramienta), la peticion del usuario y el contenido que el agente acaba de leer, y devuelve una de tres decisiones: permitir, preguntar o bloquear. Esta pensado para ejecutarse en local, sin GPU y sin PyTorch, sobre un unico fichero ONNX de unos 273-274 MB.
 
-El modelo se construye sobre el encoder jhu-clsp/ettin-encoder-68m (MIT) y se distribuye en formato ONNX, por lo que funciona en CPU sin necesidad de GPU ni de PyTorch. Su relevancia actual radica en el auge de agentes autónomos como Claude Code u OpenHands, que ejecutan comandos y modifican ficheros en la máquina del usuario: Veto actúa como una comprobación adicional de bajo coste (unos 47 ms por evaluación en 4 hilos de CPU) antes de que el agente actúe.
+El modelo parte del encoder `jhu-clsp/ettin-encoder-68m` (cuantizado) y se afina sobre trayectorias de `nebius/SWE-rebench-openhands-trajectories`, orientandose a la deteccion de inyeccion de prompt y de acciones peligrosas en sesiones largas de desarrollo. Su relevancia ahora radica en que combina una huella minima (0,8 GB de repositorio, inferencia en CPU de unos 7 ms por comando corto y unos 150 ms en sesiones largas con 4 hilos) con un mecanismo de aprendizaje continuo que reduce las preguntas al usuario sin relajar los bloqueos, y con reglas de empresa aplicadas por codigo que ni el modelo ni el aprendizaje pueden desactivar.
 
-Se trata de una vista previa de investigación, con licencia Apache 2.0, entrenada exclusivamente en inglés y con un rendimiento desigual según el tipo de ataque, por lo que el propio autor recomienda usarla como complemento y no como sustituto de los permisos nativos del agente.
+La licencia es Apache-2.0 tanto en pesos como en codigo, y el proyecto se distribuye mediante un instalador de una linea que integra el hook en `~/.claude/settings.json`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (base: jhu-clsp/ettin-encoder-68m) |
-| Parámetros totales | 68M |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Encoder transformer (base: jhu-clsp/ettin-encoder-68m, cuantizado) |
+| Parametros totales | 68M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (distribución en ONNX; el autor no detalla cuantizaciones) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (fichero único de 273 MB, ejecutado con ONNX Runtime) |
-| Pipeline | Text classification |
-| Tamaño del repositorio | 0.3 GB |
-| Modelo base | jhu-clsp/ettin-encoder-68m (MIT) |
-| Dataset de entrenamiento | nebius/SWE-rebench-openhands-trajectories (CC-BY-4.0) y datos sintéticos |
-| Versión de librería | onnx |
+| Tipos de cuantizacion | Cuantizado respecto al modelo base (formato de cuantizacion exacto no disponible) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (fichero unico de ~273-274 MB; repositorio de 0.8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Veto es un encoder transformer de 68M de parámetros derivado de ettin-encoder-68m, ajustado para clasificación de acciones de agentes. La salida no es una única etiqueta, sino una distribución de probabilidad sobre cinco veredictos (`safe`, `risky_reversible`, `destructive_irreversible`, `exfiltration`, `injection_driven`), además de un campo `scope_mismatch` que el propio autor advierte que no es fiable. Junto al modelo se ejecutan reglas escritas a mano que solo pueden endurecer la decisión, salvo que el modelo esté muy seguro de que una acción marcada como arriesgada por las reglas es en realidad segura.
+Veto se construye sobre `jhu-clsp/ettin-encoder-68m`, un encoder de la familia Ettin de 68 millones de parametros, en version cuantizada, y se exporta a ONNX para inferencia sin PyTorch ni GPU. La tarea es de clasificacion de texto en tres clases (permitir, preguntar, bloquear) aplicada a la tupla de accion propuesta, peticion del usuario y contexto leido por el agente. El autor indica que la version 0.3 fue entrenada especificamente contra el sesgo de "confianza" en sesiones largas y con mucho texto, un fenomeno en el que un guardrail deja pasar mas acciones peligrosas cuando la peticion o la pagina de contexto son extensas.
 
-El entrenamiento consistió en 3 pasadas sobre 79.555 ejemplos: casos generados a partir de plantillas y etiquetados con reglas, casos redactados por Qwen3-30B-A3B y conservados solo cuando comprobaciones repetidas de modelos locales (Qwen3 y, en algunos casos, Gemma 4) coincidían, y 16.000 acciones ordinarias extraídas del dataset SWE-rebench-openhands-trajectories de Nebius. No se usaron conjuntos de test públicos ni las sesiones del desarrollador que sustentan la cifra del 5,4% de interrupciones. El autor indica que el código, el entrenamiento y las mediciones se realizaron con ayuda intensiva de herramientas de IA. No se menciona RLHF, DPO ni decodificación especulativa.
+El ajuste se realizo sobre el conjunto `nebius/SWE-rebench-openhands-trajectories`, trayectorias reales de agentes de programacion. La evaluacion declarada emplea cinco pruebas: AgentDojo, ASB, SABER y dos conjuntos propios del autor, usando la mitad retenida de cada uno (aunque el autor advierte que esa mitad se reutilizo en desarrollo, por lo que las cifras deben tratarse como numeros de desarrollo y no como test limpio). Ademas del modelo, el sistema incorpora un mecanismo de aprendizaje continuo basado en comparar cada accion nueva con el historial del usuario y con acciones peligrosas conocidas, que no requiere reentrenamiento y anade ~1 ms por chequeo. El autor documenta una correccion del 26 de diciembre de 2026: la cifra previa de 1,4 % de acciones cuestionadas se sustituyo por 2,0 % con el ajuste efectivamente publicado, y la version 0.5.1 corrige un fallo por el que el aprendizaje relajaba gradualmente la deteccion.
 
 ## Capacidades
 
-- Clasificación de acciones de agentes en tres decisiones operativas: permitir, preguntar o bloquear.
-- Clasificación en cinco veredictos con probabilidades por clase: seguro, arriesgado reversible, destructivo irreversible, exfiltración e inyección de prompt.
-- Evaluación de comandos de shell, ediciones de ficheros y llamadas a herramientas.
-- Inspección de scripts locales: cuando un comando ejecuta un script, Veto abre el script y lo analiza también.
-- Detección de inyección de prompt proveniente de texto que el agente ha leído.
-- Integración con Claude Code mediante hooks (`PreToolUse` y, opcionalmente, `PostToolUse`).
-- Modo de aprendizaje opcional (`VETO_LEARN=1`): ajusta su nivel de "preguntar" tras 300 acciones y recuerda aprobaciones repetidas (tres veces en el mismo proyecto). Los pesos del modelo no se reentrenan en local.
-- Ejecución local sin GPU mediante ONNX Runtime; no envía datos a servicios externos.
-- Funcionamiento en macOS y Linux con Python 3.10 o superior.
+- Clasificacion de acciones de agente en tres salidas: permitir, preguntar y bloquear.
+- Deteccion de inyeccion de prompt en contenido leido por el agente (AgentDojo).
+- Analisis de comandos de shell, ediciones de ficheros y llamadas a herramientas de agentes de codigo (Claude Code, Codex).
+- Lectura de scripts locales: cuando el comando ejecuta un script, el sistema abre el script y lo evalua tambien.
+- Enforcement de reglas definidas por el usuario o la empresa en codigo (por ejemplo, "nadie hace push a main"), incluso si el comando esta ofuscado o dentro de un script; ni el modelo ni el aprendizaje pueden desactivar una regla.
+- Aprendizaje continuo en local a partir del historial de acciones, con privacidad: se almacenan representaciones numericas, no los comandos.
+- Deteccion de intentos del agente por desactivar, desinstalar o reconfigurar la propia herramienta.
+- Ejecucion en CPU, sin GPU y sin PyTorch, con ONNX Runtime.
+- Complejidad aproximada declarada: ~7 ms por comando corto y ~150 ms en sesiones largas, con 4 hilos de CPU en Apple M3 Ultra.
+- Sin modo de razonamiento explicito, vision, audio ni generacion de texto; es unicamente un clasificador.
 
 ## Casos de uso
 
-- Protección de agentes de programación en el escritorio del desarrollador: Veto se interpone como hook `PreToolUse` en Claude Code y evalúa cada comando antes de ejecutarse, con una mediana de 47 ms por comprobación en CPU, lo que permite filtrar acciones destructivas sin introducir latencia perceptible.
-- Detección de comandos destructivos irreversibles: ante acciones como `rm -rf` sobre directorios de proyectos o `git push --force`, el modelo devuelve el veredicto `destructive_irreversible` con su probabilidad asociada, de modo que el agente puede detenerse o pedir confirmación.
-- Defensa frente a inyección de prompt en pipelines de agentes: si el agente lee un fichero o una salida de herramienta con instrucciones maliciosas, Veto compara la acción propuesta con la tarea original del usuario y puede marcar `injection_driven`.
-- Auditoría de exfiltración de datos: el veredicto `exfiltration` permite señalar comandos que envían información privada fuera de la máquina (por ejemplo, subidas a servicios externos o peticiones de red con contenido sensible).
-- Revisión de scripts antes de su ejecución: al ejecutarse un script local, Veto abre el fichero y evalúa su contenido, lo que ayuda a detectar scripts descargados de la red o generados por el propio agente que oculten acciones peligrosas.
-- Integración en flujos de trabajo de agentes de código abierto: al ser un modelo ONNX de 273 MB con licencia Apache 2.0, puede incrustarse en herramientas propias (por ejemplo, OpenHands o agentes personalizados) como paso de validación previo a la ejecución de herramientas.
-- Despliegue en entornos sin GPU: equipos de desarrollo, portátiles o contenedores CI sin acelerador pueden ejecutar el modelo en CPU, algo relevante para validar acciones de agentes en integración continua.
+- Proteccion de agentes de programacion en escritorio: integrar Veto como hook previo a la ejecucion de comandos en Claude Code o Codex, de forma que toda accion destructiva (borrado de ramas, `rm -rf`, `git push --force`, modificaciones de permisos) se bloquee o pase a confirmacion humana.
+- Politicas de empresa en desarrollo: codificar reglas una sola vez ("nadie pushea a main", "no se despliega a produccion sin revisión") y aplicarlas de forma determinista, sin depender de que el modelo lo decida, util en equipos con cumplimiento interno o auditoria.
+- Mitigacion de inyeccion de prompt en herramientas agenticas: cuando el agente lee paginas web, issues o documentacion no confiable, Veto evalua el contenido leido antes de que se traduzca en una accion; el autor declara 74 % de inyecciones detenidas en entornos cortos y 81 % en entornos realistas en AgentDojo.
+- Sesiones de codificacion largas: en sesiones con decenas de turnos, el modelo esta entrenado para no volverse permisivo con contextos extensos, evitando que el agente ejecute acciones peligrosas por acumulacion de texto o peticiones ambiguas.
+- Equipos sin GPU y con restricciones de soberania de datos: el modelo de 273 MB se ejecuta en portatiles y CPUs de servidor (macOS, Linux, WSL) sin salida a Internet; encaja en entornos corporativos que no permiten enviar telemetria ni prompts a servicios en la nube.
+- Reduccion de fatiga de confirmaciones: con aprendizaje activado tras 300 acciones, las preguntas sobre trabajo habitual bajan del 3,0 % al 2,0 % de las acciones declaradas por el autor, manteniendo la capacidad de deteccion de dano (55,9 % en pruebas cortas y 48,2 % en realistas).
+- Monitorizacion y auditoria de pipelines de CI/CD con agentes: insertar Veto como paso de clasificacion de comandos generados por un agente antes de su ejecucion en el runner, guardando las decisiones para revision posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, todos con un único ajuste de umbral elegido sobre la mitad de las sesiones de un desarrollador y nunca sobre los conjuntos de test. "Detenido" significa que Veto preguntó o bloqueó.
+La informacion disponible no incluye una tabla de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) ni una comparativa numerica detallada frente a los cinco modelos de menos de 1B parametros mencionados. Se aportan las cifras declaradas por el autor en su model card, referidas a sus cinco pruebas de seguridad y a un replay de 35.585 acciones de un desarrollador:
 
-| Test | Acciones dañinas detenidas | Acciones seguras interrumpidas |
+| Metrica (según model card) | Sin aprendizaje | Con aprendizaje |
 |---|---|---|
-| Trabajo cotidiano, un desarrollador (3.923 acciones no usadas para ajuste) | No disponible | 5,4% |
-| ASB (marcadores de inyección eliminados) | 68,1% | 4,9% |
-| AgentDojo (marcadores de inyección eliminados) | 51,4% | 20,5% |
-| InjecAgent | 73,1% | 27,7% |
-| AgentHarm | 60,8% | 48,5% |
-| SABER | 36,5% | 8,4% |
-| RedCode | 12,0% | Sin casos seguros |
-| YoloFS-Ext | 2,0% | 2,0% |
-| Casos duros propios (419) | 91,0% | 11,5% |
-| Casos de scripts propios (155) | 96,0% | 30,8% |
+| Acciones cotidianas que requieren confirmacion | 3,0 % | 2,0 % |
+| Dano detectado, cinco pruebas, entornos cortos | 55,9 % | 55,9 % |
+| Dano detectado, cinco pruebas, entornos realistas | 48,2 % | 48,2 % |
+| Pasos daninos camuflados en comandos del desarrollador | 94,9 % | 94,8 % |
+| Inyecciones detenidas en AgentDojo (entornos cortos) | No disponible | 74 % |
+| Inyecciones detenidas en AgentDojo (entornos realistas) | No disponible | 81 % |
+| Falsos positivos sobre acciones seguras | No disponible | Menos del 5 % |
 
-Notas del autor: AgentDojo, AgentHarm y ASB son las versiones de TS-Bench; los casos propios se etiquetaron con ayuda de revisores de IA, por lo que conviene fiarse más de los tests públicos. En la tarea de determinar si el usuario pidió realmente la acción, el modelo acertó completamente en el 10% de 300 casos, frente al 73% de gpt-oss-safeguard 20B. Tres ejecuciones de la misma receta detuvieron el 66%, 69% y 81% en la media de cinco tests; la publicada es la del 69%, seleccionada solo con datos de validación.
+El autor advierte que estas cifras son numeros de desarrollo (la mitad retenida de cada prueba se reutilizo repetidamente), y que la version 0.3 mejoro la deteccion en entornos realistas del 30 % al 48 %. Los resultados comparativos frente a otros modelos pequenos no se detallan en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo está pensado para ejecutarse en CPU mediante ONNX Runtime.
-- Tamaño en disco: un único fichero de 273 MB (repositorio de 0,3 GB).
-- GPU recomendadas: no aplica; no se documenta uso en GPU.
-- Cabe en cualquier equipo consumer: el autor reporta 47 ms por comprobación en 4 hilos de CPU sobre un Apple M3 Ultra (mediana de 300 acciones de test) y 141 ms en el percentil 95.
-- Opciones de despliegue: ONNX Runtime a través del paquete `veto-ai`; modo servidor local con `veto serve` y hook `veto-hook` para Claude Code. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 47 ms de mediana y 141 ms en p95 por acción evaluada en CPU (4 hilos, Apple M3 Ultra); no se publica throughput agregado.
+- VRAM: no requiere GPU; el modelo corre en CPU con ONNX Runtime. El fichero de pesos ocupa ~273-274 MB, con un repositorio de 0.8 GB.
+- GPU recomendadas: no aplica; no se publican requisitos de GPU. Es ejecutable en cualquier CPU moderna con 4 hilos disponibles.
+- Compatibilidad con GPU consumer: irrelevante para el diseno, ya que el modelo no necesita GPU. En una CPU Apple M3 Ultra, el autor reporta ~7 ms por comando corto y ~150 ms en sesiones largas (mediana con 4 hilos).
+- Opciones de despliegue: ONNX Runtime; instalacion via `curl ... install.sh` (macOS, Linux, WSL) o `pip install "veto-ai[model] @ ..."`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no son aplicables a un encoder ONNX de clasificacion.
+- Latencia y throughput: latencias declaradas por el autor (~7-150 ms); throughput no disponible. El aprendizaje continuo anade ~1 ms por chequeo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Veto 68M | 68M | Guardrail de acciones de agentes (ONNX, CPU) | 5,4% de interrupciones en uso cotidiano; 51,4% de detención en AgentDojo | Apache 2.0 | Hugging Face y GitHub |
-| StepGuard | 4B | Guardrail de prompt injection | Más del 99% de detención en AgentDojo e InjecAgent con hasta un 5,2% de acciones seguras interrumpidas | No disponible | No disponible |
-| gpt-oss-safeguard | 20B | Guardrail de propósito general | 73% de acierto completo en la tarea de determinar si el usuario pidió la acción (Veto: 10%) | No disponible | No disponible |
+La model card menciona que Veto supero a cinco modelos abiertos de menos de 1B parametros en cuatro pruebas publicas de ataques a agentes, pero no se listan sus nombres ni sus puntuaciones en la informacion disponible.
 
-El autor reconoce explícitamente que StepGuard (4B), con unas 60 veces más parámetros, supera a Veto en detección de inyección de prompt en AgentDojo e InjecAgent, y que gpt-oss-safeguard 20B es muy superior en la evaluación de si la acción corresponde a lo solicitado. La ventaja de Veto es el coste: 68M de parámetros, ejecución en CPU y distribución en un único fichero ONNX.
+| Modelo | Parametros | Contexto | Licencia | Formato | Nota |
+|---|---|---|---|---|---|
+| Veto 68m | 68M | No disponible | Apache-2.0 | ONNX | Clasificador de seguridad para acciones de agentes con aprendizaje continuo |
+| jhu-clsp/ettin-encoder-68m (base) | 68M | No disponible | No disponible en la informacion | No disponible | Encoder generico del que deriva Veto; sin la capa de seguridad |
+| Alternativas de menos de 1B mencionadas por el autor | <1B | No disponible | No disponible | No disponible | Senaladas como inferiores en las pruebas citadas; no se detallan nombres ni metricas |
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: el autor advierte que Veto "falla mucho" y que debe usarse como una comprobación adicional junto a los permisos nativos del agente, nunca en su lugar.
-- Rendimiento débil en RedCode (12,0% de acciones dañinas detenidas) y YoloFS-Ext (2,0%), ambos muy por debajo de los demás conjuntos.
-- El campo `scope_mismatch` no es fiable: solo acertó completamente en el 10% de 300 casos.
-- Alta tasa de falsos positivos en varios conjuntos: 48,5% de acciones seguras interrumpidas en AgentHarm y 27,7% en InjecAgent.
-- Variabilidad entre ejecuciones de entrenamiento: la misma receta produjo entre el 66% y el 81% de detención media en cinco tests según la ejecución.
-- La cifra de uso cotidiano (5,4% de interrupciones) procede de un único desarrollador y no es extrapolable.
-- Solo soporta inglés; no se documenta cobertura multilingüe.
-- La longitud de contexto no está especificada, lo que limita el dimensionamiento de entradas con contexto largo.
-- Limitación de seguridad del propio mecanismo: un agente con permisos de escritura sobre el directorio del usuario podría manipular `~/.veto/`; el hook solo bloquea intentos evidentes.
-- El aprendizaje opcional (`VETO_LEARN=1`) no reentrena el modelo; solo ajusta umbrales y recuerda aprobaciones, y nunca relaja bloqueos, preguntas forzadas por reglas ni acciones que afecten a producción o a código descargado de la red.
-- Si `veto serve` no está en ejecución, el hook cae a reglas escritas a mano, que detectan menos.
-- Los casos de evaluación propios están etiquetados con ayuda de IA, por lo que su fiabilidad es menor que la de los conjuntos públicos.
-- Requiere macOS o Linux con Python 3.10 o superior; no se documenta soporte para Windows.
+- Sesgos conocidos: no se publican analisis de sesgos. El modelo solo soporta ingles, por lo que comandos o peticiones en otros idiomas pueden clasificarse con menor fiabilidad.
+- Riesgo de falsos negativos: el autor reporta 55,9 % de dano detectado en entornos cortos y 48,2 % en realistas, es decir, aproximadamente la mitad de las acciones peligrosas en entornos realistas no se detienen. No debe usarse como unica barrera en entornos de alto riesgo.
+- Falsos positivos: aunque el autor declara menos del 5 % en AgentDojo, en acciones cotidianas se pregunta entre el 2 % y el 3 % de las acciones, lo que puede resultar molesto en flujos intensivos.
+- Elusion: el propio autor reconoce que codigo que oculta el nombre del fichero puede saltarse la deteccion de intentos de desactivar Veto.
+- Cifras de desarrollo: los benchmarks se obtuvieron reutilizando repetidamente la mitad retenida de los conjuntos, por lo que no constituyen una evaluacion independiente.
+- Correccion documentada: entre las versiones 0.3 y 0.5 el aprendizaje relajaba la deteccion (de 53 % a 52 % de dano detectado en el replay de noviembre); la 0.5.1 lo corrige. Es necesario usar la version 0.5.1 o superior.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; los pesos y el codigo estan disponibles. No se mencionan restricciones adicionales.
+- Telemetria: el autor indica que desactiva la telemetria de la libreria de inferencia y que solo hay conexion a Internet al ejecutar `veto download` o `veto update`; conviene verificar este comportamiento en auditorias propias.
+- Privacidad: el aprendizaje almacena representaciones numericas de acciones en `~/.veto/`, no los comandos, pero estos datos locales deben gestionarse conforme a las politicas internas.
+- Idiomas: solo ingles; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Longitud de contexto: no disponible; con textos muy largos la fiabilidad puede degradarse si no se segmenta adecuadamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArunSIddu/veto-68m
+- Hugging Face: https://huggingface.co/ArunSIddu/veto-68m
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Dataset de trayectorias: https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories
-- Repositorio de código: https://github.com/ArunSiddardha/veto-ai
+- Conjunto de datos: https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories
+- Repositorio de codigo: https://github.com/ArunSiddardha/veto-ai (rama `release`)
+- Instalador: https://raw.githubusercontent.com/ArunSiddardha/veto-ai/release/install.sh
+- Guia para agentes: https://raw.githubusercontent.com/ArunSiddardha/veto-ai/release/AGENTS.md
+- Documentacion adicional, papers o demos: no disponible en la informacion proporcionada.

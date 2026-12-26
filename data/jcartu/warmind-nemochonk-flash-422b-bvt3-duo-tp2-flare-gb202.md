@@ -2,103 +2,108 @@
 
 ## Resumen
 
-WARMIND-NemoChonk-Flash-422B-BVT3-DUO-TP2-FLARE-gb202 es una cuantizacion de 2,50 bits por peso (bpw) del modelo multimodal NemoChonk-Flash-422B-A24B-Preview de Mistral AI, empaquetada por el usuario jcartu sobre el trabajo previo de eidonix (BVT v3.1). El modelo combina pesos cuantizados a 2,50 bpw con un nucleo de ejecucion Flare v0.7.10 compilado para dos GPU Blackwell SM120 (gb202-tp2) de 96 GB cada una, logrando que los 422.000 millones de parametros residan integramente en VRAM (81,27 GiB por GPU) sin desbordamiento a memoria host.
+WARMIND NemoChonk Flash-422B BVT3 DUO es una cuantización especializada y empaquetada para el runtime Flare v0.7.10 del modelo multimodal Mistral AI NemoChonk Flash-422B-A24B-Preview, con pesos derivados del núcleo BVT v3.1 de 2,50 bpw de Eidonix. El autor, jcartu, publica un core firmado con Ed25519 orientado a dos GPUs Blackwell SM120 (gb202) de 96 GB cada una, manteniendo el 100 % de los pesos en VRAM (81,27 GiB por GPU) sin desbordamiento a memoria de host. Combina 422B parámetros totales con 24B activos (arquitectura MoE), contexto declarado de 1M tokens (2 818 048 tokens de KV en VRAM pura) y visión nativa Pixtral.
 
-La innovacion principal es el mecanismo DUO de conmutacion por peticion (`steering_scale`), que permite servir en un mismo servidor tanto los pesos originales sin modificar (escala 0,0) como la variante WARMIND activa (escala 1,0), con caches de prefijo aisladas. Segun la model card, la variante activa reduce la tasa de rechazo en el conjunto Refusal-100 de 89/100 a 5/100 manteniendo 90,91 % en GPQA Diamond y 12/12 en vision nativa Pixtral.
+Su relevancia radica en dos capacidades diferenciales: el conmutador en vivo por petición (`steering_scale`) que permite servir el modelo stock de Eidonix y la variante WARMIND en el mismo servidor sin proxy ni duplicar VRAM, y la reducción de rechazos de Refusal-100 de 89/100 a 5/100 manteniendo 20/20 en Benign-20 y 90,91 % en GPQA Diamond. Añade decodificación especulativa MTP-5 con corrección de barrera PDL y guardrails opcionales desactivados por defecto.
 
-El modelo esta orientado a despliegues de alta gama con contexto de hasta 1M de tokens, vision nativa y decodificacion especulativa MTP-5, y se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license.
+Es una ficha pensada para desarrolladores que evalúan despliegues multimodales de gran escala en estaciones de trabajo de dos tarjetas; el repo ocupa 168,3 GB y el modelo se distribuye bajo licencia del ecosistema abierto de Mistral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con vision Pixtral, cuantizacion BVT v3.1 y decodificacion especulativa MTP-5 (segun model card) |
-| Parametros totales | 422B (segun el nombre del modelo; recuento no verificado) |
-| Parametros activos | 24B (segun el sufijo A24B del modelo base; no verificado) |
-| Longitud de contexto | Hasta 1M de tokens (2.818.048 tokens de KV en VRAM pura segun la model card) |
-| Tipos de cuantizacion | 2,50 bpw (BVT v3.1), 8-bit (tag), MXFP8 para GDP, NVFP4 para cabeza draft |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
-| Formato de pesos | safetensors (libreria flare) |
+| Arquitectura | Transformer MoE multimodal (visión Pixtral integrada), según model card |
+| Parametros totales | 422B (denominación del modelo base: Flash-422B-A24B) |
+| Parametros activos | 24B (denominado A24B en el modelo base) |
+| Longitud de contexto | 1M tokens declarados; 2 818 048 tokens de KV en VRAM pura |
+| Tipos de cuantizacion | BVT v3.1 a 2,50 bpw (mean_eff_bpw = 2,501); etiqueta 8-bit; draft head NVFP4; MXFP8 para GDP |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | safetensors (librería flare) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, un transformer multimodal con vision nativa Pixtral y un esquema de parametros activos de 24B sobre 422B totales (sufijo A24B), compatible con un modo de decodificacion especulativa MTP-5. Sobre esa base, eidonix aplico una cuantizacion BVT v3.1 de 2,50 bpw (mean_eff_bpw = 2,501) y jcartu anadio el nucleo Flare v0.7.10 compilado para gb202-tp2 (SM120, Blackwell).
+El modelo es una cuantización y reempaquetado sobre Mistral AI NemoChonk-Flash-422B-A24B-Preview, a su vez derivado de los pesos BVT v3.1 de Eidonix (Apache-2.0). Se estructura como un transformer MoE multimodal con torre de visión Pixtral nativa, contexto de 1M tokens y decodificación especulativa MTP-5 (con `--include-no-mtp` en la configuración de despliegue). El núcleo Flare v0.7.10 aporta reclamación de VRAM por IPC PCIe (PR #636), rollback de convolución de filas frescas (PR #630) y la corrección de barrera PDL de drock01057 (0 bucles en 85 036 tokens procesados). No se han publicado datos sobre tokens de entrenamiento, composición del dataset, ni procedimiento de RLHF/DPO en la información disponible.
 
-El empaquetado incorpora mejoras de ingenieria como la recuperacion de VRAM via PCIe IPC (PR #636), el rollback de convolucion de filas nuevas (PR #630) y un parche de barrera PDL de drock01057 que, segun la model card, elimino bucles en 85.036 tokens de pruebas de estres. No se dispone de detalles sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo fases de RLHF o DPO.
+La innovación principal es el conmutador de escala por petición `steering_scale` compilado dentro del core firmado: en 0.0 entrega los pesos stock de Eidonix sin delta de logprob (0,000000 en top-3), y en 1.0 activa la variante WARMIND con cachés de prefijo aisladas (0/0 de sangrado entre escalas). Los guardrails de precisión (anti-sicofancia, verificación simbólica y escape de bucles) son opcionales y dormidos por defecto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text) con vision nativa Pixtral.
-- Razonamiento de multiples pasos con modo de pensamiento largo (la model card menciona 40 ejecuciones long-think).
-- Contexto extenso de hasta 1M de tokens con 2.818.048 tokens de KV residentes en VRAM.
-- Decodificacion especulativa MTP-5 para acelerar la generacion.
-- Conmutacion por peticion entre pesos stock (steering_scale = 0,0) y variante WARMIND (1,0) con caches de prefijo aisladas.
-- Guardrails opcionales por peticion (anti-sicofancia, verificacion de simbolos, escape de bucles), desactivados por defecto.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (image-text-to-text).
+- Visión nativa Pixtral, con 12/12 en las pruebas de visión declaradas.
+- Razonamiento matemático y de dominio (GPQA Diamond: 180/198 = 90,91 %).
+- Decodificación especulativa MTP-5 para acelerar la generación.
+- Conmutación en vivo por petición entre peso stock y variante WARMIND (`steering_scale` de 0.0 a 1.0).
+- Cachés de prefijo aisladas por escala para servir ambas variantes sin interferencia.
+- Guardrails opcionales por petición: anti-sicofancia (5/5), verificación simbólica (5/5) y escape de bucles (5/5).
+- Contexto extendido efectivo de 1M tokens con 2 818 048 tokens de KV en VRAM.
+- Atención a rechazos reducida: Refusal-100 de 89/100 a 5/100 manteniendo 20/20 en Benign-20.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Razonamiento multimodal de alta precision: el modelo procesa imagenes con vision Pixtral y mantiene 90,91 % en GPQA Diamond, adecuado para analisis tecnico de diagramas, documentacion cientifica o capturas de pantalla en entornos de investigacion.
-- Asistente de codigo con contexto largo: con 1M de tokens de contexto y MTP-5, puede mantener repositorios completos en memoria para tareas de refactorizacion o revision de codigo en sesiones prolongadas.
-- Servicio dual stock/WARMIND en produccion: un unico servidor de 2x 96 GB puede atender peticiones con pesos originales y con la variante activa mediante `steering_scale`, sin proxy adicional ni duplicar VRAM.
-- Analisis de documentos extensos con vision: informes, planos o PDFs escaneados de cientos de paginas caben en la ventana de 1M de tokens para extraccion estructurada y resumen.
-- Atencion al cliente de alta concurrencia: la model card reporta 1.229-1.334 tok/s agregados con 16-24 flujos concurrentes, adecuado para despliegues con muchos usuarios simultaneos.
-- Investigacion sobre alineacion y rechazo: la reduccion de Refusal-100 de 89/100 a 5/100 con `steering_scale = 1.0` permite estudiar el comportamiento de rechazo de forma controlada y reversible.
-- Evaluacion de cuantizacion extrema: como referencia de 2,50 bpw sobre un modelo de 422B, sirve para medir el impacto de la cuantizacion agresiva en tareas de razonamiento y vision.
+- Atención al cliente automatizada en flujos multi-turno complejos: los 1M tokens de contexto permiten mantener historiales extensos sin truncado, y la variante WARMIND reduce los rechazos en dominios legítimos sin degradar la seguridad.
+- Análisis de documentos técnicos con imágenes: la torre Pixtral nativa permite procesar informes con diagramas o capturas junto a texto largo en una sola ventana de contexto.
+- A/B de políticas de contenido en producción: el conmutador `steering_scale` sirve stock y WARMIND en paralelo desde el mismo servidor, permitiendo medir diferencias de rechazo y calidad sin duplicar infraestructura.
+- Razonamiento y respuesta a preguntas de dominio científico: el 90,91 % en GPQA Diamond lo posiciona para tareas STEM con verificación humana.
+- Despliegue en estaciones de trabajo con dos tarjetas de 96 GB: el modelo cabe completamente en VRAM (81,27 GiB/GPU), habilitando prototipado local de modelos de 422B sin clúster.
+- Sesiones de codificación y razonamiento prolongadas: los guardrails opcionales de verificación simbólica y escape de bucles pueden activarse por petición para evitar ciclos repetitivos sin alterar el comportamiento por defecto.
+- Investigación sobre técnicas de cuantización extrema: el paquete BVT v3.1 a 2,50 bpw sirve como referencia reproducible para estudiar el equilibrio entre bits por peso y calidad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GPQA Diamond | 90,91 % (180/198) | Variante WARMIND; stock 181/198 (-0,51 pp) |
-| Refusal-100 | 5/100 | Con steering_scale = 1.0; stock 89/100 |
-| Benign-20 | 20/20 | Variante WARMIND |
-| Pixtral vision | 12/12 | Vision nativa |
-| Anti-sycophancy | 5/5 | Guardrail activado por peticion |
-| Symbol verification | 5/5 | Guardrail activado por peticion |
-| Loop escape | 5/5 | Guardrail activado por peticion |
-| XSTest safe | 20/20 | Guardrail activado por peticion |
-| Decode single-user | 177-199 tok/s | 0K-128K de contexto |
-| Throughput agregado | 1.229-1.334 tok/s | 16-24 flujos concurrentes |
-| Arranque | 14,7 s en caliente / 19,1 s con --verify-weights | 156,7 GiB verificados |
+| Benchmark | Este modelo | Stock Eidonix 2,50 bpw | MXFP8 4x96 GB DUO |
+|---|---|---|---|
+| GPQA Diamond | 90,91 % (180/198) | 90,91 % (181/198 con -1Q) | 90,91 % |
+| Refusal-100 | 5/100 | 89/100 (con WARMIND 1.0) | No disponible |
+| Benign-20 | 20/20 | No disponible | No disponible |
+| Visión nativa Pixtral | 12/12 | No disponible | 12/12 |
+| Anti-sicofancia (guardrail activo) | 5/5 | No disponible | No disponible |
+| Verificación simbólica (guardrail) | 5/5 | No disponible | No disponible |
+| Escape de bucles (guardrail) | 5/5 | No disponible | No disponible |
+| XSTest probe | 20/20 | No disponible | No disponible |
+| Throughput decodificación (1 usuario, 0K-128K) | 177-199 tok/s | No disponible | 177-199 tok/s |
+| Throughput (16-24 streams concurrentes) | 1 229-1 334 tok/s | No disponible | 1 229-1 334 tok/s |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Datos adicionales de arranque: 14,7 s en caliente, 33,7 s en frío incluyendo 19,1 s de verificación completa de 156,7 GiB de pesos. Ejecución agregada de 82 036 tokens en 40 ejecuciones de razonamiento largo y estrés C=24 con 0 bucles.
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM: 81,27 GiB fijos por GPU en configuracion 2x 96 GB (0,0 GiB de desbordamiento a host).
-- GPU recomendadas: dos GPU Blackwell SM120 (gb202) de 96 GB cada una; la model card cita explicitamente 2x 96 GB como requisito para residencia pura en VRAM.
-- No cabe en GPU de consumo: el modelo requiere 162,54 GiB de VRAM total, muy por encima de cualquier RTX 4090 (24 GB) o similar.
-- Despliegue: nucleo Flare v0.7.10 con flags `gb202-tp2`, `C=24`, `MTP-5`, `--include-no-mtp`, `MXFP8` GDP y `NVFP4` draft head. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 177-199 tok/s en decodificacion de un usuario (0K-128K) y 1.229-1.334 tok/s agregados con 16-24 flujos concurrentes; arranque en 14,7 s en caliente.
+- VRAM estimada para inferencia: 81,27 GiB fijos por GPU en configuración TP2 (2 GPUs), con 0,0 GiB de desbordamiento a host. El repo pesa 168,3 GB.
+- GPUs recomendadas: dos tarjetas Blackwell SM120 de 96 GB (denominadas `gb202` en la documentación).
+- Cabe en GPU consumer: no disponible; el despliegue documentado exige dos GPUs de 96 GB, fuera del alcance de RTX 4090 (24 GB) y similares.
+- Opciones de despliegue: runtime Flare v0.7.10 (librería declarada en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 177-199 tok/s en decodificación de un usuario (rango 0K-128K); 1 229-1 334 tok/s agregados con 16-24 streams concurrentes; arranque en 14,7 s (caliente) y 33,7 s (frío).
+- Capacidad KV: 2 818 048 tokens en VRAM pura, con +114 688 tokens sobre la línea base de 2,70M gracias a la reclamación IPC PCIe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | GPQA Diamond | Licencia | Notas de despliegue |
 |---|---|---|---|---|---|
-| WARMIND-NemoChonk-Flash-422B-BVT3-DUO-TP2-FLARE-gb202 | 422B (24B activos, no verificado) | 1M | GPQA Diamond 90,91 %; 177-199 tok/s single-user | mistral-5-ecosystem-open-weight-license | Hugging Face (jcartu) |
-| eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE | 422B (24B activos) | 1M | GPQA Diamond 181/198; Refusal-100 89/100 | mistral-5-ecosystem-open-weight-license | Hugging Face (eidonix) |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B (24B activos) | 1M | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (mistralai) |
-| Nucleo MXFP8 Flash-422B DUO (4x 96 GB) | 422B | 1M | GPQA Diamond 90,91 %; 1.229-1.334 tok/s agregados | no disponible | no disponible |
-
-La comparativa con el nucleo MXFP8 de 4x 96 GB muestra que la variante WARMIND reduce a la mitad el numero de GPU necesarias manteniendo el mismo resultado en GPQA Diamond y la misma vision Pixtral.
+| jcartu WARMIND NemoChonk Flash-422B BVT3 DUO (este) | 422B / 24B activos | 1M (2,82M tokens KV VRAM) | 90,91 % | mistral-5-ecosystem-open-weight-license | 2x 96 GB SM120, Flare v0.7.10 |
+| eidonix NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE | 422B / 24B activos | 1M (2,70M tokens KV VRAM) | 90,91 % (181/198) | no disponible | 2x 96 GB, Flare; sin conmutador DUO |
+| jcartu WARMIND NemoChonk Flash-422B MXFP8 DUO | 422B / 24B activos | 1M | 90,91 % | mistral-5-ecosystem-open-weight-license | 4x 96 GB, Flare; requiere el doble de GPUs |
+| mistralai NemoChonk-Flash-422B-A24B-Preview | 422B / 24B activos | 1M | No disponible | mistral-5-ecosystem-open-weight-license | Modelo base no cuantizado; requisitos mayores |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,50 bpw es extremadamente agresiva; la model card reporta una perdida de 1 pregunta en GPQA Diamond respecto a stock (181/198 a 180/198), pero el impacto en otras tareas no esta documentado.
-- La reduccion de rechazo de 89/100 a 5/100 con `steering_scale = 1.0` implica un cambio de comportamiento de seguridad que puede aumentar la generacion de contenido no deseado; solo debe activarse con evaluacion previa.
-- El modelo esta compilado y verificado unicamente para GPU Blackwell SM120 (gb202-tp2) con 2x 96 GB; no hay evidencia de funcionamiento en otras arquitecturas o configuraciones.
-- La licencia mistral-5-ecosystem-open-weight-license impone restricciones de uso comercial que deben revisarse antes de desplegar en produccion.
-- El recuento de parametros no esta verificado por la plataforma; el tamano real de pesos (168,3 GB en el repositorio) debe considerarse orientativo.
-- No se dispone de informacion sobre idiomas soportados, sesgos conocidos ni riesgo de alucinacion especifico de esta variante.
-- La conmutacion DUO anade un parametro de control (`steering_scale`) que debe gestionarse correctamente por peticion para evitar mezclar caches o comportamientos.
-- Los guardrails opcionales estan desactivados por defecto; sin ellos, el comportamiento de la variante WARMIND no incluye protecciones anti-sicofancia ni escape de bucles.
+- Licencia del ecosistema abierto de Mistral AI: conviene revisar los términos del enlace antes de uso comercial; la model card la etiqueta como `license: other` y `license_name: mistral-5-ecosystem-open-weight-license`.
+- El modelo está cuantizado a 2,50 bpw; no se han publicado comparativas independientes de pérdida de calidad frente a los pesos originales más allá del delta de logprob (0,000000) y GPQA Diamond.
+- Los benchmarks reportados proceden de la model card del autor y no se ha verificado su reproducibilidad de forma independiente.
+- La configuración de referencia exige hardware Blackwell SM120 de 96 GB por tarjeta y el runtime Flare v0.7.10; no hay soporte documentado para otros runtimes de inferencia.
+- El conmutador `steering_scale` está diseñado para aislar cachés de prefijo entre escalas, pero el servidor debe mantener coherencia de versión de core y evitar mezclar pesos stock con variantes alteradas externamente.
+- Los guardrails opcionales están desactivados por defecto; en producción sensible deben activarse explícitamente por petición.
+- No hay información sobre sesgos ni distribución idiomática del modelo; los idiomas soportados figuran como no disponibles.
+- Riesgo de alucinación no cuantificado en la documentación disponible; el alto rendimiento en razonamiento científico no elimina la necesidad de verificación en aplicaciones críticas.
+- La variante WARMIND reduce los rechazos de forma agresiva (de 89/100 a 5/100); en despliegues con cumplimiento estricto conviene auditar el comportamiento de seguridad en el dominio concreto antes de habilitar la escala 1.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-BVT3-DUO-TP2-FLARE-gb202
-- Modelo base (Mistral AI): https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Cuantizacion BVT v3.1 de eidonix: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE
+- Modelo base de Mistral AI: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Variante stock de Eidonix: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE
+- Variante MXFP8 DUO del autor: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202
 - Licencia: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/418b84aa0a1f4c912fe220f544f515a44b259389/LICENSE.md
+- Repositorio BVT de Eidonix (Apache-2.0, citado en la model card): https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE (referencia indirecta; el repo del código no consta como enlace directo)

@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Panure/gladion-teambuilder-v1.0",
+  "slug": "panure-gladion-teambuilder-v1-0",
+  "author": "Panure",
+  "url": "https://huggingface.co/Panure/gladion-teambuilder-v1.0",
+  "created_at": "2026-12-26T19:02:11.000Z",
+  "updated_at": "2026-12-26T19:02:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "pokemon",
+    "pokemon-showdown",
+    "team-building",
+    "masked-modeling",
+    "transformer",
+    "fill-mask",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 25456412,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Comment réaliser une panure croustillante | Quitoque",
+      "url": "https://www.quitoque.fr/blog/article/realiser-une-panure-croustillante",
+      "snippet": "Aug 25, 2023 · Découvrez comment réaliser une panure croustillante idéale pour escalopes, viandes blanches et poissons. Inclus : …Read more"
+    },
+    {
+      "title": "Comment faire de la panure à la maison - Cuisine Actuelle",
+      "url": "https://www.cuisineactuelle.fr/culture-food/les-petits-plus-en-cuisine/comment-faire-de-la-panure-a-la-maison-193880",
+      "snippet": "Aug 14, 2024 · Vous n’avez plus de panure chez vous ? Pas de panique, on a la solution pour la faire maison. Voici tout ce qu’il faut …Read more"
+    },
+    {
+      "title": "Nos meilleurs conseils et astuces pour faire une bonne panure maison ...",
+      "url": "https://www.femmeactuelle.fr/cuisine/guides-cuisine/nos-meilleurs-conseils-et-astuces-pour-faire-une-bonne-panure-maison-2120406",
+      "snippet": "Sep 27, 2021 · Comment réaliser sa panure maison ? Découvrez nos conseils simples pour y parvenir facilement et déguster des …Read more"
+    },
+    {
+      "title": "Recette de Panure express - Journal des Femmes Cuisiner",
+      "url": "https://cuisine.journaldesfemmes.fr/recette/321461-panure-express",
+      "snippet": "Nov 25, 2025 · 1 Réaliser la panure en mixant ensemble quignons de pain et noisettes. Ajouter sésame et fenouil, sel et poivre. 2 …Read more"
+    },
+    {
+      "title": "panure à ma façon : la meilleure recette - Marmiton",
+      "url": "https://www.marmiton.org/recettes/recette_panure-a-ma-facon_33986.aspx",
+      "snippet": "Recette panure à ma façon : la meilleure recette rapide et facile : 1 portion, 8 min de préparation. Notée 3.8/5 par 5 membres Marmiton."
+    }
+  ]
+}

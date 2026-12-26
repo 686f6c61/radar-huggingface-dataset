@@ -2,54 +2,55 @@
 
 ## Resumen
 
-Visema-1 es un modelo de reconocimiento visual del habla (VSR, por sus siglas en ingles) de extremo a extremo desarrollado por Asimov Super Intelligence Lab (bajo el identificador harvadeeplabs en Hugging Face). Transcribe video silencioso de un unico hablante a texto a partir exclusivamente de los movimientos de labios y boca, sin ninguna dependencia de audio. El modelo tiene 250,4 millones de parametros y se distribuye con licencia Apache 2.0.
+Visema-1 es un modelo de reconocimiento visual del habla (VSR, *visual speech recognition*) de extremo a extremo, con 250,4 millones de parámetros (`250,383,410`), desarrollado por Asimov Super Intelligence Lab y publicado por el usuario harvadeeplabs en Hugging Face. Su tarea es transcribir vídeo silencioso de un único hablante a texto a partir exclusivamente de los movimientos de labios y boca, sin ninguna dependencia de audio. El modelo se distribuye con licencia Apache-2.0 y está orientado a la accesibilidad, al procesamiento offline y a la privacidad.
 
-La arquitectura combina un frontend visual ResNet 3D/2D, un encoder Conformer de 12 bloques (d=768, 12 cabezas) y un decodificador hibrido de 6 bloques Transformer junto con un scorer de prefijos CTC sobre un vocabulario de 5.049 subpalabras. El pipeline completo es 100 % offline y sin telemetria, con alineamiento affine de la boca en una sola pasada mediante landmarks faciales de MediaPipe y recortes de boca en escala de grises de 96x96 (entrada normalizada de 88x88).
+Técnicamente combina un frontend visual de tipo ResNet 3D/2D, un encoder Conformer de 12 bloques (`d=768`, 12 cabezas) y un decodificador híbrido formado por un Transformer de 6 bloques más un prefix scorer CTC, con un vocabulario de subpalabras de 5.049 entradas. El pipeline incluye alineamiento afín de la boca en una sola pasada: detecta puntos clave faciales con MediaPipe, interpola y suaviza trayectorias entre fotogramas y deforma directamente a recortes de boca en escala de grises de 96×96 (entrada normalizada de 88×88).
 
-Es relevante porque cubre un nicho poco poblado en IA abierta: la lectura de labios automatica con un modelo ligero (250 M de parametros), ejecutable en CPU, con soporte para fusion tardia de dos decodificadores y una aplicacion de escritorio Windows autocontenida (Visema-Studio.exe). La model card no proporciona la longitud de contexto en tokens ni el numero de tokens de entrenamiento.
+Es relevante ahora porque propone un modelo pequeño (250 M de parámetros), ejecutable offline, con pesos en `safetensors` y verificación de metadatos, más una aplicación de escritorio Windows autocontenida (`Visema-Studio.exe`) que incluye el runtime de Python 3.11 y FFmpeg. Está en fase Public Beta y solo soporta inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Frontend visual ResNet 3D/2D + encoder Conformer de 12 bloques (d=768, 12 cabezas) + decodificador Transformer de 6 bloques con CTC prefix scorer |
-| Parametros totales | 250.383.410 (250,4 M) |
+| Arquitectura | Frontend visual ResNet 3D/2D + encoder Conformer de 12 bloques (d=768, 12 cabezas) + decodificador Transformer híbrido de 6 bloques con prefix scorer CTC |
+| Parametros totales | 250,4 millones (250,383,410) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el repo ocupa 1,0 GB) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Visema-1.safetensors) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (con comprobacion de metadatos strict=True y model_name == "Visema-1") |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa video a 25 FPS mediante un filtro fps=25 con conciencia de timestamps (PyAV/FFmpeg), ignorando las pistas de audio. A partir de la cara completa, MediaPipe FaceDetection localiza landmarks faciales, interpola y suaviza las trayectorias entre frames (radio <= 6) y aplica una deformacion affine LMEDS en una sola pasada para obtener un ROI de boca de 96x96 en escala de grises. La entrada final al modelo es un tensor [B, T, 1, 88, 88] tras recorte central, escalado /255 y normalizacion con media 0,421 y desviacion 0,165.
+Visema-1 es un modelo VSR de extremo a extremo que no consume audio en ningún punto del pipeline: nunca decodifica flujos de audio. La entrada visual se procesa mediante un frontend ResNet 3D/2D que alimenta un encoder Conformer de 12 bloques con dimensión de modelo 768 y 12 cabezas de atención. La salida del encoder pasa a un decodificador híbrido de 6 bloques Transformer combinado con un prefix scorer CTC sobre un vocabulario de 5.049 subpalabras, lo que permite generar transcripciones sin necesidad de un modelo de lenguaje externo.
 
-El frontend visual ResNet 3D/2D produce representaciones de 512 dimensiones que se proyectan a 768 mediante una capa lineal; el encoder Conformer de 12 bloques las procesa y alimenta un decodificador hibrido Transformer de 6 bloques junto con un scorer de prefijos CTC sobre un vocabulario de 5.049 subpalabras (unigramas). El modelo incorpora un modo opcional de fusion tardia (Fusion) que re-puntua hipotesis candidatas entre dos checkpoints o plugins de decodificador personalizados. El repositorio incluye una CLI visema-dataset para evaluacion WER con separacion de hablantes y adaptacion ligera de la proyeccion de salida guardada en safetensors.
+El preprocesado se basa en alineamiento afín de la boca en una sola pasada: detección de puntos clave faciales con MediaPipe, interpolación y suavizado de trayectorias entre fotogramas y warping a recortes de boca en escala de grises de 96×96 (normalizados a 88×88). El modelo incorpora además una modalidad opcional de late fusion con doble decodificador, que re-puntúa hipótesis candidatas entre dos checkpoints o plugins de decodificador personalizados, y una CLI `visema-dataset` para evaluación de WER con particiones disjuntas por hablante y adaptación rápida de la proyección de salida.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento, ni sobre si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla el procedimiento de cuantización ni la disponibilidad de versiones GGUF.
 
 ## Capacidades
 
-- Reconocimiento visual del habla de extremo a extremo: transcribe video silencioso de un unico hablante directamente a texto.
-- Soporte de video completo con deteccion y alineamiento automatico de la boca, o modo --cropped para recortes de boca ya preparados.
-- Decodificacion configurable con beam search (por ejemplo, --beam 8).
-- Fusion tardia opcional (--fusion) para re-puntuar hipotesis entre dos checkpoints o plugins de decodificador.
-- Ejecucion 100 % offline y en CPU o GPU, sin telemetria ni dependencia de audio.
-- Interfaz de linea de comandos (visema) con salida JSON y API Python (Visema1).
-- Aplicacion de escritorio Windows autocontenida (Visema-Studio.exe) con WebView2, seguimiento de labios en vivo, visualizacion de forma de onda y exportacion de subtitulos.
-- Evaluacion WER con separacion de hablantes via CLI visema-dataset.
-- No soporta tool calling, function calling, agentes, vision general, audio ni generacion de texto libre.
+- Reconocimiento visual del habla (lectura de labios) de extremo a extremo en vídeo silencioso de un único hablante.
+- Transcripción de vídeo a texto sin audio (zero audio dependency).
+- Alineamiento y seguimiento de labios mediante puntos clave faciales (MediaPipe) con interpolación y suavizado temporal.
+- Decodificación híbrida CTC + Transformer con vocabulario de 5.049 subpalabras.
+- Modo opcional de late fusion con doble decodificador para re-puntuación de hipótesis.
+- Evaluación de WER con particiones disjuntas por hablante mediante la CLI `visema-dataset`.
+- Adaptación rápida de la proyección de salida, guardable en `safetensors`.
+- Capacidades multilingües: solo inglés.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no aplica (modelo de visión, no de lenguaje general).
+- Compatibilidad con formato `safetensors` y verificación estricta de metadatos.
 
 ## Casos de uso
 
-- Subtitulado de video silencioso: el modelo transcribe directamente videos sin pista de audio (por ejemplo, grabaciones de seguridad o material de archivo), ya que el pipeline ignora por completo las pistas de audio y procesa solo los frames de video a 25 FPS.
-- Accesibilidad para personas con discapacidad auditiva: genera subtitulos automaticos de videos donde no existe audio o donde el audio no es fiable, con salida JSON o exportacion de subtitulos desde la aplicacion de escritorio.
-- Comunicacion asistida en entornos ruidosos: transcribe el habla de un unico hablante a partir de la imagen de la boca, lo que permite operar en contextos con ruido extremo donde un ASR clasico falla.
-- Videollamadas y reuniones con privacidad reforzada: el modelo nunca decodifica audio ni envia telemetria, por lo que es adecuado para escenarios donde no se puede procesar la voz del usuario.
-- Analisis forense y de archivo: la CLI visema-dataset permite evaluar WER con separacion de hablantes y adaptar la proyeccion de salida a un dominio concreto (por ejemplo, un corpus de un locutor especifico) guardando el resultado en safetensors.
-- Investigacion en VSR: el modelo sirve como linea base reproducible (250 M parametros, licencia Apache 2.0) para comparar tecnicas de alineamiento de boca, fusion de decodificadores o adaptacion ligera.
-- Despliegue en escritorio sin Python: Visema-Studio.exe incluye pesos, tokenizer, plantilla de landmarks, runtime de Python 3.11 y FFmpeg en un unico ejecutable de ~1,31 GB, lo que facilita su uso en entornos no tecnicos.
+- Accesibilidad para personas con discapacidad auditiva: transcribir vídeos silenciosos a texto en tiempo offline, gracias a un modelo de 250 M de parámetros que puede ejecutarse localmente sin enviar contenido a servicios externos.
+- Transcripción de vídeo en entornos con privacidad reforzada: el modelo nunca decodifica audio ni envía telemetría, por lo que es apto para material clínico, jurídico o de seguridad donde el audio no debe procesarse.
+- Análisis de archivo y forense: transcripción de grabaciones sin pista de audio o con audio dañado, usando solo la información visual de los labios.
+- Investigación en VSR: benchmark reproductible con evaluación de WER entre hablantes disjuntos mediante `visema-dataset`, y experimentación con late fusion de doble decodificador.
+- Aplicaciones de escritorio sin conectividad: la app `Visema-Studio.exe` permite a usuarios no técnicos transcribir vídeo en Windows con seguimiento de labios y exportación de subtítulos.
+- Integración en pipelines de vídeo-to-text: aprovechar el formato `safetensors` y la verificación de metadatos para desplegar inferencia en servidores sin conexión a internet.
+- Generación de subtítulos para contenido mudo o con audio no fiable: el modelo funciona con vídeo de un solo hablante y genera transcripción local.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; con 250,4 M de parametros, los pesos en safetensors ocupan aproximadamente 1 GB (el repositorio completo mide 1,0 GB), por lo que la inferencia en precision completa deberia caber holgadamente en una GPU consumer.
-- GPU recomendadas: no disponible. El modelo se ha disenado para ejecutarse en CPU (device="cpu" en el ejemplo de la API Python) y en GPU.
-- Cabe en GPU consumer: si, por el tamano de parametros (250,4 M) y el formato de pesos; no se especifican modelos concretos.
-- Opciones de despliegue: paquete Python visema (Python 3.11, requirements-lock.txt), CLI visema, API Python Visema1, aplicacion de escritorio Visema-Studio.exe para Windows. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,0 GB, coherente con un modelo de 250 M de parámetros en `safetensors` (fp32/fp16 según el fichero almacenado).
+- GPU recomendadas: no disponible; por tamaño, un modelo de 250 M de parámetros es compatible con GPU de consumo, aunque el frontend ResNet 3D/2D y el encoder Conformer añaden carga computacional de vídeo.
+- ¿Cabe en GPU de consumo?: sí, por tamaño de parámetros; no se especifican requisitos concretos de VRAM.
+- Opciones de despliegue: app de escritorio Windows autocontenida (`Visema-Studio.exe` con WebView2, runtime Python 3.11, FFmpeg y tokenizer incluidos); pipeline en Python con `snapshot_download` de Hugging Face y carga con la librería `visema-1`.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la informacion proporcionada. La model card no incluye referencias a alternativas de VSR abiertas ni a resultados comparativos.
+No hay información sobre modelos comparables en la documentación disponible. Visema-1 pertenece a la categoría de VSR (lectura de labios) y no a la de modelos de lenguaje; las alternativas de la misma categoría no se detallan en la ficha.
+
+| Modelo | Parámetros | Contexto | Benchmarks VSR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Visema-1 (harvadeeplabs) | 250,4 M | no disponible | no disponible | Apache-2.0 | Hugging Face + app Windows |
+| Alternativas VSR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (idioma declarado: en); no hay soporte multilingue.
-- Disenado para un unico hablante por video; no se menciona soporte para multiples hablantes simultaneos.
-- Depende de la calidad del alineamiento facial: requiere deteccion de landmarks con MediaPipe y puede degradarse con oclusiones, angulos extremos o poca iluminacion.
-- Riesgo de alucinacion y errores de transcripcion propios de un modelo CTC/Transformer sobre senal visual; la model card no publica cifras de WER.
-- La longitud de contexto en frames o segundos no esta documentada; no se indica el maximo de duracion de video procesable.
-- No se han publicado benchmarks ni datos de entrenamiento, lo que dificulta evaluar su calidad frente a alternativas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye con solo 28 descargas y 0 likes, sin evidencia de validacion externa.
-- La aplicacion de escritorio Visema-Studio.exe solo esta disponible para Windows.
-- El modelo no realiza ninguna funcion de ASR clasico ni de generacion de texto; su unica tarea es la transcripcion visual del habla.
+- Modelo entrenado y soportado exclusivamente en inglés.
+- Diseñado para vídeo de un único hablante; no se documenta soporte para múltiples hablantes.
+- Sin datos de benchmarks ni de rendimiento (WER) publicados en la información disponible, lo que impide valorar su precisión frente a otros modelos.
+- No se dispone de información sobre sesgos conocidos, pero al ser un modelo de visión sobre caras y puntos clave faciales es previsible que dependa de condiciones de iluminación, resolución y calidad del vídeo.
+- Riesgo de alucinación: no se documenta; el decodificador CTC con prefix scorer es determinista, pero no hay métricas que cuantifiquen errores.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia; no se indican restricciones adicionales.
+- Estado Public Beta: el proyecto no está declarado estable y los pesos o la API pueden cambiar.
+- No se documenta cuantización ni formatos GGUF, por lo que el despliegue en CPU o con herramientas como llama.cpp no está confirmado.
+- La aplicación de escritorio publicada es solo para Windows; no se documenta soporte oficial para Linux o macOS.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/harvadeeplabs/Visema-1
 - Repositorio GitHub: https://github.com/harvatechs/Visema-1
-- Releases (v1.0.0, incluye Visema-Studio.exe): https://github.com/harvatechs/Visema-1/releases/tag/v1.0.0
-- Documentacion de arquitectura: docs/architecture.md (en el repositorio)
-- Documentacion de assets de runtime: docs/assets.md (en el repositorio)
-- Documentacion de fusion tardia: docs/fusion.md (en el repositorio)
-- Documentacion de reproduccion y evaluacion: docs/reproducing.md (en el repositorio)
-- Etica: ETHICS.md (en el repositorio)
-- Licencia: LICENSE (Apache 2.0, en el repositorio)
+- Release de la aplicación Windows: https://github.com/harvatechs/Visema-1/releases/tag/v1.0.0
+- Documentación de arquitectura: docs/architecture.md (dentro del repositorio)
+- Documentación de runtime assets: docs/assets.md
+- Documentación de late fusion: docs/fusion.md
+- Documentación de reproducción y evaluación: docs/reproducing.md
+- Licencia: LICENSE (Apache-2.0)

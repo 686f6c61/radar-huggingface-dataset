@@ -2,122 +2,108 @@
 
 ## Resumen
 
-`nova titan 1.5b` es un modelo de lenguaje causal de 1,54 mil millones de parámetros desarrollado por Malladi Vishwanath Tanmai bajo la marca NOVA AI, entrenado con el SDK propio `nova-llm` v0.7.2 (`ECALCausalTrainer` + `ECALController`). Se presenta como un checkpoint autónomo compatible con `transformers`, sin dependencias de adaptadores externos, orientado a generación de código en 15 lenguajes de programación y HDL, además de conocimiento STEM, sistemas e IA/ML repartido en 31 campos declarados.
+Nova Titan 1.5B es un modelo de lenguaje causal de 1.543.714.304 parametros derivado de Qwen/Qwen2.5-Coder-1.5B-Instruct mediante un ajuste con LoRA y condicionamiento de formato largo ("monograph conditioning") realizado con el framework nova-llm v0.7.2 (ECAL, Energy-Constrained Adaptive Learning). Lo publica el usuario vishwanathtanmai en Hugging Face bajo licencia Apache 2.0, con soporte para transformers, ONNX y safetensors.
 
-La arquitectura sigue el esquema de un transformer causal con normalización y atención agrupada (GQA: 12 cabezas de consulta y 2 de clave-valor), 28 capas, dimensión oculta de 1536 y ventana de contexto de 32.768 tokens con `rope_theta` de 1.000.000. El vocabulario es de 151.936 tokens con embeddings atados. Los pesos se publican en `safetensors` en precisión `float32`, lo que explica un tamaño de repositorio de 6,2 GB para un modelo de 1,54B de parámetros.
+El modelo esta orientado a generacion de texto en ingles con profundidad adaptativa a la consulta: responde preguntas cortas con explicaciones estructuradas en Markdown y, cuando se le pide explicitamente un documento extenso, escala hasta unas 10 paginas (el autor reporta 4.500-6.500+ palabras) mediante el script auxiliar nova_longform.py y la funcion generate_adaptive. Tambien mantiene el cumplimiento de formatos estrictos (JSON, CSV, SQL y directivas concisas).
 
-Su relevancia práctica es limitada pero concreta: es un modelo pequeño, de licencia Apache 2.0, con etiqueta `qwen2` en el Hub y compatible con endpoints y text-generation-inference, lo que permite desplegarlo en hardware modesto. No obstante, las métricas publicadas son de evaluación interna sobre un conjunto estratificado propio y no benchmarks estándar de la comunidad, por lo que deben interpretarse con cautela.
+Es relevante ahora porque propone un enfoque poco habitual en modelos de 1,5B: especializacion en respuestas tecnicas largas y multi-dominio con un coste de inferencia muy bajo, a partir de un checkpoint base orientado a codigo. El autor reporta una mejora de precision de tokens de 59,89% a 85,20% y una reduccion de perplexity de 8,43 a 1,82 frente al checkpoint base en su suite de evaluacion propia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal compatible con `transformers` (etiqueta Hub: `qwen2`), GQA, activación SiLU |
-| Parámetros totales | 1.543.714.304 (1,54B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (`rope_theta = 1000000.0`) |
-| Tipos de cuantización | no disponible en la información proporcionada (pesos originales en `float32`) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (`model.safetensors`, `float32`) |
-
-Otros parámetros de arquitectura declarados: dimensión oculta 1536, tamaño intermedio FFN 8960, 28 capas de atención completa, 12 cabezas de consulta y 2 cabezas clave-valor, vocabulario de 151.936 tokens con embeddings atados.
+| Arquitectura | Transformer causal tipo Qwen2 (base: Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo incluye pesos ONNX y safetensors; el autor etiqueta el modelo base como cuantizado a traves de base_model:quantized) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de 28 capas con atención completa y atención agrupada por consultas (GQA), con 12 cabezas de consulta y 2 de clave-valor, dimensión oculta de 1536 y capa feed-forward de 8960 con activación SiLU. La ventana de contexto llega a 32.768 tokens mediante RoPE con `rope_theta` de 1.000.000, un valor alto que favorece la extrapolación de contexto largo. Los embeddings de entrada y salida están atados, con un vocabulario de 151.936 tokens.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder-1.5B-Instruct y no introduce cambios estructurales: se trata de un adaptativo (fine-tuning) con LoRA "gentle" y condicionamiento de formato largo abierto, segun describe el autor, ejecutado con nova-llm v0.7.2 en su variante ECAL (Energy-Constrained Adaptive Learning) sobre 26 tareas procedimentales y de formato largo. No se indica que se haya realizado RLHF o DPO; el ajuste se presenta como conservador y sin rondas de reparacion ("Gentle Repair Rounds: 0").
 
-El entrenamiento se realizó con el SDK propietario `nova-llm` v0.7.2, concretamente con los componentes `ECALCausalTrainer` y `ECALController`, y el autor menciona una evaluación multi-campo con balanceo de clases. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni detalles sobre el proceso de alineación. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La model card indica que el artefacto se carga como checkpoint estándar de `transformers` sin adaptadores externos.
+La innovacion destacable no esta en la arquitectura sino en el procedimiento y en el script de inferencia: nova_longform.py implementa generate_adaptive, que adapta la longitud del texto generado a la peticion del usuario (de un parrafo hasta 10+ paginas) e induce una estructura por capitulos. El modelo conserva ademas la capacidad del base para respetar formatos estructurados. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la longitud de contexto soportada.
 
 ## Capacidades
 
-- Generación de texto causal en inglés con ventana de contexto de 32.768 tokens.
-- Generación de código en 15 lenguajes y HDL declarados: Python, JavaScript, TypeScript, C, C++, Java, Go, Rust, Kotlin, PHP, Ruby, Swift, SQL, Bash y Verilog.
-- Conocimiento declarado en matemáticas, física, química y biología.
-- Conocimiento declarado en IA, machine learning, deep learning, ciberseguridad, cloud, redes, sistemas operativos, bases de datos, diseño de sistemas y hardware.
-- Conocimiento del propio SDK `nova-llm` y de NOVA-TE4 (campo "NOVA").
-- Soporte de conversación multi-turno según la etiqueta `conversational` del Hub.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
+- Generacion de texto en ingles con explicaciones tecnicas estructuradas en Markdown (secciones, conceptos, arquitectura, codigo y conclusiones).
+- Generacion de formato largo adaptativa: por peticion explicita alcanza 10+ paginas (el autor reporta 4.500-6.500+ palabras) con varios capitulos.
+- Generacion de codigo y ejemplos de codigo, heredada del modelo base Qwen2.5-Coder.
+- Matematica y razonamiento tecnico moderado (el autor cita "working code/math" en sus respuestas).
+- Cumplimiento estricto de formatos pedidos: JSON, CSV, SQL y directivas concisas.
+- Generacion multi-dominio (conceptos de aprendizaje automatico, redes, biologia, contenedores, APIs REST, etc., segun las pruebas del autor).
+- Decodificacion greedy (do_sample=False en los ejemplos) con repetition_penalty=1.06 y hasta 2048 tokens nuevos en el ejemplo estandar.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores individuales: con 1,54B de parámetros y pesos en `float32` (aproximadamente 6,2 GB), el modelo cabe en una GPU de consumo de 8-12 GB y permite autocompletado y generación de funciones en Python, C, Java o Rust sin depender de servicios en la nube.
-- Generación de HDL para flujos de diseño digital: el modelo declara cobertura de Verilog y obtuvo 100 % de precisión en la evaluación interna de ese campo, lo que lo hace utilizable como borrador de módulos sencillos (por ejemplo, biestables o máquinas de estados) antes de revisión humana.
-- Apoyo a scripts de administración y DevOps: la cobertura de Bash y SQL permite generar scripts con prácticas defensivas (`set -euo pipefail`) y consultas analíticas, siempre con validación posterior.
-- Tutor o asistente de estudio en STEM: para preguntas de matemáticas, física, química y biología de nivel introductorio, el modelo puede servir como primer borrador de explicación en un entorno educativo controlado.
-- Prototipado de pipelines de IA/ML: al declarar conocimiento de ML, DL y XGBoost, puede generar esqueletos de código de entrenamiento y evaluación, útiles como punto de partida en cuadernos de experimentación.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su integración en productos comerciales internos, con la salvedad de que el rendimiento real debe validarse contra benchmarks propios.
-- Chat conversacional ligero en inglés: la etiqueta `conversational` y la ventana de 32.768 tokens permiten mantener conversaciones con historial largo en aplicaciones de bajo tráfico.
+- Generacion de documentacion tecnica extensa: pedir "Explain Machine Learning from scratch in 10 pages" y obtener un documento por capitulos en Markdown, util para borradores de guias y wikis internas.
+- Asistente de formacion y material didactico: las respuestas estructuradas con conceptos clave y codigo de ejemplo encajan en tutoriales y apuntes, gracias a la profundidad adaptativa.
+- Generacion de texto en formato estricto para pipelines de datos: salida JSON, CSV o SQL sin texto adicional, apta para integrarse en scripts de extraccion o generacion de consultas.
+- Explicaciones de codigo y ejemplos ejecutables: el modelo reporta 20/20 en su suite de verificacion ejecutable, por lo que puede utilizarse para generar fragmentos de ejemplo en documentacion tecnica.
+- Chat/FAQ tecnico de bajo coste en ingles: con 1,5B de parametros se puede desplegar en GPU de consumo para responder preguntas de dominio con respuestas estructuradas.
+- Resumenes comparativos y explicaciones de arquitecturas: el caso de prueba "Docker vs Virtual Machines" muestra respuestas de tipo comparativo breve, adecuadas para notas de producto o soporte interno.
+- Prototipado de articulos largos en un flujo automatizado: usando nova_longform.py/generate_adaptive se puede generar un primer borrador por capitulos con un solo prompt.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son evaluaciones internas del autor sobre el checkpoint recargado, con 62 filas estratificadas en 31 campos. No son benchmarks estándar de la comunidad.
-
-| Métrica | Valor |
-|---|---|
-| Precisión global de tokens (62 filas, 31 campos) | 97,80 % |
-| Pérdida de evaluación | 0,1488 |
-| Perplejidad de evaluación | 1,16 |
-| Casos de generación en vivo y conocimiento | 16/20 (80,00 %) |
-
-Resultados por campo (selección de los extremos):
-
-| Campo | Precisión | Pérdida |
+| Benchmark (autor) | Base checkpoint | Final standalone |
 |---|---:|---:|
-| AI, Chemistry, Cloud, Cybersecurity, DL, Databases, Hardware, ML, Networks, Operating Systems, Physics, SQL, System Design, Verilog | 100,00 % | entre 0,0077 y 0,0276 |
-| C++ | 98,67 % | 0,0672 |
-| C | 98,63 % | 0,0706 |
-| Rust | 98,44 % | 0,0401 |
-| Python | 98,31 % | 0,0376 |
-| Mathematics | 97,83 % | 0,1136 |
-| Java | 97,26 % | 0,3243 |
-| Bash | 97,14 % | 0,1996 |
-| Swift | 96,55 % | 0,4389 |
-| Ruby | 95,92 % | 0,0828 |
-| Go | 95,59 % | 0,4024 |
-| PHP | 93,75 % | 0,4638 |
-| JavaScript | 91,07 % | 0,6362 |
-| TypeScript | 86,36 % | 0,6565 |
+| Precision de tokens multi-dominio y formato largo | 59,89% | 85,20% |
+| Loss de evaluacion / perplexity | 2,1317 / 8,43 | 0,6006 / 1,82 |
+| Suite de verificacion ejecutable en directo | - | 20/20 (100,00%) |
+| Suite Q&A detallada no vista (held-out) | - | 3/4 (75,00%) |
+| Chequeo de escalado a monografia multi-pagina (hasta 10 paginas) | - | PASS (451 palabras / 2 capitulos) |
+| Rondas de reparacion | - | 0 |
 
-Pruebas en vivo (20 tareas, 16 superadas): fallaron TypeScript (búsqueda binaria), Go (subarray máximo de Kadane), SQL (top 3 salarios con `DENSE_RANK`) y Chemistry (cálculo de masa molar). Las latencias registradas oscilan entre 3,81 s y 21,58 s por caso, en el entorno de evaluación del autor.
+Telemetria de la suite Q&A no vista:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prompt | Palabras / caracteres | Conceptos cubiertos | Estado |
+|---|---:|---|---|
+| "what is ML ?" | 27 w / 198 c | machine learning, data, algorithm, learn | CHECK (respuesta corta) |
+| "Explain REST APIs and give an example." | 75 w / 500 c | HTTP, GET, POST, resource, JSON | PASS |
+| "How does photosynthesis work?" | 170 w / 1188 c | light, chlorophyll, carbon dioxide, oxygen, glucose | PASS |
+| "Explain Docker vs Virtual Machines." | 45 w / 329 c | container, kernel, virtual, lightweight | PASS |
+
+Las cifras provienen exclusivamente de la model card del autor y suponen una evaluacion propia, no benchmarks estandarizados. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras suites independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `float32`: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB para contextos moderados.
-- En cuantización de 8 bits: alrededor de 1,6-2 GB de pesos; en 4 bits: alrededor de 0,8-1 GB. No se documentan cuantizaciones oficiales publicadas.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para `float32` (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 16 GB, RTX 4090); A100 o H100 para servir varias instancias o contextos muy largos.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más en `float32`, y en GPUs de 4-6 GB si se cuantiza.
-- Opciones de despliegue: `transformers` (soporte nativo), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`); vLLM, llama.cpp y Ollama no están confirmados en la información disponible.
-- Latencia y throughput: en la evaluación del autor, las generaciones en vivo tardaron entre 3,81 s y 21,58 s por caso con `max_new_tokens=96`; no se especifica hardware ni throughput agregado.
+- VRAM para inferencia: no disponible de forma oficial; por tamano (1.543.714.304 parametros), en bfloat16 los pesos ocupan aproximadamente 3 GB, en float32 unos 6 GB y en cuantizaciones bajas (no publicadas) seria considerablemente menos.
+- GPU recomendadas: el ejemplo del autor usa bfloat16 en GPU CUDA o float32 en CPU; no especifica un modelo concreto de GPU. Cualquier GPU consumer con 6-8 GB de VRAM es probablemente suficiente en bfloat16, pero no esta confirmado por el autor.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs de 6-8 GB o superiores en bfloat16, aunque no hay pruebas publicadas.
+- Opciones de despliegue: transformers (ejemplo oficial con AutoModelForCausalLM y TextStreamer); el repo incluye pesos ONNX y etiqueta endpoints_compatible y text-generation-inference; no se documentan integraciones con vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponible.
+- Tamano del repo: 11,5 GB, lo que incluye safetensors y artefactos ONNX en varios formatos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nova titan 1.5b | 1,54B | 32.768 | Apache 2.0 | Hugging Face, 33 descargas | Evaluación interna propia; sin benchmarks estándar |
-| Qwen2-1.5B | 1,54B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado | Arquitectura Qwen2; benchmarks públicos extensos |
-| Llama 3.2 1B | 1,24B | 128.000 | Llama 3.2 Community License | Hugging Face | Requiere aceptar licencia; benchmarks públicos |
-| SmolLM2-1.7B | 1,7B | 8.192 | Apache 2.0 | Hugging Face | Enfoque en eficiencia; benchmarks públicos |
+| Nova Titan 1.5B | 1.543.714.304 | no disponible | Metricas propias del autor (accuracy 85,20%, PPL 1,82) | Apache-2.0 | Hugging Face (211 descargas) |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | ~1,5B | no disponible en la informacion | Checkpoint base de referencia del autor | Apache-2.0 | Hugging Face |
+| Otros modelos de 1,5B orientados a texto largo | no disponible | no disponible | no disponible | no disponible | - |
 
-La comparativa con Qwen2-1.5B es la más directa por tamaño, contexto y licencia, y porque el propio Hub etiqueta este modelo como `qwen2`. Los datos de rendimiento de los modelos alternativos no se incluyen en la información proporcionada; para una comparación cuantitativa habría que consultar sus respectivas model cards.
+La comparacion cuantitativa con terceros no esta disponible: el autor solo compara contra su checkpoint base y con metricas propias no estandarizadas.
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas (97,80 % de precisión y perplejidad 1,16) proceden de una evaluación interna sobre 62 filas estratificadas del propio autor; no equivalen a benchmarks estándar y no deben usarse como garantía de rendimiento general.
-- La prueba en vivo solo supera 16 de 20 tareas (80 %), con fallos en TypeScript, Go, SQL y química; el modelo comete errores en tareas de programación y cálculo incluso de dificultad baja.
-- Modelo de 1,54B de parámetros: capacidad de razonamiento limitada en comparación con modelos de mayor tamaño; riesgo de alucinación en conocimiento factual y en APIs poco comunes.
-- Solo soporta inglés según la model card; no hay evidencia de capacidades multilingües.
-- No se documentan datos de entrenamiento, composición del dataset ni proceso de alineación (RLHF/DPO), lo que dificulta evaluar sesgos y robustez.
-- No se documenta soporte de tool calling ni de agentes; no asumir estas capacidades en producción.
-- Los pesos se publican en `float32`, lo que duplica el espacio frente a `bfloat16` o `float16`; conviene convertir a `bfloat16` para servir en producción.
-- El repositorio tiene 33 descargas y 0 likes, con creación y actualización en diciembre de 2026; es un artefacto reciente y con poca validación externa.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe asumir la validación de calidad y la responsabilidad sobre las salidas.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; proviene de Qwen2.5-Coder-1.5B-Instruct y de un dataset de ajuste no descrito.
+- Riesgo de alucinacion: no se miden tasas de alucinacion; en un modelo de 1,5B y de dominio abierto el riesgo es relevante, especialmente en temas tecnicos fuera del dominio de entrenamiento del base.
+- Idioma: solo ingles (etiqueta language: en). No hay garantia de calidad en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto no esta documentada; las peticiones de 10 paginas exigen una longitud de salida muy alta y el autor solo valida un caso (451 palabras / 2 capitulos), por debajo de lo anunciado para 10 paginas.
+- Resultados del Q&A no visto: 3 de 4 (75%), con una respuesta notablemente corta ("what is ML ?", 198 caracteres), lo que indica inconsistencia en la profundidad adaptativa.
+- Metricas no comparables: la tabla de verificacion procede de evaluacion propia del autor, con definitions desconocidas; no debe usarse como comparacion frente a modelos publicos.
+- Licencia: Apache-2.0 permite uso comercial y modificacion, pero el modelo base tambien es Apache-2.0; revisese la attribucion requerida en la model card.
+- Repositorios y scripts auxiliares: la generacion de 10 paginas depende de nova_longform.py, que no se ha verificado que este incluido en el repo de Hugging Face.
+- Uso en produccion: sin datos de latencia, throughput ni pruebas bajo carga; sin soporte documentado de tool calling ni agentes.
+- Riesgo de choque: el nombre "Nova" y las etiquetas propias ("nova-llm", "ECAL") no implican relacion con otros proyectos con nombres similares; es un adaptativo comunitario de Qwen2.5, no un modelo entrenado desde cero.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vishwanathtanmai/nova-titan-1.5b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- No se han encontrado otros enlaces (paper, blog, repositorio, demo) en la informacion disponible.

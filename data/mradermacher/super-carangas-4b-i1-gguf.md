@@ -1,69 +1,88 @@
 # mradermacher/Super-Carangas-4B-i1-GGUF
 
 ## Resumen
-mradermacher/Super-Carangas-4B-i1-GGUF es un repositorio de cuantizaciones GGUF derivadas del modelo base Super-Carangas-4B, publicado por Carangueijo-Labs y convertido al formato GGUF por el usuario mradermacher. Se trata, por tanto, de una distribución de pesos cuantizados en diversas precisiones (imatrix y weighted quants en el esquema i1) pensada para ejecución en local con motores compatibles con GGUF como llama.cpp, Ollama o similares.
+Super-Carangas-4B-i1-GGUF es la distribucion cuantizada en formato GGUF del modelo Super-Carangas-4B, desarrollado por Carangueijo-Labs y cuantizado por mradermacher mediante el metodo i1 (imatrix). El modelo base es un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2B) orientado a conversacion, con enfoque en portugues de Brasil (pt-br) e ingles, segun las etiquetas de la model card. La model card del cuantizador no proporciona detalles de arquitectura, contexto ni datos de entrenamiento del modelo original.
 
-El repositorio se creó el 23 de diciembre de 2026 y no presenta descargas ni likes en los metadatos del Hub. La model card no aporta información sobre arquitectura, licencia, idiomas, contexto o datos de entrenamiento del modelo base, por lo que la mayoría de especificaciones quedan como no disponibles.
+La relevancia de esta publicacion radica en que ofrece un rango muy amplio de niveles de cuantizacion GGUF (desde i1-IQ1_S de 1,6 GB hasta i1-Q6_K de 3,6 GB), lo que permite ejecutar un modelo de 4B en hardware de consumo modesto, incluidos equipos con 4-8 GB de VRAM o incluso CPU. El repositorio fue creado el 23 de diciembre de 2026 y acumula 1846 descargas.
 
-Su relevancia práctica es limitada a un público muy concreto: quienes quieran probar el modelo Super-Carangas-4B en hardware modesto mediante cuantizaciones. Dado el tamaño de pesos registrado en los metadatos del Hub (1.550.888 parámetros de pesos completos, lo que parece inconsistente con la denominación 4B), conviene tratar con cautela cualquier cifra sobre el tamaño real del modelo.
+Se trata, por tanto, de una ficha centrada en la distribucion cuantizada y no en el modelo original; los datos tecnicos completos del modelo base (arquitectura, contexto, dataset) no estan disponibles en la informacion proporcionada.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible (el Hub informa de 1.550.888 parámetros de pesos completos, dato inconsistente con la etiqueta 4B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiquetas indican weight-space-programming y distillation; no se detalla la arquitectura subyacente) |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (rango de 1,6 a 3,6 GB) |
+| Idiomas soportados | Portugues (pt, pt-br) e ingles (segun etiquetas de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base esta en formato transformers/Hugging Face |
 
 ## Arquitectura y entrenamiento
-La model card del repositorio únicamente indica comentarios de configuración del proceso de conversión: quantize_version 2, output_tensor_quantised 1, convert_type hf, y una lista de cuantizaciones generadas (algunas marcadas como small o skipped). No se describe la arquitectura del modelo base, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base Carangueijo-Labs/Super-Carangas-4B. Las etiquetas de la model card mencionan "weight-space-programming" y "distillation", lo que sugiere que el modelo se ha obtenido o ajustado mediante tecnicas de programacion en el espacio de pesos y destilacion, pero no se aportan detalles sobre capas, tipo de atencion, numero de cabezas ni composicion del dataset.
 
-El proceso de cuantización emplea cuantizaciones ponderadas con matriz de importancia (weighted/imatrix quants) y el esquema i1 de mradermacher, lo que suele mejorar la calidad de las cuantizaciones de baja precisión (Q2, IQ2, IQ3) respecto a cuantizaciones sin importancia. No hay más innovaciones técnicas documentadas.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion de los datos, ni si se aplicaron tecnicas de RLHF o DPO. La unica informacion tecnica concreta del proceso de cuantizacion es que se empleo el metodo i1 de mradermacher con fichero imatrix (Super-Carangas-4B.imatrix.gguf, 0,1 GB), generado a partir del modelo base, con convert_type hf y output_tensor_quantised 1, segun los comentarios de la model card. Se indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar.
 
 ## Capacidades
-- Generación de texto (asunción básica para un modelo de lenguaje; no confirmado en la model card).
-- Razonamiento, código, matemáticas, visión: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en portugues de Brasil e ingles, segun las etiquetas de la model card (tag conversational).
+- Ejecucion local en entornos con llama.cpp, Ollama y otras herramientas compatibles con GGUF, al ser un repositorio GGUF con tag endpoints_compatible.
+- Ajuste fino de compromiso tamano/calidad/velocidad mediante la eleccion del nivel de cuantizacion (desde IQ1_S hasta Q6_K).
+- Posibilidad de generar cuantizaciones propias a partir del fichero imatrix proporcionado.
+- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponible (no se documentan en la informacion proporcionada).
+- Capacidades multilingues adicionales: no disponible.
+- Modos especiales (thinking, audio): no disponible.
 
 ## Casos de uso
-- Pruebas locales en hardware modesto: las cuantizaciones de 2 a 4 bits permiten cargar el modelo en GPUs de consumo o en CPU con RAM limitada mediante llama.cpp, lo que facilita evaluación experimental sin infraestructura dedicada.
-- Integración en flujos de trabajo con Ollama: los GGUF son compatibles con Ollama y permiten levantar un servidor local de inferencia con un único comando para prototipos.
-- Despliegue en entornos sin conexión: al tratarse de pesos locales, el modelo puede ejecutarse en máquinas aisladas sin acceso a Internet, útil en entornos de laboratorio o pruebas de privacidad.
-- Evaluación comparativa de cuantizaciones: la disponibilidad de múltiples niveles (desde IQ1_M hasta Q6_K) permite medir el impacto de la precisión en la calidad de salida dentro de un mismo modelo.
-- Aplicaciones educativas: servir como ejemplo práctico de cuantización GGUF con matrices de importancia para quienes aprenden técnicas de optimización de inferencia.
-- Generación de texto en aplicaciones de escritorio: modelos GGUF pequeños se integran en herramientas de escritorio que consumen API compatible con OpenAI a través de servidores como llama-server.
-- No se dispone de casos de uso específicos del dominio del modelo base, al no estar documentada su naturaleza ni su calidad.
+- Despliegue en portatiles y equipos de desarrollo sin GPU dedicada: con las cuantizaciones i1-Q4_K_S (2,7 GB) o i1-Q4_K_M (2,8 GB), el modelo puede ejecutarse en CPU con llama.cpp u Ollama, lo que resulta adecuado para pruebas locales y prototipado de asistentes en portugues.
+- Aplicaciones de chat en portugues de Brasil con requisitos de privacidad: al ejecutarse en local, los datos no salen del equipo, lo que sirve para prototipos de atencion al cliente o asistentes internos en entorno controlado.
+- Experimentacion academica con tecnicas de cuantizacion: el repositorio incluye el fichero imatrix y 26 variantes cuantizadas, lo que permite comparar degradacion de calidad entre IQ1_S (1,6 GB) y Q6_K (3,6 GB) sobre un mismo modelo base.
+- Integracion en pipelines de generacion de texto en entornos con memoria limitada: modelos de 3,2 GB (i1-Q5_K_M) caben en GPUs de gama media y permiten procesar lotes pequenos en servidores de bajo coste.
+- Evaluacion comparativa de modelos destilados en portugues: util para investigadores que quieran medir el efecto de la destilacion y la cuantizacion en tareas de conversacion en pt-br frente al modelo base en precision completa.
+- Pruebas de concepto de asistentes conversacionales bilingues pt-en: el modelo declara soporte para portugues e ingles, por lo que puede usarse en demos de chatbot bilingue siempre que se valide la calidad con pruebas propias, dado que no hay benchmarks publicados.
+- Generacion de datasets sinteticos de texto en portugues en entornos sin acceso a APIs externas: con cuantizaciones Q4 o superiores para un compromiso razonable de calidad, aunque se recomienda validacion humana.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: depende de la cuantización elegida. Con la denominación 4B, las cuantizaciones Q2-Q3 ocuparían aproximadamente 1,5-2,5 GB, Q4 alrededor de 2,5-3 GB, Q5-Q6 entre 3 y 4 GB (estimación basada en la etiqueta; el dato del Hub de 1,5 M parámetros es inconsistente).
-- GPU recomendadas: cualquiera con suficiente VRAM para la cuantización elegida. Para Q4/Q5 bastaría una GPU de consumo con 6-8 GB (por ejemplo, RTX 3060, RTX 4060); para Q6 se recomienda 8 GB o más (RTX 4070 o superior). GPUs de datacenter como A100 o H100 son innecesarias salvo que se busque máxima velocidad y contexto.
-- GPU de consumo: sí, es probable que quepa en GPUs de gama media con 6 GB o más, según la cuantización.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier servidor compatible con GGUF (llama-server). vLLM y TGI no soportan GGUF de forma estándar; requerirían el modelo en safetensors.
-- Latencia y throughput: no disponible (no hay datos de rendimiento publicados).
+- VRAM estimada para inferencia: aproximadamente 1,6 GB con i1-IQ1_S, 2,0 GB con i1-Q2_K_S, 2,4 GB con i1-Q3_K_M, 2,8 GB con i1-Q4_K_M y 3,6 GB con i1-Q6_K (solo pesos; habria que sumar la memoria del contexto y del runtime, no disponible en la informacion).
+- GPU recomendadas: no se especifican en la informacion; por tamano de pesos, cualquier GPU con al menos 4-6 GB de VRAM puede alojar cuantizaciones Q4 o Q5, y GPUs de 8 GB o mas pueden usar Q6_K con margen para contexto.
+- Cabe en GPU de consumo: si, en modelos con 4 GB o mas de VRAM usando cuantizaciones de 2,7 a 3,2 GB, y tambien en CPU via llama.cpp y Ollama.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (por ejemplo, Ollama, segun las practicas habituales para este formato); el repositorio lleva el tag endpoints_compatible. No se documenta soporte de vLLM o TGI en la informacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-No se dispone de información suficiente para realizar una comparativa fiable; se indica no disponible. Las alternativas habituales en el espacio GGUF de modelos de ~4B (como Llama 3.2 3B, Qwen2.5 3B o Gemma 2 2B cuantizados) no pueden contrastarse al desconocerse las capacidades y benchmarks de Super-Carangas-4B y al no constar su licencia.
+No se dispone de datos de rendimiento ni de especificaciones completas del modelo base, por lo que no es posible establecer una comparativa cuantitativa con alternativas de 4B. A modo de referencia estructural, se compara con la version en precision completa y con la version estatica de cuantizaciones del mismo modelo:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| mradermacher/Super-Carangas-4B-i1-GGUF | 4,2B | no disponible | Apache 2.0 | GGUF (i1/imatrix) | 1846 descargas, publicado el 23-12-2026 |
+| mradermacher/Super-Carangas-4B-GGUF | 4,2B | no disponible | Apache 2.0 | GGUF (cuantizacion estatica) | enlazado desde la model card |
+| Carangueijo-Labs/Super-Carangas-4B | 4,2B | no disponible | Apache 2.0 | transformers (Hugging Face) | modelo base |
+
+No se identifican en la informacion otros modelos comparables de terceros.
 
 ## Limitaciones y advertencias
-- La model card no documenta sesgos conocidos, pero cualquier modelo de lenguaje puede presentarlos; sin datos de entrenamiento no es posible evaluarlos.
-- Riesgo de alucinación: esperable en modelos de lenguaje, aunque no cuantificado para este modelo.
-- La falta de información sobre el modelo base (idiomas, contexto, dominio) impide garantizar un uso adecuado en producción.
-- Licencia no disponible: no puede asumirse permiso para uso comercial. Antes de usar en producción, es imprescindible consultar la licencia del modelo base en https://huggingface.co/Carangueijo-Labs/Super-Carangas-4B.
-- Las cuantizaciones de baja precisión (IQ1, Q2) degradan la calidad de forma notable; se recomienda usar Q4_K_M o superior para cualquier uso serio.
-- Los metadatos del Hub (1.550.888 parámetros de pesos completos) son inconsistentes con la etiqueta 4B; conviene verificar el tamaño real del modelo antes de planificar hardware.
-- Repositorio sin descargas ni validación por parte de la comunidad (0 descargas, 0 likes), lo que añade riesgo para su uso en producción.
+- La model card no documenta la arquitectura, la ventana de contexto, el dataset de entrenamiento ni los datos de evaluacion del modelo base; cualquier uso en produccion deberia ir precedido de una evaluacion propia.
+- Las cuantizaciones muy agresivas (IQ1_S, IQ1_M, IQ2_XXS) estan marcadas por el propio cuantizador como "for the desperate", "mostly desperate" o "very low quality", por lo que no son recomendables para tareas que requieran precision.
+- Riesgo de alucinacion no evaluado: no hay benchmarks publicados en la informacion disponible.
+- Sesgos conocidos: no disponible.
+- Limitaciones de idioma: el modelo declara portugues (pt, pt-br) e ingles; no hay informacion sobre otros idiomas.
+- Licencia Apache 2.0 en el modelo base y en la distribucion cuantizada, lo que en principio permite uso comercial, pero conviene verificar la model card del modelo original por si existieran condiciones adicionales no reflejadas en el README del cuantizador.
+- El repositorio ocupa 54,5 GB por la suma de todas las variantes de cuantizacion; descargar solo los ficheros necesarios para evitar consumo innecesario de disco y ancho de banda.
+- No se proporcionan datos de latencia, throughput ni requisitos de memoria del runtime, por lo que las estimaciones de hardware son aproximadas.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/mradermacher/Super-Carangas-4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Super-Carangas-4B-i1-GGUF
+- Vista general y lista de descargas: https://hf.tst.eu/model#Super-Carangas-4B-i1-GGUF
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/Super-Carangas-4B-GGUF
 - Modelo base: https://huggingface.co/Carangueijo-Labs/Super-Carangas-4B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Fichero imatrix: https://huggingface.co/mradermacher/Super-Carangas-4B-i1-GGUF/resolve/main/Super-Carangas-4B.imatrix.gguf
+- Guia de uso de ficheros GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/
+- Perfil de @nicoboss: https://huggingface.co/nicoboss

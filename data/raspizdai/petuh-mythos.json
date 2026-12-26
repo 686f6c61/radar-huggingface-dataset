@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RaspizdAI/petuh-mythos",
+  "slug": "raspizdai-petuh-mythos",
+  "author": "RaspizdAI",
+  "url": "https://huggingface.co/RaspizdAI/petuh-mythos",
+  "created_at": "2026-12-26T13:25:06.000Z",
+  "updated_at": "2026-12-26T13:28:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "petuh",
+    "text-generation",
+    "raspizdai",
+    "petuh-mythos",
+    "ru",
+    "open-weights",
+    "custom_code",
+    "dataset:RaspizdAI/petuh-mythos-sft",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 69670000,
+  "parameters_human": "69.7M",
+  "storage_bytes": 278684664,
+  "storage_human": "279 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

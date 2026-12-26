@@ -2,109 +2,107 @@
 
 ## Resumen
 
-kuih-tts-yeeling-cantonese-9mb-v0.1 es un modelo de sintesis de voz (text-to-speech) en cantonés desarrollado por Suarify. Se trata de un modelo compacto de 9,27 MB en formato ONNX con cuantizacion int8, disenado para generar audio de 24 kHz mono a partir de texto en hanzi (tradicional o simplificado) exclusivamente en cantonés. La voz corresponde a "Yeeling", una voz femenina, con controles de velocidad, tono y rango tonal.
+kuih-tts-yeeling-cantonese-9mb-v0.1 es un modelo de síntesis de voz (text-to-speech) especializado exclusivamente en cantonés, publicado por el usuario Suarify en Hugging Face el 23 de diciembre de 2026. Se trata de un modelo compacto de 9,27 MB en formato ONNX cuantizado a int8, derivado de la familia Kuih TTS (voz Yeeling, voz femenina, inicialización Yeeling con K 64) y orientado a entornos con recursos muy limitados. Acepta texto en hanzi (tradicional o simplificado) y devuelve audio mono a 24 kHz con controles de velocidad, tono (pitch en semitonos) y rango de entonación.
 
-El modelo se construyo mediante destilacion: un modelo profesor (OmniVoice base, idioma yue) clono la voz de referencia sobre 2.000 frases cotidianas en cantonés, se filtraron mediante reconocimiento de voz (SenseVoice) y se fino-ajustaron las etapas de texto y sonido sobre los clips resultantes. Su principal relevancia es su tamano extremadamente reducido (9 MB), lo que permite despliegues en entornos con recursos muy limitados, aunque con capacidades restringidas a un solo idioma y una sola voz.
+El modelo se construyó mediante destilación a partir de un profesor: OmniVoice (`k2-fsa/OmniVoice`, idioma `yue`) clonó una voz de referencia sobre 2.000 frases cotidianas en cantonés del corpus `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0); SenseVoiceSmall (`iic/SenseVoiceSmall`, idioma `yue`) filtró las grabaciones y se retuvieron 1.741 con error de caracteres ≤ 0,35 (mediana 0,15). Sobre esas muestras se ajustaron las etapas de texto y sonido del estudiante.
 
-La release es muy reciente (creada el 23 de diciembre de 2026) y presenta muy poca actividad: 0 descargas y 0 likes, ademas de no haber pasado aun una revision auditiva por parte del propietario ni disponer de resultados de benchmark publicados.
+Su relevancia actual reside en que demuestra que es posible obtener TTS de cantonés con huella mínima (menos de 10 MB) y licencia permisiva, algo poco común en un idioma con cobertura escasa en modelos de voz open source. Es un lanzamiento muy reciente (0 descargas y 0 likes en el momento de la consulta) y, según declara el propio autor, todavía no ha sido validado auditivamente de oído por el propietario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para TTS en dos etapas (etapa de texto + etapa de sonido), exportada a ONNX |
-| Parametros totales | No disponible (tamano de fichero 9,27 MB en int8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | No disponible (pipeline TTS estilo Kokoro v1.1; modelo en dos etapas: etapa de texto y etapa de sonido, según la model card) |
+| Parametros totales | No disponible (tamaño de pesos: 9,27 MB en int8 ONNX) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (entrada por `input_ids` de longitud T variable) |
 | Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Cantonés (yue) unicamente |
-| Licencia | CC-BY-4.0 |
+| Idiomas soportados | Cantonés (`yue`); solo hanzi, tradicional o simplificado |
+| Licencia | CC-BY-4.0 (según frontmatter; la model card menciona además Apache-2.0 para pesos y código de ejecución, salvo donde una licencia upstream lo sustituya) |
 | Formato de pesos | ONNX (int8) |
-
-Entradas del modelo segun la model card:
-
-| Entrada | Tipo | Significado |
-|---|---|---|
-| `input_ids` | int64 [1,T] | IDs del vocabulario Kokoro v1.1 generados por `frontend/cantonese_layer.py` |
-| `speed` | float32 [1] | 1 normal, mayor que 1 mas rapido |
-| `pitch` | float32 [1] | Semitonos arriba/abajo; por defecto 0 |
-| `range` | float32 [1] | Movimiento tonal: 1 normal, 0,5 mas plano, 1,5 mas animado |
+| Frecuencia de salida | 24 kHz, mono |
+| Entradas | `input_ids` (int64 [1,T]), `speed` (float32), `pitch` (float32, semitonos), `range` (float32) |
+| Front end | Hanzi → Jyutping (ToJyutping tras OpenCC s2hk) → IPA con marcas de tono |
+| Libreria | ONNX Runtime (`onnxruntime`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un enfoque de TTS en dos etapas (etapa de texto y etapa de sonido) sobre la base de la familia Yeeling, con un vocabulario heredado de Kokoro v1.1. El front-end de cantonés (`frontend/cantonese_layer.py`) convierte hanzi a Jyutping mediante ToJyutping tras aplicar OpenCC s2hk, y a continuacion a IPA en el vocabulario del modelo. Los tonos se situan detras de cada silaba: los tonos 1, 2 y 4 reutilizan las marcas tonales del mandarin con forma de tono similar (55, 25, 21), mientras que los tonos 3, 5 y 6 emplean tres marcas nuevas (₃, ₅, ₆), con IDs 26-28.
+La model card no detalla la arquitectura interna más allá de indicar que se trata de un TTS ONNX con vocabulario Kokoro v1.1 (ids generados por `frontend/cantonese_layer.py`) y que el estudiante se compone de una "etapa de texto" y una "etapa de sonido" ajustadas por separado. La etapa de sonido se entrenó durante 60 minutos sobre el conjunto filtrado, con una evolución de `held_spec_loss` de 4,08 a 2,49.
 
-El proceso de entrenamiento consistio en tres pasos: (1) un modelo profesor OmniVoice (`k2-fsa/OmniVoice`, idioma `yue`) clono la voz de referencia de Yeeling sobre 2.000 frases cotidianas en cantonés del corpus `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0); (2) se validaron con SenseVoiceSmall (`iic/SenseVoiceSmall`, idioma yue) y se retuvieron 1.741 clips con error de caracteres menor o igual a 0,35 (mediana 0,15); (3) las etapas de texto y sonido de Yeeling se fino-ajustaron sobre esos clips (etapa de sonido durante 60 minutos, con `held_spec_loss` de 4,08 a 2,49). No se menciona el uso de RLHF ni DPO.
+El proceso de entrenamiento fue en dos fases: primero, el modelo profesor OmniVoice (`k2-fsa/OmniVoice`, idioma `yue`) clonó la voz de referencia de Yeeling sobre 2.000 líneas cotidianas en cantonés del corpus `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0); después, SenseVoiceSmall (`iic/SenseVoiceSmall`, idioma `yue`) transcribió cada clip y se conservaron 1.741 con error de caracteres ≤ 0,35 (mediana 0,15). La capa de front end convierte hanzi en Jyutping mediante ToJyutping (tras normalizar con OpenCC s2hk) y luego a IPA dentro del vocabulario del modelo; los tonos 1, 2 y 4 reutilizan las marcas de tono mandarín con formas de contorno similares (55, 25, 21) y los tonos 3, 5 y 6 emplean tres marcas nuevas (₃, ₅, ₆; ids 26-28).
 
 ## Capacidades
 
-- Sintesis de voz en cantonés a partir de hanzi en escritura tradicional o simplificada.
-- Generacion de audio a 24 kHz mono.
-- Control de velocidad (`speed`), tono (`pitch` en semitonos) y rango tonal (`range`).
-- Controles tonales especificos para los tonos 3, 5 y 6 mediante marcas dedicadas en el vocabulario.
-- Voz femenina unica ("Yeeling"); no hay soporte de clonacion de voz ni de seleccion entre voces.
-- No habla ingles, malayo, mandarin ni hokkien; para esos idiomas el autor remite a otros modelos (Yeeling rojak o Yeelian).
-- Sin soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
-- Incluye 10 muestras de audio de ejemplo publicadas en la model card.
+- Síntesis de voz en cantonés exclusivamente, con entrada en hanzi tradicional o simplificado.
+- Control de velocidad (`speed` >1 acelera), tono (`pitch` en semitonos, por defecto 0) y rango melódico (`range`: 0,5 más plano, 1,5 más vivo).
+- No habla inglés, malayo, mandarín ni hokkien; para esos idiomas el autor remite a otros modelos de la familia (Yeeling "rojak" o Yeelian para hokkien).
+- Salida de audio a 24 kHz mono, adecuada para voz telefónica, avisos y lectura de texto.
+- Ejecución en CPU con ONNX Runtime (no requiere GPU para inferirse en el tamaño indicado; no se ofrecen cifras de throughput).
+- No dispone de clonación de voz en tiempo de inferencia, ni de tool calling, agentes, visión o audio de entrada.
 
 ## Casos de uso
 
-- Audio-guia o locucion para aplicaciones en cantonés: el modelo puede generar frases de avisos y menus con voz femenina coherente a partir de hanzi, con una huella de solo 9 MB que permite incluirlo en aplicaciones de escritorio o movil.
-- Accesibilidad en productos para usuarios de Hong Kong y Guangdong: lectura en voz alta de notificaciones, mensajes o articulos en cantonés tradicional o simplificado.
-- Anuncios de transporte publico y sistemas de megafonia embebidos: al ser un modelo ONNX int8 de 9 MB, puede ejecutarse en dispositivos con recursos muy limitados sin GPU dedicada.
-- Prototipado rapido de asistentes conversacionales en cantonés: integrable con `onnxruntime` para probar interacciones basicas antes de pasar a un modelo mayor.
-- Personalizacion prosodica de locuciones: los parametros `speed`, `pitch` y `range` permiten ajustar el ritmo y la entonacion para distintos estilos (mas plano o mas animado).
-- Educacion linguistica o demostraciones de sintesis tonal en cantonés: util para mostrar diferencias tonales mediante el ajuste de pitch y tono en el front-end.
-- Generacion de contenidos de divulgacion o redes sociales en cantonés: produccion rapida de clip de audio corto sin infraestructura de TTS en la nube.
+- Locución de avisos ferroviarios o de transporte público en cantonés: el modelo genera frases cortas con entonación controlable gracias a las entradas `speed`, `pitch` y `range`, apropiadas para anuncios de estación reproducidos por megafonía o por aplicaciones móviles.
+- Lectura en voz alta de noticias y artículos en hanzi simplificado o tradicional: la capa `cantonese_layer.py` normaliza la escritura con OpenCC s2hk y convierte a Jyutping antes de la síntesis, de modo que el usuario puede pasar texto sin anotación fonética.
+- Integración en asistentes de voz para dispositivos embebidos: con un fichero ONNX de 9,27 MB y estado en CPU, el modelo encaja en Raspberry Pi o teléfonos de gama baja, donde se ejecuta con `onnxruntime` sin GPU.
+- Accesibilidad para hablantes de cantonés: lectura de pantalla o mensajes de correo con voz femenina natural, útil para personas con dificultades de lectura o hispanohablantes que aprenden cantonés y usan el modelo como referencia de pronunciación.
+- Generación de audio para estudios de idiomas o flashcards: el control de `speed` (<1 ralentiza) permite producir versiones pausadas de frases para ejercicios de repetición.
+- Doblaje y postproducción de podcast o vídeos cortos en cantonés: la voz única (Yeeling) permite hacer narraciones consistentes con un presupuesto de espacio de disco mínimo y sin depender de servicios de nube.
+- Datasets y evaluación: los ficheros `samples/bench_qc.json` y la descripción de la métrica de calidad permiten reproducir la evaluación con SenseVoice como referencia, útil para grupos que investiguen TTS de bajo recurso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que se esta ejecutando un benchmark de error de caracteres con SenseVoice sobre 125 frases retenidas y que los resultados se anadiran, pero no se han publicado.
+La model card solo publica métricas de calidad evaluadas con SenseVoice sobre 125 líneas de validation (nunca vistas en entrenamiento), con normalización a chino simplificado:
+
+| Métrica | Valor |
+|---|---|
+| Error de caracteres mediano (125 líneas held-out) | 0,15 |
+| Error de caracteres mediano en clips del profesor | 0,15 |
+| Líneas con error ≤ 0,35 | 106 / 125 |
+| Error de caracteres mediano en líneas de ≤ 5 caracteres | 0,38 (6 líneas) |
+| `held_spec_loss` (etapa de sonido) | 4,08 → 2,49 tras 60 minutos de ajuste |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar, que no son aplicables a un modelo TTS. Tampoco hay valores de MOS ni de WER humanos; el propio autor indica que la salida "not yet ear-checked by the owner". Parte del error proviene de variantes de caracteres que el ASR transcribe de forma distinta (返 frente a 翻, 嘅 frente a 噶) y no de una pronunciación incorrecta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB (modelo int8 de 9,27 MB; la mayor parte del consumo corresponde a las librerias y buffers de `onnxruntime`).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. En GPU consumer (por ejemplo RTX 4090) la carga seria minima y no aportaria un beneficio significativo respecto a CPU.
-- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos, dada la cuantizacion int8 y el formato ONNX.
-- Opciones de despliegue: `onnxruntime` (Python) segun las instrucciones del autor, con dependencias `soundfile`, `numpy`, `opencc-python-reimplemented` y `ToJyutping`. No se mencionan vLLM, TGI, llama.cpp ni Ollama (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
-
-Instalacion y uso segun el autor:
-
-```
-pip install onnxruntime soundfile numpy opencc-python-reimplemented ToJyutping
-python synth.py "你今日食咗飯未呀？" out.wav
-```
+- VRAM estimada para inferencia: no disponible, pero por el tamaño del fichero ONNX int8 (9,27 MB) el modelo entra ampliamente en CPU sin GPU; el consumo de memoria adicional corresponde a ONNX Runtime y al vocabulario de front end, no desglosado por el autor.
+- GPU recomendadas: no se indican; el modelo no está pensado para GPU, aunque puede ejecutarse sobre ella si el runtime ONNX lo permite.
+- Cabe en consumer GPU: sí, cabe en cualquier GPU doméstica, y también en dispositivos sin GPU; el caso realista es CPU.
+- Opciones de despliegue: ONNX Runtime (`onnxruntime`), más las dependencias declaradas `soundfile`, `numpy`, `opencc-python-reimplemented` y `ToJyutping`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son motores de modelos de lenguaje).
+- Latencia y throughput estimados: no disponibles; el autor no publica tiempos de síntesis ni caracteres por segundo.
+- Comando de ejemplo proporcionado por el autor: `python synth.py "你今日食咗飯未呀？" out.wav`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| kuih-tts-yeeling-cantonese-9mb-v0.1 | 9,27 MB int8 ONNX | no disponible | yue | CC-BY-4.0 | Voz femenina unica, estado inicial, sin benchmarks publicados |
-| OmniVoice base (`k2-fsa/OmniVoice`) | no disponible | no disponible | yue y otros | no disponible | Usado como profesor en este modelo |
-| SenseVoiceSmall (`iic/SenseVoiceSmall`) | no disponible | no disponible | yue y otros | no disponible | Usado como validador (ASR), no es TTS |
-| Yeeling (rojak) / Yeelian (hokkien) | no disponible | no disponible | multi-idioma | no disponible | Alternativas mencionadas por el autor para ingles, malayo, mandarin y hokkien |
+No se han publicado comparativas del autor con otros modelos TTS en cantonés, y la información disponible no incluye datos de referencia de modelos contemporáneos comparables. La propia model card menciona la existencia de otros modelos de la misma familia Kuih TTS (Yeeling "rojak" para mezcla de idiomas y Yeelian para hokkien), pero no aporta tablas de parámetros ni de rendimiento con las que contrastarlos.
 
-No se dispone de datos suficientes para una comparativa detallada con modelos TTS de tamano o tarea equivalente en la informacion proporcionada.
+| Modelo | Idioma | Tamaño | Licencia | Estado |
+|---|---|---|---|---|
+| kuih-tts-yeeling-cantonese-9mb-v0.1 | Cantonés (yue) | 9,27 MB int8 ONNX | CC-BY-4.0 | Publicado en HF (0 descargas) |
+| Yeeling (rojak) | Mixto (cantonés y otros) | No disponible | No disponible | Citado en la model card |
+| Yeelian (hokkien) | Hokkien | No disponible | No disponible | Citado en la model card |
+| OmniVoice (`k2-fsa/OmniVoice`, idioma yue) | Cantonés y otros | No disponible | No disponible (usado como profesor) | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola voz femenina; no permite clonacion ni seleccion de voces.
-- Soporta exclusivamente cantonés; no habla ingles, malayo, mandarin ni hokkien.
-- La model card advierte de que el audio "nunca ha sido comprobado de oido por el propietario" ("Not yet ear-checked by the owner"), por lo que la calidad real no esta verificada.
-- No hay benchmarks publicados; el benchmark de error de caracteres sobre 125 frases esta pendiente.
-- No se describen sesgos conocidos, pero al derivarse de un profesor (OmniVoice) y de un corpus concreto (`leeduckgo/cantonese-life-scenarios-corpus`), puede heredar sus sesgos y limitaciones.
-- Riesgo de alucinacion fonetica o de errores de pronunciacion no cuantificado.
-- El front-end depende de OpenCC y ToJyutping, con dependencias externas que pueden introducir errores en hanzi poco frecuentes o variantes.
-- Licencia CC-BY-4.0: permite uso comercial y modificacion, pero exige atribucion al autor y a las fuentes (OmniVoice, SenseVoiceSmall, corpus de entrenamiento) y la comparticion bajo la misma licencia.
-- Version v0.1 de un modelo con 0 descargas y 0 likes; no hay evidencia de uso en produccion ni mantenimiento a largo plazo.
+- Solo habla cantonés: no procesa inglés, malayo, mandarín ni hokkien, y no se ha indicado comportamiento para texto mixto.
+- La validación auditiva humana no se ha realizado; las métricas se apoyan en ASR (SenseVoice), que penaliza variantes ortográficas de caracteres y no refleja la naturalidad percibida ni posibles artefactos.
+- En líneas cortas (≤ 5 caracteres) la mediana de error sube a 0,38, lo que sugiere menor precisión en frases muy breves o aisladas.
+- Una sola voz (femenina, Yeeling), sin clonación en tiempo de inferencia; cualquier otra voz exigiría otro modelo o reentrenamiento.
+- La licencia del frontmatter es CC-BY-4.0, pero el texto de la model card habla de Apache-2.0 para pesos y código con excepciones cuando aplique una licencia upstream; esta coexistencia exige revisar `LICENSE` y `NOTICE` del repositorio `suarify/kuih-tts` antes de un uso comercial en producción.
+- El modelo se publicó el 23 de diciembre de 2026 con 0 descargas y 0 likes, y el repositorio aparece como 0,0 GB en HF aunque la model card indica 9,27 MB; conviene verificar la integridad de los ficheros descargados.
+- El front end depende de OpenCC y de ToJyutping; errores de conversión (hanzi raros, neologismos, texto con números o emojis) pueden producir pronúnciaciones inesperadas, riesgo no mitigado en la documentación.
+- No hay información sobre sesgos lingüísticos ni sobre el ámbito de vocabulario, pero el corpus de entrenamiento (escenarios cotidianos) y el filtrado a 1.741 clips limitan la cobertura registral y dialectal.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kuih-tts-yeeling-cantonese-9mb-v0.1
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yeeling-cantonese-9mb-v0.1/resolve/main/samples/01_HK.wav (y siguientes, 01 a 10)
-- OmniVoice (profesor): `k2-fsa/OmniVoice`, referencia de la model card
-- SenseVoiceSmall (validador ASR): `iic/SenseVoiceSmall`, referencia de la model card
-- Corpus de entrenamiento: `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0), referencia de la model card
-- ToJyutping y OpenCC: librerias citadas en la model card, sin URL explicita
-- Repositorios y papers: no disponible en la informacion proporcionada
+- Repositorio GitHub de la familia de modelos: https://github.com/suarify/kuih-tts
+- Muestras de audio (`samples/01_HK.wav` a `samples/10_HK.wav`): https://huggingface.co/Suarify/kuih-tts-yeeling-cantonese-9mb-v0.1/resolve/main/samples/01_HK.wav (y análogos hasta `samples/10_HK.wav`)
+- Resultados por línea de la evaluación: https://huggingface.co/Suarify/kuih-tts-yeeling-cantonese-9mb-v0.1/resolve/main/samples/bench_qc.json
+- Modelo profesor OmniVoice: https://huggingface.co/k2-fsa/OmniVoice
+- Modelo de verificación SenseVoiceSmall: https://huggingface.co/iic/SenseVoiceSmall
+- Corpus de entrenamiento (CC-BY-4.0): https://huggingface.co/datasets/leeduckgo/cantonese-life-scenarios-corpus
+- ToJyutping: https://pypi.org/project/ToJyutping/
+- OpenCC Python: https://pypi.org/project/opencc-python-reimplemented/

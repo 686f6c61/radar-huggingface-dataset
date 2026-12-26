@@ -2,90 +2,94 @@
 
 ## Resumen
 
-TimeSeriesLens-HGB-861-W es un paquete de ocho clasificadores de gradient boosting sobre histogramas (HistGradientBoostingClassifier de scikit-learn) entrenados para clasificar una única serie temporal de exactamente 500 observaciones equiespaciadas. Cada clasificador detecta un patron distinto: tendencia estocastica (S), volatilidad condicional (V), tendencia lineal (T), reversion de tendencia (R), cambio de media (M), cambio de varianza (Q), anomalia puntual (P) y anomalia colectiva (C). Lo publica el usuario de Hugging Face iguzel, dentro del proyecto TimeSeriesLens, y se distribuye como ficheros joblib de sklearn.
+TimeSeriesLens HGB-861-W es un conjunto de ocho clasificadores binarios basados en histogram gradient boosting (HGB) de scikit-learn, publicados por el autor iguzel bajo licencia MIT. El repositorio contiene un clasificador por cada patron que puede aparecer de forma simultanea en una serie temporal: tendencia estocastica (S), volatilidad condicional (V), tendencia lineal (T), inversion de tendencia (R), cambio de media (M), cambio de varianza (Q), anomalia puntual (P) y anomalia colectiva (C).
 
-El modelo no es una red neuronal ni un transformer: es un conjunto de estimadores tabulares que operan sobre un vector de 861 caracteristicas (771 de TSFresh y 90 de analisis topologico de datos) extraido de la serie por la aplicacion TimeSeriesLens. El repo pesa 0,0 GB y no incluye datos de entrenamiento; el entrenamiento se realizo con 108.000 series sinteticas de los generadores D42sp, D2027sp y MixSP2033.
+El modelo no opera sobre la serie bruta, sino sobre un vector de 861 caracteristicas: 771 extraidas con TSFresh tras estandarizar la serie y 90 derivadas de analisis topologico de datos (TDA). Cada clasificador espera una fila de 861 valores en el orden definido en `manifest.json` y devuelve una puntuacion sin calibrar que indica el soporte de ese patron a lo largo de la serie. El pipeline declarado en el Hub es `tabular-classification` y los pesos se distribuyen en formato joblib (pickle).
 
-Su relevancia es practica para investigadores que quieran un baseline ligero y reproducible de deteccion de no estacionariedad y anomalias en series de 500 puntos, con inferencia en CPU y sin dependencias de GPU. El autor lo limita explicitamente a uso exploratorio: las salidas son puntuaciones sin calibrar para la serie completa y no localizan eventos.
+Su relevancia es limitada pero concreta: se trata de una implementacion local y ligera, orientada a la deteccion exploratoria de no estacionariedad y anomalias en series de exactamente 500 observaciones equiespaciadas, finitas y con varianza no nula. No es un modelo de lenguaje ni una red neuronal, sino una bateria de arboles de gradiente entrenada sobre datos simulados, pensada para ejecutarse en CPU sin dependencias de aceleracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting sobre histogramas (scikit-learn HistGradientBoostingClassifier), 8 clasificadores independientes |
-| Parametros totales | No disponible (arbolesdecision; no se publica numero de arboles, profundidad ni conteo de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; entrada fija de exactamente 500 observaciones equiespaciadas, vectorizada a 861 caracteristicas |
-| Tipos de cuantizacion | No aplica; se distribuye en joblib (pickle), sin cuantizacion |
-| Idiomas soportados | No aplica (modelo numerico, sin componente de lenguaje) |
-| Licencia | No disponible |
-| Formato de pesos | joblib (serializacion pickle de un diccionario con la clave "model") |
+| Arquitectura | Ocho clasificadores binarios de histogram gradient boosting (scikit-learn) sobre caracteristicas tabulares |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada fija de 500 observaciones -> 861 caracteristicas |
+| Tipos de cuantizacion | ninguno; pesos serializados con joblib (pickle), sin cuantizacion neuronal |
+| Idiomas soportados | no disponible (entrada numerica, sin texto) |
+| Licencia | MIT |
+| Formato de pesos | joblib (`S.joblib`, `V.joblib`, `T.joblib`, `R.joblib`, `M.joblib`, `Q.joblib`, `P.joblib`, `C.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-Cada fichero (`S`, `V`, `T`, `R`, `M`, `Q`, `P`, `C`) contiene un diccionario con un estimador HistGradientBoostingClassifier ajustado bajo la clave `model`. La entrada no es la serie cruda, sino un vector de 861 caracteristicas en el orden definido por el manifiesto del proyecto: 771 caracteristicas de TSFresh y 90 caracteristicas topologicas. El preprocesado y la extraccion de caracteristicas los realiza la aplicacion TimeSeriesLens; los ficheros publicados solo contienen los clasificadores ya entrenados.
+Cada uno de los ocho archivos contiene un estimador de gradient boosting basado en histogramas de scikit-learn, cargado como diccionario con la clave `model`. La entrada no es la serie temporal sino un vector de 861 caracteristicas: 771 calculadas con TSFresh sobre la serie estandarizada y 90 calculadas mediante tecnicas de analisis topologico de datos. Cada clasificador puntua un patron distinto y las puntuaciones son independientes entre si, de modo que varios patrones pueden obtener valores altos simultaneamente en la misma serie.
 
-El conjunto de entrenamiento consta de 108.000 series sinteticas generadas con D42sp, D2027sp y MixSP2033. Todas las clases estan balanceadas. Para los patrones R, M, Q, P y C, los ejemplos positivos se ponderan ademas para equilibrar eventos tempranos, intermedios y tardios. El entorno de referencia indicado por el autor es Python 3.11 y scikit-learn 1.9.1. Los clasificadores de este paquete se entrenaron por separado para uso interactivo, sobre series simuladas adicionales con posiciones de evento variadas, y no son los modelos evaluados en el articulo asociado al proyecto.
+El entrenamiento se realizo con 108.000 series simuladas procedentes de las fuentes D42sp, D2027sp y MixSP2033. Todas las dianas usan balanceo de clases. En el caso de los patrones R (inversion de tendencia), M (cambio de media), Q (cambio de varianza), P (anomalia puntual) y C (anomalia colectiva), los ejemplos positivos tambien se balancean entre eventos tempranos, intermedios y tardios. Los pesos del modelo se publican con licencia MIT y el codigo de investigacion asociado es independiente de los modelos evaluados en el articulo.
 
 ## Capacidades
 
-- Clasificacion multilabel de una serie temporal de 500 puntos en ocho patrones: tendencia estocastica, volatilidad condicional, tendencia lineal, reversion de tendencia, cambio de media, cambio de varianza, anomalia puntual y anomalia colectiva.
-- Extraccion implicita de caracteristicas estadisticas, de dominio frecuencial y topologicas mediante la vectorizacion previa de 861 dimensiones.
-- Clasificacion tabular pura: cada salida es una puntuacion independiente por patron para la serie completa.
-- Inferencia en CPU con dependencias minimas (Python, scikit-learn, joblib, huggingface_hub).
-- No incluye generacion de texto, razonamiento simbolico, codigo, vision, audio, tool calling ni capacidades de agentes.
-- Sin soporte de conversacion ni de contexto variable: la entrada debe tener exactamente 500 observaciones equiespaciadas.
-- No proporciona localizacion temporal de eventos, test de estacionariedad ni probabilidades calibradas.
+- Clasificacion multilabel de ocho patrones en series temporales: tendencia estocastica, volatilidad condicional, tendencia lineal, inversion de tendencia, cambio de media, cambio de varianza, anomalia puntual y anomalia colectiva.
+- Puntuacion independiente por patron, permitiendo combinaciones simultaneas de varios de ellos.
+- Extraccion implicita de caracteristicas mediante TSFresh (771 caracteristicas) y TDA (90 caracteristicas), sin necesidad de definir manualmente las metricas.
+- Ejecucion local en CPU con Python 3.11 y scikit-learn 1.9.1, sin GPU.
+- No soporta tool calling, agentes, generacion de texto, vision, audio ni razonamiento conversacional.
+- No soporta idiomas ni entrada textual: la entrada es exclusivamente numerica.
+- Detecta patrones a lo largo de la serie, pero no localiza los instantes concretos de los eventos.
 
 ## Casos de uso
 
-- Control de calidad en sensores industriales: sobre ventanas de 500 lecturas de un sensor, el clasificador P o C marca posibles anomalias puntuales o colectivas antes de escalar a un sistema de alarmas, con la ventaja de ejecutarse en CPU en el propio gateway.
-- Monitorizacion de telemetria de servidores: el clasificador M o Q detecta cambios de media o de varianza en una metrica (latencia, consumo) en una ventana de 500 muestras, como senal previa a un diagnostico mas profundo.
-- Analisis exploratorio de series financieras sinteticas o de investigacion: los clasificadores T, S y V sirven para etiquetar rapidamente regimenes de tendencia y volatilidad en conjuntos de datos de estudio.
-- Conjuntos de datos de experimentos fisicos: con 500 puntos por ensayo, el paquete permite filtrar series con reversion de tendencia (R) o cambio de media (M) antes de aplicar modelos estadisticos que asumen estacionariedad.
-- Docencia y prototipado de TDA: el vector de 861 caracteristicas (TSFresh mas topologia) sirve como ejemplo reproducible de pipeline de caracteristicas tabulares para series temporales, util en asignaturas de aprendizaje automatico.
-- Benchmarks de referencia en investigacion: como baseline ligero de clasificacion de no estacionariedad para comparar contra metodos basados en deep learning antes de invertir en entrenamiento con GPU.
-- Filtrado previo en pipelines de etiquetado: integrar los ocho clasificadores como etapa de cribado en un pipeline de MLOps para priorizar que series requieren revision manual.
+- Monitorizacion exploratoria de series financieras: las puntuaciones de V (volatilidad condicional) y Q (cambio de varianza) permiten marcar ventanas de 500 observaciones con posible regimen de volatilidad alterado antes de aplicar modelos econometricos mas costosos.
+- Control de calidad en sensores industriales: las puntuaciones de P y C (anomalias puntuales y colectivas) sirven como filtro de primera pasada sobre telemetria de 500 muestras equiespaciadas, reduciendo el volumen que llega a revisores humanos.
+- Deteccion de cambios de regimen en metricas de producto: los clasificadores M y Q identifican series de 500 puntos con desplazamientos de media o varianza, utiles para lanzar analisis de causa raiz tras despliegues.
+- Preprocesado para pipelines de forecasting: las puntuaciones de S, T y R informan si conviene desestacionalizar, diferenciar o aplicar modelos con tendencia antes del entrenamiento predictivo.
+- Investigacion en no estacionariedad: las 861 caracteristicas combinadas con TDA y TSFresh permiten estudiar que descriptores se asocian a cada patron, en linea con el articulo y el codigo de investigacion referenciados.
+- Filtrado previo en conjuntos de datos etiquetados por humanos: al ser modelos ligeros y locales, se pueden aplicar para descartar series sin patrones evidentes o priorizar la revision manual de las puntuaciones mas altas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se hace ninguna afirmacion comparativa de rendimiento para este paquete y que estos clasificadores no son los evaluados en el articulo asociado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente; no requiere GPU ni VRAM dedicada.
-- Consumo de memoria estimado bajo (repo de 0,0 GB; cada fichero joblib contiene un estimador de arboles sobre 861 caracteristicas), aunque no se publican cifras exactas de RAM ni de tamano por fichero.
-- Cabe en cualquier maquina con Python 3.11 y scikit-learn 1.9.1, incluidos portatiles y contenedores de baja capacidad.
-- Opciones de despliegue: carga directa con `huggingface_hub.hf_hub_download` y `joblib.load`, o integracion dentro de la aplicacion TimeSeriesLens. No aplica vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
-- Latencia y throughput no disponibles; al ser un modelo de arboles sobre 861 caracteristicas, se espera del orden de milisegundos por serie en CPU, pero el dato no esta publicado.
+- Inferencia en CPU: los ocho estimadores son modelos de boosting sobre 861 caracteristicas y se ejecutan sin GPU. No se publican mediciones de latencia ni throughput.
+- VRAM estimada: 0 GB; el flujo de trabajo es exclusivamente de CPU con scikit-learn y joblib.
+- GPU recomendadas: no aplica; no hay soporte CUDA ni requisitos de aceleracion.
+- Compatibilidad con GPU de consumo: no aplica, el modelo cabe en cualquier maquina con Python 3.11.
+- Opciones de despliegue: carga directa con `joblib.load` y ejecucion con Python 3.11 y scikit-learn 1.9.1; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de arboles.
+- El cuello de botella practico no es el modelo sino el calculo de las 861 caracteristicas (TSFresh + TDA) por cada serie de entrada; no se proporcionan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Entrada | Patrones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TimeSeriesLens-HGB-861-W (este) | Gradient boosting tabular (8 clasificadores) | 500 observaciones, 861 caracteristicas | No disponible | Hugging Face, joblib | Uso exploratorio, sin localizacion de eventos |
-| Modelos de la aplicacion TimeSeriesLens (no publicados como repo) | No disponible | No disponible | No disponible | No disponible | El autor indica que los clasificadores del articulo difieren de este paquete |
-| Alternativas de deteccion de anomalias en series (por ejemplo, Isolation Forest o STL residual) | Estadistico / no supervisado | Serie completa | Variable | Implementaciones en scikit-learn y librerias estadisticas | No hay comparativa publicada con este paquete; no disponible |
+| TimeSeriesLens HGB-861-W | HGB sobre 861 caracteristicas | 500 observaciones -> 861 caracteristicas | 8 patrones binarios | MIT | Hugging Face + GitHub |
+| TimeSeriesLens (codigo del articulo) | Modelos evaluados en el articulo, no incluidos | no disponible | no disponible | no disponible | Repositorio de investigacion |
+| TSFresh + clasificador generico | Feature engineering + estimador | Serie temporal | Definidos por el usuario | BSD-3 (TSFresh) | PyPI |
+| Modelos de deteccion de anomalias genericos | Boosting o redes sobre series | Serie temporal | Binario anomalia/no anomalia | Variable | Variable |
 
-No se dispone de datos publicados para una comparativa numerica con modelos equivalentes.
+No se dispone de otros modelos comparables evaluados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso exploratorio exclusivamente: las salidas son puntuaciones sin calibrar para la serie completa, no probabilidades del mundo real.
-- No localiza eventos: indica si un patron esta presente en la serie, no en que indice temporal ocurre.
-- No establece estacionariedad ni sustituye a tests estadisticos formales.
-- La tasa de falsas alarmas, la generalizacion a datos reales y el comportamiento tras ajuste estacional no han sido validados de forma independiente.
-- Entrada rigida: exactamente 500 observaciones equiespaciadas y vector de 861 caracteristicas en el orden del manifiesto; cualquier desviacion invalida la inferencia.
-- Entrenado solo con series sinteticas (D42sp, D2027sp, MixSP2033); el dominio real puede diferir de forma sustancial.
-- Licencia no disponible: no puede asumirse permiso de uso comercial. Conviene contactar con el autor antes de cualquier despliegue en produccion.
-- Riesgo de seguridad en la carga: los ficheros joblib usan pickle; cargar solo desde fuentes de confianza y verificar los checksums fijados en la aplicacion TimeSeriesLens.
-- Dependencia de version: Python 3.11 y scikit-learn 1.9.1; otras versiones pueden romper la deserializacion del estimador.
-- No se incluyen datos de entrenamiento en el repositorio, lo que limita la reproducibilidad completa del ajuste.
-- Los clasificadores de este paquete no son los evaluados en el articulo del proyecto; sus resultados no deben compararse con los reportados alli.
+- Las puntuaciones son no calibradas: no deben interpretarse como probabilidades.
+- Los modelos no localizan eventos en el tiempo, solo indican soporte del patron a lo largo de toda la serie.
+- No pueden establecer estacionariedad ni sustituir pruebas estadisticas formales.
+- La entrada debe ser exactamente de 500 observaciones equiespaciadas, finitas y con varianza no nula; otras longitudes o series degeneradas no estan soportadas.
+- El orden de las 861 caracteristicas esta fijado por `manifest.json`; cambiar el orden invalida las predicciones.
+- Se desconoce el comportamiento tras ajuste estacional.
+- Las tasas de falsas alarmas y el rendimiento en datos reales no han sido validados de forma independiente.
+- Los clasificadores son exploratorios y se entrenaron por separado de los modelos evaluados en el articulo, por lo que sus resultados no respaldan directamente las conclusiones de la publicacion.
+- Los archivos joblib usan pickle: solo deben cargarse archivos de confianza y verificarse las sumas SHA-256 publicadas antes de la carga.
+- Sesgos conocidos: el entrenamiento depende de series simuladas (D42sp, D2027sp y MixSP2033) con balanceo de clases y de posiciones de evento, lo que puede no reflejar la distribucion de series reales.
+- Restricciones de licencia: MIT permite uso comercial, pero los pesos se distribuyen sin garantia y los archivos requieren verificacion manual de integridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iguzel/TimeSeriesLens-HGB-861-W
-- Aplicacion TimeSeriesLens: https://github.com/ismailguzel/TimeSeriesLens
+- Hugging Face: https://huggingface.co/iguzel/TimeSeriesLens-HGB-861-W
+- Repositorio principal: https://github.com/ismailguzel/TimeSeriesLens
+- Checksums de los modelos: https://github.com/ismailguzel/TimeSeriesLens/blob/main/model-checksums.json
+- Dependencias: https://github.com/ismailguzel/TimeSeriesLens/blob/main/requirements.txt
 - Codigo de investigacion: https://github.com/ismailguzel/tda-nonstationarity-code
-- Datos de investigacion archivados: https://doi.org/10.5281/zenodo.25496345
+- Datos del estudio: https://doi.org/10.5281/zenodo.25496345
+- Licencia de los pesos: https://huggingface.co/iguzel/TimeSeriesLens-HGB-861-W/blob/main/LICENSE

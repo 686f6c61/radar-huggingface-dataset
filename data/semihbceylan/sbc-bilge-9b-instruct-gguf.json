@@ -5,7 +5,7 @@
   "author": "semihbceylan",
   "url": "https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct-GGUF",
   "created_at": "2026-12-12T11:04:18.000Z",
-  "updated_at": "2026-12-20T21:30:31.000Z",
+  "updated_at": "2026-12-25T19:07:08.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -32,12 +32,12 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 3271,
+  "downloads_30d": 4947,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
-  "storage_bytes": 33205238574,
-  "storage_human": "33.2 GB",
+  "storage_bytes": 41291952174,
+  "storage_human": "41.3 GB",
   "context_length": 40960,
   "base_model": "semihbceylan/SBC-Bilge-9B-Instruct, BILGEM-AI/Bilge-9B-base",
   "formats": [
@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Spider Solitaire Bleu",
-      "url": "https://www.spidersolitaire.fr/jouer/spidersolitairebleu.php",
-      "snippet": "Spider Solitaire Bleu Joué : Ce jeu a été joué pour l'instant 1596788 fois. Instructions : Spider Solitaire Bleu a 3 niveaux différents et …"
-    }
-  ]
+  "sources": []
 }

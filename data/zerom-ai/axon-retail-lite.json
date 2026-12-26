@@ -5,7 +5,7 @@
   "author": "zerom-ai",
   "url": "https://huggingface.co/zerom-ai/axon-retail-lite",
   "created_at": "2026-12-12T11:43:57.000Z",
-  "updated_at": "2026-12-13T00:32:49.000Z",
+  "updated_at": "2026-12-23T11:33:34.000Z",
   "license": "evaluation-on-request",
   "license_family": "unknown",
   "pipeline_tag": "time-series-forecasting",

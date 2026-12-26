@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Bonsai-27B-Tensor_G6 es un paquete de programas NPU compilados que permiten ejecutar el modelo Bonsai-27B de PrismML (cuantizado a 1 bit) sobre la NPU del Google Tensor G6, el SoC que equipa el Pixel 11. No se trata de un modelo nuevo entrenado desde cero, sino de una re-codificacion de los pesos de Bonsai-27B en formato de programas ejecutables por la NPU, generada por el usuario xThr45hx mediante el motor `bonsai_npu` del runtime Tensor G6 NPU. El objetivo es claro: llevar un modelo de 27.000 millones de parametros a inferencia completamente en dispositivo (on-device) en un telefono, con todas las multiplicaciones de matrices ejecutandose en la NPU.
+Bonsai-27B-Tensor_G6 es un paquete de programas NPU compilados para ejecutar el modelo Bonsai-27B (de Prism ML) en el acelerador neural (NPU) de Google Tensor G6, el chip del Pixel 11. No es un modelo de pesos nuevo, sino una re-codificacion del modelo base en programas ejecutables que realizan todas las multiplicaciones de matrices en la NPU del dispositivo, con un peso aproximado de 1,17 bits por parametro (parametros de 1 bit con escalas fp16 y compresion Huffman).
 
-El modelo subyacente, Bonsai-27B, es una variante 1-bit de Qwen3.6-27B (Alibaba Cloud, Apache-2.0) con arquitectura hibrida: 48 capas DeltaNet y 16 capas de atencion. PrismML lo distribuye en formato GGUF (Q1_0 para pesos principales y Q4_1 para el drafter DSpark de decodificacion especulativa). Este repositorio concreto contiene 69 programas NPU mas 65 variantes T=4 que comparten pesos, con un total de 3.758 MB de pesos a aproximadamente 1,17 bits por peso (parametros de 1 bit con escalas fp16 y compresion Huffman).
-
-La relevancia es doble: por un lado demuestra que es viable ejecutar un modelo de 27B en un movil con generacion de aproximadamente 10 tokens por segundo y un consumo de 0,49 julios por token de prompt; por otro, ilustra el ecosistema emergente de compilacion de modelos para NPUs de consumo, un area tradicionalmente cerrada y dominada por toolchains propietarios.
+El modelo base, Bonsai-27B, deriva de Qwen3.6-27B (Alibaba Cloud, Apache-2.0) y emplea una arquitectura hibrida con 48 capas DeltaNet y 16 capas de atencion. El paquete incluye 69 programas NPU mas 65 variantes de T=4, cubriendo capas fusionadas DeltaNet + MLP + proyeccion de entrada, capas de atencion, cuatro partes de la LM-head, atencion KV en int4 y programas de estado DeltaNet. Es relevante porque demuestra inferencia de un modelo de 27B parametros en un movil con cuantizacion extrema de 1 bit, con coincidencia de logits frente a llama.cpp (coseno >= 0,99997) y generacion especulativa integrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida transformer: 48 capas DeltaNet + 16 capas de atencion (base Qwen3.6-27B) |
-| Parametros totales | 27.000 millones (modelo base Bonsai-27B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible (se menciona atencion KV int4 con "context buckets") |
-| Tipos de cuantizacion | 1 bit (Q1_0) para pesos principales; Q4_1 para el drafter DSpark; escalas fp16; compresion Huffman |
+| Arquitectura | Hibrida: 48 capas DeltaNet + 16 capas de atencion (derivada de Qwen3.6-27B) |
+| Parametros totales | 27B (modelo base Bonsai-27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se menciona una prueba con prompt de 5.462 tokens) |
+| Tipos de cuantizacion | 1 bit con escalas fp16 (~1,17 bits/peso); KV en int4; drafter Q4_1; mmproj Q8_0; tensores CPU-side Q1_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos y licencia de PrismML); los programas NPU compilados no estan cubiertos por la licencia MIT del runtime |
-| Formato de pesos | Programas NPU compilados (`.bin`) + GGUF Q1_0 y Q4_1 para tensores del lado CPU |
+| Licencia | apache-2.0 (pesos); los programas NPU compilados con el Tensor SDK de Google no se cubren con la licencia MIT del runtime |
+| Formato de pesos | Programas NPU binarios (`.bin`, `t4_p0.bin`, etc.) + GGUF del modelo base (Q1_0, dspark Q4_1, mmproj Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Bonsai-27B deriva de Qwen3.6-27B y conserva su arquitectura hibrida: 48 capas DeltaNet (una variante de atencion lineal con estado recurrente) combinadas con 16 capas de atencion clasica. PrismML lo cuantiza a 1 bit con escalas fp16, lo que reduce el peso a 3.758 MB tras compresion Huffman de los parametros. Incluye un drafter DSpark (Q4_1) para decodificacion especulativa, con programas NPU separados para su trunk, contexto y modulos Markov.
+Bonsai-27B es un transformer hibrido construido a partir de Qwen3.6-27B (Alibaba Cloud, Apache-2.0), con un diseno que combina 48 capas DeltaNet (atencion lineal/estado recurrente) y 16 capas de atencion estandar. En este repositorio, los pesos se han re-codificado como programas NPU en formato de 1 bit con escalas fp16 y compresion Huffman, sumando 3.758 MB de pesos. El paquete incluye programas de estado DeltaNet, atencion KV en int4 con buckets de contexto y los componentes de un drafter DSpark (tronco, contexto y Markov) para decodificacion especulativa.
 
-Este repositorio no entrena nada: re-codifica los pesos de Bonsai-27B en 69 programas NPU (mas 65 variantes T=4 que comparten pesos) mediante el SDK Tensor de Google. Los programas cubren capas fusionadas DeltaNet + MLP + proyeccion de entrada, capas de atencion, cuatro partes de LM-head, atencion KV int4 por buckets de contexto, programas de estado DeltaNet y los programas del drafter DSpark. El motor `bonsai_npu` selecciona el modo mas rapido comprobando la presencia de archivos `t4_p0.bin` en cada directorio de capa. No se dispone de informacion sobre el dataset de entrenamiento original de Bonsai-27B ni sobre si hubo RLHF o DPO.
+No se dispone de informacion sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la documentacion proporcionada. La innovacion tecnica principal del repositorio es la compilacion completa a la NPU de Google Tensor G6 con Google Tensor SDK, usando el motor `bonsai_npu` del runtime `pixel-tensor-npu`, que ejecuta todas las matmuls en la NPU con validacion de logits frente a llama.cpp en CPU.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con decodificacion especulativa (drafter DSpark, tasa de aceptacion del 48 % en la prueba del 2026-12-08).
-- Razonamiento y respuesta a prompts largos: se valido con un prompt de 5.462 tokens tipo "needle" con respuesta correcta.
-- Coincidencia de logits con llama.cpp en CPU (coseno ≥ 0,99997, texto greedy identico), lo que indica fidelidad numerica de la implementacion NPU.
-- Ejecucion completamente on-device: todas las multiplicaciones de matrices en la NPU del Tensor G6, con el proceso consumiendo 0,13 nucleos de CPU.
-- Soporte de modo chat (`--chat`) en el motor `bonsai_npu`.
-- Capacidades multilingues: no disponible.
-- Tool calling, function calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento sobre el modelo base de 27B en dispositivo.
+- Vision: soporte multimodal image-text-to-text mediante el conversor `Bonsai-27B-mmproj-Q8_0.gguf` (requiere ~8 GB de RAM libre).
+- Decodificacion especulativa con drafter DSpark (Q4_1) para acelerar la generacion.
+- Chat interactivo mediante `bonsai-web`, con pagina de chat y soporte de vision.
+- Razonamiento de contexto largo (se demo un prompt tipo needle de 5.462 tokens con respuesta correcta).
+- Ejecucion on-device en la NPU del Pixel 11 sin servidor externo.
+- No consta soporte de tool calling ni de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional offline en Pixel 11: el modelo corre integramente en la NPU con aproximadamente 5,1 GB de dma-buf y 7 GB de RAM libre, lo que permite un chatbot privado sin conexion ni envio de datos a la nube.
-- Procesamiento de documentos largos en el dispositivo: con un prompt de 5.462 tokens validado y prefill de 13,3 tok/s, es adecuado para resumir o consultar documentos extensos localmente.
-- Autocompletado y generacion de texto en aplicaciones moviles: la generacion de aproximadamente 10 tok/s con drafting especulativo hace viable la escritura asistida en tiempo real.
-- Investigacion en eficiencia energetica: el consumo medido de 0,49 J por token de prompt y 0,13 nucleos de CPU lo convierten en una plataforma de referencia para estudiar inferencia de bajo consumo en movil.
-- Desarrollo y validacion de runtimes NPU: sirve como caso de prueba para el motor `bonsai_npu` y para comparar fidelidad numerica frente a llama.cpp en CPU.
-- Escenarios de privacidad estricta: al no requerir red, encaja en aplicaciones sanitarias, legales o financieras donde los datos no pueden salir del dispositivo.
-- Prototipado de decodificacion especulativa en hardware movil: el drafter DSpark y sus programas NPU permiten experimentar con tecnicas de aceleracion en un SoC de consumo.
+- Asistentes privados en el movil: generacion de texto y respuestas de chat enteramente en la NPU, sin enviar datos a la nube, gracias al motor on-device y al diseno de 1 bit compatible con memoria movil.
+- Analisis de imagenes en dispositivo: descripcion o extraccion de informacion de fotos usando el mmproj Q8_0 y el pipeline image-text-to-text, util para privacidad de datos visuales.
+- Resumen de documentos largos: el modelo admite prompts de varios miles de tokens (se valido a 5.462), permitiendo resumir articulos o hilos extensos en local.
+- Generacion de codigo en local desde el terminal: se demo generacion de codigo a 11,8 tok/s con el drafter, adecuada para asistencia de programacion sin conexion.
+- Educacion y demostraciones de IA on-device: ejemplo reproducible de un modelo de 27B ejecutado en un SoC movil, util para investigacion y divulgacion de inferencia cuantizada a 1 bit.
+- Redaccion de ficcion y textos creativos: el modo con drafter produce historias a 6,2 tok/s, viable para generacion textual de baja latencia en movil.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor (Pixel 11 Pro XL) |
+| Metrica | Resultado (Pixel 11 Pro XL) |
 |---|---|
-| Fidelidad de logits vs llama.cpp CPU | Coseno ≥ 0,99997, texto greedy identico |
-| Prompt needle de 5.462 tokens | Respuesta correcta |
-| Prefill | 13,3 tok/s |
-| Generacion con drafting especulativo | ~10 tok/s |
-| Consumo por token de prompt | 0,49 J |
-| Uso de CPU del proceso | 0,13 nucleos |
-| Tiempo de carga (check 2026-12-08) | 5,4 s |
-| Prompt de 26 tokens | 13,1 tok/s |
-| Generacion de 40 tokens | 7,1 tok/s con drafts DSpark (48 % aceptados) |
+| Coincidencia de logits vs llama.cpp CPU | coseno >= 0,99997, texto greedy identico |
+| Prompt needle de 5.462 tokens | respuesta correcta |
+| Prefill (prompt needle) | 13,3 tok/s |
+| Generacion (prompt needle, con drafter) | ~10 tok/s |
+| Generacion con drafter (historia, greedy) | 6,2 tok/s |
+| Generacion con drafter (codigo, greedy) | 11,8 tok/s |
+| Energia por token de prompt | 0,49 J |
+| Consumo de CPU del proceso | 0,13 nucleos |
+| Tiempo de carga | ~5 s |
+| Primera palabra con vision | ~35 s (~75 s en modo detallado) |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se publican resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo objetivo: Pixel 11 con SoC Google Tensor G6 (NPU Tensor G6). No es ejecutable en otro hardware sin recompilar los programas.
-- Memoria: el motor reserva aproximadamente 5,1 GB de dma-buf; se recomienda iniciarlo con al menos 7 GB de RAM disponible.
-- Pesos: 3.758 MB en los programas NPU, mas el GGUF Q1_0 (vocabulario, embeddings y tensores del lado CPU) y opcionalmente el drafter DSpark Q4_1.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable; este repositorio no esta pensado para GPU de escritorio.
-- Despliegue: exclusivamente mediante el motor `bonsai_npu` del runtime Tensor G6 NPU (repositorio GitHub `xThr45hx-npu/pixel-tensor-npu`, directorio `models/bonsai27`), compilado con `build.sh` y ejecutado como root con `LD_LIBRARY_PATH=/system/lib64:/vendor/lib64`.
-- Latencia y throughput: prefill 13,3 tok/s y generacion ~10 tok/s con drafting en Pixel 11 Pro XL; 7,1 tok/s en la prueba de 40 tokens.
-- Cuantizacion en movil: 1 bit con escalas fp16 y compresion Huffman, lo que permite que 27B quepan en un telefono.
+- SoC: Google Tensor G6 (Pixel 11), NPU requerida para los programas compilados.
+- RAM: al menos ~7 GB disponibles (el motor reserva ~5,1 GB de dma-buf); con vision se recomiendan ~8 GB libres.
+- Almacenamiento: repo de 4,3 GB; el paquete Bonsai-27B-Tensor_G6 ocupa 4,4 GB; los GGUF auxiliares (Q1_0, drafter Q4_1, mmproj Q8_0) se descargan aparte.
+- Compilacion: requiere el repositorio `pixel-tensor-npu` (modelos/bonsai27) y una copia construida de `atomic-llama-cpp-turboquant` (commit 8d93507).
+- Despliegue: motor `bonsai_npu` y pagina web `bonsai-web`; no hay soporte en la informacion disponible para vLLM, Ollama ni TGI.
+- GPU consumer: no aplica; el modelo esta compilado exclusivamente para la NPU de Tensor G6.
+- Latencia/throughput: ver tabla de benchmarks (prefill 13,3 tok/s; generacion ~10 tok/s con drafter; carga ~5 s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bonsai-27B-Tensor_G6 (este) | 27B (1 bit) | no disponible | NPU Tensor G6 (Pixel 11) | Apache-2.0 (pesos); programas no cubiertos por MIT | 10 tok/s en movil, 0,49 J/token de prompt |
-| prism-ml/Bonsai-27B-gguf | 27B (1 bit) | no disponible | CPU/GPU via llama.cpp (GGUF) | Apache-2.0 | Modelo base; misma fidelidad numerica de referencia |
-| Qwen3.6-27B (Alibaba Cloud) | 27B | no disponible | GPU/CPU en fp16/bf16 | Apache-2.0 | Modelo original sin cuantizar; no cabe en movil |
-| Alternativas 1-bit on-device de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+| Bonsai-27B-Tensor_G6 | 27B (base) | no disponible | 1 bit + escalas fp16 | Apache-2.0 (pesos); programas NPU no cubiertos por MIT | Hugging Face, requiere Tensor G6 |
+| Bonsai-27B (base) | 27B | no disponible | GGUF (Q1_0 etc.) | Apache-2.0 | prism-ml/Bonsai-27B-gguf |
+| Qwen3.6-27B | 27B | no disponible | no disponible | Apache-2.0 | Alibaba Cloud |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acoplamiento total al hardware: los programas solo se ejecutan en la NPU del Tensor G6 (Pixel 11); no hay portabilidad a otros SoC sin recompilar con el SDK Tensor de Google.
-- Requiere ejecucion como root y acceso al runtime `bonsai_npu`; no es un paquete listo para produccion general.
-- Los programas NPU compilados no estan cubiertos por la licencia MIT del runtime; revisar `NOTICE.txt` y la licencia de PrismML antes de redistribuir.
-- La cuantizacion a 1 bit puede degradar la calidad respecto al modelo Qwen3.6-27B original; no se han publicado evaluaciones de calidad (MMLU, HumanEval) en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
-- Idiomas soportados no disponibles; no se garantiza un rendimiento multilingue equilibrado.
-- Consumo de memoria elevado para un movil: ~5,1 GB de dma-buf y ~7 GB de RAM libre, lo que puede limitar la multitarea.
-- Repositorio con muy poca traccion (9 descargas, 0 likes) y creado en diciembre de 2026; no hay garantia de mantenimiento ni soporte.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Solo ejecutable en NPU Google Tensor G6 (Pixel 11); no es portable a altre hardware.
+- Los programas NPU se compilaron con el Tensor SDK de Google y no estan cubiertos por la licencia MIT del runtime; revisar implicaciones antes de redistribuir.
+- Requiere ~7-8 GB de RAM libre y `su` (root) para el chat web; no apto para dispositivos con poca memoria.
+- La cuantizacion de 1 bit conlleva riesgo de degradacion y alucinacion; la coincidencia con llama.cpp se verifico a nivel de logits, no de calidad semantica en tareas complejas.
+- Vision lenta para la primera palabra (~35-75 s) y dependiente de RAM.
+- Sin datos publicados de benchmarks academicos ni de composicion del dataset de entrenamiento.
+- No consta soporte de tool calling ni agentes; idiomas no declarados.
+- Repo con 71 descargas y 0 likes en el momento de la consulta: ecosistema nuevo, menor soporte comunitario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/xThr45hx/Bonsai-27B-Tensor_G6
-- Modelo base en Hugging Face: https://huggingface.co/prism-ml/Bonsai-27B-gguf
-- Runtime Tensor G6 NPU (GitHub): https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Modelo en Hugging Face: https://huggingface.co/xThr45hx/Bonsai-27B-Tensor_G6
+- Modelo base: https://huggingface.co/prism-ml/Bonsai-27B-gguf
+- Repositorio del runtime NPU: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Documentacion del chat y vision: https://github.com/xThr45hx-npu/pixel-tensor-npu/tree/main/models/bonsai27#chat-page-and-vision
+- Fork de llama.cpp usado: https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant

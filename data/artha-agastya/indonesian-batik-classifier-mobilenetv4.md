@@ -1,95 +1,86 @@
 # artha-agastya/indonesian-batik-classifier-mobilenetv4
 
 ## Resumen
+`indonesian-batik-classifier-mobilenetv4` es un clasificador de imágenes basado en CNN pura, con la arquitectura `mobilenetv4_conv_medium.e500_r256_in1k` de timm sobre la que se ha hecho fine-tuning a resolución de 256x256. Lo ha desarrollado I Made Artha Agastya (artha-agastya) con el objetivo de ofrecer una línea base reproducible de clasificación automática de motivos de batik indonesio. El modelo tiene 38 clases tras normalizar etiquetas y está pensado para aplicaciones de reconocimiento visual de texturas y geometrías en entornos con recursos limitados (archivos móviles, catálogos de campo, gateways empotrados).
 
-`indonesian-batik-classifier-mobilenetv4` es un clasificador de imágenes de motivos de batik indonesio desarrollado por I Made Artha Agastya (artha-agastya). Se trata de un ajuste fino (*fine-tuning*) del backbone convolucional `mobilenetv4_conv_medium.e500_r256_in1k` de la librería `timm`, entrenado a una resolución de entrada de 256x256 píxeles sobre el conjunto de datos público `muhammadsalmanalfaridzi/Batik-Indonesia`, que cubre 38 clases de motivos tras normalizar las etiquetas.
+Su relevancia práctica radica en que sirve como referencia reproducible para evaluaciones de herencia cultural, prototipado de archivos y comparaciones cross-dataset, y porque la arquitectura MobileNetV4 conv-medium está diseñada para despliegue en edge. En el split de test (256 imágenes) declara una accuracy de 70,07% y un Macro F1 de 58,46%, con un mejor Macro F1 de validación de 65,21%. El repositorio tiene actualmente 0 descargas y 1 like, y el tamaño del repo es 0,0 GB (probablemente enlaza pesos vía `hf_hub_download` desde el script, no cargados directamente).
 
-El modelo está pensado como una línea base reproducible de clasificación visual de texturas y geometrías, orientada a prototipado de archivos patrimoniales, evaluación cruzada entre conjuntos de datos y despliegue en entornos de borde con recursos limitados (aplicaciones móviles, catálogos de campo y pasarelas con poca capacidad de cómputo). Al ser una CNN pura de tamaño medio, su huella de memoria y su coste de inferencia son reducidos en comparación con modelos basados en transformers de visión.
+## Especificaciones técnicas
 
-La relevancia actual reside en su carácter de referencia abierta y ligera para una tarea de nicho cultural, con licencia Apache 2.0 y artefactos de inferencia sencillos (checkpoint de PyTorch y mapa de etiquetas), lo que facilita su reproducción y su integración en pipelines de visión por computador.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN (MobileNetV4 Conv-Medium, `mobilenetv4_conv_medium.e500_r256_in1k`) |
-| Parametros totales | no disponible (no se declara el recuento explícito en la información proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de 256x256 píxeles) |
-| Tipos de cuantizacion | no disponible (la model card menciona servicios externos de compresión INT8/ONNX, pero no se publican artefactos cuantizados) |
-| Idiomas soportados | id, en (etiquetas de la model card; la tarea es de clasificación de imágenes, no de texto) |
+| Arquitectura | MobileNetV4 conv-medium (CNN pura, base `timm/mobilenetv4_conv_medium.e500_r256_in1k`, fine-tuned a 256x256) |
+| Parámetros totales | no disponible (depende del checkpoint de MobileNetV4; la tag no detalla el conteo exacto) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 256x256 px) |
+| Tipos de cuantización | no disponible (la model card menciona servicios de compresión INT8/ONNX como oferta externa, no como versión publicada) |
+| Idiomas soportados | id, en (lenguas de documentación; la tarea es clasificación de imágenes) |
 | Licencia | apache-2.0 |
-| Formato de pesos | checkpoint de PyTorch (`model.pt`) y mapa de etiquetas (`label_map.json`); librería `timm` |
+| Formato de pesos | PyTorch (`model.pt`), más `config.json` e `id2label` para inferencia con timm |
 
 ## Arquitectura y entrenamiento
+El modelo es una CNN pura basada en `mobilenetv4_conv_medium.e500_r256_in1k` de timm, ajustada mediante fine-tuning a resolución de 256x256. MobileNetV4 conv-medium es una arquitectura convolucional diseñada para clasificación de imágenes en entornos de cómputo reducido, con énfasis en mantener fidelidad geométrica y de textura, adecuada para patrones repetitivos como los motivos de batik.
 
-El modelo emplea una red neuronal convolucional MobileNetV4 en su variante `conv_medium`, preentrenada en ImageNet-1k (`e500_r256_in1k`) y ajustada posteriormente para clasificación de 38 clases de motivos de batik a resolución de 256x256. La elección de una CNN pura, frente a arquitecturas con mecanismos de atención, responde a la necesidad de preservar información de textura y geometría con un coste computacional bajo y una huella de memoria apta para despliegue en borde.
-
-El entrenamiento se realizó sobre el conjunto `muhammadsalmanalfaridzi/Batik-Indonesia`: se escanearon 2.599 entradas, se registraron 2 ficheros ilegibles en `skipped_images.json` y se retuvieron 2.496 imágenes tras deduplicación por SHA-256. La partición fue estratificada 80/10/10 (entrenamiento = 1.987, validación = 235, prueba = 274), reservando conjuntos externos para evaluación cruzada. La model card no detalla hiperparámetros de entrenamiento, número de épocas, composición exacta del dataset ni si se aplicaron técnicas de aumento de datos o regularización específicas.
+El entrenamiento se realizó sobre el dataset `muhammadsalmanalfaridzi/Batik-Indonesia`: 2.599 entradas escaneadas, 2 archivos ilegibles registrados en `skipped_images.json` y 2.496 imágenes retenidas tras deduplicación por SHA-256. La partición es estratificada 80/10/10 (train = 1.987, val = 235, test = 274) sobre 38 clases tras normalización de etiquetas. El dominio son imágenes RGB de textiles batik capturadas bajo condiciones variables de iluminación y encuadre. No se documentan en la información proporcionada el número de épocas, la composición detallada del dataset ni si hubo RLHF/DPO (no aplica en clasificación de imágenes).
 
 ## Capacidades
-
-- Clasificación de imágenes de tejidos y motivos de batik indonesio en 38 clases.
-- Inferencia sobre imágenes RGB a resolución de 256x256 píxeles.
-- Predicción con probabilidades por clase y recuperación de las k mejores etiquetas (el ejemplo de la model card muestra top-3).
-- Integración directa con `timm` y PyTorch, con carga de checkpoint y mapa de etiquetas desde Hugging Face Hub.
-- Diseñado para despliegue en entornos de borde y recursos limitados.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión multimodal, tool calling ni capacidades de agentes.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Clasificación de imágenes (image-classification) de motivos de batik indonesio en 38 clases.
+- Inferencia sobre imágenes RGB a resolución 256x256 con normalización estándar ImageNet (media 0,485/0,456/0,406; desviación 0,229/0,224/0,225).
+- Salida probabilística por clase con softmax, permitiendo top-k.
+- Integración directa con timm (`timm.create_model`) y PyTorch (`torch.load`).
+- Uso en prototipado de archivos patrimoniales y referencias de evaluación cross-dataset.
+- No soporta tool calling, ni agentes, ni razonamiento multi-paso: es un clasificador visual, no un modelo multimodal de lenguaje.
+- Documentación y etiquetas disponibles en indonesio (id) e inglés (en).
 
 ## Casos de uso
-
-- Catalogación de archivos patrimoniales: el modelo permite etiquetar automáticamente fotografías de tejidos de batik en colecciones museísticas o digitalizaciones de archivo, reduciendo el trabajo manual de clasificación por motivos.
-- Aplicaciones móviles de identificación cultural: al ser una CNN ligera, puede ejecutarse en dispositivos móviles para que un usuario fotografíe un tejido y obtenga el motivo probable junto con las tres mejores coincidencias.
-- Catálogos de campo en zonas con conectividad limitada: el bajo coste de inferencia permite desplegarlo en pasarelas o dispositivos de borde para clasificar inventarios textiles sin conexión.
-- Línea base para evaluación cruzada: sirve como referencia reproducible frente a la que comparar otros clasificadores de batik o modelos de visión más grandes en experimentos académicos.
-- Filtrado y organización de conjuntos de datos: puede emplearse para preetiquetar grandes volúmenes de imágenes textiles antes de una revisión humana, acelerando la curación de datasets.
-- Prototipado de sistemas de recomendación visual: integrado en un pipeline de búsqueda por similitud, permite agrupar consultas de usuarios por motivos afines en comercio electrónico de artesanía.
-- Investigación en destilación y compresión para borde: su arquitectura convolucional media lo convierte en un punto de partida para experimentos de cuantización INT8/ONNX y despliegue en hardware restringido.
+- Catalogación de archivos textiles patrimoniales: dada una imagen de tela, el modelo devuelve la clase de motivo de batik con scores de confianza, permitiendo etiquetar automáticamente colecciones fotográficas de museos o archivos culturales.
+- Aplicación móvil de campo para identificación asistida: con tan solo 256x256 de entrada y arquitectura MobileNetV4 conv-medium, puede integrarse en móviles o gateways con recursos limitados para asistir a guías o investigadores en la identificación de patrones in situ.
+- Línea base de evaluación cross-dataset: el modelo está diseñado explícitamente como baseline reproducible para evaluar cómo generaliza la clasificación de batik entre conjuntos de datos externos y detectar sesgos del corpus fuente.
+- Filtrado y organización de corpus de imágenes: para pipelines de ingesta que deben separar o clasificar imágenes de batik por motivo antes de curar datasets o entrenar modelos posteriores.
+- Prototipado de investigación en reconocimiento de textura y geometría: sirve de referencia para experimentos de reconocimiento visual orientado a preservación de patrones repetitivos.
+- Sistemas de recomendación o búsqueda de catálogo: dado que produce probabilidades por clase, puede alimentar un motor que recomiende productos o referencias a partir de un motivo identificado.
+- Educación y demos culturales: exposición interactiva que asocie una imagen de tela con su motivo y ficha informativa, usando la salida top-3.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`), evaluados sobre la partición de prueba retenida del conjunto Batik-Indonesia (deduplicado, partición 80/10/10) a 256x256:
+| Conjunto / métrica | Valor | Verificado |
+|---|---|---|
+| Test Accuracy (Batik-Indonesia, split deduplicado 80/10/10) | 0,7007 (70,07%) | No (declarado por el autor) |
+| Test Macro F1 (mismo split) | 0,5846 (58,46%) | No (declarado por el autor) |
+| Best Validation Macro F1 | 0,6521 (65,21%) | No (declarado por el autor) |
 
-| Metrica | Valor |
-|---|---|
-| Test Accuracy | 0,7007 (70,07 %) |
-| Test Macro F1 | 0,5846 (58,46 %) |
-| Best Validation Macro F1 | 0,6521 (65,21 %) |
-
-No se han publicado en la información disponible resultados de benchmarks adicionales (por ejemplo, comparativas frente a otros modelos en el mismo conjunto).
+Evaluado a resolución de entrada 256x256 sobre el split de test de 274 imágenes. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de una CNN de tamaño medio a 256x256, el requisito es reducido y compatible con GPU de consumo y CPU.
-- GPU recomendadas: no se especifican en la información proporcionada; por el tipo de arquitectura, es apta para GPU de gama media y para aceleradores de borde.
-- Compatibilidad con GPU de consumo: sí, según el diseño orientado a borde descrito en la model card (no se detallan modelos concretos).
-- Opciones de despliegue: PyTorch y `timm` (ejemplo oficial de inferencia); la model card menciona servicios externos de compresión a INT8/ONNX, pero no se publican artefactos listos para usar con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imágenes).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Por la arquitectura MobileNetV4 conv-medium y 38 clases, se espera que la huella sea reducida (del orden de cientos de MB de pesos en FP32), pero no hay cifras oficiales.
+- GPU recomendadas: no especificadas. Por tamaño y diseño edge-running, es adecuado para GPUs consumer y gateways; también es viable en CPU.
+- Cabe en GPU consumer: previsiblemente sí (MobileNetV4 conv-medium es una arquitectura diseñada para edge y dispositivos móviles), aunque no se publican requisitos oficiales.
+- Opciones de despliegue: PyTorch/timm directamente (según el quickstart de la model card con `hf_hub_download`, `torch.load` y `timm.create_model`). Para despliegue optimizado, la model card oferta servicios externos de cuantización INT8/ONNX, pero no se publican artefactos ONNX/quantized en el repo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos comparativos con otros clasificadores de batik en la información disponible. Como referencia estructural, el modelo se basa en `timm/mobilenetv4_conv_medium.e500_r256_in1k`; no se dispone de métricas de alternativas comparables para establecer una tabla de comparación rigurosa.
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Clases | Accuracy (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| indonesian-batik-classifier-mobilenetv4 | no disponible | imagen 256x256 | Test Accuracy 70,07 %; Macro F1 58,46 % | apache-2.0 | Hugging Face (timm) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| indonesian-batik-classifier-mobilenetv4 | MobileNetV4 conv-medium (CNN) | 38 | 70,07% (Test Accuracy) | apache-2.0 | Hugging Face (artha-agastya) |
+| timm/mobilenetv4_conv_medium.e500_r256_in1k | MobileNetV4 conv-medium (base, ImageNet) | 1000 (ImageNet) | no aplica directamente (no clasifica batik) | apache-2.0 | timm / Hugging Face |
+| Otras alternativas de clasificación de batik | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Nota: el modelo base `mobilenetv4_conv_medium.e500_r256_in1k` está entrenado en ImageNet y no ofrece clases de batik; se incluye como referencia de la arquitectura. No se han encontrado en la información proporcionada otros clasificadores de batik directamente comparables.
 
 ## Limitaciones y advertencias
-
-- Entrenado sobre una única fuente pública (`muhammadsalmanalfaridzi/Batik-Indonesia`) con desequilibrio de clases de cola larga en 38 motivos; el Macro F1 (58,46 %) es notablemente inferior a la accuracy (70,07 %), lo que indica rendimiento desigual entre clases.
-- No se ha realizado evaluación cruzada entre conjuntos de datos; la model card recomienda hacerla antes de usar el modelo en producción.
-- La model card recomienda verificar las licencias de las imágenes de origen antes de un uso comercial.
-- Riesgo de alucinación/clasificación errónea en imágenes con iluminación, encuadre o condiciones distintas a las del conjunto de entrenamiento.
-- No se publican artefactos cuantizados ni pesos en formatos alternativos (GGUF, ONNX), por lo que el despliegue en borde requiere conversión propia.
-- El modelo está orientado a prototipado, benchmarking académico y evaluación de líneas base; no se declara como listo para producción sin validación adicional.
-- No dispone de capacidades de texto, razonamiento ni multimodalidad; su uso queda restringido a clasificación de imágenes.
+- Entrenado sobre una única fuente pública (Batik-Indonesia) con desequilibrio de cola larga entre las 38 clases, lo que se refleja en la brecha entre accuracy (70,07%) y Macro F1 (58,46%): las clases minoritarias tienen peor desempeño.
+- La model card recomienda evaluación cross-dataset y verificación de licencias de las imágenes de origen antes de uso en producción o comercial.
+- Se recomienda validar la licencia de las imágenes del dataset fuente; el modelo se publica con apache-2.0 pero el corpus de entrenamiento procede de un dataset de terceros.
+- Sesgos conocidos: no se documentan explícitamente, pero el dominio limitado (imágenes RGB con condiciones de iluminación y encuadre variables de un solo corpus) puede degradar el rendimiento ante cambios de dominio.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de clasificación errónea con scores sobreconfiados en clases poco representadas.
+- No hay versión cuantizada publicada (INT8/ONNX): la model card menciona ese servicio como oferta comercial externa, no como artefacto disponible en el repo.
+- Es un clasificador cerrado de 38 clases: no puede reconocer motivos fuera de su vocabulario ni dar explicaciones textuales.
+- No dispone de métricas de latencia, throughput ni requisitos de hardware oficiales; cualquier planificación de despliegue debe medirse empíricamente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/artha-agastya/indonesian-batik-classifier-mobilenetv4
-- Conjunto de datos: https://huggingface.co/datasets/muhammadsalmanalfaridzi/Batik-Indonesia
+- Dataset fuente: https://huggingface.co/datasets/muhammadsalmanalfaridzi/Batik-Indonesia
 - Modelo base: https://huggingface.co/timm/mobilenetv4_conv_medium.e500_r256_in1k
-- Librería timm: https://github.com/huggingface/pytorch-image-models
-- Contacto del autor (según la model card): artha.agastya@gmail.com
+- Contacto/autores y servicios: artha.agastya@gmail.com (SleepyNeuron Labs)
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios ni demos.

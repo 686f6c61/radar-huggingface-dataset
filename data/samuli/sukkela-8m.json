@@ -5,7 +5,7 @@
   "author": "samuli",
   "url": "https://huggingface.co/samuli/sukkela-8M",
   "created_at": "2026-11-22T17:21:11.000Z",
-  "updated_at": "2026-12-19T12:46:26.000Z",
+  "updated_at": "2026-12-26T12:57:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -25,17 +25,18 @@
     "finnish",
     "fi",
     "en",
+    "arxiv:2612.40504",
     "license:mit",
     "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 110,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": 8192000,
   "parameters_human": "8.2M",
-  "storage_bytes": 81920352,
-  "storage_human": "82 MB",
+  "storage_bytes": 122880528,
+  "storage_human": "123 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -60,49 +61,49 @@
       "task": null,
       "dataset": "Belebele en→fi (English question → Finnish passage)",
       "metric": "nDCG@10",
-      "value": 0.758
+      "value": 0.76
     },
     {
       "task": null,
       "dataset": "Belebele fi→en (Finnish question → English passage)",
       "metric": "nDCG@10",
-      "value": 0.761
+      "value": 0.758
     },
     {
       "task": null,
       "dataset": "WebFAQ fi",
       "metric": "nDCG@10",
-      "value": 0.614
+      "value": 0.631
     },
     {
       "task": null,
       "dataset": "MIRACL fi (reduced corpus)",
       "metric": "nDCG@10",
-      "value": 0.471
+      "value": 0.47
     },
     {
       "task": null,
       "dataset": "FSLDR fi (dev queries, 10k distractors)",
       "metric": "nDCG@10",
-      "value": 0.388
+      "value": 0.408
     },
     {
       "task": null,
       "dataset": "sukkela-questions (natural)",
       "metric": "nDCG@10",
-      "value": 0.775
+      "value": 0.779
     },
     {
       "task": null,
       "dataset": "sukkela-questions (keywords)",
       "metric": "nDCG@10",
-      "value": 0.664
+      "value": 0.683
     },
     {
       "task": null,
       "dataset": "finna-keywords",
       "metric": "nDCG@10",
-      "value": 0.181
+      "value": 0.182
     }
   ],
   "sources": []

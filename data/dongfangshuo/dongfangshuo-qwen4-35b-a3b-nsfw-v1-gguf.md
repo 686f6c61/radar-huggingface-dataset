@@ -2,96 +2,126 @@
 
 ## Resumen
 
-Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF es un conjunto de cuantizaciones GGUF y NVFP4 de un modelo derivado de Qwen4-35B-A3B, un transformer MoE multimodal (texto e imagen) de aproximadamente 35.000 millones de parametros totales con unos 3.000 millones activos por token. Lo publica el usuario dongfangshuo y esta afinado especificamente para escritura creativa y roleplay en chino simplificado con contenido para adultos, sin censura.
+Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF es la distribucion cuantizada (GGUF y NVFP4) de Dongfangshuo-Qwen4-35B-A3B-NSFW-v1, un ajuste fino en chino simplificado del modelo MoE Qwen4-35B-A3B orientado a narrativa adulta, roleplay y partidas de rol por texto. El autor es dongfangshuo y el trabajo parte de una cadena de modelos derivados: Qwen/Qwen4-35B-A3B, OpenUncensored/Qwen4-35B-A3B-Uncensored, Gryphe/Qwen4-35B-A3B-StyleTune y el modelo base propio. El proposito declarado es eliminar las restricciones de contenido del modelo original y mejorar el estilo de escritura en chino.
 
-El modelo parte de una cadena de derivados: Qwen/Qwen4-35B-A3B como base, OpenUncensored/Qwen4-35B-A3B-Uncensored, Gryphe/Qwen4-35B-A3B-StyleTune y finalmente el ajuste NSFW del propio autor. El repositorio no contiene pesos BF16 completos, sino las versiones cuantizadas (Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, NVFP4) junto con el proyector de vision mmproj-BF16 y la matriz de importancia imatrix.dat. Su relevancia radica en que ofrece una via de despliegue local en llama.cpp y Basalt para un MoE de 35B con vision, con cuantizaciones calibradas en chino y proteccion de capas criticas.
+La arquitectura es un transformer Mixture-of-Experts con 35B de parametros nominales y 3B activos por token, con soporte multimodal de imagen y texto (pipeline image-text-to-text). Los pesos completos en BF16 residen en un repositorio separado de unos 106,5 GiB; este repositorio agrupa las variantes GGUF de Q3_K_M a Q8_0, el proyector visual mmproj-BF16, la matriz de calibracion imatrix y una coleccion NVFP4 para vLLM en GPUs RTX 50.
 
-La model card advierte de forma explicita de que el ajuste es solo en chino: la generacion creativa en ingles degrada notablemente respecto al modelo base, y recomienda alternativas como Qwen4-35B-A3B-Uncensored-Abliterated o Gryphe/Qwen4-35B-A3B-StyleTune para ese caso de uso.
+Es relevante porque demuestra una tecnica de despliegue en hardware domestico: las tablas PLE (embeddings por capa) ocupan alrededor de la mitad del archivo Q4_K_M y no residen en VRAM, permitiendo ejecutar el modelo con 8 GB de VRAM y 16 GB de RAM mediante el motor Strata, con streaming de expertos y PLE desde SSD. Con 52.306 descargas y 312,3 GB de repositorio, es una de las cuantizaciones mas difundidas de esta familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto e imagen), familia Qwen4 |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); etiquetado comercial como 35B-A3B |
-| Parametros activos | A3B segun la nomenclatura del modelo; cifra exacta no disponible |
-| Longitud de contexto | Hasta 256K segun la model card; el autor recomienda 64K como rango mas estable y 64K-128K como configuracion de trabajo |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF con imatrix en chino y proteccion de capas criticas), NVFP4 W4A4 gs16, BF16 en el repositorio principal |
-| Idiomas soportados | Chino simplificado (zh) como idioma de ajuste; el autor indica que el ingles cotidiano y el codigo siguen funcionando pero sin mejora |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal imagen-texto |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub (denominacion comercial 35B) |
+| Parametros activos | 3B (denominacion A3B) |
+| Longitud de contexto | Recomendado 32K-64K; maximo declarado 256K |
+| Tipos de cuantizacion | GGUF Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (con imatrix); NVFP4; BF16 en el repositorio principal |
+| Idiomas soportados | Zh (chino simplificado) como idioma de ajuste; respuesta funcional en ingles para preguntas generales y codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Basalt), NVFP4 (vLLM en Blackwell), safetensors BF16 en el repositorio principal |
+| Formato de pesos | GGUF (un shard por variante), mmproj-BF16.gguf, imatrix.dat, NVFP4 en carpeta nvfp4/, BF16 y LoRA en el repo principal |
+
+Detalles adicionales por variante:
+
+| Variante | Tamano | Hardware recomendado por el autor |
+|---|---|---|
+| Q3_K_M imatrix | 37,1 GiB | Strata (minimo 8 GB VRAM + 16 GB RAM) / llama.cpp |
+| Q4_K_M imatrix (recomendada) | 41,3 GiB | Strata (8-32 GB VRAM + 16-64 GB RAM) / Basalt / llama.cpp |
+| Q5_K_M imatrix | 44,6 GiB | Strata / llama.cpp (24 GB+ VRAM + 64 GB RAM) |
+| Q6_K imatrix | 48,1 GiB | Strata / llama.cpp (32 GB+ VRAM + 64 GB RAM) |
+| Q8_0 | 55,9 GiB | 48-64 GB+ VRAM o memoria unificada |
+| mmproj-BF16 | 0,84 GiB | Necesario para entrada de imagen |
+| imatrix.dat | 0,36 GiB | Matriz de calibracion de importancia |
+| NVFP4 | 67,4 GB | RTX 50 + vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen4-35B-A3B: un transformer de mezcla de expertos con capacidad multimodal de entrada (pipeline image-text-to-text), con un codificador de vision BF16 independiente que se distribuye como mmproj-BF16.gguf (0,84 GiB). El repositorio incluye tambien un archivo de matriz de importancia (imatrix.dat, 0,36 GiB) generado con datos de literatura china y uso general, empleado para calibrar las cuantizaciones GGUF y proteger las capas mas sensibles.
+El modelo base Qwen4-35B-A3B es un transformer con capas de mezcla de expertos: 35B de parametros totales con 3B activos por token, lo que reduce el coste computacional de la inferencia frente a un modelo denso de tamano equivalente. Segun las notas del autor, la arquitectura emplea tablas PLE que almacenan embeddings por capa fuera del nucleo residente: en Q4_K_M, de 41,3 GiB totales, unos 20,3 GiB corresponden a PLE/PLE consultada desde RAM o disco, 21,0 GiB son la parte no PLE y solo 2,3 GiB constituyen el nucleo residente. El repositorio incluye tambien un proyector visual (mmproj-BF16.gguf) para tareas de imagen-texto y referencias a MTP (multi-token prediction), configurable como `--mtp auto` o `off`.
 
-El entrenamiento del ajuste final se realizo sobre la cadena de modelos base indicada (Qwen4-35B-A3B, la variante Uncensored de OpenUncensored y la StyleTune de Gryphe), con una especializacion declarada en novela adulta en chino simplificado, roleplay estilo taverna y partidas de rol. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Si documenta el uso de etiquetas think con un modo de razonamiento de nivel bajo y un presupuesto recomendado de 1024 tokens, que el autor indica que no debe desactivarse.
+El ajuste fino es un LoRA en chino simplificado orientado a narrativa adulta, roleplay y partidas de rol, partiendo de Gryphe/Qwen4-35B-A3B-StyleTune y OpenUncensored/Qwen4-35B-A3B-Uncensored. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO. La cuantizacion GGUF emplea el metodo imatrix con datos de calibracion incluidos en el repositorio; la variante NVFP4 es un formato de baja precision para GPUs RTX 50.
 
 ## Capacidades
 
-- Generacion de texto en chino simplificado con estilos literarios y narrativos; la model card reporta salidas estables de 4.000 a 12.000 caracteres por respuesta y hasta cerca de 20.000 con un esquema detallado.
-- Escritura creativa para adultos sin censura y roleplay conversacional multi-turno.
-- Partidas de rol con multiples personajes y barras de estado complejas, siempre que los personajes esten definidos previamente.
-- Entrada de imagenes mediante el proyector de vision BF16 (pipeline image-text-to-text).
-- Modo de razonamiento con etiquetas think, con nivel bajo y presupuesto de 1024 tokens recomendados por el autor.
-- Conversacion general, generacion de codigo y traduccion ingles-chino en nivel funcional, aunque sin mejoras respecto al modelo base.
-- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
-- El multilingue esta limitado en la practica al chino para tareas creativas; el ingles creativo degrada de forma apreciable.
+- Generacion de texto en chino simplificado, con calidad declarada superior a la del Qwen4-35B-A3B original en estilo de escritura.
+- Escritura creativa larga: el autor situa la zona optima en 4.000 caracteres por salida, con generaciones estables de 8.000 a 12.000 caracteres y hasta cerca de 20.000 con esquema detallado.
+- Roleplay y conversacion multi-turno, incluida conversacion adulta explicita ("dirty talk") y narrativa NSFW.
+- Partidas de rol con multiples personajes y barras de estado complejas, aunque el autor no lo recomienda como uso principal.
+- Entrada de imagen (pipeline image-text-to-text) mediante mmproj-BF16.gguf; requiere motor compatible con proyector visual.
+- Modo de razonamiento con etiquetas think: solo en nivel bajo y con presupuesto de 1024 tokens; no se puede desactivar.
+- Preguntas y respuestas generales en ingles, programacion y traduccion ingles-chino con rendimiento equivalente al modelo original, no mejorado.
+- No se declara soporte explicito de tool calling, function calling ni de flujos de agentes en la informacion disponible.
+
+Parametros de inferencia recomendados por el autor:
+
+| Parametro | Recomendado | Nota |
+|---|---|---|
+| reasoning_effort / budget | low / 1024 | No desactivar CoT; hasta 1536 en esquemas extensos |
+| max_context | 32K-64K | Maximo 256K |
+| temperature | 0,72 (0,72-0,75) | Bajar a 0,0-0,4 en codigo y traduccion |
+| top_p / top_k / min_p | 0,92 / 40 / 0,05 | Truncado estandar |
+| repetition_penalty / last_n | 1,03 / 1024 | No superar 1,05 |
+| presence / frequency | 0,05 / 0,00 | Frecuencia a 0 |
 
 ## Casos de uso
 
-- Escritura de novela adulta en chino por capitulos: con la configuracion recomendada (temperatura 0,72, top_p 0,92, repetition_penalty 1,03, max_tokens entre 4.096 y 16.384) el modelo mantiene coherencia narrativa en salidas de 4.000 a 12.000 caracteres, lo que permite generar capitulos completos en una sola pasada.
-- Roleplay conversacional en SillyTavern: el ajuste esta orientado a este escenario, con parametros de muestreo documentados y una ventana de contexto estable de hasta 64K tokens para conservar el historial de la conversacion.
-- Partidas de rol con barras de estado: la model card indica que soporta escenas con varios personajes y fichas de estado complejas si se definen bien los personajes, usando max_tokens de 8.192.
-- Asistente de conversacion en chino para comunidades de escritura: el modelo puede revisar y continuar textos, proponer giros argumentales o desarrollar esquemas de capitulos largos con presupuesto de razonamiento de 1.536 tokens.
-- Traduccion y respuesta cotidiana ingles-chino: el autor confirma que la traduccion y las preguntas generales en ingles siguen funcionando, por lo que sirve como asistente bilingue de proposito general en ese par de idiomas.
-- Generacion de codigo y JSON: con temperatura reducida a 0,0-0,4 el modelo produce codigo y estructuras JSON utilizables, aunque sin ventajas sobre el modelo base.
-- Analisis de imagenes en contexto creativo: gracias al proyector mmproj-BF16, puede describir o incorporar imagenes en una narracion o en una ficha de personaje.
+- Escritura de narrativa adultos en chino: generacion asistida de capitulos con 4.000-12.000 caracteres por pasada, aprovechando el estilo ajustado y la ventana de 32K-64K para mantener personajes y trama.
+- Roleplay conversacional en chino: chat multi-turno con personajes persistentes, usando la ventana de 64K y temperature 0,72 para sostener voz y consistencia.
+- Partidas de rol por texto con varios personajes y barras de estado: el modelo mantiene personajes simultaneos y estado numerico dentro de 64K, aunque no es el uso que el autor recomienda.
+- Generacion de contenido acompanada de imagenes: al soportar entrada de imagen mediante mmproj, puede analizar referencias visuales (ilustraciones de personajes, mapa de partida) y continuar la narracion a partir de ellas.
+- Traduccion ingles-chino y chino-ingles en contextos editoriales: el modelo traduce con normalidad segun el autor, con temperature reducida (0,0-0,4) y sin esperar mejora sobre el modelo original.
+- Asistencia de programacion en ingles o chino: preguntas tecnicas y generacion de codigo funcionan, pero el ajuste no aporta mejoras frente al Qwen4-35B-A3B base.
+- Pruebas de investigacion sobre ajuste NSFW y estilos de escritura: el repositorio publica LoRA y BF16 en el repo principal, lo que permite analisis de deriva estilistica y reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta observaciones cualitativas del autor: mejora de estilo frente al Qwen4-35B-A3B original, inferioridad frente a Flash-Next NSFW en iniciativa para escribir contenido explicito, y mayor calidad en chat cotidiano y dirty talk que versiones anteriores.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye puntuaciones de MMLU, HumanEval, GSM8K ni comparativas cuantitativas con otros modelos; las valoraciones de calidad son cualitativas (mejora clara de estilo frente al Qwen4-35B-A3B original, pero por debajo de Flash-Next NSFW en disposicion a escribir contenido explicito).
 
 ## Requisitos de hardware
 
-- Q3_K_M (37,1 GiB): pensado para llama.cpp con los parametros PLE (prompt lookup embeddings) en CPU; el autor lo marca como pendiente de medicion.
-- Q4_K_M (41,3 GiB): version recomendada; el autor la ha probado en Basalt v0.10 con 32 GB de VRAM y PLE descargado a CPU; en llama.cpp requiere la opcion -ot para mover PLE a CPU.
-- Q5_K_M (44,6 GiB) y Q6_K (48,1 GiB): requieren entornos de alta VRAM o memoria del sistema; pendientes de medicion.
-- Q8_0 (55,9 GiB): requiere 64 GB o mas de VRAM o memoria; pendiente de medicion.
-- NVFP4 (67,4 GB en 6+1 shards): orientado a GPU RTX 50 (Blackwell) con vLLM; pendiente de medicion.
-- BF16 completo (~106,5 GiB en 33 shards): para Transformers, vLLM o reentrenamiento; no cabe en GPU de consumo.
-- Proyector de vision mmproj-BF16: 0,84 GiB adicionales si se usa la entrada de imagen.
-- Motores de despliegue mencionados: llama.cpp, Basalt v0.10 y vLLM (para NVFP4). No se mencionan Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card solo indica que con 32 GB de VRAM las sesiones largas concurrentes deben limitarse a 2.
+- VRAM minima: 8 GB de VRAM con 16 GB de RAM y SSD NVMe (unos 70 GB de espacio) usando Q3_K_M o Q4_K_M con el motor Strata v0.2.26 o superior, que descarga expertos y tablas PLE a RAM o SSD.
+- Reparto de memoria en Q4_K_M: 41,3 GiB totales; 20,3 GiB de tablas PLE fuera de VRAM, 21,0 GiB de parte no PLE y 2,3 GiB de nucleo residente.
+- Configuracion fluida: 12-24 GB de VRAM con 32-64 GB de RAM.
+- Velocidad maxima: 32 GB de VRAM, o 64 GB+ de memoria unificada en Mac, con todos los expertos residentes.
+- GPUs compatibles segun el autor: NVIDIA, AMD y Apple Silicon mediante Strata; Intel Arc no soportado por el momento. NVFP4 requiere RTX 50 y vLLM.
+- Motores de despliegue: Strata (recomendado), Basalt, llama.cpp, vLLM para NVFP4. No se mencionan Ollama ni TGI en la informacion disponible.
+- Opciones de arranque declaradas: `--context 32k` o `64k`, `--kv q4_0` o `int8`, `--effort low`, `--vision cpu` o `gpu`, `--mtp auto` u `off`.
+- Latencia y throughput: no disponibles. El autor indica que con 16 GB de RAM la ejecucion es lenta y que con 32-64 GB resulta notablemente mas fluida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF | ~56,4B totales (etiqueta 35B-A3B) | Hasta 256K; 64K recomendado | NSFW en chino, roleplay y novela | Apache 2.0 | GGUF y NVFP4 en este repo; BF16 en el repo principal |
-| Gryphe/Qwen4-35B-A3B-StyleTune | No disponible | No disponible | Ajuste de estilo general | No disponible | Modelo base de este ajuste |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | No disponible | No disponible | Sin censura, multilingue | No disponible | Modelo base de este ajuste |
-| Qwen/Qwen4-35B-A3B | No disponible | No disponible | Modelo base multimodal | No disponible | Repositorio oficial de Qwen |
-| Qwen4-35B-A3B-Uncensored-Abliterated-GGUF | No disponible | No disponible | Sin censura, recomendado por el autor para ingles | No disponible | GGUF publicado por dongfangshuo |
+| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1 | 35B MoE (3B activos) | 32K-64K recomendado, max 256K | Apache 2.0 | GGUF, NVFP4, BF16, LoRA | Ajuste en chino, multimodal |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (3B activos) | No disponible en la informacion | Apache 2.0 | Pesos originales | Modelo base sin ajuste NSFW; menor calidad de estilo en chino segun el autor |
+| Gryphe/Qwen4-35B-A3B-StyleTune | 35B MoE (3B activos) | No disponible en la informacion | Apache 2.0 | Repositorio Hugging Face | Ajuste de estilo; recomendado por el autor para roleplay en ingles |
+| dongfangshuo/Qwen4-35B-A3B-Uncensored-Abliterated | 35B MoE (3B activos) | No disponible en la informacion | Apache 2.0 | GGUF | Alternativa para escritura en ingles, segun el autor |
+| Flash-Next NSFW y modelos de 27B citados | No disponible | No disponible | No disponible | No disponible | El autor indica que escriben contenido explicito con mas iniciativa, sin datos de parametros |
 
 ## Limitaciones y advertencias
 
-- El ajuste es exclusivamente en chino simplificado: la escritura creativa y el roleplay en ingles degradan respecto al modelo base, con aparicion de caracteres chinos, repeticiones y cortes prematuros.
-- Contenido para adultos sin censura: el modelo esta marcado como not-for-all-audiences y puede generar material explicito; no es apto para productos dirigidos al publico general.
-- Riesgo de alucinacion en contextos largos: por encima de 64K tokens el autor advierte de errores en cifras concretas y contrasenas; recomienda no superar 256K y anotar los datos precisos en la barra de estado.
-- El razonamiento no debe desactivarse ni ampliarse demasiado: el autor indica que desactivar las etiquetas think o dar un presupuesto excesivo provoca fragmentacion de frases.
-- repetition_penalty no debe superar 1,05 (recomendado 1,03): valores superiores eliminan puntuacion, alteran nombres propios y degradan la coherencia.
-- No se recomienda para partidas de rol, pese a soportarlas de forma basica.
-- La licencia declarada es Apache 2.0, pero el uso comercial de contenido generado para adultos puede estar sujeto a normativa adicional segun la jurisdiccion; no se detallan restricciones adicionales en la informacion disponible.
-- Los parametros totales reales de los pesos (56,4B) no coinciden con la etiqueta comercial 35B-A3B; conviene verificar el conteo exacto de parametros activos antes de dimensionar el despliegue.
-- No hay datos de benchmarks ni de latencia, por lo que no es posible comparar rendimiento de forma cuantitativa.
+- Sesgo de idioma marcado: el ajuste es solo en chino simplificado. La narrativa y el roleplay en ingles se degradan con aparicion de caracteres chinos, repeticiones y cortes prematuros.
+- Contenido para adultos: el modelo esta afinado para generar material NSFW explicito. Su uso en produccion requiere filtros y politicas de contenido propias.
+- Riesgo de alucinacion en contextos largos: por encima de 64K el estilo aguanta pero el modelo confunde valores numericos y contrasenas; el autor recomienda no pasar de 256K.
+- Dependencia de parametros fragiles: desactivar el modo de razonamiento o ampliar su presupuesto produce fragmentacion de frases; una repetition_penalty superior a 1,05 provoca perdida de puntuacion y errores en nombres.
+- Licencia Apache 2.0: permite uso comercial segun la licencia, pero el contenido generado y la responsabilidad sobre el NSFW recaen en el operador. No hay clausulas adicionales declaradas.
+- Hardware: el peso de los archivos (37,1 a 55,9 GiB) exige almacenamiento rapido; en configuraciones con 16 GB de RAM la latencia puede ser alta por el streaming de expertos y PLE.
+- Cobertura de tooling: no se acredita soporte de tool calling ni agentes, por lo que no es adecuado para pipelines de funcionamiento con herramientas.
+- Autor no verificado: es un ajuste comunitario sobre Qwen4 con cadena de derivacion de cuatro modelos; la trazabilidad del dataset de ajuste no esta documentada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF
-- Repositorio principal con BF16 y LoRA: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1
-- Version NVFP4: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/tree/main/nvfp4
-- Alternativa recomendada para ingles: https://huggingface.co/dongfangshuo/Qwen4-35B-A3B-Uncensored-Abliterated-GGUF
-- Modelo base StyleTune: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
-- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face (este repositorio GGUF): https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF
+- Repositorio principal BF16 y LoRA: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1
+- Variante Q4_K_M recomendada: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q4_K_M-imatrix.gguf
+- Variante Q3_K_M: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q3_K_M-imatrix.gguf
+- Variante Q5_K_M: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q5_K_M-imatrix.gguf
+- Variante Q6_K: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q6_K-imatrix.gguf
+- Variante Q8_0: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q8_0.gguf
+- Proyector visual mmproj-BF16: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/mmproj-BF16.gguf
+- Imatrix: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/blob/main/imatrix.dat
+- Carpeta NVFP4: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/tree/main/nvfp4
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Ajuste de estilo Gryphe: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
+- OpenUncensored/Qwen4-35B-A3B-Uncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Alternativa en ingles Uncensored-Abliterated: https://huggingface.co/dongfangshuo/Qwen4-35B-A3B-Uncensored-Abliterated-GGUF
+- Motor Strata: https://github.com/Niko1221/Strata/releases/latest

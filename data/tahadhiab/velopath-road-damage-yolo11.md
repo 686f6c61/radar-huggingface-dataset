@@ -2,95 +2,98 @@
 
 ## Resumen
 
-VeloPath / RoadGuard AI es un modelo de deteccion de objetos basado en YOLO11n, desarrollado por Taha Dhiab (usuario tahadhiab), especializado en la identificacion de defectos en la carretera. Concretamente, detecta cuatro clases del dataset RDD2022: grieta longitudinal (D00), grieta transversal (D10), grieta en mapa o piel de cocodrilo (D20) y bache (D40). El modelo se distribuye exclusivamente en formato TFLite, en variantes FP16 e INT8, lo que indica que su proposito es la inferencia en dispositivos moviles y entornos edge.
+VeloPath / RoadGuard AI YOLO11n Road Damage Detection es un modelo de deteccion de objetos especializado en defectos de la calzada, publicado por Taha Dhiab (usuario tahadhiab) en Hugging Face. Se trata de un ajuste fino de YOLO11n, la variante nano de la familia YOLO11 de Ultralytics, orientado a la deteccion de cuatro clases de dano estructural derivadas del conjunto de datos RDD2022: grieta longitudinal (D00), grieta transversal (D10), grieta tipo piel de cocodrilo (D20) y bache (D40).
 
-La relevancia del modelo radica en su enfoque de despliegue: no se plantea como un detector de proposito general, sino como un componente embebido en una aplicacion Flutter/Android (VeloPath) con capacidad de actualizacion OTA de modelos (ModelOps). El repositorio ocupa 0,0 GB y los ficheros pesan aproximadamente 3,2 MB cada uno, lo que confirma su orientacion a dispositivos con recursos limitados.
+El modelo se distribuye exclusivamente en formato TensorFlow Lite (TFLite) en dos variantes, FP16 e INT8, con tamanos de fichero de aproximadamente 3,25 MB y 3,17 MB respectivamente, lo que lo hace apto para inferencia totalmente local en dispositivos moviles Android mediante integracion con Flutter. Esta orientacion a edge AI, junto con el empaquetado para actualizaciones OTA mediante un registro de ModelOps, resulta relevante para aplicaciones de inspeccion de carreteras en campo sin dependencia de la nube.
 
-La informacion publicada es escasa: no se detallan hiperparametros de entrenamiento, numero de epocas, composicion exacta del dataset ni metricas de evaluacion. La ficha se completa indicando explicitamente los datos no disponibles.
+El modelo no es un modelo de lenguaje: su pipeline es object-detection y, aunque la model card declara los idiomas ingles y arabe, esa declaracion no describe capacidad de generacion de texto, sino el contexto de la aplicacion y de la documentacion asociada. La evaluacion se realizo sobre RDD2022, con entradas de 640x640 y 320x320.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (Ultralytics), red neuronal convolucional de deteccion de objetos en una etapa |
-| Parametros totales | no disponible (variante "n" de YOLO11; no se publica el recuento exacto) |
+| Arquitectura | YOLO11n (Ultralytics), red de deteccion de objetos tipo convolutional single-stage |
+| Parametros totales | no disponible (no se indica cifra explicita en la model card) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP16 e INT8 (ambas en formato TFLite) |
-| Idiomas soportados | en, ar (etiquetas de la model card; las clases del detector estan en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (`road_damage_yolo11n_float16.tflite` y `yolo11n_int8.tflite`) |
-| Tamano de los ficheros | 3.253.707 bytes (FP16) y 3.169.867 bytes (INT8) |
-| Tarea | Deteccion de objetos (pipeline: object-detection) |
-| Clases detectadas | D00 grieta longitudinal, D10 grieta transversal, D20 grieta en mapa, D40 bache |
-| Dataset de entrenamiento | RDD2022 (Arya et al.) |
+| Tipos de cuantizacion | FP16 e INT8 (exportacion TFLite) |
+| Idiomas soportados | en, ar (segun metadatos; no aplica a generacion de texto) |
+| Licencia | GNU AGPL-3.0 |
+| Formato de pesos | TFLite (`road_damage_yolo11n_float16.tflite`, `yolo11n_int8.tflite`) |
+| Resolucion de entrada | 640x640 y 320x320 |
+| Clases detectadas | 4: D00 (grieta longitudinal), D10 (grieta transversal), D20 (grieta piel de cocodrilo), D40 (bache) |
+| Tamano de los ficheros | FP16: 3.253.707 bytes; INT8: 3.169.867 bytes |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura YOLO11n de Ultralytics, una red de deteccion en una etapa con backbone y cabeza de deteccion, en su variante "n" (nano), la mas ligera de la familia. No se proporciona informacion sobre el numero de capas, canales, ni sobre si se aplicaron modificaciones a la arquitectura base.
+La arquitectura base es YOLO11n, la variante nano de Ultralytics, una red de deteccion de objetos single-stage de tipo convolutional. Sobre esa arquitectura se realizo un ajuste fino supervisado con las cuatro clases de defectos de la calzada definidas en RDD2022. El resultado se exporto a TensorFlow Lite en dos precisiones: FP16, recomendada por el autor para un equilibrio entre precision y velocidad en Android, e INT8, orientada a menor uso de memoria y menor latencia.
 
-El entrenamiento se realizo mediante fine-tuning sobre el dataset RDD2022, un conjunto multinacional de imagenes de carreteras con defectos anotados en cuatro categorias. No se especifican el numero de imagenes, la resolucion de entrada, el numero de epocas, la funcion de perdida, ni si se aplicaron tecnicas de aumento de datos o destilacion. Tampoco se documenta el proceso de exportacion a TFLite mas alla de la mencion a FP16 e INT8. La model card atribuye el fine-tuning, la exportacion y el empaquetado ModelOps a Taha Dhiab, y la arquitectura base a Ultralytics.
+No se detallan en la model card el numero de imagenes de entrenamiento, la composicion exacta del conjunto de datos, el numero de epocas ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se indica el uso de tecnicas como RLHF o DPO, que no aplican a este tipo de modelo. Los registros de validacion por clase y las curvas de entrenamiento se remiten al repositorio de codigo fuente, y el autor advierte explicitamente contra citar marcadores de posicion no verificados.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de carretera con cuatro clases de defectos: D00, D10, D20 y D40.
-- Inferencia en dispositivo (on-device) mediante TFLite, disenada para Android y Flutter.
-- Ejecucion con dos niveles de precision: FP16 (mayor fidelidad) e INT8 (menor huella y mayor velocidad en hardware con aceleracion entera).
-- Integracion con un flujo de actualizacion OTA de modelos (ModelOps Registry) para desplegar nuevas versiones sin actualizar la aplicacion.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling ni agentes; es un detector puro.
-- No se documenta modo de razonamiento ni etiquetas think.
-- Soporte multilingue limitado a las etiquetas de la model card (en, ar); las clases del detector estan en ingles.
+- Deteccion de objetos en imagenes de calzada en cuatro clases de defecto: D00, D10, D20 y D40.
+- Inferencia local en dispositivo (on-device) mediante TFLite, sin necesidad de conexion a la nube.
+- Ejecucion en dos precisiones (FP16 e INT8) para adaptar el modelo a las limitaciones de memoria y latencia del dispositivo.
+- Procesamiento a dos resoluciones de entrada (640x640 y 320x320) para balancear precision y coste computacional.
+- Integracion con aplicaciones Android y Flutter, segun la documentacion del proyecto.
+- Distribucion y actualizacion remota de modelos mediante un registro OTA de ModelOps.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni modalidades de audio o lenguaje.
 
 ## Casos de uso
 
-- Inspeccion de carreteras desde vehiculo: el modelo se ejecuta en un telefono o dispositivo montado en un vehiculo y clasifica fotogramas de la calzada en tiempo real, marcando baches y grietas para generar un inventario georreferenciado de defectos.
-- Aplicacion ciudadana de reporte de baches: integrado en la app Flutter VeloPath, el usuario fotografia un defecto y el modelo lo clasifica localmente sin enviar la imagen a la nube, reduciendo coste y preservando privacidad.
-- Mantenimiento predictivo de infraestructura vial: los registros de detecciones acumulados por tramo permiten priorizar reparaciones segun la frecuencia y gravedad de las clases D00-D40.
-- Auditoria de calidad de obra: comparar detecciones antes y despues de una reparacion para verificar que el defecto ha desaparecido.
-- Despliegue en zonas sin conectividad: al ejecutarse en TFLite sobre el dispositivo, el modelo funciona sin red, lo que resulta adecuado para carreteras rurales o paises con cobertura limitada.
-- Prototipado rapido de sistemas de vision vial: el reducido tamano (aproximadamente 3,2 MB) y la licencia Apache 2.0 permiten incorporarlo en pruebas de concepto y proyectos de investigacion sin coste de licencia.
-- Actualizacion remota de modelos en flota: el registro ModelOps permite distribuir versiones mejoradas del detector a dispositivos ya desplegados mediante OTA.
+- Inspeccion de carreteras con vehiculo instrumentado: camaras montadas en vehiculos o bicicletas capturan imagenes de la calzada y el modelo detecta grietas y baches en tiempo real, lo que permite georreferenciar defectos sin postprocesado en servidor.
+- Aplicacion movil para operarios de mantenimiento: un operario con un Android con Flutter puede fotografiar un tramo de via y obtener detecciones inmediatas de D00, D10, D20 y D40, con la variante INT8 para dispositivos de gama media.
+- Cartografiado participativo en paises con infraestructura en mal estado: la combinacion de inferencia local y modelos de ~3 MB permite desplegar en dispositivos economicos y sin cobertura, util en contextos donde el arabe o el ingles son idiomas de trabajo.
+- Priorizacion de reparaciones municipales: procesar lotes de imagenes recogidas por flotas para clasificar tramos por tipo de defecto y frecuencia, alimentando una planificacion de obra basada en datos.
+- Monitorizacion continua con actualizacion OTA: el registro de ModelOps permite distribuir nuevas versiones del modelo a dispositivos ya desplegados sin reinstalar la aplicacion, lo que facilita iterar sobre el detector a medida que se recogen nuevos datos.
+- Validacion en campo de asfalto recien extendido: detectar grietas tempranas o defectos de ejecucion en la primera fase de vida del firme, donde la variante FP16 ofrece mas sensibilidad que la cuantizada.
+- Investigacion academica sobre RDD2022: al ser un ajuste fino reproducible con pesos y scripts publicos, sirve como linea base para comparar tecnicas de cuantizacion o de deteccion en edge.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como mAP, precision, recall, latencia ni comparaciones con otros detectores.
+La model card incluye una tabla de evaluacion sobre RDD2022 con columnas de precision, entrada y clases, pero remite explicitamente a las notas de la release para los valores de mAP@50 y mAP@50-95 en lugar de publicarlos. No se han publicado resultados numericos de benchmarks en la informacion disponible.
+
+| Variante | Precision | Entrada | Clases | mAP@50 | mAP@50-95 | Notas |
+|---|---|---|---|---|---|---|
+| `road_damage_yolo11n_float16.tflite` | FP16 | 640x640 / 320x320 | 4 (D00, D10, D20, D40) | no disponible | no disponible | Recomendada para equilibrio precision/velocidad en Android |
+| `yolo11n_int8.tflite` | INT8 | 640x640 / 320x320 | 4 (D00, D10, D20, D40) | no disponible | no disponible | Cuantizada para menor memoria y latencia |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los ficheros (aproximadamente 3,2 MB), la huella en memoria es muy reducida y cabe en la memoria de un telefono movil.
-- GPU recomendadas: no se especifican; el formato TFLite apunta a aceleracion en Android (GPU delegate, NNAPI) y a CPU en dispositivos sin acelerador.
-- Cabe en GPU de consumo: si, cualquier GPU consumer puede ejecutar la variante TFLite, aunque el objetivo declarado es el dispositivo movil.
-- Opciones de despliegue: TFLite Runtime, TFLite GPU delegate, NNAPI en Android, integracion via Flutter; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector TFLite).
-- Latencia y throughput estimados: no disponibles.
+- VRAM no aplicable en el sentido habitual: el modelo esta pensado para ejecutarse en CPU y aceleradores neurales de moviles mediante TFLite.
+- En Android, la variante INT8 de 3,17 MB y la FP16 de 3,25 MB caben con holgura en la memoria de cualquier dispositivo de gama media; se recomienda usar la unidad de procesamiento neural del sistema cuando este disponible.
+- En escritorio, ambas variantes pueden ejecutarse en CPU sin GPU. No se indica compatibilidad con TensorRT, vLLM ni otros servidores de inferencia.
+- Opciones de despliegue documentadas: TFLite en Android a traves de Flutter, con distribucion OTA mediante el registro de ModelOps del proyecto y un APK de ejemplo publicado en la release v1.1.1.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas habituales de deteccion de danos viales.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VeloPath YOLO11n (este) | no disponible (variante nano) | no aplica | no disponible | Apache 2.0 | Hugging Face, TFLite FP16/INT8 |
-| YOLOv8n (Ultralytics) | no disponible en esta ficha | no aplica | no disponible | AGPL-3.0 / comercial | Ultralytics |
-| Detectores RDD2022 de referencia (Arya et al.) | no disponible | no aplica | no disponible | segun publicacion | articulos y repositorios del dataset |
+| VeloPath / RoadGuard AI YOLO11n (este modelo) | Deteccion de 4 defectos de calzada (RDD2022) | no disponible (YOLO11n) | TFLite FP16 e INT8 | AGPL-3.0 | Hugging Face y repositorio GitHub |
+| YOLO11n de Ultralytics (sin ajustar) | Deteccion general de objetos (COCO, 80 clases) | similar, cifra no disponible | PyTorch y exportaciones a varios formatos | AGPL-3.0 | Repositorio de Ultralytics |
+| Modelos RDD2022 de la comunidad en Ultralytics o Roboflow | Deteccion de defectos de calzada | variable | variable | variable | No verificado en esta ficha |
 
-La comparativa cuantitativa no es posible con la informacion disponible.
+No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada, por lo que no se puede establecer una comparativa numerica.
 
 ## Limitaciones y advertencias
 
-- No se publican metricas de evaluacion (mAP, precision, recall), por lo que no es posible verificar la calidad del detector.
-- No se documenta el proceso de entrenamiento (epocas, resolucion, aumentos de datos), lo que dificulta reproducir o auditar el modelo.
-- El modelo solo detecta cuatro clases de defectos del dataset RDD2022; no cubre otros tipos de dano vial ni condiciones de imagen fuera de la distribucion de entrenamiento.
-- El riesgo de falsos positivos y falsos negativos en condiciones de iluminacion adversa, lluvia, sombras o baja resolucion no esta cuantificado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base YOLO11 de Ultralytics tiene su propia licencia (AGPL-3.0 o comercial); conviene verificar la compatibilidad antes de un despliegue comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documenta el soporte de idiomas mas alla de las etiquetas de la model card; las clases del detector estan en ingles.
-- No se especifica la compatibilidad con versiones concretas de TFLite Runtime ni con aceleradores NNAPI/GPU delegate, lo que puede afectar al despliegue en dispositivos reales.
+- Licencia AGPL-3.0: cualquier uso en un producto o servicio en red implica obligaciones de publicacion del codigo fuente derivado, lo que puede resultar incompatible con aplicaciones propietarias.
+- No se publican cifras de mAP en la propia model card, solo referencias externas; sin esas metricas no es posible evaluar de antemano la calidad por clase.
+- El modelo esta entrenado sobre un fragmento del conjunto RDD2022; su generalizacion a paises, condiciones de iluminacion o calidades de imagen no representadas es incierta.
+- Con cuatro clases, muchas patologias del firme quedan fuera de la taxonomia; una deteccion negativa no debe interpretarse como ausencia de defecto.
+- La cuantizacion INT8 puede degradar la sensibilidad a grietas finas; el autor recomienda la variante FP16 cuando sea posible.
+- La resolucion de entrada afecta al rendimiento: 320x320 reduce el coste pero puede penalizar la deteccion de defectos pequenos.
+- El repositorio ocupa 0,0 GB y los pesos son solo TFLite; no se ofrecen pesos en PyTorch, lo que dificulta reentrenar o fine-tunear sin partir de cero.
+- Al tratarse de un proyecto individual con una única release, no hay garantia de mantenimiento ni de soporte.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tahadhiab/velopath-road-damage-yolo11
+- Modelo en Hugging Face: https://huggingface.co/tahadhiab/velopath-road-damage-yolo11
 - Repositorio fuente: https://github.com/tahadeab-ai/ai-road-damage-detection
 - Release v1.1.1 (APK y modelos): https://github.com/tahadeab-ai/ai-road-damage-detection/releases/tag/v1.1.1
-- Registro OTA ModelOps: https://github.com/tahadeab-ai/edge-modelops-registry
-- Ultralytics (arquitectura YOLO11): https://github.com/ultralytics/ultralytics
+- Registro OTA de ModelOps: https://github.com/tahadeab-ai/edge-modelops-registry
+- Ultralytics YOLO11: https://github.com/ultralytics/ultralytics
 - Contacto del autor: tahadeab60@gmail.com

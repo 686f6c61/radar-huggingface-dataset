@@ -2,88 +2,110 @@
 
 ## Resumen
 
-GLM-5.4-GSQ-RCO-GGUF es un repositorio de cuantizacion GGUF del modelo GLM-5.4 de Z.AI (zai-org), publicado por AtomicChat. Se trata de una arquitectura MoE (mixture of experts) orientada a generacion de texto, cuyo checkpoint original en BF16 reside en `zai-org/GLM-5.4-BF16`. El repositorio se encuentra en estado de vista previa: la model card indica explicitamente que todavia no hay pesos disponibles para descarga y que el primer build planificado es una cuantizacion GSQ-RCO IQ1_M.
+GLM-5.4-GSQ-RCO-GGUF es una cuantizacion experimental en formato GGUF del checkpoint GLM-5.4-BF16 de Z.ai, publicada por AtomicChat el 23 de diciembre de 2026. Se trata de un modelo de lenguajes de arquitectura MoE (mixture of experts) con 743,38 mil millones de parametros totales en pesos completos, orientado a generacion de texto conversacional y distribuido en dos variantes de baja precision pensadas para inferencia local en hardware de gran capacidad de memoria.
 
-La relevancia de esta ficha es doble. Por un lado, documenta el esquema de cuantizacion propuesto por AtomicChat (RCO para seleccion de tipo por proyeccion enrutada y GSQ para refinamiento del redondeo en la cabeza de salida Q5_K). Por otro lado, recoge un detalle arquitectonico poco habitual: GLM-5.4 ejecuta 28 de sus 78 bloques de pesos dos veces, compartiendo pesos pero con entradas de KV cache separadas, lo que exige soporte especifico en el runtime (parche en llama.cpp).
+La publicacion es relevante porque ofrece una via practica de ejecutar un modelo de escala 700B+ en equipos con multiples GPU de 40 GB (se reportan pruebas en ocho A100 de 40 GB) mediante las tecnicas GSQ (refinado de cuantizacion) y RCO (asignacion coherente de tipos entre proyecciones gate y up por bloque), junto con soporte en llama.cpp mediante un port especifico de GLM Loop (PR #35707). No se ha aplicado ningun adaptador ni edicion de rechazos: es una cuantizacion fiel del checkpoint base.
 
-Al no existir pesos publicados ni resultados de evaluacion, los datos de parametros, contexto y rendimiento no estan disponibles en la informacion proporcionada.
+Las variantes disponibles son IQ1_M (185,00 GB en cinco ficheros GGUF) e IQ2_XXS (211,42 GB en seis ficheros GGUF). La licencia es la del modelo original (glm-5.4), denominada "other" en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts); 78 bloques de pesos, de los cuales 28 se ejecutan dos veces compartiendo pesos |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts), transformer con bloques GLM Loop |
+| Parametros totales | 743.377.032.194 (pesos completos del checkpoint BF16) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO IQ1_M (planificado, en desarrollo); GSQ-RCO IQ2_XXS (en consideracion); build de referencia de 185 GB con IQ1_M en gate/up enrutados, IQ2_XXS en down enrutados y cabeza de salida Q5_K estandar |
+| Longitud de contexto | no disponible (ejemplos de despliegue con `-c 4096`) |
+| Tipos de cuantizacion | IQ1_M e IQ2_XXS (GSQ-RCO), con cabecera de salida Q5_K refinada por GSQ |
 | Idiomas soportados | no disponible |
-| Licencia | GLM-5.4 License (license_name: glm-5.4, license: other) |
-| Formato de pesos | GGUF (cuantizacion de `zai-org/GLM-5.4-BF16`) |
+| Licencia | glm-5.4 (`other`, enlazada al repositorio `zai-org/GLM-5.4-BF16`) |
+| Formato de pesos | GGUF (multi-parte: 5 shards en IQ1_M, 6 shards en IQ2_XXS) |
+
+Datos adicionales de distribucion:
+
+| Dato | Valor |
+|---|---|
+| Tamano del repositorio | 396,4 GB |
+| Tamano de IQ1_M | 185,00 GB (5 ficheros) |
+| Tamano de IQ2_XXS | 211,42 GB (6 ficheros) |
+| Modelo base | zai-org/GLM-5.4-BF16 |
+| Descargas | 9.793 |
+| Likes | 30 |
+| Fecha de creacion | 2026-12-23 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.4 es un modelo MoE de Z.AI. La informacion disponible indica que el modelo consta de 78 bloques de pesos y que 28 de ellos se ejecutan dos veces por pasada, compartiendo los mismos pesos pero con entradas de KV cache independientes. Este bucle de reutilizacion de bloques requiere soporte especifico en el runtime: AtomicChat ha publicado un pull request en llama.cpp (PR 35707) para habilitarlo, y sus pruebas se realizaron con el commit 2f8813f.
+Segun la model card del cuantizador, el modelo base es un MoE con 78 bloques de pesos, de los cuales 28 se ejecutan dos veces con entradas de KV cache separadas (mecanismo GLM Loop). La cuantizacion GSQ-RCO aplica los mismos tipos no-expertos en ambas variantes y una cabecera de salida Q5_K refinada con GSQ; RCO asigna el mismo tipo a las proyecciones gate y up dentro de cada bloque.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. La cuantizacion parte de los pesos BF16 originales de `zai-org/GLM-5.4-BF16` (revision cc29741e) sin ediciones de rechazo ni adaptadores. El esquema GSQ-RCO combina dos mecanismos: RCO selecciona el tipo de cuantizacion de cada proyeccion enrutada bajo un presupuesto fijo de almacenamiento (gate y up comparten tipo dentro de cada capa), mientras que GSQ refina el redondeo de la cabeza de salida Q5_K. Los expertos de bajo bit utilizan tipos GGUF estandar.
+En cuanto al presupuesto de pesos expertos, la variante IQ1_M comparte un presupuesto de 167,98 GB y recuantiza 88 tensores enrutados desde BF16; la variante IQ2_XXS comparte 194,41 GB y recuantiza 75 tensores enrutados desde BF16. No se dispone de informacion sobre datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, RLHF/DPO) ni sobre innovaciones de decodificacion especulativa o atencion lineal distintas del bucle de bloques descrito.
+
+La validacion numerica reportada por el autor es CPU: ocho entradas cortas produjeron logits identicos con el commit 24cc58d de su fork de llama.cpp; en GPU (2f8813f) se observo que llama-server puede cambiar la colocacion de GPU al recargar cuando el buffer de computo CUDA no cabe en el intento de pipeline paralelo, con pequenos desplazamientos en la distribucion del primer token.
 
 ## Capacidades
 
-- Generacion de texto: el primer build cubre unicamente generacion de texto.
-- Razonamiento, codigo y matematicas: no disponible (sin datos de evaluacion publicados).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto conversacional (pipeline text-generation) con soporte declarado de `--jinja` para plantillas de chat.
+- Razonamiento de multiples pasos y seguimiento de instrucciones, inherente al modelo base GLM-5.4 (sin cuantificar capacidades especificas en la informacion disponible).
+- Capacidad de ejecucion en llama.cpp con `llama-server`, exponible mediante API local.
+- Compatibilidad declarada con `endpoints_compatible` en los tags del Hub.
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; la model card indica que el primer build es solo texto.
-- Reutilizacion de bloques de pesos con KV cache separada: caracteristica arquitectonica que el runtime debe soportar.
+- Vision, audio, tool calling y function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos con poca VRAM: AtomicChat planea probar el GGUF con una GPU de 12 GB, 32 o 64 GB de RAM de sistema y SSD NVMe. El objetivo es ejecutar un modelo MoE de gran tamano en hardware de consumo mediante cuantizacion agresiva (IQ1_M) y offload a RAM/SSD.
-- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como banco de pruebas para comparar GSQ-RCO frente al build de referencia de 185 GB sobre las mismas muestras de texto y codigo.
-- Integracion en llama.cpp y Atomic Engine: el modelo requiere el soporte del bucle de reutilizacion de bloques (PR 35707), por lo que es un caso de prueba para validar esa implementacion en produccion.
-- Despliegue en entornos con presupuesto de almacenamiento ajustado: la variante IQ1_M busca reducir el tamano en disco respecto al checkpoint BF16 original manteniendo un presupuesto fijo por proyeccion.
-- Experimentacion con modelos MoE de Z.AI: util para investigadores que quieran evaluar el comportamiento de GLM-5.4 en formato GGUF antes de comprometerse con el checkpoint completo.
-- Pipeline de generacion de texto en local: una vez publicados los pesos, el formato GGUF permite su uso con llama.cpp y runtimes compatibles sin necesidad de GPU de datacenter.
+- Asistente conversacional local de gran escala: el modelo puede servir entrevistas y dialogos multi-turno mediante `llama-server` con plantilla Jinja y contexto configurable (`-c 4096` en los ejemplos del autor), lo que permite experimentar con un 743B sin salida a la nube.
+- Investigacion sobre cuantizacion extrema: sirve como referencia experimental para comparar IQ1_M (185 GB) frente a IQ2_XXS (211,42 GB) en el mismo checkpoint, evaluando el desplazamiento de la distribucion del primer token entre variantes y colocaciones de GPU.
+- Laboratorios de investigacion con clusteres de GPU A100 40 GB: el caso validado por el autor (ocho A100 de 40 GB) es aplicable a evaluacion de modelos de gran escala y generacion de datos sinteticos con modelos open weight.
+- Despliegue on-premise con memoria de clase servidor: para organizaciones con 200-260 GB de memoria combinada que necesiten un modelo de escala 700B sin transferir datos a terceros.
+- Validacion de ports de llama.cpp: los ficheros sirven para probar el soporte GLM Loop (PR #35707) y la paridad numerica entre ejecuciones CPU y GPU.
+- Base para slicing de capacidades: al no incluir edicion de rechazos ni adaptadores, es un punto de partida reproducible para estudiar el comportamiento base del modelo frente a versiones editadas.
+- Evaluacion de precision numerica con multiscript shards: los SHA-256 publicados permiten integrar el modelo en pipelines internos de verificacion de artefactos de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que se comparara el candidato completo con el build de referencia sobre las mismas muestras de texto y codigo antes de publicar pesos, y que las configuraciones de inferencia local (GPU de 12 GB, 32 o 64 GB de RAM) estan sin verificar. Tampoco hay datos de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento cualitativo explicitos son: los tests de generacion en ocho A100 de 40 GB; paridad de logits en CPU con ocho entradas cortas; y una prueba de estabilidad de carga de IQ2_XXS en 15 prompts de validacion, donde 14 de 15 produjeron distribuciones identicas y una recarga difirio en 2 de 15 prompts (KL top-50 media 0,056; maxima 0,417; cambio de token top en 1 de 15).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El build de referencia ocupa 185 GB en disco; el tamano final de la descarga IQ1_M puede variar.
-- GPU recomendadas: no disponible. AtomicChat planea probar con una GPU de 12 GB, 32 o 64 GB de RAM de sistema y SSD NVMe, configuracion no verificada.
-- Cabe en GPU de consumo: si, segun el plan de pruebas (GPU de 12 GB con offload a RAM/SSD), aunque no hay resultados confirmados.
-- Opciones de despliegue: llama.cpp (requiere el PR 35707 o el commit 2f8813f) y Atomic Engine.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: 185,00 GB para IQ1_M y 211,42 GB para IQ2_XXS en pesos; el autor indica que el tamano de descarga excluye KV cache y buffers de runtime, por lo que la memorencia efectiva es mayor.
+- GPUs recomendadas: ocho A100 de 40 GB (320 GB agregados), escenario en el que el autor ha validado la generacion; configuraciones equivalentes con H100/A800 de 80 GB son razonables por memoria, aunque no se han publicado tests.
+- Consumer GPU: no cabe de forma practica en una unica GPU consumer; la combinacion propuesta de 12 GB de GPU con 32 o 64 GB de RAM y offload a NVMe mediante Atomic Engine figura explicitamente como no verificada.
+- Opciones de despliegue: llama.cpp (build con soporte GLM Loop del PR #35707, commit 2f8813f para GPU), con `llama-server -ngl 999 -c 4096 -np 1 --jinja`; vLLM, TGI y Ollama no se mencionan en la informacion.
+- Latencia y throughput: no disponibles; la model card advierte que los contextos largos, tool calls y el escenario de offload NVMe no estan verificados.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| GLM-5.4-GSQ-RCO-GGUF (este) | 743,38B totales | no disponible | GGUF (IQ1_M, IQ2_XXS) | glm-5.4 (other) | Cuantizacion experimental de AtomicChat, 185-211 GB |
+| zai-org/GLM-5.4-BF16 | 743,38B totales | no disponible | BF16 (safetensors) | glm-5.4 (other) | Checkpoint original en BF16; mayor huella de memoria |
+| AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF | 743,38B totales (base) | no disponible | GGUF | glm-5.4 (other) | Variante editada para eliminar rechazos, mismo metodo GSQ-RCO |
+| Otros modelos GGUF de escala comparable | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan publicados: el repositorio es una vista previa y no contiene archivos de modelo descargables.
-- El primer build solo cubre generacion de texto; no hay soporte declarado de vision, audio ni otras modalidades.
-- La cuantizacion IQ1_M es de muy bajo bit, lo que puede degradar la calidad respecto al checkpoint BF16; la propia model card advierte que una prueba de la cabeza de salida por si sola no establece la calidad del modelo completo.
-- Requiere un runtime con soporte del bucle de reutilizacion de bloques (28 de 78 bloques ejecutados dos veces); sin el, el modelo no funcionara correctamente.
-- Las configuraciones de inferencia local propuestas estan sin verificar.
-- Licencia GLM-5.4 License: es necesario revisar sus terminos antes de uso comercial, ya que la licencia se clasifica como "other".
-- Sesgos conocidos, riesgo de alucinacion y limitaciones de idioma: no disponible.
-- No se han publicado resultados de benchmarks ni evaluaciones de calidad.
+- Cuantizacion experimental: el propio autor la etiqueta como experimental; IQ1_M e IQ2_XXS operan por debajo de 2,5 bits por peso, con riesgo de degradacion en tareas de alta precision.
+- Estabilidad de las cargas: llama-server puede cambiar la colocacion de GPU al recargar cuando el buffer CUDA no cabe en pipeline paralelo, lo que altera ligeramente las distribuciones del primer token (KL top-50 media 0,056 en la recarga discrepante).
+- Requiere un build especifico de llama.cpp (PR #35707) con soporte GLM Loop; los builds estandar pueden no cargar correctamente los bloques que se ejecutan dos veces.
+- Verificacion obligatoria de integridad: los shards deben mantenerse juntos en el mismo directorio y validarse con SHA256SUMS; mezclar IQ1_M e IQ2_XXS en un mismo directorio no es correcto.
+- Capacidades no verificadas: contextos largos, tool calls y el despliegue con offload a NVMe y 12 GB de GPU no han sido probados segun el autor.
+- Licencia: aunque el tag del Hub dice `other`, el nombre es `glm-5.4` con enlace al LICENSE del repositorio base; no consta en la informacion si permite uso comercial.
+- No se han publicado benchmarks, parametros activos, idiomas soportados ni datos de entrenamiento, por lo que la evaluacion de calidad frente a alternativas debe hacerse por medicion propia.
+- No se ha aplicado edicion de rechazos ni adaptador: el comportamiento sigue el del checkpoint original y, por tanto, cualquier restriccion de seguridad o de uso es la del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AtomicChat/GLM-5.4-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Licencia: https://huggingface.co/zai-org/GLM-5.4-BF16/blob/cc29741e07738f2658a64edb0279031cff54cac4/LICENSE
-- Revision del checkpoint base: https://huggingface.co/zai-org/GLM-5.4-BF16/tree/cc29741e07738f2658a64edb0279031cff54cac4
-- Pull request en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35707
-- Commit de pruebas en llama.cpp: https://github.com/AtomicBot-ai/llama.cpp/commit/2f8813fff5d54c2c8fbf736daddb16d0b0650890
-- Atomic Chat: https://atomic.chat/
+- Licencia del modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16/blob/cc29741e07738f2658a64edb0279031cff54cac4/LICENSE
+- Variante sin edicion de rechazos: https://huggingface.co/AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF
+- Port de llama.cpp (PR #35707): https://github.com/ggml-org/llama.cpp/pull/35707
+- Commit de referencia GPU: https://github.com/AtomicBot-ai/llama.cpp/commit/2f8813fff5d54c2c8fbf736daddb16d0b0650890
+- Commit de referencia CPU: https://github.com/AtomicBot-ai/llama.cpp/commit/24cc58d7fc4d439bc5a736f8c1813ef7aefece57
+- Atomic Chat: https://atomic.chat/?utm_source=huggingface&utm_medium=referral&utm_campaign=hf_glm_5_4_gsq_rco&utm_content=btn_atomic
 - Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
 - Discord: https://discord.gg/8wGSsvmg4V
 - X (Twitter): https://x.com/atomic_chat_hq
-- Variante Uncensored: https://huggingface.co/AtomicChat/GLM-5.4-Uncensored-GSQ-RCO-GGUF
-- API Uncensored: https://aimlapi.com/uncensored-ai
+- API no censurada de AIMLAPI: https://aimlapi.com/uncensored-ai

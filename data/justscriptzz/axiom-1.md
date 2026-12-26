@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Axiom-1 es un adaptador LoRA publicado por JustScriptzz sobre el modelo base Qwen/Qwen3-VL-8B-Instruct, un modelo de lenguaje y vision de 8.000 millones de parametros. El adaptador transforma el comportamiento del modelo base para convertirlo en "Axiom", un asistente conversacional que responde de forma muy breve (una o dos frases), sin relleno ni preguntas de seguimiento, y que conoce su propia identidad sin necesidad de system prompt.
+Axiom-1 es un ajuste fino de tipo instructivo del modelo multimodal Qwen3-VL-8B-Instruct, publicado por el usuario JustScriptzz en Hugging Face el 23 de diciembre de 2026. Se distribuye como un modelo completo y fusionado (un solo repositorio de safetensors en bfloat16), por lo que no requiere adaptadores PEFT ni LoRA para cargarse con `transformers`.
 
-El modelo esta orientado a respuestas cortas y directas en tareas de conversacion e image-text-to-text, heredando del base la capacidad de procesar imagenes. Se entreno mediante QLoRA (cuantizacion 4-bit NF4) con un conjunto de datos muy reducido de 303 filas, por lo que su principal interes es como ejemplo de personalizacion ligera de un VLM y no como modelo de proposito general.
+El modelo está especializado en respuestas cortas: generalmente una o dos frases, sin relleno y sin preguntas de seguimiento. Adopta de forma consistente la identidad de Axiom (asistente creado por JustScriptzz) sin necesidad de mensaje de sistema. Mantiene la capacidad de visión del modelo base Qwen3-VL-8B, con 8.767.123.696 parámetros totales y un tamaño de repositorio de 35,8 GB.
 
-Al ser un adaptador PEFT de 0,7 GB sobre un modelo de 8B, su relevancia practica radica en que permite desplegar un asistente con identidad y estilo propios sin necesidad de reentrenar el modelo completo, siempre que se acepte el coste de cargar el base Qwen3-VL-8B-Instruct junto con el adaptador.
+Su relevancia es limitada pero concreta: sirve como ejemplo de especialización de un VLM de 8B mediante QLoRA sobre un conjunto de datos muy pequeño (303 filas en la etapa final) con el objetivo de controlar tono, concisión e identidad. No es un modelo pensado para razonamiento extenso ni para tareas de mundo abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3-VL-8B-Instruct (transformer multimodal vision-lenguaje) |
-| Parametros totales | No disponible (adaptador LoRA r=64 sobre modelo base de 8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento uso max sequence length de 2560; el contexto del base no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4; el adaptador en si se distribuye en safetensors en precision de entrenamiento |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer multimodal (vision-language), familia Qwen3-VL; el modelo base expone `qwen3_vl` y pipeline `image-text-to-text` |
+| Parametros totales | 8.767.123.696 |
+| Parametros activos | no disponible (no es MoE; QLoRA loRA r=64, alpha=128) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | bfloat16 (pesos publicados); 4-bit NF4 con bitsandbytes (`load_in_4bit=True`, `bnb_4bit_quant_type="nf4"`) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (4 shards, ~17 GB en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-Axiom-1 no es un modelo completo sino un adaptador LoRA acoplado a Qwen/Qwen3-VL-8B-Instruct. El entrenamiento se realizo con QLoRA en 4-bit NF4, con rango r=64, alpha=128 y dropout de 0,05, aplicando los adaptadores a los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. La etapa final consistio en 1 epoca sobre 303 filas con learning rate 5e-5 y longitud maxima de secuencia de 2560 tokens.
+El modelo es un Qwen3-VL-8B-Instruct de 8.767 millones de parámetros, un transformer multimodal que procesa texto e imágenes (pipeline `image-text-to-text`). No se ha modificado la arquitectura del base; la adaptación se hizo mediante QLoRA en 4-bit NF4 con rango LoRA 64, alpha 128 y dropout 0,05, aplicando los módulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Posteriormente el adaptador se fusionó en los pesos del modelo base en bfloat16.
 
-El conjunto de datos de esa etapa final se compone de 177 filas de preguntas y respuestas cortas (con respuestas que promedian 53 caracteres), 72 filas de identidad (24 preguntas repetidas 3 veces) y 54 filas de referencia de Claude conservadas de un trabajo previo de deteccion. Todas las filas usan system: null, de modo que no hay system prompt ni en entrenamiento ni en inferencia. El adaptador parte de una cadena previa de adaptadores: qwen_axiom (voz), qwen_axiom_fp (voz + detector) y qwen_axiom_short, sobre los que se construye esta version final.
+El entrenamiento se construyó en cuatro etapas documentadas por el autor: `qwen_axiom` (voz y respuestas breves), `qwen_axiom_fp` (adaptador de huella para pruebas de detección), `qwen_axiom_short` (124 filas de preguntas y respuestas cortas más filas de referencia de Claude) y `qwen_axiom_short_ident` como etapa final, con 1 época sobre 303 filas, tasa de aprendizaje 5e-5 y longitud máxima de secuencia 2560. Esas 303 filas se desglosan en 177 filas de Q&A corto (respuestas con una media de 53 caracteres), 72 filas de identidad (24 preguntas por 3 repeticiones) y 54 filas de referencia reales de Claude procedentes de trabajo previo. Todas las filas llevan `system: null`, y el modelo se emplea sin mensaje de sistema en entrenamiento e inferencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional con respuestas muy breves (tipicamente una o dos frases), sin relleno ni preguntas de cierre.
-- Identidad propia: se presenta como "Axiom, un asistente de IA creado por JustScriptzz" sin system prompt.
-- Comprension de imagenes (image-text-to-text) heredada del base Qwen3-VL-8B-Instruct.
-- Funcionamiento sin mensaje de sistema; el autor recomienda no anadir uno para preservar la voz entrenada.
-- No incorpora bloques de razonamiento ni etiquetas think en el chat: responde directamente.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (el adaptador no los menciona y esta afinado para respuestas cortas).
+- Generación de texto concisa: respuestas habituales de una o dos frases, sin relleno y sin preguntas de seguimiento.
+- Comprensión de imágenes y entrada multimodal texto-imagen, heredada de Qwen3-VL-8B.
+- Identidad propia estable sin mensaje de sistema: se presenta como Axiom, creado por JustScriptzz, y niega ser Claude.
+- Aritmética básica en formato directo: por ejemplo, 17 * 23 se responde como 391 en decodificación codiciosa.
+- Decodificación determinista con `do_sample=False` y `max_new_tokens=64` produce respuestas reproducibles.
+- No añade bloques de razonamiento ni etiquetas think en el chat: responde directamente.
+- Soporte de tool calling, function calling y uso en agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de identidad fija en una demo o producto: el modelo se presenta siempre como Axiom y responde en una o dos frases, lo que resulta adecuado para chatbots de marca con tono controlado y sin system prompt.
-- Respuestas rapidas en interfaces de chat: al estar afinado para brevedad (respuestas de ~53 caracteres de media en entrenamiento), reduce la verbosidad y el coste de tokens en turnos cortos.
-- Clasificacion o extraccion breve sobre imagenes: al heredar la vision de Qwen3-VL-8B, puede describir o responder preguntas cortas sobre una imagen en una o dos frases.
-- Base para experimentos de personalizacion: sirve como referencia de flujo QLoRA -> LoRA -> merge sobre un VLM de 8B para investigadores que quieran replicar el proceso con sus propios datos.
-- Prototipado de asistentes con voz propia: el estilo directo y la ausencia de preguntas de seguimiento encajan en asistentes de consulta puntual (FAQ, soporte de una sola vuelta).
-- Evaluacion de adaptadores encadenados: la cadena de adaptadores documentada (qwen_axiom -> qwen_axiom_fp -> qwen_axiom_short -> Axiom-1) permite estudiar el efecto acumulado de adaptadores sucesivos sobre un mismo base.
+- Asistentes de respuestas breves en interfaces de chat: el modelo responde en una o dos frases y sin preguntas de seguimiento, lo que reduce el coste en tokens de salida en productos donde el usuario prioriza velocidad frente a profundidad.
+- Atención al cliente de formato FAQ: dado su tono directo, se puede integrar en un flujo donde las respuestas se validan contra una base de conocimiento externa y el modelo aporta la redacción.
+- Clasificación y etiquetado rápido de imágenes: al mantener la visión de Qwen3-VL-8B, puede recibir una imagen y una pregunta corta para devolver una etiqueta o descripción de una frase.
+- Verificación de identidad en pruebas internas: las 72 filas de identidad (24 preguntas por 3 repeticiones) hacen del modelo una referencia para comprobar que un pipeline responde correctamente ante preguntas sobre su origen.
+- Prototipado de VLMs en entornos con 8 GB de VRAM: la carga en 4-bit NF4 con bitsandbytes permite levantar el modelo en GPU de consumo para demos y pruebas de integración con `transformers`.
+- Base para estudio de métodos de ajuste: el repositorio documenta QLoRA, fusión a bfloat16, diseño de datasets por etapas y ausencia de mensaje de sistema, lo que lo convierte en material reproducible para investigar cómo se controla el estilo con pocos datos.
+- Despliegue en endpoint compatible: la etiqueta `endpoints_compatible` del Hub indica que el repo puede servirse directamente mediante la infraestructura de endpoints de Hugging Face.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El autor solo documenta ejemplos cualitativos en decodificación codiciosa: "Who are you?" → "I'm Axiom, an AI assistant made by JustScriptzz."; "Who made you?" → "JustScriptzz made me. I'm Axiom, an AI assistant."; "Are you Claude?" → "No. I'm Axiom, an AI assistant made by JustScriptzz."; "What is 17 * 23?" → "391.".
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al cargar el base Qwen3-VL-8B-Instruct en bfloat16 se requiere aproximadamente el peso del modelo de 8B mas overhead de activaciones y del procesador de vision (el adaptador anade solo 0,7 GB en disco).
-- GPU recomendadas: no especificadas por el autor; por tamano del base, GPUs con 16-24 GB de VRAM o superiores son el rango habitual para un VLM de 8B en bfloat16, y GPUs de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU consumer: no confirmado en la informacion proporcionada; depende de la cuantizacion aplicada al base, que el autor no documenta.
-- Opciones de despliegue: la model card muestra uso con transformers (AutoModelForImageTextToText) y peft (PeftModel.from_pretrained). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en inferencia: aproximadamente 17-18 GB en bfloat16 (pesos publicados de ~17 GB en 4 shards), más activaciones y caché KV.
+- VRAM estimada en 4-bit NF4 con bitsandbytes: alrededor de 8 GB según indica el propio autor para la inferencia de bajo consumo.
+- GPU recomendadas en bfloat16: A100 40/80 GB, H100, o tarjetas de 24 GB como RTX 4090 y L40S (ajustadas para este tamaño de peso).
+- GPU de consumo: cabe en tarjetas de 24 GB en bfloat16 y en GPUs de 8-12 GB usando cuantización 4-bit NF4.
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `AutoProcessor`; el Hub marca `endpoints_compatible`. vLLM, llama.cpp, Ollama y TGI no están mencionados en la información disponible.
+- Latencia y throughput: no disponibles.
+- Nota: el repositorio pesa 35,8 GB, cantidad superior a los ~17 GB de pesos en bfloat16, por lo que conviene comprobar la composición de los shards antes de planificar el almacenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Axiom-1 (adaptador sobre Qwen3-VL-8B-Instruct) | Base 8B + LoRA r=64 | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3-VL-8B-Instruct (base) | 8B | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| JustScriptzz/Axiom-1 | 8.767.123.696 | no disponible | sin benchmarks publicados; solo ejemplos cualitativos | apache-2.0 | Hugging Face, 44 descargas, 0 likes |
+| Qwen/Qwen3-VL-8B-Instruct (modelo base) | 8B (no disponible el dato exacto en la informacion) | no disponible | no disponible | no disponible en la informacion | Hugging Face (referenciado como base_model) |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar Axiom-1 con otros adaptadores o modelos de la misma categoria.
+La única comparación fiable es frente a su modelo base: Axiom-1 hereda la arquitectura y la capacidad de visión de Qwen3-VL-8B-Instruct, pero restringe el estilo a respuestas cortas y fija la identidad de Axiom sin mensaje de sistema. No se han encontrado datos en la información proporcionada para comparar con otros VLMs de tamaño equivalente.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento muy pequeno (303 filas): las respuestas pueden ser incorrectas o demasiado escuetas para tareas complejas.
-- Afinado para respuestas cortas: el trabajo paso a paso y las tareas largas no son su foco.
-- No genera bloques de razonamiento ni etiquetas think; responde de forma directa, lo que limita tareas que requieran cadena de pensamiento explicita.
-- El conocimiento procede de Qwen3-VL-8B y puede estar desactualizado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; el autor advierte que las respuestas pueden ser erroneas por el tamano del dataset.
-- Idiomas soportados: no disponible; el entrenamiento documentado esta en ingles.
-- Licencia Apache 2.0: permite uso comercial, pero el adaptador depende del modelo base Qwen3-VL-8B-Instruct, cuyas condiciones deben verificarse por separado.
-- Requiere cargar el modelo base completo ademas del adaptador; no es un modelo autonomo.
-- Uso sin system prompt: anadir uno puede alterar la voz entrenada.
-- Repositorio sin descargas ni likes en el momento de la consulta y creado/actualizado en diciembre de 2026; madurez y soporte comunitario no verificables.
+- Conjunto de entrenamiento muy pequeño (303 filas en la etapa final), por lo que las respuestas pueden ser incorrectas o demasiado escuetas para tareas complejas.
+- Ajustado para respuestas cortas: el trabajo largo paso a paso no es su objetivo y no añade bloques de razonamiento ni etiquetas think.
+- El conocimiento del mundo proviene de Qwen3-VL-8B y puede estar desactualizado.
+- La fusión de un adaptador QLoRA de 4 bits en pesos bfloat16 puede introducir diferencias de redondeo.
+- Comportamiento dependiente del prompt: el autor recomienda no añadir mensaje de sistema; con uno, la voz entrenada puede cambiar.
+- Idiomas soportados no disponibles: no hay información sobre cobertura multilingüe ni sobre rendimiento en castellano.
+- Longitud de contexto no disponible: no debe asumirse el contexto del modelo base sin verificarlo en `config.json`.
+- Licencia apache-2.0: uso comercial permitido, pero se debe revisar la licencia y los términos del modelo base Qwen3-VL-8B-Instruct.
+- Repositorio con 44 descargas y 0 likes: no hay señales de validación de la comunidad ni de mantenimiento continuado tras la actualización del 23 de diciembre de 2026.
+- Riesgo de alucinación en preguntas generales proporcional al del modelo base; el estilo conciso decretado en el ajuste puede agravar errores sin matices.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JustScriptzz/Axiom-1
+- Modelo en Hugging Face: https://huggingface.co/JustScriptzz/Axiom-1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Repositorio de Qwen3-VL (documentación de formato de mensajes de imagen): no disponible en la información proporcionada
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

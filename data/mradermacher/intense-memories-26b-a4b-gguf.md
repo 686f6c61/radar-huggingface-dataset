@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Intense-Memories-26B-A4B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Intense-Memories-26B-A4B, publicada por el usuario mradermacher. El modelo base, alojado en el repositorio Sorihon/Intense-Memories-26B-A4B, es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones de parametros activos por token, segun se deduce de la nomenclatura "26B-A4B" y de los metadatos del Hub (25.971.339.550 parametros).
+Intense-Memories-26B-A4B-GGUF es la colección de cuantizaciones GGUF publicadas por mradermacher a partir del modelo fusionado Sorihon/Intense-Memories-26B-A4B. Se trata de un "merge" generado con mergekit, del que el repositorio de origen no detalla la arquitectura interna ni los modelos progenitores. El nombre "26B-A4B" sugiere un modelo MoE de aproximadamente 26.000 millones de parámetros totales con unos 4.000 millones activos, y los metadatos del Hub confirman 25.971.339.550 parámetros en los pesos completos. El modelo solo declara inglés como idioma.
 
-La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas listas para usar en entornos con recursos limitados: al activar solo una fraccion de los parametros por token, el modelo puede ejecutarse en GPUs de consumo con cuantizaciones de 4 bits o inferiores, manteniendo un coste computacional por token mucho menor que el de un modelo denso de 26B.
+El modelo resuelve un caso frecuente: poner a disposición de la comunidad un modelo fusionado de gran tamaño en formatos cuantizados (de Q2_K a Q8_0) que se pueden ejecutar con llama.cpp, Ollama o cualquier runtime compatible con GGUF sin necesidad de GPU de gama alta. La cuantización más pequeña, Q2_K, pesa 10,9 GB, mientras que la más fiel, Q8_0, ocupa 27,7 GB. La licencia y los términos de uso no están disponibles en los metadatos.
 
-El repositorio ocupa 15,9 GB e incluye 13 variantes de cuantizacion que abarcan desde Q2_K hasta Q8_0, pasando por x-f16 e IQ4_XS, lo que permite elegir el equilibrio entre calidad y huella de memoria. No se dispone de informacion sobre el pipeline, la licencia, los idiomas soportados ni datos de entrenamiento en la informacion proporcionada.
+El repositorio acumula 2.626 descargas y apenas un "like", está creado el 23 de diciembre de 2026 y su tamaño total asciende a 187,7 GB entre todos los archivos de cuantización. No se dispone de model card del modelo original ni de benchmarks, por lo que las evaluaciones de calidad y rendimiento quedan pendientes de documentación por parte del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun nomenclatura del modelo |
-| Parametros totales | 25.971.339.550 (aprox. 26B) |
-| Parametros activos | Aprox. 4B (segun sufijo "A4B") |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible (mergekit; posiblemente MoE segun el sufijo A4B, no confirmado) |
+| Parametros totales | 25.971.339.550 (metadatos del Hub) |
+| Parametros activos | No disponible (no confirmado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF estaticos: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (version cuantizada); el modelo original en safetensors esta en Sorihon/Intense-Memories-26B-A4B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de tipo Mixture of Experts con aproximadamente 26.000 millones de parametros totales y alrededor de 4.000 millones activos por token. Esta configuracion reduce el coste de inferencia frente a un modelo denso del mismo tamano, ya que solo se ejecuta una parte de la red por cada token generado.
+No hay información detallada en la model card sobre la arquitectura interna del modelo base. Los tags indican que el modelo se obtuvo mediante una fusión con mergekit ("merge"), lo que implica que se combinaron pesos de varios modelos progenitores. El sufijo "A4B" sugiere, sin confirmación, un diseño de mezcla de expertos (MoE) con unos 4.000 millones de parámetros activos por token. El modelo original está alojado en Sorihon/Intense-Memories-26B-A4B.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas. La model card del repositorio GGUF unicamente indica que se trata de cuantizaciones estaticas del modelo Sorihon/Intense-Memories-26B-A4B, generadas con un proceso de conversion desde formato Hugging Face (convert_type: hf) y quantize_version: 2.
+La model card no documenta datos de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo fases de RLHF/DPO o si se aplicaron técnicas como decodificación especulativa o atención lineal. La información se limita a los ficheros cuantizados en GGUF y a su correspondencia con el modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el modelo base.
-- Razonamiento y generacion de codigo: capacidades esperables en un modelo de este tipo, aunque no documentadas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en ingles (unico idioma declarado).
+- Ejecucion local via runtime GGUF (llama.cpp, Ollama, LM Studio y equivalentes).
+- Compatible con inference endpoints del Hub (tag endpoints_compatible).
+- Uso como base para fusiones o ajustes finos no documentado.
+- Multi-turno: no hay datos explícitos de la longitud de contexto soportada.
+- No se declara soporte de tool calling, agentes o vision en la model card.
+- No se declara modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Inferencia local en GPUs de consumo: gracias a las cuantizaciones Q4_K_M y Q3_K_M, el modelo puede cargarse en tarjetas con 16-24 GB de VRAM, permitiendo ejecutar un modelo de 26B totales en equipos de sobremesa con llama.cpp u Ollama.
-- Prototipado de asistentes conversacionales: la variante IQ4_XS o Q4_K_S ofrece un equilibrio razonable entre calidad y memoria para desplegar chatbots locales en entornos de desarrollo sin acceso a la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 13 variantes, lo que facilita medir la degradacion de calidad entre Q2_K y Q8_0 en tareas concretas de generacion de texto.
-- Despliegue en servidores con VRAM limitada: al activar solo unos 4B parametros por token, el modelo puede servir peticiones concurrentes con menor presion de memoria que un denso de 26B, usando vLLM o llama.cpp con backend GGUF.
-- Generacion de codigo en pipelines internos: si el modelo base mantiene capacidades de codigo, las cuantizaciones Q5_K_M o Q6_K permiten integrarlo en herramientas de autocompletado o revision local sin enviar datos a servicios externos.
-- Experimentacion academica con MoE cuantizados: el repositorio sirve como material para estudiar el impacto de la cuantizacion en modelos MoE de ~26B con ~4B activos.
+- Ejecucion local en equipos con una sola GPU consumer: el archivo Q4_K_S (16,0 GB) o Q4_K_M (17,3 GB) cabe en tarjetas de 24 GB como RTX 4090/3090 en contextos moderados; el Q2_K (10,9 GB) permite probar el modelo en tarjetas de 12–16 GB.
+- Servicio de chat interno en una organización sin datos en la nube: desplegando el GGUF con llama.cpp server o Ollama, se obtiene un endpoint HTTP local para asistentes en inglés sin conexión a APIs externas.
+- Inferencia en CPU con cantidades moderadas de RAM: con los archivos Q2_K y Q3_K_S (10,9–12,6 GB) puede ejecutarse en estaciones de trabajo sin GPU, aunque con mayor latencia.
+- Prototipado rápido de fusiones: el modelo sirve como punto de partida para experimentar con variantes mediante mergekit, ya que se publica el modelo base en safetensors y las cuantizaciones GGUF para pruebas inmediatas.
+- Investigacion sobre comportamiento de modelos fusionados: reproduciendo cargas con llama.cpp se pueden medir diferencias de perplejidad entre cuantizaciones (Q2 a Q8) para caracterizar el compromiso calidad/tamaño.
+- Distribución de pesos a gran escala con Hugging Face Hub: el repositorio incluye múltiples formatos parciales que facilitan descargar solo la cuantización necesaria para cada despliegue, reduciendo almacenamiento y ancho de banda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye métricas (MMLU, HumanEval, GSM8K ni perplejidades). Las referencias citadas por el autor son gráficas genéricas de calidad de cuantizaciones (comparativa de perplejidad de ikawrakow y el gist de Artefact2), que no constituyen benchmarks del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - x-f16: aproximadamente 52 GB.
-  - Q8_0: aproximadamente 28 GB.
-  - Q6_K: aproximadamente 21-22 GB.
-  - Q5_K_M: aproximadamente 18-19 GB.
-  - Q4_K_M: aproximadamente 15-16 GB.
-  - Q3_K_M: aproximadamente 12-13 GB.
-  - Q2_K: aproximadamente 9-10 GB.
-  - IQ4_XS: aproximadamente 14-15 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para x-f16 y Q8_0; RTX 4090 (24 GB) para Q5_K_M, Q4_K_M e IQ4_XS; RTX 3090 (24 GB) para las mismas variantes; GPUs de 12-16 GB para Q3_K_M y Q2_K con contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB) con Q4_K_M o inferiores, y en GPUs de 12 GB con Q3_K_M o Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM con backend GGUF en versiones que lo soporten.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos): entre aproximadamente 10,9 GB (Q2_K) y 27,7 GB (Q8_0). El contexto y la caché KV requieren memoria adicional.
+- GPU recomendadas: RTX 4090/3090 (24 GB) para Q4_K_S, Q4_K_M, Q5_K_S y Q5_K_M con contextos moderados; A100/H100 (40–80 GB) para Q6_K, Q8_0 y contextos largos.
+- ¿Cabe en consumer GPU?: sí, en GPUs de 16–24 GB con Q2_K, Q3_K_S, Q3_K_M, IQ4_XS o Q4_K_S; en GPUs de 12 GB conviene el Q2_K a costa de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y otros runtimes compatibles con GGUF. Para el modelo sin cuantizar (safetensors) se puede usar transformers con vLLM o TGI, siempre que la arquitectura sea compatible.
+- Latencia y throughput: no disponibles; no hay datos publicados. La variante "A4B" sugiere (no confirmado) un modelo MoE con menos parámetros activos que el total, lo que podría mejorar el throughput frente a un denso de 26B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Intense-Memories-26B-A4B-GGUF | ~26B | ~4B | no disponible | no disponible | GGUF |
-| Modelos MoE de ~26B-A4B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa con alternativas concretas de la misma categoria.
+| mradermacher/Intense-Memories-26B-A4B-GGUF | 25,97B (total) | No disponible | No disponible | GGUF | Cuantizaciones estaticas; modelos base en Sorihon/Intense-Memories-26B-A4B |
+| Sorihon/Intense-Memories-26B-A4B | 25,97B (total) | No disponible | No disponible | Safetensors | Modelo original sin cuantizar, mismo autor de la fusion |
+| mradermacher/Intense-Memories-26B-A4B-i1-GGUF | 25,97B (total) | No disponible | No disponible | GGUF (imatrix) | Variante con cuantizaciones ponderadas/imatrix del mismo modelo |
+| Otros GGUF de ~26B cuantizados | Variable | Variable | Variable | GGUF | No disponible comparacion concreta: faltan benchmarks y datos de arquitectura |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en la informacion proporcionada; antes de un uso comercial es necesario consultar el repositorio del modelo base (Sorihon/Intense-Memories-26B-A4B).
-- No se documentan los idiomas soportados; el rendimiento en castellano no puede garantizarse.
-- No se dispone de datos de entrenamiento, alineacion ni evaluaciones de sesgo, por lo que el riesgo de alucinacion y los sesgos conocidos son desconocidos.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad de forma notable en modelos MoE; se recomienda Q4_K_M o superior para produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Al ser una cuantizacion de terceros (mradermacher) y no del autor original, no hay garantia de que el proceso de conversion preserve todas las capacidades del modelo base.
-- La longitud de contexto no esta documentada; no debe asumirse una ventana concreta sin verificarla en el modelo base.
+- No hay licencia declarada en el repositorio: no puede asumirse permiso para uso comercial ni modificación sin consultar al autor original (Sorihon).
+- Solo admite inglés según la model card; no se garantiza calidad en otros idiomas (incluido el castellano).
+- No se dispone de longitud de contexto documentada; comportamientos en prompts largos son desconocidos.
+- Riesgo de alucinación no evaluado: no hay benchmarks de fidelidad factorial ni evaluación de seguridad.
+- Modelo fusionado con mergekit: la calidad puede degradarse respecto a los modelos originales, y no hay evaluación comparativa publicada.
+- Las cuantizaciones bajas (Q2_K, Q3_K_S, Q3_K_M) pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como calidad baja.
+- El repositorio ocupa 187,7 GB y contiene 11 ficheros GGUF; hay que verificar espacio y descargar solo el archivo deseado.
+- No está confirmado que el sufijo "A4B" indique realmente un MoE activo con 4B de parámetros; las cifras de rendimiento o memoria pueden variar.
+- No hay evidencia de soporte de tool calling, agentes o sistemas multimodales.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Intense-Memories-26B-A4B-GGUF
-- Modelo base: https://huggingface.co/Sorihon/Intense-Memories-26B-A4B
+- Modelo base (safetensors): https://huggingface.co/Sorihon/Intense-Memories-26B-A4B
+- Cuantizaciones imatrix/ponderadas: https://huggingface.co/mradermacher/Intense-Memories-26B-A4B-i1-GGUF
+- Página de resumen de descargas del cuantizador: https://hf.tst.eu/model#Intense-Memories-26B-A4B-GGUF
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de calidad de cuantizaciones (gráfica de ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantización del autor: https://huggingface.co/mradermacher/model_requests

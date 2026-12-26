@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Amuse-Glummer-30B-v1-heretic-exl3 es una cuantización EXL3 de 5,0 bpw del modelo coder3101/Amuse-Glummer-30B-v1-heretic, un finetune orientado a roleplay y conversación derivado a su vez de TheDrummer/Amuse-Glummer-30B-v1. La publica el usuario peenerbox con el objetivo de ofrecer una versión lista para ExLlamaV3 y xe-serve que conserve la torre de visión en BF16 sin cuantizar, de modo que el soporte de imagen funcione de forma nativa en lugar de quedar deshabilitado.
+Amuse-Glummer-30B-v1-heretic-exl3 es una cuantización EXL3 de 5.0 bits por peso (esquema `mul1`) realizada por el usuario peenerbox sobre el modelo coder3101/Amuse-Glummer-30B-v1-heretic, una versión "decensored" (abliterada con Heretic v2.2 ARA) del finetune TheDrummer/Amuse-Glummer-30B-v1, orientado a rol y generación creativa. La particularidad de este checkpoint es que mantiene la torre de visión ViT-G/14 de 50 capas en BF16 sin cuantizar, de modo que `xe-serve` (v0.19.0 y posteriores) no desactive las capacidades multimodales al cargar pesos EXL3.
 
-La relevancia práctica de esta build es su receta de cuantización: pesos de texto a 5,0 bpw con codebook mul1, lm_head a 6 bpw, embeddings en BF16 y una torre ViT-G/14 de 50 capas en BF16. Con ello, el autor reporta un consumo total de unos 25,5 GiB sobre una única Intel Arc Pro B70 de 31,25 GiB, incluyendo caché KV de 512K con cuantización int4 y una velocidad de decodificación de 44,16 tok/s usando decodificación especulativa DFlash-2.
+El modelo está pensado para ejecutarse en GPUs Intel Arc Pro B70 (32 GB o 2×64 GB) con ExLlamaV3 y `xe-serve`, e incluye decodificación especulativa mediante un drafter DFlash-2 (Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw) con `--dflash-k 11`. Los metadatos del Hub declaran 11.642.962.816 parámetros y un tamaño de repositorio de 23,3 GB.
 
-El modelo está pensado para despliegues locales en hardware Intel Arc con xe-serve, y su pipeline declarado es image-text-to-text, por lo que cubre tanto generación de texto conversacional como entrada multimodal de imagen y texto.
+Su relevancia es de nicho pero concreta: ofrece un flujo reproducible para inferencia multimodal y de contexto muy largo (hasta 524.288 tokens configurados) en hardware Intel Arc, una combinación poco cubierta por cuantizaciones estándar de GGUF o AWQ. La licencia declarada es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de visión ViT-G/14 de 50 capas + modelo de texto); detalles de atención y capas no disponibles |
-| Parametros totales | 11.642.962.816 (según metadatos del Hub); el nombre comercial indica 30B |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 524.288 tokens en la configuración de ejemplo (`--max-seq 524288`) |
-| Tipos de cuantizacion | EXL3 5,0 bpw (texto), lm_head 6 bpw, embeddings BF16, torre de visión BF16, caché KV int4 |
-| Idiomas soportados | No disponible |
+| Arquitectura | `muse_glimmer` (transformer multimodal con torre de visión ViT-G/14 de 50 capas) |
+| Parámetros totales | 11.642.962.816 (según metadatos del Hub) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 524.288 tokens con `--max-seq 524288` y KV en int4 |
+| Tipos de cuantización | EXL3 5.0 bpw con esquema `mul1`; visión en BF16 sin cuantizar (`-vb 16`); embeddings BF16 (`-eb 16`); KV cache int4 |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato EXL3 / exllamav3) |
+| Formato de pesos | safetensors (EXL3, `format_version` 1.7.4) |
+
+Datos adicionales del check `xe-serve inspect`: 1019 tensores BF16 (6,0873 GiB) y 417 tensores EXL3 (15,5995 GiB), 21,6867 GiB totales, 6,2561 bits efectivos por peso; tamaño del repositorio 23,3 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un finetune conversacional de 30B orientado a roleplay, según la model card una versión "heretic v2.2 ARA decensored" de TheDrummer/Amuse-Glummer-30B-v1, con 19/100 de refusals y una divergencia KL de 0,0094 respecto al modelo original. La arquitectura combina un modelo de lenguaje con una torre de visión ViT-G/14 de 50 capas, lo que habilita el pipeline image-text-to-text.
+La arquitectura base declarada es `muse_glimmer`, con dos componentes diferenciados: los pesos de texto se almacenan en EXL3 de 5.0 bpw (con hiperparámetros de conversión `-b 5.0 -hb 6 -vb 16 -eb 16 -cb mul1 -cr 125 -cc 4096`) y la torre de visión de 50 capas ViT-G/14 se conserva íntegra en BF16. La cuantización se realizó con `exllamav3 v1.7.4` sobre una tarjeta NVIDIA RTX PRO 6000 de 96 GB, y el autor documenta el comando exacto de conversión para reproducibilidad.
 
-La build publicada no entrena el modelo, sino que lo cuantiza con exllamav3 v1.7.4 usando el codebook mul1 y una calibración de 125 secuencias de 4096 tokens (512.000 tokens en total). La decisión técnica clave es mantener la torre de visión en BF16 sin cuantizar: según la model card, los checkpoints con capas de visión cuantizadas en formato trellis desactivan la visión en xe-serve, por lo que esta receta la preserva para que funcione de forma nativa. El comando de conversión documentado es `python3 -m exllamav3.conversion.convert_model -b 5.0 -hb 6 -vb 16 -eb 16 -cb mul1 -cr 125 -cc 4096`.
+El modelo no se entrena en este repositorio: es una conversión de pesos. La cadena de procedencia es TheDrummer/Amuse-Glummer-30B-v1 → ablación con Heretic v2.2 ARA (19/100 rechazos, KL 0,0094) que produce coder3101/Amuse-Glummer-30B-v1-heretic → cuantización EXL3 con visión BF16. El autor indica compatibilidad verificada con `xe_check_hf_quant.py` y propone un drafter DFlash-2 para decodificación especulativa. No se dispone de información sobre volumen de tokens de entrenamiento, composición del dataset ni métodos de alineación.
 
 ## Capacidades
 
-- Generación de texto conversacional y de roleplay, con plantilla de chat que incluye un bloque de razonamiento configurable (el esfuerzo por defecto es medium, con bloque think hacia el propio modelo).
-- Entrada multimodal de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión ViT-G/14 en BF16.
-- Conversaciones multi-turno con ventanas de contexto muy largas, hasta 524.288 tokens en la configuración de ejemplo.
-- Decodificación especulativa mediante DFlash-2 con K=11, que acelera la generación en xe-serve.
-- Comportamiento "uncensored" derivado del proceso heretic, con menor tasa de rechazos que el modelo original según la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y de rol (roleplay), con estilo de prosa largo y coherente.
+- Procesamiento de imagen y texto (`image-text-to-text`) gracias a la torre ViT-G/14 conservada en BF16.
+- Contexto largo: el autor verifica una prueba de passkey (NIAH) con 5.472 tokens de prompt que pasa correctamente, con ventana configurada de 524.288 tokens.
+- Razonamiento multi-turno orientado a personajes y narrativa, con esfuerzo de decodificación `medium` por defecto.
+- Decodificación especulativa opcional (DFlash-2, K=11) para acelerar la generación.
+- Filtrado reducido de rechazos (19/100) por la ablación Heretic, que permite mayor libertad en contenido creativo.
+- No se documenta soporte de tool calling, function calling ni uso como agente en la información disponible.
 
 ## Casos de uso
 
-- Roleplay y personajes conversacionales: el modelo está afinado específicamente para roleplay y mantiene el personaje en conversaciones largas gracias a su ventana de hasta 524K tokens, lo que permite sesiones extensas sin perder el contexto narrativo.
-- Asistente multimodal local con imágenes: al conservar la torre de visión en BF16, puede recibir imágenes junto con texto para describirlas, responder preguntas sobre ellas o integrarlas en una conversación, todo en hardware local Intel Arc.
-- Despliegue en estaciones de trabajo con Intel Arc Pro B70: la build está optimizada para xe-serve v0.19.0+ y cabe en una única B70 de 32 GB con unos 25,5 GiB de consumo total, lo que la hace adecuada para entornos sin GPU NVIDIA.
-- Generación de texto creativo y narrativa: el finetune de TheDrummer está orientado a escritura creativa y diálogo, y la variante heretic reduce los rechazos en contenidos sensibles, útil para ficción y guiones.
-- Servidor de inferencia local con contexto largo: la combinación de caché KV int4 y 512K de secuencia permite procesar documentos extensos o historiales de conversación muy largos en un solo servidor.
-- Evaluación de cuantizaciones EXL3: al documentar la receta exacta (5,0 bpw, mul1, visión BF16) y benchmarks en vivo, sirve como referencia reproducible para comparar calidad y rendimiento de cuantizaciones en ExLlamaV3.
-- Aceleración con decodificación especulativa: el uso de DFlash-2 con K=11 permite integrar el modelo en pipelines que priorizan throughput (44,16 tok/s medidos en una B70) sobre latencia mínima.
+- Rol y narrativa interactiva de larga duración: la ventana de hasta 524.288 tokens permite mantener memoria completa de sesiones extensas sin resumir el historial, y la ablación Heretic reduce los rechazos en escenas sensibles.
+- Descripción y análisis de imágenes en conversación: al conservar la torre de visión en BF16, el modelo puede describir imágenes, extraer texto de capturas o comentar ilustraciones dentro de un chat de rol o de un asistente visual.
+- Generación creativa con personajes consistentes: la combinación de contexto largo y ajuste por finetune permite reutilizar fichas de personaje extensas sin degradación del estilo.
+- Prototipado de asistentes multimodales en hardware Intel Arc: con `xe-serve` y un único B70 de 32 GB se puede servir el modelo con visión activa, útil para entornos donde no hay GPUs NVIDIA disponibles.
+- Investigación sobre cuantización y decodificación especulativa: el repositorio documenta el comando exacto de conversión, los bits por peso efectivos y las tasas de prefill/decode, lo que permite reproducir y comparar configuraciones.
+- Evaluación de robustez frente a rechazos: al tratarse de una versión ablacionada con métricas publicadas (19/100 rechazos, KL 0,0094), sirve como referencia en estudios sobre filtrado de contenido en modelos de 30B.
+- Generación de guiones o diálogos largos por lotes: el prefill medido de 2.594,7 tok/s en prompts de 5.472 tokens y los 64,68 tok/s de decodificación lo hacen viable para tareas de redacción extensa.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones en vivo de consumo y velocidad, no de calidad:
+No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo incluye mediciones de rendimiento en hardware concreto:
 
-| Metrica | Valor medido |
-|---|---|
-| Pesos de texto EXL3 + embeddings | 19,66 GiB de VRAM |
-| Caché KV (512K, q4_global) | 2,30 GiB de VRAM |
-| Torre de visión BF16 (50 capas ViT) | 3,58 GiB de VRAM |
-| Huella total | ~25,5 GiB / 31,25 GiB |
-| Velocidad de decodificación (DFlash-2 K=11) | 44,16 tok/s (2,55 tok/step, 14,7 % de aceptación de draft en el finetune de roleplay) |
+| Prueba | Tokens de prompt | Prefill (tok/s) | TTFT | Decode (tok/s) | Resultado |
+|---|---:|---:|---:|---:|---|
+| Prosa de rol en alemán (`DFlash-2 K=11`) | 169 | 638,3 | 264,8 ms | 40,87–44,16 | Prosa limpia, 2,55 tok/step |
+| Prefill de contexto largo + passkey NIAH (`DFlash-2 K=11`) | 5.472 | 2.594,7 | 2,11 s | 64,68 | `NIAH_PASS = True` |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí cita para el modelo base heretic una tasa de 19/100 de refusals y una divergencia KL de 0,0094.
+Entorno de medida: 1× Intel Arc Pro B70 (32 GB, PCIe 4.0 x16), AMD Ryzen 7 3700X, 80 GB DDR4-3200, `xe-serve v0.19.0`, KV en int4, `--max-seq 524288`, ventana de 524.288 tokens, servidor en caliente y sin contención. Uso de VRAM: pesos 19,66 GiB, KV 2,30 GiB, visión 3,58 GiB (aproximadamente 25,5 de 31,25 GiB disponibles).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 25,5 GiB en total con contexto de 512K y caché KV int4 (19,66 GiB de pesos de texto, 2,30 GiB de caché KV y 3,58 GiB de torre de visión).
-- GPU recomendadas: Intel Arc Pro B70 de 32 GB (una unidad) o configuración de 2× B70 con 64 GB; el autor indica que la build está adaptada a este hardware.
-- Cabe en GPU de consumo: no disponible; el autor solo documenta Intel Arc Pro B70, y no se proporcionan datos para RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: xe-serve v0.19.0+ (servidor principal documentado) y ExLlamaV3 (librería de inferencia). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato EXL3 no es compatible con ellos.
-- Latencia y throughput: 44,16 tok/s de decodificación con DFlash-2 K=11 en una única Arc Pro B70, con 2,55 tok/step y 14,7 % de aceptación de draft.
-- Dependencia adicional: la decodificación especulativa requiere descargar el modelo draft SharkQuant/Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw.
+- VRAM estimada: entorno a 25,5 GiB en el caso medido (pesos EXL3 19,66 GiB, KV int4 2,30 GiB, visión BF16 3,58 GiB) para una ventana de 524.288 tokens.
+- GPU recomendadas: Intel Arc Pro B70 de 32 GB con una tarjeta, o 2×64 GB; el autor menciona como alternativa hardware NVIDIA con 96 GB para la fase de conversión.
+- Compatibilidad con GPU de consumo: no se documenta; con 25 GiB de uso no encaja en GPUs de 24 GB a la ventana máxima configurada.
+- Opciones de despliegue: `xe-serve v0.19.0+` con ExLlamaV3; descarga mediante `hf download`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI al ser un formato EXL3.
+- Decodificación especulativa: requiere el drafter `SharkQuant/Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw` con `--dflash-k 11`.
+- Latencia y throughput medidos: 638,3 tok/s de prefill y 40,87–44,16 tok/s de decode con prompt corto; 2.594,7 tok/s de prefill y 64,68 tok/s de decode con prompt de 5.472 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Notas |
 |---|---|---|---|---|---|
-| peenerbox/Amuse-Glummer-30B-v1-heretic-exl3 | 11,64B según metadatos (nombre comercial 30B) | Hasta 524.288 tokens | Si, ViT-G/14 BF16 | apache-2.0 | Hugging Face, formato EXL3 |
-| peenerbox/Amuse-Glummer-30B-v1-exl3 | No disponible | No disponible | Si, BF16 | No disponible | Hugging Face, formato EXL3 |
-| coder3101/Amuse-Glummer-30B-v1-heretic | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
-| TheDrummer/Amuse-Glummer-30B-v1 | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo original) |
-
-La comparativa se limita a la propia familia del modelo, ya que la información proporcionada no incluye datos de modelos alternativos de otros autores. La diferencia principal frente a la build sin "heretic" de peenerbox es el proceso de decensurado (19/100 refusals, KL 0,0094), mientras que la variante heretic-exl3 mantiene la misma receta de cuantización de 5,0 bpw con visión BF16.
+| peenerbox/Amuse-Glummer-30B-v1-heretic-exl3 | 11,64 B (según metadatos) | hasta 524.288 tokens (configurado) | EXL3 5.0 bpw, visión BF16 | Apache 2.0 | Versión ablacionada, 19/100 rechazos |
+| peenerbox/Amuse-Glummer-30B-v1-exl3 | no disponible | no disponible | EXL3 5.0 bpw, visión BF16 | Apache 2.0 | Finetune original de TheDrummer sin ablación; conserva el rechazo en personaje |
+| coder3101/Amuse-Glummer-30B-v1-heretic | no disponible | no disponible | no especificado (modelo base) | Apache 2.0 | Base de esta cuantización, versión Heretic v2.2 ARA |
+| TheDrummer/Amuse-Glummer-30B-v1 | no disponible | no disponible | no especificado (modelo base) | no disponible | Finetune original de rol |
 
 ## Limitaciones y advertencias
 
-- El modelo es una versión "uncensored" obtenida mediante un proceso de abliteración/decensurado (heretic v2.2 ARA); puede producir contenido sensible o inapropiado que el modelo original rechazaría, lo que exige filtros y políticas de uso en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual; al ser un finetune de roleplay, no está optimizado para tareas de precisión factual.
-- Idiomas soportados: no disponibles; no hay garantía documentada de rendimiento multilingüe.
-- Restricciones de licencia: la licencia declarada es apache-2.0, pero no se detallan condiciones adicionales del modelo base ni del proceso heretic; conviene verificar la licencia de los modelos originales antes de uso comercial.
-- Compatibilidad restringida: el formato EXL3 solo funciona con ExLlamaV3 y xe-serve; no es desplegable en vLLM, llama.cpp, Ollama ni TGI.
-- El modelo draft DFlash-2 es un componente externo necesario para la decodificación especulativa y debe descargarse por separado.
-- Los benchmarks de velocidad se midieron en una única Intel Arc Pro B70 sin contención; el rendimiento en otros hardware no está documentado.
-- La diferencia entre el nombre comercial (30B) y los parámetros reportados por el Hub (11,64B) no está explicada en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del resultado de la cuantización.
+- Sesgos conocidos: no se documentan en la información disponible; al tratarse de un finetune de rol entrenado predominantemente en un registro conversacional, es esperable un sesgo hacia ese estilo.
+- Riesgo de alucinación: no hay evaluación cuantitativa publicada de fidelidad factual; el uso previsto es creativo, no de recuperación de hechos.
+- Limitación de idioma: los idiomas soportados no están declarados; la única prueba documentada es en alemán.
+- La ablación reduce los rechazos (19/100), lo que implica que el modelo puede producir contenido sensible: no es adecuado para aplicaciones de cara al público sin moderación externa.
+- Restricciones de licencia: el repositorio declara Apache 2.0, pero la cadena de modelos base debe verificarse individualmente antes de un uso comercial.
+- Requiere `xe-serve v0.19.0` o superior y ExLlamaV3; no es portable a otros runners sin reconversión.
+- El checkpoint depende de un modelo drafter externo para la decodificación especulativa; sin él, las cifras de throughput pueden ser distintas.
+- Las mediciones de rendimiento proceden de un único equipo y no se han replicado de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/peenerbox/Amuse-Glummer-30B-v1-heretic-exl3
-- Modelo base: https://huggingface.co/coder3101/Amuse-Glummer-30B-v1-heretic
-- Modelo original: https://huggingface.co/TheDrummer/Amuse-Glummer-30B-v1
-- Build sin heretic del mismo autor: https://huggingface.co/peenerbox/Amuse-Glummer-30B-v1-exl3
-- Modelo draft para DFlash-2: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw
+- Repositorio en Hugging Face: https://huggingface.co/peenerbox/Amuse-Glummer-30B-v1-heretic-exl3
+- Modelo base (versión ablacionada): https://huggingface.co/coder3101/Amuse-Glummer-30B-v1-heretic
+- Finetune original de TheDrummer: https://huggingface.co/TheDrummer/Amuse-Glummer-30B-v1
+- Variante no ablacionada de la cuantización: https://huggingface.co/peenerbox/Amuse-Glummer-30B-v1-exl3
+- Drafter DFlash-2 recomendado: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw
+- Guía de conversión EXL3 de xe-serve: https://github.com/SergiioB/xe-serve/blob/main/docs/EXL3-CONVERSION-GUIDE.md
+- Repositorio xe-serve: https://github.com/SergiioB/xe-serve

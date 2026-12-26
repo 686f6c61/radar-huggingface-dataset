@@ -2,107 +2,104 @@
 
 ## Resumen
 
-abacus-frame-finder (joint-dP2) es un par de redes convolucionales ligeras desarrolladas por thomashallock para localizar un abaco en la imagen de una camara de movil y devolver las cuatro esquinas de su marco, ordenadas y con el lado del cielo (una cuenta) arriba, junto con una probabilidad de presencia. Con 1,49 M y 0,91 M de parametros y 9,5 MB en formato TF.js, esta disenado para ejecutarse en el navegador (on-device) como primera etapa del lector de camara de abaci.one.
+`abacus-frame-finder` (variante joint-dZ, versión 5) es un modelo de detección de puntos clave publicado por thomashallock en Hugging Face que localiza un ábaco dentro de una imagen de cámara de móvil y devuelve, en orden, las cuatro esquinas del marco, con el lado del cielo (el de la cuenta de valor 5) arriba, junto con una probabilidad de presencia. Está formado por dos redes convolucionales pequeñas (etapa `find` con aproximadamente 1,49 M de parámetros y etapa `refine` con unos 0,91 M) exportadas a TensorFlow.js, con un peso total de unos 9,5 MB, pensadas para ejecutarse en el navegador.
 
-El modelo se entrena exclusivamente con datos sinteticos: renders de Blender de las piezas imprimibles de Abacus Studio (de 3 a 21 columnas) y de sorobanes generados proceduralmente (de 3 a 27 varillas), sobre escritorios inventados con desorden, manos y luces. No se uso ninguna fotografia real durante el entrenamiento. La version 4 anade marcos con proporciones distintas a las anteriores y esta desplegada en abaci.one desde el 22 de diciembre de 2026, en fase de prueba.
+El modelo resuelve el primer paso de un lector de ábacos por cámara: recortar y enderezar el ábaco antes de contar columnas y leer filas. Cubre dos familias: ábacos impresos en 3D del proyecto Abacus Studio (de 3 a 21 columnas) y sorobanes convencionales 1/4 (de 3 a 8 y de 9 a 27 varillas). Es relevante porque demuestra un flujo de entrenamiento exclusivamente con datos sintéticos generados en Blender y un despliegue totalmente local en el navegador, sin servidor ni GPU, integrado en abaci.one desde el 23 de diciembre de 2026.
 
-Es relevante porque demuestra un flujo completo de vision por computador en el navegador con un presupuesto de parametros minimo, usando solo datos sinteticos y sin dependencias de servidor, aplicado a un dominio muy especifico (lectura de abacos y sorobanes).
+La versión 5 añade sorobanes con las proporciones y tamaños de los modelos que se venden comercialmente, incluidos los largos y los de marco bajo, manteniendo la misma arquitectura, entradas, decodificación y umbral de 0,9 de la versión 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN basada en MobileNet-v2 (dos redes: `find` y `refine`) |
-| Parametros totales | 1,49 M (`find`) + 0,91 M (`refine`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | float32 (pesos sin cuantizar) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | TF.js graph model (`find-model.json` + `find.bin`, `refine-model.json` + `refine.bin`) y Keras 3 (`.keras`) |
-| Entrada | `find`: 192 x 320 x 3 (canales BGR, 0-255); `refine`: 64 x 64 |
-| Salida | `find`: tensor `(N, 15361)` con cuatro mapas de calor 80 x 48 (esquinas TL, TR, BR, BL) + logit de presencia; `refine`: mapa de calor 32 x 32 |
-| Umbral de presencia | 0,9 (definido en `finder.json`) |
-| Tamano del repo | 0,2 GB |
+| Arquitectura | Dos CNN convolucionales en tándem (etapa `find` y etapa `refine`), basadas en MobileNetV2 (referencia arXiv:1801.04381) |
+| Parametros totales | 1,49 M (`find`) + 0,91 M (`refine`) = aproximadamente 2,40 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión); entrada `find` de 192 × 320 píxeles y `refine` de 64 × 64 píxeles |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en float32 |
+| Idiomas soportados | No disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TensorFlow.js GraphModel (`find-model.json` + `find.bin`, `refine-model.json` + `refine.bin`) y modelos Keras 3 (`keras/find-dZ.keras`, `keras/refine-dZ.keras`) |
+| Pipeline declarado | keypoint-detection |
+| Tamano del repositorio | 0,2 GB |
+| Umbral de presencia | 0,9 (`sigmoid(here) ≥ 0,9`), definido en `finder.json` |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de dos etapas. La etapa `find` recibe el fotograma de 720 x 1280 reducido a 180 x 320 y centrado en un lienzo de 192 x 320, con canales en orden azul-verde-rojo (orden de OpenCV) y valores 0-255 que la red reescala internamente a [-1, 1]. Produce cuatro mapas de calor de 80 x 48, uno por esquina nombrada (superior izquierda, superior derecha, inferior derecha, inferior izquierda, segun se sostiene el abaco con el cielo arriba), mas un logit de "aqui hay un abaco". Las esquinas se extraen como celda argmax mas un promedio suave 5 x 5. La etapa `refine` toma un recorte de 64 x 64 alrededor de cada esquina, cortado a traves de la homografia actual con un margen de +/-0,30 de la profundidad del abaco, y devuelve un mapa de calor de 32 x 32 del que el llamador toma el soft argmax; se ejecuta dos veces. El orden de las esquinas lo da la propia red, por lo que el llamador no necesita ninguna nocion de "arriba".
+El modelo se compone de dos etapas secuenciales. La etapa `find` recibe el fotograma de 720 × 1280 reducido a 180 × 320 y centrado en un lienzo de 192 × 320, en orden de canales azul-verde-rojo (orden de OpenCV, no RGB) con valores 0-255 que la propia red reescala a [-1, 1]. Devuelve un tensor de forma (N, 15361): cuatro mapas de calor de 80 × 48, uno por esquina nombrada (superior izquierda, superior derecha, inferior derecha, inferior izquierda según el ábaco con el cielo arriba), más un logit de presencia. Las esquinas se obtienen como la celda de máximo más un promedio suave 5 × 5. La etapa `refine` toma un recorte de 64 × 64 alrededor de cada esquina, cortado a través de la homografía actual con un margen de ±0,30 de la profundidad del ábaco, y produce un mapa de calor de 32 × 32 del que el llamador extrae un soft argmax; se ejecuta dos veces. El orden de las esquinas lo da la propia red, de modo que el llamador no necesita ninguna noción de "arriba".
 
-El entrenamiento es 100 % sintetico: renders de Blender de las piezas imprimibles de Abacus Studio (3 a 21 columnas, colores de marco y cuentas aleatorios, con y sin marcadores y texto opcionales) y de sorobanes construidos proceduralmente (3 a 27 varillas, multiples formas de cuenta y estilos de marco), colocados sobre escritorios inventados con desorden, manos y luces. La version 4 incorpora dibujos de abacos Studio con marcos de proporciones propias, vistos desde un movil y desde la vista Desk View de un Mac. No se han publicado datos sobre numero de tokens, composicion exacta del dataset ni uso de RLHF o DPO (no aplica, al no ser un modelo de lenguaje). Como innovacion destacable, el modelo resuelve la deteccion y la orientacion de las cuatro esquinas en una sola pasada con mapas de calor por esquina nombrada, y usa una segunda etapa de refinamiento iterativo basada en homografia.
+El entrenamiento se hizo íntegramente con dibujos renderizados en Blender: piezas imprimibles del propio Abacus Studio (3 a 21 columnas, colores de marco y cuentas aleatorios, con y sin marcadores y textos opcionales) y sorobanes generados proceduralmente (3 a 27 varillas, múltiples formas de cuenta y estilos de marco), colocados sobre mesas inventadas con desorden, manos e iluminación variable. No se usó ni una sola fotografía real para entrenar; las imágenes reales se emplearon solo para comprobar el modelo y decidir su puesta en producción. Los tres modelos de la cadena y sus nubes de puntos no pasan el criterio propio de esa comprobación sobre fotos reales. No se especifica en la información disponible el número de tokens o de imágenes de entrenamiento, la composición exacta del conjunto ni si hubo ajuste por RLHF o DPO, algo poco habitual en un modelo de visión de este tipo. Las versiones 1 y 2 documentaban los canales como RGB, pero la aplicación siempre ha alimentado la red con el azul primero, que es el orden con el que se entrenó.
 
 ## Capacidades
 
-- Deteccion de presencia de abaco en la imagen con una probabilidad calibrada (umbral 0,9).
-- Localizacion de las cuatro esquinas del marco, ordenadas y con el lado del cielo arriba, sin necesidad de logica externa de orientacion.
-- Reconocimiento de dos familias de abaco: Abacus Studio (3 a 21 columnas) y soroban 1/4 (3 a 8 y 9 a 27 varillas).
-- Generalizacion a marcos de proporciones no estandar (mejora introducida en la version 4).
-- Ejecucion on-device en el navegador mediante TensorFlow.js, sin servidor.
-- Refinamiento de esquinas mediante homografia y soft argmax en dos pasadas.
-- No es un modelo de lenguaje: no genera texto, no hace razonamiento simbolico, no soporta tool calling ni agentes, no tiene capacidades multilingues ni de audio.
+- Detección de la presencia de un ábaco en un fotograma de cámara con una probabilidad calibrada contra un umbral de 0,9.
+- Localización de las cuatro esquinas del marco del ábaco en orden canónico: superior izquierda, superior derecha, inferior derecha e inferior izquierda, con el lado del cielo (una cuenta) arriba.
+- Delimitación de dos familias de ábaco: modelos impresos en 3D de Abacus Studio (3 a 21 columnas) y sorobanes 1/4 de 3 a 8 y de 9 a 27 varillas.
+- Refinamiento subpíxel de cada esquina mediante una segunda red convolucional y soft argmax sobre un mapa de calor de 32 × 32.
+- Funcionamiento íntegro en el navegador con TensorFlow.js, sin backend, sin red y sin GPU dedicada.
+- Entrada preparada para vídeo de móvil en vertical (720 × 1280) con reducción a 180 × 320 en un lienzo de 192 × 320.
+- No incluye generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües: su salida es exclusivamente geométrica.
 
 ## Casos de uso
 
-- Lectura de abaco en tiempo real desde la camara del movil: el modelo actua como primera etapa del lector de abaci.one, localizando el marco y sus esquinas para que las etapas siguientes (`abacus-column-counter` y `abacus-column-reader`) cuenten y lean las columnas.
-- Aplicaciones web educativas de aritmetica con soroban: al ejecutarse en TF.js en el navegador, permite integrar la deteccion del abaco en una web sin backend ni coste de inferencia en servidor, con 9,5 MB de descarga.
-- Digitalizacion de fotografias de sorobanes para calculo o correccion: el modelo devuelve la homografia del marco, lo que permite rectificar la imagen antes de contar cuentas.
-- Vision por computador con datos sinteticos como caso de estudio: sirve como referencia reproducible de entrenamiento exclusivamente con renders de Blender para un dominio estrecho, con pesos Keras y TF.js publicados.
-- Filtrado previo en pipelines de captura: la probabilidad de presencia con umbral 0,9 permite descartar rapidamente imagenes sin abaco (98,6 % de rechazo en desarrollo) antes de ejecutar etapas mas costosas.
-- Integracion en apps de escritorio con vista cenital (Desk View de Mac): la version 4 se entreno tambien con dibujos de esa perspectiva, lo que permite usarla en capturas de camara cenital ademas de la camara de movil.
+- Lectura de ábacos con la cámara del móvil: la etapa `find` recorta y endereza el ábaco antes de pasar a `abacus-column-counter` y `abacus-row-reader`; el orden de esquinas garantiza la orientación sin necesidad de detectar "arriba".
+- Aplicación web educativa para aprender sorobán: el modelo se ejecuta en el navegador con TensorFlow.js y 9,5 MB de pesos, de modo que la corrección de ejercicios no requiere subir vídeo ni datos personales a un servidor.
+- Reconocimiento de ábacos impresos en 3D de Abacus Studio: al estar entrenado con renders de las propias piezas imprimibles (3 a 21 columnas), funciona bien con los colores y marcadores opcionales de ese ecosistema.
+- Digitalización de inventario o catalogueado de colecciones de sorobanes: procesar lotes de fotos de sorobanes comerciales de 3 a 27 varillas, incluidos los largos y de marco bajo introducidos en la versión 5, para obtener la geometría del marco y alimentar un contador posterior.
+- Asistente de compra o comparación de ábacos: a partir de una foto tomada en tienda o en catálogo, comprobar la presencia del ábaco y extraer sus esquinas para medir proporciones y número de varillas.
+- Automatización de cálculo con ábaco físico en vídeo: como primitiva de visión en un pipeline de reconocimiento en tiempo continuo, la etapa `refine` (ejecutada dos veces por esquina) mantiene el marco ajustado mientras el usuario manipula las cuentas.
+- Validación de datos sintéticos: el propio autor lo usa para evaluar cuánto se transfiere un modelo entrenado solo con renders de Blender a fotografías reales, un caso de estudio útil para proyectos con anotación escasa.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (puntuaciones de desarrollo sobre conjuntos de dibujos usados para elegir el modelo; no hay puntuacion en conjunto reservado para esta version):
+| Tarea | Conjunto | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| Detección de puntos clave (4 esquinas ordenadas + presencia) | Dibujos de conjuntos de elección, sorobanes largos en tamaños de venta (puntuaciones de desarrollo) | Precisión: sorobanes de 14 columnas o más, contados correctamente (desarrollo) | 86 | No |
 
-| Metrica | Valor |
-|---|---|
-| Marcos de otras proporciones, encontrados bien (desarrollo) | 54,5 |
-| Abaco Studio, encontrado bien (desarrollo) | 71,7 |
-| Soroban, encontrado bien (desarrollo) | 77,2 |
-| Imagenes sin abaco rechazadas (desarrollo) | 98,6 |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Ese 86 % corresponde a la cadena completa (este modelo más el contador y el lector de filas) sobre dibujos de desarrollo, es decir, dibujos del mismo tipo que se usaron para elegir el modelo; no hay todavía puntuación en conjunto retenido para esta versión. El autor advierte explícitamente de que, con el mismo lector detrás, la cadena acertó ligeramente menos números completos en dibujos retenidos que con la versión 4. No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K y similares no aplican a este modelo).
 
 ## Requisitos de hardware
 
-- Inferencia en navegador con TensorFlow.js (WebGL/WebGPU): los dos modelos suman 9,5 MB en float32, por lo que caben en cualquier dispositivo con navegador moderno, incluidos moviles de gama media.
-- VRAM estimada: muy baja (del orden de decenas de MB incluyendo buffers intermedios); no requiere GPU dedicada.
-- GPU recomendadas: no aplica; funciona en CPU y en GPU integrada. En servidor podria ejecutarse en cualquier GPU, pero el diseno es on-device.
-- Cabe en cualquier GPU de consumo y en moviles; no necesita A100, H100 ni RTX 4090.
-- Opciones de despliegue: TensorFlow.js en navegador (formato graph model), Keras 3 en Python para reentrenamiento o evaluacion. No hay bundles GGUF, ONNX ni vLLM/TGI publicados.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia prevista en navegador con TensorFlow.js en float32; no se publican requisitos de VRAM porque el despliegue objetivo es en CPU o GPU del dispositivo del usuario.
+- Tamaño de pesos: 5,8 MB (`find`) y 3,6 MB (`refine`) en TF.js; los modelos Keras suman 18,6 MB y 11,1 MB respectivamente.
+- Cabe holgadamente en cualquier GPU de consumo y en móviles actuales: con unos 2,4 M de parámetros totales, la huella de memoria de pesos en float32 ronda los 10 MB antes de activaciones.
+- GPU recomendadas: no aplica para el caso de uso principal; en un despliegue en servidor no se especifican modelos dados los requisitos tan bajos.
+- Opciones de despliegue documentadas: TensorFlow.js en navegador (`tf.loadGraphModel`) y Keras 3 en Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables directos (detectores de marcos de abaco con keypoints) en la informacion disponible. Como referencia de la misma categoria (deteccion de keypoints ligera basada en MobileNet-v2), se puede comparar conceptualmente con:
+| Modelo | Parametros | Entrada y contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| abacus-frame-finder (joint-dZ) | ~2,40 M (dos etapas) | Fotograma 192 × 320; recortes 64 × 64 | Apache 2.0 | TF.js GraphModel, Keras 3 | Hugging Face, abaci.one |
+| abacus-frame-finder v4 (`v4-20261222`) | Mismo esqueleto de red | Mismo | Apache 2.0 | TF.js, Keras 3 | Tag en el mismo repositorio |
+| abacus-column-counter | No disponible | No disponible | No disponible | No disponible | Hugging Face (etapa posterior de la cadena) |
+| abacus-row-reader | No disponible | No disponible | No disponible | No disponible | Hugging Face (etapa posterior de la cadena) |
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| abacus-frame-finder (joint-dP2) | 2,40 M en total (1,49 M + 0,91 M) | 192 x 320 (find), 64 x 64 (refine) | Apache-2.0 | Hugging Face + TF.js |
-| MobileNet-v2 backbone generico | ~3,4 M (clasificacion) | 224 x 224 | Apache-2.0 | Amplia |
-| Detectores de keypoints genericos (p. ej. MediaPipe Pose) | no disponible | no disponible | Apache-2.0 | Amplia |
-
-La comparativa con alternativas concretas de la misma tarea no esta disponible.
+No se dispone de modelos de terceros comparables en la información proporcionada; las alternativas más cercanas son las versiones anteriores del propio modelo, cuyas puntuaciones no son válidas para la versión 5.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con datos sinteticos: no se uso ninguna fotografia real, lo que puede provocar errores confiados en fotos reales; el autor indica que la version 4 comete algunos errores seguros mas que la version 3 en la comprobacion con fotos reales.
-- Las puntuaciones publicadas son de desarrollo, no de un conjunto reservado; no hay evaluacion independiente para esta version.
-- El umbral de presencia 0,9 es una eleccion del autor hecha sobre los conjuntos de la version 2; rechaza antes las imagenes sin abaco, pero tambien descarta algunas imagenes validas, sobre todo con una esquina oculta.
-- Rendimiento bajo en marcos de proporciones no estandar (54,5 % en desarrollo), muy inferior al de sorobanes (77,2 %) y abacos Studio (71,7 %).
-- El orden de canales es BGR (orden de OpenCV), no RGB; las tarjetas de versiones 1 y 2 decian erroneamente RGB. Un uso incorrecto de los canales degradara la deteccion.
-- Licencia Apache-2.0: permite uso comercial con atribucion y aviso de cambios, sin restricciones adicionales conocidas.
-- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, razonamiento, codigo ni multilingues.
-- Riesgo de alucinacion en el sentido de falsos positivos de presencia o esquinas mal localizadas en imagenes fuera de distribucion (perspectivas extremas, oclusiones, iluminacion no representada en los renders).
+- Entrenado solo con renders sintéticos de Blender: el autor indica que la cadena no pasa su propio criterio de validación sobre fotografías reales, por lo que puede fallar con imágenes de cámara no vistas.
+- El umbral de 0,9 es una elección del propietario tomada sobre la versión 2 y mantenida para esta pareja: descarta antes las imágenes sin ábaco, a costa de rechazar algunas fotos válidas, sobre todo con una esquina oculta.
+- La puntuación de 86 % es de desarrollo, sobre dibujos del mismo tipo que los usados para elegir el modelo; no hay puntuación en conjunto retenido para esta versión.
+- Respecto a la versión 4, la cadena acertó ligeramente menos números completos en dibujos retenidos: la versión 5 no es mejor en todo.
+- Orden de canales azul-verde-rojo (OpenCV) y no RGB: alimentar la red en RGB degrada la detección. Las tarjetas de las versiones 1 y 2 afirmaban RGB por error.
+- La entrada espera un fotograma vertical de 720 × 1280 reducido a 180 × 320 y centrado en un lienzo de 192 × 320; otras relaciones de aspecto requieren preprocesado propio.
+- La geometría de salida depende de tener el ábaco con el lado del cielo arriba; en sorobanes, "arriba" es el lado de la cuenta de valor 5.
+- No procesa texto ni idiomas, por lo que no hay riesgos de sesgo lingüístico, pero tampoco capacidades multilingües.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación de avisos; no se declaran restricciones adicionales de uso.
+- El umbral debe leerse de `finder.json` o de `keras/find-dZ.threshold.json` en lugar de fijarse en el código, para evitar desincronizaciones con futuras versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thomashallock/abacus-frame-finder
-- Etiqueta de la version 3: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v3-20261222
-- Etiqueta de la version 2: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v2-20261204
-- Etiqueta de la version 1: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v1-20261203
-- Etapa siguiente (contador de columnas): https://huggingface.co/thomashallock/abacus-column-counter
-- Etapa siguiente (lector de columnas): https://huggingface.co/thomashallock/abacus-column-reader
-- Aplicacion abaci.one: https://abaci.one
-- Abacus Studio: https://abaci.one/create/abacus
-- Paper de MobileNet-v2 (referenciado en los tags): arXiv:1801.04381
+- Versión v4: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v4-20261222
+- Versión v3: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v3-20261222
+- Versión v2: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v2-20261204
+- Versión v1: https://huggingface.co/thomashallock/abacus-frame-finder/tree/v1-20261203
+- Etapa posterior, contador de columnas: https://huggingface.co/thomashallock/abacus-column-counter
+- Etapa posterior, lector de filas: https://huggingface.co/thomashallock/abacus-row-reader
+- Aplicación: https://abaci.one
+- Ábaco imprimible de Abacus Studio: https://abaci.one/create/abacus
+- Paper de referencia de MobileNetV2: https://arxiv.org/abs/1801.04381

@@ -2,46 +2,48 @@
 
 ## Resumen
 
-Amuse-Glummer-30B-v1-heretic-GGUF es la version cuantizada en formato GGUF del modelo coder3101/Amuse-Glummer-30B-v1-heretic, una variante "abliterated" o "decensored" de un modelo base de aproximadamente 27.850 millones de parametros. El trabajo de cuantizacion lo realiza mradermacher, un conocido generador de cuantizaciones GGUF para la comunidad de inferencia local. El modelo esta etiquetado como conversacional, en ingles, y compatible con endpoints de transformers.
+Amuse-Glummer-30B-v1-heretic-GGUF es una colección de cuantizaciones en formato GGUF del modelo base coder3101/Amuse-Glummer-30B-v1-heretic, publicada por mradermacher. El modelo original es una variante "heretic" (abliterated/decensored) de Amuse-Glummer-30B-v1, es decir, una version con las capas de rechazo suprimidas para reducir las negativas del modelo a peticiones sensibles. El repositorio incluye cuantizaciones estáticas en múltiples niveles de precisión (Q2_K a Q8_0, además de IQ4_XS) y suplementos multimodales mmproj.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~28B parametros en hardware de consumo mediante cuantizaciones que van desde Q2_K (10,8 GB) hasta Q8_0 (29,7 GB), incluyendo suplementos multimodales mmproj. El modelo pertenece a la familia de modelos "heretic" que han sido modificados para eliminar mecanismos de rechazo (abliteracion), lo que lo hace adecuado para escenarios donde se requiere una generacion sin filtros de seguridad, aunque con las advertencias eticas y legales correspondientes.
+El modelo cuenta con aproximadamente 27,85 mil millones de parámetros según los metadatos del Hub, y está etiquetado para conversación en inglés. La colección pesa 197,5 GB en total, aunque cada archivo GGUF individual ocupa entre 10,8 GB (Q2_K) y 29,7 GB (Q8_0), lo que permite desplegarlo en hardware de consumo con las cuantizaciones más bajas. Es relevante para desarrolladores que necesitan un modelo de ~28B sin filtros de contenido, ejecutable localmente con llama.cpp u Ollama, y con soporte multimodal opcional mediante los archivos mmproj.
+
+La información disponible es limitada: no se detallan la arquitectura interna, los datos de entrenamiento ni los benchmarks, y la licencia no está especificada en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer inferido por el formato GGUF y la libreria transformers) |
+| Arquitectura | No disponible (transformers; detalles internos no publicados) |
 | Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones estáticas) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos indican que el modelo base es coder3101/Amuse-Glummer-30B-v1-heretic, lo que sugiere un transformer de aproximadamente 28B parametros. La etiqueta "heretic" y "abliterated" indica que el modelo ha sido modificado mediante tecnicas de abliteracion para eliminar los mecanismos de rechazo del modelo original, un proceso que tipicamente implica la identificacion y supresion de direcciones de activacion asociadas con el comportamiento de rechazo.
+No se dispone de información detallada sobre la arquitectura interna del modelo base coder3101/Amuse-Glummer-30B-v1-heretic. Los metadatos indican compatibilidad con transformers y la etiqueta "heretic/abliterated", lo que sugiere que se ha aplicado una técnica de ablación de direcciones de rechazo sobre un modelo de ~27,85B parámetros. El repositorio de mradermacher contiene únicamente cuantizaciones GGUF estáticas del modelo original, generadas con convert_type "hf" y quantize_version 2 según los comentarios de la model card.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La unica informacion tecnica adicional es que el proceso de cuantizacion se realizo con quantize_version 2 y output_tensor_quantised 1, con convert_type hf, lo que indica una conversion desde pesos Hugging Face a GGUF.
+No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Tampoco hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal. Se ofrecen ficheros mmproj (Q8_0 de 2,2 GB y f16 de 3,9 GB), lo que indica que el modelo base tiene capacidades multimodales (visión) aunque no se documenten en detalle.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta "conversational".
-- Capacidades multimodales: la presencia de archivos mmproj (Q8_0 y f16) indica soporte para entrada de imagenes o vision, aunque no se detalla el alcance.
-- Generacion sin filtros de seguridad (abliterated/decensored), lo que permite respuestas sin rechazo en temas sensibles.
-- No se documenta soporte explicito de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking mode) ni capacidades de audio.
-- Capacidades multilingues limitadas al ingles segun los metadatos.
+- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
+- Modelo "abliterated" o "heretic": se han suprimido las capas de rechazo, por lo que responde a peticiones que otros modelos rechazarían.
+- Capacidades multimodales opcionales mediante los ficheros mmproj (Q8_0 y f16), que permiten entrada de imágenes.
+- No se documentan capacidades específicas de tool calling, razonamiento multi-paso o agentes en la información disponible.
+- Soporte limitado a inglés según la etiqueta de idioma.
+- No se indica modo de pensamiento (thinking) ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de modelos abliterated frente a sus versiones originales, comparando tasas de rechazo y calidad de respuesta en dominios sensibles.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo donde se requiere explorar temas adultos o controvertidos sin filtros de seguridad.
-- Inferencia local en hardware de consumo: gracias a las cuantizaciones Q4_K_M (17,0 GB) y Q4_K_S (16,2 GB), el modelo puede ejecutarse en GPUs de consumo con 24 GB de VRAM como la RTX 4090, o incluso en configuraciones con menos VRAM usando Q3_K_M (13,8 GB) o Q2_K (10,8 GB).
-- Analisis multimodal de imagenes: los archivos mmproj permiten procesar imagenes junto con texto, util para tareas de descripcion de imagenes o analisis visual en entornos locales.
-- Desarrollo de chatbots especializados: al ser un modelo conversacional de ~28B, puede integrarse en aplicaciones de chat donde se requiera un modelo local sin dependencia de APIs externas.
-- Evaluacion de cuantizaciones: el repositorio ofrece un rango completo de cuantizaciones (desde Q2_K hasta Q8_0) que permite a investigadores comparar el impacto de la cuantizacion en la calidad de generacion, util para estudios de eficiencia de inferencia.
+- Investigación sobre seguridad y alineamiento: el modelo permite estudiar cómo se comporta un LLM sin capas de rechazo, comparando sus respuestas con las del modelo base original en un entorno controlado.
+- Generación creativa sin restricciones editoriales: escritura de ficción, guiones o narrativa que requiera contenido sensible que modelos alineados rechazarían, ejecutándose localmente con llama.cpp.
+- Evaluación de cuantizaciones: el repositorio ofrece 11 niveles de cuantización GGUF, útil para medir el impacto de la precisión en perplejidad y calidad de respuesta con un modelo de ~28B parámetros.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_S (16,2 GB) y Q4_K_M (17,0 GB) caben en GPUs de 24 GB como la RTX 4090, permitiendo inferencia privada sin conexión.
+- Análisis de imágenes con modelos abliterated: combinando el GGUF principal con los ficheros mmproj se pueden procesar imágenes localmente en pipelines de investigación que requieran modelos sin filtros.
+- Benchmarking de infraestructura de inferencia: el rango de tamaños (10,8 GB a 29,7 GB) permite probar configuraciones de memoria, throughput y latencia en distintos backends (llama.cpp, Ollama) con un modelo de tamaño medio-grande.
 
 ## Benchmarks y rendimiento
 
@@ -49,52 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion:
-  - Q2_K: ~10,8 GB (mas overhead de contexto y KV cache)
-  - Q3_K_S: ~12,6 GB
-  - Q3_K_M: ~13,8 GB
-  - Q3_K_L: ~14,8 GB
-  - Q4_K_S: ~16,2 GB
-  - Q4_K_M: ~17,0 GB
-  - Q5_K_S: ~19,4 GB
-  - Q5_K_M: ~19,9 GB
-  - Q6_K: ~23,0 GB
-  - Q8_0: ~29,7 GB
-  - mmproj-Q8_0: ~2,2 GB adicionales para multimodal
-  - mmproj-f16: ~3,9 GB adicionales para multimodal
-- GPU recomendadas: para Q8_0 se requiere una GPU con al menos 32 GB de VRAM (A100 40GB, H100, RTX A6000). Para Q4_K_M, una RTX 4090 (24 GB) es suficiente. Para Q2_K o Q3_K, GPUs de 12-16 GB como la RTX 4070 Ti o RTX 4080 pueden funcionar.
-- Cabe en GPU de consumo: si, en GPUs con 16 GB o mas para cuantizaciones Q3/Q4. Con 12 GB, solo las cuantizaciones mas bajas (Q2_K, Q3_K_S) con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (llama-cpp-python, text-generation-webui, koboldcpp). No se indica compatibilidad con vLLM o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~10,8 GB; Q3_K_S ~12,6 GB; Q3_K_M ~13,8 GB; Q3_K_L ~14,8 GB; IQ4_XS ~15,4 GB; Q4_K_S ~16,2 GB; Q4_K_M ~17,0 GB; Q5_K_S ~19,4 GB; Q5_K_M ~19,9 GB; Q6_K ~23,0 GB; Q8_0 ~29,7 GB. Añadir ~2,2-3,9 GB si se usa el suplemento multimodal mmproj.
+- GPU recomendadas: A100 40/80 GB, H100 o GPUs de 24 GB (RTX 4090, RTX 3090) para cuantizaciones Q4/Q5; GPUs de 16 GB o menos solo con Q2_K/Q3_K.
+- Cabe en GPU de consumo: sí, la RTX 4090 (24 GB) admite hasta Q6_K (~23 GB) sin mmproj; la RTX 3090 (24 GB) tiene margen similar; tarjetas de 16 GB admiten Q2_K a Q3_K_L.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF (por ejemplo, LM Studio o text-generation-webui). El modelo original en safetensors admite vLLM y TGI, pero esta colección es exclusivamente GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Amuse-Glummer-30B-v1-heretic-GGUF | ~27,85B | no disponible | no disponible | GGUF | Abliterated, multimodal (mmproj) |
-| coder3101/Amuse-Glummer-30B-v1-heretic | ~27,85B | no disponible | no disponible | safetensors (inferido) | Modelo base sin cuantizar |
-| Otros modelos abliterated de ~30B | no disponible | no disponible | no disponible | GGUF | no disponible |
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la información proporcionada. Como referencia estructural, el propio modelo base sin cuantizar (coder3101/Amuse-Glummer-30B-v1-heretic) y su variante con cuantizaciones imatrix (mradermacher/Amuse-Glummer-30B-v1-heretic-i1-GGUF) son las alternativas más directas, pero no hay métricas para comparar.
 
-No se dispone de informacion sobre modelos comparables especificos en la informacion proporcionada. La comparativa mas directa es con el modelo base sin cuantizar (coder3101/Amuse-Glummer-30B-v1-heretic), del cual esta version GGUF es una cuantizacion.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Amuse-Glummer-30B-v1-heretic-GGUF (este) | ~27,85B | No disponible | No disponible | GGUF |
+| Amuse-Glummer-30B-v1-heretic (base) | ~27,85B | No disponible | No disponible | safetensors |
+| Amuse-Glummer-30B-v1-heretic-i1-GGUF | ~27,85B | No disponible | No disponible | GGUF (imatrix) |
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido abliterated/decensored, lo que elimina los mecanismos de rechazo. Esto implica que puede generar contenido inapropiado, ofensivo o peligroso sin filtros, lo que supone un riesgo significativo para uso en produccion sin capas de moderacion adicionales.
-- La licencia no esta disponible, lo que impide determinar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base antes de cualquier despliegue comercial.
-- El modelo solo soporta ingles segun los metadatos, por lo que no es adecuado para aplicaciones multilingues.
-- No se dispone de informacion sobre la longitud de contexto, lo que limita la planificacion de aplicaciones que requieran ventanas largas.
-- Riesgo de alucinacion: no se han publicado benchmarks que permitan evaluar la fiabilidad del modelo; al ser una variante abliterated, la calidad puede degradarse respecto al modelo original.
-- La cuantizacion introduce perdida de calidad, especialmente en las versiones Q2_K y Q3_K. Para produccion se recomienda Q4_K_M o superior.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documenta soporte de tool calling ni agentes, lo que limita su uso en pipelines automatizados complejos.
+- Modelo "abliterated/uncensored": la supresión de capas de rechazo implica que puede generar contenido dañino, ofensivo o ilegal sin restricciones; no es apto para aplicaciones de cara al público sin moderación adicional.
+- Sesgos conocidos: no documentados, pero al derivar de un modelo base de ~28B entrenado en inglés es probable que herede sesgos lingüísticos y culturales del corpus original.
+- Riesgo de alucinación: no cuantificado; los modelos abliterated suelen presentar degradación en coherencia y seguimiento de instrucciones respecto al modelo alineado original.
+- Limitaciones de idioma: solo inglés según la etiqueta; el rendimiento en castellano u otros idiomas no está garantizado.
+- Restricciones de licencia: la licencia no está disponible en los metadatos, por lo que no se puede confirmar su uso comercial; debe verificarse en el repositorio del modelo base antes de desplegarlo en producción.
+- Las cuantizaciones Q2_K y Q3_K_M están marcadas por el autor como de menor calidad; para producción se recomienda Q4_K_M o superior.
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta para casos de uso que requieran contexto largo.
+- El repositorio solo contiene GGUF; si se necesita safetensors para vLLM o fine-tuning hay que acudir al modelo base.
 
 ## Enlaces
 
-- Hugging Face (modelo cuantizado): https://huggingface.co/mradermacher/Amuse-Glummer-30B-v1-heretic-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Amuse-Glummer-30B-v1-heretic-GGUF
 - Modelo base: https://huggingface.co/coder3101/Amuse-Glummer-30B-v1-heretic
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Amuse-Glummer-30B-v1-heretic-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de comparacion de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Amuse-Glummer-30B-v1-heretic-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Amuse-Glummer-30B-v1-heretic-GGUF
+- README de referencia sobre GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Gráfico de perplejidad por cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png

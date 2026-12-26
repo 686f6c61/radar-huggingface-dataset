@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "finisher-editor/finisher-siglip2-base-patch16-224-image-onnx",
+  "slug": "finisher-editor-finisher-siglip2-base-patch16-224-image-onnx",
+  "author": "finisher-editor",
+  "url": "https://huggingface.co/finisher-editor/finisher-siglip2-base-patch16-224-image-onnx",
+  "created_at": "2026-12-26T15:27:46.000Z",
+  "updated_at": "2026-12-26T15:27:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "vision",
+    "image-feature-extraction",
+    "siglip2",
+    "finisher",
+    "base_model:google/siglip2-base-patch16-224",
+    "base_model:quantized:google/siglip2-base-patch16-224",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 186255646,
+  "storage_human": "186 MB",
+  "context_length": null,
+  "base_model": "google/siglip2-base-patch16-224",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Finishers - Calendrier des courses à pied : trails, semi ...",
+      "url": "https://www.finishers.com/",
+      "snippet": "La Gazette du Finisher Inconnus, athlètes ou célébrités, à deux pas de chez toi ou au bout du monde, découvre les petites et …"
+    },
+    {
+      "title": "Trouve ta prochaine course à pied - Finishers",
+      "url": "https://www.finishers.com/courses",
+      "snippet": "Dec 27, 2026 · Tu cherches ta prochaine course ? Retrouve ici le calendrier 2027 complet des courses ! Découvre tous les 5km, …"
+    },
+    {
+      "title": "FinisherPix | Start",
+      "url": "https://www.finisherpix.com/",
+      "snippet": "Get an exclusive Outside+ discount when you purchase any photo package Activity tracking and performance insights from …"
+    },
+    {
+      "title": "THE FINISHER Boutique officielle by Koch Chemie",
+      "url": "https://www.thefinisher.com/fr/",
+      "snippet": "Notre shampoing est excellent. Et nos shampoings pour voiture The Finisher bénéficient du même savoir-faire et de la même qualité, …"
+    },
+    {
+      "title": "The Finisher: Jasmin Paris and the Barkley Marathons (Full …",
+      "url": "https://www.youtube.com/watch?v=PgTEsybXw-4",
+      "snippet": "Whether you're fascinated by the Barkley Marathons, inspired by women in endurance sports, or eager to witness an incredible story …"
+    }
+  ]
+}

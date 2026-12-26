@@ -28,8 +28,8 @@
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "region:us"
   ],
-  "likes": 20,
-  "downloads_30d": 39248,
+  "likes": 21,
+  "downloads_30d": 40226,
   "trending_score": 12,
   "parameters": null,
   "parameters_human": null,

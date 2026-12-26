@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "HadrianLabs/NemoChonk-Nano-95B-A7B-Aether",
+  "slug": "hadrianlabs-nemochonk-nano-95b-a7b-aether",
+  "author": "HadrianLabs",
+  "url": "https://huggingface.co/HadrianLabs/NemoChonk-Nano-95B-A7B-Aether",
+  "created_at": "2026-12-26T07:57:52.000Z",
+  "updated_at": "2026-12-26T09:11:36.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "aether-lib",
+  "languages": [],
+  "tags": [
+    "aether-lib",
+    "mistral",
+    "nemochonk",
+    "aether",
+    "mixture-of-experts",
+    "speculative-decoding",
+    "tool-calling",
+    "vision",
+    "single-gpu",
+    "16gb",
+    "blackwell",
+    "quantized",
+    "hadrian-labs",
+    "image-text-to-text",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 47099996160,
+  "storage_human": "47.1 GB",
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Scientific Reasoning",
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy (effort=low)",
+      "value": 82.83
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Accuracy (effort=low)",
+      "value": 98.8
+    },
+    {
+      "task": "Broad Knowledge & Reasoning",
+      "dataset": "MMLU-Pro (stratified n=700, 50/subject x 14, seed=42)",
+      "metric": "Accuracy (effort=low)",
+      "value": 81.86
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (effort=low)",
+      "value": 92.61
+    }
+  ],
+  "sources": []
+}

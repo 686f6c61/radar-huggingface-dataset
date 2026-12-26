@@ -2,99 +2,90 @@
 
 ## Resumen
 
-Spica tagger es un modelo de regresión tabular desarrollado por rxavier que predice nueve atributos de audio de Spotify (valence, energy, danceability, instrumentalness, acousticness, speechiness, liveness, tempo y loudness) a partir de descriptores de bajo nivel de AcousticBrainz. No procesa audio en inferencia: recibe dos bloques de características ya extraídas (377 descriptores escalares y un bloque vectorial de 133 dimensiones con mfcc, gfcc, barkbands, erbbands y melbands) y aplica una serie de multiplicaciones matriciales. Con solo 395.273 parámetros, es un modelo extremadamente ligero pensado para integrarse en pipelines de análisis musical sin dependencias pesadas.
+Spica tagger es un modelo de regresión tabular publicado por el usuario rxavier en Hugging Face que predice seis atributos de audio de Spotify (valence, energy, danceability, instrumentalness, acousticness y loudness) a partir de descriptores de bajo nivel de AcousticBrainz. No procesa audio en tiempo de inferencia: la entrada son 377 valores de descriptores de bajo nivel y un bloque vectorial de 133 dimensiones (mfcc, gfcc, barkbands, erbbands y melbands), y la salida se obtiene con unas pocas multiplicaciones de matrices.
 
-El modelo se entrenó sobre 273.981 grabaciones con una partición 80/10/10 agrupada por artista, lo que evita fugas de información entre conjuntos. Los objetivos son las propias salidas del modelo de Spotify, unidas a grabaciones de MusicBrainz mediante ISRC, mientras que las características provienen de los descriptores CC0 de AcousticBrainz. La inclusión del bloque vectorial mejora métricas concretas respecto al bloque escalar solo, como instrumentalness (R² 0,713 a 0,744) y acousticness (0,912 a 0,923).
+El modelo se entrenó sobre 702.325 grabaciones (559.703 de entrenamiento, 72.222 de validación y 70.400 de test), con partición 80/10/10 agrupada por artista. Los objetivos son las salidas del modelo de Spotify, emparejadas con grabaciones de MusicBrainz mediante ISRC y coincidencia exacta de artista y título. Las características son descriptores CC0 de AcousticBrainz.
 
-Su relevancia actual reside en que ofrece una alternativa reproducible y ligera para etiquetado musical automático, con una implementación en NumPy que evita cargar PyTorch en el worker de análisis. Es un componente de infraestructura más que un modelo generativo: una pieza tabular de bajo coste computacional para enriquecer catálogos musicales.
+Es relevante porque permite obtener etiquetas de atributos musicales sobre grandes catálogos sin ejecutar modelos de audio pesados: basta con disponer de los descriptores ya calculados. El autor ofrece además una implementación en NumPy que lee directamente `model.safetensors`, pensada para workers que no quieren cargar PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresor tabular (multi-salida, capas densas sobre características estandarizadas) |
-| Parametros totales | 395.273 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular: 377 + 133 valores) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no procesa texto) |
-| Licencia | other (investigación; sin licencia sobre los datos de Spotify subyacentes) |
-| Formato de pesos | safetensors (con implementación alternativa en NumPy) |
+| Arquitectura | Regresor tabular (multiplicaciones de matrices sobre descriptores y vectores) |
+| Parametros totales | 394.502 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de secuencia) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no procesa texto ni audio) |
+| Licencia | other (uso en investigación, sin licencia concedida sobre los datos de Spotify subyacentes) |
+| Formato de pesos | safetensors; librería pytorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un regresor tabular multi-salida que toma dos bloques de entrada obligatorios: 377 descriptores de bajo nivel de AcousticBrainz y un bloque vectorial de 133 dimensiones (mfcc, gfcc, barkbands, erbbands, melbands). La estandarización de características y el escalado de objetivos están almacenados en `config.json`, junto con el orden de columnas (`feature_columns` y `vector_columns`), de modo que el usuario solo necesita proporcionar los valores crudos de AcousticBrainz. La inferencia consiste en unas pocas multiplicaciones matriciales, sin procesamiento de audio.
+La arquitectura es un regresor tabular que combina dos bloques de entrada obligatorios: 377 descriptores de bajo nivel de AcousticBrainz y un bloque vectorial de 133 dimensiones compuesto por mfcc, gfcc, barkbands, erbbands y melbands. La salida son seis valores en el orden `valence, energy, danceability, instrumentalness, acousticness, loudness`, registrado en `config.json:targets`. Los descriptores de bajo nivel usan la misma estandarización robusta (mediana / q84-q16) que la publicación `rxavier/spica-ranker`, y el bloque vectorial usa la misma media y desviación típica de la partición de entrenamiento que ese ranker. El orden de las columnas está en `config.json:feature_columns` y `config.json:vector_columns`, y la estandarización y el escalado de objetivos también están en ese fichero.
 
-El entrenamiento utilizó 273.981 grabaciones con una partición 80/10/10 agrupada por artista para evitar fugas. Los objetivos son las salidas del modelo de Spotify, unidas a MusicBrainz por ISRC; las características son descriptores CC0 de AcousticBrainz. El autor documenta que el bloque vectorial mejora instrumentalness y acousticness sobre las mismas filas de validación, y advierte que tempo y liveness siguen siendo débiles (R² ≤ 0,36). No se mencionan técnicas de RLHF, DPO ni decodificación especulativa, ya que no es un modelo generativo.
+El entrenamiento empleó 702.325 grabaciones con partición agrupada por artista 80/10/10. Los objetivos se obtuvieron de las salidas del modelo de Spotify, emparejadas con grabaciones de MusicBrainz por ISRC y, como respaldo, por coincidencia exacta de artista y título para el resto. Se omitieron deliberadamente `liveness`, `tempo` y `speechiness` (test R² ≈ 0,33, 0,24 y 0,65 en un modelo de 9 objetivos): no los usa Spica y transferían mal desde estas características; eliminarlos mejoró los seis objetivos restantes entre +0,005 y +0,013. No se indica en la información disponible si hubo RLHF ni DPO, ni el uso de técnicas de decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Predicción de nueve atributos de audio: valence, energy, danceability, instrumentalness, acousticness, speechiness, liveness, tempo y loudness.
-- Entrada exclusivamente tabular: requiere los 377 descriptores de bajo nivel y el bloque vectorial de 133 dimensiones; ambos bloques son obligatorios.
-- Implementación en PyTorch (`SpicaTagger`) y en NumPy puro (`numpy_tagger.py`), que lee `model.safetensors` directamente sin depender de torch.
-- Estandarización y escalado de objetivos incluidos en `config.json`, por lo que acepta valores crudos de AcousticBrainz.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No procesa audio, imagen ni texto en inferencia.
+- Predicción de seis atributos musicales de Spotify: valence, energy, danceability, instrumentalness, acousticness y loudness.
+- Entrada tabular a partir de descriptores de AcousticBrainz; no procesa audio ni texto.
+- Inferencia con PyTorch mediante la clase `SpicaTagger.from_pretrained` del paquete `spica_tagger`.
+- Inferencia sin PyTorch mediante `numpy_tagger.py`, que lee `model.safetensors` directamente y está pensada para el worker de análisis de Spica.
+- Métricas publicadas por objetivo (test): valence MAE 0,097 / R² 0,773 / r 0,879; energy MAE 0,063 / R² 0,889 / r 0,943; danceability MAE 0,055 / R² 0,836 / r 0,914; instrumentalness MAE 0,104 / R² 0,775 / r 0,880; acousticness MAE 0,054 / R² 0,929 / r 0,964; loudness MAE 1,698 / R² 0,780 / r 0,883.
+- Soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües y thinking mode: no disponibles (no aplica a un regresor tabular).
 
 ## Casos de uso
 
-- Enriquecimiento de catálogos musicales: dado un pipeline que ya extrae descriptores de AcousticBrainz, el modelo añade etiquetas tipo Spotify (valence, energy, danceability) a cada pista con un coste de cómputo mínimo.
-- Sistemas de recomendación musical: las nueve salidas pueden alimentar un ranker o un filtro de similitud entre pistas sin necesidad de llamar a APIs externas de atributos de audio.
-- Generación de playlists por estado de ánimo: valence y energy permiten clasificar pistas en cuadrantes emocionales para listas automáticas.
-- Moderación y filtrado de contenido: speechiness e instrumentalness ayudan a distinguir pistas vocales de instrumentales en flujos de catalogación.
-- Análisis por lotes en workers ligeros: la ruta NumPy evita cargar PyTorch, lo que permite desplegar el tagger en contenedores pequeños o funciones serverless.
-- Investigación en music information retrieval: sirve como línea base reproducible para comparar modelos de predicción de atributos de audio, con partición agrupada por artista ya definida.
-- Deduplicación y control de calidad de metadatos: loudness y acousticness permiten detectar inconsistencias entre la ficha de una pista y sus características acústicas reales.
+- Etiquetado masivo de catálogos musicales: si ya se dispone de los descriptores de AcousticBrainz de cada grabación, el modelo asigna valence, energy y danceability con unas pocas multiplicaciones de matrices, sin cargar un modelo de audio pesado.
+- Análisis de playlists y recomendación: combinar las seis salidas como vector de características para ordenar o filtrar pistas; los valores de R² entre 0,773 y 0,929 en test indican una correlación alta con las salidas de Spotify.
+- Workers de análisis en producción sin PyTorch: el camino `numpy_tagger.py` lee `model.safetensors` directamente, lo que reduce el peso del entorno de despliegue en el worker de Spica.
+- Investigación musicológica sobre grandes colecciones: aplicar los atributos normalizados a corpus con descriptores AcousticBrainz ya calculados para estudiar tendencias de energy o acousticness por década, género o artista.
+- Reproducción de rankings internos: al compartir estandarización con `rxavier/spica-ranker`, las salidas sirven para alimentar y comparar rankings en el sistema Spica sin recalcular escalados.
+- Filtrado de música instrumental frente a vocal: la salida de instrumentalness (MAE 0,104, R² 0,775) permite construir listas de escucha de estudio o de fondo y separar repertorios en pipelines de catálogo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de validación (partición agrupada por artista):
+Resultados del autor en la partición de test (70.400 grabaciones):
 
 | Objetivo | MAE | R² | r |
 |---|---:|---:|---:|
-| valence | 0,102 | 0,751 | 0,867 |
-| energy | 0,065 | 0,887 | 0,942 |
-| danceability | 0,058 | 0,820 | 0,906 |
-| instrumentalness | 0,112 | 0,744 | 0,863 |
-| acousticness | 0,060 | 0,923 | 0,961 |
-| speechiness | 0,026 | 0,655 | 0,810 |
-| liveness | 0,099 | 0,353 | 0,595 |
-| tempo | 17,774 | 0,226 | 0,476 |
-| loudness | 1,677 | 0,799 | 0,894 |
+| valence | 0,097 | 0,773 | 0,879 |
+| energy | 0,063 | 0,889 | 0,943 |
+| danceability | 0,055 | 0,836 | 0,914 |
+| instrumentalness | 0,104 | 0,775 | 0,880 |
+| acousticness | 0,054 | 0,929 | 0,964 |
+| loudness | 1,698 | 0,780 | 0,883 |
 
-El autor indica que tempo y liveness son débiles (R² ≤ 0,36) y no deberían usarse. No se han publicado comparaciones con otros modelos en la información disponible.
+En el modelo previo de 9 objetivos, los tres atributos descartados obtenían en test R² ≈ 0,33 (`liveness`), 0,24 (`tempo`) y 0,65 (`speechiness`). No se han publicado comparaciones contra otros modelos de etiquetado musical en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: prácticamente nula; el modelo tiene 395.273 parámetros (del orden de 1,6 MB en fp32) y cabe en cualquier GPU, CPU o incluso en memoria de un contenedor mínimo.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. Una GPU solo aportaría ventaja en lotes muy grandes.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU, y también funciona en CPU sin problema.
-- Opciones de despliegue: PyTorch (`SpicaTagger.from_pretrained`) o NumPy puro (`numpy_tagger.py`), que evita la dependencia de torch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, la inferencia es de microsegundos a milisegundos por muestra en CPU.
+- VRAM estimada para inferencia: mínima; con 394.502 parámetros, los pesos ocupan del orden de kilobytes en float32. La memoria real dominada por la entrada (377 + 133 valores por pista) es despreciable.
+- GPU recomendadas: no se requiere GPU; cualquier CPU sirve para inferencia.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta consumer o incluso en CPU.
+- Opciones de despliegue: PyTorch (clase `SpicaTagger` del paquete `spica_tagger`) o NumPy puro con `numpy_tagger.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un regresor tabular.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor indica que la inferencia se reduce a unas pocas multiplicaciones de matrices.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, existirían otros regresores tabulares entrenados sobre descriptores de AcousticBrainz o sobre embeddings de audio (por ejemplo, modelos de predicción de atributos de Spotify), pero no se han publicado datos comparativos en la información disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| spica-tagger | 395.273 | no aplica (tabular) | other (investigación) | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. En la información proporcionada no se identifican modelos comparables de regresión tabular sobre descriptores de AcousticBrainz con los que contrastar parámetros, contexto o licencia. El único modelo referenciado es `rxavier/spica-ranker`, del mismo autor, que comparte estandarización y bloques de características; no se publican sus especificaciones en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los objetivos son salidas del modelo propietario de Spotify, no etiquetas humanas; el modelo aprende a imitar ese modelo, con sus sesgos y errores incorporados.
-- tempo y liveness tienen un rendimiento bajo (R² 0,226 y 0,353 respectivamente) y el autor recomienda explícitamente no usarlos.
-- Requiere ambos bloques de entrada (377 descriptores y 133 dimensiones vectoriales); no acepta audio crudo ni solo uno de los bloques.
-- Depende de la disponibilidad y el formato de AcousticBrainz; cambios en la extracción de descriptores pueden degradar las predicciones.
-- Licencia "other": no se concede licencia sobre los datos de Spotify subyacentes y el modelo se publica para uso en investigación. El uso comercial requiere revisión legal propia.
-- No hay información sobre sesgos demográficos o culturales del modelo; al entrenarse sobre un catálogo de Spotify y MusicBrainz, puede estar sesgado hacia la música presente en esas bases de datos.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de predicciones erróneas en pistas atípicas o con descriptores fuera de distribución.
-- El repositorio es de tamaño 0,0 GB y tiene muy pocas descargas (28) y ningún "like"; la validación comunitaria es mínima.
+- Licencia restrictiva: los objetivos derivan de datos de Spotify y no están licenciados para redistribución por el autor; el modelo se publica para uso en investigación y no se concede licencia sobre los datos subyvencentes de Spotify. Antes de usarlo en producción hay que revisar las implicaciones.
+- Dependencia de la entrada: no procesa audio; requiere los 377 descriptores de bajo nivel y el bloque vectorial de 133 dimensiones de AcousticBrainz. Ambas entradas son obligatorias.
+- Atributos no soportados: no predice `liveness`, `tempo` ni `speechiness`; quien necesite esos valores debe usar otro modelo.
+- Riesgo de alucinación: no aplica como tal por ser un regresor, pero los errores de predicción existen y están cuantificados (MAE de 0,055 en danceability a 1,698 en loudness, y R² de 0,773 a 0,929).
+- Sesgos: los objetivos son salidas del modelo de Spotify, por lo que hereda sus sesgos de etiquetado y su cobertura; el emparejamiento con MusicBrainz por ISRC y artista/título puede introducir errores en el conjunto de entrenamiento.
+- Idiomas: no aplica; el modelo no procesa texto ni audio.
+- Contexto: no aplica; no es un modelo de secuencia.
+- Caveat de producción: el orden de características y la estandarización deben tomarse de `config.json` (`feature_columns`, `vector_columns`, `targets`, `dropped_targets`) para reproducir resultados; no se han publicado datos de latencia ni de throughput en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rxavier/spica-tagger
-- AcousticBrainz (descriptores de entrada): https://acousticbrainz.org/
-- MusicBrainz (fuente de grabaciones e ISRC): https://musicbrainz.org/
-- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código o demos adicionales.
+- Modelo relacionado con las etiquetas de entrenamiento: `rxavier/spica-tags` (referenciado en la model card; sin URL explícita)
+- Ranker relacionado con la estandarización: `rxavier/spica-ranker` (referenciado en la model card; sin URL explícita)
+- AcousticBrainz (descriptores CC0): sin URL en la información proporcionada

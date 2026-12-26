@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "mangaba-ai/Mangaba-Base-91M",
+  "slug": "mangaba-ai-mangaba-base-91m",
+  "author": "mangaba-ai",
+  "url": "https://huggingface.co/mangaba-ai/Mangaba-Base-91M",
+  "created_at": "2026-10-18T09:55:09.000Z",
+  "updated_at": "2026-12-26T15:26:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3",
+    "text-generation",
+    "mangaba-ai",
+    "portuguese",
+    "brazilian-portuguese",
+    "pretrained-from-scratch",
+    "muon",
+    "pt-br",
+    "brasil",
+    "pretreino-do-zero",
+    "pt",
+    "dataset:Polygl0t/gigaverbo-v2",
+    "dataset:Polygl0t/gigaverbo-v2-synth",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 898,
+  "trending_score": 0,
+  "parameters": 91250176,
+  "parameters_human": "91.3M",
+  "storage_bytes": 644875096,
+  "storage_human": "645 MB",
+  "context_length": 512,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GigaVerbo-v2 (validação separada)",
+      "metric": null,
+      "value": 0.886
+    },
+    {
+      "task": null,
+      "dataset": "CALAME-PT",
+      "metric": null,
+      "value": 0.457
+    }
+  ],
+  "sources": []
+}

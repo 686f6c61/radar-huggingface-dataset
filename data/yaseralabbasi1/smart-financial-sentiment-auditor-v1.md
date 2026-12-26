@@ -1,79 +1,83 @@
 # yaseralabbasi1/smart-financial-sentiment-auditor-v1
 
 ## Resumen
+El modelo `yaseralabbasi1/smart-financial-sentiment-auditor-v1` es un clasificador de sentimiento orientado a auditoría financiera desarrollado por el usuario de Hugging Face `yaseralabbasi1`. Se presenta como una "Smart Financial & Sentiment Auditor", un sistema que combina una red neuronal BiLSTM entrenada con Keras/TensorFlow para clasificar texto en cuatro niveles de sentimiento (`positive`, `neutral`, `negative`, `profane_toxic`) y un modelo de regresión Ridge sobre características TF-IDF para predecir el volumen de informes y el tiempo de respuesta asociado.
 
-`yaseralabbasi1/smart-financial-sentiment-auditor-v1` es un sistema compuesto publicado por el usuario yaseralabbasi1 que combina un clasificador de sentimiento basado en BiLSTM con un modelo de regresion Ridge para auditar texto financiero y social. El BiLSTM clasifica entradas en cuatro categorias (`positive`, `neutral`, `negative`, `profane_toxic`) en arabe e ingles, mientras que el regresor Ridge predice el nivel de "reportes" (بلاغات) asociado a cada entrada. Una capa de mapeo contable/operativa traduce esas predicciones en una categoria contable y un nivel de severidad.
-
-El modelo no es un transformer generativo, sino una pieza de deep learning clasica (Keras + joblib) orientada a una tarea muy concreta: auditar contenido financiero y detectar lenguaje toxico o profano en arabe e ingles. Su relevancia practica esta en ese nicho especifico, no en capacidades generales de lenguaje, ya que no genera texto ni razona de forma abierta.
-
-El repo pesa 0.0 GB, no tiene descargas ni likes, y la informacion publica disponible es muy limitada (solo tags y una model card en arabe). No se han publicado resultados numericos de benchmarks en la informacion disponible.
+El problema que aborda es el análisis automatizado de comentarios, facturas, transacciones y quejas financieras o sociales en árabe e inglés, con una capa de mapeo hacia flujos contables y niveles de severidad. El interés práctico radica en su propuesta de pipeline mixto (deep learning para clasificación + regresión lineal para forecasting) y su semilla como clasificador ligero de sentimiento en contextos financieros, si bien las métricas reportadas (~60% de accuracy y ~59.6% de macro-F1) indican un modelo experimental de bajo rendimiento. El tamaño del repositorio es de 0.1 GB y no se especifican parámetros totales, longitud de contexto ni formato de pesos estándar.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiLSTM (clasificador) + Ridge (regresor) + capa de mapeo contable/operativa |
+| Arquitectura | BiLSTM (red neuronal recurrente bidireccional) en Keras/TensorFlow + Ridge Regression lineal sobre TF-IDF |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a clasificador de texto por documento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe, ingles |
+| Idiomas soportados | arabe (ar) e ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | Keras (modelo BiLSTM) y joblib (regresor Ridge) |
+| Formato de pesos | `.keras` (bilstm_auditor.keras) y `.joblib` (bundle.joblib con TF-IDF, modelo lineal y mapeo) |
 
 ## Arquitectura y entrenamiento
+El sistema integra tres componentes en un único pipeline: una BiLSTM para clasificación multiclase de sentimiento en cuatro etiquetas (`positive`, `neutral`, `negative`, `profane_toxic`), un modelo de regresión Ridge sobre vectores TF-IDF para predecir el tamaño esperado de las quejas y la velocidad de respuesta, y una capa de "mapeo de auditoría financiera" que asocia cada categoría a una ruta operativa y un grado de riesgo.
 
-El componente principal es una red BiLSTM implementada en Keras, disenada para clasificacion de texto en cuatro clases: `positive`, `neutral`, `negative` y `profane_toxic`. El segundo componente es un modelo de regresion Ridge (implementado con joblib) que predice el nivel de reportes. Segun la model card, el pipeline de entrenamiento incluyo recopilacion y limpieza de fuentes externas combinadas con un banco financiero/social, normalizacion de texto en arabe e ingles, eliminacion de conflictos y duplicados, y balanceo de clases. Antes del entrenamiento del regresor se aplico la regla IQR para tratar valores atipicos en los reportes, seguida de una transformacion logaritmica.
-
-La model card menciona que se calcularon `Accuracy`, `Macro-F1`, `MAE` y `R2`, y que se guardaron graficas en `plots/`, pero no se publican los valores numericos en la informacion disponible. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de ajuste fino como RLHF o DPO (no aplicables a esta arquitectura). Tampoco se detalla la dimension de los embeddings, el numero de capas o unidades del BiLSTM, ni la longitud maxima de secuencia.
+No se especifican los datos de entrenamiento (volumen de tokens, composición del dataset), ni si se empleó RLHF, DPO o algún mecanismo de ajuste fino adicional. Tampoco se declara el tokenizador ni el preprocesado aplicado al texto, más allá de la construcción de características TF-IDF para la parte lineal. El proyecto se distribuye con un script `code/auditor_pipeline.py` preparado para ejecutarse en Google Colab y un directorio `plots/` con curvas de pérdida y matrices de confusión, lo que sugiere un entrenamiento supervisado convencional con los propios datos del autor.
 
 ## Capacidades
-
-- Clasificacion de sentimiento en cuatro categorias (`positive`, `neutral`, `negative`, `profane_toxic`) sobre texto financiero y social.
-- Deteccion de lenguaje profano o toxico (`profane_toxic`) como clase propia del clasificador.
-- Regresion sobre "nivel de reportes" (بلاغات) mediante un modelo Ridge independiente.
-- Mapeo de las predicciones a una categoria contable y un nivel de severidad mediante una capa de logica contable/operativa.
-- Soporte bilingue: arabe e ingles.
-- No dispone de generacion de texto, razonamiento abierto, tool calling, function calling, soporte de agentes, vision, audio ni modo de razonamiento extendido (no disponible).
+- Clasificación de sentimiento en cuatro categorías: positivo, neutro, negativo y profano/tóxico.
+- Análisis de textos financieros y sociales en árabe e inglés.
+- Predicción de volumen de informes/quejas y velocidad de respuesta mediante regresión Ridge con TF-IDF.
+- Mapeo automático de cada categoría a un flujo contable y nivel de severidad.
+- Uso interactivo mediante HF Space (tag `interactive-space`).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- No se documenta modo "thinking" ni etiquetas think.
 
 ## Casos de uso
-
-- Moderacion de comentarios financieros en arabe e ingles: el BiLSTM clasifica cada mensaje en una de las cuatro clases y marca como `profane_toxic` los que contienen lenguaje ofensivo, lo que permite filtrar o escalar contenido en foros y canales de atencion al cliente.
-- Triaje de reportes o quejas en entidades financieras: el regresor Ridge predice el nivel de reportes asociado a una entrada, y la capa contable lo traduce en severidad, lo que ayuda a priorizar la cola de incidencias.
-- Clasificacion de sentimiento en encuestas y feedback de clientes bilingues: el modelo procesa respuestas en arabe e ingles y las agrupa en positivas, neutras o negativas para informes de satisfaccion.
-- Deteccion de abuso en canales de soporte: la clase `profane_toxic` permite activar alertas automaticas cuando un usuario emplea lenguaje ofensivo en una conversacion con un agente.
-- Analisis de riesgo reputacional en redes sociales financieras: el pipeline clasifica menciones y asigna severidad combinando sentimiento y nivel de reportes, lo que sirve para monitorizar crisis incipientes.
-- Etiquetado previo para revision humana: el sistema actua como primera pasada sobre grandes volumenes de texto financiero, y solo los casos con severidad alta se derivan a un auditor humano, reduciendo el coste de revision manual.
-- Enriquecimiento de datasets financieros: las salidas del clasificador y del regresor pueden usarse como caracteristicas adicionales en modelos posteriores de scoring o deteccion de fraude.
+- Triage de quejas financieras: el modelo clasifica cada mensaje en `neutral`, `negative` o `profane_toxic` para enrutar rápidamente casos críticos a auditoría humana, aprovechando la etiqueta de riesgo y la salida de regresión sobre velocidad de respuesta esperada.
+- Monitorización de opinión sobre sucursales o productos: análisis en lote de comentarios de clientes en árabe e inglés para agregar métricas de sentimiento por sucursal o línea de negocio.
+- Detección temprana de sospecha de fraude: la categoría `profane_toxic` actúa como señal asequible para priorizar revisión de transacciones o reclamaciones marcadas.
+- Estimación de carga operativa: la componente de Ridge Regression sobre TF-IDF permite predecir volumen de informes y tiempos de respuesta de soporte para planificar turnos.
+- Análisis de contenido social financiero: clasificación de menciones de marca o producto en redes sociales en árabe e inglés con un modelo ligero, adecuado para entornos con recursos limitados.
+- Prototipado educativo o demostrativo: el pipeline Colab y el Space interactivo permiten mostrar de extremo a extremo un sistema de auditoría con clasificación y regresión, aunque los ~60% de accuracy lo hacen insuficiente para producción sin reentrenamiento.
+- Filtrado de toxicidad en canales de atención financiera: el etiquetado `profane_toxic` permite moderar mensajes antes de pasarlos a un agente humano o a un LLM de mayor tamaño.
 
 ## Benchmarks y rendimiento
+El autor reporta las siguientes métricas en la model card:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que se calcularon `Accuracy`, `Macro-F1`, `MAE` y `R2` durante el entrenamiento, pero no se incluyen los valores numericos ni comparaciones con lineas base.
+| Metrica | Valor |
+|---|---|
+| BiLSTM Accuracy | ~60,07% |
+| Macro-F1 | ~59,59% |
+| Regression MAE (log) | 0,5374 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No hay comparación con modelos de referencia en la documentación proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; al tratarse de un BiLSTM en Keras y un Ridge en joblib, el consumo es bajo en comparacion con transformers, pero no se publican cifras.
-- GPU recomendadas: no disponible. Un BiLSTM de este tipo suele ejecutarse en CPU sin problemas; no se especifica si el autor uso GPU para entrenamiento o inferencia.
-- Compatibilidad con GPU consumer: probable en CPU y en cualquier GPU consumer, dado que no es un modelo de gran tamano, pero no hay datos confirmados en la informacion disponible.
-- Opciones de despliegue: Keras/TensorFlow para el BiLSTM y joblib/scikit-learn para el Ridge. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a esta arquitectura.
+- VRAM estimada para inferencia: no disponible; el modelo es muy pequeño en tamaño de repo (0,1 GB) y probablemente de pocos millones de parámetros, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM debería ser suficiente; incluso CPU puede servir para inferencia en lote.
+- Cabe en consumer GPU: sí, presumiblemente en GPUs básicas (GTX 1650, RTX 3050, RTX 4090, etc.), aunque los valores exactos no están documentados.
+- Opciones de despliegue: Keras/TensorFlow para el BiLSTM y `joblib` para la parte TF-IDF+Ridge; el proyecto incluye un script de Colab y un Space de Hugging Face como demo. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de este tipo).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `yaseralabbasi1/smart-financial-sentiment-auditor-v1` | no disponible | no aplica | Accuracy ~60,07%, Macro-F1 ~59,59% | no disponible | Hugging Face, Space interactivo |
+| Modelos de sentimiento financiero basados en Transformers (p. ej. FinBERT, AraBERT-sentiment) | 100M-500M aprox. | 512 tokens típicos | Superiores en general, aunque no se dispone de cifras exactas en esta búsqueda | Según cada modelo (MIT, Apache 2.0, etc.) | Hugging Face |
+| Clasificadores clásicos (TF-IDF + regresión logística / SVM) | no disponible | no aplica | Comparables o superiores a ~60% en datasets bien construidos | Según implementación | Librerías estándar |
 
-No disponible. En la informacion proporcionada no se citan modelos comparables de la misma categoria (clasificadores BiLSTM financieros bilingues arabe/ingles con deteccion de toxicidad y regresion de severidad). Los modelos de sentimiento financiero mas conocidos (por ejemplo, FinBERT y variantes) no aparecen mencionados en la model card y no se dispone de datos para una comparacion rigurosa.
+No se dispone de resultados de benchmarks cruzados en la información proporcionada, por lo que la comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la informacion publicada; al entrenarse sobre un banco financiero/social propio, el sesgo dependera de la composicion de ese dataset, que no se detalla.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, ya que el modelo no genera lenguaje; el riesgo equivalente es de falsos positivos y falsos negativos en la clasificacion y de predicciones erroneas en la regresion.
-- Limitaciones de contexto o idioma: solo soporta arabe e ingles; no se especifica la longitud maxima de secuencia del BiLSTM, lo que puede limitar entradas largas.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de desplegarlo en produccion.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, y la informacion publica es muy escasa; no se publican metricas numericas, ni el tamano del modelo, ni la composicion del dataset. La capa de mapeo contable/operativa no esta documentada en detalle, lo que dificulta auditarla. El repositorio pesa 0.0 GB, por lo que no se puede verificar que los pesos esten efectivamente subidos.
-- Fecha de creacion: 2026-12-20, segun los metadatos de Hugging Face.
+- Rendimiento modesto: ~60% de accuracy y ~59,6% de macro-F1 son cifras bajas para clasificación de sentimiento en cuatro clases, insuficientes para producción sin reentrenamiento o validación exhaustiva.
+- Licencia no especificada: no se indica licencia en la model card ni en los metadatos, lo que impide valorar el uso comercial y la redistribución.
+- Idiomas limitados a árabe e inglés, sin evidencia de robustez en dialectos o registros informales.
+- Sin documentación de datos de entrenamiento: no se conoce la composición del dataset, lo que dificulta evaluar sesgos y riesgo de sobreajuste.
+- Riesgo de alucinación bajo (es un clasificador, no generativo), pero sí riesgo de falsos positivos/negativos en la categoría `profane_toxic` con implicaciones reputacionales o legales.
+- No se especifican parámetros, contexto ni cuantizaciones; el modelo no está pensado para generación de texto ni para tareas de razonamiento o agentes.
+- Posible sobreajuste al dominio específico del autor (comentarios y facturas en contextos concretos); sin pruebas de generalización fuera de ese dominio.
+- No se documenta validación externa ni protocolo de evaluación, por lo que las métricas reportadas deben tomarse con cautela.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/yaseralabbasi1/smart-financial-sentiment-auditor-v1
-- Dataset referenciado en la model card: `datasets/yaseralabbasi1/smart-financial-sentiment-auditor-v1` (no se proporciona URL directa)
-- Space referenciado en la model card: `spaces/yaseralabbasi1/smart-financial-sentiment-auditor-v1` (no se proporciona URL directa)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Hugging Face: https://huggingface.co/yaseralabbasi1/smart-financial-sentiment-auditor-v1
+- Space interactivo: no disponible como URL separada (la model card menciona la etiqueta `interactive-space`, sin URL adicional)
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada

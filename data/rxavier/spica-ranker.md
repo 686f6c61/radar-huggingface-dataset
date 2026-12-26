@@ -2,113 +2,102 @@
 
 ## Resumen
 
-Spica ranker es un modelo de ranking para recomendación musical de siguiente pista (*next-track ranking*), desarrollado por el usuario rxavier. No es un modelo generativo: recibe hasta seis pistas recientes como contexto y devuelve una puntuación por candidato, eligiendo la de mayor valor como continuación. Está entrenado sobre 2.567.166 filas de contexto y 1.299.103 filas de grabación fuente (599.541 MBID distintos) procedentes de 40 emisoras del corpus `rxavier/spica-transitions`.
+Spica ranker es un modelo de ranking para recomendacion musical de siguiente pista (next-track), desarrollado por rxavier. No es un modelo generativo: recibe un contexto de hasta seis pistas recientes y puntua cada pista candidata, eligiendo la de mayor puntuacion como continuacion. Se presenta como pieza de un sistema de recomendacion construido sobre caracteristicas acusticas de Essentia y metadatos de MusicBrainz (ano de lanzamiento).
 
-La arquitectura es un transformer ligero de 1.785.137 parámetros: un codificador compartido sin contexto que proyecta cada pista a un vector de 256 dimensiones a partir de 377 descriptores de bajo nivel de Essentia, 133 medias de bloques vectoriales (MFCC, GFCC, barkbands, erbbands y melbands) y el año de publicación; un transformer de dos capas sobre las seis pistas de contexto con embeddings posicionales; y una cabeza de cross-attention más un MLP que combina candidato, resumen del contexto y su producto elemento a elemento.
+El modelo tiene 1.785.137 parametros y combina un codificador compartido de pistas con un transformer de dos capas sobre el contexto reciente y un cabezal de atencion cruzada para los candidatos. Se entrena sobre 4.213.997 filas de contexto extraidas de 1.590.639 filas de grabaciones fuente (690.174 MBIDs distintos) repartidas en 46 emisoras o fuentes del conjunto `rxavier/spica-transitions`.
 
-Su relevancia práctica radica en que el embedding del candidato es independiente del contexto, de modo que un catálogo completo puede codificarse una sola vez y puntuarse por consulta con una proyección de 256×256 y un único producto matricial. Además, el repositorio incluye un runner en NumPy con paridad de ~3e-6 frente a PyTorch, lo que permite puntuar sin cargar torch ni onnxruntime.
+Su relevancia practica radica en dos aspectos: la puntuacion de candidatos es independiente del contexto, por lo que un catalogo puede codificarse una sola vez y reutilizarse en cada consulta con un simple producto matricial, y existe un runner en NumPy puro que reproduce el forward pass sin PyTorch ni ONNX Runtime (paridad de ~3e-6 en error maximo absoluto). Ademas, la model card documenta resultados de evaluacion publicados en R@1, hit@10 y NDCG@10 sobre particiones held-out, algo poco habitual en modelos de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de ranking: codificador de pista compartido (256-d) + transformer de 2 capas sobre contexto de 6 pistas + cross-attention y MLP de puntuación |
+| Arquitectura | Codificador compartido por pista + transformer de 2 capas sobre contexto posicional + atencion cruzada de candidatos + MLP de puntuacion |
 | Parametros totales | 1.785.137 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | Hasta 6 pistas recientes |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo no linguistico; entradas acusticas y año) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo multimodal/acustico, sin texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria pytorch), con runner alternativo en NumPy |
+| Formato de pesos | safetensors (libreria pytorch; tamano del repo 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa cada pista mediante un codificador compartido que combina tres entradas: 377 descriptores numéricos de bajo nivel de Essentia (estandarizados con mediana y dispersión q84−q16 robustas y recortados a ±10), 133 medias de bloques vectoriales de Essentia (13 MFCC, 13 GFCC, 27 barkbands, 40 erbbands y 40 melbands) y el año de publicación en MusicBrainz codificado como `[z, known]`. Las seis pistas de contexto pasan por un transformer de dos capas con embeddings posicionales y se resumen mediante *mean pooling*; el candidato se puntúa con cross-attention sobre los tokens de contexto y un MLP sobre `[candidate, summary, candidate * summary]`.
+Cada pista se representa mediante tres bloques: 377 descriptores numericos de bajo nivel de Essentia (`lowlevel`), un bloque vectorial de 133 dimensiones (`vectors`) formado por medias vectoriales de `mfcc`, `gfcc`, `barkbands`, `erbbands` y `melbands` (13 + 13 + 27 + 40 + 40), y el ano de lanzamiento oficial mas temprano en MusicBrainz (`year`, con `0` = desconocido codificado como `[z, known]`). Estos dos bloques se proyectan a un vector de 256 dimensiones mediante un codificador compartido sin contexto, y la pista candidata se codifica una sola vez. Las seis pistas recientes pasan por embeddings posicionales, un transformer de dos capas y un resumen por media; el candidato se atiende cruzadamente con los tokens de contexto, y la puntuacion final se calcula con un MLP sobre la concatenacion `[candidate, summary, candidate * summary]`.
 
-El entrenamiento emplea un objetivo multi-positivo: cada contexto se puntúa contra todos los positivos del lote y cada sucesor registrado del mismo ancla presente en el lote recibe también masa objetivo, de forma que otras continuaciones reales no se penalizan como respuestas incorrectas. Se descartaron las 71 probabilidades de clasificadores de alto nivel de Essentia como entrada, con una pérdida de solo 1,4 % relativo en R@1 de validación (.0812 frente a .0823 en las mismas filas), lo que elimina la etapa Gaia/SVM del analizador. El corpus se construyó con desambiguación de MBID sensible a la edición de lanzamiento para corregir elecciones de directos, recopilatorios y desempates de MBID.
+El entrenamiento emplea un objetivo multi-positivo: cada contexto se compara con todos los positivos del lote, y se asigna masa objetivo a los sucesores reales del mismo ancla presentes en el lote, de modo que las continuaciones reales alternativas no penalicen. Los descriptores de bajo nivel se estandarizan con estadisticas robustas (mediana y dispersion q84-q16) y se recortan a +-10. Los 71 clasificadores de alto nivel de Essentia no se usan como entrada: eliminarlos cuesta un 1,4 % relativo de R@1 en validacion (.0812 frente a .0823 en la misma fila) y evita la etapa Gaia/SVM del analizador. Entre los cambios adoptados que documenta la model card, el bloque vectorial de timbre de 133 dimensiones subio hit@10 de .0982 a .1138 y hit@32 de .1668 a .1850; el objetivo multi-positivo subio hit@10 de .0848 a .0982 y hit@32 de .1448 a .1668 en las mismas filas.
 
 ## Capacidades
 
-- Ranking de candidatos musicales: devuelve una puntuación por candidato y selecciona el máximo como siguiente pista.
-- Condicionamiento por historial: aprovecha hasta seis pistas recientes con embeddings posicionales.
-- Codificación de catálogo sin contexto: el embedding del candidato se calcula una vez y se reutiliza en todas las consultas.
-- Cross-attention entre candidato y tokens de contexto para capturar dependencias con pistas concretas del historial.
-- Inferencia en dos backends: PyTorch (`SpicaRanker`) y NumPy puro (`numpy_runner.py`), con paridad numérica de ~3e-6.
-- Entrada de metadatos temporales: año de lanzamiento oficial de MusicBrainz con indicador de valor desconocido.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso, visión, audio directo ni capacidades multilingües.
+- Puntuacion de candidatos para recomendacion de siguiente pista, devolviendo un score por candidato (no genera texto ni audio).
+- Contexto limitado a las seis pistas recientes del historial, con embeddings posicionales.
+- Uso de metadatos temporales (ano de lanzamiento) codificados como variable z y bandera de conocimiento.
+- Codificacion del catalogo independiente del contexto: permite precalcular embeddings y puntuar contra ellos con un matmul.
+- Runner en NumPy sin PyTorch ni ONNX Runtime (`numpy_runner.py`) con paridad de ~3e-6 frente al modulo de PyTorch.
+- No soporta tool calling, agentes, razonamiento multilingue ni capacidades de vision o audio generativo.
 
 ## Casos de uso
 
-- Recomendación de siguiente pista en radios en streaming: dado el historial reciente de la emisora, el modelo puntúa el catálogo disponible y elige la continuación más probable, con una ventana de seis pistas suficiente para capturar el hilo del programa.
-- Generación de listas de reproducción automáticas: se encadena la puntuación de forma iterativa, añadiendo cada pista elegida al contexto hasta completar la lista; el coste por paso es un único producto matricial sobre los embeddings precalculados.
-- Sistemas de descubrimiento musical en catálogos grandes: al ser el embedding del candidato independiente del contexto, se codifica el catálogo una sola vez y se reordena por consulta con una proyección de 256×256, lo que hace viable puntuar cientos de miles de pistas.
-- Personalización de emisoras por fuente: el modelo se entrenó con 40 fuentes distintas y muestra R@1 por fuente entre .019 y .366, por lo que puede calibrarse o filtrarse por emisora para reproducir su estilo de programación.
-- Recomendación con arranque en frío de artista: las filas de artistas no vistos obtienen R@1 de .0698 frente a .0755 en filas cálidas, lo que permite seguir recomendando pistas nuevas sin historial del artista.
-- Puntuación en el trabajador de análisis sin dependencias pesadas: el runner en NumPy lee `model.safetensors` y `config.json` directamente, de modo que el proceso de análisis no necesita cargar torch.
-- Filtrado y ordenación de candidatos en pipelines de curación musical: el modelo actúa como etapa de reordenación sobre una lista preliminar generada por recuperación por similitud acústica, que por sí sola obtiene R@1 cercano a .01.
+- Recomendacion musical en streaming o reproductores: dado el historial recent (hasta 6 pistas), el modelo puntua un catalogo candidato y elige el mejor; el codificado previo del catalogo hace viable la consulta online.
+- Sistemas de radio automatica o playlists continuas: la puntuacion por candidato permite encadenar decisiones pista a pista manteniendo coherencia acustica y temporal.
+- Seleccion de continuaciones en emisoras con mucho catalogo: el modelo se entrena con 46 fuentes reales y puede ordenar candidatos amplios (256 por consulta en evaluacion) con una sola pasada de cabezal.
+- Analisis offline de transiciones historicas: el runner NumPy permite puntuar en procesos sin GPU ni dependencias de PyTorch, integrandose en workers de analisis acustico.
+- Evaluacion de audiencia o programacion: ordenar pistas candidatas por afinidad a un contexto de escucha reciente para estudios de programacion musical.
+- Integracion en pipelines de recomendacion mixtos: al ser un componente ligero (1,78 M de parametros) puede convivir con otros modelos en un servicio donde la latencia y la ausencia de GPU son restricciones.
 
 ## Benchmarks y rendimiento
 
-Evaluación agrupada sobre 256 candidatos en el conjunto de validación retenido y separado por fuente (733.242 filas, 40 fuentes); el azar es 1/256 = .0039.
+Evaluacion con un pool de 256 candidatos sobre el conjunto de validacion held-out con particion por fuente (842.779 filas, 46 fuentes). La probabilidad aleatoria es 1/256 = .0039.
 
-| Metodo | R@1 |
-|---|---:|
-| Aleatorio | .0039 |
-| Similitud coseno de Essentia con el contexto | ~.01 |
-| Este modelo | .0750 |
-| Media macro por fuentes (≥1k filas) | .0888 |
-
-Conjunto de test retenido (364.303 filas): R@1 .0726, hit@10 .2598, NDCG@10 .1531, R@1 macro .0835.
-
-R@1 por fuente en validación (selección): wwfm .366, kpoo .214, kuyi .174, kpr .167, kkup .157, kcsm .129, wdcb .122, wevl .120, ksds .119, kzum .116, nts .113, wmbr .113, ktuh .112, bffm .104, kexp .094, kbem .091, wemu .088, ksvr .075, bbc1 .068, wzrd .067, wqsv .066, srf3 .064, krcb .063, virus .060, wdet .059, wrti .056, kuaa .053, wxyc .047, weaa .043, thenorth .043, wfmu .042, abc .035, ksut .033, abcdoublej .033, bbc6 .030, wyep .023, srf1 .021, bbc2 .021, kutx .019, wbgo .019.
-
-Por longitud de historial disponible: una pista .0673, dos .0786, tres o más .0952. Filas de arranque en frío (artista no visto) .0698, cálidas .0755, disjuntas por pista .1302.
-
-Comparación con el checkpoint anterior de `spica-ranker`, entrenado sobre el corpus antiguo de 42 fuentes: .0669 en esta misma validación reconstruida, es decir, +12,1 % relativo en filas idénticas. Su valor anterior de .0941 se midió sobre la validación antigua de 464k filas y no es directamente comparable.
-
-Ablaciones publicadas en construcciones previas del corpus (seleccionadas por R@1 de validación):
-
-| Cambio | Efecto |
+| Modelo | R@1 |
 |---|---|
-| Objetivo multi-positivo sobre sucesores registrados (adoptado) | hit@10 de catálogo .0848 → .0982; hit@32 .1448 → .1668 en las mismas filas |
-| Bloque vectorial de timbre de 133 dimensiones (adoptado) | hit@10 .0982 → .1138; hit@32 .1668 → .1850; +3,5 % en R@1 agrupado |
-| Desambiguación de MBID sensible al lanzamiento (adoptado) | Corrige elecciones de directos, recopilatorios y desempates de MBID |
+| Aleatorio | .0039 |
+| Coseno Essentia contra el contexto | ~.01 |
+| rxavier/spica-ranker | .0779 |
+| Media macro sobre fuentes (>= 1k filas) | .0882 |
+
+Sobre la particion de test held-out (419.180 filas):
+
+| Metrica | Valor |
+|---|---|
+| R@1 | .0756 |
+| hit@10 | .2714 |
+| NDCG@10 | .1600 |
+| R@1 macro por fuente | .0845 |
+
+Por cantidad de historia disponible: 1 pista .0707, 2 pistas .0809, 3 o mas .0967. Filas de arranque en frio (artista no visto) .0708; en caliente .0786; pistas sin solapamiento .1337. El checkpoint anterior `clean_v2` (40 fuentes) obtuvo .0750 en su propia validacion reconstruida; el salto +3,8 % relativo debe interpretarse como comparacion entre corpus, no sobre filas identicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB para los pesos en precisión completa (1.785.137 parámetros, ~7 MB en fp32) más el catálogo codificado, que ocupa 256 floats por pista (unos 1 KB por pista en fp32; ~600 MB para un millón de pistas).
-- GPU recomendadas: no disponible; el modelo es lo bastante pequeño para ejecutarse en CPU y en cualquier GPU consumer.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos unos pocos cientos de MB libres, incluida una GTX 1060 o superior; también en CPU sin aceleración.
-- Opciones de despliegue: módulo PyTorch `SpicaRanker` y runner NumPy `numpy_runner.py` incluidos en el repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. El coste por consulta se describe como una proyección de 256×256 y un producto matricial sobre el catálogo codificado.
+- Modelo de 1,78 M de parametros: inferencia en CPU es instantanea y no exige GPU; el codificado de un catalogo grande puede hacerse en CPU o en GPU sin restricciones practicas.
+- No se especifica VRAM concreta en la informacion disponible, pero por tamano el modelo cabe sobradamente en cualquier GPU consumer (incluso RTX serie 30/40 o inferiores) y en CPU.
+- Despliegue: la model card documenta dos caminos, el modulo Python `SpicaRanker.from_pretrained("rxavier/spica-ranker")` con PyTorch y el `numpy_runner.py` (solo NumPy + safetensors de lectura directa). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este modelo de ranking.
+- Latencia y throughput no se publican de forma numerica; la arquitectura permite separar el coste del catalogo (una vez) del cabezal por consulta (proyeccion 256x256 y un matmul).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos de ranking musical en la información disponible. La única referencia interna es el checkpoint anterior de `spica-ranker`, que obtiene R@1 .0669 frente a .0750 de esta versión en la misma validación (733.242 filas), y la línea base de similitud coseno de Essentia, con R@1 cercano a .01.
-
-| Modelo | Parametros | Contexto | R@1 (validación 733k) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| spica-ranker (este) | 1.785.137 | 6 pistas | .0750 | MIT | Hugging Face, safetensors + PyTorch + NumPy |
-| spica-ranker (checkpoint anterior) | no disponible | 6 pistas | .0669 | MIT | Hugging Face |
-| Similitud coseno de Essentia | no aplica | no aplica | ~.01 | no disponible | no disponible |
+| rxavier/spica-ranker | 1.785.137 | 6 pistas | Ranking de siguiente pista | MIT | Hugging Face |
+| Checkpoint previo `spica-ranker` (`clean_v2`, 40 fuentes) | no disponible | no disponible | Ranking de siguiente pista | MIT | no disponible |
+| Coseno Essentia contra el contexto (baseline) | 0 | no aplica | Baseline acustico | no aplica | Metodo documentado en la model card |
+
+No se dispone de datos de otros rankers musicales de la misma categoria para comparar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de ranking, no generativo: no produce texto, explicaciones ni justificaciones de la recomendación.
-- El rendimiento varía mucho por fuente: R@1 oscila entre .019 (wbgo) y .366 (wwfm), por lo que un uso global sin calibración por emisora puede degradar la calidad en fuentes poco representadas.
-- La ventana de contexto está limitada a seis pistas; con historiales más largos solo se usan las seis más recientes.
-- El arranque en frío de artista reduce el rendimiento (.0698 frente a .0755 en filas cálidas).
-- Requiere como entrada obligatoria el bloque vectorial de 133 dimensiones; un modelo con `vector_dim: 0` no lo acepta.
-- Los descriptores de Essentia son de bajo nivel y no incorporan clasificadores semánticos de alto nivel; la información de género o instrumentación no se usa explícitamente.
-- Los datos de entrenamiento provienen de 40 fuentes de radio, con posible sesgo hacia los estilos y repertorios de esas emisoras.
-- La licencia MIT permite uso comercial, pero el corpus subyacente (`rxavier/spica-transitions`) y los datos de AcousticBrainz y MusicBrainz tienen sus propias condiciones que deben verificarse por separado.
-- No se documentan tipos de cuantización ni requisitos de idioma; el modelo no procesa texto.
-- El año de lanzamiento es un metadato de MusicBrainz y puede faltar (codificado como desconocido), lo que afecta a pistas sin esa información.
+- Es un modelo de ranking, no generativo: no produce texto, audio ni explicaciones; solo un score por candidato.
+- Contexto limitado a un maximo de 6 pistas recientes; no hay mecanismo para ventanas mas largas.
+- R@1 en el entorno de .08 sobre 256 candidatos: el acierto exacto es bajo y se espera que se use como componente en un sistema que seleccione entre top-k, no como decisor unico.
+- Depende de las caracteristicas acusticas de Essentia y del ano de MusicBrainz; pistas sin metadatos (`year = 0`) o con descriptores degradados pueden verse penalizadas.
+- Rendimiento heterogeneo por fuente (desde .318 en wwfm hasta .015 en wbgo en validacion): la calidad del ranking varia fuertemente segun el catalogo.
+- Las filas de arranque en frio (artista desconocido) rinden peor (.0708) que las de caliente (.0786).
+- No hay evaluacion por idioma ni por tipo de repertorio; los datos de entrenamiento estan sesgados hacia las 46 fuentes del corpus.
+- Licencia MIT sin restricciones para uso comercial, pero el modelo se apoya en features de Essentia y metadatos de MusicBrainz cuyas condiciones de uso externas conviene revisar.
+- La comparacion con checkpoints previos utiliza particiones distintas, por lo que la mejora no es un test sobre filas identicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rxavier/spica-ranker
-- Corpus de transiciones: https://huggingface.co/datasets/rxavier/spica-transitions
-- AcousticBrainz: https://acousticbrainz.org
-- MusicBrainz: https://musicbrainz.org
-- Essentia: https://essentia.upf.edu
+- Dataset de transiciones: `rxavier/spica-transitions` (referenciado en la model card; no se ha proporcionado URL directa)
+- Enlaces a articulos, papers, repo de codigo o demos: no disponibles en la informacion proporcionada.

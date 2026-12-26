@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 3075,
   "parameters_human": "3075",
@@ -40,6 +40,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IDRiD",
+      "metric": "quadratic_kappa",
+      "value": 0.74
+    },
+    {
+      "task": null,
+      "dataset": "IDRiD",
+      "metric": "accuracy",
+      "value": 78.64
+    },
+    {
+      "task": null,
+      "dataset": "IDRiD",
+      "metric": "balanced_accuracy",
+      "value": 68.75
+    },
+    {
+      "task": null,
+      "dataset": "IDRiD",
+      "metric": "f1_macro",
+      "value": 68.08
+    },
+    {
+      "task": null,
+      "dataset": "retina/idrid-dme@v1 average",
+      "metric": "accuracy, average",
+      "value": 78.64
+    },
+    {
+      "task": null,
+      "dataset": "retina/idrid-dme@v1 average",
+      "metric": "balanced_accuracy, average",
+      "value": 68.75
+    },
+    {
+      "task": null,
+      "dataset": "retina/idrid-dme@v1 average",
+      "metric": "f1_macro, average",
+      "value": 68.08
+    },
+    {
+      "task": null,
+      "dataset": "retina/idrid-dme@v1 average",
+      "metric": "quadratic_kappa, average",
+      "value": 0.74
+    }
+  ],
   "sources": []
 }

@@ -1,100 +1,85 @@
 # cglab-org/NemoChonk-Flash-422B-Warp-EXL3-1.99bpw
 
 ## Resumen
+NemoChonk-Flash-422B-Warp-EXL3-1.99bpw es una cuantización EXL3 de 1,99 bits por peso (89,0 GiB en disco) del checkpoint mistralai/NemoChonk-Flash-422B-A24B-Preview, un modelo MoE de clase 422B publicado por cglab-org. El objetivo es caber íntegramente en una máquina de memoria unificada de 128 GB (DGX Spark, Strix Halo, Apple Silicon) sin recortar expertos: mantiene los 512 expertos enrutados por capa (18.432 expertos en 36 capas MoE) y compacta neuronas muertas de forma sin pérdida.
 
-NemoChonk-Flash-422B-Warp-EXL3-1.99bpw es una cuantizacion EXL3 de muy baja precision (1,99 bits por peso de media) del modelo MoE mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario cglab-org. El checkpoint ocupa 89,0 GiB en disco y esta disenado para caber en una unica maquina con 128 GB de memoria unificada (NVIDIA DGX Spark, AMD Strix Halo o Apple Silicon de gama alta), manteniendo los 512 expertos enrutados por capa sin podar ninguno.
+La elaboración combina compactación de neuronas muertas por experto (7.496 de 18.432 expertos compactados, 15,33% de neuronas ocultas eliminadas) con asignación de bits guiada por saliencia: 6,0 bpw en lm_head, 3,5 bpw en atención y FFN densa, y entre 1,5 y 2,5 bpw en los expertos enrutados según su caliente. Resulta relevante porque demuestra que un modelo MoE de 422B parámetros puede servirse en hardware de consumo/unificado con 89-95 GB de huella, a ~13,3 tok/s en una Strix Halo.
 
-La receta combina compactacion sin perdidas de neuronas muertas (dead-neuron compaction) por experto, con asignacion de bits guiada por saliencia y un codebook EXL3 v1.7.5. El resultado es un modelo de texto conversacional con soporte de tool calling y modo de razonamiento (etiquetas think), orientado a despliegues locales de gran tamano que no pueden permitirse el checkpoint original en precision completa.
-
-Su relevancia actual radica en que demuestra que un MoE de cientos de miles de millones de parametros puede servirse en hardware de escritorio o estaciones compactas con memoria unificada, a costa de requerir un motor especifico (WarpGrid) que soporte el formato EXL3 con dimension oculta variable por experto.
+Se sirve con WarpGrid (CUDA, ROCm, Metal) mediante API compatible con OpenAI; no es compatible con llama.cpp, vLLM ni SGLang por su formato trellis EXL3 y su dimensión oculta variable por experto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (36 capas MoE, 512 expertos enrutados por capa, expertos compartidos) |
-| Parametros totales | 47.323.413.803 (metadatos del Hub); el nombre del checkpoint indica 422B en el modelo base |
-| Parametros activos | 24B (segun el nombre del modelo base, A24B) |
-| Longitud de contexto | 65.536 tokens (configuracion de servido `--max-seq-len 65536`) |
-| Tipos de cuantizacion | EXL3 trellis v1.7.5, mixed-bit por experto: `lm_head` 6,0 bpw; atencion, FFN densa y expertos compartidos 3,5 bpw; expertos enrutados 2,5 / 2,0 / 1,5 bpw segun saliencia; media 1,99 bpw |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other` en el Hub) |
-| Formato de pesos | safetensors con trellis EXL3 (`custom_code`), tamano de repo 94,8 GB |
+| Arquitectura | Transformer MoE, 36 capas MoE × 512 expertos enrutados; checkpoint EXL3 trellis |
+| Parametros totales | 422B (modelo base); 47.323.413.803 según metadatos del Hub para los pesos presentes (text-only, sin encoder de visión ni MTP) |
+| Parametros activos | 24B (según nombre del modelo base A24B) |
+| Longitud de contexto | Hasta 262.144 tokens en WarpGrid (--max-seq-len 262144); evaluación realizada con 65.536 |
+| Tipos de cuantizacion | EXL3 mixed-bit: 6,0 bpw (lm_head), 3,5 bpw (atención/densa/shared experts), 2,5/2,0/1,5 bpw por experto; media 1,99 bpw; formato trellis v1.7.5, codebook mul1 |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | safetensors (EXL3 trellis, custom_code) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un Transformer de mezcla de expertos (MoE) con 36 capas de expertos enrutados, 512 expertos por capa y 24B parámetros activos sobre 422B totales, además de expertos compartidos, capa densa de FFN y bloque de atención. Esta versión no incluye encoder de visión ni predicción multi-token (MTP) para ajustarse a 128 GB de memoria unificada.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 36 capas MoE y 512 expertos enrutados por capa, mas expertos compartidos y una FFN densa. Esta cuantizacion no reentrena pesos: parte del checkpoint original de Mistral y aplica un proceso de compactacion y cuantizacion. Se auditaron los 18.432 expertos enrutados (36 capas x 512) sobre los pesos MXFP4 oficiales, detectando hasta un 75,35% de neuronas muertas en la capa 16 y un 73,21% en la capa 12. Se compactaron 7.496 de los 18.432 expertos, eliminando 15,33% (20,25 millones) de neuronas ocultas muertas sin perdida, manteniendo cada experto superviviente con anchura `I_e >= 128` y multiplo de 128 para alinear con tiles Hadamard-128.
-
-Tras la compactacion se aplica cuantizacion EXL3 con codebook `mul1`, `out_scales: auto`, `moe_router_bias_space: logit` y `per_expert_hidden_dim: true`. La asignacion de bits es desigual: `lm_head` a 6,0 bpw, atencion y capas densas a 3,5 bpw, y los expertos enrutados en tres niveles de saliencia (152 expertos a 2,5 bpw, 152 a 2,0 bpw y 208 a 1,5 bpw). El checkpoint es solo de texto: el codificador de vision y el modulo MTP del modelo base se omitieron para ajustarse a 128 GB de memoria unificada.
+La cuantización se apoya en tres pasos documentados: (1) auditoría de los 18.432 expertos sobre los pesos MXFP4 oficiales (escala máxima w1 < 2^-15; hasta 75,35% de neuronas muertas en la capa 16 y 73,21% en la capa 12); (2) compactación sin pérdida de 7.496 expertos con anchura oculta I_e variable por experto, manteniendo I_e ≥ 128 y múltiplo de 128 para encajar en mosaicos Hadamard-128, con 20,25M neuronas muertas eliminadas (15,33%); y (3) asignación de bits guiada por saliencia por experto (top 152 a 2,5 bpw, medio 152 a 2,0 bpw, fríos 208 a 1,5 bpw) con `out_scales: auto` y `moe_router_bias_space: logit`. No se reutilizan pesos de terceros ni se podan expertos. No se documenta en la información disponible un proceso de RLHF/DPO propio de esta cuantización.
 
 ## Capacidades
-
-- Generacion de texto conversacional en un solo turno y multi-turno, con ventana de contexto de hasta 65.536 tokens.
-- Modo de razonamiento (etiquetas think) activado en evaluacion con `--eval-thinking`.
-- Tool calling y function calling: evaluado con `tool-eval-bench` v3.3.1 Hardmode (109 escenarios), con 94/100.
-- Razonamiento y conocimiento general: 86,0% en MMLU-Pro (50 items).
-- Generacion y ejecucion de codigo: 68,0% en LiveCodeBench-150 (`n=1`), con 100% en ejecucion de codigo y 96,0% en prediccion de salida de tests.
-- Seguimiento de instrucciones: 100,0% en IFEVAL (50 items).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no soportados (codificador de vision omitido en esta cuantizacion).
-- Agentes y razonamiento multi-paso: soportado implicitamente por tool calling y modo de razonamiento, aunque no hay evaluacion especifica de agentes multi-paso publicada.
+- Generación de texto y conversación multi-turno con modo de razonamiento (etiquetas think, según la configuración de evaluación `--eval-thinking`).
+- Llamada a herramientas y function calling: evaluado con tool-eval-bench Hardmode, 94/100 sobre 109 escenarios.
+- Razonamiento formal y conocimiento general: 86,0% en MMLU-Pro (n=50).
+- Programación: generación de código, ejecución de código y predicción de salida de tests (CRUXEval 96,0%; LiveCodeBench-150 68,0% con n=1, 100% en ejecución).
+- Seguimiento de instrucciones: 100,0% en IFEVAL (n=50).
+- Capacidades multilingües: no disponibles.
+- Sin capacidad de visión (el encoder visual se omitió en esta cuantización).
 
 ## Casos de uso
-
-- Asistente de programacion local: el modelo puede generar codigo (68,0% en LCB-150) y ejecutar/razonar sobre el en un entorno de desarrollo integrado con 65K de contexto, lo que permite incluir repositorios o ficheros largos en el prompt sin truncar.
-- Agente de automatizacion con tool calling: con 94/100 en TEB Hardmode, es adecuado para orquestar llamadas a APIs y funciones en pipelines de agentes donde el modelo decide que herramienta invocar y con que argumentos.
-- Atencion al cliente o soporte tecnico multi-turno: la ventana de 65K tokens y el 100% en IFEVAL permiten mantener conversaciones largas respetando instrucciones de formato y politica de la empresa.
-- Analisis de codigo y revision de pull requests: el modelo puede recibir un diff o varios ficheros completos dentro del contexto y predecir la salida esperada de tests (96,0% en esa subtarea), util en revisiones automatizadas.
-- Razonamiento sobre documentacion tecnica extensa: el 86,0% en MMLU-Pro y el modo de razonamiento permiten responder preguntas de dominio sobre manuales o especificaciones que quepan en 65K tokens.
-- Despliegue en estacion de trabajo con memoria unificada: al ocupar 89,0 GiB en disco y unos 95,0 GB de VRAM con cache KV de 65K, encaja en una maquina DGX Spark o Strix Halo de 128 GB, habilitando inferencia privada sin GPU de datacenter.
-- Evaluacion comparativa de cuantizaciones: util como referencia para investigadores que quieran medir el impacto de la compactacion de neuronas muertas y el mixed-bit EXL3 frente al checkpoint original.
+- Servicio local en una máquina de 128 GB: con WarpGrid como servidor compatible con OpenAI se puede atender un modelo MoE de 24B activos en un DGX Spark o Strix Halo con ~95 GB de VRAM incluyendo caché KV de 65K, lo que permite sustituir llamadas a API externas en entornos con privacidad de datos.
+- Agentes con uso de herramientas: el 94/100 en TEB Hardmode lo hace adecuado para bucles de función-calling multi-paso (búsqueda, cálculo, APIs internas) en producción con 4 ranuras concurrentes (`--max-slots 4`).
+- Asistente de programación con ejecución: el 100% en ejecución de código y 96% en predicción de salida permiten tareas de depuración, generación de tests y llm-as-judge en pipelines de CI/CD.
+- Razonamiento y consultas documentales largas: ventana configurable de hasta 262.144 tokens, útil para resúmenes de repositorios, informes extensos o atasco de contexto de 65K en producción.
+- Hospedaje por consumo de un 422B: ~13,3 tok/s en decodificación de un usuario y ~24 tok/s agregados en concurrencia 4 sobre Strix Halo, aceptable para aplicaciones asíncronas o batch y para desarrollo de prototipos.
+- Procesamiento de pedidos y flujos estructurados: 100% en IFEVAL con temperatura 1,0 permite prompting agresivo sin degradar el cumplimiento de formato, típico en back-office y automatización de tareas.
 
 ## Benchmarks y rendimiento
+Mediciones publicadas por el autor bajo WarpGrid ROCm (máximo 4 ranuras, contexto de evaluación 65.536, draft-k 0, temperatura 1,0, top_p 1,0, min_p 0,005):
 
-Evaluado bajo WarpGrid ROCm (`origin/main`, `--max-slots 4 --max-seq-len 65536 --draft-k 0 --default-temp 1.0 --default-top-p 1.0 --default-min-p 0.005`).
-
-| Modelo | Tamano | Media ponderada | TEB Hardmode (109) | CRUXEval (50) | IFEVAL (50) | MMLU-Pro (50) | LCB-150 (`n=1`) |
+| Modelo | Tamano | Media ponderada | TEB Hardmode (109) | CRUXEval (50) | IFEVAL (50) | MMLU-Pro (50) | LCB-150 (n=1) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| NemoChonk-Flash-422B-Warp-EXL3-1.99bpw | 89,0 GiB | 87,7 | 94 / 100 (204/218) | 96,0% | 100,0% | 86,0% | 68,0% |
+| NemoChonk-Flash-422B-Warp-EXL3-1.99bpw | 89,0 GiB | 87,7 | 94/100 (204/218) | 96,0% | 100,0% | 86,0% | 68,0% |
 
-La media ponderada se compone de 35% coding (20% LCB-150 + 15% CRUXEval), 30% tool calling (TEB), 25% razonamiento (MMLU-Pro) y 10% seguimiento de instrucciones (IFEVAL). Desglose de LCB-150: 68,0% generacion de codigo (34/50, 100% en nivel facil), 100,0% ejecucion de codigo (50/50), 96,0% prediccion de salida de tests (48/50) y 88,0% combinado sobre los 150 items. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
-
-Rendimiento medido en AMD Strix Halo de 128 GB con WarpGrid ROCm: 13,3 tok/s de mediana en decodificacion de un usuario (13,6 tok/s de pico), 6,0 tok/s por flujo con 4 usuarios concurrentes (~24 tok/s agregados), huella de VRAM de 95,0 GB incluyendo cache KV de 65K y tiempo de carga desde NVMe de ~79 s.
+Desglose de LCB-150: 68,0% generación de código (34/50, 100% en nivel fácil), 100,0% ejecución de código (50/50), 96,0% predicción de salida de tests (48/50), 88,0% combinado sobre los 150 ítems. La media ponderada se compone de 35% código, 30% tool calling, 25% razonamiento y 10% seguimiento de instrucciones. No hay comparativas con otros modelos publicadas en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 89,0 GiB en disco y 95,0 GB en VRAM incluyendo cache KV de 65.536 tokens.
-- GPU recomendadas: NVIDIA DGX Spark (128 GB memoria unificada), AMD Strix Halo (128 GB), Apple Silicon M-series con 128 GB o superior.
-- No cabe en GPU de consumo con VRAM dedicada habitual (24 GB, 48 GB): el checkpoint requiere ~95 GB en memoria.
-- Motor de despliegue: WarpGrid v0.10.5+ u `origin/main` (necesario por soporte de `expert_hidden_dim` variable por experto y claves EXL3 del Hub). No es compatible con llama.cpp (solo GGUF), vLLM ni SGLang, que no soportan nativamente checkpoints EXL3 trellis.
-- Latencia y throughput: 13,3 tok/s de mediana en decodificacion individual (13,6 tok/s pico) y 6,0 tok/s por flujo con 4 concurrentes en Strix Halo 128 GB.
-- El servidor se expone como endpoint compatible con OpenAI (`/v1/chat/completions`) con `--max-slots 4`, `--max-seq-len 65536` y `--max-chunk 2048`.
+- VRAM/repo: 89,0 GiB en disco (94,8 GB de tamaño de repositorio en el Hub); 95,0 GB de huella en ejecución incluyendo caché KV de 65K.
+- Recomendado: una máquina con 128 GB de memoria unificada: NVIDIA DGX Spark, AMD Strix Halo, Apple Silicon de gama alta. La comparativa con GPUs discretas tipo A100/H100 no está documentada (el modelo no cabe en una GPU consumer de 24 GB ni en una profesional de 80 GB).
+- Opciones de despliegue: WarpGrid v0.10.5+ / `origin/main` (CUDA, ROCm, Metal), servidor compatible con OpenAI en el puerto 8000. No soportado por llama.cpp (solo GGUF), vLLM ni SGLang por el formato EXL3 trellis y por la dimensión oculta variable por experto.
+- Rendimiento medido en Strix Halo 128 GB (WarpGrid ROCm): 13,3 tok/s de mediana (13,6 tok/s pico) con concurrencia 1; 6,0 tok/s por flujo con concurrencia 4 (~24 tok/s agregados); carga desde NVMe en ~79 s.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-Warp-EXL3-1.99bpw | 422B totales / 24B activos (segun nombre base) | 65.536 tokens | Media ponderada 87,7; TEB 94/100; MMLU-Pro 86,0% | mistral-5-ecosystem-open-weight-license | Hugging Face, solo WarpGrid |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (modelo base) | 422B / 24B activos | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Otros modelos cuantizados de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Flash-422B-Warp-EXL3-1.99bpw | 422B totales / 24B activos; pesos presentes 47,3B | Hasta 262K (WarpGrid) | Media ponderada 87,7; TEB 94; MMLU-Pro 86,0 | mistral-5-ecosystem-open-weight-license | Hugging Face, 112 descargas |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422B / 24B activos | No disponible en la información | No disponible en la información | No disponible en la información | Hugging Face |
+| Alternativas cuantizadas en EXL3 de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos publicados de otros modelos comparables en la informacion proporcionada; la unica comparacion disponible es frente a su propio modelo base, del que no constan resultados de benchmarks en esta ficha.
+No se dispone en la información proporcionada de benchmarks de modelos comparables de otros autores.
 
 ## Limitaciones y advertencias
-
-- Cuantizacion agresiva a 1,99 bpw de media: los expertos frios estan a 1,5 bpw, lo que previsiblemente degrada tareas fuera de las evaluadas; no hay evaluacion de perdida de calidad frente al modelo base.
-- Solo texto: el codificador de vision y el modulo MTP se omitieron, por lo que no hay capacidades multimodales.
-- Requiere WarpGrid v0.10.5+ u `origin/main`; no funciona en llama.cpp, vLLM ni SGLang, lo que limita la portabilidad y el ecosistema de herramientas disponibles.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo `other`; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
-- El modelo es una cuantizacion de terceros (cglab-org) sobre pesos de Mistral; no hay garantia de soporte ni de actualizaciones por parte del autor original.
-- Riesgo de alucinacion propio de modelos de lenguaje; no se han publicado evaluaciones de calibracion ni de seguridad.
-- Idiomas soportados no declarados; no se garantiza un rendimiento multilingue homogeneo.
-- El contexto maximo de 65.536 tokens y la cache KV de 65K consumen ~95 GB de VRAM, por lo que reducir el contexto libera memoria pero no reduce el peso de los pesos.
-- El checkpoint se evaluo con `n=1` en LCB-150 y 50 items en MMLU-Pro e IFEVAL; las cifras tienen alta varianza por tamano de muestra pequeno.
+- Riesgo de alucinación no cuantificado: los resultados se basan en muestras pequeñas (n=50) y LCB-150 con n=1, lo que amplía el intervalo de confianza.
+- Sin encoder de visión ni MTP: no admite entrada de imágenes y pierde la decodificación especulativa integrada en el modelo base.
+- La compactación de neuronas muertas es agresiva (15,33% de neuronas eliminadas, con expertos con I_e mínimo de 128); aunque el autor la declara sin pérdida, puede degradar tareas fuera del conjunto evaluado.
+- Compatibilidad muy restringida: solo WarpGrid v0.10.5+; no se puede servidor con llama.cpp, vLLM ni SGLang sin reconvertir pesos, que no se documenta.
+- La licencia `mistral-5-ecosystem-open-weight-license` no se detalla en la información extraída; hay que revisar sus términos antes de uso comercial.
+- Idiomas soportados no documentados; el comportamiento en castellano no está evaluado.
+- La longitud de contexto de 262K es una configuración del motor, pero las evaluaciones se hicieron con 65.536 tokens; no hay medición de calidad en contextos extremos.
+- Rendimiento en GPU: los 13,3 tok/s son sobre Strix Halo; los datos para DGX Spark o Apple Silicon no se han publicado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/cglab-org/NemoChonk-Flash-422B-Warp-EXL3-1.99bpw
+- Modelo: https://huggingface.co/cglab-org/NemoChonk-Flash-422B-Warp-EXL3-1.99bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Licencia (referenciada en la model card): LICENSE.md del repositorio del modelo
-- Motor de servido WarpGrid: no disponible como enlace en la informacion proporcionada (se menciona WarpGrid v0.10.5+ / `origin/main`)
+- Licencia: LICENSE.md (en el repositorio)
+- Repositorio WarpGrid: no disponible en la información proporcionada (se mencionan los PR #258 y #266 y la versión v0.10.5+)
+- Paper o blog técnico: no disponible en la información proporcionada

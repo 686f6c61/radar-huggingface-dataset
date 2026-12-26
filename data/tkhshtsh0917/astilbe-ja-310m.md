@@ -1,117 +1,109 @@
 # tkhshtsh0917/astilbe-ja-310m
 
 ## Resumen
+astilbe-ja-310m es un modelo de recuperacion de informacion en japones basado en representaciones multi-vectoriales (estilo ColBERT) que asigna un vector de 128 dimensiones por token y puntua la relevancia mediante late interaction (MaxSim). Lo desarrolla tkhshtsh0917 y se construye como fine-tuning del encoder ModernBERT cl-nagoya/ruri-v3-pt-310m (315 millones de parametros), al que anade una proyeccion lineal sin sesgo de 768 a 128 dimensiones. No es un modelo generativo: su proposito es la extraccion de caracteristicas (feature-extraction) para busqueda y ranking documental.
 
-astilbe-ja-310m es un modelo de recuperacion de informacion en japones basado en representaciones multi-vector (estilo ColBERT) y puntuacion por late interaction (MaxSim). Lo desarrolla el usuario de Hugging Face tkhshtsh0917 y se construye afinando cl-nagoya/ruri-v3-pt-310m, un encoder ModernBERT de 315 millones de parametros, al que se anade una proyeccion lineal de 768 a 128 dimensiones sin sesgo. El resultado es un recuperador que genera un vector de 128 dimensiones por cada token del texto, en lugar de un unico vector por documento.
-
-El modelo resuelve el problema de la recuperacion de documentos japoneses con alta precision y coste de almacenamiento controlado: al puntuar con MaxSim token a token, captura coincidencias finas que los modelos densos de vector unico pierden, y admite compresion a int8 o indexado aproximado PLAID con 4 bits por componente sin degradar la media de nDCG@10. Su relevancia actual radica en que compite con modelos densos y multi-vector de tamano similar en el benchmark JMTEB-lite (media de 0.748 en 11 tareas de recuperacion a 512 tokens y 0.901 en 5 conjuntos de documentos largos leidos a 8.192 tokens), con licencia Apache 2.0 y sin requerir `trust_remote_code`.
-
-Se distribuye como pesos safetensors de 314.611.968 parametros (2,5 GB de repositorio), se carga con `MultiVectorEncoder` de Sentence Transformers 6.3 o superior y esta orientado exclusivamente al idioma japones.
+Su relevancia reside en que alcanza una media de nDCG@10 de 0.748 en las 11 tareas de recuperacion de JMTEB-lite con documentos leidos a 512 tokens, frente a 0.738 de la version densa ruri-v3-310m, 0.735 de mLateOn y 0.731 de Sazanami-ColBERT-310m. Ademas, entrenado a 512 tokens, mantiene el rendimiento en conjuntos de documentos largos leidos a 8.192 tokens (media de 0.901). Se carga directamente con `MultiVectorEncoder` de Sentence Transformers sin necesidad de `trust_remote_code`, y las filas de su dataset de fine-tuning no derivan de MS MARCO ni de datasets que prohiban uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT (cl-nagoya/ruri-v3-pt-310m) con proyeccion lineal 768 a 128 sin sesgo; representacion multi-vector con late interaction (MaxSim, estilo ColBERT) |
+| Arquitectura | ModernBERT (encoder transformer) con proyeccion lineal 768 a 128 sin sesgo; representaciones multi-vectoriales (ColBERT, late interaction) |
 | Parametros totales | 314.611.968 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | Consultas: 256 tokens. Documentos: 512 tokens por defecto, configurable hasta 8.192 mediante `model[0].document_length` |
-| Tipos de cuantizacion | Vectores int8 (aprox. 51 % de los bytes de float16); indexado aproximado PLAID con 4 bits por componente; reduccion de vectores por clustering Ward (no recomendada a un tercio) |
+| Tipos de cuantizacion | Vectores en float16 o int8; en indice PLAID con 4 bits por componente; tambien soporta reduccion del numero de vectores |
 | Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Formato de pesos | safetensors (biblioteca sentence-transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte del encoder ModernBERT cl-nagoya/ruri-v3-pt-310m de 315 millones de parametros y le anade una proyeccion lineal de 768 a 128 dimensiones sin termino de sesgo. La salida es un vector unitario de 128 dimensiones por cada token del texto, incluidos los tokens del prompt y los especiales. La similitud se calcula con MaxSim: para cada token de la consulta se toma el mejor coseno contra los tokens del documento y se suman esos valores. Los prompts `検索クエリ: ` y `検索文書: ` estan registrados como `query` y `document` y los anaden automaticamente `encode_query` y `encode_document`.
 
-El modelo parte del encoder ModernBERT cl-nagoya/ruri-v3-pt-310m (315 millones de parametros) y le anade una proyeccion lineal de 768 a 128 dimensiones sin sesgo. Cada token del texto, incluidos el prompt y los tokens especiales, produce un vector unitario de 128 dimensiones. La similitud entre consulta y documento se calcula con MaxSim: para cada token de la consulta se toma su mejor coseno con algun token del documento y se suman esos valores. Los prompts `検索クエリ: ` y `検索文書: ` estan registrados como `query` y `document` y los anaden automaticamente `encode_query` y `encode_document`.
-
-El ajuste fino utiliza tres conjuntos de datos: cl-nagoya/ruri-v3-dataset-ft (120.184 filas en el fichero empleado, frente a las aproximadamente 632.000 del afinado de ruri-v3-310m), hpprc/mqa-ja y hotchpotch/JFWIR. La model card indica que las filas de entrenamiento no contienen texto derivado de MS MARCO y proceden de conjuntos cuyas tarjetas no prohiben el uso comercial; tambien incluyen los conjuntos de entrenamiento de MIRACL y Mr. TyDi. El entrenamiento se realizo con Sentence Transformers 6.3.0, transformers 5.27.1 y PyTorch 2.15.0, a una longitud de 512 tokens, y el codigo esta publicado en el repositorio tkhshtsh0917/astilbe v0.2.0. Los pesos corresponden a la version 0.2.0 y sus vectores no son compatibles con los de la version 0.1.0: un indice construido con 0.1.0 debe reconstruirse.
+El fine-tuning se realizo con Sentence Transformers 6.3.0, transformers 5.27.1 y PyTorch 2.15.0 sobre los datasets cl-nagoya/ruri-v3-dataset-ft, hpprc/mqa-ja y hotchpotch/JFWIR, sin filas derivadas de MS MARCO y provenientes de datasets cuyas model cards no prohiben uso comercial. La documentacion indica verificacion del codigo de entrenamiento frente a los scripts ejecutados, pero no se volvio a ejecutar completo en GPU. Las figuras publicadas corresponden a tres semillas de entrenamiento. Los pesos actuales corresponden a la version 0.2.0 y son incompatibles con los indices construidos con la version 0.1.0, que deben reconstruirse.
 
 ## Capacidades
-
-- Recuperacion de informacion en japones mediante representaciones multi-vector con late interaction (MaxSim).
-- Generacion de un vector unitario de 128 dimensiones por token, incluidos prompt y tokens especiales.
-- Procesamiento de documentos largos de hasta 8.192 tokens configurando `document_length`.
-- Puntuacion de relevancia consulta-documento con `model.similarity`.
-- Integracion con Sentence Transformers mediante `MultiVectorEncoder` sin `trust_remote_code`.
-- Compresion de indices: cuantizacion int8 de vectores y indexado aproximado PLAID con 4 bits por componente.
-- Combinacion con modelos dispersos (por ejemplo, muscari-ja-310m-sae) para mejorar la recuperacion a 512 tokens.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles segun las etiquetas del Hub.
-- No dispone de generacion de texto, razonamiento, codigo, vision ni tool calling: es un modelo de extraccion de caracteristicas.
+- Recuperacion de informacion y ranking en japones mediante representaciones multi-vectoriales puntuadas por late interaction (MaxSim).
+- Extraccion de caracteristicas por token (128 dimensiones, vectores unitarios) para generacion de embeddings de consultas y documentos.
+- Manejo de documentos largos hasta 8.192 tokens sin reentrenar, pese a haberse entrenado a 512 tokens.
+- Funcion de similitud `meanmaxsim` que divide el MaxSim entre el numero de tokens de la consulta, util para combinar con modelos dispersos.
+- Integracion nativa con Sentence Transformers (`MultiVectorEncoder`) sin `trust_remote_code`.
+- Compatibilidad con Text Embeddings Inference y endpoints compatibles.
+- Compresion de indices: cuantizacion int8 de vectores, reduccion del numero de vectores con `num_protected_tokens=4` e indices aproximados PLAID de 4 bits por componente.
+- Combinacion documentada con el modelo disperso muscari-ja-310m-sae mediante `score = m + 0.1 x z`.
+- No dispone de generacion de texto, tool calling, vision ni audio: es unicamente un encoder de recuperacion.
 
 ## Casos de uso
-
-- Busqueda documental en japones: indexar un corpus con `encode_document` y recuperar con `encode_query` puntuando por MaxSim; la precision token a token es adecuada para consultas cortas sobre articulos, FAQ y paginas web.
-- Preguntas frecuentes de administracion publica: el modelo se evaluo en JaGovFaqs (nDCG@10 de 0.742), por lo que sirve para portales institucionales, aunque conviene validar esta tarea frente a alternativas densas.
-- Recuperacion aumentada en generacion (RAG) sobre documentacion tecnica larga: con `document_length` a 8.192 tokens obtiene una media de 0.901 en los cinco conjuntos largos de JMTEB-lite, lo que permite indexar informes y articulos cientificos sin trocearlos.
-- Busqueda academica en revistas japonesas: los conjuntos NLP Journal (title-abs, title-intro, abs-intro, abs-article) forman parte de la evaluacion, de modo que el modelo esta ajustado para emparejar titulos y resumenes con articulos completos.
-- Despliegue con presupuesto de memoria reducido: la cuantizacion int8 conserva las medias de nDCG@10 con aproximadamente el 51 % de los bytes de float16, y un indice PLAID de 4 bits por componente mantiene 0.749 frente a 0.748 con puntuacion exacta usando cerca del 32 % de los bytes.
-- Recuperacion hibrida: combinar la puntuacion del modelo con una decima parte de la puntuacion escalada de muscari-ja-310m-sae eleva la media a 0.762 en textos de 512 tokens.
-- Filtrado y deduplicacion de corpus japoneses: la similitud MaxSim entre pares de textos permite detectar documentos casi duplicados o medir relevancia tematica en pipelines de curación de datos.
+- Busqueda en preguntas frecuentes gubernamentales japonesas: el encoder gestiona consultas de hasta 256 tokens contra documentos de 512, aunque en JaGovFaqs obtiene 0.742 frente a 0.773 de ruri-v3-310m, por lo que conviene evaluarlo antes de migrar un sistema existente.
+- Recuperacion en paginas web japonesas: con JaCWIR como tarea de mayor peso del margen frente a la alternativa densa, es adecuado para indices de sitios web en japones con consultas cortas.
+- Busqueda en articulos academicos japoneses (titulos, abstracts e introducciones): los conjuntos del NLP Journal muestran resultados competitivos con documentos de 512 tokens.
+- Indexacion de documentos largos: con `document_length = 8192` mantiene una media de 0.901 en los cinco conjuntos largos, lo que sirve para normativa, informes y libros sin troceado agresivo.
+- Preguntas y respuestas sobre colecciones tipo MIRACL, Mr. TyDi, Jaqket o Mintaka, con la salvedad de que en Mintaka rinde peor (0.287 frente a 0.336 de ruri-v3-310m).
+- Reduccion de costes de almacenamiento en produccion: usar int8 ocupa aproximadamente el 51% de los bytes de float16 manteniendo las medias, y un indice PLAID de 4 bits por componente conserva 0.749 a 512 tokens con cerca del 32% de los bytes.
+- Hibridacion con busqueda lexica o dispersa: sumando un decimo del score normalizado de muscari-ja-310m-sae sube la media a 0.762 a 512 tokens, con la mitad de la mejora concentrada en MultiLongDoc.
+- Re-ranking de segunda fase: sus vectores por token permiten puntuar candidatos recuperados por un buscador previo con MaxSim exacto.
 
 ## Benchmarks y rendimiento
+Las cifras proceden de nDCG@10 medio sobre los conjuntos de prueba de JMTEB-lite. A 512 tokens, el modelo lee documentos de 512 tokens en 11 tareas de recuperacion (Jaqket, Mr. TyDi, MIRACL, Mintaka, JaGovFaqs, JaCWIR, cuatro conjuntos del NLP Journal y MultiLongDoc); a 8.192 tokens, lee cinco conjuntos largos (Jaqket, tres del NLP Journal y MultiLongDoc).
 
-Los datos publicados son medias de nDCG@10 sobre los conjuntos de prueba de JMTEB-lite.
-
-| Tarea o conjunto | astilbe-ja-310m | Referencia |
+| Modelo | Media 11 tareas (512 tokens) | Media 5 conjuntos largos (8.192 tokens) |
 |---|---|---|
-| Media en 11 tareas de recuperacion (512 tokens) | 0.748 (rango 0.743-0.751 en tres semillas) | mLateOn 0.735; Sazanami-ColBERT-310m 0.731; ruri-v3-310m 0.738 |
-| Media en 5 conjuntos largos (8.192 tokens) | 0.901 (rango 0.891-0.901 en semillas) | mLateOn 0.895; Sazanami-ColBERT-310m 0.886; muscari-ja-310m-sae 0.857 |
-| JaGovFaqs | 0.742 | ruri-v3-310m 0.773; Sazanami-ColBERT-310m 0.782 |
-| Mintaka | 0.287 | ruri-v3-310m 0.336 |
-| MultiLongDoc (512 tokens) | 0.300 (rango 0.285-0.341 en semillas) | ruri-v3-310m 0.359 |
-| MultiLongDoc (8.192 tokens) | 0.668-0.725 en semillas | mLateOn 0.734 |
-| Hibrido con muscari-ja-310m-sae (512 tokens) | 0.762 | No disponible |
-| Indice PLAID 4 bits (512 tokens) | 0.749 | Exacto: 0.748 |
+| astilbe-ja-310m | 0.748 (0.743-0.751 en tres semillas) | 0.901 (0.891-0.901 en tres semillas) |
+| ruri-v3-310m (denso) | 0.738 | no disponible |
+| mLateOn | 0.735 | 0.895 |
+| Sazanami-ColBERT-310m | 0.731 | no disponible |
+| astilbe + muscari-ja-310m-sae (0.1 x z) | 0.762 | inferior a la media sin combinar |
 
-Las 11 tareas de recuperacion a 512 tokens son Jaqket, Mr. TyDi, MIRACL, Mintaka, JaGovFaqs, JaCWIR, NLP Journal title-abs, title-intro, abs-intro, abs-article y MultiLongDoc. Los 5 conjuntos largos son Jaqket, NLP Journal title-intro, abs-intro, abs-article y MultiLongDoc. La model card advierte que la ventaja sobre ruri-v3-310m depende de una sola tarea, JaCWIR, y que los datos de entrenamiento difieren entre los modelos comparados.
+Rendimiento por tarea y variante de astilbe:
+
+| Tarea o configuracion | Resultado |
+|---|---|
+| JaGovFaqs (512 tokens) | 0.742 (ruri-v3-310m: 0.773) |
+| Mintaka (512 tokens) | 0.287 (ruri-v3-310m: 0.336) |
+| MultiLongDoc (512 tokens) | 0.300 (ruri-v3-310m: 0.359) |
+| int8, ~51% de los bytes de float16 | mantiene las medias |
+| Reduccion a la mitad de vectores (con prompt protegido) | -0.003 en 512 tokens, -0.002 en largos |
+| Reduccion a un tercio de vectores (con prompt protegido) | -0.010 en 512 tokens, -0.004 en largos |
+| Indice PLAID, 4 bits por componente | 0.749 a 512 tokens (exacto: 0.748), ~32% de bytes de float16 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo tiene 314,6 millones de parametros; en float16 los pesos ocupan aproximadamente 0,63 GB y en bfloat16 lo mismo, por lo que el consumo total con activaciones y lotes pequenos se mantiene por debajo de 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; resultan adecuadas RTX 3060, RTX 4060, RTX 4090, A100 y H100. Para indexacion a gran escala conviene A100 u H100 por el mayor ancho de banda de memoria.
-- Cabe en GPU de consumo: si, en tarjetas consumer desde 4 GB de VRAM.
-- Opciones de despliegue: Sentence Transformers 6.3 o superior con `MultiVectorEncoder`, text-embeddings-inference y endpoints compatibles con el Hub. No se menciona soporte de llama.cpp ni Ollama, al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Almacenamiento del indice: los vectores int8 ocupan aproximadamente el 51 % de los bytes de float16 y un indice PLAID de 4 bits por componente cerca del 32 %.
+- Modelo de 315 millones de parametros: los pesos en safetensors ocupan 2.5 GB de repositorio; la inferencia en float16 puede caber en GPUs consumer de 8 GB o mas, como RTX 3060 Ti, RTX 3070 o RTX 4060, junto con la biblioteca de Sentence Transformers.
+- Para documentos de 8.192 tokens el coste de memoria de las activaciones crece con la longitud; no hay cifras publicadas de VRAM para ese modo.
+- En CPU es viable con llama.cpp no aplica (es un encoder de Sentence Transformers); el despliegue directo es via sentence-transformers en Python o Text Embeddings Inference (el repo declara `text-embeddings-inference` y `endpoints_compatible`).
+- vLLM, Ollama y TGI no aparecen documentados para este modelo en la informacion disponible.
+- Latencia y throughput no disponibles.
+- Para el indice: PLAID con 4 bits por componente permite operar con aproximados 32% de los bytes de float16; no se publican tiempos de consulta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | nDCG@10 medio (11 tareas, 512 tokens) | nDCG@10 medio (5 conjuntos largos, 8.192 tokens) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| astilbe-ja-310m | 314,6 M | 256 consulta / 512 documento (hasta 8.192) | 0.748 | 0.901 | Apache 2.0 | Hugging Face, sentence-transformers |
-| mLateOn | No disponible | No disponible | 0.735 | 0.895 | No disponible | No disponible |
-| Sazanami-ColBERT-310m | 310 M (segun nombre) | No disponible | 0.731 | 0.886 | No disponible | No disponible |
-| cl-nagoya/ruri-v3-310m | 310 M (segun nombre) | No disponible | 0.738 | No disponible | No disponible | Hugging Face |
-| muscari-ja-310m-sae | 310 M (segun nombre) | No disponible | No disponible | 0.857 | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | nDCG@10 medio (512 tokens) | Licencia | Base |
+|---|---|---|---|---|---|
+| astilbe-ja-310m | 315M | Consulta 256 / documento 512 (hasta 8.192) | 0.748 | Apache 2.0 | ruri-v3-pt-310m |
+| ruri-v3-310m (denso) | 310M | no disponible en la informacion | 0.738 | no disponible en la informacion | ruri-v3-pt-310m |
+| mLateOn | no disponible | no disponible | 0.735 | no disponible en la informacion | no disponible |
+| Sazanami-ColBERT-310m | 310M | no disponible | 0.731 | no disponible en la informacion | no disponible |
 
-La model card senala que los datos de entrenamiento difieren: Sazanami-ColBERT-310m uso una traduccion japonesa de MS MARCO, mLateOn lista MIRACL y MLDR, y ruri-v3-310m se afino con unas 632.000 filas de ruri-v3-dataset-ft frente a las 120.184 de este modelo.
+La comparativa de los benchmarks advierte que las diferencias con ruri-v3-310m dependen de JaCWIR y que los modelos se entrenaron con datos distintos, por lo que no es una comparacion controlada.
 
 ## Limitaciones y advertencias
-
-- Solo soporta japones; no hay evaluacion ni soporte declarado para otros idiomas.
-- Rendimiento inferior a alternativas en JaGovFaqs (0.742 frente a 0.773 de ruri-v3-310m y 0.782 de Sazanami-ColBERT-310m), Mintaka (0.287 frente a 0.336) y MultiLongDoc a 512 tokens (0.300 frente a 0.359).
-- En MultiLongDoc a 8.192 tokens la variabilidad entre semillas es amplia (0.668-0.725) y queda por debajo de mLateOn (0.734).
-- La ventaja sobre ruri-v3-310m en la media de 512 tokens depende de una unica tarea, JaCWIR.
-- Los vectores de la version 0.2.0 no son compatibles con los de 0.1.0: cualquier indice previo debe reconstruirse.
-- La reduccion de vectores a un tercio mediante clustering Ward degrada las medias en 0.062 y 0.043 y no se recomienda; a la mitad, JaGovFaqs cae 0.049.
-- La combinacion con el modelo disperso muscari-ja-310m-sae mejora a 512 tokens pero empeora la media a 8.192 tokens.
-- El codigo de entrenamiento se verifico contra los scripts ejecutados, pero no se volvio a ejecutar en GPU, segun la propia model card.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los conjuntos de datos de ajuste fino (ruri-v3-dataset-ft, mqa-ja, JFWIR) antes de un despliegue en produccion.
-- No es un modelo generativo: no produce texto ni responde preguntas, solo genera representaciones para recuperacion.
-- El modelo tiene 42 descargas y 0 likes en el Hub, por lo que la validacion comunitaria es escasa.
+- Idiomas: solo japones; no se declara soporte de otras lenguas.
+- Rendimiento por debajo de la alternativa densa en JaGovFaqs (0.742 frente a 0.773), Mintaka (0.287 frente a 0.336) y MultiLongDoc a 512 tokens (0.300 frente a 0.359); el margen positivo depende de una unica tarea, JaCWIR.
+- Incompatibilidad de vectores entre versiones 0.1.0 y 0.2.0: cualquier indice construido con 0.1.0 debe reconstruirse.
+- La reduccion del numero de vectores solo funciona si se protegen los vectores del prompt (`num_protected_tokens=4`); de lo contrario se degrada la media.
+- Combinar con muscari-ja-310m-sae ayuda a 512 tokens pero empeora la media en documentos leidos a 8.192 tokens.
+- Licencia Apache 2.0: permite uso comercial, pero las garantias y responsabilidades se rigen por esa licencia; el autor no ha ejecutado de nuevo el entrenamiento completo tras la revision del codigo.
+- No se han publicado datos de sesgo, de tasas de error en dominios fuera de JMTEB-lite ni de latencia; el uso en produccion requiere evaluacion propia en el corpus objetivo.
+- El modelo es un encoder de recuperacion: no genera respuestas ni maneja instrucciones conversacionales, por lo que no sirve como modelo de chat ni como extractor generativo.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/tkhshtsh0917/astilbe-ja-310m
-- Pesos de la version anterior (v0.1.0): https://huggingface.co/tkhshtsh0917/astilbe-ja-310m/tree/v0.1.0
-- Repositorio de codigo astilbe v0.2.0: https://github.com/tkhshtsh0917/astilbe/tree/v0.2.0
+- Repositorio de codigo de entrenamiento: https://github.com/tkhshtsh0917/astilbe
+- Rama/etiqueta v1.0.0 del codigo: https://github.com/tkhshtsh0917/astilbe/tree/v1.0.0
+- Documentacion reproducible v0.2.2: https://github.com/tkhshtsh0917/astilbe/blob/v0.2.2/docs/reproduce.md
+- Changelog: https://github.com/tkhshtsh0917/astilbe/blob/v1.0.0/CHANGELOG.md
 - Documentacion: https://tkhshtsh0917.github.io/astilbe/
-- Changelog: https://github.com/tkhshtsh0917/astilbe/blob/v0.2.0/CHANGELOG.md
-- Guia de reproduccion del entrenamiento: https://github.com/tkhshtsh0917/astilbe/blob/v0.2.0/docs/reproduce.md
-- Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-pt-310m
+- Pesos de version 0.1.0: https://huggingface.co/tkhshtsh0917/astilbe-ja-310m/tree/v0.1.0
 - Modelo disperso complementario: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-sae
-- Conjunto de datos cl-nagoya/ruri-v3-dataset-ft: https://huggingface.co/datasets/cl-nagoya/ruri-v3-dataset-ft
-- Conjunto de datos hpprc/mqa-ja: https://huggingface.co/datasets/hpprc/mqa-ja
-- Conjunto de datos hotchpotch/JFWIR: https://huggingface.co/datasets/hotchpotch/JFWIR
+- Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-pt-310m
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

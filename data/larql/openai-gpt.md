@@ -2,87 +2,94 @@
 
 ## Resumen
 
-`larql/openai-gpt` es un contenedor VINDEX3 que empaqueta los pesos originales en F32 del modelo GPT-1 de OpenAI (publicado en 2018, 117 millones de parametros) junto con la estructura del modelo como un grafo ejecutable e inspeccionable. Lo desarrolla el usuario `larql` para su runtime LARQL, una herramienta de codigo abierto orientada a la inspeccion y ejecucion de modelos de lenguaje.
+`larql/openai-gpt` es un contenedor VINDEX3 publicado por `larql` que empaqueta los pesos originales en F32 del modelo GPT-1 de OpenAI (`openai-community/openai-gpt`, 117M de parametros, 2018) junto con la estructura del modelo como un grafo ejecutable e inspeccionable. No es un modelo nuevo ni un fine-tuning: los pesos se incluyen sin modificar y se anaden metadatos estructurales para que la herramienta LARQL pueda ejecutarlos y analizarlos.
 
-El contenedor no modifica los pesos: reproduce el modelo base `openai-community/openai-gpt` tal cual, pero anade soporte para capturas e intervenciones mediante LQL (el lenguaje de consulta de LARQL). Es relevante para investigadores que quieran inspeccionar el comportamiento interno de GPT-1, ejecutar intervenciones sobre el flujo residual o estudiar la arquitectura original de 2018 con un runtime moderno.
+El contenedor esta pensado para el runtime LARQL, una herramienta de inspeccion y ejecucion de modelos que permite generar texto y realizar capturas e intervenciones con su lenguaje de consulta LQL. La relevancia practica es acotada: sirve para estudiar o reproducir el comportamiento de GPT-1 (por ejemplo, su normalizacion del residual stream tras cada bloque de atencion y FFN, sin norma final) en un entorno instrumentado, no como modelo de produccion.
 
-Se trata de un modelo base de generacion de texto, sin plantilla de chat, y su uso esta restringido a CPU: no soporta Metal, exportacion a GGUF ni la operacion `INSERT` de compose. Requiere una version de LARQL posterior a v0.6.1, ya que esa arquitectura no esta soportada en las versiones publicadas hasta la fecha.
+El modelo es de tipo base: completa texto y no dispone de plantilla de chat. El repositorio ocupa unos 0,5 GB, se publico el 23 de diciembre de 2026 y no registra descargas ni likes. Requiere LARQL v0.7.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-1, 2018) |
-| Parametros totales | 117 millones |
+| Arquitectura | Transformer decoder-only (GPT-1); sin norma final, normalizacion del residual stream tras cada bloque de atencion y FFN |
+| Parametros totales | 117M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en F32 sin modificar) |
-| Idiomas soportados | no disponible (modelo base entrenado principalmente en ingles) |
+| Longitud de contexto | no disponible (no se indica en la informacion disponible) |
+| Tipos de cuantizacion | Pesos en F32 sin modificar; ejecucion opcional en Metal redondeando a F16; exportacion a GGUF no soportada |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Contenedor VINDEX3 con pesos F32 originales; no soporta exportacion a GGUF |
+| Formato de pesos | Contenedor VINDEX3 (pesos F32 originales + grafo ejecutable) |
+| Libreria | larql |
+| Modelo base | `openai-community/openai-gpt@1e0d4f3028acbffb47fe933cea64619c5ec1a002` |
+| Version minima de runtime | LARQL v0.7.0 |
 
 ## Arquitectura y entrenamiento
 
-GPT-1 es un transformer decoder-only de 117 millones de parametros publicado por OpenAI en 2018. Una particularidad destacada en la model card es que normaliza el flujo residual despues de cada escritura de atencion y de la FFN, y carece de normalizacion final. LARQL ejecuta ese bloque tal como esta declarado, sin sustituirlo por el de GPT-2.
+El contenedor envuelve GPT-1, un transformer decoder-only de 117M de parametros. La particularidad arquitectonica documentada es que GPT-1 normaliza el residual stream por si mismo despues de cada escritura de atencion y de la FFN, y carece de norma final; LARQL ejecuta ese bloque tal y como esta declarado, no con la variante de GPT-2. La ejecucion se realiza como un grafo ejecutable e inspeccionable, lo que permite consultar y modificar activaciones mediante LQL.
 
-El contenedor se genero a partir de la revision `1e0d4f3028acbffb47fe933cea64619c5ec1a002` del modelo base `openai-community/openai-gpt`. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio formato VINDEX3, que expone la estructura del modelo como un grafo ejecutable e inspeccionable.
+No se incluye en la informacion disponible detalle sobre datos de entrenamiento, numero de tokens, composicion del corpus, proceso de ajuste (RLHF, DPO u otro) ni innovaciones de entrenamiento. Tampoco se documenta el mecanismo de precision empleado en la prueba de exactitud (`hf-f64-accuracy/2`), que el contenedor supera en CPU segun se indica en `PROVENANCE.md`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo completado (modelo base, sin plantilla de chat).
-- Captura e intervenciones mediante LQL sobre el grafo del modelo.
-- Inspeccion de la estructura interna del modelo (atencion, FFN, flujo residual).
-- Ejecucion en CPU.
-- No soporta Metal, exportacion a GGUF ni la operacion `INSERT` de compose (se rechazan con un motivo explicito).
-- No dispone de plantilla de chat ni de modo conversacional.
-- Capacidades multilingues, tool calling, agentes y vision: no disponibles.
+- Generacion de texto autorregresiva y completado de secuencias (modelo base, sin plantilla de chat).
+- Captura e intervencion de activaciones mediante LQL (lenguaje de consulta de LARQL).
+- Inspeccion de la estructura interna del modelo a traves del grafo ejecutable.
+- Ejecucion en CPU; desde LARQL v0.8.0 es posible ejecutarlo en GPU de Apple con `larql run --metal`.
+- Carga por nombre corto con `larql pull openai-gpt` a partir de LARQL v0.8.0.
+- No soportado: exportacion a GGUF y `INSERT` de compose, que se rechazan con un motivo explicito.
+- No consta soporte de tool calling, razonamiento multi-paso, agentes, vision, audio ni modo "thinking". No hay informacion sobre capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion de interpretabilidad: el contenedor expone la estructura de GPT-1 como grafo ejecutable, lo que permite inspeccionar activaciones y pesos intermedios con LQL en un modelo pequeno y bien conocido.
-- Intervenciones sobre el flujo residual: LQL permite aplicar ediciones sobre componentes concretos (atencion, FFN) para estudiar como afectan a la generacion, algo util en experimentos de mecanistica interpretativa.
-- Docencia y ensenanza de arquitecturas transformer: al ejecutarse en CPU y con pesos F32 sin cuantizar, sirve para demostrar el funcionamiento interno de un transformer decoder-only clasico.
-- Reproducibilidad de experimentos: al fijar la revision exacta del modelo base y documentar los digests en `PROVENANCE.md`, facilita la replicacion de resultados en entornos de investigacion.
-- Pruebas de runtime LARQL: util como caso de prueba para validar el soporte de arquitecturas antiguas y el comportamiento del grafo en versiones posteriores a v0.6.1.
-- Analisis comparativo de normalizacion: permite estudiar empiricamente el efecto de la normalizacion residual por bloque sin normalizacion final propia de GPT-1 frente a variantes posteriores.
+- Analisis mecanistico de un transformer de 117M: inspeccionar activaciones en cada bloque con LQL para estudiar como se propaga la informacion en modelos pequenos y bien comprendidos.
+- Educacion y formacion en IA: ejecutar un GPT-1 real en CPU y visualizar su grafo para explicar atencion, FFN y normalizacion del residual stream sin depender de hardware especializado.
+- Reproducibilidad de experimentos historicos: comparar el comportamiento de GPT-1 con la implementacion de GPT-2 y verificar diferencias de normalizacion en igualdad de condiciones.
+- Intervenciones controladas: usar las capturas y modificaciones de LQL para experimentos de edicion de activaciones o analisis de sesgo interno, al estar el grafo expuesto de forma ejecutable.
+- Validacion de entornos LARQL: el contenedor supera la prueba `hf-f64-accuracy/2` en CPU, por lo que resulta util como caso de referencia al integrar o actualizar el runtime.
+- Prototipado de herramientas de interpretabilidad: dado que los pesos son F32 sin modificar y la estructura esta declarada de forma explicita, se puede usar como banco de pruebas para nuevas consultas LQL o visualizadores.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La unica metrica de precision documentada es la referencia a la prueba de conformidad del registro de LARQL, `hf-f64-accuracy/2`, superada en CPU. En ejecucion con Metal se indica que el redondeo a F16 produce un error maximo de log-probabilidad de 1,4e-2 hasta 300 tokens, frente a 1,3e-5 en CPU, y que el token mas probable difiere en 1 de 300 posiciones.
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 0.5 GB y los pesos estan en F32 (117M parametros, aproximadamente 0.47 GB en peso bruto).
-- GPU recomendadas: no aplica; la ejecucion soportada es solo en CPU.
-- Cabe en consumer GPU: no disponible; el runtime no soporta Metal y no se documenta soporte CUDA.
-- Opciones de despliegue: exclusivamente el runtime LARQL (`larql pull larql/openai-gpt` y `larql run larql/openai-gpt "..."`), en version posterior a v0.6.1. No soporta GGUF, por lo que no es compatible con llama.cpp, Ollama ni vLLM.
+- VRAM estimada: el repositorio ocupa aproximadamente 0,5 GB con pesos F32, por lo que cabe holgadamente en cualquier GPU de consumo (cifra orientativa, no publicada por el autor).
+- Ejecucion en CPU documentada: LARQL v0.7.0 o superior ejecuta generacion de texto y operaciones LQL en CPU.
+- GPU de Apple: soportada con `larql run --metal` desde LARQL v0.8.0, con precision reducida a F16.
+- No se documentan GPU NVIDIA recomendadas ni requisitos de memoria especificos.
+- Despliegue: la via documentada es LARQL (`larql run hf://larql/openai-gpt "..."` y `larql pull openai-gpt`). La exportacion a GGUF esta explicitamente no soportada, por lo que llama.cpp u Ollama no estan cubiertos por el contenedor. No consta soporte de vLLM ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Nota |
 |---|---|---|---|---|---|
-| larql/openai-gpt (este) | 117M | no disponible | MIT | VINDEX3 / LARQL (CPU) | Pesos F32 sin modificar, grafo inspeccionable, sin GGUF |
-| openai-community/openai-gpt | 117M | no disponible | MIT | PyTorch / Transformers | Modelo base original del que deriva este contenedor |
-| GPT-2 (117M) | 117M | 1024 tokens | MIT | PyTorch, GGUF, ONNX | Arquitectura posterior con normalizacion final; ampliamente soportado |
+| `larql/openai-gpt` | 117M | no disponible | VINDEX3 / LARQL (CPU, Metal) | MIT | Contenedor con grafo ejecutable e inspeccionable |
+| `openai-community/openai-gpt` | 117M | no disponible | Pesos PyTorch / Transformers | MIT | Modelo base original, sin grafo ni LQL |
+| GPT-2 (familia) | 124M en adelante | 1024 en versiones posteriores | Pesos PyTorch / Transformers, GGUF | MIT | Arquitectura distinta (con norma final); no es equivalente funcionalmente |
 
-La comparativa se limita a los datos disponibles; no se dispone de informacion sobre rendimiento comparado ni sobre otros contenedores VINDEX3 similares.
+No se dispone de comparativas de rendimiento publicadas para este contenedor frente a esas alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin plantilla de chat: no esta disenado para instrucciones ni conversacion multi-turno.
-- Requiere LARQL posterior a v0.6.1; las versiones publicadas hasta v0.6.1 no pueden ejecutar este contenedor.
-- Soporte limitado a CPU: no hay Metal, no hay exportacion a GGUF y la operacion `INSERT` de compose no esta soportada.
-- Riesgo de alucinacion propio de un modelo de 117M parametros de 2018, sin datos de alineacion documentados.
-- Idiomas soportados no documentados; el modelo base se entreno principalmente en ingles.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia MIT heredada del modelo base; no se anaden restricciones adicionales en el contenedor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser GPT-1 un modelo base de 2018, es razonable esperar sesgos en la generacion, pero no hay documentacion al respecto.
+- Riesgo de alucinacion: un modelo base de 117M sin ajuste de instrucciones no esta orientado a respuestas factuales fiables; no debe usarse para preguntas y respuestas sin verificacion.
+- Es un modelo base sin plantilla de chat: no responde a instrucciones formateadas como conversacion.
+- Precedencia de runtime: requiere LARQL v0.7.0 o superior; versiones previas no pueden ejecutar el contenedor. El nombre corto y la ejecucion en Metal requieren v0.8.0 o superior.
+- Funciones no disponibles: exportacion a GGUF y `INSERT` de compose no estan soportadas y se rechazan con un motivo.
+- Precision: en Metal se redondea a F16, con error de log-probabilidad maximo de 1,4e-2 hasta 300 tokens y divergencia de token top en 1 de 300 posiciones.
+- Licencia MIT: permite uso comercial, pero se recomienda conservar los textos de licencia del modelo base y del contenedor.
+- Sin datos publicados de benchmarks, idiomas soportados, contexto ni latencia; cualquier evaluacion en produccion debe medirse directamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/larql/openai-gpt
+- Contenedor en Hugging Face: https://huggingface.co/larql/openai-gpt
 - Modelo base: https://huggingface.co/openai-community/openai-gpt
-- Proyecto VINDEX3: https://vindex3.org
+- VINDEX3: https://vindex3.org
 - Repositorio LARQL: https://github.com/chrishayuk/larql
-- Procedencia y digests: https://huggingface.co/larql/openai-gpt/blob/main/PROVENANCE.md
+- Proceso de verificacion y digests: https://huggingface.co/larql/openai-gpt/blob/main/PROVENANCE.md
+- Licencia: https://huggingface.co/larql/openai-gpt/blob/main/LICENSE

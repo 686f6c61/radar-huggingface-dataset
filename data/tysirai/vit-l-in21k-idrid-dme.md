@@ -2,95 +2,105 @@
 
 ## Resumen
 
-ViT-L-IN21k-IDRiD-DME es un clasificador de imágenes médicas de retinografía para la detección del riesgo de edema macular diabético (DME), publicado por TysirAI bajo licencia Apache-2.0. El modelo combina un encoder Vision Transformer grande (ViT-L/16) preentrenado en ImageNet-21k y ajustado en ImageNet-1k, extraído de los pesos de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k`, con una cabeza lineal de regresión logística entrenada específicamente sobre el conjunto IDRiD.
+`tysirai/ViT-L-IN21k-IDRiD-DME` es un clasificador de imágenes de retina para la detección y graduación del edema macular diabético (DME) en tres niveles (grado 0 a 2), construido sobre un Vision Transformer grande. Lo publica TysirAI como modelo alojado (kind: hosted) con una interfaz propia de inferencia basada en la librería `tysirai` y pesos del encoder cargados externamente desde el repositorio de `timm`.
 
-La tarea es clasificación multiclase en tres grados de riesgo de DME (0 a 2). El encoder permanece congelado y la cabeza se ajustó sobre las 413 imágenes del split oficial de entrenamiento de IDRiD, con selección de la regularización mediante kappa cuadrática sobre 41 imágenes. El modelo se distribuye como un grafo "hosted" de la librería `tysirai`: el repositorio solo contiene la cabeza lineal, mientras que los pesos del encoder se cargan en tiempo de ejecución desde el repositorio de `timm` verificando su SHA-256.
+Técnicamente no entrena un ViT completo: congela el encoder `vit_large_patch16_224.augreg_in21k_ft_in1k` (preentrenado en ImageNet-21k y ajustado en ImageNet-1k, arquitectura ViT-L con parches de 16x16 y resolución 224x224) y le añade una única cabeza lineal de regresión logística ajustada con la receta `probe/1` sobre las 413 imágenes del split oficial de entrenamiento de IDRiD. El resultado es un modelo de clasificación multiclase muy ligero de entrenar y de inferir, con resultados declarados de kappa cuadrático 0,69, accuracy 74,76 %, balanced accuracy 60,56 % y F1 macro 60,47 % en el split de test de IDRiD.
 
-Es relevante como ejemplo de reutilización ligera de un backbone de visión preentrenado para una tarea clínica concreta con muy pocos datos etiquetados, y como referencia reproducible de un pipeline de evaluación sobre IDRiD. Su alcance es estrictamente de investigación: no está destinado a diagnóstico clínico.
+Es relevante ahora porque muestra un patrón de publicación reproducible para modelos médicos de nicho: interfaz tipada (`images` → `cls:logits`, `cls:probs`, `cls:label`), control de fidelidad numérica (tolerancias `atol`/`rtol` declaradas), verificación por SHA-256 de los pesos externos y un tablero público de resultados (`Retina-IDRiD-DME-Leaderboard-results@2026.1`). Su licencia Apache-2.0 en código y pesos facilita la experimentación, aunque el propio autor restringe el uso a investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-L/16, patch 16, resolución 224) con cabeza lineal de regresión logística |
-| Parametros totales | no disponible (el repositorio solo aloja la cabeza lineal; el encoder se carga externamente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificación de imágenes) |
+| Arquitectura | Vision Transformer (ViT-L, patch 16x16, 224x224) congelado + cabeza lineal de regresión logística |
+| Parametros totales | No disponible de forma explícita; el encoder es ViT-L/16 de timm (~304 M) y la cabeza lineal es de tamaño reducido |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificación de imagen); entrada de 224x224 píxeles por parche de 16x16 |
+| Tipos de cuantizacion | No disponible; el repo contiene solo la cabeza lineal y el encoder se carga en `safetensors` |
+| Idiomas soportados | No aplica (visión) |
 | Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: términos de acceso de ImageNet y CC-BY-4.0 (IDRiD) |
-| Formato de pesos | safetensors (cabeza lineal en el repo; encoder externo en `timm/vit_large_patch16_224.augreg_in21k_ft_in1k`) |
+| Formato de pesos | `safetensors` (cabeza lineal en el repo; encoder externo en `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` al commit `0930ab33`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer grande con parches de 16x16 y resolución de entrada de 224x224, preentrenado en ImageNet-21k y posteriormente ajustado en ImageNet-1k según el procedimiento descrito por Steiner et al. ("How to train your ViT?", TMLR 2022). Sobre ese encoder congelado se añade una cabeza de clasificación lineal implementada como regresión logística de scikit-learn sobre características estandarizadas, con la estandarización plegada dentro de la cabeza y regularización C = 1.
+El modelo es un ViT-L/16 en configuración `augreg_in21k_ft_in1k`: preentrenado con aumento de datos y regularización sobre ImageNet-21k y posteriormente fine-tuneado en ImageNet-1k, siguiendo el trabajo de Steiner et al. («How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers», TMLR 2022). El encoder se mantiene congelado durante la adaptación al dominio clínico y no se aloja en el repositorio del modelo: el grafo lo descarga desde `timm` en el commit fijado y verifica su SHA-256.
 
-El entrenamiento de la cabeza se realizó sobre las 413 imágenes del split oficial de entrenamiento de IDRiD para la tarea de riesgo de DME (grados 0 a 2). Como el split oficial no incluye validación, la elección de C se hizo mediante kappa cuadrática sobre 41 de esas imágenes con semilla 0. El encoder no se modificó ni se reentrenó; los pesos se cargan desde el repositorio de `timm` en el commit `0930ab3308b84cb2ae091a4a80703c459412a4c7` y se verifica su SHA-256 en tiempo de carga. La receta de ajuste está documentada en `src/tysirai/packs/retina/recipes/vitl-in21k-idrid-dme-v1.yaml`.
+La adaptación a IDRiD es una sonda lineal: sobre las características estandarizadas del encoder se ajusta una regresión logística de scikit-learn (estandarización plegada en la cabeza, C = 1) con las 413 imágenes del split oficial de entrenamiento de IDRiD. Al no existir split de validación oficial, el valor de C se eligió por kappa cuadrático sobre 41 de esas imágenes con semilla 0. No hay datos publicados de refinamiento por RLHF/DPO, aumento de datos aplicado en la adaptación ni número de tokens de entrenamiento adicionales, ya que solo se entrena la cabeza. La receta está en `src/tysirai/packs/retina/recipes/vitl-in21k-idrid-dme-v1.yaml`.
 
 ## Capacidades
 
-- Clasificación multiclase de imágenes de retinografía en tres grados de riesgo de edema macular diabético (0, 1 y 2).
-- Salida de logits (`cls:logits`), probabilidades (`cls:probs`) y etiqueta predicha (`cls:label`) por imagen en un lote.
-- Extracción implícita de características visuales mediante el backbone ViT-L/16 preentrenado en ImageNet-21k e ImageNet-1k.
-- Inferencia por lotes (`Tensor(B, C)`), adecuada para procesar conjuntos de retinografías.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de visión de una sola pasada.
-- No dispone de modo de razonamiento ni de salidas de texto.
+- Clasificación multiclase de imágenes de fondo de retina en tres grados de riesgo de edema macular diabético (IDRiD DME, grado 0 a 2).
+- Salidas tipadas: `cls:logits` (Tensor BxC), `cls:probs` (probabilidades, opcional) y `cls:label` (índice int64, opcional).
+- Inferencia por lotes sobre entradas de imagen mediante `tysirai.load("hf://tysirai/ViT-L-IN21k-IDRiD-DME@v1")` y llamada `model(images=images)`.
+- Extracción implícita de representaciones visuales a través del encoder ViT-L/16 congelado (útil si se reutiliza el backbone).
+- Sin capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión generalista, audio ni modo de pensamiento: es exclusivamente un clasificador de imágenes.
 
 ## Casos de uso
 
-- Tamizado automatizado de retinografías en investigación clínica: el modelo asigna un grado de riesgo de DME (0 a 2) a cada imagen, lo que permite priorizar revisiones en estudios poblacionales con grandes volúmenes de retinografías.
-- Validación reproducible de pipelines de clasificación médica: al cargar el encoder desde `timm` con verificación de SHA-256 y documentar la receta de ajuste, sirve como referencia para comparar experimentos sobre IDRiD.
-- Estudio de transferencia con pocos datos: con solo 413 imágenes de entrenamiento y encoder congelado, es un caso práctico para evaluar hasta dónde llega el ajuste de una cabeza lineal sobre un backbone preentrenado.
-- Análisis de calibración y métricas clínicas: las salidas de probabilidades permiten calcular kappa cuadrática, sensibilidad balanceada y F1 macro, métricas relevantes en evaluación de modelos médicos.
-- Integración en cuadernos y scripts de investigación: la API `tysirai.load("hf://tysirai/ViT-L-IN21k-IDRiD-DME@v1")` devuelve logits, probabilidades y etiquetas en una sola llamada, lo que simplifica la evaluación sobre el split de test de IDRiD.
-- Docencia y formación en visión médica: como ejemplo mínimo de reutilización de un ViT preentrenado para una tarea clínica concreta, con trazabilidad completa de pesos, datos y licencias.
+- Cribado inicial de retinopatía diabética en telemedicina: el modelo recibe fotografías de fondo de ojo de 224x224 y devuelve una probabilidad por grado de DME; su coste de inferencia reducido (una pasada por un ViT-L ya congelado) permite procesar lotes grandes en una campaña de cribado y priorizar las derivaciones a oftalmología.
+- Triage en programas de salud pública: con kappa cuadrático 0,69 y balanced accuracy 60,56 %, puede servir como filtro de segunda lectura que señale casos con probabilidad alta de DME grado 1 o 2 para revisión humana, nunca para decisión clínica automática.
+- Análisis retrospectivo de cohortes de imágenes almacenadas: aplicable a archivos históricos de retinografía para etiquetar automáticamente estudios con grado de DME y habilitar estudios epidemiológicos o control de calidad de claims.
+- Validación comparativa en modelos de investigación oftalmológica: útil como baseline de sonda lineal sobre ViT-L/16 para medir si un nuevo backbone (ViT-MAE, DINOv2, RETFound) mejora la clasificación de DME con los mismos splits y métricas (kappa cuadrático, F1 macro, balanced accuracy).
+- Integración en pipelines de MLOps de imagen médica: la interfaz tipada, la tolerancia de fidelidad documentada (`atol` 0,01 para logits y 0,001 para probs) y la verificación por SHA-256 facilitan pruebas de regresión y despliegue reproducible.
+- Educación y auditoría de modelos médicos: el modelo sirve como ejemplo canónico de cómo publicar un resultado reproductible con receta, pesos externos verificados y una tarjeta generada desde un YAML de configuración.
+- Uso en aplicaciones de investigación asistida por ordenador: en un notebook, clasificar un directorio de retinografías con etiqueta y probabilidad por imagen y exportar CSV para análisis estadístico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split de test oficial de IDRiD (protocolo `retina/idrid-dme@v1`):
+Resultados declarados por el autor en la model card (dataset IDRiD, split test, revisión v1; run `afde8c9f46fc51e6` del tablero `tysirai/Retina-IDRiD-DME-Leaderboard-results@2026.1`). Las métricas figuran como no verificadas (`verified: false`).
 
-| Metrica | Valor |
-|---|---|
-| Kappa cuadratica | 0.685 (intervalo del 95 %: 0.541 a 0.811) |
-| Exactitud (accuracy) | 0.748 |
-| Exactitud balanceada | 0.606 |
-| F1 macro | 0.605 |
+| Metrica | Valor | Dataset y split |
+|---|---|---|
+| Kappa cuadrático | 0,69 (0,685; IC 95 % 0,541 a 0,811 segun notas) | IDRiD test, revisión v1 |
+| Accuracy | 74,76 % | IDRiD test, revisión v1 |
+| Balanced accuracy | 60,56 % | IDRiD test, revisión v1 |
+| F1 macro | 60,47 % | IDRiD test, revisión v1 |
+| Kappa cuadrático (promedio) | 0,69 | retina/idrid-dme@v1 average, tablero 2026.1 |
+| Accuracy (promedio) | 74,76 % | retina/idrid-dme@v1 average, tablero 2026.1 |
+| Balanced accuracy (promedio) | 60,56 % | retina/idrid-dme@v1 average, tablero 2026.1 |
+| F1 macro promedio | 60,47 % | retina/idrid-dme@v1 average, tablero 2026.1 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No hay resultados comparativos con otros modelos publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 0.0 GB porque solo contiene la cabeza lineal; el encoder ViT-L/16 se descarga aparte desde `timm`.
-- GPU recomendadas: no disponible. Al tratarse de un ViT-L/16 a 224x224, la inferencia es viable en GPU de consumo, pero no se especifican modelos concretos en la documentación.
-- Cabe en GPU de consumo: no disponible como dato explícito; el backbone ViT-L/16 es un modelo de visión de tamaño medio, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: la librería `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-IDRiD-DME@v1")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de visión de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la información del modelo. Al no alojarse el encoder en el repositorio y declarar el recuento de parámetros sin verificar, no se puede inferir un consumo exacto; de forma general, un ViT-L/16 en precisión reducida de entrada suele requerir del orden de varios GB de VRAM, pero se trata de una estimación no respaldada por la tarjeta.
+- GPU recomendadas: no disponibles. La tarjeta no enumera GPU soportadas ni probadas.
+- Ejecución en GPU de consumo: no confirmada. El tamaño del encoder (ViT-L/16 de timm) sugiere que puede caber en GPUs de consumo modernas en fp16, pero no hay dato oficial.
+- Despliegue: la interfaz documentada es la librería `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-IDRiD-DME@v1")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo visual.
+- Latencia y throughput: no disponibles.
+- Dependencias: descarga del `model.safetensors` de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab33`, con verificación de SHA-256; es necesario acceso de red al primer uso.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia estructural, el backbone utilizado es `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` (ViT-L/16, Apache-2.0), pero no se ofrecen métricas de otros clasificadores de DME sobre IDRiD para comparar.
+No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia de la misma familia, el propio modelo comparte encoder con `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` (Apache-2.0, clasificador de ImageNet-1k con 1 000 clases) y con el ViT-L/16 original de Google Research (Apache-2.0), pero no hay datos de rendimiento de estos en IDRiD para establecer una comparación cuantitativa.
 
-| Modelo | Parametros | Contexto | Rendimiento en IDRiD | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ViT-L-IN21k-IDRiD-DME | no disponible (encoder externo ViT-L/16 + cabeza lineal) | no aplica (visión 224x224) | kappa cuadrática 0.685; accuracy 0.748 | Apache-2.0 | Hugging Face (repo `tysirai/ViT-L-IN21k-IDRiD-DME`) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| tysirai/ViT-L-IN21k-IDRiD-DME | Clasificación DME (3 clases) | No disponible | Imagen 224x224 | Apache-2.0 | Hugging Face (tarjeta presente) |
+| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | Clasificación ImageNet-1k | ~304 M (ViT-L/16) | Imagen 224x224 | Apache-2.0 | Hugging Face / timm |
+| Google Research ViT-L/16 (original) | Clasificación ImageNet-21k | ~304 M (ViT-L/16) | Imagen 224x224 | Apache-2.0 | GitHub / Hugging Face |
+| Alternativas específicas de DME | Clasificación DME | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: la model card indica explícitamente "Research use only; not for diagnosis". No debe emplearse para diagnóstico clínico ni para decisiones médicas.
-- Entrenamiento con muy pocos datos: la cabeza se ajustó sobre 413 imágenes de IDRiD, lo que limita la generalización a otras poblaciones, dispositivos de captura o condiciones de iluminación.
-- Métricas moderadas: exactitud balanceada de 0.606 y F1 macro de 0.605 indican un rendimiento desigual entre clases; el intervalo de confianza del kappa (0.541 a 0.811) es amplio.
-- Selección de hiperparámetros sobre un subconjunto pequeño (41 imágenes) por ausencia de split de validación oficial, lo que introduce riesgo de sobreajuste en la elección de C.
-- Dependencia de pesos externos: el encoder no se aloja en el repositorio del modelo; la inferencia requiere descargar `model.safetensors` de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab33` y verificar su SHA-256.
-- Riesgo de alucinación y sesgos: no aplica el concepto de alucinación de texto, pero sí existen sesgos potenciales derivados de los datos de preentrenamiento (ImageNet) y del conjunto IDRiD, que no se documentan en la información disponible.
-- Restricciones de licencia: código y pesos bajo Apache-2.0, pero los datos de entrenamiento están sujetos a los términos de acceso de ImageNet y a CC-BY-4.0 (IDRiD); el uso comercial puede requerir revisar esas condiciones.
-- Sin soporte multilingüe ni de texto: es un clasificador de imágenes; no procesa lenguaje natural.
-- Repositorio sin descargas ni likes en el momento de la consulta y con fecha de creación futura en los metadatos (2026-12-23), lo que sugiere un estado muy incipiente o datos de publicación anómalos.
+- Uso restringido: la propia tarjeta indica «Research use only; not for diagnosis». No debe utilizarse para diagnóstico clínico ni para decisiones de tratamiento.
+- Rendimiento modesto en clases desbalanceadas: balanced accuracy 60,56 % y F1 macro 60,47 % frente a accuracy 74,76 %, lo que indica que dos clases se detectan peor que la clase mayoritaria. En cribados con prevalencia baja el número de falsos negativos puede ser alto.
+- Tamaño de entrenamiento muy reducido: la cabeza se ajustó con 413 imágenes de IDRiD y el hiperparámetro C se seleccionó sobre 41 de ellas; no hay split de validación independiente, por lo que el riesgo de sobreajuste es apreciable.
+- Validación externa inexistente: no hay resultados en datasets distintos de IDRiD; la generalización a otras cámaras, poblaciones o protocolos de captura no está medida.
+- Métricas no verificadas: el autor marca `verified: false` en todas las métricas y el intervalo de confianza del kappa (0,541 a 0,811) es amplio.
+- Dependencia de despliegue: los pesos del encoder no se alojan en el repositorio, por lo que la reproducibilidad depende de la disponibilidad de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab33` y de la correcta verificación de SHA-256.
+- Licencia de datos: los datos de entrenamiento tienen términos de acceso de ImageNet y CC-BY-4.0 (IDRiD), que deben respetarse aunque los pesos sean Apache-2.0.
+- Idiomas: no aplica, pero no hay soporte para texto ni para otras modalidades; no es un modelo multimodal generalista.
+- Entrada fija de 224x224: la resolución de las retinografías se reduce o recorta antes de la inferencia, lo que puede afectar a lesiones pequeñas.
+- Sesgo de dominio: el entrenamiento con 413 imágenes de una única cohorte clínica no permite garantizar equidad entre subgrupos demográficos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-IDRiD-DME
-- Encoder externo (timm): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
-- Paper de referencia: Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022
-- Código original de ViT: https://github.com/google-research/vision_transformer
-- Pesos del encoder (commit fijado): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k/resolve/0930ab3308b84cb2ae091a4a80703c459412a4c7/model.safetensors
+- Modelo en Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-IDRiD-DME
+- Tablero de resultados (dataset): https://huggingface.co/datasets/tysirai/Retina-IDRiD-DME-Leaderboard-results/tree/2026.1
+- Dataset de clasificación IDRiD: https://huggingface.co/datasets/tysirai/IDRiD-Cls
+- Encoder en timm: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
+- Peso del encoder en el commit fijado: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k/resolve/0930ab3308b84cb2ae091a4a80703c459412a4c7/model.safetensors
+- Código original del ViT (Google Research): https://github.com/google-research/vision_transformer
+- Paper de referencia: Steiner et al., How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers, TMLR 2022

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-`singhabhishekkk/apprentice-qwen35-4b-lora-document-types` es un adaptador LoRA de PEFT entrenado sobre el modelo base Qwen/Qwen3.5-4B para una tarea muy concreta: clasificar un documento en una de diez categorias (ADVE, Email, Form, Letter, Memo, News, Note, Report, Resume, Scientific) a partir de su texto OCR. Lo publica el usuario singhabhishekkk dentro de un proyecto llamado "apprentice" orientado a evaluar adaptadores pequenos frente a prompts optimizados de modelos comerciales.
+Apprentice Qwen3.5-4B LoRA (document type classification) es un adaptador LoRA publicado por el usuario singhabhishekkk sobre el modelo base Qwen/Qwen3.5-4B. Su unica funcion es clasificar un documento en una de diez categorias predefinidas (ADVE, Email, Form, Letter, Memo, News, Note, Report, Resume y Scientific) a partir del texto OCR del documento. El adaptador se ha entrenado con 140 ejemplos anotados extraidos del dataset anirudh1112/corrected-tobacco-dataset-with-ocr y sigue el formato exacto del prompt de clasificacion de icereed/paperless-gpt.
 
-El adaptador se ha entrenado con 140 ejemplos "golden" derivados del dataset `anirudh1112/corrected-tobacco-dataset-with-ocr` (una version corregida de Tobacco3482 con OCR), usando exactamente el prompt de clasificacion que envia la herramienta icereed/paperless-gpt, con el texto OCR truncado a unos 4.000 caracteres. El resultado reportado por el autor es de 80,00% de exact match sobre 60 filas retenidas, comparable al prompt optimizado con GEPA sobre claude-haiku-5-5 (80,56% de media en 3 semillas) y por encima del Qwen3.5-4B sin ajustar (71,67%).
+El interes practico es que reproduce el rendimiento de un prompt optimizado con GEPA sobre claude-haiku-5-5 (80,00 frente a 80,56 de exact match en 60 filas reservadas) con un adaptador de 0,2 GB que se sirve sobre un modelo abierto de 4.000 millones de parametros y licencia Apache 2.0, lo que permite ejecutar la clasificacion en local sin depender de una API de terceros.
 
-Su relevancia es acotada pero clara: demuestra que un LoRA de rango bajo sobre un modelo de 4B puede igualar en una tarea de clasificacion documental a un prompt cuidadosamente optimizado de un modelo frontera, con un coste de entrenamiento minimo (una ejecucion en GPU de Colab con Unsloth en 4 bits). El tamano del repositorio es de 0,2 GB, coherente con un adaptador y no con pesos completos.
+El alcance es deliberadamente reducido: un unico campo, un unico idioma de entrada (ingles) y una evaluacion de 60 filas. Es un adaptador experimental para integrar en pipelines de gestion documental como paperless-ngx, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | No disponible (adaptador LoRA r=16 sobre base de 4B) |
+| Arquitectura | LoRA (PEFT) sobre un transformer decoder-only Qwen3.5-4B; rango r=16, alpha 16 |
+| Parametros totales | No disponible el desglose del adaptador; el modelo base Qwen/Qwen3.5-4B tiene 4.000 millones de parametros (dato de la denominacion del modelo base, no publicado en la model card) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el prompt trunca el OCR a ~4.000 caracteres) |
-| Tipos de cuantizacion | Entrenado con Unsloth en 4 bits; cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | No disponibles (el prompt de la tarea esta en ingles) |
+| Longitud de contexto | No disponible en la model card; el OCR de entrada se recorta a unos 4.000 caracteres |
+| Tipos de cuantizacion | Entrenado con Unsloth en 4 bits; el adaptador se distribuye en safetensors y puede aplicarse sobre el base en cuantizaciones habituales (no detalladas) |
+| Idiomas soportados | No disponibles de forma explicita; la model card indica que el prompt se rellena en ingles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
+| Formato de pesos | PEFT/safetensors (adaptador LoRA); el base es Qwen/Qwen3.5-4B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 16 aplicado sobre Qwen/Qwen3.5-4B. El entrenamiento se realizo con Unsloth en cuantizacion de 4 bits sobre una GPU de Colab, durante 3 epocas, con learning rate 2e-4, batch size 2 y acumulacion de gradiente 4. La particion train/eval se fijo con semilla 42 sobre 200 filas muestreadas, resultando en 140 ejemplos de entrenamiento y 60 de evaluacion; el autor indica que la misma particion se ha usado para todos los modelos comparados en la tarea.
+Se trata de un adaptador LoRA de bajo rango aplicado sobre el modelo base Qwen/Qwen3.5-4B. La model card especifica r=16 y alpha=16, con 3 epocas, tasa de aprendizaje 2e-4, batch de 2 con acumulacion de gradiente de 4 y cuantizacion de 4 bits de Unsloth sobre GPU de Colab. El adaptador ocupa 0,2 GB en el repositorio.
 
-La innovacion tecnica no esta en la arquitectura sino en el diseno experimental: el adaptador se entrena y evalua con el prompt literal que envia paperless-gpt (idioma ingles, lista de tipos permitidos, titulo vacio y texto OCR limitado a unos 4.000 caracteres), de modo que la comparacion con modelos comerciales mide el mismo contrato de entrada. No se mencionan tecnicas de RLHF, DPO ni decodificacion especulativa en la informacion disponible.
+Los datos de entrenamiento son 140 ejemplos ("golden examples") derivados del dataset anirudh1112/corrected-tobacco-dataset-with-ocr, con una particion fija de semilla 42 sobre 200 filas muestreadas (140 de entrenamiento y 60 de evaluacion), identica para todos los modelos comparados en la tarea. La entrada es el prompt literal de clasificacion de tipos documentales de icereed/paperless-gpt, rellenado con el idioma "English", la lista de tipos permitidos, un titulo vacio y el texto OCR truncado a unos 4.000 caracteres. No se menciona RLHF, DPO ni otras fases de alineamiento adicionales; la tarea es de ajuste supervisado puro. El adaptador corresponde a un unico entrenamiento con una unica semilla, fechado el 2026-07-10.
 
 ## Capacidades
 
-- Clasificacion de documentos en diez categorias fijas: ADVE, Email, Form, Letter, Memo, News, Note, Report, Resume y Scientific.
-- Procesamiento de texto OCR como entrada, con truncado a aproximadamente 4.000 caracteres.
-- Generacion de la etiqueta de tipo documental como salida de texto, siguiendo el formato del prompt de paperless-gpt.
-- Capacidad de generacion de texto heredada del modelo base Qwen3.5-4B, aunque el adaptador esta especializado en la tarea de clasificacion.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales especificas del adaptador.
-- Capacidades multilingues: no disponibles; la tarea y el prompt estan definidos en ingles.
+- Clasificacion de un documento en una de diez categorias: ADVE, Email, Form, Letter, Memo, News, Note, Report, Resume y Scientific.
+- Consumo de texto OCR en ingles con una ventana de entrada de aproximadamente 4.000 caracteres.
+- Adherencia a un formato de prompt concreto: el prompt de icereed/paperless-gpt con idioma, lista de tipos, titulo y texto OCR.
+- Integracion con entornos de inferencia compatibles con PEFT (libreria peft, transformers) y con runtimes que soportan adaptadores LoRA.
+- No soporta tool calling, agentes, modo de razonamiento extendido, vision, audio ni generacion libre: la model card no documenta ninguna de estas capacidades y el ajuste esta orientado a una unica salida de clasificacion.
 
 ## Casos de uso
 
-- Clasificacion automatica de documentos en paperless-ngx: el adaptador puede sustituir la llamada a un modelo comercial en el flujo de paperless-gpt para asignar el tipo documental a partir del OCR, reduciendo coste y dependencia de API externas.
-- Etiquetado masivo de archivos historicos: sobre un fondo documental ya digitalizado con OCR, el adaptador permite procesar lotes en local con un modelo de 4B y asignar tipos documentales sin enviar datos a terceros.
-- Clasificacion previa a la extraccion de metadatos: como primer paso de un pipeline, el tipo documental predicho puede condicionar que extractor de campos se aplica despues (por ejemplo, un parser distinto para Form que para Letter).
-- Enrutamiento de correspondencia: en un buzon de entrada documental, distinguir Email, Letter, Memo y News permite dirigir cada documento al departamento o cola de revision correspondiente.
-- Filtrado de documentos cientificos y curriculos: la clase Scientific y Resume pueden usarse para separar automaticamente material de investigacion y candidaturas del resto del archivo.
-- Evaluacion comparativa de prompts frente a fine-tuning: el adaptador sirve como referencia reproducible en tareas de clasificacion documental para medir si un LoRA pequeno iguala a un prompt optimizado de un modelo frontera.
-- Prototipado en entornos con GPU limitada: al ser un adaptador de 0,2 GB sobre una base de 4B, permite experimentar con clasificacion documental en una unica GPU consumer.
+- Clasificacion automatica en paperless-ngx: el adaptador rellena el campo de tipo documental de cada documento ingerido ejecutando el prompt de icereed/paperless-gpt sobre el texto OCR, sin coste de API.
+- Enrutado de correo y correspondencia entrante: distinguir entre Email, Letter, Memo y Note para dirigir cada documento a la cola o al flujo de revision correspondiente.
+- Separacion de formularios y documentacion administrativa: identificar Form y ADVE para enviar los documentos a procesos de extraccion de campos estructurados.
+- Triaje de curriculos: detectar la categoria Resume y desviar el documento a un pipeline de extraccion de datos candidato.
+- Clasificacion de literatura tecnica y cientifica: separar Scientific y Report para indexar en un repositorio de conocimiento o en un buscador documental.
+- Etiquetado retrospectivo de archivos: reprocesar el texto OCR ya almacenado de un fondo documental (por ejemplo, el dataset Tobacco3482) para poblar metadatos de tipo documental a escala.
+- Prueba de concepto de sustitucion de API: validar en local una alternativa de coste cero frente a modelos como claude-haiku-5-5 o gpt-5.4-mini en la misma tarea, antes de comprometerse en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 60 filas retenidas, metrica exact match, con la misma particion para todas las filas:
+Evaluacion sobre 60 filas reservadas, exact match, con la misma particion para todas las filas. Un fila equivale a 1,67 puntos.
 
-| Sistema | Exact match (%) |
-|---|---|
-| claude-haiku-5-5, prompt original de paperless-gpt | 76,67 |
-| claude-haiku-5-5, prompt optimizado con GEPA (media de 3 semillas) | 80,56 (rango 80,00-81,67) |
-| Qwen3.5-4B sin ajustar | 71,67 |
-| Qwen3.5-4B con este adaptador LoRA | 80,00 |
+| Sistema | Exact match (%) | Fecha | Semillas |
+|---|---|---|---|
+| claude-haiku-5-5, prompt original de paperless-gpt | 76,67 | diciembre 2026 | no disponible |
+| claude-haiku-5-5, GEPA-optimizado | 80,56 (rango 80,00-81,67) | diciembre 2026 | media de 3 |
+| Qwen3.5-4B sin ajustar | 71,67 | no disponible | no disponible |
+| Qwen3.5-4B ajustado (este adaptador) | 80,00 | 2026-07-10 | 1 |
+| gpt-5.4-mini, prompt original | 78,33 | 2026-07-10 | 1 |
+| gpt-5.4-mini, optimizado | 81,67 | 2026-07-10 | 1 |
 
-El autor advierte que una fila equivale a 1,67 puntos, por lo que diferencias de una o dos filas son ruido. El adaptador y el prompt optimizado estan practicamente empatados en esta prueba. El adaptador corresponde a una unica ejecucion de entrenamiento con una semilla (2026-07-10), mientras que las ejecuciones de claude-haiku-5-5 son de diciembre de 2026. Una version anterior de la model card comparaba con gpt-5.4-mini (2026-07-10): 78,33 con prompt original y 81,67 con prompt optimizado, una semilla.
+El propio autor advierte que una diferencia de una o dos filas es ruido y que una mejora de 8,33 puntos (5 filas) solo es interpretable de forma indicativa con semilla unica. El adaptador empata practicamente con el prompt GEPA-optimizado de claude-haiku-5-5 en esta muestra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al cargar sobre Qwen3.5-4B en 4 bits, el modelo base ocupa del orden de 2-3 GB de pesos, mas overhead de contexto y runtime.
-- GPU recomendadas: no especificadas por el autor; el entrenamiento se realizo en una GPU de Colab con Unsloth en 4 bits.
-- Cabe en GPU consumer: si, al tratarse de un modelo base de 4B en cuantizacion de 4 bits; no se detallan modelos concretos de GPU.
-- Opciones de despliegue: carga con PEFT sobre `Qwen/Qwen3.5-4B` o servicio local con un runtime compatible con adaptadores; no se listan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM estimada: no disponible de forma explicita; el adaptador pesa 0,2 GB y el base Qwen3.5-4B en cuantizacion de 4 bits ronda los 2,5-3 GB de VRAM, una estimacion derivada del tamano del modelo base y no publicada por el autor.
+- GPU recomendadas: cualquier GPU con capacidad de inferencia del base; el autor uso una GPU de Colab para el entrenamiento (modelo concreto no especificado).
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas de 8 GB o mas con el base en 4 bits (estimacion no verificada por el autor).
+- Opciones de despliegue: transformers + peft (ejemplo de codigo en la model card) o cualquier runtime habilitado para adaptadores LoRA. No se documentan recetas de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / sistema | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea (60 filas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3.5-4B + LoRA) | Base 4B + adaptador LoRA r=16 | No disponible | 80,00% exact match (60 filas) | apache-2.0 | Hugging Face, 0,2 GB |
-| Qwen3.5-4B sin ajustar | 4B | No disponible | 71,67% exact match | No disponible | Modelo base en Hugging Face |
-| claude-haiku-5-5 con prompt de paperless-gpt | No disponible | No disponible | 76,67% exact match | Propietaria | API comercial |
-| claude-haiku-5-5 con prompt optimizado GEPA | No disponible | No disponible | 80,56% (media de 3 semillas) | Propietaria | API comercial |
-| gpt-5.4-mini (prompt original / optimizado) | No disponible | No disponible | 78,33% / 81,67% (una semilla) | Propietaria | API comercial |
+| Este adaptador (sobre Qwen3.5-4B) | 4.000 M (base) + LoRA r=16 | Recorte a ~4.000 caracteres de OCR | 80,00 | apache-2.0 | Hugging Face, 52 descargas |
+| Qwen3.5-4B sin ajustar | 4.000 M (base) | No disponible | 71,67 | no disponible en la model card | Hugging Face (Qwen/Qwen3.5-4B) |
+| claude-haiku-5-5 (prompt GEPA) | no disponible | no disponible | 80,56 (media de 3) | propietaria | API de Anthropic |
+| gpt-5.4-mini (prompt optimizado) | no disponible | no disponible | 81,67 (1 semilla) | propietaria | API de OpenAI |
+
+No se dispone de datos de otros adaptadores abiertos para la misma tarea de clasificacion de tipos documentales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluado sobre solo 60 filas y para un unico campo (el tipo documental); el propio autor recomienda revalidar sobre los tipos de documento propios de paperless-ngx antes de usar en produccion.
-- Entrenado con 140 ejemplos de un unico dataset (Tobacco3482 corregido con OCR); el dominio es limitado y puede no generalizar a otros fondos documentales, idiomas o calidades de OCR.
-- Una sola ejecucion de entrenamiento con una semilla; no hay estimacion de varianza del adaptador.
-- La comparacion con modelos comerciales usa ejecuciones de fechas distintas y, en el caso de gpt-5.4-mini, una sola semilla.
-- El prompt de la tarea esta en ingles y el OCR se trunca a unos 4.000 caracteres; documentos mas largos o en otros idiomas pueden degradar el rendimiento.
-- Licencia apache-2.0 para el adaptador, pero el uso queda sujeto tambien a la licencia del modelo base Qwen/Qwen3.5-4B, no detallada en la informacion proporcionada.
-- Riesgo de alucinacion de etiquetas fuera de la lista permitida no evaluado en la informacion disponible.
-- No se documentan sesgos conocidos ni evaluaciones de robustez frente a OCR ruidoso.
+- Evaluacion sobre 60 filas y un unico campo: la model card recomienda revalidar sobre los tipos documentales propios de paperless-ngx antes de usar en produccion.
+- Un sola semilla de entrenamiento (2026-07-10); las comparativas con claude-haiku-5-5 y gpt-5.4-mini se hicieron en fechas distintas y con protocolos de semillas diferentes.
+- Degradacion posible de precision al aplicar el adaptador: no se documentan curvas de entrenamiento ni metricas de validacion por clase.
+- Entrada en ingles y recorte del OCR a unos 4.000 caracteres: los documentos con OCR en otro idioma o mas extensos pueden perder senal.
+- Dependencia estricta del formato de prompt de icereed/paperless-gpt; modificar la plantilla puede degradar el resultado porque el adaptador se ajusto sobre ese texto literal.
+- Ajuste sobre 140 ejemplos derivados de un dataset especifico (Tobacco3482 con OCR corregido), con el sesgo de dominio y etiquetado de esa fuente.
+- Licencia Apache 2.0 para el adaptador; el uso comercial esta permitido, pero la licencia del modelo base es un dato no disponible en la model card y debe verificarse.
+- El codigo de ejemplo de la model card emplea AutoModelForImageTextToText, que carga la clase multimodal del modelo base; para esta tarea de solo texto y clasificacion conviene confirmar en el entorno que el uso es homogeneo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/singhabhishekkk/apprentice-qwen35-4b-lora-document-types
-- Repositorio del benchmark y metodo: https://github.com/singhabhishekkk/apprentice-benchmark/tree/main/tasks/document-type-classification
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/anirudh1112/corrected-tobacco-dataset-with-ocr
-- Proyecto paperless-gpt (prompt de referencia): https://github.com/icereed/paperless-gpt
+- Dataset: https://huggingface.co/datasets/anirudh1112/corrected-tobacco-dataset-with-ocr
+- Repositorio de la tarea y metodos: https://github.com/singhabhishekkk/apprentice-benchmark/tree/main/tasks/document-type-classification
+- GitHub del autor: https://github.com/singhabhishekkk
+- LinkedIn del autor: https://www.linkedin.com/in/singhabhishek2308
+- Apprentice: https://runapprentice.com
+- Proyecto paperless-gpt: https://github.com/icereed/paperless-gpt

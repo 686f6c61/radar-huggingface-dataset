@@ -2,91 +2,101 @@
 
 ## Resumen
 
-`lopegero/asm-llm-qwen3-q8` es un paquete publicado en Hugging Face que combina un ejecutor de LLM escrito en ensamblador x86-64 puro (`asm-llm`, binario ELF estatico de 18 KB) con dos ficheros de pesos Qwen3 convertidos a un formato propietario denominado `.asmbin` en cuantizacion Q8_0: Qwen3 0.6B (643 MB) y Qwen3 1.7B (1,8 GB). El objetivo del proyecto es ejecutar modelos Qwen3 en CPU x86-64 sin GPU, sin CUDA y sin dependencias de librerias compartidas, lo que reduce el despliegue a un binario y un fichero de pesos.
+`asm-llm-qwen3-q8` es un paquete de inferencia que combina un ejecutor de modelos de lenguaje escrito en ensamblador x86-64 puro (`asm-llm`, ELF estático de 18.144 bytes) con dos modelos Qwen3 de la familia de Alibaba cuantizados a Q8_0 en un formato propio llamado `.asmbin`: Qwen3 0.6B (643.469.504 bytes) y Qwen3 1.7B (1.838.448.832 bytes). Lo publica el usuario de Hugging Face `lopegero` bajo licencia Apache 2.0.
 
-El modelo subyacente es la familia Qwen3 de Alibaba, en sus variantes de 0,6 y 1,7 mil millones de parametros, orientadas a tareas de generacion de texto y razonamiento ligero en entornos con recursos limitados. El valor diferencial de este repositorio no esta en el modelo en si, sino en el runtime: un motor de inferencia minimo en ensamblador con requisitos de CPU muy concretos (AVX2, FMA y F16C) y una pasarela Python opcional compatible con la API de OpenAI.
+El objetivo del proyecto es ejecutar LLM en CPU x86-64 sin GPU, sin CUDA y sin dependencias de bibliotecas compartidas, algo relevante para entornos aislados, hardware antiguo o despliegues embebidos donde no se quiere arrastrar un stack de Python o CUDA. Incluye además dos utilidades en Python de biblioteca estándar: un puente con API compatible con OpenAI (`webcil_asm_qwen_bridge.py`, puerto 8783) y una interfaz de chat de un solo archivo (`webcil_lite_app.py`, puerto 8098).
 
-Es relevante para desarrolladores interesados en inferencia de LLM en entornos sin acelerador, en tecnicas de optimizacion a bajo nivel y en despliegues embebidos o aislados donde no se quiere arrastrar stacks como PyTorch o llama.cpp. El repositorio no incluye model card tecnica detallada del modelo, solo instrucciones de descarga y ejecucion.
+El repositorio se publicó el 23 de diciembre de 2026 y no registra descargas ni likes, por lo que debe tratarse como un proyecto experimental y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3); detalles de capas y atencion no disponibles en la informacion proporcionada |
-| Parametros totales | 0,6B y 1,7B (dos variantes incluidas en el repositorio) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 2048 tokens en el ejemplo de la pasarela (`--ctx 2048`); maximo del modelo no disponible |
-| Tipos de cuantizacion | Q8_0 (unica cuantizacion incluida en el repositorio) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (Qwen3); ejecutor en ensamblador x86-64 con extensiones AVX2, FMA y F16C |
+| Parametros totales | 0,6B y 1,7B (dos variantes incluidas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 2048 tokens (valor configurado en el ejemplo del puente; el modelo base Qwen3 soporta más, pero no se documenta el límite en este bundle) |
+| Tipos de cuantizacion | Q8_0 (enteros de 8 bits) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.asmbin` (formato propio del proyecto `asm-llm`); no se incluyen safetensors ni GGUF |
+| Formato de pesos | `.asmbin` (formato propio del proyecto); no usa safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo Qwen3 subyacente ni su proceso de entrenamiento; los datos disponibles se refieren exclusivamente al runtime. Qwen3 es una familia de transformers decoder-only publicada por Alibaba, pero en esta ficha no se dispone de informacion sobre numero de capas, dimensiones de atencion, ventana de contexto nativa, volumen de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La arquitectura del modelo es la de Qwen3 en su variante densa (decoder-only transformer), tomada de la familia publicada por Alibaba. El elemento diferencial del bundle no es el modelo sino el motor: `asm-llm` es un binario ELF estático escrito íntegramente en ensamblador x86-64 que implementa la carga de pesos `.asmbin` y la decodificación autoregresiva, aprovechando las instrucciones AVX2, FMA y F16C del procesador. No hay enlaces a bibliotecas compartidas, no requiere CUDA y no depende de runtime de Python para la inferencia.
 
-La innovacion tecnica destacable de este paquete es el runtime `asm-llm`: un binario ELF estatico de 18.144 bytes escrito en ensamblador x86-64 puro que ejecuta la inferencia completa en CPU, sin GPU, sin CUDA y sin librerias compartidas. Requiere un procesador Linux x86-64 con los conjuntos de instrucciones AVX2, FMA y F16C. Los pesos se distribuyen en ficheros `.asmbin` con cuantizacion Q8_0 (aproximadamente un byte por peso mas metadatos). Se incluye ademas `webcil_asm_qwen_bridge.py`, un servidor HTTP en Python que expone una API compatible con OpenAI (`GET /health`, `GET /v1/models`, `POST /v1/chat/completions`) en el puerto 8783 y lanza un proceso hijo `asm-llm` por cada peticion.
+No se han publicado en la información disponible detalles sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo ajuste con RLHF o DPO; estos datos corresponden al modelo base Qwen3 y no aparecen documentados en el bundle. Tampoco se describe ningún mecanismo de decodificación especulativa ni optimizaciones de atención más allá del soporte SIMD estándar.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en CPU mediante el binario `asm-llm`, con parametros de prompt (`-p`), numero de tokens a generar (`-n`) y numero de hilos (`-t`).
-- Razonamiento y generacion de codigo heredados de la familia Qwen3, aunque no se documentan evaluaciones especificas en este repositorio.
-- Ejecucion multihilo configurable (`--threads` en la pasarela, `-t` en el binario).
-- Exposicion mediante API compatible con OpenAI a traves de `webcil_asm_qwen_bridge.py`, lo que permite integrarla con clientes que hablan el protocolo de chat completions.
-- Soporte de ventana de contexto configurable en la pasarela (ejemplo con 2048 tokens).
-- No se documenta soporte de tool calling, function calling, modo agente, vision, audio ni modo de razonamiento explicito en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto autoregresiva en CPU x86-64, con control de longitud mediante el parámetro `-n` y paralelismo por hilos con `-t`.
+- Ejecución sin GPU, sin CUDA y sin bibliotecas compartidas (binario estático de 18 KB).
+- Dos tamaños intercambiables: 0.6B (menor huella, menor calidad) y 1.7B (mayor calidad, ~2,8 GB en disco).
+- Interfaz OpenAI-compatible a través del puente Python: `GET /health`, `GET /v1/models` y `POST /v1/chat/completions`, con un proceso hijo `asm-llm` por petición.
+- Interfaz de chat web de un solo archivo (`webcil_lite_app.py`) con autenticación por token y soporte para upstreams tanto de tipo `llama-server` (streaming) como del puente `asm-llm` (JSON plano).
+- Capacidades de razonamiento, código o matemáticas del modelo base Qwen3: no documentadas específicamente en esta ficha; se heredan del checkpoint original.
+- Tool calling, modo agente, visión o audio: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Inferencia en servidores sin GPU: el binario estatico `asm-llm` permite ejecutar Qwen3 0.6B o 1.7B en un servidor Linux x86-64 con AVX2 sin instalar CUDA, PyTorch ni librerias compartidas, lo que simplifica el despliegue en entornos aislados o con politicas estrictas de dependencias.
-- Entornos embebidos o edge con CPU x86-64: para aplicaciones que necesitan generacion de texto local (asistentes de documentacion, resumenes cortos) en equipos sin acelerador, el modelo de 0,6B en Q8_0 ocupa unos 643 MB y puede residir en disco o memoria de un equipo modesto.
-- Integracion con clientes OpenAI: mediante `webcil_asm_qwen_bridge.py` se puede exponer el modelo en `127.0.0.1:8783` y conectarlo a herramientas que ya consumen la API de OpenAI, como interfaces de chat o scripts de automatizacion, sin reescribir el cliente.
-- Experimentacion en Google Colab: la model card incluye un flujo de descarga con `huggingface_hub` o `wget` pensado para ejecutarse en Colab, util para probar el runtime en una CPU x86-64 con AVX2 sin aprovisionar infraestructura.
-- Investigacion en runtimes de bajo nivel: el proyecto sirve como base para estudiar tecnicas de inferencia en ensamblador, comparar el rendimiento de kernels AVX2/FMA/F16C frente a implementaciones en C o Rust, y medir el coste de la cuantizacion Q8_0 en CPU.
-- Generacion de texto por lotes en pipelines internos: la pasarela lanza un proceso hijo por peticion, lo que encaja en scripts que procesan prompts de forma secuencial o en tareas de generacion de contenido de baja concurrencia donde no se requiere un servidor de alto rendimiento.
-- Evaluacion de modelos pequenos para tareas de clasificacion o extraccion: Qwen3 0.6B y 1.7B son adecuados para prototipos de extraccion de informacion o generacion de respuestas cortas donde la latencia y el coste de infraestructura son prioritarios frente a la calidad maxima.
+- Inferencia en servidores sin GPU: el binario estático permite ejecutar el modelo directamente sobre una CPU x86-64 con AVX2 en máquinas virtuales o contenedores minimalistas, evitando dependencias de CUDA y de bibliotecas dinámicas.
+- Entornos aislados o regulados: al ser un único ELF estático sin enlaces compartidos, encaja en sistemas con restricciones de instalación de paquetes (por ejemplo, infraestructura OT o laboratorios con software congelado).
+- Sustitución de un endpoint OpenAI en herramientas existentes: el puente expone `/v1/chat/completions` en `127.0.0.1:8783`, de modo que cualquier cliente compatible con OpenAI puede apuntar a él sin cambios en el código de aplicación.
+- Chat interactivo ligero: `webcil_lite_app.py` levanta una página de chat de archivo único con autenticación por token, útil para demos internas o para prototipos en máquinas de desarrollo con poca RAM.
+- Prototipos en Google Colab: la model card ofrece ejemplos de descarga con `huggingface_hub` o `wget` orientados a `/content`, lo que permite probar el flujo completo (binario + modelo + puente + chat) en un notebook antes de llevarlo a producción.
+- Experimentación con motores alternativos: útil para benchmarkear el rendimiento de un runner en ensamblador frente a `llama.cpp` u `ollama` con los mismos pesos cuantizados a Q8_0.
+- Evaluación del formato `.asmbin`: como referencia para quien quiera entender cómo se serializan pesos Qwen3 en un formato propio y cómo un motor mínimo puede consumirlos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de throughput o latencia del runtime `asm-llm`.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- CPU: Linux x86-64 con AVX2, FMA y F16C obligatorios; no se soporta ARM ni CPUs sin estas extensiones.
-- GPU: no se requiere ni se soporta GPU; el runtime es exclusivamente CPU.
-- VRAM: no aplica; la memoria necesaria es RAM del sistema. Como referencia, los ficheros de pesos ocupan 643 MB (Qwen3 0.6B Q8_0) y 1,8 GB (Qwen3 1.7B Q8_0), a lo que hay que sumar la memoria de trabajo del runtime y la cache KV para el contexto configurado (2048 tokens en el ejemplo).
-- Cabe en cualquier equipo x86-64 moderno con AVX2; no hay dependencia de GPU consumer ni de aceleradores.
-- Opciones de despliegue: binario `asm-llm` en linea de comandos, o `webcil_asm_qwen_bridge.py` como servidor HTTP compatible con OpenAI en el puerto 8783. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el binario permite fijar el numero de hilos (`-t` / `--threads`), pero no se publican cifras de tokens por segundo.
+- CPU: Linux x86-64 con AVX2, FMA y F16C obligatorios (requisito explícito de la model card). No hay soporte para ARM ni para CPUs sin esas extensiones.
+- VRAM: no aplica; toda la inferencia ocurre en memoria del sistema.
+- Memoria RAM estimada: ~0,65 GB para el modelo 0.6B Q8_0 y ~1,84 GB para el 1.7B Q8_0, más el overhead del proceso (no documentado).
+- GPU: no se requiere ni se soporta CUDA. Funciona en cualquier máquina Linux x86-64 con los flags de CPU indicados, tanto en servidores como en equipos de escritorio.
+- Hilos: parametrizable con `-t` (el ejemplo usa `-t 4`).
+- Ventana de contexto: el ejemplo del puente configura `--ctx 2048`.
+- Opciones de despliegue:
+  - `asm-llm` directamente desde la línea de comandos: `./asm-llm -m qwen3-1.7b-q8_0.asmbin -p "..." -n 128 -t 4`.
+  - Puente OpenAI-compatible: `webcil_asm_qwen_bridge.py --port 8783 --binary ... --model ... --threads 4 --ctx 2048`. Ejecuta un `asm-llm` hijo por petición, lo que implica coste de arranque por llamada.
+  - Interfaz web: `webcil_lite_app.py --host 127.0.0.1 --port 8098 --token SECRET --upstream http://127.0.0.1:8783`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `lopegero/asm-llm-qwen3-q8` (Qwen3 0.6B / 1.7B Q8_0) | 0,6B y 1,7B | 2048 en el ejemplo de la pasarela; maximo no disponible | `asm-llm` en ensamblador x86-64, solo CPU | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen3 0.6B / 1.7B original (Alibaba) | 0,6B y 1,7B | No disponible en esta ficha | Transformers, llama.cpp, vLLM, Ollama | Apache 2.0 | Ampliamente disponible |
-| Qwen2.5 0.5B / 1.5B | 0,5B y 1,5B | No disponible en esta ficha | Transformers, llama.cpp, vLLM, Ollama | Apache 2.0 (segun version) | Ampliamente disponible |
+No hay datos de rendimiento del bundle ni comparativas publicadas en la información disponible. Lo que puede compararse son las características de distribución:
 
-La comparativa se limita a la familia Qwen porque el repositorio no menciona alternativas. Frente a los pesos originales de Qwen3, este paquete cambia el runtime (ensamblador estatico en lugar de frameworks habituales) y el formato (`.asmbin` en lugar de safetensors o GGUF), con lo que pierde compatibilidad con el ecosistema estandar a cambio de un despliegue minimo en CPU.
+| Aspecto | asm-llm-qwen3-q8 (este bundle) | Qwen3 0.6B / 1.7B originales (formato safetensors) | `llama.cpp` + GGUF Qwen3 |
+|---|---|---|---|
+| Tipo de artefacto | Binario estático x86-64 + `.asmbin` | Pesos en safetensors para PyTorch/vLLM | Binario C++ + GGUF |
+| Dependencias | Ninguna compartida (ELF estático) | Python, PyTorch, bibliotecas CUDA/CPU | Bibliotecas del sistema y runtime C++ |
+| Cuantización | Solo Q8_0 | No cuantizado | Múltiples (Q4, Q5, Q6, Q8, etc.) |
+| Aceleración | CPU x86-64 (AVX2/FMA/F16C), sin GPU | GPU NVIDIA/AMD, CPU | CPU, CUDA, Metal, Vulkan |
+| Licencia | Apache 2.0 | Apache 2.0 | MIT (código) |
+| Madurez/uso | 0 descargas, 0 likes | Muy alta | Muy alta |
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye model card tecnica del modelo Qwen3 subyacente: no hay informacion sobre datos de entrenamiento, sesgos conocidos, idiomas soportados ni evaluaciones de calidad.
-- Riesgo de alucinacion: inherente a modelos de 0,6B y 1,7B parametros; no se han publicado evaluaciones que lo cuantifiquen.
-- La cuantizacion Q8_0 introduce perdida de precision frente a pesos en FP16/BF16; no se documenta el impacto medido en calidad.
-- El formato `.asmbin` es propietario del proyecto `asm-llm` y no es compatible con llama.cpp, vLLM, Ollama ni Transformers; solo se puede usar con el binario incluido.
-- El runtime exige Linux x86-64 con AVX2, FMA y F16C; no funciona en ARM, en CPUs antiguas ni en macOS o Windows sin capa de compatibilidad.
-- La pasarela `webcil_asm_qwen_bridge.py` lanza un proceso hijo por peticion, lo que limita la concurrencia y anade latencia de arranque en cada llamada; no esta pensada para cargas de produccion de alto rendimiento.
-- El contexto del ejemplo es de 2048 tokens; no se documenta el maximo soportado ni el coste de memoria de la cache KV.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia de los pesos originales de Qwen3 antes de redistribuir o desplegar en produccion.
-- No se documenta soporte de tool calling, agentes, vision ni modo de razonamiento, por lo que no es adecuado para flujos que dependan de esas capacidades.
+- Proyecto recién publicado (23 de diciembre de 2026) con 0 descargas y 0 likes: sin validación comunitaria ni informes independientes de calidad o estabilidad.
+- No se publican datos de benchmarks ni de rendimiento (tokens por segundo, latencia), por lo que no puede confirmarse la eficiencia del runner en ensamblador frente a alternativas como `llama.cpp`.
+- La cuantización disponible es únicamente Q8_0, lo que impide ahorrar memoria con formatos de 4 o 5 bits; el 1.7B requiere al menos ~1,84 GB en disco y esa cifra de RAM.
+- El puente OpenAI ejecuta un proceso `asm-llm` hijo por petición: es un patrón con alto coste de arranque y poco adecuado para concurrencia alta o producción.
+- El ejemplo del puente fija `--ctx 2048`, muy por debajo del contexto completo que soporta el modelo base Qwen3; el contexto real estará limitado por lo que acepte el runner y por la RAM disponible.
+- Los idiomas soportados no están documentados en el bundle; no se garantiza el comportamiento multilingüe sin verificación directa.
+- Requisito de CPU estricto: sin AVX2, FMA y F16C el binario no funcionará (el README indica los flags obligatorios).
+- Restricciones de licencia: los modelos base Qwen3 y el bundle se distribuyen bajo Apache 2.0, compatible con uso comercial, pero las utilidades Python (`webcil_asm_qwen_bridge.py`, `webcil_lite_app.py`) no tienen licencia explícita documentada en la model card; conviene verificar dicha cesión con el autor antes de uso comercial.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados en esta ficha; se asumen los del modelo base Qwen3 en tamaño 0.6B/1.7B, que es limitado en tareas de razonamiento complejo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/lopegero/asm-llm-qwen3-q8
-- Descarga directa del binario: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/asm-llm
-- Descarga de pesos Qwen3 1.7B Q8_0: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/qwen3-1.7b-q8_0.asmbin
-- Descarga de pesos Qwen3 0.6B Q8_0: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/qwen3-0.6b-q8_0.asmbin
-- Pasarela OpenAI-compatible: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/webcil_asm_qwen_bridge.py
+- Descarga del binario: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/asm-llm
+- Descarga del modelo Qwen3 1.7B Q8_0: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/qwen3-1.7b-q8_0.asmbin
+- Descarga del modelo Qwen3 0.6B Q8_0: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/qwen3-0.6b-q8_0.asmbin
+- Puente OpenAI-compatible: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/webcil_asm_qwen_bridge.py
+- Interfaz web WebCIL-Lite: https://huggingface.co/lopegero/asm-llm-qwen3-q8/resolve/main/webcil_lite_app.py
+- Hash SHA-256 del binario `asm-llm`: `7f46f5bbd620f322ff6d38679270266b889bce055f6215a380702ff3cfe0228b`
+- Papers, blogs o repos adicionales: no disponibles en la información proporcionada.

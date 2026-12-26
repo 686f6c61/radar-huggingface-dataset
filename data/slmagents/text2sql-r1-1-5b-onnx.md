@@ -2,114 +2,107 @@
 
 ## Resumen
 
-SLMAgents Text2SQL-R1-1.5B-ONNX es la edición cuantizada a INT4 para CPU pura del modelo SLMAgents-Text2SQL-R1-1.5B, un modelo de lenguaje especializado en traducción de lenguaje natural a SQL (text-to-SQL) desarrollado por slmagents. Está construido sobre Qwen2.5-Coder-1.5B y ajustado con datos de Spider y del dataset SQaLe de text-to-SQL, incorporando un modo de razonamiento con etiquetas think y mecanismos de autocorrección.
+SLMAgents Text2SQL-R1-1.5B-ONNX es la edición cuantizada en INT4 y empaquetada para ONNX Runtime GenAI de SLMAgents Text2SQL-R1-1.5B, un modelo de lenguaje especializado en traducción de lenguaje natural a SQL (text-to-SQL) desarrollado por slmagents. Deriva de Qwen2.5-Coder-1.5B y se distribuye con pesos ONNX de 998 MB para ejecución íntegra en CPU, sin necesidad de GPU, mediante la librería `onnxruntime-genai` y el paquete `slm-text-to-sql`.
 
-El modelo se distribuye en formato ONNX para onnxruntime-genai, con un peso de 998 MB en INT4 y 2.0 GB de tamaño total de repositorio, lo que permite ejecutarlo en CPU estándar de Windows, Linux y macOS sin GPU. Su relevancia actual radica en que ofrece una alternativa local y offline a APIs en la nube para tareas de generación de consultas SQL, con una precisión de ejecución declarada del 75 % en una pasada greedy en CPU y del 85 % con autocorrección y votación por ejecución.
+El modelo está afinado específicamente para generar consultas SQL ejecutables sobre esquemas de bases de datos relacionales (SQLite, PostgreSQL, MySQL y DuckDB), con soporte de razonamiento, autocorrección y "weight-space programming" según los tags y la model card. Su interés actual radica en que, con solo 1,5 B de parámetros y en formato INT4 para CPU, el autor declara una precisión de ejecución del 85 % en Spider 1.0 Dev y del 85 % en su benchmark propio de comercio electrónico de 15 tablas (con autocorrección y votación por ejecución), compitiendo con modelos en la nube como gpt-4o-mini o SQLCoder-7B-2.
 
-La ficha cubre la versión ONNX INT4; la familia incluye también variantes en FP16 Safetensors, GGUF Q8_0 y MLX 8-bit.
+La ficha describe la variante ONNX INT4, aunque la model card incluye resultados de toda la familia (safetensors FP16, GGUF Q8_0, MLX 8-bit y ONNX INT4) para contextualizar el rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-1.5B) |
-| Parametros totales | 1.5B |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-1.5B), con fine-tuning específico para text-to-SQL y razonamiento |
+| Parametros totales | 1,5 B |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 (ONNX); la familia incluye FP16, Q8_0 y MLX 8-bit |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | INT4 (edición ONNX descrita); la familia incluye FP16 safetensors, GGUF Q8_0 y MLX 8-bit |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (onnxruntime-genai) |
+| Formato de pesos | ONNX (onnxruntime-genai); repo de 2,0 GB, pesos INT4 de 998 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B, un transformer decoder-only denso de 1.5B parámetros, y se ajusta específicamente para la tarea text-to-SQL. Según las etiquetas y la model card, el entrenamiento emplea los datasets `trl-lab/SQaLe-text-to-SQL-dataset` y `xlangai/spider`, e incorpora técnicas de razonamiento estilo R1 (etiquetas think), autocorrección y weight-space programming. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+La arquitectura es un transformer decoder-only de 1,5 B de parámetros basado en Qwen2.5-Coder-1.5B, según la model card y los tags. Sobre esa base se aplicó un proceso de fine-tuning orientado a text-to-SQL con conjuntos de datos declarados: `trl-lab/SQaLe-text-to-SQL-dataset` y `xlangai/spider`. Los tags indican el uso de técnicas de razonamiento tipo R1, autocorrección y "weight-space programming", aunque la model card no detalla hiperparámetros, número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
-La versión ONNX se obtiene cuantizando el modelo base a INT4 para ejecución en CPU con onnxruntime-genai. La model card menciona además variantes de inferencia como "Self-Correct + Exec-Vote" (autocorrección con votación por ejecución) y "1-Pass Greedy" (una pasada greedy), que afectan a la precisión y la latencia reportadas. No se documenta en la información disponible el uso de decodificación especulativa ni de atención lineal.
+La variante descrita aquí es una cuantización INT4 exportada a ONNX para ONNX Runtime GenAI, pensada para inferencia en CPU. El autor documenta dos modos de evaluación: una pasada greedy y un modo con autocorrección y votación por ejecución (Exec-Vote) que mejora la precisión a costa de mayor latencia.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de esquemas y preguntas en lenguaje natural (SQLite, PostgreSQL, MySQL y DuckDB, según las etiquetas).
-- Razonamiento con etiquetas think para descomponer la consulta antes de generarla.
-- Autocorrección: el modelo puede revisar y corregir la SQL generada, con una variante que vota entre ejecuciones.
-- Generación de SQL ejecutable: la model card reporta un 100 % de SQL válido en una pasada en los benchmarks evaluados.
-- Soporte de esquemas de producción complejos, incluidas claves foráneas no coincidentes, trampas con NULL y agregaciones multi-tabla (según la model card).
-- Capacidades multilingües: solo inglés.
-- No se documenta soporte de tool calling, function calling ni de agentes multi-paso en la información disponible.
-- No se documenta visión ni audio.
+- Generación de consultas SQL a partir de esquemas y preguntas en lenguaje natural.
+- Soporte declarado de dialectos SQLite, PostgreSQL, MySQL y DuckDB (según tags).
+- Razonamiento y autocorrección en la generación de SQL (modo Self-Correct + Exec-Vote).
+- Generación de SQL válida y ejecutable (el autor declara hasta un 100 % de SQL válido en varios escenarios).
+- Conversación multi-turno básica (pipeline text-generation, tag `conversational`).
+- Ejecución local en CPU sin GPU (formato INT4 ONNX).
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de consulta sobre bases de datos internas: el modelo recibe el esquema (DDL) y la pregunta del usuario y devuelve la consulta SQL lista para ejecutar en SQLite, PostgreSQL o MySQL, sin salida a la nube.
-- Generación de SQL en entornos de borde o sin GPU: al ejecutarse en CPU con 998 MB en INT4, es adecuado para portátiles, servidores sin acelerador o contenedores con recursos limitados.
-- Automatización de informes y análisis ad-hoc: permite que usuarios no técnicos formulen preguntas en inglés sobre un esquema de e-commerce o similar y obtengan consultas agregadas multi-tabla.
-- Integración en pipelines de datos: el modelo puede generar SQL para transformaciones o extracciones dentro de flujos ETL, con autocorrección para reducir errores de sintaxis antes de la ejecución.
-- Prototipado de aplicaciones NL2SQL: la librería `slm-text-to-sql` y onnxruntime-genai permiten integrar el modelo en pocas líneas de Python para validar casos de uso antes de escalar a un modelo mayor.
-- Evaluación de esquemas de producción: la variante ONNX reporta un 100 % de SQL válido en una pasada greedy sobre el benchmark de e-commerce de 15 tablas, lo que la hace útil para pruebas de regresión de generación de SQL en CI.
-- Educación y formación en SQL: el modelo puede servir para mostrar cómo se traduce una pregunta a SQL y cómo se corrige una consulta errónea.
+- **Asistentes de consulta sobre bases de datos internas en CPU**: integrar el modelo en una aplicación de escritorio o servidor sin GPU para traducir preguntas de negocio a SQL ejecutable sobre SQLite o PostgreSQL, aprovechando el paquete `slm-text-to-sql` y ONNX Runtime GenAI.
+- **Automatización de informes y paneles**: generar consultas de agregación multi-tabla (por ejemplo, pedidos por cliente o ingresos por estado) a partir de esquemas normalizados, escenario en el que el autor reporta un 100 % de SQL válido.
+- **Herramientas de BI embebidas en aplicaciones locales**: dado el tamaño de 998 MB y la ejecución en CPU, el modelo puede distribuirse dentro de aplicaciones de escritorio para usuarios que consultan sus propias bases de datos sin conectividad.
+- **Procesamiento en el borde (edge)**: despliegue en equipos Windows, Linux o macOS estándar sin aceleración, según la model card, para tareas de generación de SQL en entornos con recursos limitados.
+- **Asistencia a desarrolladores de bases de datos**: generar SQL sobre esquemas de producción de 15 tablas con claves foráneas no coincidentes y valores NULL, el escenario del benchmark del autor.
+- **Pipelines de analítica con ejecución previa**: usar el modo Self-Correct + Exec-Vote para validar consultas ejecutándolas contra la base de datos antes de devolverlas, reduciendo errores de sintaxis en entornos de producción.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente). La tabla compara la variante ONNX INT4 en una pasada greedy con otras variantes de la familia y con modelos externos, según la model card.
+Datos declarados por el autor (no verificados) en su model-index y en la model card. Se muestran los resultados de la familia y modelos comparables:
 
-| Modelo | Parametros / Tamano | E-Commerce 20 EX | E-Com Valid SQL | Spider Dev 100 EX | Spider Valid SQL | Spider Norm. Exact Match | Latencia media (E-Com) |
+| Modelo | Params / Tamaño | E-Commerce 20 EX | E-Com Valid SQL | Spider Dev 100 EX | Spider Valid SQL | Spider Norm. Exact Match | Latencia E-Com |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SLMAgents Text2SQL-R1-1.5B (Self-Correct + Exec-Vote) | 1.5B (1.65 GB) | 85.0% | 100.0% | 85.0% | 100.0% | 45.0% | 6624 ms |
-| SLMAgents Text2SQL-R1-1.5B-GGUF (Q8_0 Self-Correct) | 1.5B (1.65 GB) | 85.0% | 100.0% | 80.0% | 98.0% | 44.0% | 509 ms |
-| SLMAgents Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy) | 1.5B (1.65 GB) | 75.0% | 90.0% | 80.0% | 97.0% | 44.0% | 602 ms |
-| SLMAgents Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass) | 1.5B (998 MB) | 75.0% | 100.0% | 80.0% | 97.0% | 44.0% | 2566 ms |
-| OpenAI gpt-6-luna | Cloud API | 75.0% | 100.0% | 83.0% | 100.0% | 22.0% | 2346 ms |
-| OpenAI gpt-5.6-luna | Cloud API | 75.0% | 100.0% | 85.0% | 100.0% | 16.0% | 2256 ms |
-| OpenAI gpt-4.1-mini | Cloud API | 80.0% | 100.0% | 87.0% | 100.0% | 20.0% | 1452 ms |
-| OpenAI gpt-4o-mini | Cloud API | 70.0% | 100.0% | 84.0% | 100.0% | 17.0% | 1211 ms |
-| Defog SQLCoder-7B-2 (Q4_K_M) | 7.0B (4.1 GB) | 70.0% | 90.0% | 58.0% | 78.0% | 0.0% | 2128 ms |
-| Microsoft Phi-3.5-mini-instruct (4-bit) | 3.8B (2.2 GB) | 70.0% | 95.0% | 51.0% | 71.0% | 4.0% | 1953 ms |
-| Meta Llama-3.2-3B-Instruct (4-bit) | 3.2B (1.8 GB) | 45.0% | 80.0% | 61.0% | 85.0% | 14.0% | 863 ms |
-| Qwen2.5-Coder-3B-Instruct (4-bit) | 3.1B (1.7 GB) | 70.0% | 95.0% | 69.0% | 89.0% | 17.0% | 1004 ms |
-| Prem-1B-SQL (Q4_K_M) | 1.3B (873 MB) | 50.0% | 85.0% | 86.0% | 96.0% | 44.0% | 500 ms |
-| Qwen2.5-Coder-1.5B-Instruct (Base) | 1.5B (868 MB) | 55.0% | 80.0% | 60.0% | 80.0% | 19.0% | 912 ms |
+| SLMAgents Text2SQL-R1-1.5B (Self-Correct + Exec-Vote) | 1,5 B (1,65 GB) | 85,0 % | 100,0 % | 85,0 % | 100,0 % | 45,0 % | 6624 ms |
+| SLMAgents Text2SQL-R1-1.5B-GGUF (Q8_0 Self-Correct) | 1,5 B (1,65 GB) | 85,0 % | 100,0 % | 80,0 % | 98,0 % | 44,0 % | 509 ms |
+| SLMAgents Text2SQL-R1-1.5B-MLX-8bit (1-Pass) | 1,5 B (1,65 GB) | 75,0 % | 90,0 % | 80,0 % | 97,0 % | 44,0 % | 602 ms |
+| **SLMAgents Text2SQL-R1-1.5B-ONNX (INT4 1-Pass)** | **1,5 B (998 MB)** | **75,0 %** | **100,0 %** | **80,0 %** | **97,0 %** | **44,0 %** | **2566 ms** |
+| OpenAI gpt-4o-mini | Cloud API | 70,0 % | 100,0 % | 84,0 % | 100,0 % | 17,0 % | 1211 ms |
+| Defog SQLCoder-7B-2 (Q4_K_M) | 7,0 B (4,1 GB) | 70,0 % | 90,0 % | 58,0 % | 78,0 % | 0,0 % | 2128 ms |
+| Phi-3.5-mini-instruct (4-bit) | 3,8 B (2,2 GB) | 70,0 % | 95,0 % | 51,0 % | 71,0 % | 4,0 % | 1953 ms |
+| Llama-3.2-3B-Instruct (4-bit) | 3,2 B (1,8 GB) | 45,0 % | 80,0 % | 61,0 % | 85,0 % | 14,0 % | 863 ms |
+| Qwen2.5-Coder-3B-Instruct (4-bit) | 3,1 B (1,7 GB) | 70,0 % | 95,0 % | 69,0 % | 89,0 % | 17,0 % | 1004 ms |
+| Prem-1B-SQL (Q4_K_M) | 1,3 B (873 MB) | 50,0 % | 85,0 % | 86,0 % | 96,0 % | 44,0 % | 500 ms |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5 B (868 MB) | 55,0 % | 80,0 % | 60,0 % | 80,0 % | 19,0 % | 912 ms |
 
-Los resultados del model-index oficial para el modelo base (SLMAgents Text2SQL-R1-1.5B) son 85 % de exactitud de ejecución y 100 % de SQL válido en Spider 1.0 Dev (zero-shot, ejecución SQLite) y en el benchmark de e-commerce de 15 tablas. La variante ONNX INT4 en una pasada greedy reporta 75 % y 80 % de exactitud de ejecución, respectivamente, y 100 % y 97 % de SQL válido.
+Nota: los valores del model-index oficial para este repo ONNX son 85 % de ejecución y 100 % de SQL válido en ambos conjuntos, mientras que la tabla de la model card reporta 75 % y 80 % para la variante ONNX en modo de una pasada. La model card indica que la diferencia corresponde al modo Self-Correct + Exec-Vote.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la versión ONNX INT4 ocupa 998 MB en disco y se ejecuta en CPU.
-- GPU recomendadas: no aplica; el modelo está orientado a CPU. Para la variante FP16 Safetensors (3.10 GB) se recomienda una GPU con al menos 4-6 GB de VRAM, aunque la información disponible no detalla GPUs concretas.
-- ¿Cabe en GPU consumer? La versión ONNX está pensada para CPU; la variante FP16 cabría en GPUs consumer con 4 GB o más de VRAM.
-- Opciones de despliegue: onnxruntime-genai (vía `pip install slm-text-to-sql`), y para la variante FP16 Safetensors se mencionan transformers, vLLM, SGLang y TGI.
-- Latencia: 2566 ms de media en el benchmark de e-commerce para la versión ONNX INT4 en una pasada greedy; 6624 ms para la variante con autocorrección y votación por ejecución.
-- Throughput: no disponible.
+- **VRAM**: 0 GB; el modelo está diseñado para ejecución en CPU. Los pesos ONNX INT4 ocupan 998 MB y el repositorio completo, 2,0 GB.
+- **GPU**: no requerida. No se documentan requisitos de GPU en la información disponible.
+- **CPU**: funciona en CPUs estándar de Windows, Linux y macOS según la model card; la latencia media reportada es de 2566 ms en el benchmark de comercio electrónico.
+- **Despliegue**: ONNX Runtime GenAI (`onnxruntime-genai`) y el paquete `slm-text-to-sql`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este formato ONNX.
+- **Rendimiento**: latencia media de 2566 ms en E-Commerce 20 (1 pasada); 6624 ms con Self-Correct + Exec-Vote en la versión completa. No se reporta throughput (tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | E-Commerce 20 EX | Spider Dev 100 EX | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| SLMAgents Text2SQL-R1-1.5B-ONNX (este modelo) | 1.5B | No disponible | 75.0% | 80.0% | Apache 2.0 | Hugging Face (ONNX, CPU) |
-| Defog SQLCoder-7B-2 | 7.0B | No disponible | 70.0% | 58.0% | No disponible en la información | Hugging Face (GGUF Q4_K_M) |
-| Prem-1B-SQL | 1.3B | No disponible | 50.0% | 86.0% | No disponible en la información | Hugging Face (GGUF Q4_K_M) |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | No disponible | 55.0% | 60.0% | No disponible en la información | Hugging Face |
-| OpenAI gpt-4o-mini | Cloud API | No disponible | 70.0% | 84.0% | Propietaria | API en la nube |
-
-La variante ONNX INT4 supera en exactitud de ejecución a SQLCoder-7B-2 (75 % frente a 70 %) y a Qwen2.5-Coder-1.5B-Instruct (75 % frente a 55 %) en el benchmark de e-commerce, con un tamaño muy inferior. En Spider Dev 100, Prem-1B-SQL obtiene una exactitud de ejecución superior (86 % frente a 80 %), aunque con un 96 % de SQL válido frente al 97 % de la variante ONNX.
+| Aspecto | SLMAgents Text2SQL-R1-1.5B-ONNX | Qwen2.5-Coder-1.5B-Instruct | Prem-1B-SQL | SQLCoder-7B-2 |
+|---|---|---|---|---|
+| Parámetros | 1,5 B | 1,5 B | 1,3 B | 7,0 B |
+| Formato | ONNX INT4 (998 MB) | Múltiples (868 MB en 4-bit) | GGUF Q4_K_M (873 MB) | GGUF Q4_K_M (4,1 GB) |
+| Licencia | Apache 2.0 | Apache 2.0 | No disponible en la información | No disponible en la información |
+| Especialización | Text-to-SQL con razonamiento y autocorrección | Modelo de código general | Text-to-SQL | Text-to-SQL |
+| Ejecución en CPU | Sí (diseño principal) | Sí | Sí | Sí, con mayor huella |
+| E-Commerce 20 EX | 75 % (1 pasada) / 85 % (Self-Correct) | 55 % | 50 % | 70 % |
+| Spider Dev 100 EX | 80 % (1 pasada) / 85 % (Self-Correct) | 60 % | 86 % | 58 % |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta soporte de otros idiomas.
-- Los benchmarks son declarados por el autor y marcados como no verificados (`verified: false`); no hay validación independiente.
-- La exactitud de ejecución en una pasada greedy (75-80 %) es inferior a la de la variante con autocorrección y votación por ejecución (85 %), a costa de una latencia mucho mayor (6624 ms frente a 2566 ms).
-- La longitud de contexto no está documentada; esquemas muy grandes o preguntas con mucho contexto podrían no caber o degradar la precisión.
-- Riesgo de alucinación en nombres de columnas, tablas o funciones SQL no presentes en el esquema proporcionado; se recomienda validar la SQL generada antes de ejecutarla en producción.
-- La cuantización INT4 puede introducir degradación adicional respecto al modelo FP16, aunque la model card reporta un 100 % de SQL válido en una pasada en el benchmark de e-commerce.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (Spider y SQaLe) si se redistribuye el modelo.
-- El modelo está especializado exclusivamente en text-to-SQL; no es adecuado para tareas generales de generación de texto, razonamiento abierto o conversación.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su integración en flujos agénticos complejos.
+- Los benchmarks son declarados por el autor y están marcados como `verified: false`; no hay evaluación independiente en la información disponible.
+- El modelo está especializado exclusivamente en text-to-SQL y generación de texto; no se documentan capacidades generales de razonamiento, visión, audio o agentes.
+- Idioma soportado: únicamente inglés; el rendimiento en otros idiomas no está documentado.
+- Longitud de contexto no disponible en la información proporcionada.
+- La model card reporta resultados distintos entre el model-index (85 %/100 %) y la tabla comparativa para la variante ONNX (75 %/80 %); conviene verificar el modo de inferencia empleado.
+- La cuantización INT4 puede degradar la precisión respecto al modelo FP16; la latencia en CPU (2566 ms por consulta en el modo de una pasada) puede ser limitante para aplicaciones interactivas de alta concurrencia.
+- Riesgo de alucinación en esquemas complejos no evaluado explícitamente; el autor reporta un 100 % de SQL válido, pero la precisión de ejecución es del 75-85 %.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base (Qwen2.5-Coder) y de los datasets utilizados.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/slmagents/Text2SQL-R1-1.5B-ONNX
+- Modelo en Hugging Face: https://huggingface.co/slmagents/Text2SQL-R1-1.5B-ONNX
 - Modelo base: https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B
-- Colección de la familia Text2SQL-R1-1.5B: https://huggingface.co/collections/slmagents/slmagents-text2sql-r1-15b-6b2413bf5975c2e1610456c7
+- Colección Text2SQL-R1-1.5B: https://huggingface.co/collections/slmagents/slmagents-text2sql-r1-15b-6b2413bf5975c2e1610456c7
 - Documentación: https://www.slmagents.ai/sql.html
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Dataset SQaLe text-to-SQL: https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
+- Dataset SQaLe: https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
 - Dataset Spider: https://huggingface.co/datasets/xlangai/spider
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

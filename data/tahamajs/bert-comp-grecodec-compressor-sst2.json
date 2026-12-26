@@ -5,7 +5,7 @@
   "author": "tahamajs",
   "url": "https://huggingface.co/tahamajs/bert-comp-grecodec-compressor-sst2",
   "created_at": "2026-11-10T21:22:13.000Z",
-  "updated_at": "2026-11-11T10:33:59.000Z",
+  "updated_at": "2026-12-19T23:27:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 75.57
     }
   ],
-  "sources": [
-    {
-      "title": "The Company Banquet - XNXX Adult Forum",
-      "url": "https://forum.xnxx.com/threads/the-company-banquet.175102/",
-      "snippet": "Apr 20, 2011 · Hello, You can now get verified on forum. The way it's gonna work is that you can send me a PM with a verification …Read more"
-    }
-  ]
+  "sources": []
 }

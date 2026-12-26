@@ -66,5 +66,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "ynetglobal - Breaking News from Israel - ynetnews",
+      "url": "https://www.ynetnews.com/category/3089",
+      "snippet": "Breaking news headlines from Israel, the Middle East and Jewry ranging from Israeli Politics and Terrorism through Palestinian …"
+    }
+  ]
 }

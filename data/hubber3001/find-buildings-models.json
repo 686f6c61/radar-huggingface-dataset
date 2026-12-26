@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hubber3001/find-buildings-models",
+  "slug": "hubber3001-find-buildings-models",
+  "author": "hubber3001",
+  "url": "https://huggingface.co/hubber3001/find-buildings-models",
+  "created_at": "2026-12-26T18:23:37.000Z",
+  "updated_at": "2026-12-26T18:24:52.000Z",
+  "license": "dinov2-apache-2.0-and-sam-license",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "image-feature-extraction",
+    "object-detection",
+    "architecture",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1205053891,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Anyone want to try and find mels hole / m cave? - Reddit",
+      "url": "https://www.reddit.com/r/GoogleMaps/comments/b2nsmo/anyone_want_to_try_and_find_mels_hole_m_cave/",
+      "snippet": "45 votes, 138 comments. People claimed to of found mels hole on google maps in northern ellensburg, some people went there and …"
+    }
+  ]
+}

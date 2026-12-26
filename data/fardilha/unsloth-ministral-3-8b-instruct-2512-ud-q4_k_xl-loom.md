@@ -1,103 +1,128 @@
 # Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom
 
 ## Resumen
-Este repositorio aloja un empaquetado Loom (archivos `.loom` y una tarjeta `model.json`) del checkpoint GGUF sin modificar `Ministral-3-8B-Instruct-2512-UD-Q4_K_XL.gguf`, procedente de `unsloth/Ministral-3-8B-Instruct-2512-GGUF`. El autor, Fardilha, lo genera mediante el flujo de trabajo `loom-skills` sobre hardware AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) y lo publica bajo licencia MIT. No se trata de un modelo nuevo, sino de una distribución de inferencia optimizada para el runtime Loom de ROCm.
 
-Su relevancia reside en el soporte de primera clase para aceleración por iGPU AMD en Strix Halo: incluye un preset de memoria y kernel generados y mediciones comparativas frente a llama.cpp ROCm en setups de 85 W. El modelo subyacente, Ministral-3-8B-Instruct-2512, es un transformer denso de 8B parámetros con ventana de 131.072 tokens, orientado a instrucciones, tool calling y despliegue en entornos con memoria unificada.
+Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF `Ministral-3-8B-Instruct-2512-UD-Q4_K_XL.gguf` de Unsloth, que a su vez deriva de Ministral-3-8B-Instruct-2512. La arquitectura subyacente es la de un transformer decoder-only de 8.000 millones de parametros, cuantizado en Q4_K_XL, y el paquete se genero con el flujo de trabajo `loom-skills` sobre un AMD Ryzen AI Max+ 395 "Strix Halo".
+
+El elemento diferencial no es el modelo en si, sino el runtime: Loom (`loom-serve`, del proyecto hrx-system de ROCm) permite servir el GGUF sin modificarlo sobre GPUs AMD integradas mediante una API compatible con OpenAI y con 36.864 tokens de contexto por peticion. Frente a llama.cpp ROCm, Loom logra ventajas de entre el 38 % y el 79 % en prefill a partir de documentos de 8k tokens, a costa de un 5-26 % menos en decodificacion de contexto corto y medio.
+
+El paquete es relevante porque demuestra que es posible ejecutar un modelo de 8B con contexto de 32k en un APU de consumo a 85 W con prefill cercano a 1.000-1.670 tok/s y decodificacion de 22-41 tok/s, sin reanotar ni reconvertir el GGUF original.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (checkpoint Ministral-3-8B-Instruct-2512) |
-| Parametros totales | 8B (según nombre del checkpoint) |
+| Arquitectura | Transformer decoder-only (Ministral-3-8B-Instruct-2512), empaquetado como runtime Loom |
+| Parametros totales | 8.000 millones (segun el nombre del checkpoint) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens por petición |
-| Tipos de cuantizacion | UD-Q4_K_XL (Unsloth Dynamic Q4_K_XL) |
+| Longitud de contexto | 36.864 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_XL (fichero `UD-Q4_K_XL.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF empaquetado como paquete Loom (`.loom` + `model.json`) |
-| Motor de inferencia | Loom (`loom-serve`, `hrx-loom[hf]==0.3.0`), también vía Lemonade |
-| Salida máxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 4 peticiones concurrentes |
+| Formato de pesos | GGUF, empaquetado como artefacto `.loom` + `model.json` |
+| Tamano maximo de salida | 4.096 tokens (`max_tokens` del preset) |
+| Concurrencia | 4 peticiones simultaneas |
+| Backend / dispositivo | AMD ROCm, `amdgpu://`, probado en Ryzen AI Max+ 395 (gfx1151) |
+| API | `/v1/chat/completions` estilo OpenAI |
 
 ## Arquitectura y entrenamiento
-La arquitectura de este artefacto es la del checkpoint subyacente Ministral-3-8B-Instruct-2512 (transformer denso de 8B), empaquetada para inferencia sobre GPU AMD mediante el runtime Loom. El README no documenta arquitectura interna ni proceso de entrenamiento específico del original; tampoco se especifican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) aplicadas.
 
-Sí se documenta la capa de despliegue: kernel generados para Strix Halo (gfx1151), un pool de memoria fijo (`--pool_backing=fixed`) para evitar crecimiento elástico en memoria unificada, y un modo de espera activa (`completion_spin_ns=4294967295`) que consume CPU mientras el trabajo está en vuelo en la GPU para reducir latencia percibida. La cuantización UD-Q4_K_XL la aporta el empaquetado Unsloth de origen.
+El modelo base es Ministral-3-8B-Instruct-2512, un transformer decoder-only denso de 8B con soporte de entrada de imagen en el modelo upstream. Unsloth lo publica en GGUF con cuantizacion dinamica Q4_K_XL (el prefijo UD indica cuantizacion dinamica "unsloth dynamic") y esta parte genera una receta Loom sobre ese GGUF sin cambios en los pesos.
+
+El paquete incluye kernels generados especificamente para la cuantizacion Q4_K (los tests unitarios cubren kernels `gm_q4_k_st_128` y `gm_q4_k_st_512`, de los que 93 de 95 pasan correctamente) y un preset de servido que fija el pool de memoria (`--pool_backing=fixed`) y la espera activa de completados (`completion_spin_ns=4294967295`). No hay informacion en la fuente sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF, DPO ni sobre innovaciones de entrenamiento del modelo base. En el runtime se documentan capacidades de decodificacion especulativa como no aplicables: el GGUF no tiene cabecera MTP ni hay drafter publicado para este modelo concreto.
 
 ## Capacidades
-- Generación de texto y seguimiento de instrucciones en formato de chat (API estilo OpenAI: `/v1/chat/completions`).
-- Tool calling estilo OpenAI (`tools` y `tool_calls`).
-- Ventana de contexto de 131.072 tokens por petición, útil para documentos largos y conversaciones multiturno extensas.
+
+- Generacion de texto conversacional en ingles y otros idiomas con API estilo OpenAI.
+- Tool calling / function calling mediante los campos `tools` y `tool_calls` en formato OpenAI.
+- Concurrencia de 4 peticiones simultaneas sobre el mismo modelo.
+- Contexto efectivo de 36.864 tokens por peticion, util para documentos largos y conversaciones multi-turno extensas.
 - Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`, `min_p`, `presence_penalty`, `frequency_penalty`, `repeat_penalty`.
-- Concurrencia de hasta 4 peticiones simultáneas en el preset.
-- Salida limitada a 4.096 tokens por respuesta en el preset por defecto.
-- No usable a través de Loom para entrada de imagen (el modelo original sí soporta visión, pero Loom no la expone).
-- Razonamiento explícito ("thinking"), reasoning effort y decodificación especulativa: no aplicable en este empaquetado (no hay cabecera MTP en el GGUF ni drafter publicado para este modelo).
-- Audio: no aplicable.
+- Limite de 4.096 tokens de salida configurado en el preset.
+- Modo de razonamiento / thinking: no aplicable en este despliegue.
+- Razonamiento con esfuerzo configurable: no aplicable.
+- Decodificacion especulativa: no aplicable (sin MTP head ni drafter).
+- Entrada de imagen: soportada por el modelo upstream, no soportada por Loom.
+- Audio de entrada o salida: no aplicable.
 
 ## Casos de uso
-- Asistente de chat local en PCs con APU Ryzen AI Max+ 395: ejecución sin GPU discreta ni VRAM dedicada, aprovechando memoria unificada y el runtime Loom para inferencia ONNX/GGUF optimizada.
-- Asistentes con tool calling en flujos RAG: el soporte de `tools` estilo OpenAI permite delegar búsqueda o ejecución de funciones, y el contexto de 131.072 tokens admite documentos extensos como contexto base.
-- Procesamiento de documentos largos (hasta 32k tokens medidos): con `prefill` de 612–1.373 tok/s según tamaño, es viable resumir informes, contratos o expedientes en una máquina individual.
-- Análisis iterativo sobre repositorios de código: el modelo puede recibir módulos grandes en contexto y realizar preguntas/respuestas multiturno con generación de código, siempre que el cliente respete el límite de 4.096 tokens de salida.
-- Servicio de API local para varios usuarios o agentes: la concurrencia de 4 peticiones permite atender un pequeño equipo de desarrollo o un enjambre de agentes internos en red local.
-- Evaluación comparativa de motores de inferencia: el paquete incluye benchmarks reproducibles frente a llama.cpp ROCm en 85 W, útil como baseline para optimizaciones de kernels en ROCm/Strix Halo.
-- Despliegue rápido con Lemonade: un único comando `lemonade pull Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom` deja el modelo servido para prototipos de aplicaciones de chat.
-- Integración en pipelines de pruebas de agentes: tool calling y contexto largo permiten simular flujos multi-paso en local antes de llevarlos a producción en la nube.
+
+- Asistentes conversacionales en local sobre hardware AMD: se sirve un chat compatible con OpenAI y se integra con clientes existentes sin adaptar el modelo; aprovecha los 36.864 tokens de contexto para hilos largos en un equipo domestico con APU Strix Halo.
+- Procesado de documentos largos en cliente: el prefill de 1.672 tok/s a 2k y 970 tok/s a 32k permite resumir, extraer informacion o responder sobre documentos extensos sin salir a la nube, algo clave en entornos con requisitos de privacidad.
+- Automatizacion con tool calling: el soporte de `tools`/`tool_calls` en estilo OpenAI permite construir agentes sencillos que consulten APIs, ejecuten calculos o llamen a otras funciones definidas por el usuario.
+- Atencion al cliente con sesiones concurrentes: las 4 peticiones simultaneas del runtime Loom permiten atender a varios usuarios a la vez en un solo equipo, con un throughput agregado de 147,2 tok/s en decodificacion.
+- Prototipado y pruebas de prompts en desarrollo: la API `/v1/chat/completions` permite conectar el modelo a frameworks (LangChain, LlamaIndex, vLLM clients) y fijar `seed` para reproducibilidad de pruebas.
+- Despliegue en portatiles o mini-PCs con APU AMD: al necesitar solo `pipx install "hrx-loom[hf]==0.3.0"` y ejecutar `loom-serve`, sirve para laboratorios, demos y entornos docentes sin GPUs dedicadas.
+- Evaluacion comparativa de runtimes: util como bancada para comparar Loom frente a llama.cpp ROCm con el mismo GGUF, las mismas prompts y el mismo dispositivo a 85 W.
 
 ## Benchmarks y rendimiento
-El autor publica mediciones de rendimiento frente a llama.cpp ROCm (build `llamacpp-rocm/b1416`) en runners AMD DevLab Dispatch Strix Halo a 85 W, con el mismo GGUF y los mismos prompts:
 
-| Metrica | Loom | Margen vs mejor llama.cpp | % techo (roofline) |
+Las mediciones se tomaron el 2026-12-24 en AMD DevLab Dispatch con un Ryzen AI Max+ 395 (Radeon 8060S, gfx1151) a 85 W, Ubuntu 26.04. Roofline de referencia: 228 GB/s y 44 TFLOP/s sostenidos.
+
+| Metrica | Loom | Margen vs mejor llama.cpp | Loom % del roofline |
 |---|---|---|---|
-| Decode tok/s, prompt corto | 39.5 | -10 % | 86 % |
-| Decode tok/s, contexto 2k | 28.5 | — | 66 % |
-| Decode tok/s, contexto 32k | 15.4 | — | 64 % |
-| Prefill tok/s, documento 1k | no medido | — | — |
-| Prefill tok/s, documento 2k | 1373.4 | +22 % | 48 % |
-| Prefill tok/s, documento 8k | 744.4 | -30 % | 29 % |
-| Prefill tok/s, documento 16k | 651.0 | -11 % | 29 % |
-| Prefill tok/s, documento 32k | 612.3 | +13 % | 33 % |
-| 4 streams, decode agregado | no registrado | — | — |
-| Decodificación especulativa aceptados | n/a | n/a | n/a |
+| Decode tok/s, prompt corto | 41,4 | -5 % | 90 % |
+| Decode tok/s, contexto de 2k | 38,2 | -26 % | 88 % |
+| Decode tok/s, contexto de 32k | 22,3 | +2 % | 92 % |
+| Prefill tok/s, documento de 2k | 1672,3 | +49 % | 59 % |
+| Prefill tok/s, documento de 8k | 1465,1 | +38 % | 57 % |
+| Prefill tok/s, documento de 16k | 1218,8 | +66 % | 54 % |
+| Prefill tok/s, documento de 32k | 970,4 | +79 % | 53 % |
+| 4 streams, decode agregado tok/s | 147,2 | — | 82 % |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a |
 
-Roofline de referencia: 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W en Strix Halo (gfx1151). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se reportan tests de corrección: `golden` (comparación con referencia llama.cpp) y `compare` (divergencias por empate) pasan; `kernel_tests` falla 93/95 (fallan `gm_q4_k_st_128` y `gm_q4_k_st_512`), y el test `kl` se describe sin resultado completo en la información disponible.
+Notas de metodologia de la model card: el margen frente a llama.cpp se calcula como `(Loom / max(ROCm, Vulkan) - 1) x 100 %`; cada valor es la mediana de 1-2 sesiones con 2 muestras en `prefill_2k`, 4 en `decode_2k` y 1 en el resto. Ambos motores usan el mismo GGUF, las mismas prompts y los mismos runners, sin ajuste fino de parametros. `prefill tok/s, documento de 1k` no se midio. La fila de decodificacion especulativa figura como no aplicable porque el GGUF no tiene cabecera MTP ni drafter.
+
+Pasarelas de correccion publicadas:
+
+| Gate | Descripcion | Resultado |
+|---|---|---|
+| `kernel_tests` | Tests unitarios de kernels generados frente a referencias | Fallo (93/95; fallan `gm_q4_k_st_128` y `gm_q4_k_st_512`) |
+| `golden` | Referencia llama.cpp sobre el mismo GGUF: tokens greedy y top-5 log-probs en prompts cortos y documentos de 1k-32k | Pasa |
+| `compare` | Salida greedy frente a la referencia de llama.cpp, token a token | Pasa (toda divergencia es un casi-empate) |
+| `kl` | Distancia de las probabilidades de siguiente palabra frente al calculo exacto del modelo (run f32 del mismo GGUF) | Pasa |
+
+No se han publicado resultados de benchmarks del modelo (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/memoria: al tratarse de Strix Halo con memoria unificada, el paquete está optimizado para iGPU AMD Radeon 8060S compartiendo memoria del sistema con la CPU. La cuantización Q4_K_XL reduce el peso a un rango compatible con equipos de 64–128 GB de RAM unificada, aunque el tamaño exacto del archivo no se indica en la información disponible.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151, Radeon 8060S) con ROCm; el paquete está pensado para esa ruta (amdgpu).
-- GPU discretas (A100, H100, RTX 4090, etc.): no disponible en este paquete; usar directamente el GGUF upstream en llama.cpp/vLLM/Ollama o el checkpoint original de Ministral.
-- Despliegue: `loom-serve` (hrx-loom 0.3.0) o Lemonade (`lemonade pull`); llama.cpp ROCm o Vulkan como alternativa con el GGUF upstream.
-- Latencia/throughput medidos: 39.5 tok/s decode en prompt corto, 15.4 tok/s a 32k; prefill de 612–1.373 tok/s según tamaño de documento; 4 peticiones concurrentes soportadas.
-- Consumo de referencia: 85 W en el runner de pruebas.
+
+- VRAM/ROAM estimada: no disponible en la fuente; con cuantizacion Q4_K_XL un 8B ocupa aproximadamente 4-5 GB de pesos, aunque la model card no publica cifra de memoria total del preset.
+- Hardware validado: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 85 W, ejecutado en Ubuntu 26.04.
+- GPU recomendadas: el paquete esta orientado a APUs AMD Strix Halo; no se documenta soporte para A100, H100 ni RTX 4090.
+- Ejecucion en consumer GPU: si, dentro del ecosistema AMD descrito (Ryzen AI Max+ 395 con 8060S); no hay validacion publicada en tarjetas Nvidia.
+- Despliegue: `loom-serve` (paquete `hrx-loom[hf]==0.3.0`), con `loom-fetch` para descargar el modelo desde Hugging Face; tambien accesible mediante Lemonade Server con `lemonade pull D1reW0lf/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom`.
+- Opciones de despliegue adicionales (llama.cpp, vLLM, Ollama, TGI): no documentadas en la fuente para este paquete; llama.cpp ROCm se menciona solo como referencia de comparacion.
+- Latencia y throughput: 41,4 tok/s en decode de prompt corto, 22,3 tok/s a 32k de contexto, 147,2 tok/s agregados con 4 streams, prefill de 1.672 tok/s a 2k y 970 tok/s a 32k.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Formato/entrega |
-|---|---|---|---|---|
-| Ministral-3-8B-Instruct-2512 (upstream) | 8B denso | 131.072 | MIT (según este paquete; consultar model card original) | pesos originales en HF |
-| Ministral-3-8B-Instruct-2512-UD-Q4_K_XL (unsloth) | 8B denso | 131.072 | MIT | GGUF |
-| Este paquete Loom (Fardilha) | 8B denso | 131.072 | MIT | `.loom` + `model.json` para Loom |
-| Llama 3.1 8B Instruct | 8B denso | 131.072 | Llama 3.1 Community | pesos, GGUF (llama.cpp/vLLM) |
 
-El paquete es funcionalmente equivalente al modelo upstream en calidad, ya que no se modifica el peso; las diferencias están en el motor (Loom vs llama.cpp) y en la disponibilidad de features (Loom expone tool calling y chat API, pero no visión, ni reasoning, ni decodificación especulativa). Comparativas cuantitativas de calidad con Llama 3.1 8B u otros 8B no están disponibles en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom | 8B | 36.864 tokens | 41,4 / 22,3 tok/s decode (corto / 32k) en Strix Halo; 1.672 / 970 tok/s prefill (2k / 32k) | MIT (paquete) | Hugging Face, Loom, Lemonade |
+| unsloth/Ministral-3-8B-Instruct-2512-GGUF | 8B | no disponible en la fuente | No medido en la fuente; es el GGUF de origen | no disponible | Hugging Face |
+| llama.cpp ROCm sirviendo el mismo GGUF | 8B | no disponible en la fuente | Referencia base: Loom es entre 38 % y 79 % mas rapido en prefill y hasta un 26 % mas lento en decode de 2k | segun el GGUF | GitHub (ggml-org/llama.cpp) |
+
+No hay otros modelos comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo nuevo: es un formato de despliegue del checkpoint de Ministral-3-8B-Instruct-2512. Cualquier caveat del original aplica (sesgos, riesgo de alucinación, incapacidad de cubrir todas las lenguas).
-- Idiomas soportados no documentados en este paquete; comprobar la model card de Ministral antes de usar en producción multilingüe.
-- `kernel_tests` falla 2 de 95 pruebas (`gm_q4_k_st_128`, `gm_q4_k_st_512`), lo que indica discrepancias en kernels Q4_K concretos.
-- Sin capacidad de visión en este paquete (Loom no la implementa), aunque el modelo base la tenga.
-- Sin decodificación especulativa ni cabecera MTP en el GGUF: no se puede reducir latencia mediante drafting.
-- Número de peticiones concurrentes limitado a 4; la salida, a 4.096 tokens por petición.
-- Licencia MIT declarada por el empaquetado; conviene verificar la del modelo base antes de uso comercial.
-- El paquete está orientado a una plataforma muy concreta (Strix Halo, gfx1151) con el runtime Loom; fuera de esa plataforma no hay garantía de que funcione y conviene usar el GGUF upstream.
-- Rendimiento prefill en documentos de 8k–16k por debajo del mejor llama.cpp (-30 % y -11 %), lo que afecta a aplicaciones de análisis documental intensivo.
-- El modo `completion_spin_ns` consume CPU mientras la GPU trabaja; ajustar según tolerancia a latencia y presupuesto de CPU del sistema.
+
+- Paquete altamente especifico de plataforma: se ha validado solo en AMD Ryzen AI Max+ 395 (gfx1151) con ROCm; no hay pruebas publicadas en GPU Nvidia ni en otras generaciones AMD.
+- Dos kernels de cuantizacion (`gm_q4_k_st_128` y `gm_q4_k_st_512`) fallan los tests unitarios; conviene auditar su impacto antes de usar en produccion.
+- Rendimiento dependiente de la configuracion: los numeros se midieron con espera activa (`completion_spin_ns=4294967295`), lo que consume CPU mientras la GPU trabaja, y con pool fijo (`--pool_backing=fixed`), que reserva toda la memoria por adelantado.
+- Sin decodificacion especulativa: el GGUF carece de cabecera MTP y no hay drafter publicado para este modelo, por lo que el techo de decodificacion por peticion queda en 41,4 tok/s.
+- Entrada de imagen desactivada: el modelo upstream es multimodal, pero Loom no soporta imagen, de modo que no puede usarse para tareas de vision.
+- Limite de salida de 4.096 tokens impuesto por el preset; las respuestas mas largas requieren ajustar la configuracion.
+- Concurrencia limitada a 4 peticiones simultaneas.
+- Licencia MIT en el paquete, pero la licencia del modelo base Ministral-3-8B-Instruct-2512 no se detalla en la fuente; conviene verificarla antes de un uso comercial.
+- No hay datos sobre idiomas soportados, sesgos, tasas de alucinacion ni calidad en tareas especificas (razonamiento, codigo, matematicas); no hay benchmarks del modelo publicados en la fuente.
+- Concurrencia y latencia agregadas: los 147,2 tok/s se midieron sin drafting y con 4 streams; con colas mayores de peticiones la latencia individual puede degradarse.
 
 ## Enlaces
-- Repositorio del paquete: https://huggingface.co/Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom
-- GGUF upstream: https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF
-- Loom (ROCm): https://github.com/ROCm/hrx-system
+
+- Repositorio en Hugging Face: https://huggingface.co/Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom
+- GGUF base en Hugging Face: https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF
+- Proyecto Loom (hrx-system, ROCm): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade Server: https://lemonade-server.ai/docs/guide/install/
+- Referencia `info.json` con throughput bruto y roofline: https://huggingface.co/Fardilha/unsloth-Ministral-3-8B-Instruct-2512-UD-Q4_K_XL-loom/blob/main/info.json

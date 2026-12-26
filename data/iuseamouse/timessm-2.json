@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "IUseAMouse/TimeSSM-2",
+  "slug": "iuseamouse-timessm-2",
+  "author": "IUseAMouse",
+  "url": "https://huggingface.co/IUseAMouse/TimeSSM-2",
+  "created_at": "2026-12-26T16:02:28.000Z",
+  "updated_at": "2026-12-26T16:02:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "timessm",
+  "languages": [],
+  "tags": [
+    "timessm",
+    "safetensors",
+    "time-series",
+    "forecasting",
+    "zero-shot",
+    "covariates",
+    "multivariate",
+    "state-space-model",
+    "fev-bench",
+    "gift-eval",
+    "time-series-forecasting",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9622576,
+  "parameters_human": "9.6M",
+  "storage_bytes": 53079568,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "fev-bench (100 tasks)",
+      "metric": "SQL skill vs Seasonal Naive (%)",
+      "value": 50.49
+    },
+    {
+      "task": null,
+      "dataset": "fev-bench (100 tasks)",
+      "metric": "MASE skill vs Seasonal Naive (%)",
+      "value": 39.59
+    },
+    {
+      "task": null,
+      "dataset": "GIFT-Eval (97 tasks)",
+      "metric": "MASE (normalised by Seasonal Naive)",
+      "value": 0.6901
+    },
+    {
+      "task": null,
+      "dataset": "GIFT-Eval (97 tasks)",
+      "metric": "CRPS (normalised by Seasonal Naive)",
+      "value": 0.4687
+    }
+  ],
+  "sources": []
+}

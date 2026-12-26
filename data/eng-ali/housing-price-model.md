@@ -1,91 +1,96 @@
 # Eng-Ali/housing-price-model
 
 ## Resumen
-Eng-Ali/housing-price-model es un modelo de regresión tabular basado en `LinearRegression` de scikit-learn (versión 1.2.2) que estima el precio de una vivienda a partir de doce características (superficie, habitaciones, baños, plantas, servicios y estado de amueblado). Lo publica el autor Eng-Ali en Hugging Face con licencia MIT y el identificador `Eng-Ali/housing-price-model`.
 
-Se distribuye como un archivo `housing.pkl` serializado con joblib y consumible directamente mediante la librería `sklearn`, sin pesos neuronales ni tokenizador. Está entrenado sobre el dataset propio `Eng-Ali/housing-prices`, compuesto por 545 viviendas, y reporta un R² de 0,676 y un error absoluto medio cercano a 770.000 en la escala monetaria del dataset (precio mediano: 4.340.000).
+`housing-price-model` es un modelo de regresion tabular publicado por el usuario Eng-Ali en Hugging Face. No es una red neuronal ni un modelo de lenguaje: se trata de un modelo de regresion lineal entrenado con scikit-learn sobre un conjunto de datos de 545 viviendas y 12 caracteristicas (superficie, habitaciones, banos, plantas, aire acondicionado, aparcamiento, zona preferente, estado de amueblado, entre otras). Su unica finalidad es estimar el precio de una vivienda a partir de esas variables numericas y binarias.
 
-Su relevancia es práctica y acotada: sirve como ejemplo mínimo de extremo a extremo (dataset, entrenamiento, publicación y ejemplo de inferencia) para modelos tabulares pequeños en Hugging Face, útil como línea base de regresión inmobiliaria o plantilla de despliegue con scikit-learn. No compite con modelos de lenguaje: es un artefacto de 0,0 GB de tamaño de repositorio y 0 descargas en el momento de la consulta.
+El interes practico del modelo es su simplicidad: ocupa practicamente cero espacio (el repositorio mide 0,0 GB y se distribuye como un unico fichero `housing.pkl` de joblib), se carga con tres lineas de Python y no requiere GPU. Resulta util como ejemplo didactico de un flujo completo de regresion tabular (codificacion de variables categoricas, entrenamiento, validacion cruzada y publicacion en el Hub con `model-index`) y como linea base trivial frente a la que comparar modelos mas complejos.
 
-## Especificaciones técnicas
+Sus metricas declaradas por el autor son moderadas: R² de 0,656 y MAE de aproximadamente 806.131 en validacion cruzada de 5 particiones, y R² de 0,676 sobre los datos completos (que incluyen filas de entrenamiento). La mediana de precio del conjunto es 4.340.000, de modo que el error absoluto medio ronda el 18 % de ese valor de referencia.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión lineal (`sklearn.linear_model.LinearRegression`) |
-| Parámetros totales | 12 coeficientes más un término independiente (13 parámetros aprendidos) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular; entrada de 12 columnas por fila) |
-| Tipos de cuantización | No disponible (no aplica; artefacto serializado con joblib, sin cuantización) |
-| Idiomas soportados | Inglés (etiqueta `en`); nombres de columnas y documentación en inglés y árabe |
+| Arquitectura | Regresion lineal multiple (scikit-learn) |
+| Parametros totales | No aplicable: 12 coeficientes mas intercepto (modelo lineal) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (entrada tabular de 12 columnas, no secuencial) |
+| Tipos de cuantizacion | No disponible; no procede en un modelo lineal |
+| Idiomas soportados | Ingles (etiqueta `en`); los datos de origen estan en ingles |
 | Licencia | MIT |
-| Formato de pesos | `housing.pkl` (serialización joblib de scikit-learn 1.2.2) |
+| Formato de pesos | Pickle de joblib (`housing.pkl`) |
 
 ## Arquitectura y entrenamiento
-El modelo aplica una regresión lineal ordinaria sobre 12 variables de entrada: `area`, `bedrooms`, `bathrooms`, `stories`, `mainroad`, `guestroom`, `basement`, `hotwaterheating`, `airconditioning`, `parking`, `prefarea` y `furnishingstatus`. Las columnas binarias de tipo sí/no se codifican como `yes = 1` y `no = 0`, mientras que `furnishingstatus` se codifica de forma ordinal como `furnished = 0`, `semi-furnished = 1` y `unfurnished = 2`. El artefacto se guarda con scikit-learn 1.2.2, de modo que la compatibilidad de carga depende de esa versión o de una compatible del paquete.
 
-Los datos de entrenamiento proceden del dataset `Eng-Ali/housing-prices`, con 545 viviendas. Las métricas reportadas son R² = 0,676 y un error absoluto medio de aproximadamente 770.000, frente a un precio mediano de 4.340.000. La propia model card advierte de que esas métricas se midieron sobre el conjunto completo, que incluye las filas de entrenamiento, por lo que no constituyen una evaluación de generalización fuera de muestra. No se documenta partición train/test, validación cruzada, regularización, escalado de características ni búsqueda de hiperparámetros. Los factores con mayor peso reportados son baños, aire acondicionado, calentador de agua y zona preferente.
+El modelo es una regresion lineal ordinaria ajustada con scikit-learn. El autor describe un preprocesado de tres pasos: conversion de columnas binarias si/no a 1/0, codificacion ordinal de `furnishingstatus` (`furnished = 0`, `semi-furnished = 1`, `unfurnished = 2`) y ajuste posterior del estimador lineal sobre el conjunto `Eng-Ali/housing-prices` (545 filas, 12 caracteristicas). No hay red neuronal, atencion, capas ocultas ni funciones de activacion; el resultado es un vector de pesos y un termino independiente.
+
+El entrenamiento no emplea tecnicas de alineacion como RLHF o DPO, ni decodificacion especulativa, ni ningun mecanismo de atencion. La unica validacion descrita es una validacion cruzada de 5 particiones con el mismo metodo de codificacion. El autor destacan que los coeficientes de mayor magnitud corresponden al numero de banos, seguido de aire acondicionado, calefaccion y zona preferente, lo que da una idea cualitativa de la importancia relativa de las variables.
 
 ## Capacidades
-- Predicción de precio de vivienda mediante regresión tabular sobre 12 características numéricas y binarias.
-- Inferencia local con pandas y joblib: la entrada es un `DataFrame` con las columnas en el formato indicado y la salida es un valor numérico de precio.
-- Descarga directa desde Hugging Face Hub mediante `hf_hub_download`.
-- Compatibilidad con el ecosistema scikit-learn (inspección de coeficientes e intercepto, integración en pipelines de Python).
-- Sin soporte de generación de texto, visión, audio, tool calling, agentes, razonamiento multietapa ni capacidades multilingües más allá de la documentación.
-- Sin modo de razonamiento ni etiquetas think.
+
+- Prediccion de precio de vivienda a partir de un registro tabular de 12 campos (superficie, habitaciones, banos, plantas, calle principal, habitacion de invitados, sotano, calefaccion de agua caliente, aire acondicionado, aparcamiento, zona preferente y estado de amueblado).
+- Regresion sobre variables numericas y binarias con un unico objetivo continuo (precio).
+- Inferencia determinista y de coste despreciable: una llamada a `predict` sobre un `DataFrame` de pandas.
+- Entrada por lotes: acepta un `DataFrame` con varias filas y devuelve un vector de predicciones.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- No soporta tool calling, uso como agente ni razonamiento multietapa: no es un modelo conversacional.
+- Multilingue: no aplica; las entrañas son numericas y los nombres de columna estan en ingles.
 
 ## Casos de uso
-- Estimación rápida de precio para una vivienda concreta: cargar `housing.pkl` y pasar un `DataFrame` de una fila con las 12 columnas para obtener una tasación orientativa en el rango del dataset.
-- Línea base en proyectos de regresión inmobiliaria: sirve como referencia mínima (R² = 0,676) frente a la que comparar modelos de árboles o boosting en el mismo dataset de 545 viviendas.
-- Plantilla de publicación en Hugging Face: el repositorio muestra el flujo completo (dataset vinculado, tag de pipeline `tabular-regression`, métricas en la model card y snippet de inferencia), reutilizable para otros modelos tabulares pequeños.
-- Filtro de primer nivel en un catálogo inmobiliario: aplicar la predicción en lote sobre un CSV de propiedades para detectar anuncios con precios anómalos antes de una revisión humana.
-- Material docente de regresión lineal: permite ilustrar la interpretación de coeficientes y el efecto de cada característica, dado que el autor documenta los factores de mayor peso.
-- Evaluación de sensibilidad de precios: introducir variaciones controladas en variables como `airconditioning` o `bathrooms` y observar el desplazamiento de la predicción para análisis exploratorio.
-- Prueba de integración continua de servicios de ML: artefacto muy ligero (repositorio de 0,0 GB) que permite validar un pipeline de descarga, carga con joblib y predicción en entornos de CI sin recursos de GPU.
+
+- Linea base en proyectos de prediccion de precios de vivienda: permite obtener un R² de referencia en minutos, sin GPU y con 545 filas de ejemplo, antes de invertir en modelos de gradient boosting o redes tabulares.
+- Docencia y tutoriales de machine learning tabular: el repositorio muestra de forma completa la codificacion ordinal de categoricas, el ajuste de un estimador de scikit-learn, la validacion cruzada y la publicacion de metricas con `model-index` en el Hub.
+- Prototipado de una API de tasacion: el peso del modelo (KBs) permite cargarlo en una funcion serverless o en un contenedor minimo y servir estimaciones con latencia inferior al milisegundo por peticion.
+- Validacion de pipelines de datos: sirve como modelo centinela para comprobar que la ingesta entrega las 12 columnas con el orden y la codificacion esperados (1/0 para booleanas, 0/1/2 para amueblado) antes de pasar a modelos en produccion.
+- Analisis de sensibilidad de precios: al ser lineal, los coeficientes se interpretan directamente y permiten estimar cuanto varia el precio esperado al pasar de no tener aire acondicionado a tenerlo, o al anadir un bano.
+- Filtrado y priorizacion de anuncios inmobiliarios: descartar ofertas cuyo precio se desvia de forma extrema respecto a la prediccion, como senal de alerta para revision manual.
 
 ## Benchmarks y rendimiento
-Los únicos datos publicados en la información disponible son los de la model card, medidos sobre el conjunto completo, que incluye las filas de entrenamiento:
 
-| Métrica | Valor | Nota |
-|---|---|---|
-| R² | 0,676 | Medido sobre el dataset completo (incluye entrenamiento) |
-| Error absoluto medio (MAE) | Aproximadamente 770.000 | Frente a un precio mediano de 4.340.000 |
-| Tamaño del dataset | 545 viviendas, 12 características | Origen: `Eng-Ali/housing-prices` |
+Resultados declarados por el autor en el `model-index` de la model card (no verificados por terceros):
 
-No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, y dada la naturaleza del modelo (regresión tabular) esas métricas no son aplicables.
+| Metrica | Valor | Conjunto | Notas |
+|---|---|---|---|
+| R² | 0,656 | Housing Prices, 5-fold cross-validation (split train) | Sobre datos no vistos |
+| MAE | 806.131 | Housing Prices, 5-fold cross-validation (split train) | — |
+| R² | 0,676 | Datos completos (incluyen filas de entrenamiento) | Segun la model card |
+| MAE | aprox. 770.000 | Datos completos | Segun la model card |
+
+Referencia del propio autor: la mediana de precio del conjunto es 4.340.000. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM: no aplica; el modelo no se ejecuta en GPU. La inferencia corre en CPU y el artefacto serializado es de tamaño despreciable (el repositorio completo ocupa 0,0 GB).
-- GPU recomendadas: ninguna; no se requiere aceleración gráfica.
-- Cabe en cualquier hardware, incluidos portátiles sin GPU, Raspberry Pi y contenedores con límites de memoria mínimos.
-- Despliegue: Python con `scikit-learn` 1.2.2 (o versión compatible), `pandas`, `joblib` y `huggingface_hub`; no aplican vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma explícita; por la naturaleza del modelo (12 coeficientes y una multiplicación matricial por fila) la latencia es de microsegundos a milisegundos por predicción en CPU y el rendimiento está limitado por la lectura del `DataFrame`, no por el modelo.
+
+- VRAM para inferencia: 0 GB; el modelo corre en CPU.
+- GPU recomendadas: ninguna. Cualquier CPU x86 o ARM es suficiente.
+- Cabe en GPU consumer: si, en cualquiera, pero no aporta ninguna ventaja.
+- Memoria RAM: unos pocos megabytes para el fichero `housing.pkl` y el interprete de Python con pandas y scikit-learn.
+- Opciones de despliegue: script de Python con `joblib` y `huggingface_hub` (metodo indicado por el autor); tambien es viable serializarlo a otro formato o envolverlo en FastAPI, Flask o una funcion serverless. No aplica soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles de forma explicita; por la naturaleza de una regresion lineal de 12 entradas, el coste por prediccion es despreciable frente al de lectura de datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Métrica reportada | Licencia | Notas |
-|---|---|---|---|---|---|
-| Eng-Ali/housing-price-model | Regresión lineal (scikit-learn) | 12 columnas tabulares | R² 0,676 (dataset completo) | MIT | 545 viviendas; sin partición train/test documentada |
-| Regresión Ridge o Lasso sobre el mismo dataset | Regresión lineal regularizada | 12 columnas tabulares | No disponible | No aplica | Alternativa habitual para reducir sobreajuste con muestras pequeñas |
-| Gradient Boosting (scikit-learn) sobre el mismo dataset | Árboles de decisión potenciados | 12 columnas tabulares | No disponible | No aplica | Suele mejorar el MAE en datasets tabulares pequeños, a costa de interpretabilidad |
-| Modelos de fundación tabulares (p. ej. familia TabPFN) | Transformer tabular | Columnas tabulares | No disponible | No disponible | No se dispone de datos comparativos publicados para este dataset |
+No se dispone de informacion sobre modelos comparables dentro de la informacion proporcionada. Como referencia generica de categoria, cualquier regresor tabular entrenado sobre el mismo conjunto (gradient boosting, random forest o una red tabular pequena) seria el punto de comparacion natural, pero no hay datos publicados de esos modelos en esta ficha.
 
-No se dispone de resultados de benchmarks de los modelos alternativos en la información proporcionada; la comparación se limita a características estructurales.
+| Modelo | Parametros | Contexto | R² (5-fold) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Eng-Ali/housing-price-model` | 12 coeficientes + intercepto | No aplica | 0,656 | MIT | Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- El modelo es lineal y el dataset tiene solo 545 filas: la propia model card advierte de que los errores crecen en viviendas caras.
-- Las métricas (R² = 0,676 y MAE aproximado de 770.000) se midieron sobre el conjunto completo, incluyendo las filas de entrenamiento; no hay evaluación fuera de muestra ni validación cruzada documentada, por lo que el rendimiento real será inferior.
-- La unidad monetaria del precio no se especifica en la información disponible; el MAE de 770.000 solo tiene sentido en la escala del dataset de origen.
-- Codificación ordinal de `furnishingstatus` (0, 1, 2) impone un orden artificial entre categorías, lo que condiciona la interpretación de su coeficiente.
-- Riesgo de estimaciones inválidas ante valores fuera del rango del conjunto de entrenamiento (extrapolación lineal sin control) y ante columnas con el nombre, tipo o codificación incorrectos.
-- No hay tratamiento documentado de valores ausentes ni de escalado de características; la entrada debe respetar exactamente el esquema de 12 columnas.
-- Solo se documenta el idioma inglés para la interfaz y la documentación del modelo; no tiene capacidades multilingües.
-- Dependencia de la versión: el artefacto se serializó con scikit-learn 1.2.2; cargarlo con versiones muy distintas puede fallar o producir predicciones distintas.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía; debe conservarse el aviso de licencia.
-- Repositorio sin descargas registradas y de creación reciente (20 de diciembre de 2026): no hay evidencia pública de uso en producción ni de validación independiente.
+
+- Conjunto de entrenamiento muy pequeno (545 viviendas) y modelo lineal: el error crece de forma marcada en viviendas de precio alto, tal como advierte el propio autor.
+- El modelo exige que las columnas lleguen en el mismo orden y con la misma codificacion del ejemplo de uso (1/0 para booleanas y 0/1/2 para `furnishingstatus`); cualquier desviacion produce predicciones invalidas sin aviso de error.
+- Las unidades del precio no estan documentadas de forma explicita en la informacion disponible; la escala de la MAE (806.131) sugiere una moneda de paises con inflacion alta, pero no debe asumirse.
+- Los precios proceden de un dataset publico generico y no representan un mercado inmobiliario local concreto.
+- Riesgo de extrapolacion: al ser un modelo lineal, introducir valores fuera del rango del conjunto de entrenamiento produce estimaciones sin garantia estadistica.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de predicciones confiadas y erroneas por la sencillez del modelo.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones relevantes, conservando el aviso de copyright.
+- No hay resultados de benchmarks verificados por terceros; las metricas publicadas son declaraciones del autor y estan marcadas como `verified: false`.
+- No debe utilizarse como unica fuente para decisiones de tasacion, credito hipotecario o inversion.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Eng-Ali/housing-price-model
-- Dataset de entrenamiento: https://huggingface.co/datasets/Eng-Ali/housing-prices
+- Conjunto de datos: https://huggingface.co/datasets/Eng-Ali/housing-prices
 - Perfil del autor: https://huggingface.co/Eng-Ali
-- Artifacto de pesos: https://huggingface.co/Eng-Ali/housing-price-model/blob/main/housing.pkl
-- Documentación de scikit-learn (obligatoria para la carga): https://scikit-learn.org/

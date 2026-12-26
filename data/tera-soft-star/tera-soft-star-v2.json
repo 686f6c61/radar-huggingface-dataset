@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "tera-soft-star/tera-soft-star-v2",
+  "slug": "tera-soft-star-tera-soft-star-v2",
+  "author": "tera-soft-star",
+  "url": "https://huggingface.co/tera-soft-star/tera-soft-star-v2",
+  "created_at": "2026-12-26T17:00:55.000Z",
+  "updated_at": "2026-12-26T17:02:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "summarization",
+    "news",
+    "lora",
+    "smollm2",
+    "tera-soft-star",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "base_model:adapter:HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1711376384,
+  "parameters_human": "1.71B",
+  "storage_bytes": 3422777952,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TERA - Steam Community",
+      "url": "https://steamcommunity.com/app/212740/",
+      "snippet": "TERA is an epic fantasy MMORPG experience. Master the action-packed combat system and prove yourself in solo and multiplayer …"
+    },
+    {
+      "title": "Téra — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/T%C3%A9ra",
+      "snippet": "Téra Pour l’article ayant un titre homophone, voir Terra. Pour les articles homonymes, voir Tera (homonymie). Pour un article plus …"
+    },
+    {
+      "title": "TERA - KRAFTON",
+      "url": "https://www.krafton.com/en/games/tera/",
+      "snippet": "TERA (The Exiled Realm of Arborea) started a new era in the genre of MMORPG with the genre’s first non-targeting combat system. …"
+    },
+    {
+      "title": "TERA sur PC - jeuxvideo.com",
+      "url": "https://www.jeuxvideo.com/jeux/pc/00029199-tera.htm",
+      "snippet": "TERA sur PC : retrouvez toutes les informations, les tests, les vidéos et actualités du jeu sur tous ses supports."
+    },
+    {
+      "title": "TeraBox - Free Cloud Storage Up To 1 TB, Send Large Files Online",
+      "url": "https://www.terabox.com/",
+      "snippet": "TeraBox offers 1 tb free cloud storage & online file transfer. Login or Download TeraBox app to get 1 tb storage and use it on your …"
+    }
+  ]
+}

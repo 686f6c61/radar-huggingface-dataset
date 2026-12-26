@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "rafiki-ai-paneotech/whisper-small-in-rafiki-ai",
+  "slug": "rafiki-ai-paneotech-whisper-small-in-rafiki-ai",
+  "author": "rafiki-ai-paneotech",
+  "url": "https://huggingface.co/rafiki-ai-paneotech/whisper-small-in-rafiki-ai",
+  "created_at": "2026-12-26T14:59:01.000Z",
+  "updated_at": "2026-12-26T14:59:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en",
+    "fr",
+    "sw",
+    "ha",
+    "wo",
+    "ff",
+    "am"
+  ],
+  "tags": [
+    "automatic-speech-recognition",
+    "speech",
+    "language-identification",
+    "african-languages",
+    "model-card",
+    "usage-notes",
+    "ctranslate2",
+    "en",
+    "fr",
+    "sw",
+    "ha",
+    "wo",
+    "ff",
+    "am",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Maajabu Rafiki Saison 1 - Choisi (Clip Officiel) - YouTube",
+      "url": "https://www.youtube.com/watch?v=Y5U1QwWLNRA",
+      "snippet": "Retrouvez le chant \"Choisi\" des Rafiki Saison 1 dans l'album Rafiki saison 1 via ce lien : https://bfan.link/rafiki-4 AC: Mike Kalambay …Read more"
+    },
+    {
+      "title": "Maajabu Rafiki - Rafiki (Clip Officiel) - YouTube",
+      "url": "https://www.youtube.com/watch?v=jPG12aC-Bug",
+      "snippet": "Avec la participation de : Mike Kalambay Sandra Mbuyi Rosny Kayiba Deborah Lukalu Lord Lombo Binômes Ruth Pala Faveur …Read more"
+    },
+    {
+      "title": "Rafiki (Disney) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Rafiki_(Disney)",
+      "snippet": "Rafiki est un vieux singe anthropomorphique proche du mandrill. Il vit dans un baobab et exerce des activités qui sont souvent …Read more"
+    },
+    {
+      "title": "Rafiki (film) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Rafiki_(film)",
+      "snippet": "Rafiki est un film kényan réalisé par Wanuri Kahiu, sorti en 2018. C'est le premier film kenyan à être sélectionné au festival de …Read more"
+    },
+    {
+      "title": "Maajabu Rafiki - Rafiki (Clip Officiel) - YouTube Music",
+      "url": "https://music.youtube.com/watch?v=jPG12aC-Bug",
+      "snippet": "MAAJABU GOSPEL Sign in to create & share playlists, get personalized recommendations, and more."
+    }
+  ]
+}

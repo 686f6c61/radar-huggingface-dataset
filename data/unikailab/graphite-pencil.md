@@ -2,95 +2,115 @@
 
 ## Resumen
 
-Graphite Pencil es un modelo de aprendizaje por refuerzo desarrollado por UnikAI Lab (BIB-3) orientado al control de procesos industriales, energéticos y de gestión de recursos. A diferencia de los modelos de lenguaje, no procesa texto: selecciona en cada paso de decisión una entre las configuraciones predefinidas que un sitio industrial ya permite, actuando como capa de control sobre el sistema existente. El modelo empaqueta tres tareas entrenadas (bombas de agua, ajuste de máquina y reposición de inventario) en un único archivo de pesos de aproximadamente 0,2 GB.
+Graphite Pencil es un modelo de aprendizaje por refuerzo desarrollado por UnikAILab (UnikAI Lab) bajo la variante interna BIB-3, orientado a la seleccion de consignas de control en entornos industriales. No es un modelo de lenguaje: no procesa texto ni genera respuestas, sino que en cada decision elige entre los ajustes ya permitidos por la instalacion (bombas de agua, ajuste de maquinaria, reposicion de inventario). Todo el modelo cabe en un unico fichero `graphite-pencil.npz` de unos 0.2 GB y se ejecuta en CPU con unicamente numpy como dependencia.
 
-Su relevancia radica en el enfoque de despliegue: funciona en CPU con solo numpy, no requiere retropropagación durante el aprendizaje en producción y no puede inventar configuraciones fuera del espacio permitido por el operador. Incorpora salvaguardas como un 10 % de decisiones asignadas a la regla convencional del sitio para medir el ahorro real y revertir a la configuración habitual si el rendimiento empeora. La arquitectura concreta no se detalla en la información disponible; se indica únicamente que la versión para Windows incluye una implementación en Rust más rápida que la versión numpy.
+La propuesta tecnica se apoya en tres restricciones de diseno: no usa retropropagacion (no-backprop), no requiere nube ni GPU, y no puede inventar ajustes fuera del conjunto declarado por el sitio. Incorpora un mecanismo de validacion en produccion que reserva aproximadamente una decima parte del tiempo de decision a la regla habitual de la instalacion, de modo que la mejora se mide en el propio emplazamiento y se revierte automaticamente si el modelo rinde claramente peor. Ademas soporta aprendizaje continuo en marcha.
 
-## Especificaciones técnicas
+Su relevancia actual es acotada pero concreta: ofrece una alternativa ligera y auditable a DQN para tareas de control repetitivas, con resultados publicados por el autor en tres simuladores (bombas de agua, Siemens Industrial Benchmark y `gym-invmgmt`). El propio autor advierte de que solo se ha probado en simuladores y nunca en una planta real. La ficha se publico en Hugging Face el 23 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 likes.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de aprendizaje por refuerzo sin retropropagación) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (no procesa texto) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | NPZ (`graphite-pencil.npz`) |
+| Arquitectura | No disponible (el autor la describe como "small brain" sin red neuronal con retropropagacion; variante BIB-3, sin detalle de capas ni tipo de funcion de aproximacion) |
+| Parametros totales | No disponible (el repo ocupa 0.2 GB, incluido el fichero `graphite-pencil.npz`) |
+| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (no aplica: no es un modelo de texto; la entrada es un vector de lecturas del emplazamiento) |
+| Tipos de cuantizacion | No disponible (el artefacto se distribuye como `.npz`; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no procesa lenguaje natural) |
+| Licencia | CC BY-SA 4.0 (cc-by-sa-4.0) |
+| Formato de pesos | `.npz` (fichero `graphite-pencil.npz`); instaladores `.whl` para Windows (`cp310-abi3-win_amd64`) y universal (`py3-none-any`) |
+
+Otros metadatos: `pipeline_tag` = `reinforcement-learning`, `library_name` = `graphite-pencil`, tags `reinforcement-learning`, `control`, `industrial`, `energy`, `water`, `continual-learning`, `no-backprop`.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo, más allá de identificarlo como un sistema de aprendizaje por refuerzo sin retropropagación (tag `no-backprop`) con capacidad de aprendizaje continuo en producción. El modelo se distribuye como un archivo NPZ que contiene tres tareas entrenadas simultáneamente: `pumps`, `shop` y `machine`. La interfaz Python expone la clase `Pencil`, con métodos para cargar el archivo, seleccionar una tarea (`job`) y ejecutar decisiones (`act`), así como para añadir nuevas tareas personalizadas indicando número de lecturas y configuraciones.
+La informacion disponible no detalla la arquitectura interna mas alla del nombre de la variante (BIB-3) y de la declaracion explicita de que no emplea retropropagacion ("no-backprop"). El modelo funciona como un selector de acciones discretas: en cada paso de decision recibe un vector de lecturas y devuelve uno de los ajustes predefinidos por el sitio. Un mismo fichero aloja tres trabajos entrenados: `pumps` (bombas de agua), `shop` (reposicion de inventario) y `machine` (ajuste de maquinaria sobre el Siemens Industrial Benchmark).
 
-El entrenamiento de la tarea `machine` se realizó sobre el Industrial Benchmark de Siemens, un simulador de turbina con desgaste oculto, costes diferidos y carga variable, aprendiendo únicamente a partir de las señales de recompensa sin simulador de práctica. La tarea `pumps` se entrenó sobre un simulador construido a partir de curvas de bomba y demanda reales de una planta. El modelo admite aprendizaje en el puesto de trabajo mediante recompensas por decisión, y puede construir un gemelo digital del sitio a partir de lecturas propias para practicar antes de actuar sobre el sistema real.
+El entrenamiento descrito en la model card se apoya en evaluacion sobre casos no vistos ("exam", con aprendizaje desactivado) y en aprendizaje continuo en produccion: el usuario puede enviar una recompensa escalar por cada decision (`reward`) y el modelo actualiza su politica en marcha. Para el trabajo `machine`, el autor indica que el modelo aprendio unicamente de sus propias "facturas" (costes observados), sin simulador de practica. Para `pumps`, si se proporciona la tarifa, el modelo construye un gemelo ("twin") del emplazamiento a partir de las lecturas propias y practica sobre el; esta practica dura aproximadamente medio minuto y bloquea la siguiente respuesta hasta completarse. Para nuevos trabajos el usuario puede crear un `job` indicando numero de lecturas y de ajustes (`pencil.job("fan", readings=4, settings=3)`), empezando en blanco si se omite `start_from`.
+
+No se documentan en la informacion disponible el numero de tokens, composicion de dataset, ni el uso de tecnicas como RLHF o DPO (no aplica al no ser un modelo de lenguaje).
 
 ## Capacidades
 
-- Selección de configuraciones de control entre las opciones predefinidas por el sitio industrial.
-- Aprendizaje continuo en producción a partir de señales de recompensa, sin retropropagación.
-- Ejecución en CPU con dependencia única de numpy (versión Rust opcional en Windows, aproximadamente tres veces más rápida).
-- Tres tareas preentrenadas: control de bombas de agua, ajuste de máquina (Industrial Benchmark de Siemens) y reposición de inventario (`gym-invmgmt`).
-- Construcción de un gemelo digital del sitio a partir de lecturas propias para práctica previa.
-- Modo `advise_only` para operar solo en modo consejo antes de habilitar la actuación.
-- Salvaguarda automática: un 10 % de las decisiones se asignan a la regla convencional del sitio para medir el ahorro y revertir si el rendimiento empeora.
-- Servidor HTTP local (`graphite-pencil serve`) para integración con sistemas del sitio.
-- No procesa texto ni lenguaje natural; no dispone de tool calling, visión ni capacidades multilingües.
+- Seleccion de consignas de control entre un conjunto finito de ajustes permitidos por la instalacion; el modelo no puede generar ajustes fuera de ese conjunto.
+- Aprendizaje por refuerzo sin retropropagacion, ejecutable en CPU con numpy.
+- Aprendizaje continuo en produccion mediante recompensas escalares enviadas por decision.
+- Aprendizaje de nuevos trabajos arbitrarios definiendo el numero de lecturas y de ajustes.
+- Modo `advise_only` (solo recomendacion) y modo activo, configurable mediante `site.json`.
+- Construccion de un gemelo digital del emplazamiento a partir de lecturas y tarifa (en el trabajo `pumps`) para practicar antes de actuar.
+- Mecanismo de seguridad por defecto: si falta una lectura o esta fuera de rango, se ejecuta el ajuste por defecto del sitio; se reserva aproximadamente un 10% del tiempo a la regla habitual para medir la mejora y revertir si el modelo rinde claramente peor.
+- Interfaz de linea de comandos (`new`, `run`, `serve`) con una linea JSON de entrada y una de salida, y servidor HTTP local.
+- No soporta generacion de texto, vision, audio, tool calling ni agentes conversacionales; no es un modelo multimodal ni multilingue.
 
 ## Casos de uso
 
-- Control de bombas de agua en plantas de tratamiento: el modelo selecciona configuraciones de bombeo entre las permitidas por la planta, con un ahorro medido de aproximadamente el 7 % frente a la regla ajustada del sitio en 16 plantas simuladas nuevas (más barato en 14 de ellas).
-- Ajuste de turbinas y maquinaria industrial: aplicable al Industrial Benchmark de Siemens, donde reduce el coste por paso un 8 % frente a la regla del sitio en 64 tramos de carga nuevos, con aprendizaje a partir de las señales de coste.
-- Gestión de inventario y reposición: mejora de aproximadamente el 3 % en beneficio frente a la regla ajustada en 10 tiendas simuladas con `gym-invmgmt`.
-- Despliegue en entornos con restricciones de cómputo: al ejecutarse en CPU con numpy, es adecuado para controladores industriales o servidores sin GPU.
-- Integración con sistemas SCADA o de control existentes: la interfaz JSON línea a línea (`graphite-pencil run`) y el servidor HTTP local permiten conectar el modelo a un controlador que ya gestione las lecturas y las configuraciones.
-- Aprendizaje de nuevas tareas en el propio sitio: mediante `pencil.job("fan", readings=4, settings=3)` se puede enseñar al mismo archivo una tarea nueva con sus propias lecturas y configuraciones, sin partir de un modelo preentrenado.
-- Planificación con gemelo digital: si se proporciona la tarifa eléctrica, el modelo construye un gemelo del sitio a partir de lecturas propias y practica sobre él; en el caso de bombas, el coste bajó a 502 por día frente a 506 congelado y 572 de la regla ajustada.
+- Gestion energetica de estaciones de bombeo: el modelo elige la consigna de cada bomba a partir de las lecturas del emplazamiento. El autor reporta un coste de 563 frente a 603 de la regla ajustada del sitio en 16 plantas nuevas, es decir, alrededor de un 7% menos, con mejora en 14 de esas 16 plantas.
+- Ajuste de maquinaria con desgaste oculto y costes retardados: sobre el Siemens Industrial Benchmark, el modelo reduce el coste por paso un 8% respecto a la regla del sitio (146.0 frente a 158.7) en 64 tramos nuevos de carga, con mejora en 63 de ellos.
+- Reposicion de inventario en comercio minorista: en 10 tiendas nuevas del simulador `gym-invmgmt` obtiene una mejora de aproximadamente el 3% en beneficio respecto a la regla ajustada (-9.6 frente a -9.3, donde valores negativos indican beneficio).
+- Implantacion con red de seguridad en activos existentes: el despliegue con `advise_only` permite evaluar recomendaciones sin actuar, y el reparto de aproximadamente un 10% del tiempo a la regla del sitio permite cuantificar el ahorro en la propia instalacion antes de activar el control.
+- Adaptacion a instalaciones distintas de las de entrenamiento: omitiendo `start_from`, el modelo arranca en blanco y aprende la instalacion con recompensas por decision, util en activos de control antiguo o con curva propia.
+- Practica previa sin tocar el activo fisico: en bombas, el gemelo construido a partir de las lecturas del sitio (con tarifa disponible) permite entrenar aproximadamente medio minuto antes de actuar; el autor reporta 502 al dia durante un ano en 12 plantas nuevas, frente a 506 congelado y 572 de la regla ajustada.
+- Integracion en sistemas de control basados en archivos o HTTP: la salida JSON (`preset`, `by`, `brain_says`) y el comando `serve` local facilitan el enganche con SCADA o scripts existentes sin dependencias de nube.
 
 ## Benchmarks y rendimiento
 
-Costes medios sobre casos no vistos, con el aprendizaje desactivado (menor es mejor):
+Los datos publicados por el autor corresponden a tres tareas de simulacion, evaluadas sobre casos no vistos con el aprendizaje desactivado. Costes: menor es mejor.
 
-| Tarea | Graphite Pencil | Regla ajustada del sitio | Mejor sin red neuronal | DQN (retropropagación) |
+| Trabajo | Pencil | Regla ajustada del sitio | Mejor sin red neuronal | DQN (con retropropagacion) |
 |---|---|---|---|---|
-| Bombas de agua (dinero/día) | 563 | 603 | 600 | 565 |
-| Ajuste de máquina (coste/paso) | 146,0 | 158,7 | 150,9 | 145,6 |
-| Reposición de tienda (dinero/día; negativo es beneficio) | -9,6 | -9,3 | -9,3 | -9,6 |
+| Bombas de agua (dinero por dia) | 563 | 603 | 600 | 565 |
+| Ajuste de maquinaria (coste por paso) | 146.0 | 158.7 | 150.9 | 145.6 |
+| Reposicion de tienda (dinero por dia; negativo es beneficio) | -9.6 | -9.3 | -9.3 | -9.6 |
 
-Datos adicionales de la tarea de máquina: un planificador con acceso a todas las variables ocultas obtuvo 145,4, lo que indica poco margen de mejora restante. Durante el propio aprendizaje, el modelo ya costaba aproximadamente 6,5 por paso menos que la regla del sitio.
+Notas del autor: las puntuaciones son medias de tres "cerebros" y el fichero publicado es el primero de ellos. El modelo supera a la regla ajustada en los tres trabajos (aproximadamente 7% en bombas, 8% en maquinaria y 3% en tienda) y queda empatado con DQN, no por encima. En el trabajo `pumps`, el gemelo sin "cerebro" obtuvo 500, comparable al gemelo con modelo (502): cuando las curvas de bomba son conocidas, segun el autor, puede que no se necesite el modelo. En `machine`, un planificador con acceso a todas las variables ocultas obtined 145.4, lo que deja poco margen de mejora.
+
+No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al no ser aplicables a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU con numpy; no requiere GPU.
-- Tamaño del archivo de pesos: aproximadamente 0,2 GB.
-- Versión Rust opcional para Windows (rueda `cp310-abi3-win_amd64`), aproximadamente tres veces más rápida que la versión numpy.
-- Opciones de despliegue: línea de comandos (`graphite-pencil run`), servidor HTTP local (`graphite-pencil serve`) y API Python (`Pencil.load`).
-- Latencia y throughput estimados: no disponibles.
-- Una práctica sobre el gemelo digital tarda aproximadamente medio minuto; la siguiente respuesta espera a que termine.
+- Inferencia en CPU: el autor indica explicitamente que se ejecuta en CPU con numpy, sin nube. No se especifica VRAM porque no se requiere GPU.
+- GPU: no disponible / no aplicable. No se documentan requisitos ni recomendaciones de GPU (A100, H100, RTX 4090 u otras).
+- Tamanio del artefacto: 0.2 GB para el repositorio completo, lo que permite ejecucion en equipos industriales modestos.
+- Rendimiento: la rueda de Windows incorpora una version en Rust mas rapida; la rueda universal (`py3-none-any`) es numpy puro, aproximadamente tres veces mas lenta. No se publican cifras de latencia por decision ni de throughput.
+- Coste de practica: alrededor de medio minuto tras la practica sobre el gemelo, durante el cual la siguiente respuesta queda bloqueada hasta completarla.
+- Despliegue: instalacion mediante `pip install` de la rueda correspondiente; comandos `graphite-pencil new`, `run` y `serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplica).
+- Nota: las cuentas de coste y rendimiento del autor estan en entornos simulados; no hay mediciones en planta real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Rendimiento (bombas / máquina / tienda) | Licencia |
-|---|---|---|---|
-| Graphite Pencil | RL sin retropropagación, multijob en un archivo | 563 / 146,0 / -9,6 | CC-BY-SA-4.0 |
-| DQN (retropropagación) | RL estándar con red neuronal | 565 / 145,6 / -9,6 | No disponible |
-| Regla ajustada del sitio | Control heurístico sin aprendizaje | 603 / 158,7 / -9,3 | No aplica |
-| Mejor sin red neuronal | Regla de relojería sin aprendizaje | 600 / 150,9 / -9,3 | No aplica |
+| Modelo / enfoque | Tipo | Coste bombas | Coste maquinaria | Coste tienda | Retropropagacion | Distribucion | Licencia |
+|---|---|---|---|---|---|---|---|
+| Graphite Pencil (BIB-3) | RL sin retropropagacion | 563 | 146.0 | -9.6 | No | Un `.npz` + `.whl` | CC BY-SA 4.0 |
+| DQN (referencia del autor) | RL con red neuronal | 565 | 145.6 | -9.6 | Si | No disponible | No disponible |
+| Regla ajustada del sitio | Regla heuristica | 603 | 158.7 | -9.3 | No | Especifica del sitio | No aplica |
+| Mejor sin red neuronal | Regla de relojeria sin aprendizaje | 600 | 150.9 | -9.3 | No | No disponible | No disponible |
+| Planificador con variables ocultas | Planificador | No disponible | 145.4 | No disponible | No disponible | No disponible | No disponible |
 
-Graphite Pencil iguala a DQN en las tres tareas y supera a la regla ajustada del sitio entre un 3 % y un 8 %. Su ventaja diferencial no es el rendimiento bruto, sino el empaquetado de varias tareas en un único archivo, la ausencia de retropropagación y las salvaguardas de despliegue.
+Segun el autor, el modelo esta al mismo nivel que DQN en los tres trabajos; sus ventajas son el empaquetado de varios trabajos en un solo fichero, la ausencia de retropropagacion y los mecanismos de seguridad orientados a un sitio en produccion. No se dispone de informacion sobre modelos comparables de terceros en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo probado en simuladores; nunca se ha ejecutado en una planta real. El propio autor recomienda empezar en modo `advise_only` y mantener los límites de seguridad propios.
-- La tarea de máquina está entrenada únicamente sobre la máquina simulada de Siemens; una máquina real requiere su propio aprendizaje.
-- En bombas, el tanque salió de su rango seguro 0,27 minutos al día en la peor prueba congelada; la regla ajustada nunca lo hizo. El modelo no puede compensar una bomba de seguridad desgastada.
-- El año de demanda del examen de bombas (2012) se usó también para examinar versiones anteriores; las plantas sí son nuevas.
-- Los precios de la tarea de bombas son ficticios, por lo que los ahorros deben leerse como porcentajes, no como dinero real.
-- El aprendizaje de nuevas tareas requiere recompensas por decisión y, para reproducir los experimentos, el código fuente completo, que no es público todavía.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obligación de compartir bajo la misma licencia las obras derivadas.
-- Riesgo de alucinación no aplicable en el sentido habitual, pero el modelo depende de que las lecturas estén dentro de rango: si falta una lectura o está fuera de rango, se ejecuta la configuración por defecto.
+- Solo probado en simuladores. Ninguna bomba, tienda ni maquina real ha sido operada por el modelo; el autor recomienda empezar en `advise_only` y mantener los limites de seguridad propios.
+- El trabajo `machine` conoce una sola maquina (la simulada por Siemens); cualquier maquina real requiere su propio aprendizaje.
+- En bombas, el tanque salio de su rango seguro 0.27 minutos por dia en la peor prueba congelada; la regla ajustada nunca lo hizo. El modelo no puede compensar una bomba de seguridad desgastada.
+- En bombas, el ano de demanda 2012 del examen tambien se uso para examinar versiones anteriores; las plantas si son nuevas, pero el ano de demanda no es completamente independiente.
+- Los precios del trabajo de bombas son inventados ("made up"), segun se indica en la model card (texto truncado en la informacion disponible).
+- Riesgo de alucinacion: no aplica en el sentido habitual, pero el modelo esta restringido a elegir ajustes ya permitidos y nunca puede inventar una consigna; aun asi, la seleccion puede no ser optima en condiciones no vistas.
+- Idioma y contexto: no aplica; no procesa contexto textual ni tiene cobertura linguistica medible.
+- Licencia CC BY-SA 4.0: permite uso comercial con atribucion y obliga a compartir obras derivadas bajo la misma licencia y a indicar cambios. Conviene revisar implicaciones si el modelo se incrusta en un producto propietario.
+- Senales de madurez: 0 descargas y 0 likes al consultar; el activo se publico el 23 de diciembre de 2026, por lo que no hay evidencia comunitaria de validacion independiente.
+- Dependencias de plataforma: la version Rust solo esta en la rueda de Windows; en Linux y macOS la rueda numpy es aproximadamente tres veces mas lenta.
+- El reparto de aproximadamente un 10% del tiempo a la regla habitual reduce el ahorro maximo alcanzable y debe tenerse en cuenta al estimar el retorno economico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UnikAILab/graphite-pencil
-- Industrial Benchmark de Siemens: https://github.com/siemens/industrialbenchmark
+- Modelo en Hugging Face: https://huggingface.co/UnikAILab/graphite-pencil
+- Repositorio de ficheros: https://huggingface.co/UnikAILab/graphite-pencil/tree/main
+- Codigo fuente en GitHub: https://github.com/tgakathunderr/graphite-pencil
+- Identificador de variante: `graphite_pencil/bib3/PINNED.txt` (en el repositorio GitHub)
+- Informe de bombas de agua: `reports/kaggle-2/REPORT.md` (en el repositorio GitHub)
+- Informe de gemelo y explotacion: `reports/on-the-job/REPORT.md` (en el repositorio GitHub)
+- Informe de maquinaria: `reports/next-jobs/MACHINE.md` (en el repositorio GitHub)
+- Notas preliminares de maquinaria: `reports/next-jobs/SETTLED.md` (en el repositorio GitHub)
+- Siemens Industrial Benchmark: https://github.com/siemens/industrialbenchmark

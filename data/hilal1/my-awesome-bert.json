@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "hilal1/my-awesome-bert",
+  "slug": "hilal1-my-awesome-bert",
+  "author": "hilal1",
+  "url": "https://huggingface.co/hilal1/my-awesome-bert",
+  "created_at": "2025-04-16T16:28:04.000Z",
+  "updated_at": "2026-12-26T16:57:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 184346882,
+  "parameters_human": "184.3M",
+  "storage_bytes": 1474878023,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

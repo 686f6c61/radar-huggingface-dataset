@@ -2,91 +2,97 @@
 
 ## Resumen
 
-`tysirai/ViT-L-IN21k-RFMiD-Risk` es un clasificador binario de riesgo retinal (normal o anormal) construido sobre un Vision Transformer de tamano Large preentrenado en ImageNet-21k y ajustado en ImageNet-1k (`timm/vit_large_patch16_224.augreg_in21k_ft_in1k`). Lo publica TysirAI como modelo "hosted" bajo la libreria `tysirai`, con la tarea declarada `medical/classification/multiclass` aunque la salida practica es una puntuacion de riesgo de dos clases.
+ViT-L-IN21k-RFMiD-Risk es un clasificador multimodal de imagenes medicas de retina publicado por TysirAI el 23 de diciembre de 2026. Se trata de un modelo alojado (hosted) que reutiliza el encoder ViT-Large de Google (`timm/vit_large_patch16_224.augreg_in21k_ft_in1k`) congelado y le anade una regresion logistica de scikit-learn como cabeza de clasificacion para predecir riesgo de enfermedad (normal o anormal) sobre el conjunto RFMiD.
 
-El modelo congela el encoder ViT-L/16 y anade una cabeza lineal de regresion logistica (scikit-learn, con estandarizacion plegada en la cabeza, C = 0,01) entrenada sobre las 1.920 imagenes del split oficial de entrenamiento del dataset RFMiD (Retinal Fundus Multi-disease Image Dataset). El hiperparametro C se selecciono por AUROC en el split de validacion oficial.
+El modelo no entrena el encoder: el grafo carga los pesos originales de timm desde su propio repositorio (verificando su SHA-256) y solo aporta la cabeza lineal, por lo que el tamano del repositorio es practicamente nulo (0,0 GB) y el modelo completo depende de la disponibilidad del checkpoint externo.
 
-Es relevante como ejemplo de pipeline reutilizable de clasificacion medica con encoder generico congelado y cabeza ligera: no se alojan los pesos del encoder en el repositorio del modelo, sino que el grafo los descarga de `timm` verificando su SHA-256, lo que reduce el peso del repositorio a la cabeza lineal. El modelo es solo para investigacion y no para diagnostico.
+Su relevancia practica reside en que demuestra un protocolo reproducible de transferencia con encoder congelado y sonda lineal, con resultados declarados por el autor de AUROC 0,970 y precision balanceada 0,904 sobre el split de test de RFMiD. Esta pensado exclusivamente para investigacion, no para uso clinico ni diagnostico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer Large, patch 16, resolucion 224 (ViT-L/16) con cabeza lineal de regresion logistica |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado; el repositorio solo contiene la cabeza lineal) |
+| Arquitectura | Vision Transformer (ViT-Large, patch 16, resolucion 224) con cabeza de regresion logistica |
+| Parametros totales | no disponible (el repo solo contiene la cabeza lineal; el encoder externo ViT-L se carga desde timm) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision; entrada de imagen 224x224) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: terminos de acceso de ImageNet y CC-BY-4.0 (RFMiD) |
-| Formato de pesos | safetensors (cabeza lineal); el encoder se carga desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab33` |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento con terminos de acceso de ImageNet y CC-BY-4.0 (RFMiD) |
+| Formato de pesos | safetensors (cabeza lineal); el encoder se carga externamente desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` |
 
 ## Arquitectura y entrenamiento
 
-El encoder es un ViT-L/16 de Google Research (Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022), preentrenado en ImageNet-21k y ajustado en ImageNet-1k con el recetario `augreg`. En este modelo el encoder permanece congelado y sin modificar; solo se entrena la cabeza.
+El modelo sigue un esquema de transferencia clasica: encoder ViT-Large con patch 16 y resolucion 224, preentrenado en ImageNet-21k y ajustado en ImageNet-1k (checkpoint `vit_large_patch16_224.augreg_in21k_ft_in1k` de Google Research / timm, commit `0930ab33`), que se mantiene congelado durante todo el proceso. Sobre las caracteristicas extraidas se entrena un clasificador de regresion logistica de scikit-learn con estandarizacion de caracteristicas integrada en la cabeza, regularizacion C = 0,01, ajustado sobre las 1.920 imagenes del split oficial de entrenamiento de RFMiD y con la C seleccionada por AUROC sobre el split oficial de validacion.
 
-La cabeza es una regresion logistica de scikit-learn sobre caracteristicas estandarizadas (la estandarizacion se integra en la propia cabeza), con C = 0,01, ajustada sobre las 1.920 imagenes del split de entrenamiento oficial de RFMiD. El valor de C se eligio maximizando AUROC en el split de validacion oficial. La receta asociada es `src/tysirai/packs/retina/recipes/vitl-in21k-rfmid-risk-v1.yaml` (receta `probe/1`).
-
-El grafo de inferencia no copia los pesos del encoder: los carga desde el repositorio de `timm` en el commit indicado y verifica su SHA-256. El directorio del modelo aloja unicamente la cabeza lineal.
+No hay entrenamiento end-to-end ni fine-tuning de capas del transformer, ni RLHF/DPO. El protocolo se documenta como `probe/1` en `src/tysirai/packs/retina/recipes/vitl-in21k-rfmid-risk-v1.yaml`. El grafo de inferencia verifica el SHA-256 del checkpoint externo al cargarlo, de modo que el modelo publicado en Hugging Face solo almacena la cabeza lineal y la definicion del grafo.
 
 ## Capacidades
 
-- Clasificacion binaria de riesgo retinal a partir de imagenes de fondo de ojo: salida de logits (`cls:logits`), probabilidades (`cls:probs`, opcional) y etiqueta (`cls:label`, opcional).
-- Entrada por lotes: los tensores de salida tienen forma `(B, C)` y `(B,)`, por lo que admite inferencia batch.
-- Extraccion implicita de caracteristicas visuales mediante el encoder ViT-L/16 congelado.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni capacidades multilingues: es un clasificador de imagen de proposito unico.
-- Integracion mediante la libreria `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-RFMiD-Risk@v1")`).
+- Clasificacion multiclase de imagenes de fondo de ojo en el conjunto RFMiD (prediccion de riesgo de enfermedad, normal frente a anormal).
+- Salidas estructuradas: `cls:logits` (Tensor B x C), `cls:probs` (opcional) y `cls:label` (opcional, int64).
+- Extraccion de caracteristicas de imagen mediante el encoder ViT-L subyacente (no expuesta como salida directa en la interfaz del modelo).
+- Ejecucion por lotes (`Tensor(B, C)`), con soporte de inferencia en CPU o GPU.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No es un modelo de vision-lenguaje: no procesa prompts textuales ni produce descripciones.
 
 ## Casos de uso
 
-- Cribado preliminar de riesgo retinal en investigacion: el modelo asigna una probabilidad de "anormal" a cada imagen de fondo de ojo, util para priorizar revisiones en estudios epidemiologicos o conjuntos de datos de investigacion.
-- Etiquetado asistido de datasets: generar etiquetas normal/anormal sobre imagenes no etiquetadas de RFMiD o de cohortes similares para acelerar la anotacion manual, con AUROC reportado de 0,970 en el split de test oficial.
-- Baseline reproducible en experimentos de clasificacion medica: al congelar el encoder y usar una cabeza logistica, sirve como referencia rapida frente a fine-tuning completo del ViT.
-- Seleccion de casos para revision especializada: ordenar imagenes por probabilidad de riesgo y derivar solo las de mayor puntuacion a revision por oftalmologo en un flujo de investigacion.
-- Validacion de pipelines de despliegue: el modelo permite probar la carga remota de pesos con verificacion SHA-256 y la interfaz de slots (`images` -> `cls:logits`, `cls:probs`, `cls:label`) de la libreria `tysirai`.
-- Experimentos de comparacion de encoders: al compartir interfaz con otros modelos de la familia `tysirai`, facilita comparar ViT-L/16 frente a otros backbones sobre la misma tarea RFMiD.
+- Triaje preliminar de retinografias en investigacion: el modelo clasifica imagenes de fondo de ojo en normal/anormal con AUROC declarado de 0,970, lo que permite priorizar revisiones en estudios retrospectivos de gran volumen.
+- Validacion de protocolos de transferencia congelada: sirve como referencia reproducible para comparar sondas lineales sobre特徴 de ViT-Large en tareas de retina.
+- Deteccion de retinopatias en conjuntos heterogeneos: al entrenarse sobre RFMiD, que cubre multiples patologias oculares, es adecuado para cribados exploratorios sobre cohortes mixtas.
+- Benchmarking de clasificadores medicos: se puede usar como baseline en competiciones o evaluaciones internas sobre datasets de retina con etiquetado similar a RFMiD.
+- Auditoria de sesgos y calibracion: al exponer logits y probabilidades, permite analizar curvas ROC, umbrales de decision y comportamiento en clases desbalanceadas.
+- Prototipado rapido de pipelines de imagen medica: la interfaz `tysirai.load(...)` con entradas/salidas tipadas simplifica integrar el modelo en notebooks y scripts de investigacion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el split de test de RFMiD (protocolo `retina/rfmid-risk@v1`):
+Datos declarados por el autor en el model-index (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| AUROC | 0,970 (intervalo de confianza del 95 %: 0,958 a 0,981) |
-| Accuracy | 0,922 |
-| Balanced accuracy | 0,904 |
-| Macro F1 | 0,887 |
+| Metrica | RFMiD test (tysirai/RFMiD-Cls v1) | Promedio retina/rfmid-risk@v1 (2026.1) |
+|---|---|---|
+| AUROC | 96,98 | 96,98 |
+| Accuracy | 92,19 | 92,19 |
+| Balanced accuracy | 90,40 | 90,40 |
+| F1 macro | 88,69 | 88,69 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos.
+La model card indica ademas un intervalo de confianza del 95 % para AUROC de 0,958 a 0,981. No se han publicado resultados de benchmarks frente a modelos comparables en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El encoder ViT-L/16 tiene del orden de cientos de millones de parametros, pero no se confirma el tamano exacto de pesos en la informacion disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-RFMiD-Risk@v1")`), que descarga el encoder desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab33` y verifica su SHA-256. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El modelo publicado no incluye pesos del encoder; al ejecutarse, la carga de ViT-Large (del orden de cientos de millones de parametros, no confirmado en la informacion) dominaria el consumo.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- GPU de consumo: no disponible; no se puede confirmar si cabe en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: libreria propia `tysirai` (carga via `tysirai.load("hf://tysirai/ViT-L-IN21k-RFMiD-Risk@v1")`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota de fidelidad: el autor declara tolerancias de fidelidad `atol` de 0,01 para `cls:logits` y 0,001 para `cls:probs`.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos sobre RFMiD ni de especificaciones de modelos comparables de la misma familia, por lo que la comparativa no esta disponible.
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/ViT-L-IN21k-RFMiD-Risk | ViT-L + sonda lineal (RFMiD) | no disponible (encoder externo ViT-L) | imagen 224x224 | Apache-2.0 | Hugging Face (hosted, requiere checkpoint externo de timm) |
+| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | ViT-L base (ImageNet) | no disponible | imagen 224x224 | Apache-2.0 | Hugging Face |
+| Otros clasificadores de retina sobre RFMiD | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han localizado en la informacion proporcionada otros modelos comparables especificos para la tarea `retina/rfmid-risk`.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente en investigacion; el propio autor indica que no es apto para diagnostico.
-- Entrenado sobre un unico dataset (RFMiD, 1.920 imagenes de entrenamiento) con encoder congelado; el rendimiento fuera de la distribucion de RFMiD no esta documentado.
-- La tarea declarada es `medical/classification/multiclass`, pero la cabeza descrita es una regresion logistica binaria (normal o anormal); conviene verificar la semantica exacta de las clases antes de integrarlo.
-- Riesgo de alucinacion no aplica como tal, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion; no se reportan curvas de calibracion ni umbrales recomendados.
-- Idiomas soportados no disponibles (modelo de vision sin componente textual).
-- Licencia Apache-2.0 para codigo y pesos, pero los datos de entrenamiento estan sujetos a los terminos de acceso de ImageNet y a CC-BY-4.0 (RFMiD); el uso comercial de los pesos derivados debe revisarse frente a esas condiciones.
-- El repositorio no contiene los pesos del encoder: la inferencia depende de la disponibilidad y del commit exacto de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` (`0930ab33`).
-- Tolerancias de fidelidad declaradas: `cls:logits` con atol 0,01 y rtol 0; `cls:probs` con atol 0,001 y rtol 0.
+- Uso exclusivamente de investigacion: la model card indica explicitamente "Research use only; not for diagnosis". No debe emplearse en decisiones clinicas.
+- El modelo no incluye los pesos del encoder: depende de la disponibilidad y de la integridad del checkpoint `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab33`, verificado por SHA-256.
+- La cabeza es una regresion logistica sobre caracteristicas congeladas; su capacidad expresiva es limitada y puede no capturar patrones finos que un fine-tuning completo si detectaria.
+- El entrenamiento de la cabeza se realizo sobre solo 1.920 imagenes del split oficial de RFMiD, lo que limita la robustez frente a dominios, equipos o poblaciones distintas.
+- Riesgo de sesgo por los datos de preentrenamiento (ImageNet) y por la composicion de RFMiD; no se documentan analisis de sesgo por demografia o etnia.
+- Riesgo de alucinacion: no aplica en el sentido generativo (modelo discriminativo), pero si existe riesgo de clasificaciones erroneas con probabilidades mal calibradas en clases raras.
+- No se declaran idiomas ni capacidades textuales; no es apto para tareas de lenguaje.
+- Resultados de benchmarks marcados como no verificados (`verified: false`) y declarados por el propio autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-RFMiD-Risk
-- Encoder externo (timm): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
-- Pesos del encoder (commit fijado): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k/resolve/0930ab3308b84cb2ae091a4a80703c459412a4c7/model.safetensors
-- Codigo original del ViT: https://github.com/google-research/vision_transformer
-- Paper de referencia: Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022
-- Dataset de entrenamiento citado: `tysirai/RFMiD-Cls@v1` (referenciado en la model card)
+- Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-RFMiD-Risk
+- Dataset de resultados: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Risk-Leaderboard-results/tree/2026.1
+- Repositorio del dataset de clasificacion: https://huggingface.co/datasets/tysirai/RFMiD-Cls
+- Checkpoint del encoder: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
+- Codigo original de ViT: https://github.com/google-research/vision_transformer
+- Paper de referencia: Steiner et al., How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers, TMLR 2022

@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF es una distribucion cuantizada en formato GGUF de un ajuste fino del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario verycoololiver. El ajuste se ha realizado mediante destilacion sobre trazas de razonamiento y programacion agentica procedentes de Claude Fable 5.1 Max, con el objetivo de mejorar el rendimiento en tareas de codigo, depuracion y flujos de agentes locales.
+Muse Glimmer 1.5 30B · Fable 5.1 Coder Distill (GGUF) es una versión cuantizada y fusionada del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, ajustado por el usuario `verycoololiver` sobre trazas de razonamiento y programación agéntica generadas con Claude Fable 5.1 Max. El objetivo es ofrecer un modelo de programación con capacidades de razonamiento y visión listo para usar en LM Studio, Ollama y `llama.cpp` sin necesidad de aplicar adaptadores LoRA.
 
-El modelo conserva la naturaleza multimodal del base (pipeline image-text-to-text) e incluye los proyectores de vision mmproj en el propio repositorio. El autor ha fusionado una LoRA de 416 proyecciones lineales en 52 capas sobre los pesos BF16 del base antes de cuantizar, y ofrece seis niveles de cuantizacion calibrados con imatrix, desde IQ3_M (11,94 GiB) hasta Q8_0 (27,58 GiB), pensados para su uso directo en llama.cpp, Ollama y LM Studio.
+La relevancia de esta versión radica en la fusión completa a FP32 de los adaptadores LoRA (416 proyecciones lineales repartidas en 52 capas) antes de la cuantización, con calibración mediante imatrix. Según la model card del autor, la pérdida en trazas de programación held-out cae un 40,2% y el `pass@1` de EvalPlus sube de 87,5% a 89,6%.
 
-Su relevancia actual radica en que permite ejecutar localmente un modelo de aproximadamente 27,85 mil millones de parametros con capacidades de programacion agentica y vision, sin necesidad de aplicar la LoRA en tiempo de carga, y con soporte de control de profundidad de razonamiento mediante el parametro reasoning_effort.
+El modelo conserva el pipeline `image-text-to-text` y se distribuye bajo licencia Apache-2.0, con un tamaño de repositorio de 123,2 GB y un total de parámetros declarado de 27.854.794.240 (~27,9B) según los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), con 52 capas y 416 proyecciones lineales segun la model card; detalles internos no disponibles |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,85B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 131.072 tokens segun los ejemplos de la model card (64K-131K); el contexto nativo del base no se detalla |
-| Tipos de cuantizacion | IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix); mmproj en Q8_0 y BF16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf), con proyectores mmproj separados |
+| Arquitectura | Transformer multimodal (texto + visión) |
+| Parametros totales | 27.854.794.240 (~27,9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 en el ejemplo base; el autor menciona contextos de 64K–131K para agentes |
+| Tipos de cuantizacion | IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (imatrix-calibrated) + mmproj BF16/Q8_0 para visión |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
+| Datasets de destilación | MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x, DSFFGFG456/fable-5-coding-and-debugging-traces |
+| Parametros de generación sugeridos | temp 1.0, top-p 0.95, top-k 64 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de meta-models/Muse-Glimmer-1.5-30B, un modelo multimodal de tipo transformer con 52 capas y aproximadamente 27,85B de parametros. Sobre el se ha aplicado una LoRA (verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA) que actualiza 416 proyecciones lineales; el autor reporta una fusion en FP32 sobre los pesos BF16 del base con una diferencia media absoluta de 6,45e-06 y maxima de 0,0002, sin valores NaN ni Inf.
+El modelo es un transformer multimodal cuyo backbone de texto ha sido ajustado mediante destilación sobre trazas de razonamiento y depuración de código del modelo Fable 5.1 (Claude Fable 5.1 Max). El ajuste se realizó con LoRA PEFT y posteriormente se fusionó a precisión completa FP32 sobre los pesos BF16 originales antes de cuantizar. La model card indica que solo se actualizó el backbone de texto, por lo que la capacidad de visión se mantiene intacta mediante los ficheros `mmproj` incluidos.
 
-El ajuste se ha destilado a partir de dos conjuntos de datos: MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x y DSFFGFG456/fable-5-coding-and-debugging-traces, orientados a trazas de razonamiento y a trazas de programacion y depuracion. Segun la model card, la perdida en trazas de codigo de Fable 5.1 en held-out baja de 0,6053 a 0,3619 (-40,2%), el pass@1 combinado de EvalPlus sube de 87,5% a 89,6% (43/48), se alcanza un 100% de cierre limpio de razonamiento con etiquetas think y las trazas de razonamiento son un 13,1% mas cortas. El ajuste solo modifica el backbone de texto, por lo que la capacidad de vision y video del modelo base se mantiene intacta mediante los ficheros mmproj incluidos. No se especifica el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
+La cuantización está calibrada con imatrix y cubre varios niveles (IQ3_M a Q8_0). El autor reporta que la fusión se aplicó a 416 proyecciones lineales en 52 capas, con una diferencia media `|ΔW|` de 6,45e-06 y máxima de 0,0002, sin NaN ni Inf. Se menciona además la compatibilidad con un drafter `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` para decodificación especulativa, que según el autor acelera la decodificación entre 2 y 3 veces. No se detallan en la información disponible el número exacto de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, con profundidad de razonamiento configurable mediante el parametro reasoning_effort (valores low, medium, high y xhigh).
-- Programacion y depuracion: el ajuste esta orientado a tareas de codigo, con trazas de razonamiento mas cortas y mayor tasa de exito en ejecucion segun EvalPlus.
-- Uso como agente de programacion local: compatible con OpenCode, Cline y Roo Code a traves de un endpoint compatible con OpenAI servido por llama-server.
-- Capacidades multimodales de vision y video heredadas del modelo base, mediante los proyectores mmproj (Q8_0 o BF16).
-- Conversacion multiturno con plantilla de chat Jinja.
-- Cierre estructurado del razonamiento con etiquetas think (el autor reporta un 100% de cierre limpio en sus evaluaciones).
-- Compatibilidad con decodificacion especulativa si se empareja con el drafter dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf de Meta, con una mejora reportada de 2-3x en la velocidad de decodificacion.
-- Soporte de tool calling: no se detalla explicitamente en la informacion disponible, aunque la integracion con agentes de programacion sugiere compatibilidad con endpoints OpenAI.
+- Generación de texto y razonamiento con modo de esfuerzo configurable (`reasoning_effort`: low, medium, high, xhigh).
+- Programación y depuración de código, orientado a flujos agénticos multi-paso.
+- Soporte de visión (pipeline `image-text-to-text`) mediante `mmproj`, incluyendo entrada de vídeo según la model card.
+- Integración con herramientas de programación agéntica: OpenCode, Cline y Roo Code vía endpoint compatible con OpenAI.
+- Conversación multi-turno con contexto largo (hasta 64K–131K según las recomendaciones del autor).
+- Capacidad de razonamiento cerrado: el autor reporta un 100% de cierre limpio `to=self` en trazas de razonamiento, con trazas un 13,1% más cortas.
+- No se indica soporte explícito de tool calling/function calling en la información disponible, aunque las herramientas listadas asumen integración vía API compatible con OpenAI.
 
 ## Casos de uso
 
-- Agente de programacion local en el IDE: conectando llama-server a Cline, Roo Code u OpenCode mediante un endpoint OpenAI compatible en http://127.0.0.1:8080/v1, el modelo puede editar ficheros, ejecutar refactorizaciones multi-archivo y depurar errores con reasoning_effort en high o xhigh para tareas complejas.
-- Depuracion de codigo en pipelines de desarrollo: gracias al ajuste sobre trazas de programacion y depuracion y a las trazas de razonamiento mas cortas (-13,1%), el modelo es adecuado para analizar errores, proponer parches y explicar causas raiz con menor consumo de tokens.
-- Asistente de revision de codigo con contexto largo: con ventanas de 64K a 131K tokens y cuantizacion de cache (-ctk q4_1 -ctv q4_1), puede revisar repositorios o ficheros extensos en una sola pasada dentro de 24 GB de VRAM.
-- Analisis de capturas de pantalla y documentacion tecnica: los proyectores mmproj permiten pasar imagenes al modelo para interpretar diagramas, interfaces o fragmentos de codigo en capturas, util en tareas de soporte tecnico.
-- Entornos con hardware limitado: las variantes IQ3_M (11,94 GiB) e IQ4_XS (14,17 GiB) permiten ejecutar el modelo en equipos de 16 GB de VRAM o Macs Apple Silicon de 16 GB, habilitando asistentes de codigo locales sin conexion.
-- Despliegue en Ollama o LM Studio para uso individual: con una sola linea (ollama run hf.co/...:Q4_K_M) o busqueda directa en LM Studio, se obtiene un asistente de programacion y razonamiento listo para usar sin configurar servidores.
-- Generacion de codigo con razonamiento controlado: el parametro reasoning_effort permite ajustar el coste computacional, usando medium para ediciones rapidas y xhigh para tareas de depuracion complejas.
+- Programación agéntica local: desplegando `llama-server` con endpoint compatible con OpenAI y apuntando Cline, Roo Code u OpenCode a `http://127.0.0.1:8080/v1`, el modelo puede editar código y depurar de forma multi-paso sin salir de la máquina.
+- Refactorización de múltiples ficheros: usando `reasoning_effort` en `high` o `xhigh` y contextos de 64K, el modelo mantiene el estado de varios ficheros durante la sesión.
+- Asistente de depuración en terminal: integrado en flujos locales de CI o scripts, el modelo puede analizar trazas de error y proponer parches, aprovechando las trazas de depuración incluidas en el dataset de destilación.
+- Análisis de capturas de pantalla o diagramas: gracias a los ficheros `mmproj` incluidos y al soporte `image-text-to-text`, el modelo puede describir o razonar sobre imágenes en local.
+- Ejecución en equipos de 16 GB: con las cuantizaciones IQ3_M (11,94 GiB) o IQ4_XS (14,17 GiB), el modelo se ejecuta en GPUs de 16 GB o Macs de 24 GB con contexto moderado.
+- Servidor de inferencia local con contexto extendido: usando `-ctk q4_1 -ctv q4_1` y caché SWA en f16, el autor indica que cabe un contexto de 64K–131K en 24 GB de VRAM.
+- Experimentación con decodificación especulativa: combinando el GGUF principal con el drafter `dflash` mencionado, se puede evaluar el rendimiento de decodificación especulativa en `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los reportados por el autor en la model card, comparando el ajuste con el modelo base:
+Datos reportados por el autor en la model card:
 
-| Metrica | Base | Ajuste Fable 5.1 | Variacion |
+| Metrica | Base | Fine-tune | Variacion |
 |---|---|---|---|
-| Perdida en trazas de codigo Fable 5.1 (held-out) | 0,6053 | 0,3619 | -40,2% |
-| EvalPlus pass@1 combinado (ejecucion) | 87,5% | 89,6% (43/48) | +2,1 puntos |
-| Cierre limpio de razonamiento (etiquetas think) | no disponible | 100% | no disponible |
-| Longitud de trazas de razonamiento | no disponible | no disponible | -13,1% |
+| Pérdida en trazas de código Fable 5.1 (held-out) | 0.6053 | 0.3619 | -40.2% |
+| EvalPlus combinado `pass@1` | 87.5% | 89.6% (43/48) | +2.1 puntos |
+| Longitud de trazas de razonamiento | referencia | -13.1% más cortas | reducción |
+| Cierre `to=self` en razonamiento | no disponible | 100% | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de propósito general (MMLU, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: IQ3_M 11,94 GiB; IQ4_XS 14,17 GiB; Q4_K_M 15,77 GiB; Q5_K_M 18,45 GiB; Q6_K 21,30 GiB; Q8_0 27,58 GiB. Los proyectores mmproj anaden 1,91 GiB (Q8_0) o 3,59 GiB (BF16) si se usa vision.
-- GPU recomendadas: Q4_K_M como opcion por defecto para GPUs de 24 GB (por ejemplo RTX 4090); IQ4_XS e IQ3_M para GPUs de 16 GB; Q6_K y Q8_0 para GPUs de 32 GB o superiores (A100, H100) o Macs de 48 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o 24 GB con las cuantizaciones IQ3_M, IQ4_XS o Q4_K_M; el autor indica que Q4_K_M ha sido probado en Macs de 24-32 GB.
-- Opciones de despliegue: llama.cpp (llama-server y llama-cli con --jinja -ngl 99), Ollama (ollama run hf.co/...), LM Studio (busqueda directa del repositorio) y cualquier cliente compatible con la API OpenAI.
-- Contexto largo: para mantener contextos de 64K-131K dentro de 24 GB de VRAM, la model card recomienda -ctk q4_1 -ctv q4_1 --cache-type-k-swa f16 --cache-type-v-swa f16.
-- Latencia y throughput: no se publican cifras concretas; el autor menciona una mejora de 2-3x en la velocidad de decodificacion al emparejar el modelo con el drafter dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf.
+- VRAM estimada según cuantización (tamaño del fichero):
+  - IQ3_M: 11,94 GiB — GPUs de 16 GB y Macs Apple Silicon de 16 GB.
+  - IQ4_XS: 14,17 GiB — GPUs de 16 GB y Macs de 24 GB.
+  - Q4_K_M: 15,77 GiB — recomendado para GPUs de 24 GB y Macs de 24–32 GB.
+  - Q5_K_M: 18,45 GiB — GPUs de 24 GB y Macs de 32 GB.
+  - Q6_K: 21,30 GiB — GPUs de 24 GB o superiores.
+  - Q8_0: no se indica tamaño en la información disponible.
+- GPUs recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090); el autor referencia GPUs de 16 GB y 24 GB.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB (IQ3_M, IQ4_XS) y 24 GB (Q4_K_M, Q5_K_M, Q6_K).
+- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-cli`), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, y como endpoint compatible con OpenAI para OpenCode, Cline y Roo Code.
+- Latencia y throughput: no se proporcionan cifras exactas; el autor indica 2–3× de aceleración con el drafter `dflash` en decodificación especulativa.
+- Nota de memoria: para contextos de 64K–131K en 24 GB de VRAM el autor recomienda `-ctk q4_1 -ctv q4_1 --cache-type-k-swa f16 --cache-type-v-swa f16`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa no esta disponible. Como referencia interna del propio repositorio, el autor ofrece una variante alternativa con adaptador LoRA de 200 MB (verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF) y los pesos PEFT (verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA), ademas del modelo base meta-models/Muse-Glimmer-1.5-30B.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF (este modelo) | ~27,9B | hasta 64K–131K según configuración | GGUF (imatrix) | Apache-2.0 | Destilado en código agéntico; visión incluida |
+| Muse-Glimmer-1.5-30B (base, Meta) | no disponible en la info | no disponible | BF16 (referenciado) | no disponible en la info | Modelo base oficial; no ajustado en código agéntico |
+| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF | ~27,9B | depende del base | GGUF + LoRA (~200 MB) | Apache-2.0 (según repo base) | Requiere flag `--lora`; complementario a este |
+| Muse-Glimmer-1.5-30B-8GB-GGUF | ~27,9B | no disponible | GPTQ Block-256 | no disponible en la info | Orientado a GPUs de 6–8 GB; VRAM ~6,96 GiB |
+
+No se dispone de comparativas con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta validado.
-- Al ser un ajuste por destilacion de trazas de un modelo propietario (Claude Fable 5.1), existen dudas sobre las condiciones de uso de los datos de destilacion; la licencia declarada del repositorio es Apache-2.0, pero conviene revisar las politicas del modelo base y de los datasets empleados antes de un uso comercial.
-- Riesgo de alucinacion en codigo y razonamiento: no se han publicado evaluaciones independientes; los datos de EvalPlus (89,6%) son reportados por el autor y no verificados.
-- La model card advierte de un problema de compatibilidad de la plantilla Jinja en LM Studio (error "Failed to parse Jinja template" por el uso de sameas); requiere editar manualmente tres lineas de la plantilla.
-- El repositorio ocupa 123,2 GB en total por incluir todas las cuantizaciones; es necesario descargar solo el fichero deseado.
-- El contexto maximo practico depende de la VRAM disponible; con cuantizaciones bajas y contexto largo puede degradarse la calidad.
-- No se detallan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- El modelo base y los datasets asociados pertenecen a terceros; la trazabilidad completa del entrenamiento no esta documentada (numero de tokens, composicion exacta, uso de RLHF/DPO).
+- Idiomas: el modelo declara únicamente inglés (`en`); no se garantiza calidad en castellano ni en otros idiomas.
+- Alucinación: como todo modelo destilado sobre trazas de razonamiento, puede generar explicaciones plausibles pero incorrectas; no hay datos de benchmarks de robustez en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datasets de destilación usados.
+- Contexto: las cifras de 64K–131K dependen de configuración de caché KV (cuantización q4_1 y SWA en f16); sin esos ajustes el contexto efectivo se reduce.
+- Visión: la model card indica que solo se ajustó el backbone de texto; la calidad de visión es la del modelo base y no hay métricas específicas en la información disponible.
+- Plantillas Jinja: en LM Studio puede aparecer el error `Failed to parse Jinja template` por una incompatibilidad con `sameas`; el autor recomienda editar la plantilla y sustituir `is not sameas false` por `!= false` y `is sameas false` por `== false`.
+- Despliegue: las herramientas agénticas (Cline, Roo Code, OpenCode) requieren endpoint compatible con OpenAI y pueden no respetar automáticamente todos los parámetros de generación recomendados.
+- Sin garantía de reproducibilidad: no se han publicado detalles completos del dataset de entrenamiento ni hiperparámetros de destilación en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF
-- Variante con adaptador LoRA GGUF: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF
-- Pesos PEFT de la LoRA: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA
+- Hugging Face (este repo): https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF
+- Repo LoRA GGUF: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF
+- Repo PEFT LoRA: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA
+- Variante 8GB: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-8GB-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Dataset de razonamiento: https://huggingface.co/datasets/MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x
-- Dataset de trazas de codigo: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Dataset 1: https://huggingface.co/datasets/MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x
+- Dataset 2: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`ruosili/ecm27-policy-ecm144` es un repositorio de pesos publicado en Hugging Face por el usuario `ruosili`, con un tamano de repositorio de 0,5 GB y acceso restringido (gated), lo que exige aceptar condiciones adicionales antes de poder descargar los archivos. El identificador sugiere un artefacto de tipo policy (posiblemente una politica de aprendizaje por refuerzo o un modelo de decision para un entorno concreto, con el sufijo `ecm144` como referencia a un checkpoint o configuracion interna), pero la informacion publica disponible no confirma la arquitectura, el proposito ni el origen de los datos de entrenamiento.
+`ruosili/ecm27-policy-ecm144` es un repositorio de pesos publicado en Hugging Face por el usuario `ruosili` el 23 de diciembre de 2026, con una actualización el 24 de diciembre de 2026. Se trata de un artefacto de tipo "policy" asociado a la serie `ecm27` y a la variante `ecm144`, aunque la información pública disponible no documenta qué arquitectura, tamaño de modelo ni tarea concreta implementa. El repositorio ocupa 0,7 GB, lo que sugiere un modelo de tamaño pequeño o un conjunto parcial de pesos, pero no permite deducir parámetros totales de forma fiable.
 
-No se ha publicado informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los idiomas soportados ni los resultados de benchmarks. La model card asociada no aporta detalles tecnicos en la informacion proporcionada, y el pipeline no esta declarado. Por tanto, esta ficha documenta unicamente los metadatos verificables del repositorio y advierte de que cualquier evaluacion tecnica requiere solicitar acceso y consultar la documentacion interna del autor.
+La relevancia de esta ficha es limitada por la ausencia de model card, datos de entrenamiento y benchmarks en la información proporcionada. El acceso está restringido (gated): cualquier uso requiere aceptar previamente las condiciones en Hugging Face, y la licencia figura como `other` sin detalle de términos. A fecha de la consulta registra 0 descargas y 0 likes.
 
-Su relevancia actual es limitada fuera del contexto del proyecto que lo origina: se trata de un artefacto con cero descargas y cero likes en el momento de la consulta, sin ecosistema de herramientas asociado (no hay indicios de soporte en vLLM, llama.cpp, Ollama o TGI) y con una licencia `other` que impide asumir derechos de uso comercial sin revisar los terminos.
+Dado que no se dispone de pipeline, idiomas ni descripción funcional, esta ficha recoge únicamente los metadatos verificables y marca explícitamente como "no disponible" todo lo que no puede confirmarse.
 
 ## Especificaciones tecnicas
 
@@ -18,84 +18,60 @@ Su relevancia actual es limitada fuera del contexto del proyecto que lo origina:
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | no disponible (el repositorio ocupa 0,5 GB, pero no se detalla el formato de los archivos) |
-
-Metadatos adicionales del repositorio:
-
-| Campo | Valor |
-|---|---|
-| ID en Hugging Face | ruosili/ecm27-policy-ecm144 |
-| Autor | ruosili |
-| Pipeline declarado | no disponible |
-| Tags | license:other, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Tamano del repositorio | 0,5 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Fecha de creacion | 2026-12-23T06:07:44.000Z |
-| Ultima actualizacion | 2026-12-23T18:20:55.000Z |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | no disponible (tamaño total del repositorio: 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El nombre del repositorio (`ecm27-policy-ecm144`) apunta a un artefacto de tipo policy, lo que en la literatura de aprendizaje por refuerzo suele designar la red que mapea observaciones a acciones, pero no hay confirmacion de que se trate de un transformer, de una red MLP, de un modelo MoE o de otra familia. Tampoco se especifica si el entrenamiento se realizo mediante RL, imitacion, ajuste supervisado o una combinacion.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. El identificador `ecm27-policy-ecm144` sugiere una política entrenada dentro de un pipeline o familia denominada `ecm27`, pero no se especifica si se trata de un transformer denso, un modelo MoE, un SSM, una arquitectura híbrida o un artefacto de otro tipo.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El tamano del repositorio (0,5 GB) es compatible con pesos en precision reducida de un modelo de decenas o cientos de millones de parametros, pero se trata de una inferencia no verificada y no debe tomarse como dato tecnico.
+Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni la existencia de fases de ajuste como RLHF, DPO o fine-tuning supervisado. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal ni mecanismos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay informacion que indique que el artefacto sea un modelo de lenguaje generativo.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Capacidades de vision o audio: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas aparece vacio en los metadatos.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Capacidad de decision o control (si se confirma la naturaleza de policy): no verificable sin acceso a la model card completa.
+- No se documenta ninguna capacidad específica en la información disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta capacidad multilingüe declarada.
+- No consta modo de razonamiento, visión, audio ni ninguna otra modalidad.
 
 ## Casos de uso
 
-- Evaluacion de politicas de control en entornos simulados: si el artefacto es efectivamente una policy de RL, su uso natural seria la inferencia de acciones dentro de un entorno de simulacion propio del proyecto `ruosili`; no obstante, la ausencia de documentacion impide confirmar la interfaz de observacion y accion.
-- Reproduccion de experimentos internos: el repositorio puede servir para replicar resultados de un estudio o pipeline privado, siempre que el autor facilite la configuracion de entrenamiento y el entorno asociado.
-- Punto de partida para ajuste fino: un checkpoint de 0,5 GB podria utilizarse como inicializacion en un pipeline de entrenamiento posterior, pero sin conocer la arquitectura no es posible definir la cabeza de salida ni la funcion de perdida.
-- Integracion en un sistema de decision de bajo coste: por su tamano reducido, el artefacto cabria en GPU de consumo, aunque la falta de especificaciones impide estimar latencia o throughput.
-- Auditoria de artefactos gated: el repositorio es un caso de estudio sobre como Hugging Face gestiona licencias `other` con acceso restringido y campos de idioma vacios.
-- Docencia sobre trazabilidad de modelos: sirve como ejemplo de repositorio sin model card tecnica, util para ilustrar que metadatos minimos debe exigir un equipo antes de adoptar un modelo.
+La ausencia de documentación funcional impide recomendar casos de uso concretos con garantías. Los siguientes escenarios son únicamente los que podrían evaluarse tras inspeccionar el repositorio y su licencia, siempre con validación previa:
 
-En todos los casos anteriores, el uso en produccion queda condicionado a obtener acceso y a que el autor publique la documentacion tecnica correspondiente.
+- Evaluación experimental de políticas entrenadas: el identificador "policy" sugiere un posible uso como política en un entorno de decisión o de aprendizaje por refuerzo; sería necesario confirmar el entorno objetivo antes de cualquier integración.
+- Reproducción de experimentos de investigación: el repositorio podría servir para replicar resultados de la serie `ecm27`, siempre que exista documentación asociada en otro recurso del autor.
+- Fine-tuning posterior: si los pesos son compatibles con librerías estándar (no confirmado), podría emplearse como punto de partida para ajuste en dominios específicos.
+- Integración en un pipeline interno: solo tras revisar la licencia `other` y obtener permiso explícito mediante el acceso restringido.
+- Análisis comparativo de artefactos pequeños: con 0,7 GB de pesos, podría caber en GPU de consumo para pruebas de inferencia, aunque se desconoce el formato.
+- Auditoría de reproducibilidad: útil para verificar la trazabilidad de un modelo concreto dentro de un estudio mayor sobre políticas entrenadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no se conoce el numero de parametros ni el formato de los pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificable; el tamano del repositorio (0,5 GB) sugiere que los pesos cabrian en tarjetas de 8 GB o menos, pero es una estimacion no confirmada.
-- Opciones de despliegue: no disponible; no hay evidencia de soporte en vLLM, llama.cpp, Ollama, TGI ni en librerias de RL como Stable-Baselines3 o CleanRL.
-- Latencia y throughput estimados: no disponible.
-- Requisito adicional: el acceso esta restringido (gated), por lo que la descarga requiere autenticacion con un token de Hugging Face y la aceptacion previa de las condiciones del autor.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,7 GB) sugiere que los pesos podrían cargarse en GPU de consumo, pero se desconoce si ese tamaño incluye todos los archivos o solo una parte.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; el formato de pesos no está documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre la categoria del modelo (modelo de lenguaje, policy de RL u otro artefacto) para identificar alternativas comparables con parametros, contexto, rendimiento y licencia verificables.
+No disponible. No se identifican en la información proporcionada modelos comparables de la misma serie, tamaño o tarea.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, parametros, contexto, datos de entrenamiento ni evaluaciones, lo que impide cualquier uso responsable en produccion.
-- Licencia `other`: no se especifican los terminos concretos; el uso comercial, la redistribucion y la modificacion requieren revisar el texto de la licencia en el repositorio antes de cualquier despliegue.
-- Acceso restringido (gated): la descarga exige aceptar condiciones y autenticarse; no es un modelo de uso inmediato.
-- Riesgo de alucinacion: no evaluable, al no confirmarse que sea un modelo generativo de texto.
-- Sesgos conocidos: no disponible; sin informacion sobre la composicion del dataset no es posible estimar sesgos.
-- Idiomas soportados: el campo aparece vacio, por lo que no se garantiza cobertura multilingue.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin senales de mantenimiento ni de comunidad.
-- Fechas de creacion y actualizacion en 2026: los metadatos indican una ultima actualizacion el mismo dia de la creacion, sin historial posterior de revisiones.
-- Riesgo de seguridad: al tratarse de pesos sin documentacion, no se puede descartar la presencia de codigo arbitrario en scripts auxiliares; conviene inspeccionar los archivos antes de ejecutarlos.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Licencia `other`: no se detallan los términos; no debe asumirse uso comercial permitido sin revisar el texto completo de la licencia.
+- Ausencia total de model card: no hay información sobre entrenamiento, datos, sesgos ni evaluación.
+- Riesgo de alucinación: no evaluable sin documentación ni pruebas.
+- Idiomas y contexto: no disponibles; no debe asumirse cobertura multilingüe.
+- Cero descargas y cero likes: no existe evidencia pública de uso ni de validación por parte de la comunidad.
+- Repositorio creado y actualizado en apenas dos días: no hay historial que permita evaluar estabilidad ni mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ruosili/ecm27-policy-ecm144
-- Perfil del autor: https://huggingface.co/ruosili
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/ruosili/ecm27-policy-ecm144

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "Hygaard/Ling-3.3-Flash-Unshackled-oQ3h-v1-3.23bpw-MLX-256GB",
+  "slug": "hygaard-ling-3-3-flash-unshackled-oq3h-v1-3-23bpw-mlx-256gb",
+  "author": "Hygaard",
+  "url": "https://huggingface.co/Hygaard/Ling-3.3-Flash-Unshackled-oQ3h-v1-3.23bpw-MLX-256GB",
+  "created_at": "2026-12-26T15:02:50.000Z",
+  "updated_at": "2026-12-26T15:20:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bailing_moe_v3_vl",
+    "omlx",
+    "oqh",
+    "quantized",
+    "apple-silicon",
+    "moe",
+    "multimodal",
+    "ling",
+    "abliterated",
+    "obliteratus",
+    "image-text-to-text",
+    "conversational",
+    "base_model:OBLITERATUS/Ling-3.3-flash-OBLITERATED",
+    "base_model:quantized:OBLITERATUS/Ling-3.3-flash-OBLITERATED",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 68427614000,
+  "parameters_human": "68.43B",
+  "storage_bytes": 227643250995,
+  "storage_human": "227.6 GB",
+  "context_length": null,
+  "base_model": "OBLITERATUS/Ling-3.3-flash-OBLITERATED",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Welcome to LinkedIn Admin Center.",
+      "url": "https://business.linkedin.com/hire/customer/admin-center",
+      "snippet": "Discover the LinkedIn Admin Center to access account details and manage billing all on your own."
+    }
+  ]
+}

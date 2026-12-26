@@ -2,101 +2,95 @@
 
 ## Resumen
 
-CartPole Double DQN es un paquete de agentes de aprendizaje por refuerzo entrenados con el algoritmo Double DQN para resolver una variante personalizada del entorno CartPole: mantener una vara en equilibrio sobre un carro que se desplaza por una vía de 4 m. Lo desarrolla el usuario samiosborn y contiene dos politicas entrenadas de forma identica que se diferencian unicamente en su espacio de observacion: una variante de dos estados (angulo y velocidad angular de la vara) y otra de cuatro estados (anade posicion y velocidad del carro).
+`samiosborn/cartpole-ddqn` es un par de redes Q entrenadas con Double DQN para la tarea de equilibrio de un péndulo sobre un carro (CartPole) en un simulador propio. Lo publica el usuario `samiosborn` en Hugging Face y su interés no es tanto el rendimiento absoluto como el experimento controlado sobre observabilidad parcial: ambos agentes tienen la misma arquitectura y el mismo entrenamiento, pero el primero observa solo el angulo y la velocidad angular del péndulo (2 estados) mientras el segundo observa tambien la posicion y la velocidad del carro (4 estados).
 
-El paquete es relevante como demostracion empirica de observabilidad parcial en RL: la politica de dos estados logra mantener la vara vertical pero no puede corregir el desplazamiento del carro, y falla en el 24 % de los episodios a 30 s al salirse de la via, mientras que la de cuatro estados alcanza el 100 % de exito. Cada agente es una red Q pequena (dos capas ocultas de 256 y 128 unidades con LeakyReLU y dos salidas) entrenada durante 300 000 pasos de entorno con un horizonte de 7.5 s por episodio.
+El resultado principal es que el agente de 2 estados nunca supera el 76 % de exito en horizontes de 30 s, aunque logra el 100 % en el horizonte de entrenamiento de 7,5 s, porque no puede detectar ni corregir la deriva del carro. El agente de 4 estados alcanza el 100 % en ambos horizontes. La red es diminuta: perceptron multicapa con 256 y 128 unidades ocultas, entrenada durante 300 000 pasos de entorno.
 
-Se distribuye en formato safetensors bajo licencia MIT, con el codigo de entrenamiento y evaluacion publicado en GitHub. No es un modelo generativo ni de lenguaje: no procesa texto, no tiene ventana de contexto y no soporta tool calling.
+El modelo es relevante como material didactico y reproducible sobre DQN, Double DQN y el papel de la observabilidad en aprendizaje por refuerzo, no como componente de produccion. La licencia MIT permite su reutilizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red Q feedforward (MLP): entrada -> 256 -> 128 (LeakyReLU) -> 2 salidas |
-| Parametros totales | no disponible (el repo ocupa 0.0 GB; red de ~90-100k parametros estimados, dato no publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; pesos en precision de entrenamiento (safetensors PyTorch) |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | MLP (perceptron multicapa): entrada (2 o 4), 256 y 128 unidades con LeakyReLU, salida de 2 valores Q |
+| Parametros totales | No disponible de forma explicita; orden de 100 000 (estimado a partir de las capas descritas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de RL, sin ventana de contexto textual) |
+| Tipos de cuantizacion | No aplica (pesos en safetensors, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch) |
+| Formato de pesos | safetensors (pytorch) |
 
 ## Arquitectura y entrenamiento
 
-Cada agente es una red neuronal fully connected con dos capas ocultas de 256 y 128 unidades, activacion LeakyReLU y dos salidas correspondientes a dos acciones discretas: empujar a la izquierda (salida 0) o a la derecha (salida 1) con una fuerza de 50 N aplicada 100 veces por segundo en un simulador de CartPole propio. El entrenamiento usa Double DQN con experiencia de replay, red objetivo (target network) y exploracion epsilon-greedy; la red online selecciona la siguiente accion y la red objetivo la evalua. Se entreno durante 300 000 pasos de entorno con factor de descuento 0.99, episodios de hasta 7.5 s y estados iniciales muestreados uniformemente en ±0.10 m, ±0.05 m/s, ±0.05 rad y ±0.05 rad/s.
+Se trata de un agente de aprendizaje por refuerzo tabular-free basado en Double DQN con experiencia de replay, red objetivo (target network) y exploracion epsilon-greedy. La red online selecciona la siguiente accion y la red objetivo la evalua, lo que mitiga el sesgo de sobreestimacion del DQN clasico. La red es un MLP con 256 y 128 unidades ocultas y activaciones LeakyReLU, con dos salidas correspondientes a las acciones "empujar a la izquierda" (0) y "empujar a la derecha" (1), con 50 N de fuerza a 100 Hz.
 
-La recompensa es cercana a 1 con la vara vertical y quieta, y -5 al fallar (el centro del carro supera 2 m respecto al centro de la via o la vara se inclina mas de 60 grados); alcanzar el limite temporal no se trata como fallo, de modo que el objetivo de aprendizaje sigue bootstrapeando. La entrada del agente de dos estados recibe el angulo de la vara (dividido por pi/3 rad) y la velocidad angular (dividida por 5 rad/s); la del agente de cuatro estados anade posicion del carro (entre 2 m) y velocidad (entre 3 m/s), conservando el mismo orden para las dos variables de la vara. Por cada variante se ejecutaron tres semillas de entrenamiento y factores de descuento 0.97 y 0.99, evaluando la politica greedy cada 10 000 pasos sobre 20 estados de validacion durante 30 s; el checkpoint final seleccionado fue el paso 240 000 para `2-state` (semilla 2) y el paso 100 000 para `4-state` (semilla 2).
+El entrenamiento se realizo en un simulador propio de CartPole con fisica donde las aceleraciones del carro y del pendulo dependen del estado del pendulo y de la fuerza aplicada, pero no de la posicion ni de la velocidad del carro. Se ejecutaron 300 000 pasos de entorno con factor de descuento 0,99 (tambien se probo 0,97), episodios de hasta 7,5 s y estados iniciales uniformes en ±0,10 m, ±0,05 m/s, ±0,05 rad y ±0,05 rad/s. La funcion de recompensa vale aproximadamente 1 cuando el pendulo esta vertical y quieto, y -5 al fallar. Se considera fallo que el centro del carro pase de 2 m respecto al centro o que el pendulo se incline mas de 60°. Se entrenaron tres semillas por configuracion y se eligio el checkpoint por supervivencia en validacion.
 
 ## Capacidades
 
-- Control de politica de un solo entorno: equilibrado de una vara sobre un carro con dos acciones discretas (empuje izquierda/derecha).
-- Generacion de texto: no aplica (no es un modelo de lenguaje).
-- Razonamiento, codigo y matematicas: no aplica.
-- Vision, audio o multimodalidad: no aplica.
-- Soporte de tool calling / function calling: no dispone.
-- Soporte de agentes y razonamiento multi-paso: no dispone; se trata de una politica reactiva de un unico paso.
-- Multilingue: no aplica.
-- Capacidades especiales: variante con observabilidad parcial (2 estados) que sirve como banco de pruebas para estudiar la diferencia entre politicas observables y no observables; evaluacion reproducible mediante `metrics.json` con desviaciones tipicas.
+- Control discreto de una accion binaria (empujar izquierda/derecha) en el entorno CartPole del simulador propio.
+- Politica greedy entrenada para equilibrar el pendulo hasta 30 s de supervivencia.
+- Observabilidad parcial: variante de 2 estados (angulo y velocidad angular) y variante de 4 estados (mas posicion y velocidad del carro).
+- Sin soporte de tool calling, function calling ni agentes multi-paso.
+- Sin capacidades multilingues (no procesa texto).
+- Sin modo de razonamiento explicito ni vision ni audio.
+- Inferencia sobre CPU con pesos safetensors cargables via `huggingface_hub`.
 
 ## Casos de uso
 
-- Docencia e investigacion en RL con observabilidad parcial: la comparacion `2-state` frente a `4-state` proporciona un caso limpio y reproducible de como una politica que no observa la velocidad del carro no puede corregir su deriva, adecuado para asignaturas de aprendizaje por refuerzo.
-- Educacion sobre tecnicas de RL profundo: el codigo de entrenamiento y evaluacion con Double DQN, replay buffer, target network y epsilon-greedy sirve como implementacion didactica en PyTorch con configuracion en YAML.
-- Baseline de referencia en experimentos de control: los pesos preentrenados permiten comparar nuevas politicas contra un resultado publicado en 100 estados iniciales no usados en entrenamiento (76 % y 100 % de exito a 30 s).
-- Analisis de sensibilidad al espacio de observacion: se puede sustituir la entrada del modelo por subconjuntos de variables y medir el impacto en supervivencia y retorno, usando `metrics.json` como referencia.
-- Evaluacion en CPU sin GPU: el agente infiere en CPU con una sola llamada de red de dos capas, lo que lo hace util en entornos de laboratorio sin acelerador.
-- Reproduccion de resultados academicos: las instrucciones de `git clone`, `uv sync` y `python code/evaluate.py --pretrained` permiten reproducir las metricas de la model card con los checkpoints fijados antes de la evaluacion.
-- Ejemplo de gestion de checkpoints y validacion: documenta un flujo donde factor de descuento, semilla y checkpoint se eligen por supervivencia en validacion, util como plantilla metodologica.
+- Docencia en aprendizaje por refuerzo: demostrar la diferencia entre DQN y Double DQN usando un entorno minimo reproducible en CPU y con pesos publicados.
+- Estudio de observabilidad parcial: comparar sistematicamente un agente con estado completo frente a uno con estado reducido y cuantificar la degradacion de exito (100 % frente a 76 %).
+- Analisis de sensibilidad a checkpoints: reproducir el proceso de seleccion de checkpoint por validacion y evaluar la inestabilidad del entrenamiento.
+- Desarrollo de simuladores propios: validar la formulacion fisica de un entorno de tipo CartPole comparando la politica aprendida con una politica aleatoria de referencia.
+- Investigacion sobre desalineacion recompensa-objetivo: el agente de 4 estados no centra el carro porque la recompensa no depende de su posicion, lo que sirve como caso de estudio para disenar funciones de recompensa.
+- Integracion en pipelines de evaluacion continua de politicas RL en CPU, usando el script `code/evaluate.py` del repositorio del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos sobre 100 estados iniciales no usados en entrenamiento ni en seleccion de checkpoints. Los valores son medias por episodio; exito significa alcanzar el horizonte sin que caiga la vara ni el carro salga de la via.
+Resultados publicados en la model card, evaluados sobre 100 estados iniciales no usados en entrenamiento ni en seleccion de checkpoint. Los valores son medias sobre episodios.
 
-| Politica | Horizonte | Exito | Supervivencia | Retorno | Angulo medio de la vara | RMS de desplazamiento | Desplazamiento maximo |
+| Politica | Horizonte | Exito | Supervivencia | Retorno | Angulo medio | Desplazamiento RMS | Desplazamiento maximo |
 |---|---|---|---|---|---|---|---|
-| Random | 7.5 s | 0 % | 2.07 s | 139.1 | 15.71° | 0.28 m | 0.60 m |
-| `2-state` | 7.5 s | 100 % | 7.50 s | 746.9 | 0.07° | 0.23 m | 0.37 m |
-| `4-state` | 7.5 s | 100 % | 7.50 s | 740.8 | 0.73° | 0.51 m | 0.98 m |
-| Random | 30 s | 0 % | 2.07 s | 139.1 | 15.71° | 0.28 m | 0.60 m |
-| `2-state` | 30 s | 76 % | 27.87 s | 2776.3 | 0.03° | 0.70 m | 1.19 m |
-| `4-state` | 30 s | 100 % | 30.00 s | 2958.3 | 0.78° | 0.66 m | 1.10 m |
+| Aleatoria | 7,5 s | 0 % | 2,07 s | 139,1 | 15,71° | 0,28 m | 0,60 m |
+| 2 estados | 7,5 s | 100 % | 7,50 s | 746,9 | 0,07° | 0,23 m | 0,37 m |
+| 4 estados | 7,5 s | 100 % | 7,50 s | 740,8 | 0,73° | 0,51 m | 0,98 m |
+| Aleatoria | 30 s | 0 % | 2,07 s | 139,1 | 15,71° | 0,28 m | 0,60 m |
+| 2 estados | 30 s | 76 % | 27,87 s | 2776,3 | 0,03° | 0,70 m | 1,19 m |
+| 4 estados | 30 s | 100 % | 30,00 s | 2958,3 | 0,78° | 0,66 m | 1,10 m |
 
-Los 24 fallos del agente `2-state` a 30 s corresponden todos a salida del carro de la via. El horizonte de entrenamiento era de 7.5 s, por lo que la evaluacion a 30 s prueba las politicas cuatro veces mas tiempo que cualquier episodio de entrenamiento. No hay benchmarks de MMLU, HumanEval ni GSM8K porque no aplican a este tipo de modelo.
+El 24 % de fallos del agente de 2 estados se debe integramente a que el carro sale de la pista. El horizonte de entrenamiento era de 7,5 s, por lo que la evaluacion a 30 s prueba los agentes durante cuatro veces mas tiempo del visto en entrenamiento. Las desviaciones estandar por metrica estan en `metrics.json` de cada carpeta.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: practicamente nula; la red de dos capas oculta (256 y 128 unidades) cabe holgadamente en memoria RAM de CPU y no requiere GPU cuda.
-- GPU recomendadas: no necesita GPU; el propio README indica que la evaluacion `--pretrained` se ejecuta en CPU. Cualquier GPU con soporte PyTorch puede ejecutarla, pero no aporta ventaja relevante.
-- GPU de consumo: el modelo cabe en cualquier GPU consumer o incluso sin GPU, dado su tamano (repo de 0.0 GB) y su arquitectura.
-- Opciones de despliegue: evaluacion con el script `code/evaluate.py` del repositorio (PyTorch) o carga directa de pesos con `huggingface_hub.hf_hub_download` y `safetensors.torch.load_file("samiosborn/cartpole-ddqn", "4-state/model.safetensors")`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles; se trata de inferencias de lote individual en un simulador de 100 Hz, por lo que el coste por llamada es despreciable frente al bucle de simulacion.
+- Inferencia factible en CPU: la model card indica explicitamente que la evaluacion corre en CPU.
+- VRAM estimada: por debajo de 1 MB en safetensors (modelo de ~100 000 parametros en precision estandar); no disponible cifra exacta publicada.
+- GPU recomendadas: innecesarias; cualquier GPU moderna ejecutaria la red, pero no aporta ventaja apreciable.
+- Cabe sobradamente en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 4090, etc.) y en CPUs convencionales.
+- Opciones de despliegue: script de evaluacion del repositorio (`code/evaluate.py`), carga directa con `huggingface_hub` + `safetensors`. No se publican integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el cuello de botella es la simulacion fisica, no la red.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Observacion | Exito 30 s | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| samiosborn/cartpole-ddqn (`2-state` / `4-state`) | red MLP 256-128, total no disponible | no aplica | 76 % / 100 % de exito a 30 s sobre 100 estados iniciales | MIT | Hugging Face y GitHub |
-| Alternativas publicas de CartPole con DQN o Double DQN | no disponible | no aplica | no disponible | no disponible | no disponible |
-| PPO o DQN de librerias estandar en CartPole-v1 de Gymnasium | no disponible | no aplica | no disponible | no disponible | no disponible |
+| `samiosborn/cartpole-ddqn` (2 estados) | ~1e5 (estimado) | 2 estados | 76 % | MIT | Hugging Face + GitHub |
+| `samiosborn/cartpole-ddqn` (4 estados) | ~1e5 (estimado) | 4 estados | 100 % | MIT | Hugging Face + GitHub |
+| Otros agentes DQN publicados para CartPole | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de comparativas con modelos equivalentes en la informacion proporcionada; el unico baseline documentado por el autor es una politica aleatoria incluida en la tabla de resultados.
+No se identifican en la informacion disponible modelos comparables de terceros con resultados publicados para contrastar; la comparativa relevante es interna entre las dos variantes del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento inestable: el rendimiento oscilo ampliamente entre checkpoints y los posteriores fueron a menudo mucho peores, por lo que los resultados dependen de la seleccion de checkpoint por validacion.
-- Pocas semillas: solo se ejecutaron tres semillas por configuracion, insuficientes para afirmaciones estadisticas sobre el algoritmo o el factor de descuento.
-- Evaluacion con desempates a posteriori: el criterio de desempate por menor desplazamiento del carro se adopto despues de haber visto resultados previos, motivo por el que la evaluacion final se hizo sobre un conjunto nuevo de estados iniciales (semillas 40000 a 40099).
-- Observabilidad limitada en `2-state`: no ve la posicion ni la velocidad del carro, por lo que puede derivar hasta salirse de la via aunque la vara permanezca vertical; 24 de 100 episodios a 30 s terminan asi.
-- Sin centrado del carro: ni `2-state` ni `4-state` tienen recompensa que dependa de la posicion, por lo que `4-state` oscila tipicamente entre 0 y 1.1 m a un lado en lugar de mantenerse en el centro.
-- Transferencia limitada: se entreno en un simulador propio con condiciones especificas (50 N, 100 Hz, vía de 4 m, umbral de fallo de 60 grados); los pesos no son directamente compatibles con CartPole-v0/v1 de Gymnasium sin adaptar la interfaz.
-- Sin soporte de idioma ni de tareas generativas: no procesa texto y no admite tool calling ni planificacion multi-paso.
-- Restricciones de licencia: MIT permite uso comercial con atribucion; debe conservarse el aviso de copyright y de permiso.
-- Produccion: el modelo no esta pensado para control real; la informacion no documenta robustez frente a perturbaciones del entorno, ruido en sensores o cambios de dinamica.
+- El entrenamiento es inestable: el rendimiento oscila ampliamente entre checkpoints y los posteriores suelen ser mucho peores; los resultados dependen de haber elegido el checkpoint por validacion.
+- Solo tres semillas por configuracion, insuficiente para afirmaciones estadisticas sobre el algoritmo o el factor de descuento; los 100 estados iniciales miden variacion entre inicios, no entre entrenamientos.
+- La policy de 4 estados no centra el carro porque la recompensa no depende de la posicion; tipeamente oscila entre 0 y 1,1 m hacia un lado.
+- El agente de 2 estados falla un 24 % en horizontes de 30 s por salida de pista; no usar en escenarios donde la posicion del carro importe.
+- El desempeno esta ligado al simulador propio del autor; no hay garantia de transferencia a entornos CartPole estandar como Gymnasium o MuJoCo.
+- La licencia MIT permite uso comercial sin restricciones, pero el modelo no es adecuado para produccion real (es un experimento academico/didactico).
+- El README del autor esta truncado en la seccion de limitaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/samiosborn/cartpole-ddqn
-- Codigo de entrenamiento y evaluacion: https://github.com/samiosborn/Reinforcement-Learning (rama `feature/cartpole-refactor` para el flujo de evaluacion con `--pretrained`)
-- Paper: no disponible
-- Blog o demo: no disponible
-- Otros enlaces: no disponibles
+- Repositorio de codigo: https://github.com/samiosborn/cartpole

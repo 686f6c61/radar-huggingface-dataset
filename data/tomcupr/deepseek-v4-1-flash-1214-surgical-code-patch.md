@@ -2,105 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Surgical-Code-Patch es un parche de pesos (weight patch) de 485,9 MiB publicado por el usuario tomcupr sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo MoE de 763B parámetros orientado a generación de texto y agentes de código. No es un modelo entrenado desde cero ni un fine-tuning convencional: es una edición quirúrgica de pesos que modifica el 0,028% de los tensores del modelo base (1.140 tensores en 43 shards) para mejorar el comportamiento en bucles agénticos de ingeniería de software.
+DeepSeek-V4.1-Flash-1214-Surgical-Code-Patch es un parche de pesos de 298,5 MiB publicado por el usuario tomcupr sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo MoE de 763B parámetros orientado a generación de código y agentes de programación. El parche modifica directamente el 0,028% de los pesos del checkpoint oficial mediante edición de pesos (weight editing), sin necesidad de volver a descargar los 480 GB del modelo completo ni de introducir kernels personalizados.
 
-El problema que aborda es concreto: el modelo base, pese a su precisión en tareas de código, consume muchas más llamadas a herramientas que otros agentes (mediana de 130 llamadas frente a 22 de GPT-6.1-Sol según la model card), agotando presupuestos de pasos en repositorios difíciles. El parche reduce un 12,5% los turnos de agente en SWE-bench Pro V2 y un 25% los errores en el subconjunto HARD-51, con un coste de runtime declarado de 0,0% y sin necesidad de re-descargar los 480 GB del modelo base.
+El problema que aborda es el exceso de pasos en bucles agénticos: según la model card, el modelo base emite 5,9 veces más llamadas a herramientas que GPT-6.1-Sol (130 llamadas medianas frente a 22). El parche reduce un 5,3% los turnos de agente en SWE-bench Pro V2 y acelera la decodificación un 4,0% en vLLM estándar, manteniendo la tasa de resolución y la estabilidad hasta 150 turnos y 509k tokens de contexto.
 
-Es relevante porque demuestra una técnica de bajo coste (edición de pesos aplicada localmente sobre los shards oficiales en unos 7,4 minutos en una GPU) compatible con vLLM, SGLang y TensorRT-LLM estándar, sin kernels personalizados.
+Es relevante porque demuestra una técnica de ajuste quirúrgico de pesos aplicable a modelos de frontera sin reentrenamiento, con resultados verificados en 193 ensayos emparejados y despliegue directo en vLLM, SGLang y TensorRT-LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre transformer, segun tags del modelo base; detalles internos no disponibles |
-| Parametros totales | 763B (modelo base); el parche modifica 0,028% de los pesos |
+| Arquitectura | MoE (según tags del repositorio; detalles internos no disponibles) |
+| Parametros totales | 763B (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 (formato de los shards); otras cuantizaciones no disponibles |
-| Idiomas soportados | en |
+| Longitud de contexto | Verificada hasta 509.699 tokens en pruebas del autor |
+| Tipos de cuantizacion | FP8 (tag del repositorio); otras no disponibles |
+| Idiomas soportados | Inglés, checo, chino y alemán (tags de la model card); el campo de idioma declara solo inglés |
 | Licencia | MIT |
-| Formato de pesos | safetensors (parche de 485,9 MiB aplicable sobre los shards del modelo base) |
+| Formato de pesos | Safetensors (parche de 298,5 MiB aplicable sobre los shards del checkpoint oficial) |
 
 ## Arquitectura y entrenamiento
 
-El parche actúa sobre deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo MoE de 763B parámetros según la model card. La arquitectura interna del base (número de expertos, capas, mecanismo de atención) no está detallada en la información disponible; los tags mencionan "moe", "engram" y "zero-overhead", y el modelo base se describe como compatible con vLLM, SGLang y TensorRT-LLM.
+El parche actúa como adaptador sobre deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo MoE de 763B parámetros. La edición afecta al 0,028% de los pesos y se aplica directamente dentro de los shards oficiales, por lo que se conserva la arquitectura original y se mantiene la compatibilidad con vLLM, SGLang y TensorRT-LLM sin sobrecarga en tiempo de ejecución (0,0%).
 
-No hay entrenamiento desde cero ni RLHF/DPO documentado para este parche. La técnica es edición de pesos ("weight editing", "surgical-patch"): se actualizan 1.140 tensores en 43 shards directamente sobre los shards oficiales mediante un script (apply_surgical_patch.py) que tarda 447 segundos en una GPU, enlaza simbólicamente los shards no tocados (o usa hardlinks) y verifica checksums SHA256. Los datasets citados en la model card (nebius/Longtail-SWE-trajectories, nebius/SWE-rebench-leaderboard-trajectories, nebius/SWE-rebench-V2) se usan como referencia para la evaluación y el desarrollo del parche, no consta que se entrenara con ellos de forma convencional. La model card menciona "Lossless Control-Plane Healing" como mecanismo que incrementa la aceptación de decodificación especulativa DSpark (+3,9% a +7,6%), lo que explica la mejora de throughput en vLLM estándar.
+Los datos empleados para derivar el parche proceden de los datasets nebius/Longtail-SWE-trajectories, nebius/SWE-rebench-leaderboard-trajectories y nebius/SWE-rebench-V2. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO. Entre las innovaciones declaradas están la reducción de turnos en bucles de agente sin recortar las etiquetas think nativas (longitud intacta, -0,7%), la mejora de la aceptación especulativa DSpark (+5,9%) y la reducción de fugas de contenido en turnos 91-150 en un factor de 5,7 (de 10,9% a 1,9%).
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a código y tareas de ingeniería de software.
-- Razonamiento agéntico multi-paso con etiquetas think nativas, cuya profundidad se preserva (-0,8% según el autor).
-- Resolución de tareas SWE-bench (parches de código sobre repositorios reales) con bucles de llamadas a herramientas.
-- Soporte de tool calling / function calling implícito en el flujo de agente de código.
-- Compatibilidad con servidores de inferencia estándar: vLLM, SGLang y TensorRT-LLM sin kernels personalizados.
-- Decodificación especulativa DSpark con mayor tasa de aceptación tras el parche.
-- Capacidades multilingües: solo inglés declarado.
-- No consta soporte de visión, audio ni otras modalidades.
+- Generación de texto y código en tareas de ingeniería de software agéntica (SWE-bench Pro V2, SWE-rebench-V2).
+- Edición de código tipo surgical patch: correcciones localizadas en repositorios reales.
+- Ejecución de bucles de agente multi-paso verificada hasta 150 turnos y 509.699 tokens de contexto.
+- Razonamiento de largo alcance con deducción en caja negra sin pistas (21/24 en la prueba del autor).
+- Recuperación de información en contextos largos: 4/4 passcodes en Needle-in-a-Haystack hasta 154k tokens.
+- Soporte multilingüe declarado en inglés, checo, chino y alemán.
+- Compatibilidad directa con motores de inferencia estándar (vLLM, SGLang, TensorRT-LLM).
+- Estabilidad sometida a 7/7 ejes de estrés adversariales.
 
 ## Casos de uso
 
-- Agentes de resolución de issues en repositorios: el parche reduce un 12,5% los turnos medios de agente (43,48 a 38,03) y un 5,5% los tokens de finalización, por lo que encaja en pipelines que resuelven tickets de GitHub con presupuesto de pasos limitado.
-- Reparación de bugs en repositorios difíciles: en el subconjunto HARD-51 de SWE-bench Pro V2 reduce los errores un 25% (89,54% a 92,16% de tasa de resolución), útil en entornos donde los fallos tienen coste alto.
-- Integración en CI/CD como agente de parcheo: al funcionar sobre vLLM/SGLang estándar y sin overhead de runtime (0,0%), puede desplegarse con la misma infraestructura que el modelo base.
-- Servicio de coding agent con control de coste por tokens: la reducción del 5,5% en tokens de finalización y del 12,5% en turnos baja directamente el coste por tarea en APIs internas.
-- Evaluación comparativa de agentes: los benchmarks declarados (SWE-bench Pro V2, SWE-rebench-V2) permiten usarlo como referencia reproducible en estudios de agentes de código.
-- Despliegue con decodificación especulativa: la mayor aceptación de DSpark (+3,9% a +7,6%) mejora el throughput en configuraciones de serving con speculation activada.
-- Investigación en edición de pesos: el script de parcheo y su metodología sirven como caso práctico de actualización selectiva de modelos de 763B sin re-descarga completa.
+- Resolución automática de incidencias en repositorios: el modelo recorre el árbol de código, aplica parches quirúrgicos y verifica con pruebas; el parche reduce los turnos necesarios en un 5,3%, lo que ahorra presupuesto de pasos en repositorios difíciles.
+- Agentes de CI/CD para corrección de builds rotos: al mantener la tasa de resolución (93,78% en SWE-bench Pro V2 pooled-91) con menos llamadas a herramientas, encaja en pipelines con límite de turnos.
+- Migración y refactorización multilingüe: cobertura verificada en Python, TypeScript, Go, JavaScript y Vuls con cero regresiones por lenguaje.
+- Asistentes de programación en producción con vLLM: el parche funciona sobre el servidor estándar sin kernels propios y acelera la decodificación un 4,0% (554,2 tok/s en 4× B300), lo que reduce coste por token servido.
+- Análisis de repositorios de gran tamaño: con contexto verificado hasta 509.699 tokens y Needle-in-a-Haystack 4/4 hasta 154k, sirve para auditorías de código extenso.
+- Deducción y depuración en caja negra: bucles de 120 turnos sin pistas mantienen 21/24 aciertos con 0,0% de fugas de contenido, útil para tareas de diagnóstico sin especificación previa.
+- Despliegue en clústeres con presupuesto ajustado: al aplicar el parche de 298,5 MiB sobre los shards existentes se evita la redistribución de 480 GB, lo que simplifica la actualización en entornos ya servidos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Resultados declarados por el autor (no verificados por terceros):
 
-| Benchmark / metrica | official-1214 | + parche 486 MiB | Ganancia |
+| Benchmark / metrica | Base oficial-1214 | Con parche | Delta / nota |
 |---|---:|---:|---|
-| SWE-bench Pro V2 HARD-51 (3 seeds, 153 trials), Resolved Rate | 89,54% (137/153) | 92,16% (141/153) | +2,61 pp (-25,0% errores) |
-| SWE-bench Pro V2 HARD-51, Mean Agent Steps | no disponible | 42,08 | no disponible |
-| SWE-bench Pro V2 pooled-91 (193 paired trials), Resolved Rate | 91,71% (177/193) | 93,78% (181/193) | +2,07 pp |
-| SWE-bench Pro V2 pooled-91, Mean Agent Steps | 43,48 | 38,03 | -12,5% (p = 8,16e-10) |
-| Completion tokens / tarea (193 trials) | 50.977 | 48.156 | -5,5% (p = 1,49e-4) |
-| Velocidad vLLM estándar (warmed) | 533,1 tok/s | 545,9 tok/s | +2,4% |
-| SWE-rebench-V2 hard31 (4 lenguajes, cap 65 pasos) | 3,33/31 | 4,50/31 | +35% a +50% relativo |
-| NLL en 5 dominios no vistos | baseline | 5/5 mejorados | GSM8K -0,231, SWE -0,136, Kimi -0,058, Wiki -0,032, Repo -0,019 |
-
-La model card también declara 40/40 tareas adicionales de Pro V2 sin regresiones y 100% en TypeScript en HARD-51.
+| SWE-bench Pro V2, HARD-51 (3 seeds, 153 ensayos): tasa de resolución | 89,54% (137/153) | 92,16% (141/153) | +2,61 pp; McNemar p = 0,388 |
+| SWE-bench Pro V2, pooled-91 (193 ensayos emparejados): tasa de resolución | 91,71% (177/193) | 93,78% (181/193) | +2,07 pp; 40/40 sin regresiones fuera de HARD-51 |
+| SWE-bench Pro V2: turnos de agente por tarea | 43,48 | 41,18 | -5,3% (t = -2,84, p = 0,0050) |
+| SWE-bench Pro V2 (HARD-51): pasos medios | no disponible | 45,41 | — |
+| SWE-rebench-V2 (Certified hard31, 4 lenguajes): tasa de resolución | no disponible | 12,9% | — |
+| Velocidad vLLM en 4× B300 (sin contención) | 533,1 tok/s | 554,2 tok/s | +4,0% |
+| Aceptación especulativa DSpark (pantalla de 5 dominios) | 3,84 | 4,07 | +5,9% |
+| Bucles de 150 pasos en 12 repos Docker de 4 lenguajes | 3/12 resueltos, 83,2 pasos | 4/12 resueltos, 74,1 pasos | -10,9% pasos, -8,7% tiempo |
+| Perplejidad (NLL) en 5 dominios no vistos | — | mejora en todos | GSM8K -0,082; SWE -0,066; WikiText -0,048; Kimi -0,027; Long-Repo -0,017 |
+| GSM8K en DGX Station | — | 99/100 | — |
+| Conjunto mixto adversario en DGX Station | — | 48/48 | — |
+| Ejes de estrés adversarial | 1214-Uncensored: 6/7 | 7/7 | — |
 
 ## Requisitos de hardware
 
-- El parche en sí ocupa 485,9 MiB y se aplica en 447 segundos en una GPU (requiere torch y safetensors).
-- El modelo base tiene 763B parámetros; la VRAM de inferencia no está detallada en la información disponible, pero por tamaño requiere despliegue multi-GPU de clase数据中心 (A100/H100/H200) en fp8.
-- No cabe en GPU de consumo (RTX 4090) en su configuración completa; no hay datos de cuantizaciones GGUF para reducir tamaño.
-- Despliegue soportado: vLLM, SGLang y TensorRT-LLM estándar, sin kernels personalizados.
-- Throughput declarado en vLLM estándar: 545,9 tok/s tras el parche (533,1 tok/s el base), en configuración warmed sin contención.
-- Latencia no disponible.
+- VRAM para inferencia: el modelo base tiene 763B parámetros en FP8, lo que implica cientos de GB de memoria; no disponible el desglose exacto por GPU.
+- GPU recomendadas: el autor midió en 4× B300 (554,2 tok/s) y en DGX Station con GB300 y RTX PRO 6000 (+5,7% en C1 con T=1,0 y +2,4% en C24).
+- GPU consumer: no disponible si cabe en una GPU consumer; por el tamaño del modelo base, no es viable en una tarjeta de consumo individual.
+- Despliegue: vLLM, SGLang y TensorRT-LLM estándar, apuntando el directorio parcheado; la aplicación del parche lleva unos 5 minutos en CPU o en una GPU.
+- Latencia y throughput: 554,2 tok/s en 4× B300 sin contención; en DGX Station las mejoras relativas son +5,7% en concurrencia 1 y +2,4% en concurrencia 24.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento SWE-bench Pro V2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | 763B | no disponible | 89,54% HARD-51 / 91,71% pooled-91 | no disponible en esta ficha | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-Surgical-Code-Patch | 763B (parche 486 MiB) | no disponible | 92,16% HARD-51 / 93,78% pooled-91 | MIT | Hugging Face |
-| GPT-6.1-Sol | no disponible | no disponible | no disponible (mediana 22 llamadas vs 130 del base) | propietaria | API |
-
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| DeepSeek-V4.1-Flash-1214 (base) | 763B | no disponible | 89,54% (HARD-51) / 91,71% (pooled-91) | no disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-Surgical-Code-Patch (este) | 763B + parche 298,5 MiB | verificado a 509k tokens | 92,16% (HARD-51) / 93,78% (pooled-91) | MIT | Hugging Face, 97 descargas |
+| 1214-Uncensored | no disponible | no disponible | no disponible | no disponible | variante citada en la model card |
+| GPT-6.1-Sol | no disponible | no disponible | no disponible | propietaria | cerrado |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de rendimiento multilingüe.
-- Los benchmarks son declarados por el autor y figuran como no verificados (verified: false) en el model-index.
-- La edición de pesos puede introducir sesgos o degradaciones no medidas; el autor solo reporta métricas de NLL y SWE-bench, no evaluaciones de seguridad ni de alucinación.
-- Riesgo de alucinación no evaluado; no hay datos de tasas de error fuera de tareas de código.
-- El parche requiere el modelo base completo (763B, ~480 GB) y un procedimiento de aplicación sobre shards; no es un modelo autónomo descargable.
-- El modelo base no detalla su licencia en esta ficha; la del parche es MIT, pero el uso comercial depende también de la licencia del base.
-- La longitud de contexto y los parámetros activos no están disponibles, lo que limita la planificación de despliegues.
-- Los datos de SWE-rebench-V2 hard31 muestran tasas absolutas bajas (14,52% según el model-index), por lo que el rendimiento en repositorios muy difíciles sigue siendo limitado.
+- Los benchmarks son declarados por el autor y figuran como no verificados; la mejora en HARD-51 no alcanza significación estadística (McNemar p = 0,388).
+- En SWE-rebench-V2 hard31 la tasa de resolución es de solo 12,9%, lo que indica dificultad alta en ese subconjunto pese a los buenos resultados en Pro V2.
+- Riesgo de alucinación en código no evaluado de forma independiente; las pruebas de estrés son del propio autor.
+- Los idiomas declarados de forma inconsistente (campo de idioma solo inglés frente a los tags con checo, chino y alemán); cobertura real de idiomas no verificada.
+- La licencia MIT del parche no aclara las condiciones de uso del modelo base, cuya licencia no se detalla en la información disponible.
+- Requiere disponer de los shards oficiales del modelo base y aplicar la edición sobre ellos; no es un checkpoint autónomo.
+- El rendimiento medido se ha obtenido en hardware de gama alta (B300, DGX Station); no hay datos en GPUs de menor capacidad.
+- La reducción de turnos se mide en bucles agénticos concretos de SWE-bench; extrapolar a otros flujos no está verificado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tomcupr/DeepSeek-V4.1-Flash-1214-Surgical-Code-Patch
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Script de aplicación: https://huggingface.co/tomcupr/DeepSeek-V4.1-Flash-1214-Surgical-Code-Patch/resolve/main/apply_surgical_patch.py
 - Dataset nebius/Longtail-SWE-trajectories: https://huggingface.co/datasets/nebius/Longtail-SWE-trajectories
 - Dataset nebius/SWE-rebench-leaderboard-trajectories: https://huggingface.co/datasets/nebius/SWE-rebench-leaderboard-trajectories
 - Dataset nebius/SWE-rebench-V2: https://huggingface.co/datasets/nebius/SWE-rebench-V2
-- SWE-bench Pro (ScaleAI): https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro
+- Benchmark ScaleAI/SWE-bench_Pro: https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro

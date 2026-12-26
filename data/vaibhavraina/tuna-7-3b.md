@@ -1,96 +1,104 @@
 # VaibhavRaina/Tuna-7.3B
 
 ## Resumen
+Tuna 7.3B es un modelo de lenguaje de 7.298 millones de parámetros (7.298.011.136 exactamente) desarrollado por DreamTuneLabs para investigación en escritura y revisión. No obstante, el repositorio de Hugging Face únicamente publica resultados de evaluación: los pesos y las respuestas en bruto permanecen privados, por lo que no es posible descargar ni ejecutar el modelo.
 
-Tuna 7.3B es un modelo de lenguaje de tipo text-generation desarrollado por DreamTuneLabs (repositorio publicado por el usuario VaibhavRaina) para investigacion sobre escritura y revision. El modelo cuenta con 7.298.011.136 parametros (aproximadamente 7,3B) en precision BF16 y se evaluo con una ventana de contexto de 65.536 tokens. Su arquitectura concreta (transformer denso o MoE) no se detalla en la informacion disponible.
+La ficha técnica disponible es muy limitada: la arquitectura, los datos de entrenamiento, los idiomas o la licencia no están documentados en la model card. La evaluación reportada por el autor cubre WritingBench (1.000 tareas, media de 3,7876 sobre 10 con un critic Qwen 7B) e IFBench (75/300 en scoring laxo, 25,00%), ejecutada el 23 de diciembre de 2026 en BF16 con vLLM 0.35.0 sobre una NVIDIA L40S.
 
-Este repositorio tiene una particularidad importante: **solo publica resultados de evaluacion**, no los pesos. El autor indica explicitamente que los pesos y las respuestas en bruto permanecen privados y que se requiere acceso al modelo para reproducir la generacion. Por tanto, no es un modelo descargable ni utilizable directamente desde Hugging Face, sino una ficha de resultados de evaluacion.
+Su relevancia es metodológica más que práctica: sirve como ejemplo de transparencia parcial en evaluación (publicación de CSV por ítem y condiciones de decodificación) mientras el modelo en sí no está disponible para la comunidad.
 
-Su relevancia actual es limitada como recurso practico, pero resulta interesante como referencia metodologica: documenta de forma transparente una evaluacion de IFBench (seguimiento de instrucciones) con 300 prompts, dos reglas de puntuacion (laxa y estricta) y condiciones de ejecucion reproducibles (vLLM 0.35.0, una NVIDIA L40S, decodificacion greedy con temperatura 0).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (no se especifica si es transformer denso, MoE u otra) |
-| Parametros totales | 7.298.011.136 (7,3B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65.536 tokens (usada en la evaluacion) |
-| Tipos de cuantizacion | No disponible (solo se menciona BF16 en la evaluacion) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (los pesos son privados y no se publican) |
+| Arquitectura | no disponible |
+| Parámetros totales | 7.298.011.136 (7,3B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 65.536 tokens (espacio máximo usado en la evaluación de IFBench) |
+| Tipos de cuantización | no disponible (solo se documenta evaluación en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | pesos privados, no publicados; solo resultados de evaluación en CSV |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura del modelo ni los datos de entrenamiento. Se conoce únicamente el tamaño del checkpoint utilizado en la evaluación (`92538edb01c5e8593c8d93ee3cfc17980f08d874`, 7.298.011.136 parámetros), evaluado en BF16 con vLLM 0.35.0 y la plantilla de chat del checkpoint con un mensaje de usuario por prompt y stop IDs 100265 y 100257.
 
-La informacion disponible no describe la arquitectura interna del modelo: no se indica si es un transformer denso, un modelo MoE, una arquitectura hibrida o basada en SSM. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
-
-El unico dato tecnico de entrenamiento o ejecucion que aparece es el checkpoint evaluado (`92538edb01c5e8593c8d93ee3cfc17980f08d874`), con 7.298.011.136 parametros en BF16, ejecutado con vLLM 0.35.0 sobre una NVIDIA L40S. La evaluacion empleo la plantilla de chat del checkpoint con un mensaje de usuario por prompt y los stop IDs 100265 y 100257. No se documenta ninguna innovacion tecnica destacable (decodificacion especulativa, atencion lineal, etc.).
+Tampoco se indica si hubo RLHF, DPO u otras fases de ajuste, ni innovaciones técnicas como decodificación especulativa o atención lineal. El autor declara explícitamente que los resultados son autoinformados y que el acceso al modelo es necesario para reproducir la generación.
 
 ## Capacidades
-
-- Generacion de texto: el pipeline declarado es text-generation.
-- Seguimiento de instrucciones complejas: evaluado con IFBench (300 prompts de un solo turno, con multiples restricciones por prompt).
-- Escritura y revision: el autor describe el modelo como orientado a investigacion sobre escritura y revision.
-- Contexto largo: la evaluacion permitio respuestas de hasta 65.536 tokens de contexto (ocho respuestas alcanzaron el limite de longitud).
-- Tool calling / function calling: no disponible en la informacion.
-- Agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion.
+- Generación de texto orientada a tareas de escritura y revisión, según la descripción del autor ("research on writing and revision").
+- Cumplimiento de instrucciones con restricciones complejas, evaluado mediante IFBench (300 prompts de un solo turno).
+- Procesamiento de salidas largas: en WritingBench se fijó un límite de 16.000 tokens de salida y en IFBench se permitió usar el espacio restante de un contexto de 65.536 tokens.
+- No consta soporte de tool calling, agentes, visión, audio, modo de razonamiento ni capacidades multilingües específicas; no disponible.
+- No consta la existencia de etiquetas think ni de modo thinking.
 
 ## Casos de uso
-
-- Evaluacion de seguimiento de instrucciones: el modelo sirve como referencia para comparar metodologias de evaluacion de IFBench, ya que publica resultados por prompt y por instruccion individual (archivo `ifbench.csv`) con dos reglas de puntuacion.
-- Investigacion sobre escritura y revision: segun el autor, es el proposito declarado del modelo; podria usarse en estudios sobre generacion de texto con restricciones de formato y contenido.
-- Reproduccion de experimentos de evaluacion: con acceso al modelo (restringido) y las condiciones documentadas (vLLM 0.35.0, L40S, greedy, stop IDs), un equipo podria replicar la evaluacion y compararla con otros modelos.
-- Analisis de robustez ante restricciones: los 300 prompts de IFBench permiten estudiar donde falla el modelo al cumplir instrucciones (por ejemplo, 92/344 instrucciones cumplidas en modo laxo frente a 77/344 en estricto).
-- Estudio de comportamiento en contexto largo: el limite de 65.536 tokens y las ocho respuestas truncadas por longitud son un caso de analisis sobre degradacion o truncamiento en ventanas largas.
-- Benchmarking interno de modelos propietarios: al no publicar pesos, el repositorio puede servir como plantilla de como documentar resultados de evaluacion de modelos privados con transparencia metodologica.
+- Evaluación reproducible de escritura: el modelo se ha usado con las 1.000 tareas de WritingBench en 100 subdominios, lo que permite analizar por qué el critic puntúa peor en Literatura y Artes (3.385) que en Educación (4.213).
+- Investigación sobre críticos automáticos: la evaluación emplea el critic Qwen 7B de los autores de WritingBench, sirviendo como caso práctico de comparación frente al juez Claude Sonnet 4.5 del leaderboard oficial.
+- Estudio de fallos por longitud: 43 respuestas por debajo de 50 tokens promediaron 1,29 frente a 3,99 del resto, lo que permite investigar modos de fallo en generación truncada.
+- Análisis de adherencia a instrucciones: los CSV de IFBench por ítem permiten estudiar la brecha entre scoring laxo (25,00%) y estricto (21,33%) y el fallo de instrucciones individuales (92/344 frente a 77/344).
+- Reproducción de pipelines con vLLM: las condiciones documentadas (vLLM 0.35.0, BF16, L40S, stop IDs concretos) sirven como referencia para replicar el entorno de inferencia si se obtuviera acceso.
+- Auditoría de evaluación autoinformada: el repositorio puede usarse como ejemplo de buena práctica al publicar los datos por ítem y las condiciones de decodificación junto con los resultados agregados.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados corresponden a IFBench (Allen AI), con 300 prompts de un solo turno, decodificacion greedy (temperatura 0), contexto de 65.536 tokens y el scorer oficial de Allen AI (commit `36e538d6c7fd293a810c662db36f2e359f87855d`).
+WritingBench (1.000 tareas, critic Qwen 7B, media global 3,7876/10):
 
-| Metrica | Scoring laxo | Scoring estricto |
+| Campo | Tareas | Media sobre 10 |
 |---|---:|---:|
-| Prompts con todas las restricciones cumplidas | 75/300 (25,00 %) | 64/300 (21,33 %) |
-| Instrucciones individuales cumplidas | 92/344 | 77/344 |
+| Education | 111 | 4.213 |
+| Academic & Engineering | 167 | 4.202 |
+| Advertising & Marketing | 128 | 4.125 |
+| Finance & Business | 210 | 3.773 |
+| Literature & Arts | 183 | 3.385 |
+| Politics & Law | 201 | 3.375 |
 
-Notas de la evaluacion: el scoring laxo permite al verificador introducir pequenos cambios de formato; ocho respuestas alcanzaron el limite de longitud y se mantuvieron en las puntuaciones. Los resultados son autoinformados por DreamTuneLabs. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks en la informacion disponible.
+Grupos descriptivos por longitud de respuesta en WritingBench: 43 respuestas <50 tokens (media 1,29), 37 respuestas que alcanzaron el límite de 16.000 tokens (media 1,54) y 920 restantes (media 3,99).
+
+IFBench (300 prompts, decodificación greedy, contexto de 65.536 tokens):
+
+| Unidad | Laxo | Estricto |
+|---|---:|---:|
+| Prompts | 75/300 (25,00%) | 64/300 (21,33%) |
+| Instrucciones individuales | 92/344 | 77/344 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia por tamano, un modelo de 7,3B en BF16 requiere del orden de 14-15 GB solo para pesos, mas memoria para KV cache; en cuantizacion de 8 bits rondaria 8 GB y en 4 bits unos 4-5 GB, aunque el autor no publica guias de cuantizacion.
-- GPU recomendadas: la evaluacion se ejecuto en una NVIDIA L40S (48 GB) con vLLM 0.35.0; por tamano, tambien seria viable en A100, H100 o GPUs consumer de gama alta, aunque esto no esta documentado por el autor.
-- Cabe en GPU consumer: previsiblemente si en modelos con 16 GB o mas en cuantizacion, pero no hay datos oficiales.
-- Opciones de despliegue: vLLM 0.35.0 es el unico motor mencionado en la evaluacion. No se indica soporte para llama.cpp, Ollama, TGI u otros.
+- Inferencia en BF16: el checkpoint tiene 7.298.011.136 parámetros; en BF16 requiere aproximadamente 14,6 GB solo para pesos, más KV cache según la longitud de contexto (hasta 65.536 tokens en la evaluación de IFBench).
+- GPU utilizada en la evaluación: una NVIDIA L40S por ejecución (48 GB de VRAM).
+- No se han publicado datos de VRAM en otras cuantizaciones ni de si cabe en GPU de consumo; no disponible.
+- Motor de despliegue documentado: vLLM 0.35.0. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Acceso: los pesos son privados; se requiere acceso al modelo para ejecutar inferencia.
 
 ## Comparativa con modelos similares
+No hay datos suficientes para una comparativa fiable: el modelo no publica arquitectura, licencia ni pesos, y la única referencia en la model card es el critic Qwen 7B empleado para puntuar WritingBench, del que no se ofrecen métricas propias comparativas.
 
-No se dispone de datos comparativos publicados por el autor. Como referencia de categoria (modelos de ~7B con evaluacion de seguimiento de instrucciones), se podria comparar con IFBench de otros modelos, pero la informacion proporcionada no incluye resultados de terceros, por lo que la comparativa queda como no disponible.
-
-| Modelo | Parametros | Contexto | IFBench | Licencia | Pesos publicos |
-|---|---|---|---|---|---|
-| Tuna 7.3B | 7,3B | 65.536 tokens (en evaluacion) | 25,00 % laxo / 21,33 % estricto | No disponible | No (privados) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | Tuna 7.3B | Critic Qwen 7B (WritingBench) |
+|---|---|---|
+| Parámetros | 7.298.011.136 | no disponible |
+| Contexto | 65.536 tokens (en IFBench) | no disponible |
+| Pesos públicos | No | Sí (repositorio enlazado) |
+| Licencia | no disponible | no disponible |
+| Resultado documentado | 3,7876/10 en WritingBench | No aplica (es el evaluador) |
 
 ## Limitaciones y advertencias
-
-- Pesos no publicados: el repositorio solo contiene resultados de evaluacion; no es posible descargar ni ejecutar el modelo sin acceso concedido por el autor.
-- Resultados autoinformados: las cifras de IFBench las reporta DreamTuneLabs y no han sido verificadas de forma independiente.
-- Dependencia del evaluador y de la decodificacion: el propio autor advierte que puntuaciones obtenidas con otros ajustes de decodificacion o evaluadores pueden diferir.
-- Rendimiento bajo en IFBench: solo el 25,00 % de los prompts cumplen todas las restricciones en scoring laxo y el 21,33 % en estricto, lo que indica una capacidad limitada de seguimiento de instrucciones complejas.
-- Truncamiento en contexto largo: ocho respuestas alcanzaron el limite de 65.536 tokens, lo que sugiere problemas de finalizacion en ventanas muy largas.
-- Licencia no disponible: no se especifican condiciones de uso comercial ni restricciones legales.
-- Idiomas no disponibles: se desconoce el soporte multilingue.
-- Arquitectura y entrenamiento no documentados: no hay informacion sobre datos de entrenamiento, sesgos conocidos ni riesgo de alucinacion medido.
-- Fecha de creacion inusual (2026-12-23): conviene verificar la autenticidad y vigencia del repositorio antes de citarlo.
+- Los pesos y las respuestas en bruto no se publican: el modelo no se puede descargar, ejecutar ni auditar de forma independiente.
+- Licencia no disponible; no se puede determinar si permite uso comercial.
+- Arquitectura, datos de entrenamiento e idiomas no están documentados, lo que impide evaluar sesgos, cobertura lingüística o seguridad.
+- Los resultados son autoinformados por el autor y las condiciones (decodificación, critic, plantilla) pueden cambiar las puntuaciones.
+- El resultado de WritingBench no es comparable con el leaderboard oficial, que usa Claude Sonnet 4.5 como juez en lugar del critic Qwen 7B.
+- El rendimiento absoluto es bajo: 3,7876/10 de media y 25,00% en IFBench laxo indican una adherencia limitada a instrucciones.
+- Señales de fallo en generación: respuestas muy cortas (<50 tokens) promedian 1,29 y respuestas que agotan el límite de longitud promedian 1,54.
+- Ocho respuestas de IFBench alcanzaron el límite de longitud y permanecen incluidas en las puntuaciones; once evaluaciones iniciales necesitaron un segundo intento para producir puntuaciones válidas.
+- El modelo se presenta para investigación en escritura y revisión; no debe extrapolarse su uso a producción sin datos adicionales.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/VaibhavRaina/Tuna-7.3B
-- Resultados por item (IFBench): ./ifbench.csv (referenciado en la model card)
-- Scorer de IFBench (Allen AI): https://github.com/allenai/IFBench/tree/36e538d6c7fd293a810c662db36f2e359f87855d
-- Configuracion de evaluacion de IFBench: https://huggingface.co/datasets/allenai/IFBench_test/blob/main/eval.yaml
+- WritingBench (repositorio): https://github.com/Tongyi-Zhiwen/WritingBench
+- Critic Qwen 7B: https://huggingface.co/AQuarterMile/WritingBench-Critic-Model-Qwen-7B
+- Leaderboard WritingBench: https://huggingface.co/spaces/WritingBench/WritingBench
+- IFBench (dataset): https://huggingface.co/datasets/allenai/IFBench_test
+- IFBench (scorer): https://github.com/allenai/IFBench
+- CSV por ítem de WritingBench: ./writingbench.csv (relativo al repositorio)
+- CSV por ítem de IFBench: ./ifbench.csv (relativo al repositorio)

@@ -2,88 +2,108 @@
 
 ## Resumen
 
-kuih-tts-yiklung-cantonese-9mb-v0.1 es un modelo de sintesis de voz (text-to-speech) en cantonés desarrollado por Suarify, distribuido en formato ONNX cuantizado a int8 con un peso de 9,27 MB. Genera audio de 24 kHz mono a partir de texto en hanzi (tradicional o simplificado) y esta orientado exclusivamente al cantonés (codigo de idioma `yue`), sin soporte para ingles, malayo, mandarin ni hokkien.
+kuih-tts-yiklung-cantonese-9mb-v0.1 es un modelo de síntesis de voz (text-to-speech) en cantonés desarrollado por Suarify, publicado en Hugging Face bajo el identificador `Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1`. Se distribuye como un modelo ONNX cuantizado en int8 de 9,27 MB, con una voz masculina pura en cantonés (yue) que acepta entrada en hanzi tradicional o simplificado. Forma parte de la familia Kuih TTS del mismo autor y se construye sobre la etapa de texto y la etapa de sonido del modelo Yiklun.
 
-El modelo se construyo mediante destilacion: un profesor OmniVoice (`k2-fsa/OmniVoice`, idioma `yue`) clono una voz de referencia sobre 2.000 frases cotidianas en cantonés del corpus `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0), y posteriormente se filtro con SenseVoiceSmall (`iic/SenseVoiceSmall`) dejando 1.842 clips con tasa de error de caracteres inferior o igual a 0,35 (mediana 0,10). El estudiante es una adaptacion de las etapas de texto y de sonido de Yiklun, con control de velocidad, tono y rango de entonacion.
+El modelo resuelve un caso concreto y de nicho: generar voz en cantonés sin contaminación de otros idiomas (inglés, malayo, mandarín o hokkien), con controles explícitos de velocidad, tono y rango tonal. La relevancia actual está en su tamaño mínimo: 9,27 MB en int8 lo hace apto para dispositivos de borde, navegadores y entornos con poca VRAM, a diferencia de los modelos TTS neuronales habituales de cientos de megabytes.
 
-Su relevancia radica en el tamano extremadamente reducido (inferior a 10 MB) combinado con un front-end especifico para cantonés que convierte hanzi a jyutping y despues a IPA, lo que permite desplegar TTS en cantonés en dispositivos con recursos muy limitados.
+La model card reporta una evaluación de calidad mediante ASR (SenseVoice, idioma yue) sobre 125 líneas no vistas: error de carácter mediano 0,15, con 102 de 125 líneas en 0,35 o menos. No se han publicado parámetros totales, longitud de contexto ni resultados de benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etapas de texto y de sonido derivadas de Yiklun, exportadas a ONNX) |
-| Parametros totales | No disponible (peso int8 de 9,27 MB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Cantonés (`yue`) exclusivamente |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX |
+| Arquitectura | no disponible (el autor describe etapas de texto y de sonido del modelo Yiklun; no se detalla la arquitectura interna) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE según la informacion disponible) |
+| Longitud de contexto | no disponible (modelo TTS; procesa texto de entrada, sin planificacion de contexto extenso) |
+| Tipos de cuantizacion | int8 (ONNX, 9,27 MB) |
+| Idiomas soportados | cantonés (yue) unicamente |
+| Licencia | cc-by-4.0 (model card frontmatter); el texto menciona Apache-2.0 para pesos y codigo salvo licencias upstream |
+| Formato de pesos | ONNX (int8) |
+| Entrada | `input_ids` int64 [1,T] con ids del vocabulario Kokoro v1.1 |
+| Controles de sintesis | `speed` (float32 [1]), `pitch` (semitones, por defecto 0), `range` (movimiento tonal, por defecto 1) |
+| Frecuencia de salida | 24 kHz mono |
+| Librerias requeridas | onnxruntime, soundfile, numpy, opencc-python-reimplemented, ToJyutping |
+| Tamano del repositorio | 0,0 GB segun la ficha de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de destilacion profesor-estudiante en dos etapas. El profesor OmniVoice base con idioma `yue` clono la voz de referencia de Yiklun sobre 2.000 lineas cotidianas en cantonés. Cada clip se verifico con SenseVoiceSmall en idioma `yue` mediante transcripcion automatica, conservandose 1.842 clips con tasa de error de caracteres (CER) inferior o igual a 0,35 y mediana de 0,10. El estudiante reutiliza la etapa de texto y la etapa de sonido de Yiklun y se ajusto con esos clips: la etapa de texto con parada temprana (mejor paso en 2.500) y la etapa de sonido durante 60 minutos, con `held_spec_loss` que paso de 3,62 a 2,38.
+La model card indica que el modelo se construyó con una "formula habitual" del autor en una cuenta de Kaggle (`suarifymalaysia`): primero se generaron datos con un modelo maestro y luego se destiló ese dataset en un estudiante. El maestro fue OmniVoice base (`k2-fsa/OmniVoice`, idioma `yue`), que clonó la voz de referencia de Yiklun sobre 2.000 líneas cotidianas en cantonés provenientes del corpus `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0). Como filtro de calidad, SenseVoice (`iic/SenseVoiceSmall`, idioma yue) transcribió cada clip y se conservaron 1.842 con error de carácter igual o inferior a 0,35 (mediana 0,10).
 
-El front-end de cantonés (`frontend/cantonese_layer.py`) realiza la conversion hanzi a jyutping con ToJyutping tras una conversion de escritura con OpenCC (s2hk), y de jyutping a IPA dentro del vocabulario del modelo. Los tonos se colocan despues de cada silaba: los tonos cantoneses 1, 2 y 4 reutilizan las marcas de tono del mandarin con forma de tono similar (55, 25, 21), mientras que los tonos 3, 5 y 6 emplean tres marcas nuevas (₃ ₅ ₆, ids 26-28). La entrada al modelo usa `input_ids` (int64, forma [1,T]) con el vocabulario de Kokoro v1.1, y admite controles `speed`, `pitch` (en semitonos) y `range` (movimiento de tono).
+El estudante se obtuvo afinando la etapa de texto y la etapa de sonido de Yiklun sobre esos clips: la etapa de texto se entrenó con early stopping y su mejor paso fue 2.500; la etapa de sonido se entrenó durante 60 minutos, con una reducción de `held_spec_loss` de 3,62 a 2,38. La card menciona tambien un parametro "K 96" y el uso de vocabulario Kokoro v1.1. El frontend de cantonés (`frontend/cantonese_layer.py`) convierte hanzi a jyutping con ToJyutping (tras OpenCC s2hk) y luego a IPA dentro del vocabulario del modelo; los tonos cantoneses 1, 2 y 4 reutilizan marcas tonales del mandarín con forma de pitch comparable (55, 25, 21), mientras que los tonos 3, 5 y 6 usan tres nuevas marcas (`₃ ₅ ₆`, ids 26-28). No se detalla la arquitectura interna del transformer/decodificador ni el número de tokens de entrenamiento.
 
 ## Capacidades
 
-- Sintesis de voz en cantonés a partir de texto en hanzi tradicional o simplificado.
-- Salida de audio a 24 kHz mono.
-- Control de velocidad (`speed`), tono en semitonos (`pitch`) y rango de entonacion (`range`).
-- Conversion automatica hanzi a jyutping y a IPA mediante front-end propio.
-- Voz masculina concreta (voz de Yiklun).
-- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo TTS).
-- No soporta otros idiomas distintos del cantonés.
+- Síntesis de voz en cantonés (yue) a 24 kHz mono, con voz masculina identificada como Yiklung-Cantonese.
+- Acepta texto en hanzi tradicional o simplificado; el frontend se encarga de la conversión a jyutping y a IPA.
+- Controles de prosodia: `speed` para velocidad, `pitch` en semitonos y `range` para el movimiento tonal (0,5 más plano, 1,5 más animado).
+- Inferencia ligera vía ONNX Runtime, sin GPU necesaria en la práctica por el tamaño del modelo.
+- Uso en dispositivo y en entornos embebidos o de borde.
+- No soporta inglés, malayo, mandarín ni hokkien: la card indica explícitamente que para esos idiomas hay otros modelos de la familia (Yiklun rojak y Yiklung Hokkien).
+- No se describen capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; no es un modelo de lenguaje general.
 
 ## Casos de uso
 
-- Avisos y anuncios en transporte publico en Hong Kong: el modelo permite generar locuciones en cantonés para estaciones, andenes o megafonia a partir de texto dinamico, con un peso de 9 MB apto para dispositivos empotrados.
-- Asistentes de voz en aplicaciones moviles o de escritorio: al ser un ONNX int8 de menos de 10 MB, puede integrarse en apps ligeras para leer respuestas en cantonés sin depender de la nube.
-- Lectura de notificaciones y mensajes: convertir mensajes de texto en hanzi a audio en cantonés para accesibilidad o conduccion manos libres.
-- Prototipado de interfaces conversacionales en cantonés: generar clips de prueba para diseno de UX de voz antes de contratar locuciones profesionales.
-- Sistemas de informacion en comercios y restauraciones: anuncios de pedidos, turnos o promociones en cantonés con control de velocidad y tono para adaptar la locucion al entorno.
-- Investigacion en TTS de bajo recurso: base reproducible para experimentos de destilacion y evaluacion de CER en cantonés, dado que el pipeline de entrenamiento esta documentado.
-- Generacion de material didactico para aprendizaje de cantonés: sintetizar frases de ejemplo con control de velocidad para practicar pronunciacion y tonos.
+- Avisos de transporte público en Hong Kong: el modelo puede locutar anuncios cortos en cantonés generados dinámicamente desde texto (paradas, retrasos, cambios de andén). Su salida de 24 kHz mono y 9,27 MB encaja en sistemas de megafonía con presupuesto de cómputo muy limitado.
+- Interfaces de voz en aplicaciones móviles o navegador para usuarios cantoneses: al compilarse como ONNX int8, puede ejecutarse con `onnxruntime` en el dispositivo sin depender de un servidor de TTS, reduciendo latencia y coste de infraestructura.
+- Sistemas de mensajería automatizada para comercios locales: respuestas habladas sobre horarios, precios o disponibilidad en cantonés, con control de `speed` para mensajes de espera o confirmaciones.
+- Accesibilidad para contenido escrito en hanzi: lectura en voz alta de avisos, fichas o correos en cantonés para usuarios con discapacidad visual o baja alfabetización, aceptando tanto caracteres tradicionales como simplificados.
+- Prototipado de asistentes conversacionales en cantonés: combinando un LLM de texto con este TTS para la capa de salida hablada, aprovechando los tres parámetros de control para ajustar el estilo entre voz neutra (rango 1,0) y voz más expresiva (rango 1,5).
+- Generación de locuciones para vídeo educativo o de entretenimiento en cantonés: el autor informa de un error de carácter mediano de 0,15 sobre líneas de prueba, lo que lo hace viable para borradores y contenido interno, aunque la card aclara que aún no ha sido revisado de oído por el propietario.
+- Integración en pipelines de datos sintéticos de voz: al ser un modelo de 9 MB con licencia abierta, puede ejecutarse en lotes para generar corpus en cantonés a bajo coste (con la advertencia de que la calidad todavía no ha sido validada auditivamente).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que se esta ejecutando una evaluacion con SenseVoice sobre 125 lineas de cantonés reservadas (CER) y que los resultados se anadiran, pero no se aportan cifras. Tampoco se ha realizado una comprobacion auditiva por parte del autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no es un modelo de lenguaje ni de razonamiento. La única métrica reportada es una evaluación de calidad de síntesis mediante ASR:
+
+| Metrica | Valor |
+|---|---|
+| Conjunto de evaluación | 125 líneas de cantonés no vistas |
+| Error de carácter mediano | 0,15 (clips del maestro: 0,10) |
+| Líneas con error <= 0,35 | 102 / 125 |
+| Líneas de 5 caracteres o menos | mediana 0,50 (6 líneas) |
+| Metrica de entrenamiento (stage de sonido) | `held_spec_loss` 3,62 -> 2,38 |
+| Resultados por línea | `samples/bench_qc.json` |
+
+La card advierte de que parte del error proviene de variantes de homófonos que el ASR escribe de forma distinta (por ejemplo, 返/翻 o 嘅/噶), y no de una pronunciación incorrecta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; el peso del modelo es de 9,27 MB en int8, por lo que la huella en memoria es minima.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU con `onnxruntime`.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos empotrados sin GPU.
-- Opciones de despliegue: `onnxruntime` (con `soundfile`, `numpy`, `opencc-python-reimplemented` y `ToJyutping`), directamente en Python con el script `synth.py` incluido.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: insignificante en comparación con un modelo de lenguaje; el fichero pesa 9,27 MB en int8 y el checkpoints completo (etapas de texto y de sonido) es también muy pequeño (la ficha indica 0,0 GB de repo). No se publica una cifra exacta de consumo de memoria en ejecución.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 y superiores) o incluso CPU; el autor no especifica GPU recomendada.
+- Caben en GPU consumer y en dispositivos sin GPU, ejecutando ONNX Runtime en CPU; el caso de uso natural es inferencia en el dispositivo o en servidor muy modesto.
+- Opciones de despliegue: ONNX Runtime (dependencia declarada), biblioteca `onnx`; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo TTS.
+- Latencia y throughput: no disponible. La card no incluye tiempos de inferencia ni métricas de RTF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idioma | Licencia | Formato |
+| Modelo | Parametros / tamaño | Libre de cuantizar | Licencia | Idiomas | Relacion |
 |---|---|---|---|---|---|
-| kuih-tts-yiklung-cantonese-9mb-v0.1 | TTS | 9,27 MB (int8) | Cantonés | CC-BY-4.0 | ONNX |
-| OmniVoice (`k2-fsa/OmniVoice`) | TTS (profesor) | No disponible | Multiidioma (`yue` entre otros) | No disponible | No disponible |
-| Yiklun (base del estudiante) | TTS | No disponible | Varios (rojak, hokkien) | No disponible | No disponible |
+| kuih-tts-yiklung-cantonese-9mb-v0.1 | no disponible; ONNX int8 de 9,27 MB | no aplica | cc-by-4.0 (card) / Apache-2.0 (texto) | cantonés (yue) | Modelo de referencia |
+| OmniVoice (`k2-fsa/OmniVoice`) | no disponible | no aplica | no disponible | multilingue, incluye yue | Usado como maestro en este modelo; no se tienen specs comparables en la informacion disponible |
+| Yiklun (familia Kuih TTS) | no disponible | no aplica | cc-by-4.0 segun el autor | cantonés, rojak y hokkien | Modelo base del que se derivan las etapas de texto y sonido; la card lo menciona como alternativa para multilingue |
+| SenseVoice (`iic/SenseVoiceSmall`) | no disponible | no aplica | no disponible | multilingue, incluye yue | No es TTS, sino ASR; se usa como evaluador |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
+No se dispone en la información proporcionada de comparativas cuantitativas con otros modelos TTS en cantonés (por ejemplo, familias VITS o XTTS); los datos de parámetros, contexto y rendimiento de esos modelos no están disponibles en la card.
 
 ## Limitaciones y advertencias
 
-- El modelo solo habla cantonés; no produce ingles, malayo, mandarin ni hokkien.
-- La calidad no ha sido verificada auditivamente por el autor ("Not yet ear-checked by the owner").
-- No hay resultados de CER publicados todavia; el rendimiento real es desconocido.
-- El filtrado de datos se baso en transcripcion automatica con umbral de CER de 0,35, por lo que pueden persistir errores de pronunciacion en el conjunto de entrenamiento.
-- La licencia CC-BY-4.0 exige atribucion; es compatible con uso comercial si se cumple la atribucion.
-- Los datos de entrenamiento derivan de un corpus CC-BY-4.0 y de modelos de terceros (OmniVoice, SenseVoiceSmall), cuyas licencias deben respetarse en redistribuciones.
-- Al ser un modelo de voz unica, no permite cambiar de hablante.
-- No hay informacion sobre sesgos del modelo ni sobre comportamiento fuera de dominio.
+- Solo habla cantonés puro: no está diseñado para inglés, malayo, mandarín ni hokkien; la card remite a otros modelos de la familia para esos idiomas.
+- La propia model card indica que el modelo "aun no ha sido revisado de oido por el propietario", por lo que la calidad percibida no está confirmada auditivamente.
+- Las líneas cortas (5 caracteres o menos) rinden peor: mediana de error de carácter 0,50 frente a 0,15 del conjunto global.
+- Parte del error medido es de normalización ASR por variantes de homófonos (返/翻, 嘅/噶), no necesariamente de mala pronunciación, pero puede afectar a la naturalidad percibida.
+- No se publican datos sobre sesgos de voz, rango de entonación real ni robustez ante texto fuera de dominio; el dataset de entrenamiento (2.000 líneas de "escenarios cotidianos") es limitado y podría sesgar el vocabulario cubierto.
+- Riesgo de alucinación no aplica como en un LLM, pero sí existe riesgo de pronunciación incorrecta en hanzi poco frecuentes; la conversión ToJyutping/OpenCC es el único camino y sus errores se propagan a la salida.
+- Licencia: la card declara cc-by-4.0 en el frontmatter y en el texto menciona Apache-2.0 para pesos y código excepto donde aplique licencia upstream (CC BY 4.0 del corpus de cantonés, CC BY-SA 4.0 de fuentes como Wiktionary). Conviene revisar `LICENSE` y `NOTICE` en `github.com/suarify/kuih-tts` antes de uso comercial.
+- El repo aparece con 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay verificación comunitaria ni historial de uso.
+- La ficha indica "tamano del repo: 0,0 GB" en Hugging Face, lo que puede reflejar un problema de metadatos y obligar a comprobar los ficheros reales antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1
-- OmniVoice (profesor): https://huggingface.co/k2-fsa/OmniVoice
-- SenseVoiceSmall (verificador): https://huggingface.co/iic/SenseVoiceSmall
-- Corpus de entrenamiento: https://huggingface.co/datasets/leeduckgo/cantonese-life-scenarios-corpus
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1/resolve/main/samples/01_HK.wav (y sucesivas hasta 10_HK.wav)
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1
+- Repositorio del proyecto Kuih TTS: https://github.com/suarify/kuih-tts
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yiklung-cantonese-9mb-v0.1/resolve/main/samples/01_HK.wav (y hasta 10_HK.wav)
+- Resultados de control de calidad por línea: `samples/bench_qc.json` (en el repositorio del modelo en Hugging Face)
+- Maestro: `k2-fsa/OmniVoice` (https://huggingface.co/k2-fsa/OmniVoice)
+- Evaluador ASR: `iic/SenseVoiceSmall` (https://huggingface.co/iic/SenseVoiceSmall)
+- Corpus de entrenamiento: `leeduckgo/cantonese-life-scenarios-corpus` (https://huggingface.co/datasets/leeduckgo/cantonese-life-scenarios-corpus)

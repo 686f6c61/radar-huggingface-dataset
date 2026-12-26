@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "havocredmond/roundtrip-indobert-onnx",
+  "slug": "havocredmond-roundtrip-indobert-onnx",
+  "author": "havocredmond",
+  "url": "https://huggingface.co/havocredmond/roundtrip-indobert-onnx",
+  "created_at": "2026-12-26T13:40:30.000Z",
+  "updated_at": "2026-12-26T13:43:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "bert",
+    "text-classification",
+    "generated_from_trainer",
+    "id",
+    "base_model:indolem/indobert-base-uncased",
+    "base_model:quantized:indolem/indobert-base-uncased",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 111288918,
+  "storage_human": "111 MB",
+  "context_length": null,
+  "base_model": "indolem/indobert-base-uncased",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

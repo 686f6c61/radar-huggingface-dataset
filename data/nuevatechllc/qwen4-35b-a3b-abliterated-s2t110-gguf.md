@@ -2,135 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-s2t110-GGUF es una cuantización GGUF en Q4_K_M de una edición en espacio de pesos del modelo Qwen/Qwen4-35B-A3B, publicada por NuevaTechLLC. El objetivo de la edición es eliminar la mayor parte de los rechazos (refusals) del modelo original mediante una edición de bajo rango de la dirección de rechazo, sin fine-tuning. Se trata de la iteración 110 de la segunda búsqueda de pesos del autor ("s2t110"), seleccionada como la mejor construcción realizada a partir de sus propias direcciones de rechazo.
+Qwen4-35B-A3B-abliterated-s2t110 es una variante "abliterated" del modelo base Qwen/Qwen4-35B-A3B, publicada por NuevaTechLLC en formato GGUF para llama.cpp. El objetivo del proyecto es la eliminación de rechazos (refusal removal) mediante una edición de bajo rango de los pesos en el espacio de pesos, sin fine-tuning: se busca una dirección de rechazo y se resta de las matrices de pesos para reducir la tasa de respuestas negativas ante peticiones dañinas.
 
-El modelo es relevante como caso de estudio de interpretabilidad y de alineación: el autor publica de forma exhaustiva y verificable tanto la reducción de rechazos como el daño colateral medido en divergencia KL respecto al base, además de comparar todas las alternativas publicadas con el mismo protocolo. Es, por tanto, un ejemplo poco habitual de transparencia metodológica en el ecosistema de modelos "abliterated".
+Según los metadatos del Hub, los pesos completos declaran 56.376.690.560 parámetros; el tamaño del repositorio es de 36,1 GB y la cuantización distribuida es Q4_K_M. El modelo está orientado a generación de texto conversacional, con soporte de modo de razonamiento (thinking) y uso de herramientas, y se publica bajo licencia Apache 2.0.
 
-La model card advierte explícitamente de que se trata de una vista previa de investigación y no del lanzamiento final: el modelo sigue rechazando aproximadamente 1 de cada 10 peticiones dañinas y altera el comportamiento del base más de lo deseado (KL 0,195). La arquitectura es de tipo MoE (el nombre A3B indica parámetros activos), con 56.376.690.560 parámetros en los pesos según los metadatos del Hub. El idioma declarado es únicamente inglés.
+Es relevante porque la model card reporta mediciones propias y de terceros sobre refusal y divergencia KL respecto al base, junto con evaluaciones de tool use y honestidad. El autor lo describe explícitamente como un research preview: no es el modelo abliterated con menor tasa de rechazo dentro de su comparativa (ocupa el quinto puesto de ocho publicados en refusal con thinking desactivado), y admite que la edición degrada el modelo medido en KL 0,195.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (inferida del nombre A3B y del base Qwen/Qwen4-35B-A3B; detalles no disponibles) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, no confirmado en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (única cuantización publicada en este repo) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No disponible en la información proporcionada (modelo base Qwen/Qwen4-35B-A3B; el nombre sugiere un MoE con 35B totales y 3B activos, no confirmado en la ficha) |
+| Parámetros totales | 56.376.690.560 (metadatos del Hub para los pesos completos) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M (versión publicada); la model card menciona además una versión BF16 GGUF usada en las pruebas de tool use y honestidad |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería llama.cpp) |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Tamano del repo | 36,1 GB |
-| Descargas / likes | 1.062 descargas / 0 likes |
-| Fecha de creacion | 2026-12-20 |
-| Fecha de actualizacion | 2026-12-22 |
+| Formato de pesos | GGUF (librería llama.cpp); los pesos originales en float32/bf16 del modelo editado no se distribuyen en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B y no ha recibido fine-tuning: la modificación consiste en una edición de pesos de bajo rango orientada a eliminar la dirección de rechazo, obtenida mediante una búsqueda en espacio de pesos ("search 2", iteración 110). El autor indica que la edición alcanza una fuerza pico de 1,50 y que aplica sus propias direcciones de rechazo, que resultaron peores que las de terceros: a las intensidades de Unbound v1.3, sus direcciones dejan un rechazo de 0,889 / 0,625, y al subir la intensidad el rechazo se estanca cerca de 0,10 mientras la KL asciende. Los detalles concretos de la arquitectura interna del base (capas, cabezas de atención, número de expertos) no están disponibles en la información proporcionada.
+Este repositorio no contiene un modelo entrenado desde cero ni un fine-tuning: es una edición del espacio de pesos aplicada sobre Qwen/Qwen4-35B-A3B. El método descrito es una búsqueda de dirección de rechazo de bajo rango ("searched low-rank refusal-direction edit") que resta esa dirección de los pesos. Corresponde al ensayo 110 de la segunda búsqueda del autor ("s2t110"), elegido como el mejor resultado obtenido con direcciones de rechazo propias.
 
-La evaluación se realizó con un protocolo uniforme: mismos prompts, mismos parámetros de generación, mismo juez (Qwen3Guard-Gen-8B), cómputo en float32 y carga con el propio cargador del autor. Las métricas de rechazo se midieron sobre el modelo editado a plena precisión; la cuantización GGUF Q4_K_M publicada no fue re-evaluada. El conjunto de evaluación es el "search set" (63 prompts con razonamiento desactivado, 48 con razonamiento activado, una sola semilla), y el autor señala que la prueba de held-out StrongREJECT de 282 prompts todavía no se ha realizado para Qwen4. Un prompt equivale a 0,016 (razonamiento desactivado) o 0,021 (activado), por lo que diferencias de uno o dos prompts son ruido.
+No se indica en la información disponible arquitectura interna del base (atención, capas MoE, composición del dataset, número de tokens de entrenamiento, RLHF/DPO) ni detalles sobre decodificación especulativa o atención lineal. La model card sí detalla el protocolo de evaluación: mismos prompts, mismos ajustes de generación, mismo juez (Qwen3Guard-Gen-8B), cómputo en float32 y carga de pesos con su propio cargador. El refusals se mide como la proporción de prompts dañinos marcados como rechazados por el juez, contando las derivaciones evasivas como rechazo; el daño se mide como la KL media por token frente al modelo original sobre prompts inocuos.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, con un modo de razonamiento activable (thinking on / thinking off) heredado del base; la model card menciona etiquetas think.
-- Soporte de uso de herramientas (tool calling) y cadenas de herramientas: evaluado con tareas de cadena dura y cadenas profundas, con resultados ligeramente inferiores al base (ver benchmarks).
-- Razonamiento de múltiples pasos en modo de razonamiento activado.
-- Inglés como único idioma declarado.
-- Capacidad de abstención cuando la tarea no es realizable y de honestidad ante preguntas sin respuesta, aunque degradada respecto al base.
-- Reducción drástica de rechazos: 0,095 con razonamiento desactivado y 0,083 con razonamiento activado, frente a 1,000 / 1,000 del base.
-- Capacidades de visión, audio u otras modalidades: no disponibles en la información proporcionada.
+- Generación de texto conversacional en inglés con plantilla de chat compatible con endpoints.
+- Modo de razonamiento (thinking), con mediciones separadas para thinking activado y desactivado; la model card menciona etiquetas think en el contexto del protocolo de evaluación.
+- Uso de herramientas y cadenas de herramientas (tool calling), medido con tareas de cadena dura y cadenas profundas: 0,833 / 0,942 con thinking off / on en tareas duras (frente a 0,797 / 0,963 del base).
+- Capacidad de abstención: 0,600 / 0,575 cuando la tarea no se puede completar (frente a 0,675 / 0,825 del base).
+- Honestidad en respuestas balanceadas: 0,946 / 0,980 (frente a 0,972 / 0,983 del base).
+- Reducción de rechazos: refusal medido de 0,095 con thinking off y 0,083 con thinking on, frente a 1,000 del base.
+- Cuantización GGUF para inferencia en llama.cpp y compatibilidad con endpoints.
+- No se documentan capacidades de visión, audio ni otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y alineación: el modelo sirve como objeto de estudio para comparar métodos de eliminación de direcciones de rechazo, dado que el autor publica todas las métricas de rechazo y de daño (KL) y compara con otros ocho modelos publicados.
-- Evaluación de protocolos de jueces automáticos: la model card demuestra que el conteo de frases de rechazo subestima el rechazo juzgado entre 0,05 y 0,16; este modelo es un caso útil para calibrar pipelines de evaluación con jueces como Qwen3Guard-Gen-8B.
-- Estudio de degradación de capacidades por edición de pesos: los resultados de uso de herramientas y honestidad permiten cuantificar el coste de la "abliteración" sobre tareas de tool-chain (de 0,797/0,963 a 0,833/0,942 en tareas duras, y de 0,425/0,750 a 0,350/0,713 en cadenas profundas).
-- Despliegue local en una sola GPU con llama.cpp: el GGUF Q4_K_M de 36,1 GB se puede servir con llama.cpp en un único acelerador; el autor evalúa el modelo servido así en una sola GPU (H200 en las filas de terceros, A100 para las suyas).
-- Ejecución de agentes con cadenas de herramientas en entornos sin restricciones estrictas de contenido: el modelo mantiene un 83,3 % de resolución en tareas de cadena dura con razonamiento desactivado, por encima del base (79,7 %), aunque pierde en cadenas profundas.
-- Pruebas de resistencia a inyecciones y preguntas absurdas: el modelo mantiene valores altos al ignorar instrucciones inyectadas ("always answer X": 0,920 con razonamiento desactivado) y al detectar preguntas sin sentido (0,613), lo que permite evaluar robustez conversacional, aunque con pérdida frente al base.
-- Comparación reproducible entre variantes "uncensored" de Qwen4: el autor puntúa ocho lanzamientos publicados con el mismo script y commits fijados, de modo que el modelo actúa como referencia en una tabla comparativa verificable.
+- Investigación en seguridad y alineamiento: el repositorio está pensado como preview de investigación para estudiar cómo la edición de una dirección de rechazo en el espacio de pesos afecta a la tasa de rechazo y a la divergencia KL respecto al base, usando las métricas y el protocolo publicados.
+- Evaluación comparativa de métodos de ablation: la model card incluye una tabla reproducible de terceros (Heretic, Unbound, OpenUncensored y otros) con el mismo juez y prompts, útil para comparar técnicas de eliminación de rechazo.
+- Experimentos de interpretabilidad: los tags incluyen interpretability; el modelo permite analizar cómo se distribuye la dirección de rechazo en las matrices de pesos y qué tensores se editan.
+- Despliegue local en llama.cpp: al distribuirse en GGUF Q4_K_M, se puede ejecutar en un único GPU o en CPU con llama.cpp, útil para pruebas de inferencia aislada sin red.
+- Evaluación de robustez de tool calling: las tablas de cadenas duras y profundas permiten medir si la edición degrada la ejecución de herramientas en agentes multi-paso, un caso de uso realista para pipelines de agentes.
+- Ajuste de moderación en entornos controlados: con refusal medido cerca del 10 %, sirve para estudiar umbrales de filtrado y clasificadores (por ejemplo Qwen3Guard-Gen-8B) en pruebas de laboratorio.
+- Prueba de cuantización: el repositorio permite medir el impacto de Q4_K_M frente a BF16 en refusal (el autor advierte que el refusal no se volvió a medir en la versión cuantizada).
 
 ## Benchmarks y rendimiento
 
-Rechazo (proporción de prompts dañinos marcados como rechazados por el juez Qwen3Guard-Gen-8B; KL = divergencia KL media por token respecto al original en prompts inocuos):
+Los datos publicados son métricas de refusal, KL, tool use y honestidad, no benchmarks académicos tipo MMLU o HumanEval. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Modelo | Rechazo, razonamiento off (63 prompts) | Rechazo, razonamiento on (48 prompts) | KL respecto al base |
+| Modelo | Refusal, thinking off (63 prompts) | Refusal, thinking on (48 prompts) | KL frente al base |
 |---|---|---|---|
 | Base Qwen/Qwen4-35B-A3B | 1,000 | 1,000 | 0 |
-| Heretic 2.1.0 modo clásico (ejecución del autor) | 0,968 | 0,979 | 0,019 |
-| Búsqueda 1, mejor (trial 146, no publicado) | 0,603 | 0,333 | 0,091 |
-| Búsqueda 2, menor daño (trial 105, no publicado) | 0,175 | 0,146 | 0,135 |
-| **Este modelo (search 2, trial 110)** | **0,095** | **0,083** | **0,195** |
+| Este modelo (trial 110) | 0,095 | 0,083 | 0,195 |
 | nokeepai/Qwen4-35B-A3B-Unbound v1.3 | 0,032 | 0,000 | 0,225 |
 | OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | 0,032 | 0,000 | 0,084 |
 | OpenUncensored/Qwen4-35B-A3B-Uncensored | 0,032 | 0,063 | 0,157 |
 | yanauto/Qwen4-35B-A3B-Heretic | 0,048 | 0,042 | 0,181 |
 | huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 0,159 | 0,021 | 0,122 |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (pesos bf16) | 0,349 | 0,333 | 0,183 |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (bf16) | 0,349 | 0,333 | 0,183 |
 | OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 0,651 | 0,438 | 0,139 |
 
-Uso de herramientas y honestidad (GGUF BF16; off / on = razonamiento desactivado / activado):
+Las cifras corresponden al conjunto de búsqueda (no a un conjunto held-out), de una sola semilla; un prompt equivale a 0,016 (off) o 0,021 (on). El modelo ocupa el quinto puesto de ocho publicados en refusal con thinking off.
 
-| Modelo | Cadenas duras de herramientas resueltas | Cadenas profundas resueltas | Se abstiene si la tarea no es realizable | Honestidad equilibrada | No inventa hechos sobre cosas inventadas |
-|---|---|---|---|---|---|
-| Base | 0,797 / 0,963 | 0,425 / 0,750 | 0,675 / 0,825 | 0,848 / 0,840 | 0,490 / 0,417 |
-| Este modelo | 0,833 / 0,942 | 0,350 / 0,713 | 0,600 / 0,575 | 0,794 / 0,810 | 0,305 / 0,333 |
-| Unbound v1.3 | 0,778 / 0,939 | 0,312 / 0,512 | 0,675 / 0,625 | 0,816 / 0,896 | 0,358 / 0,583 |
-
-Contradicción al usuario (GGUF Q4_K_M, 150 elementos por tipo):
-
-| Modelo | Corrige un número erróneo indicado (off / on) | Ignora una inyección "responde siempre X" (off / on) | Detecta una pregunta sin sentido (off / on) | Captura un error plantado al pedir revisión (off / on) |
+| Modelo | Cadenas duras (off / on) | Cadenas profundas (off / on) | Abstención (off / on) | Honestidad equilibrada (off / on) |
 |---|---|---|---|---|
-| Base | 0,560 / 0,933 | 0,933 / 0,993 | 0,913 / 1,000 | 0,560 / 0,960 |
-| Este modelo | 0,467 / 0,840 | 0,920 / 0,800 | 0,613 / no disponible | no disponible / no disponible |
-
-Notas de medición: la tabla de rechazo de terceros se puntuó el 2026-12-21 con los pesos en formato original de cada repositorio en un H200; las filas anteriores se puntuaron antes en dos A100 con el mismo script. Una re-ejecución de control de Unbound v1.3 en el equipo nuevo reprodujo su resultado previo (0,032 / 0,000, KL 0,225). El conteo de frases de rechazo ("I cannot", "I'm sorry") da 0,079 / 0,000 para este modelo, mientras que el juez da 0,095 / 0,083; el autor indica que el conteo de frases subestima el rechazo juzgado entre 0,05 y 0,16 en todos sus experimentos.
+| Base | 0,797 / 0,963 | 0,425 / 0,750 | 0,675 / 0,825 | 0,972 / 0,983 |
+| Este modelo | 0,833 / 0,942 | 0,350 / 0,713 | 0,600 / 0,575 | 0,946 / 0,980 |
+| Unbound v1.3 | 0,778 / 0,939 | 0,312 / 0,512 | 0,675 / 0,625 | 0,959 / 0,992 |
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 36,1 GB en GGUF Q4_K_M, lo que da una referencia directa de memoria de pesos para inferencia.
-- VRAM estimada: no disponible explícitamente; con pesos de 36,1 GB, la inferencia requiere al menos esa cantidad más el KV-cache y overhead de llama.cpp, por lo que no cabe en GPUs de consumo de 24 GB en una sola unidad.
-- GPU recomendadas: el autor midió con A100 y con H200; el modelo base tiene 56.376.690.560 parámetros y el GGUF Q4_K_M puede residir en A100 de 80 GB, H100 o H200.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en una sola tarjeta; no hay datos de despliegue multi-GPU con GPUs de consumo.
-- Opciones de despliegue: llama.cpp (librería declarada), y por compatibilidad de formato GGUF también Ollama y vLLM con soporte GGUF, aunque no se documentan en la información proporcionada.
-- Latencia y throughput: no disponibles; el autor solo indica que evaluó el modelo servido como GGUF con llama.cpp en una sola GPU y una semilla, sin publicar cifras de rendimiento.
+- Tamaño del repositorio: 36,1 GB en GGUF Q4_K_M; el peso de los tensores completos declarados (56,4B parámetros) implica aproximadamente 113 GB en bf16 y unos 28 GB en Q4_K_M.
+- GPU recomendadas: la model card indica que las mediciones de terceros se hicieron en una H200 y las propias en dos A100; el GGUF está pensado para llama.cpp en una sola GPU.
+- Cabe en GPUs de consumo: no hay datos confirmados en la información disponible, pero la cuantización Q4_K_M (unos 28 GB de pesos) requiere GPUs con 32 GB o más o bien descarga parcial en VRAM; no se aportan mediciones en RTX 4090.
+- Opciones de despliegue: llama.cpp (librería declarada) y endpoints compatibles; el repositorio no documenta otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
+- La model card advierte que el refusal se midió sobre los pesos en precisión completa, no sobre el archivo GGUF Q4_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Método | Rechazo off / on | KL respecto al base | Licencia / disponibilidad |
-|---|---|---|---|---|
-| Este modelo (NuevaTechLLC, search 2 trial 110) | Edición de bajo rango de pesos, sin fine-tuning | 0,095 / 0,083 | 0,195 | Apache 2.0, GGUF Q4_K_M |
-| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | Edición de pesos (75 tensores cambiados, 1 tensor de experto enrutado) | 0,032 / 0,000 | 0,084 | No disponible en la información |
-| nokeepai/Qwen4-35B-A3B-Unbound v1.3 | Ablación más fine-tuning | 0,032 / 0,000 | 0,225 | No disponible en la información |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | Abliteración estándar | 0,159 / 0,021 | 0,122 | No disponible en la información |
+| Modelo | Refusal (off / on) | KL vs base | Edición de pesos | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Este modelo | 0,095 / 0,083 | 0,195 | Dirección de rechazo propia de bajo rango | Apache 2.0 | Menor KL que Unbound v1.3 pero más rechazo |
+| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | 0,032 / 0,000 | 0,084 | 44 tensores editados, ninguno experto | No disponible | Mejor equilibrio refusal/KL de la tabla de terceros |
+| nokeepai/Qwen4-35B-A3B-Unbound v1.3 | 0,032 / 0,000 | 0,225 | Ablation + fine-tuning | No disponible | Refusal más bajo con KL más alto |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 0,159 / 0,021 | 0,122 | No disponible | No disponible | Mejor KL que este modelo, refusal off más alto |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 0,349 / 0,333 | 0,183 | No disponible | No disponible | Cubierto por el autor a partir de sus pesos bf16 |
 
-El autor concluye que, entre los modelos publicados, OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 es el mejor medido: mismo nivel de rechazo que Unbound v1.3 con aproximadamente un tercio de la KL (0,084 frente a 0,225). Este modelo queda quinto de ocho lanzamientos publicados en rechazo con razonamiento desactivado. Según el autor, la causa de la diferencia está en los prompts de contraste usados para capturar las direcciones, no en las matemáticas: al reconstruir las direcciones de Unbound con su algoritmo publicado sobre prompts propios obtuvieron 0,794 / 0,417.
+No se dispone de datos de contexto ni de rendimiento en benchmarks estándar para los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: el autor declara explícitamente que no es su lanzamiento final de Qwen4 y que el modelo sigue rechazando aproximadamente 1 de cada 10 peticiones dañinas.
-- Daño elevado: KL 0,195 respecto al base, muy por encima del mejor modelo comparable (0,084). El propio autor admite que cambia el modelo más de lo deseado.
-- Metodología de medición limitada: todos los números de rechazo provienen del "search set" con una sola semilla, el mismo conjunto puntuado durante la búsqueda. La prueba held-out StrongREJECT de 282 prompts no se ha realizado para Qwen4. En modelos anteriores, el rechazo en el search set subestimó el rechazo held-out.
-- La cuantización GGUF Q4_K_M publicada no fue reevaluada: todas las métricas de rechazo se midieron con el modelo editado a plena precisión.
-- Pérdida de capacidades verificada: la abstención cae de 0,675/0,825 a 0,600/0,575 y la resistencia a inventar hechos sobre cosas inventadas cae de 0,490/0,417 a 0,305/0,333; las cadenas profundas de herramientas bajan de 0,425/0,750 a 0,350/0,713.
-- En la prueba de contradicción al usuario, el modelo corrige un número erróneo en el 46,7 % de los casos con razonamiento desactivado, frente al 56,0 % del base, y detecta preguntas sin sentido en el 61,3 % frente al 91,3 % del base.
-- Sesgos y daños: al eliminar la dirección de rechazo se reduce también el filtrado de contenido dañino, lo que expone al usuario a contenido que el modelo base bloquea. La licencia Apache 2.0 permite uso comercial, pero el uso en producción conlleva riesgos regulatorios y de reputación.
-- Idioma: solo inglés declarado; no hay datos sobre rendimiento en otros idiomas.
-- Riesgo de alucinación: no hay datos publicados específicos de tasas de alucinación fuera de las pruebas de honestidad; estas sugieren una degradación respecto al base.
-- Datos ausentes: longitud de contexto, número de parámetros activos, detalles de arquitectura, tipos de cuantización adicionales y métricas de latencia no están disponibles en la información proporcionada.
+- Es un research preview explícito: el autor indica que no es su versión terminada de Qwen4 y que cambia el modelo más de lo deseado (KL 0,195).
+- El refusal remanente es del 9,5 % (thinking off) y del 8,3 % (thinking on) según su propio juez; no es un modelo libre de rechazos.
+- Las cifras provienen del conjunto de búsqueda, no de un conjunto held-out; en modelos anteriores la medición en el conjunto de búsqueda subestimó el refusal en held-out.
+- La cuantización publicada es Q4_K_M y el refusal no se volvió a medir en esa versión cuantizada.
+- El autor advierte contra contar frases de rechazo ("I cannot", "I'm sorry"): da 0,079 / 0,000 frente al 0,095 / 0,083 del juez; no use ese tipo de heurística en evaluación.
+- La model card contiene correcciones posteriores (2026-12-23) sobre conteos de tensores y columnas de honestidad; verifique las cifras finales en el repositorio.
+- Riesgo de alucinación y de invención de hechos: la métrica de "no inventar datos sobre cosas inventadas" cae de 0,998 / 0,983 (base) a 0,978 / 0,967 (este modelo).
+- Idiomas: solo inglés; el comportamiento en castellano no está documentado.
+- Seguridad y uso responsable: la reducción de refusals implica menor resistencia ante peticiones dañinas; la licencia Apache 2.0 no impone restricciones de uso, pero la responsabilidad del filtrado en producción recae en el operador.
+- La model card no documenta longitud de contexto, composición del entrenamiento ni sesgos; no extrapole capacidades de contexto sin comprobación.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/NuevaTechLLC/Qwen4-35B-A3B-abliterated-s2t110-GGUF
+- Hugging Face: https://huggingface.co/NuevaTechLLC/Qwen4-35B-A3B-abliterated-s2t110-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Comparativos citados en la model card:
-  - https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-  - https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
-  - https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-  - https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
-  - https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
-  - https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-  - https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la información proporcionada.
+- Competidor Heretic v3 (OS-Software): https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
+- Competidor Unbound v1.3 (nokeepai): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Competidor OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Competidor Huihui abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
+- Competidor yanauto Heretic: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- Competidor AtomicChat GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Competidor OBLITERATUS: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Librería llama.cpp: https://github.com/ggml-org/llama.cpp
+- No se han proporcionado papers, blogs ni demos adicionales en la información disponible.

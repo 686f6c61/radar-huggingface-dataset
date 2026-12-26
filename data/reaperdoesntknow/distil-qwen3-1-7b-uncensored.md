@@ -1,107 +1,81 @@
 # reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
 
 ## Resumen
+DiStil-Qwen3-1.7B-uncensored es un modelo de lenguaje basado en Qwen3-1.7B, desarrollado por reaperdoesntknow (Convergent Intelligence LLC, Research Division), obtenido mediante distilacion y ajuste supervisado (SFT) con datos de instrucciones sin filtros de alineacion. Su objetivo es eliminar los comportamientos de rechazo impuestos por la alineacion mientras preserva las capacidades de razonamiento y generacion del modelo base, de modo que responda a la peticion tal como se formula.
 
-DiStil-Qwen3-1.7B-uncensored es un modelo de lenguaje de 2.031.739.904 parámetros (etiquetado como 1.7B efectivos) desarrollado por Convergent Intelligence LLC (Research Division) bajo el usuario de Hugging Face reaperdoesntknow. Se trata de un ajuste supervisado (SFT) sobre Qwen3-1.7B orientado a eliminar los comportamientos de rechazo impuestos por el alineamiento, manteniendo las capacidades de razonamiento y generación del modelo base. El autor lo describe como una intervención pura sobre la superficie de respuesta, sin modificaciones arquitectónicas.
+El modelo mantiene la arquitectura original Qwen3ForCausalLM, con aproximadamente 2,03 mil millones de parametros totales (1,7B efectivos), 28 capas, atencion con GQA (16 cabezas Q y 8 KV), tamano oculto de 2048 y una ventana de contexto de 40.960 tokens. Se posiciona como el eslabon base de una cadena de destilacion que continua con Disctil-Qwen3-1.7B.
 
-El modelo se presenta como la base de una cadena de destilación que continúa en Disctil-Qwen3-1.7B, un refinamiento informado por el marco matemático que el autor denomina Discrepancy Calculus (DISC). La arquitectura es la de Qwen3ForCausalLM, con 28 capas, tamaño oculto de 2048, atención con GQA (16 cabezas de consulta y 8 de clave/valor), dimensión intermedia de 6144, vocabulario de 151.936 tokens y una longitud de contexto de 40.960 tokens.
-
-Su relevancia radica en dos factores: por un lado, ofrece una ventana de contexto muy amplia (40.960 tokens) para un modelo de ~2B parámetros, lo que lo hace apto para despliegue en hardware modesto; por otro, su enfoque "uncensored" lo sitúa en un nicho concreto de investigación y uso técnico donde los filtros de seguridad interfieren con consultas legítimas. La licencia no está declarada en la información disponible, lo que constituye una advertencia importante para uso comercial.
+Es relevante ahora para desarrolladores e investigadores que necesitan un modelo pequeno, desplegable en hardware modesto, para tareas tecnicas y analiticas donde los rechazos heuristicos de modelos alineados resultan contraproducentes. No obstante, su licencia no esta declarada y apenas cuenta con 652 descargas y 2 likes en el Hub, lo que limita su madurez como opcion de produccion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only con GQA) |
-| Parametros totales | 2.031.739.904 (~2,03B; 1,7B efectivos según el autor) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) |
+| Parametros totales | ~2.031.739.904 (~2,03B; 1,7B efectivos segun el autor) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | no disponible en esta ficha (existe una variante GGUF del modelo paralelo DistilQwen3-1.7B-uncensored) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano oculto | 2048 |
-| Capas | 28 |
-| Cabezas de atencion | 16 (Q) / 8 (KV), GQA |
-| Dimension intermedia | 6144 |
-| Vocabulario | 151.936 tokens |
-| Tamano del repositorio | 8,1 GB |
-| Modelo base | reaperdoesntknow/TopologicalQwen |
-| Descargas / likes | 598 / 2 |
+| Tipos de cuantizacion | No disponible en este repo (existe variante GGUF separada del autor: DistilQwen3-1.7B-uncensored-GGUF) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer causal denso de la familia Qwen3, sin modificaciones arquitectonicas: 28 capas, tamano oculto 2048, 16 cabezas de consulta y 8 de clave-valor (GQA), capa intermedia de 6144 y vocabulario de 151.936 tokens. Conserva el tokenizador original de Qwen3 y la ventana completa de 40.960 tokens. El modelo base declarado es reaperdoesntknow/TopologicalQwen.
 
-El modelo emplea la arquitectura estándar de Qwen3 para modelos causales de lenguaje: un transformer decoder-only con 28 capas, tamaño oculto de 2048, atención con Grouped Query Attention (16 cabezas de consulta y 8 de clave/valor) y una dimensión intermedia de 6144 en las capas feed-forward. El vocabulario de 151.936 tokens y la ventana de contexto de 40.960 tokens coinciden con los del Qwen3-1.7B original, lo que confirma que no hubo cambios estructurales.
-
-El entrenamiento consistió en un ajuste supervisado (SFT) con TRL sobre datos de instrucción "uncensored", según la model card. El objetivo declarado es desplazar la distribución de respuestas del modelo fuera de los patrones de rechazo sin alterar la arquitectura ni el tokenizador. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO. La model card menciona que el modelo forma parte de una cadena de destilación construida sobre Discrepancy Calculus (DISC), un marco de teoría de la medida que descompone la distribución del profesor en componentes suaves (AC), de salto y de Cantor mediante la Mesh Fundamental Identity; sin embargo, no se detalla cómo se aplicó dicho marco al entrenamiento de esta variante concreta.
+El entrenamiento consistio en ajuste supervisado (SFT) con TRL sobre datos de instrucciones sin censura, con el objetivo de desplazar la distribucion de respuestas fuera de los patrones de rechazo. Segun el autor, no hubo RLHF ni DPO. El trabajo se enmarca en una metodologia propia denominada Discrepancy Calculus (DISC), descrita en el documento "Structure Over Scale" (DOI: 10.57967/hf/8165), que descompone la distribucion del profesor en componentes continuas, de salto y de Cantor; sin embargo, no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni hiperparametros concretos.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en el rango propio de un modelo de ~2B parámetros.
-- Generación de código y resolución de problemas matemáticos (capacidades heredadas del Qwen3 base, aunque no se documentan resultados específicos).
-- Conversaciones multi-turno con contexto de hasta 40.960 tokens.
-- Capacidad de seguir instrucciones mediante plantilla de chat (apply_chat_template).
-- Comportamiento "uncensored": ausencia deliberada de patrones de rechazo ante consultas técnicas, analíticas o de investigación.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
-- Capacidades multilingües: no documentadas; el Qwen3 base es multilingüe, pero no se confirma el mantenimiento tras el SFT.
-- Modo thinking: no documentado en la información disponible.
-- Visión o audio: no soportados (modelo de texto).
+- Generacion de texto y razonamiento en instrucciones tecnicas y analiticas.
+- Soporte de plantilla de chat (apply_chat_template) con roles usuario/asistente.
+- Respuesta a peticiones formuladas de forma directa, sin filtros de rechazo propios de modelos alineados.
+- Capacidad de seguir instrucciones multietapa segun el formato de chat de Qwen3.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Idiomas soportados no disponibles; hereda presumiblemente la cobertura multilingue de Qwen3, pero no esta confirmado.
 
 ## Casos de uso
-
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo el SFT con datos sin censura afecta a la distribución de respuestas y a la preservación de capacidades, comparándolo con el Qwen3-1.7B original en experimentos controlados.
-- Análisis técnico y de seguridad ofensiva/defensiva: en entornos de investigación autorizados, el modelo responde a consultas sobre vulnerabilidades, análisis de malware o ingeniería inversa sin los rechazos que interfieren en modelos alineados.
-- Procesamiento de documentos largos: con 40.960 tokens de contexto, puede resumir, extraer información o responder preguntas sobre contratos, informes técnicos o código fuente extenso en una sola pasada.
-- Generación de código en pipelines locales: al ser un modelo de ~2B parámetros, puede ejecutarse en GPU de consumo y usarse para autocompletado, generación de tests o refactorización en entornos de desarrollo con requisitos de privacidad.
-- Asistente de análisis de datos y matemáticas: para tareas de razonamiento cuantitativo en las que se necesita una ventana de contexto amplia y ejecución local sin dependencia de API externas.
-- Evaluación comparativa de cadenas de destilación: sirve como punto de partida para comparar con Disctil-Qwen3-1.7B y TopologicalQwen, midiendo el impacto del refinamiento DISC sobre el rendimiento.
-- Despliegue en edge computing: su tamaño permite inferencia en dispositivos con 4-8 GB de VRAM (en cuantizaciones de 4 bits), útil para aplicaciones offline.
+- Investigacion en seguridad y evaluacion de modelos: utilizar el modelo como referencia "sin alineacion" para comparar tasas de rechazo frente a variantes alineadas.
+- Generacion de contenido tecnico en entornos de investigacion: analisis de vulnerabilidades, redaccion de informes de seguridad ofensiva en laboratorio controlado, donde un modelo alineado rechazaria consultas legitimas.
+- Procesamiento de textos sensibles en investigacion academica: clasificacion y analisis de corpus con contenido explicito o controversial sin cortes por politicas de seguridad.
+- Despliegue en edge: con ~2B parametros y contexto de 40K tokens cabe en GPU de consumidor cuantizado a 4 bits, adecuado para inferencia local en portatiles o mini-PC.
+- Prototipado de asistentes de dominio cerrado: ajuste posterior con datos propios en pipelines de SFT ligeros sobre un modelo pequeno y rapido.
+- Generacion de codigo y explicaciones tecnicas basicas: aunque no se declara un foco de codigo, Qwen3 base tiene capacidades razonables; puede usarse como base para distilaciones de coder (el autor publica variantes Qwen3-1.7B-Coder-Distilled-SFT).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16/FP16: ~4,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 5-6 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: ~2,1 GB de pesos; en 4 bits: ~1,1 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090, A10, L4). Para cuantización 4 bits, cabe en GPUs de 4 GB (GTX 1650, RTX 3050).
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superiores en BF16; en GPUs de 4-6 GB con cuantización.
-- Opciones de despliegue: transformers (según el ejemplo de la model card), vLLM, llama.cpp y Ollama (requiere conversión a GGUF, no incluida en este repositorio; existe una variante GGUF del modelo paralelo DistilQwen3-1.7B-uncensored), TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: ~4,1 GB en BF16/FP16 para pesos (2,03B x 2 bytes), mas overhead de KV cache; en cuantizacion 4 bits, aproximadamente 1,2-1,5 GB de pesos.
+- GPU recomendadas para BF16: A100, H100, L40S o RTX 4090 (holgado). Para cuantizado: cualquier GPU con >=6-8 GB VRAM.
+- Cabe en GPU de consumidor: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y similares; en 4 bits puede ejecutarse en GPUs de 6-8 GB y en CPU via llama.cpp.
+- Opciones de despliegue: transformers (ejemplo del autor), vLLM, llama.cpp, Ollama, TGI y variantes GGUF publicadas por el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en un modelo de 2B los tiempos suelen ser de decenas de tokens/s en GPU de consumidor, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DiStil-Qwen3-1.7B-uncensored | ~2,03B (1,7B efectivos) | 40.960 | No disponible | Hugging Face (652 descargas) |
+| Qwen3-1.7B (original) | ~2,03B (1,7B efectivos) | 40.960 | Apache 2.0 (segun el modelo base Qwen3) | Hugging Face oficial |
+| Disctil-Qwen3-1.7B (del mismo autor) | ~1,7B efectivos | 40.960 (heredado) | No disponible | Hugging Face (286 descargas) |
+| TopologicalQwen (modelo base) | ~1,7B efectivos | No disponible | No disponible | Hugging Face (622 descargas) |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| DiStil-Qwen3-1.7B-uncensored | ~2,03B | 40.960 | no disponible | Hugging Face (598 descargas) | SFT uncensored sobre Qwen3-1.7B |
-| Disctil-Qwen3-1.7B | no disponible | no disponible | no disponible | Hugging Face (286 descargas) | Refinamiento DISC del modelo anterior |
-| DistilQwen3-1.7B-uncensored | no disponible | no disponible | no disponible | Hugging Face (351 descargas) | Variante paralela de destilación |
-| TopologicalQwen | no disponible | no disponible | no disponible | Hugging Face (622 descargas) | Modelo base declarado, destilación topológica (TKD) |
-| Qwen3-1.7B (original) | ~2,03B | 40.960 | Apache 2.0 (según Qwen) | Hugging Face / Alibaba | Modelo base alineado del que deriva |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento numérico entre estas variantes.
+El modelo no dispone de benchmarks publicados que permitan afirmar mejoras de rendimiento frente a Qwen3-1.7B original o frente a otras destilaciones; la diferencia principal es la supresion de rechazos.
 
 ## Limitaciones y advertencias
-
-- La licencia no está declarada en la información disponible; no se puede asumir uso comercial sin verificar con el autor.
-- El modelo está explícitamente "uncensored": puede generar contenido que modelos alineados rechazarían, lo que implica riesgos legales y de seguridad en producción.
-- Riesgo de alucinación propio de un modelo de ~2B parámetros; no se han publicado evaluaciones de fidelidad.
-- No se documentan los idiomas soportados tras el SFT; el multilingüismo del Qwen3 base podría haberse degradado.
-- No hay datos sobre el dataset de entrenamiento (composición, tamaño, filtrado), lo que dificulta evaluar sesgos introducidos.
-- El marco DISC y las referencias metodológicas (DOI 10.57967/hf/8165) no han sido verificados de forma independiente en la información disponible.
-- El repositorio ocupa 8,1 GB, muy por encima de lo esperado para un modelo de ~2B en BF16 (~4 GB), lo que sugiere la presencia de checkpoints intermedios u otros artefactos; conviene revisar el contenido antes de descargar.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que dependan de function calling.
-- El modelo base declarado (TopologicalQwen) no es el Qwen3-1.7B oficial, sino una variante del mismo autor; la cadena de linaje puede afectar a la reproducibilidad.
+- Riesgo de alucinacion elevado al ser un modelo pequeno (~2B) sin evaluacion publicada.
+- Ausencia total de alineacion de seguridad: puede generar contenido danino, ilegal o eticamente problematico; no es apto para aplicaciones orientadas al publico sin capas de moderacion externas.
+- Licencia no declarada: no puede asumirse uso comercial permitido; hay que contactar con el autor o verificar en el Hub antes de desplegar en produccion.
+- Idiomas y cobertura multilingue no confirmados.
+- Documentacion metodologica con terminologia propia (Discrepancy Calculus) y sin articulo revisado por pares; los resultados de la metodologia no estan verificados externamente.
+- Modelo con adopcion muy baja (652 descargas, 2 likes) y sin pipeline ni evaluaciones comunitarias.
+- No se documenta soporte de tool calling ni capacidades multimodales, por lo que no debe asumirse en integraciones de agentes.
+- El contexto nominal de 40.960 tokens hereda el comportamiento de Qwen3; las prestaciones reales en el limite pueden degradarse y no estan medidas para este fine-tune.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
-- Modelo base declarado (TopologicalQwen): https://huggingface.co/reaperdoesntknow/TopologicalQwen
-- Refinamiento DISC (Disctil-Qwen3-1.7B): https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
-- Variante paralela (DistilQwen3-1.7B-uncensored): https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored
-- Variante GGUF (DistilQwen3-1.7B-uncensored-GGUF): https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored-GGUF
-- Colección DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
-- Metodología "Structure Over Scale": https://doi.org/10.57967/hf/8165
+- Modelo base: https://huggingface.co/reaperdoesntknow/TopologicalQwen
+- Variante DISC: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
+- Variante paralela: https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored
+- Variante GGUF: https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored-GGUF
+- Metodologia "Structure Over Scale": https://doi.org/10.57967/hf/8165
+- Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
 - Perfil del autor: https://huggingface.co/reaperdoesntknow

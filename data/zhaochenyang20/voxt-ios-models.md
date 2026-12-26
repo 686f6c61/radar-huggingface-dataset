@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Voxt iOS Models es un repositorio de modelos convertidos a Core ML y Core AI para la app Voxt de iOS, orientada al reconocimiento de voz en dispositivo y a la limpieza de texto. El autor, zhaochenyang20, parte de tres modelos Qwen: Qwen3-ASR-0.6B para reconocimiento de voz, Qwen3.5-0.8B-Base y Qwen3-4B-Instruct-2507 para limpieza y postprocesado de texto. No se ha reentrenado ningún peso: el trabajo consiste en conversión de formato y cuantización a 4-8 bits.
+Voxt iOS Models es un repositorio de modelos cuantizados y convertidos a Core ML y Core AI, pensados para ejecutarse en el dispositivo en la aplicación Voxt para iOS. Lo publica el usuario `zhaochenyang20` y agrupa tres modelos derivados de la familia Qwen: Qwen3-ASR 0.6B para reconocimiento de voz, Qwen3.5 0.8B para limpieza de texto y Qwen3 4B Instruct para limpieza de texto de mayor calidad. Todos los pesos derivan de los modelos originales mediante cuantización de 4 a 8 bits, sin reentrenamiento.
 
-El repositorio se distribuye en piezas de como máximo 32 MiB, nombradas por su SHA-256, y un `catalog.json` que describe cada archivo y el orden de concatenación. El tamaño total del repo es de 5,0 GB. La licencia es Apache-2.0, heredada de los modelos fuente. Es relevante para desarrolladores que necesiten inferencia local en iOS con modelos Qwen pequeños y medianos, sin depender de servidores externos.
+El repositorio resuelve la distribución de modelos de reconocimiento automático de voz (ASR) y postprocesado de texto en un entorno iOS, donde el tamaño y el formato de los binarios condicionan la descarga y la ejecución. Para ello empaqueta los artefactos en piezas de como máximo 32 MiB, identificadas por su SHA-256, y un `catalog.json` que describe cada archivo, su tamaño y el orden de concatenación de sus piezas.
+
+Es relevante para desarrolladores de aplicaciones móviles que quieran integrar transcripción y limpieza de texto en local sin depender de la nube, aunque sus descargas y likes son cero y no expone datos de benchmarks ni plantilla de licencia. El tamaño total del repositorio es de 5,5 GB, repartidos en tres carpetas de modelo: `qasr06am` (0,86 GB), `coreai-08b` (0,90 GB) y `coreml-4b-am` (3,25 GB), más un vocabulario de tokenizador GGUF de 6 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelos base Qwen3-ASR, Qwen3.5 y Qwen3), convertidos a Core ML / Core AI |
+| Arquitectura | No disponible en detalle; los modelos derivan de Qwen3-ASR-0.6B, Qwen3.5-0.8B-Base y Qwen3-4B-Instruct-2507, convertidos a Core ML y Core AI |
 | Parametros totales | 0,6B (ASR), 0,8B (limpieza de texto) y 4B (limpieza de texto) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 a 8 bits (cuantizacion post-entrenamiento, sin reentrenamiento) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica; no se indica que sean modelos MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantización de 4 a 8 bits (sin especificar configuración exacta por modelo) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML, Core AI y GGUF (solo vocabulario del tokenizer del modelo 4B, sin pesos) |
+| Formato de pesos | Core ML, Core AI y un vocabulario de tokenizador GGUF de 6 MB (sin pesos) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son transformers de la familia Qwen: Qwen3-ASR-0.6B para reconocimiento automático de voz, Qwen3.5-0.8B-Base y Qwen3-4B-Instruct-2507 para limpieza de texto. El repositorio no aporta información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en los modelos base.
+El repositorio no incluye detalles de la arquitectura interna más allá de los modelos base de Qwen indicados en la model card. El procedimiento aplicado es una conversión directa de los modelos Qwen a los runtimes de Apple (Core ML y Core AI) seguida de cuantización de 4 a 8 bits. La model card indica explícitamente que la cuantización modifica los pesos y que no se reentrenó ningún modelo.
 
-La contribución técnica del repositorio es la conversión a los runtimes de Apple (Core ML y Core AI) y la cuantización a 4-8 bits, manteniendo los pesos originales sin reentrenamiento. La distribución en piezas de hasta 32 MiB con verificación por SHA-256 está pensada para la descarga incremental desde la app iOS.
+El modelo `coreai-08b` es una versión modificada de la conversión Core AI disponible en `luokelabs/qwen3.5-0.8b-ane` (licencia Apache-2.0), en la que se cambió el operador de normalización. Los otros modelos se convierten directamente desde los modelos Qwen. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste por RLHF o DPO en los modelos base.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en dispositivo (modelo Qwen3-ASR 0.6B, runtime Core ML, 0,86 GB).
-- Limpieza y postprocesado de texto con Qwen3.5 0.8B (runtime Core AI, 0,90 GB).
-- Limpieza y postprocesado de texto con Qwen3 4B (runtime Core ML, 3,25 GB).
-- Inferencia local en iOS sin conexión a servidores externos.
-- Descarga incremental por piezas con verificación de integridad SHA-256.
-- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la información del repositorio.
-- Capacidades multilingües: no disponible.
+- Reconocimiento automático de voz (ASR) con Qwen3-ASR 0.6B para transcripción en el dispositivo.
+- Limpieza de texto con Qwen3.5 0.8B y con Qwen3 4B Instruct, orientada a corregir el texto generado por el ASR.
+- Ejecución local en iOS mediante los runtimes Core ML y Core AI de Apple.
+- Empaquetado de artefactos en piezas de como máximo 32 MiB con verificación por SHA-256, apto para descargas parciales y reconstrucción verificable.
+- Soporte de descarga por catálogo mediante `catalog.json`, con tamaños, hashes y orden de las piezas.
+- La model card no declara soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá del ASR indicado.
 
 ## Casos de uso
 
-- Dictado por voz en iOS: el modelo Qwen3-ASR 0.6B convierte audio en texto en el dispositivo, con 0,86 GB de huella y sin enviar datos a la nube.
-- Limpieza de transcripciones: el modelo Qwen3.5 0.8B (0,90 GB) corrige puntuación, muletillas y formato sobre el texto generado por el ASR antes de mostrarlo al usuario.
-- Postprocesado de mayor calidad en dispositivos con más recursos: el modelo Qwen3 4B (3,25 GB) aplica reescritura y normalización más elaborada cuando el espacio y la memoria lo permiten.
-- Apps de notas y productividad offline: integración de dictado y limpieza de texto sin conexión, útil en entornos sin red o con requisitos de privacidad.
-- Privacidad y cumplimiento: al ejecutarse en dispositivo, el audio y el texto no salen del terminal, lo que facilita el cumplimiento de normativas de protección de datos.
-- Distribución controlada en producción: el uso de `catalog.json` con SHA-256 y piezas de 32 MiB permite fijar revisiones exactas y verificar la integridad de cada descarga en la app.
-- Prototipado de pipelines ASR + LLM en iOS: combinación de los tres modelos para construir un flujo completo de voz a texto limpio dentro de una app nativa.
+- Transcripción en el dispositivo: usar `qasr06am` (Qwen3-ASR 0.6B, 0.86 GB) para convertir audio en texto en apps de notas de voz, reduciendo el tamaño de descarga frente al modelo de 4B y sin salida a servidores.
+- Limpieza de transcripciones en dispositivos con espacio limitado: aplicar `coreai-08b` (Qwen3.5 0.8B, 0.90 GB) para corregir puntuación, muletillas y errores del ASR, con un footprint de menos de 1 GB.
+- Limpieza de transcripciones de mayor calidad: emplear `coreml-4b-am` (Qwen3 4B, 3,25 GB) en dispositivos con capacidad de almacenamiento suficiente para obtener un postprocesado de texto más preciso.
+- Distribución desde un backend propio: servir los binarios por piezas de hasta 32 MiB validadas con `catalog.json` y SHA-256, de modo que la app descargue y reconstruya cada modelo verificando su integridad.
+- Actualización controlada de modelos en producción: fijar una revisión del repositorio para que la app use exactamente el `catalog.json` con el que se compiló.
+- Integración de vocabulario de tokenizador: usar `q4b.gguf` (6 MB, sin pesos) para operaciones de tokenización asociadas al modelo de 4B.
+- Evaluación de conversiones Core ML/Core AI: reutilizar el repositorio como referencia de empaquetado por piezas y cambios de operadores sobre conversiones Qwen.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 0,86 GB (ASR 0,6B), 0,90 GB (0,8B) y 3,25 GB (4B) según los tamaños de archivo del repositorio.
-- Hardware objetivo: dispositivos iOS con Core ML y Core AI; el repositorio no especifica modelos de iPhone o iPad concretos.
-- GPU de escritorio: no aplica; los pesos están en formato Core ML/Core AI, no en safetensors ni GGUF con pesos.
-- Opciones de despliegue: app iOS con Core ML y Core AI; el único archivo GGUF del repositorio contiene solo el vocabulario del tokenizer del modelo 4B, sin pesos, por lo que no permite inferencia con llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- Dispositivos iOS con soporte de Core ML y Core AI; el repositorio no especifica requisitos mínimos de versión de iOS ni de Neural Engine.
+- Tamaño en disco por modelo: `qasr06am` 0,86 GB; `coreai-08b` 0,90 GB; `coreml-4b-am` 3,25 GB; `q4b.gguf` 6 MB (vocabulario, sin pesos). El repositorio ocupa 5,5 GB en total.
+- Memoria RAM en inferencia: no disponible; no se indica el consumo de memoria por modelo ni si cabe en dispositivos concretos.
+- GPU recomendadas: no disponible; el destino declarado es iOS con Core ML y Core AI.
+- Opciones de despliegue: Core ML y Core AI en iOS; la model card no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se publican cifras estimadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Voxt iOS Models (este repo) | 0,6B / 0,8B / 4B | no disponible | Core ML, Core AI | Apache-2.0 | Hugging Face (repo zhaochenyang20/voxt-ios-models) |
-| Qwen3-ASR-0.6B | 0,6B | no disponible | Transformers | Apache-2.0 | Hugging Face (Qwen/Qwen3-ASR-0.6B) |
-| Qwen3.5-0.8B-Base | 0,8B | no disponible | Transformers | Apache-2.0 | Hugging Face (Qwen/Qwen3.5-0.8B-Base) |
-| Qwen3-4B-Instruct-2507 | 4B | no disponible | Transformers | Apache-2.0 | Hugging Face (Qwen/Qwen3-4B-Instruct-2507) |
+| Voxt iOS (`qasr06am`, Qwen3-ASR 0.6B) | 0,6B | No disponible | Core ML | Apache-2.0 | Hugging Face, 0 descargas |
+| Voxt iOS (`coreai-08b`, Qwen3.5 0.8B) | 0,8B | No disponible | Core AI | Apache-2.0 | Hugging Face, 0 descargas |
+| Voxt iOS (`coreml-4b-am`, Qwen3 4B) | 4B | No disponible | Core ML | Apache-2.0 | Hugging Face, 0 descargas |
+| Qwen/Qwen3-ASR-0.6B | 0,6B | No disponible | No disponible | No disponible | Modelo base en Qwen |
+| Qwen/Qwen3.5-0.8B-Base | 0,8B | No disponible | No disponible | No disponible | Modelo base en Qwen |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible | No disponible | No disponible | Modelo base en Qwen |
 
-Los tres modelos fuente son la referencia directa; este repositorio aporta la conversión a runtimes de Apple y la cuantización a 4-8 bits. No se dispone de datos de rendimiento comparativo.
+La comparación con alternativas de la misma categoría (conversiones Core ML para iOS) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4-8 bits modifica los pesos y puede degradar la calidad respecto a los modelos originales en precisión completa.
-- El repositorio no documenta idiomas soportados, longitud de contexto ni datos de entrenamiento de los modelos base.
-- No hay benchmarks publicados que permitan estimar la calidad tras la conversión y cuantización.
-- El archivo GGUF incluido contiene solo el vocabulario del tokenizer del modelo 4B, sin pesos; no sirve para inferencia con llama.cpp u Ollama.
-- La app espera el `catalog.json` exacto con el que fue compilada: es necesario fijar una revisión al descargar para evitar incompatibilidades.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia pública de uso en producción.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base Qwen.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- La cuantización de 4 a 8 bits altera los pesos y puede degradar la calidad respecto a los modelos Qwen originales; la model card no publica mediciones de esa pérdida.
+- Los modelos no se reentrenaron: no hay evidencia en el repositorio de ajuste específico para transcripción de voz en español ni para otros idiomas.
+- No se proporcionan resultados de benchmarks ni datos de idiomas soportados.
+- Riesgo de alucinación en la fase de limpieza de texto inherente a los modelos de lenguaje; la model card no incluye controles ni evaluaciones al respecto.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado el 23 de diciembre de 2026: no hay historial de uso ni validación por terceros.
+- La app exige exactamente el `catalog.json` con el que se compiló; se recomienda fijar revisión al descargar, lo que obliga a gestionar versionado en producción.
+- La licencia Apache-2.0 se aplica a los tres modelos; `coreai-08b` deriva además de `luokelabs/qwen3.5-0.8b-ane`, también bajo Apache-2.0, con cambio del operador de normalización. Deben conservarse los avisos de `LICENSE` y `NOTICE`.
+- La app descarga los archivos por piezas de hasta 32 MiB, lo que implica lógica de descarga parcial y verificación de SHA-256 en el cliente.
+- La licencia de los modelos Qwen base no está detallada en la información disponible; solo consta Apache-2.0 en el repositorio.
 
 ## Enlaces
 
@@ -85,3 +90,4 @@ Los tres modelos fuente son la referencia directa; este repositorio aporta la co
 - Modelo base Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
 - Modelo base Qwen3.5-0.8B-Base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
 - Modelo base Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Conversión Core AI de referencia: https://github.com/luokelabs/qwen3.5-0.8b-ane

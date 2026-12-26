@@ -2,93 +2,104 @@
 
 ## Resumen
 
-Gemma-4-Dark-Orthia-Untied-31B-exl3 es una cuantización EXL3 (formato propietario de ExLlamaV3) del modelo Nimbz/Gemma-4-Dark-Orthia-Untied-31B, publicada por el usuario peenerbox. Se trata de un modelo derivado de la familia Gemma 4 con la cabeza de salida (`lm_head`) desacoplada y sustituida por la de Gryphe/Pantheon-Reasoning-31B-1.1, orientado a generación de texto y roleplay de contexto largo, sin censura y con capacidades de visión (pipeline image-text-to-text).
+Gemma-4-Dark-Orthia-Untied-31B-exl3 es una cuantizacion EXL3 de precision mixta publicada por el usuario peenerbox sobre el modelo base Nimbz/Gemma-4-Dark-Orthia-Untied-31B, un merge denso de 31B de la familia Gemma-4 orientado a roleplay y prosa sin censura, con `lm_head` "untied" (Pantheon). El paquete no es un modelo nuevo sino una receta de cuantizacion de 5,38 bits por peso efectivos disenada y verificada especificamente para `xe-serve v0.19.0+` y una unica GPU Intel Arc Pro B70 de 32 GB.
 
-La receta de cuantización está optimizada para un único Intel Arc Pro B70 de 32 GB con `xe-serve v0.19.0+`: atención a 6,0 bpw, MLP de borde a 6,0 bpw, MLP intermedios a 5,0 bpw, `lm_head` a 8,0 bpw y torre de visión y embeddings en BF16. El resultado es una tasa efectiva de 6,15 bpw que permite mantener cachés KV de hasta 128K tokens en VRAM con decodificación de en torno a 20-21 tok/s.
+La relevancia practica esta en que permite ejecutar un modelo multimodal de 31B con ventana de 128K en una GPU de consumo profesional de 32 GB, manteniendo la torre de vision en BF16 sin cuantizar y el `lm_head` a 8 bpw para preservar la fidelidad de prosa que caracteriza al merge original. Incluye benchmarks en vivo de prefill y decodificacion, resultados de NIAH a 5.237 tokens y una receta reproducible de conversion con `exllamav3 v1.7.4`.
 
-Su relevancia radica en que demuestra una cuantización selectiva por capas para preservar la calidad de prosa y el seguimiento de trama en contexto largo en hardware consumer de gama alta (Arc Pro B70), un caso poco cubierto por las cuantizaciones genéricas.
+El repositorio ocupa 25,2 GB, tiene 50 descargas y 0 likes en el momento de la consulta, y declara licencia Apache 2.0. Los metadatos del Hub informan de 12.554.292.844 parametros de pesos completos, cifra que no coincide con la denominacion "31B" del nombre del modelo y que se reproduce tal cual sin interpretacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 (60 capas: 50 con SWA-1024 y 10 globales con `attention_k_eq_v=true`), cabeza de salida desacoplada (untied `lm_head`) |
-| Parametros totales | 12.554.292.844 (metadatos del Hub); el nombre del modelo indica 31B, discrepancia no aclarada en la información disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 128K tokens con KV `int8-shared`; 32K con KV BF16 sin pérdida (según benchmarks del autor) |
-| Tipos de cuantizacion | EXL3 con codebook `mul1` (5,38 bpw excl. cabeza; 6,15 bpw efectivos incl. embed y visión BF16); `lm_head` a 8,0 bpw; embeddings y torre de visión en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Gemma-4 (transformer denso con torre de vision), formato de cuantizacion EXL3 (`mul1`) |
+| Parametros totales | 31B segun denominacion del modelo; 12.554.292.844 segun metadatos de pesos del Hub |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 131.072 tokens (128K) verificado en `xe-serve`; tambien probado a 32K y 64K |
+| Tipos de cuantizacion | EXL3 de precision mixta: atencion 6,0 bpw, MLPs de borde (capas 0-3 y 56-59) 6,0 bpw, MLPs centrales (capas 4-55) 5,0 bpw, `lm_head` 8,0 bpw; media efectiva 6,1461 bits/peso; 5,38 bpw nominales de la receta (`a6/m5/h8`) |
+| Idiomas soportados | no disponible en metadatos; la model card menciona pruebas de roleplay en aleman |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato EXL3 (ExLlamaV3), librería `exllamav3` |
+| Formato de pesos | safetensors en formato EXL3 (libreria `exllamav3`), bloque `had_block: 128` |
+
+Datos adicionales de la inspeccion con `xe-serve v0.19.0 inspect`: arquitectura `gemma4`, `quant_method: exl3`, `format_version: 1.7.4`, tier `EXL3-5.38`. Desglose de tensores: 778 tensores en BF16 (3,6999 GiB) y 411 tensores EXL3 (19,6843 GiB), para un total de 23,3842 GiB en disco cargados.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una variante de Gemma 4 de 60 capas con atención híbrida: 50 capas emplean ventana deslizante fija de 1024 tokens (SWA-1024) con buffers en anillo, y 10 capas globales usan `attention_k_eq_v=true`. La cabeza de salida (`lm_head`) está desacoplada y procede de Gryphe/Pantheon-Reasoning-31B-1.1, lo que define la voz de prosa del modelo. Incluye torre de visión (pipeline image-text-to-text).
+El modelo subyacente es un merge denso de Gemma-4 de 31B con la cabeza de salida `lm_head` desacoplada ("untied Pantheon"), una modificacion que segun el autor es lo que da al modelo su calidad de prosa en roleplay. El pipeline declarado es `image-text-to-text`, es decir, incluye torre de vision para entrada de imagenes y texto. La cuantizacion se realiza con `exllamav3` mediante un fichero de receta (`recipe.yaml`) y asignacion diferenciada de bits por tipo de tensor.
 
-La cuantización se realizó con ExLlamaV3 v1.7.4 mediante una receta por capas: atención a 6,0 bpw, MLP de las capas 0-3 y 56-59 a 6,0 bpw, MLP de las capas 4-55 a 5,0 bpw, `lm_head` a 8,0 bpw (SQNR 53,31), y embeddings y torre de visión en BF16 (los embeddings se mantienen en RAM del host bajo `xe-serve`). La calibración usó 125 secuencias de 4096 tokens (512.000 tokens). No se dispone de información sobre datos de entrenamiento, número de tokens, RLHF/DPO ni innovaciones de entrenamiento del modelo base.
+La receta busca un equilibrio explicito: se mantiene atencion a 6,0 bpw para conservar consistencia de personaje a largo plazo y activar la ruta rapida de desempaquetado INT8 de `xe-serve`; las capas MLP iniciales y finales (0-3 y 56-59) quedan a 6,0 bpw mientras las centrales (4-55) bajan a 5,0 bpw; el `lm_head` se protege a 8,0 bpw con una SQNR medida de 53,31; y tanto la torre de vision (`-vb 16`) como `embed_tokens` (`-eb 16`) permanecen en BF16, con las embeddings alojadas automaticamente en RAM del host por `xe-serve`. El proceso de conversion es reproducible con el comando documentado en la model card sobre una NVIDIA RTX PRO 6000 de 96 GB, usando `-cb mul1 -cr 125 -cc 4096`.
+
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO para el modelo base. La funcion del repositorio es exclusivamente la cuantizacion, no el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional y de roleplay de contexto largo (hasta 128K tokens).
-- Capacidades de visión (image-text-to-text) mediante torre de visión en BF16, aunque los benchmarks del autor se midieron con `--no-vision`.
-- Seguimiento de trama multi-turno y adherencia de personaje, según la receta de cuantización orientada a preservar subtexto y coherencia narrativa.
-- Prosa creativa sin censura (etiquetas `uncensored`, `nsfw`, `roleplay`).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito en la información disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional y roleplay de personaje, con fidelidad de prosa reforzada por el `lm_head` untied a 8 bpw.
+- Entrada multimodal imagen-texto a traves de la torre de vision en BF16 sin cuantizar; en los benchmarks publicados se desactiva con `--no-vision`, pero el modelo la incluye.
+- Contexto muy largo: hasta 128K tokens, con prueba de aguja en un pajar superada (`NIAH_PASS = True`) a 5.237 tokens de prompt.
+- Escritura creativa y textos con menos censura que el modelo base de Gemma, segun las etiquetas `uncensored` y `roleplay`.
+- Capacidad multilingue parcial: hay pruebas explicitas de roleplay en aleman; no hay lista formal de idiomas.
+- No se declara soporte de tool calling, function calling, modo agente, modo de razonamiento explicito ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Roleplay de contexto largo: el modelo mantiene hasta 128K tokens de historial con KV `int8-shared` en una sola Arc Pro B70 (24,84 GiB de VRAM, ~20,5 tok/s), lo que permite conversaciones multi-turno extensas sin truncar la trama.
-- Escritura creativa y narrativa interactiva: la receta preserva la prosa del `lm_head` de Pantheon (8,0 bpw, SQNR 53,31), adecuada para ficción y diálogo con voz de personaje consistente.
-- Despliegue en hardware consumer de gama alta: encaja en una única GPU de 32 GB con 6,47 GiB libres a 32K BF16, lo que deja margen para otras cargas en el mismo equipo.
-- Servicio local con `xe-serve`: el quickstart del autor levanta un servidor HTTP en el puerto 8000 con parámetros de muestreo recomendados (`temp=1.0`, `top_p=0.95`, `top_k=64`), apto para integrarse en frontends de chat.
-- Evaluación de cuantizaciones selectivas: sirve como referencia para estudiar el impacto de bitrates diferenciados por capa (atención 6,0 bpw frente a MLP 5,0 bpw) en calidad de prosa.
-- Experimentación con modelos sin censura en entornos controlados: las etiquetas `uncensored` y `nsfw` lo orientan a investigación sobre alineación y filtrado, no a producción orientada al público general.
+- Roleplay conversacional a largo plazo: el modelo esta cuantizado con atencion a 6,0 bpw precisamente para sostener consistencia de personaje en sesiones extensas, y el contexto de 128K permite arrastrar ficha de personaje, historial y resumenes sin truncar.
+- Servidores de chat local en una sola Intel Arc Pro B70 de 32 GB: con KV en `int8-shared` y 128K de ventana consume 24,84 GiB de VRAM y rinde unos 21,6 tok/s de decodificacion, suficiente para un servidor personal con un unico usuario activo.
+- Ficcion interactiva con imagenes de referencia: la torre de vision en BF16 permite enviar imagenes junto al prompt textual, util para describir escenarios o personajes visuales y continuar la narracion.
+- Generacion de prosa y narrativa en tareas de escritura asistida: la receta protege las capas MLP de borde y el `lm_head` para evitar degradacion tipica de cuantizaciones agresivas en tareas de estilo, lo que hace al modelo adecuado para continuar textos con tono sostenido.
+- Evaluacion comparativa de cuantizaciones EXL3: la receta, el fichero `recipe.yaml` y los resultados de `xe-serve inspect` permiten reproducir y contrastar configuraciones de bpw sobre el mismo merge, como caso de estudio para gente que investiga compromisos de precision en cuantizacion de 31B.
+- Pruebas de recuperacion a largo contextо: el resultado NIAH a 5.237 tokens con prefill de 838,4 tok/s y 6,25 s de TTFT sirve como referencia para validar despliegues que requieran recuperar informacion enterrada en documentos largos antes de comprometer el modelo en produccion.
+- Integracion en el ecosistema `xe-serve` para usuarios de hardware Intel Arc: es una cuantizacion verificada frente a `xe_check_hf_quant.py` como COMPATIBLE, lo que reduce el riesgo de fallos de carga al servir el modelo en ese stack concreto.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento en `xe-serve v0.19.0` con una Intel Arc Pro B70 (31,25 GiB), sin visión y con embeddings en RAM del host (pesos en VRAM: 19,69 GiB):
+Los resultados publicados son de rendimiento de inferencia medidos en vivo, no benchmarks academicos.
 
-| Contexto (`--max-seq`) | KV Cache (`--kv-dtype`) | VRAM asignada | VRAM libre | Decode medido |
-|---:|---|---:|---:|---:|
-| 32K | `bf16` (sin pérdida) | 24,78 GiB / 31,25 GiB | 6,47 GiB | 21,46 tok/s |
-| 64K | `int8-shared` | 23,55 GiB / 31,25 GiB | 7,70 GiB | 20,52 tok/s |
-| 64K | `bf16` (sin pérdida) | 27,29 GiB / 31,25 GiB | 3,96 GiB | ~20-21 tok/s |
-| 128K | `int8-shared` | 24,84 GiB / 31,25 GiB | 6,41 GiB | ~20,5 tok/s |
+| Contexto (`--max-seq`) | KV (`--kv-dtype`) | Prompt | VRAM asignada | Prefill | Decode | Resultado |
+|---|---|---:|---:|---:|---:|---|
+| 32K | `bf16` (lossless) | corto | 24,78 GiB / 31,25 GiB | 111,6 tok/s | 21,46 tok/s | Roleplay en aleman limpio |
+| 64K | `bf16` (lossless) | corto | 27,29 GiB / 31,25 GiB | — | ~21 tok/s | Entra en 1x B70 |
+| 64K | `int8-shared` | corto | 23,55 GiB / 31,25 GiB | 106,4 tok/s | 20,52 tok/s | Roleplay en aleman limpio |
+| 128K | `int8-shared` | corto (41 tok) | 24,84 GiB / 31,25 GiB | 248,2 tok/s | 21,62 tok/s | Roleplay en aleman limpio |
+| 128K | `int8-shared` | 5.237 tok NIAH | 24,84 GiB / 31,25 GiB | 838,4 tok/s (6,25 s TTFT) | 18,95 tok/s | `NIAH_PASS = True` |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Configuracion de medida: 1x Intel Arc Pro B70 (32 GB, PCIe 4.0 x16), AMD Ryzen 7 3700X, 80 GB DDR4-3200, `xe-serve v0.19.0`, servidor caliente sin contencion, `--no-vision --temp 1.0 --top-p 0.95 --min-p 0.0 --top-k 64`, `weights=19,69 GiB` en VRAM, `embed=host-bf16`, `lm_head=exl3-b16`. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 19,69 GiB para pesos en VRAM (con embeddings en RAM del host) más la caché KV; 24,78 GiB totales a 32K BF16 y 24,84 GiB a 128K `int8-shared`.
-- GPU recomendada: 1× Intel Arc Pro B70 de 32 GB (configuración validada por el autor). No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer de 32 GB (Arc Pro B70); no se indica compatibilidad con GPUs de 24 GB o menos.
-- Opciones de despliegue: `xe-serve v0.19.0+` (servidor HTTP con flags `--kv-dtype`, `--max-seq`, `--no-vision`, `--temp`, `--top-p`, `--min-p`, `--top-k`, `--port`) y ExLlamaV3. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 20,5-21,46 tok/s de decodificación según contexto y tipo de KV, medidos sin contención.
+- VRAM de inferencia: 24,78 GiB con 32K en BF16; 27,29 GiB con 64K en BF16; 23,55 GiB con 64K en `int8-shared`; 24,84 GiB con 128K en `int8-shared`. Los pesos cuantizados ocupan 19,69 GiB y las embeddings se alojan en RAM del host en BF16.
+- GPU verificada: 1x Intel Arc Pro B70 de 32 GB. Otro hardware no ha sido verificado en la model card.
+- GPU utilizada para la conversion: NVIDIA RTX PRO 6000 de 96 GB (solo para reproducir el proceso de cuantizacion con `exllamav3 v1.7.4`).
+- No cabe en GPU de consumo de 24 GB con contexto largo. Con 64K en `int8-shared` y 23,55 GiB de VRAM asignada tampoco entra en 24 GB con margen; en 32 GB si entra con holgura para 128K.
+- Opciones de despliegue: `xe-serve v0.19.0+` es el runtime verificado; al ser formato EXL3, la compatibilidad principal es con el ecosistema `exllamav3`. No hay soporte declarado para GGUF, llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: prefill entre 106,4 y 838,4 tok/s segun longitud de prompt y modo KV; decodificacion entre 18,95 y 21,62 tok/s en todos los escenarios medidos. TTFT de 6,25 s con prompt de 5.237 tokens y 128K de ventana.
+- Parametros de muestreo recomendados para roleplay: `temp = 1.0`, `top_p = 0.95`, `min_p = 0.0`, `top_k = 64`, `repetition_penalty = 1.0` (desactivado). Para prosa mas contenida, `temp = 0.85-0.95` y `min_p = 0.02-0.05`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-Dark-Orthia-Untied-31B-exl3 (este) | 12.554.292.844 según metadatos Hub (nombre indica 31B) | Hasta 128K | EXL3 `mul1`, 5,38 bpw excl. cabeza | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Nimbz/Gemma-4-Dark-Orthia-Untied-31B (base) | no disponible | no disponible | Pesos sin cuantizar (presumiblemente safetensors) | no disponible | Hugging Face |
-| Gryphe/Pantheon-Reasoning-31B-1.1 | 31B (según nombre) | no disponible | no disponible | no disponible | Hugging Face (origen del `lm_head`) |
+| Gemma-4-Dark-Orthia-Untied-31B-exl3 | 31B (denominacion) | 128K | 21,6 tok/s en 1x Arc Pro B70 a 128K | Apache 2.0 | ExL3 / `xe-serve` |
+| Nimbz/Gemma-4-Dark-Orthia-Untied-31B | 31B (denominacion) | no disponible | no disponible | no disponible en la informacion | Modelo base en BF16 |
+| Otras cuantizaciones EXL3 de Gemma-4 31B | 31B | no disponible | no disponible | no disponible | no disponibles en esta informacion |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No hay en la informacion proporcionada datos de rendimiento, contexto ni precio de modelos alternativos que permitan una comparacion cuantitativa en igualdad de condiciones. La unica comparacion directa disponible es con el modelo base del que deriva, donde la cuantizacion sacrifica precision a cambio de reducir el peso a 23,38 GiB en el formato EXL3 y hacer viable la ejecucion en una GPU de 32 GB.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todo público: etiquetas `not-for-all-audiences`, `nsfw` y `uncensored`; no es adecuado para productos orientados al público general.
-- Riesgo de alucinación y de suplantación del usuario: el autor advierte que la cabeza `lm_head` proactiva de Pantheon puede escribir diálogo o acciones por el usuario, y recomienda una regla de sistema explícita para evitarlo.
-- La cuantización EXL3 es específica de ExLlamaV3 y `xe-serve`; no es portable a otros motores de inferencia sin reconversión.
-- Los benchmarks de rendimiento se midieron con `--no-vision`; el rendimiento con visión activada no está documentado.
-- Discrepancia entre el nombre del modelo (31B) y los parámetros reportados por el Hub (12.554.292.844); conviene verificar antes de planificar recursos.
-- No se documentan idiomas soportados ni evaluación de sesgos; el modelo base es un derivado de roleplay sin información de alineación.
-- Licencia Apache 2.0 declarada, pero el modelo base y la cabeza de salida tienen procedencias distintas cuyas licencias no se detallan en la información disponible; verificar antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Riesgo de alucinacion propio de los modelos de lenguaje: no hay benchmarks de factualidad ni de razonamiento que lo acoten.
+- El modelo es un merge orientado a roleplay y etiquetado como `uncensored`: produce contenido sin los filtros habituales de Gemma, lo que traslada al operador la responsabilidad del filtrado de salida en produccion.
+- La licencia Apache 2.0 figura en el repositorio, pero el modelo base es un merge de terceros; conviene revisar los terminos del repositorio base antes de uso comercial.
+- Compatibilidad limitada: el formato EXL3 solo se carga en `exllamav3` y `xe-serve v0.19.0+`. No hay via de despliegue declarada para llama.cpp, Ollama, vLLM ni TGI.
+- La torre de vision se ha mantenido en BF16, pero todos los benchmarks publicados se ejecutaron con `--no-vision`; el rendimiento multimodal real no esta medido.
+- Los datos de rendimiento corresponden a una configuracion concreta (1x Intel Arc Pro B70, Ryzen 7 3700X, 80 GB DDR4-3200) y no son extrapolables sin medicion previa a otras GPU o CPUs.
+- KV cache en `int8-shared` es una cuantizacion del cache: a 128K se recomienda por consumo de VRAM, pero supone una perdida de precision frente a BF16 no cuantificado medido a 32K y 64K.
+- Los metadatos del Hub informan de 12.554.292.844 parametros de pesos frente a la denominacion "31B" del modelo; esa discrepancia no viene explicada en la model card.
+- No se declara lista de idiomas soportados; las pruebas de calidad solo cubren aleman.
+- Repositorio con 50 descargas y 0 likes: el soporte comunitario y la validacion independiente son minimos.
+- La receta y el badge "silicon-verified" son afirmaciones del autor de la cuantizacion; solo el resultado NIAH y las cifras de `xe-serve inspect` tienen detalle reproducible en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/peenerbox/Gemma-4-Dark-Orthia-Untied-31B-exl3
+- Repositorio Hugging Face: https://huggingface.co/peenerbox/Gemma-4-Dark-Orthia-Untied-31B-exl3
 - Modelo base: https://huggingface.co/Nimbz/Gemma-4-Dark-Orthia-Untied-31B
-- Cabeza de salida (referenciada en la model card): https://huggingface.co/Gryphe/Pantheon-Reasoning-31B-1.1
+- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales.

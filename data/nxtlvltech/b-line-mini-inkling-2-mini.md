@@ -1,108 +1,100 @@
 # nxtlvltech/B-Line-Mini-Inkling-2-Mini
 
 ## Resumen
+B-Line-Mini-Inkling-2-Mini es un empaquetado de cuantizaciones y complementos de terceros, publicado por `nxtlvltech`, sobre el modelo base `thinkingmachines/Inkling-2-Mini` (derivado a su vez de `deepseek-ai/DeepSeek-V4.1-Flash-1214`). No es un modelo entrenado desde cero: es un conjunto de pesos cuantizados en formatos NVFP4, MXFP8, Q8, IQ3_S e IQ2_S, acompañado de adaptadores LoRA y módulos auxiliares, orientado a ejecutar el modelo con el motor B-Line sobre GPUs Intel Arc (Pro B70/B60/B50, B580 y B390) mediante SYCL.
 
-B-Line Mini Inkling-2 Mini es un paquete de cuantizaciones y complementos opcionales para el modelo `thinkingmachines/Inkling-2-Mini`, publicado por el usuario `nxtlvltech` bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de una redistribución optimizada del modelo base (26,4B parámetros totales, aproximadamente 3B activos, arquitectura de transformer con bucles) orientada a su ejecución en GPUs Intel Arc mediante el runtime B-Line (v1.5.0+ / v1.5.1+). El repositorio incluye varias carpetas con cuantizaciones específicas por tarjeta gráfica (NVFP4/MXFP8/Q8, IQ3_S, IQ2_S) y módulos adicionales como un drafter especulativo, un injerto de engramas, atención dispersa KVQSA y una LoRA de auto-especulación.
+El modelo mantiene una arquitectura de transformer con bucle de repetición (looped transformer): 26,4 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token, 24 capas físicas que se visitan 48 veces. Cada subcarpeta del repositorio corresponde a un presupuesto de VRAM distinto (16,20 GiB para B70/B60, 11,78 GiB para B50, entre 9,19 y 9,84 GiB para B580) e incluye el tronco denso Q8_0 de 1,602 GiB, controladores recurrentes en BF16/F32 y los expertos MoE en sus formatos originales o cuantizados.
 
-La relevancia de este paquete radica en que demuestra una vía práctica para ejecutar un modelo MoE de 26,4B con contexto largo (hasta 256K) en GPUs de consumo y gama profesional de Intel, con cuantizaciones que reducen el peso de 16,20 GiB a 9,19 GiB y con complementos que mejoran el throughput mediante decodificación especulativa y atención dispersa. Todos los componentes son opcionales, con interruptores verificados bit-exactos, y no contienen pesos de terceros.
+Su relevancia es acotada pero precisa: permite ejecutar un modelo MoE de 26,4B en GPUs Intel Arc de consumo con decodificación especulativa (drafters DBlaze/SelfSpec), cuantización de KV cache (KVQSA, DFlare) y ventanas de hasta 256K en 16 GB. La licencia es Apache-2.0 y el idioma soportado declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), 24 capas fisicas / 48 visitas en bucle, MoE |
+| Arquitectura | Looped transformer (MoE con 24 capas fisicas visitadas 48 veces) |
 | Parametros totales | 26,4B |
-| Parametros activos | Aproximadamente 3B |
-| Longitud de contexto | Hasta 256K (segun cuantizacion y configuracion DFlare) |
-| Tipos de cuantizacion | NVFP4, MXFP8, Q8_0, IQ3_S, IQ2_S, BF16/F32 para controladores recurrentes |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | ~3B |
+| Longitud de contexto | Hasta 256K (segun tier: 32K, 64K, 128K o 256K con KV cache cuantizada) |
+| Tipos de cuantizacion | NVFP4, MXFP8, Q8_0, IQ3_S, IQ2_S (mix IQ3_S/IQ2_S), KV int4/int8 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 38,9 GB en total) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer recurrente/de bucle: 24 capas fisicas que se recorren 48 veces (dos visitas por capa), con bloques MoE cuyos expertos enrutados se conservan bit-exactos en el tier NVFP4/MXFP8 (`L00..19 NVFP4` + `L20..23 MXFP8`). El tronco denso se protege frente a valores atipicos mediante un `Q8_0` de 1,602 GiB (SQNR minimo 43,00 dB, promedio 44,96 dB) y los controladores recurrentes del bucle se mantienen en BF16/F32 sin cuantizar.
 
-El modelo base `thinkingmachines/Inkling-2-Mini` emplea una arquitectura de transformer con bucles: 24 capas fisicas que se recorren 48 veces (dos visitas por capa), lo que permite aumentar la profundidad efectiva sin incrementar el numero de parametros. Es un modelo MoE con 26,4B parametros totales y aproximadamente 3B activos por token. El paquete de `nxtlvltech` no entrena el modelo, sino que lo cuantiza y lo acompaña de modulos opcionales: un tronco denso Q8_0 protegido frente a outliers (1,602 GiB, SQNR minimo de 43,00 dB y medio de 44,96 dB), controladores recurrentes en BF16/F32 exactos y shards de expertos MoE en NVFP4 (capas 0-19) y MXFP8 (capas 20-23) sin recuantizacion adicional (KL de 0,0000).
-
-Los complementos incluyen un drafter especulativo `DBlaze-FT V4` (317,90M parametros, 606,35 MiB en BF16) afinado con Bounded-TV, un injerto de engramas post-bucle en la capa 18 (`Engram-L18-Coda-V3`, 54,04 MiB), atencion dispersa KVQSA con top-k 512 (45,02 MiB en F32), una LoRA de auto-especulacion de un bucle (`SelfSpec-1Loop-LoRA`, 61,89 MB) y una torre de vision Q8 en vista previa para B-Line v1.6.0. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni el uso de RLHF o DPO en el modelo base.
+El empaquetado no aporta detalles sobre el preentrenamiento original (tokens, composicion del dataset, RLHF/DPO): esa informacion no disponible en los datos proporcionados. Si documenta las innovaciones del empaquetado: decodificacion especulativa con drafters DBlaze-FT V4 (606 MiB) y LoRA SelfSpec de 62 MB (1 loop), cuantizacion de KV con KVQSA (45 MiB, hasta 256K) y DFlare, un graft `Engram-L18-Coda-V3` (54 MiB) en la capa 18, y la opcion de compartir `Model::lm_head` con `mtp/dflare.safetensors` (0,59 GiB) para ahorrar 463 MiB de VRAM.
 
 ## Capacidades
-
-- Generacion de texto en ingles con modo de razonamiento (etiquetas think) segun la model card del modelo base.
-- Razonamiento multi-paso y resolucion de problemas, con mejoras notables en matematicas al usar el drafter especulativo (hasta 123,35 tok/s en tareas de matematicas).
-- Generacion de codigo, con ganancias de throughput del 4,18% en tareas de codigo con `DBlaze-FT V4`.
-- Contexto largo: hasta 256K tokens con atencion dispersa KVQSA, con rendimiento estable entre 64K y 256K (45,2-46,8 tok/s).
-- Decodificacion especulativa integrada mediante `DBlaze-FT V4` y `SelfSpec-1Loop-LoRA`.
-- Capacidades multimodales en vista previa (torre de vision Q8, `--vision 1`), incluyendo imagenes en mensajes con rol `tool`.
-- Soporte de tool calling y function calling segun la model card del modelo base (no detallado en la informacion proporcionada).
-- Capacidad de streaming NIAH (Needle In A Haystack) zero-shot de 8K a 128K con KL de 0,00925 a 64K.
+- Generacion de texto conversacional en ingles con el runtime B-Line v1.5.0+.
+- Decodificacion especulativa mediante drafter DBlaze-FT V4 [texto ambiguo, eliminar] y SelfSpec LoRA.
+- Contexto largo hasta 256K en el tier de 16 GB (B50, IQ3_S) con KVQSA y DFlare-i4.
+- Cuantizacion de KV cache configurable (int8/int4) para ajustar el presupuesto de VRAM.
+- Ejecucion sobre GPUs Intel Arc via SYCL (B70, B60, B50, B580, B390 Panther Lake).
+- No se documentan tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- No se documenta soporte multilingue mas alla del ingles.
+- No se documenta un modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
-
-- Inferencia local en GPUs Intel Arc de gama profesional: el paquete `B70-B60-NVFP4-MXFP8-Q8` ocupa 16,20 GiB en disco y 18,03 GiB de VRAM residente con 32K de contexto int8, lo que permite ejecutar el modelo completo en una Arc Pro B70 (32 GB) o B60 (24 GB) con velocidades de 77,5-81,0 tok/s a temperatura 1,0 y 89,6 tok/s en modo greedy.
-- Despliegue en GPUs de consumo Intel Arc B580 (12 GB): la cuantizacion `B580-12GB-IQ2_S-Mix` ocupa 9,84 GiB en disco y 11,18 GiB de VRAM con 32K de contexto, alcanzando 63,85 tok/s a temperatura 1,0, lo que hace viable la ejecucion de un MoE de 26,4B en una tarjeta de 12 GB.
-- Procesamiento de documentos largos: la variante `B580-12GB-IQ2_S-128K` con 11,22 GiB de VRAM y 128K de contexto permite analizar contratos, informes o codebases extensos en una sola pasada, manteniendo 51,2 tok/s a temperatura 1,0.
-- Generacion de codigo asistida en produccion: el drafter `DBlaze-FT V4` mejora el throughput un 4,18% en tareas de codigo y un 9,42% en chat, lo que reduce la latencia en asistentes de programacion integrados en IDE.
-- Razonamiento matematico y resolucion de problemas: con `DBlaze-FT V4` el rendimiento en matematicas alcanza 123,35 tok/s (mejora del 13,46% frente al drafter base), adecuado para tutoria automatica o verificacion de calculos.
-- Atencion al cliente automatizada con contexto largo: la atencion dispersa KVQSA mantiene 45,2-46,8 tok/s de forma estable entre 64K y 256K tokens, lo que permite gestionar conversaciones multi-turno con historial extenso sin degradacion de velocidad.
-- Recuperacion aumentada (RAG) sobre corpus extensos: el injerto de engramas `Engram-L18-Coda-V3` reduce la perplejidad en prosa factual un 0,799% y mejora el Top-1 un 0,13 pp, lo que ayuda en tareas de recuperacion y respuesta factual.
-- Analisis multimodal en vista previa: la torre de vision Q8 (316,15 MiB, 10,8 ms de codificacion en GPU) permite procesar imagenes junto con texto en una Arc B580 con 11,028 GiB de VRAM pico.
+- Inferencia local en estacion de trabajo con Intel Arc Pro B70/B60: el tier NVFP4/MXFP8/Q8 (16,20 GiB, KL 0,0003) permite servir el modelo a ~77-81 tok/s en temperatura 1,0 y ~89,6 tok/s en greedy, con 32K de contexto en int8.
+- Despliegue en Arc Pro B50 de 16 GB: el tier IQ3_S (11,78 GiB, KL 0,078) con DFlare-i4 cabe en 14,87 GiB y sostiene 256K de contexto a ~50 tok/s, adecuado para resumen de documentos largos y procesamiento de codigo extenso.
+- Servicio en Arc B580 de 12 GB con modo rapido: el tier IQ2_S-Mix (9,84 GiB) alcanza ~63,85 tok/s con 32K/64K, util para asistentes interactivos de baja latencia en equipos de consumo.
+- Procesamiento de contexto largo en 12 GB: el tier IQ2_S-128K (9,19 GiB) habilita 128K en 11,22 GiB de VRAM, apropiado para analisis de contratos o registros extensos en una unica pasada.
+- Servicio por lotes / concurrencia moderada: con concurrencia C=8 los tiers sincronizan en ~128-145 tok/s efectivos, suficiente para chat multiusuario en una sola GPU Arc.
+- Evaluacion e investigacion de tecnicas de cuantizacion extrema (IQ2_S, NVFP4, KV int4): el repositorio publica metricas KL por tier, lo que permite reproducir el compromiso calidad/VRAM con un gate de publicacion KL < 0,25.
+- Prototipado de decodificacion especulativa: los complementos DBlaze y SelfSpec estan aislados en subcarpetas propias, facilitando medir su efecto sobre throughput sin cambiar los pesos base.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento son metricas de cuantizacion y velocidad del runtime:
 
-Los datos disponibles son mediciones del paquete cuantizado, no benchmarks estandar (MMLU, HumanEval, GSM8K). Se presentan a continuacion las metricas de calidad de cuantizacion y velocidad reportadas por el autor:
+| Tier | Tamano texto | KL top-5 (int8/int4) | VRAM + contexto | Velocidad (1x Arc B70) |
+|---|---:|---:|---|---|
+| B70-B60-NVFP4-MXFP8-Q8 | 16,20 GiB | 0,0003 / 0,0025 | 18,03 GiB (32K int8) | 77,5-81,0 tok/s T=1,0; 89,6 greedy; 2.206 tok/s a 4K; C=8 142-145 |
+| B50-16GB-IQ3_S | 11,78 GiB | 0,078 / 0,103 | 14,87 GiB (256K int4) | 50,1 tok/s T=1,0; 54,2 greedy; 43,5 plano; 1.191 tok/s a 4K; C=8 129,5 |
+| B580-12GB-IQ2_S-Mix | 9,84 GiB | 0,115 / 0,135 | 11,18 GiB (32K) / 11,34 GiB (64K) | 63,85 tok/s T=1,0 (32K); 58,06 greedy (64K); 1.197 tok/s a 4K; C=8 128,8 |
+| B580-12GB-IQ2_S-128K | 9,19 GiB | 0,128 / 0,157 | 11,22 GiB (128K int4) | 51,2 tok/s T=1,0; 56,5 greedy; 47,1 plano; 1.200 tok/s a 4K; C=8 128,6 |
 
-| Configuracion | KL Top-5 (int8 / int4) | VRAM residente + contexto | Velocidad T=1.0 / greedy (tok/s) | Throughput 4K (tok/s) | Concurrencia C=8 (tok/s) |
-|---|---|---|---|---|---|
-| B70-B60-NVFP4-MXFP8-Q8 | 0,0003 / 0,0025 | 18,03 GiB (32K int8) | 77,5-81,0 / 89,6 | 2.206 | 142-145 |
-| B50-16GB-IQ3_S | 0,078 / 0,103 | 14,87 GiB (256K int4) | 50,1 / 54,2 | 1.191 | 129,5 |
-| B580-12GB-IQ2_S-Mix | 0,115 / 0,135 | 11,18 GiB (32K int8) / 11,34 GiB (64K int4) | 63,85 (32K) / 58,06 (64K) | 1.197 | 128,8 |
-| B580-12GB-IQ2_S-128K | 0,128 / 0,157 | 11,22 GiB (128K int4) | 51,2 / 56,5 | 1.200 | 128,6 |
-
-Rendimiento de los complementos sobre una Arc Pro B70:
-
-| Complemento | Beneficio medido |
-|---|---|
-| DBlaze-FT V4 | 77,16 tok/s T=1.0 (+2,20% medio, +3,01% agregado); 86,06 tok/s greedy (+3,62%); chat +9,42%; codigo +4,18%; matematicas +13,46% hasta 123,35 tok/s |
-| Engram-L18-Coda-V3 | -1,84% PPL Dev; -0,799% PPL prosa factual (+0,13 pp Top-1); -0,072% prosa de codigo; -0,098% prosa general |
-| KVQSA-Global | 2,06x T=1.0 (46,40 vs 22,51) y 2,68x greedy (79,32 vs 29,64) a 128K + DFlare; 2,10x a 256K (46,15 vs 21,99); 4/4 NIAH C=4 a 32K (75,14 tok/s) |
-| SelfSpec-1Loop-LoRA | +25,1% en NIAH a 32K (51,75 vs 41,38 tok/s); +7,7% T=1.0 y +10,1% greedy en 128K IQ2_S-Mix |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ademas, todos los tiers superan 5/5 en una rubrica greedy determinista con `--kv int4` y el gate de publicacion exige KL < 0,25.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 11,18 GiB (B580 con IQ2_S-Mix a 32K) y 18,03 GiB (B70/B60 con NVFP4/MXFP8/Q8 a 32K int8).
-- GPUs recomendadas: Intel Arc Pro B70 (32 GB), Intel Arc Pro B60 (24 GB), Intel Arc Pro B50 (16 GB), Intel Arc B580 (12 GB) e Intel Panther Lake Arc B390.
-- Cabe en GPU de consumo: si, en Intel Arc B580 (12 GB) con las cuantizaciones IQ2_S-Mix (11,18 GiB) o IQ2_S-128K (11,22 GiB).
-- Opciones de despliegue: runtime B-Line (v1.5.0+ / v1.5.1+), con soporte SYCL y kernels ESIMD SOA-16 BF16-XOR para IQ3_S/IQ2_S. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: 77,5-89,6 tok/s en B70 con NVFP4/MXFP8/Q8; 50,1-54,2 tok/s en B50 con IQ3_S; 63,85 tok/s en B580 con IQ2_S-Mix a 32K; 51,2-56,5 tok/s en B580 con IQ2_S-128K.
-- Descarga selectiva: se recomienda descargar solo la subcarpeta necesaria con `hf download --include "<subfolder>/*"`, dado que el repo completo ocupa 38,5 GB.
+- VRAM en el repositorio: desde 11,18 GiB (tier IQ2_S-Mix con 32K) hasta 18,03 GiB (tier NVFP4/MXFP8/Q8 con 32K).
+- GPU recomendadas: Intel Arc Pro B70 (32 GB) y Pro B60 (24 GB) para el tier de mayor calidad; Pro B50 (16 GB) para IQ3_S con 256K; Arc B580 (12 GB) para IQ2_S-Mix o IQ2_S-128K; Intel Panther Lake Arc B390.
+- Cabe en GPU de consumo: si, en Arc B580 de 12 GB con los tiers IQ2_S (11,18-11,34 GiB de VRAM residente).
+- El aviso declara compatibilidad solo con motores B-Line (v1.5.0+ / v1.5.1+) sobre SYCL; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: las velocidades publicadas son de generacion (tok/s) a 4K y a contexto completo por tier; no consta por separado el time-to-first-token.
+- Soluciones intermedias: KV cache int4/int8, `DFlare` (i4/i8), y reduccion de 463 MiB compartiendo `lm_head` con el drafter.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| B-Line Mini Inkling-2 Mini (este paquete) | 26,4B totales / ~3B activos | Hasta 256K | Apache 2.0 | Hugging Face (nxtlvltech) | Cuantizaciones para Intel Arc; complementos opcionales |
-| thinkingmachines/Inkling-2-Mini (modelo base) | 26,4B totales / ~3B activos | No disponible | No disponible | Hugging Face | Modelo original sin cuantizar |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | Hugging Face | Modelo base secundario citado; sus tablas de engramas se usan en el injerto L18 |
+| B-Line-Mini-Inkling-2-Mini | 26,4B totales / ~3B activos | Hasta 256K (segun tier) | Apache-2.0 | HF (nxtlvltech) | Empaquetado Intel Arc; solo B-Line/SYCL |
+| Inkling-2-Mini | 26,4B / ~3B (segun README) | No disponible | No disponible | HF (thinkingmachines) | Modelo base sin cuantizar |
+| DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | HF (deepseek-ai) | Ancestro del Inkling-2-Mini; no disponible el detalle |
 
-No se dispone de datos de benchmarks estandar ni de modelos comparables adicionales en la informacion proporcionada.
+No hay datos publicados que permitan comparar rendimiento numerico con otros modelos.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles (en); no hay capacidades multilingues documentadas.
-- El paquete esta disenado especificamente para GPUs Intel Arc y el runtime B-Line; no se documenta compatibilidad con CUDA, ROCm ni otros backends.
-- El injerto de engramas `Engram-L18-Coda-V3` requiere tablas de engramas locales del usuario procedentes de `deepseek-ai/DeepSeek-V4.1-Flash-1214`; no se redistribuyen pesos de terceros.
-- La torre de vision Q8 esta en vista previa y solo se distribuye con B-Line v1.6.0.
-- Las cuantizaciones agresivas (IQ2_S) introducen perdida de calidad medible: KL Top-5 de 0,115-0,157 frente a 0,0003-0,0025 de la variante NVFP4/MXFP8/Q8.
-- El repo completo ocupa 38,5 GB; es necesario descargar solo la subcarpeta correspondiente a la GPU objetivo.
-- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no es posible comparar el rendimiento en tareas generales con otros modelos.
-- Riesgo de alucinacion: no documentado en la informacion disponible, pero aplicable a cualquier modelo generativo de texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los componentes de terceros pueden tener condiciones adicionales no detalladas.
+- El modelo solo declara ingles; no se documenta soporte multilingue.
+- El empaquetado impone un motor concreto (B-Line) y un backend concreto (SYCL sobre Intel Arc): no hay rutas de despliegue en HIP/CUDA/ROCm, vLLM o llama.cpp documentadas.
+- Las cuantizaciones IQ2_S e IQ2_S-Mix operan con KL top-5 de 0,115-0,157, lo que implica degradacion medible respecto a BF16.
+- El repositorio se actualizo el 23 de diciembre de 2026 y llevaba 94 descargas y 0 likes: no hay validacion comunitaria ni historial de versiones.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; no hay benchmarks de calidad.
+- El tier de 256K solo es alcanzable en 16 GB con KV int4 y DFlare-i4, lo que introduce un error adicional de KV.
+- Licencia Apache-2.0: permite uso comercial, pero los avisos de terceros sobre el modelo base y los LoRA drafter no estan documentados en el extracto disponible.
+- El README esta dedicado a descargas y metricas de VRAM; no contiene datasheet del modelo base ni promesa de rendimiento fuera de las mediciones publicadas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini
-- Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo base DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio B-Line: https://github.com/nxtlvlyt/b-line
+- Pagina de Hugging Face: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini
+- Arbol de archivos: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main
+- Tier B70-B60-NVFP4-MXFP8-Q8: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/B70-B60-NVFP4-MXFP8-Q8
+- Tier B50-16GB-IQ3_S: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/B50-16GB-IQ3_S
+- Tier B580-12GB-IQ2_S-Mix: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/B580-12GB-IQ2_S-Mix
+- Tier B580-12GB-IQ2_S-128K: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/B580-12GB-IQ2_S-128K
+- Complemento DBlaze-FT V4: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/DBlaze-FT-V4
+- Complemento KVQSA-Global: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/KVQSA-Global
+- Complemento SelfSpec-1Loop-LoRA: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/SelfSpec-1Loop-LoRA
+- Complemento Engram-L18-Coda-V3: https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini/tree/main/Engram-L18-Coda-V3
+- Motor B-Line: https://github.com/nxtlvlyt/b-line
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo ancestro: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214

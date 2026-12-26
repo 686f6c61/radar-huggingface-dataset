@@ -2,97 +2,96 @@
 
 ## Resumen
 
-hypermnesic/Qwen3-4B-TS2 es una variante derivada del modelo Qwen3-4B de Alibaba Qwen, publicada por el usuario hypermnesic en Hugging Face. El autor indica explicitamente que los pesos estan modificados respecto al modelo base, sin detallar en la model card el procedimiento exacto de modificacion (la denominacion "TS2" sugiere alguna tecnica de transformacion o sparsificacion, pero no se documenta). El modelo conserva la arquitectura y el tamano del Qwen3-4B original: 3.215.699.456 parametros (aproximadamente 3,2 mil millones), empaquetados en safetensors con un peso total de unos 6,13 GB.
+Qwen3-4B-TS2 es un checkpoint derivado de Qwen/Qwen3-4B publicado por el usuario hypermnesic en Hugging Face, que aplica una técnica propia denominada "Toposynthesis" (TS²). Esta técnica actúa como una cuarta vía de reducción de modelos, junto a la poda clásica, la cuantización y la destilación: elimina físicamente un 30 % de las unidades MLP de cada capa (se conservan 6.810 de 9.728 unidades por capa en las 36 capas del modelo base), generando un checkpoint independiente en safetensors.
 
-La relevancia de esta ficha es limitada pero informativa: se trata de un experimento de ajuste de pesos sobre un modelo denso de 4B, con metricas de validacion publicadas (NLL de 3,8003 por token y divergencia KL de 0,6514 frente al modelo base) y una medicion de rendimiento en una NVIDIA GeForce RTX 5080 de 1278,3 tokens/s. La licencia declarada es Apache 2.0, lo que permite uso comercial y modificacion, aunque al ser una obra derivada con pesos alterados conviene verificar la compatibilidad con la licencia original de Qwen3-4B.
+El modelo resuelve la reducción de huella sin depender de formatos cuantizados de bajo nivel: el checkpoint pesa 6.144,4 MB en disco y puede combinarse a posteriori con cuantización INT8, INT4 o GGUF. Está orientado a ejecución local ("local-first") y a despliegues compactos de generación de texto.
+
+La relevancia actual reside en la validación de la técnica: el autor reporta que, con el mismo presupuesto de eliminación, TS² preserva un NLL de 3,8003 frente a 12,9381 de la poda por magnitud (la referencia completa es 3,2775). El modelo se publica bajo licencia Apache 2.0 con pesos en safetensors, compatible con transformers y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B; detalles arquitectonicos no disponibles en la model card) |
-| Parametros totales | 3.215.699.456 (aprox. 3,2B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se indica cuantizacion GGUF ni otras) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache License 2.0 |
-| Formato de pesos | safetensors (6133,5 MB de pesos; 6144,4 MB en disco) |
+| Arquitectura | Transformer tipo Qwen3 (modelo base Qwen/Qwen3-4B), sin detalles adicionales disponibles |
+| Parametros totales | 3.215.699.456 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Sin cuantizacion nativa; combinable con INT8, INT4 y GGUF segun el autor |
+| Idiomas soportados | Frances e ingles (segun metadatos de la model card); residuo del modelo base no confirmado |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (6.144,4 MB en disco; peso completo del repo 6,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una obra derivada de Qwen3-4B, un transformer denso de aproximadamente 3,2 mil millones de parametros. La model card no describe la arquitectura interna ni los datos de entrenamiento del modelo base; unicamente confirma que los pesos han sido modificados respecto al Qwen3-4B original. No se documenta si hubo entrenamiento adicional, destilacion, poda, cuantizacion o alguna transformacion especifica de los tensores, ni el numero de tokens utilizados en el proceso.
+La arquitectura subyacente es un transformer de la familia Qwen3-4B, con 36 capas y 9.728 unidades MLP por capa. La intervencion de Toposynthesis (TS²) elimina fisicamente un 30 % de las unidades MLP (6.810 conservadas de 9.728 por capa) y exporta un checkpoint safetensors independiente. No se especifica el criterio exacto de seleccion de las unidades conservadas ni si se realiza una fase de recuperacion o reconstruccion de pesos tras la eliminacion.
 
-Las unicas metricas tecnicas publicadas son de validacion sobre un conjunto inedito: NLL media por token de 3,8003, divergencia KL de 0,6514 respecto al modelo base, y una "part d'unites actives" (proporcion de unidades activas) del 70,0 %. Este ultimo dato sugiere que la modificacion podria implicar algun tipo de esparsificacion o activacion selectiva de unidades, pero el autor no lo explicita. No se menciona RLHF, DPO ni tecnicas de alineacion adicionales.
+No hay informacion en la material proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el ajuste implica RLHF, DPO u otra fase de alineamiento. La model card indique que los pesos derivan del checkpoint Qwen/Qwen3-4B (Apache 2.0, pesos modificados) y que la evaluacion se realizao sin post-entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del Qwen3-4B base (capacidades concretas no verificadas en la model card).
-- Razonamiento y matematicas: no disponible de forma especifica; se asume lo heredado del modelo base, sin confirmacion.
-- Generacion de codigo: no disponible de forma especifica.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Metricas de rendimiento publicadas: 1278,3 tokens/s en NVIDIA GeForce RTX 5080.
+- Generacion de texto en conversacion multi-turno, gestionada por la libreria transformers mediante el pipeline text-generation.
+- Razonamiento y tareas de comprension evaluadas en zero-shot (arc_challenge, hellaswag, winogrande).
+- Capacidad multilingue limitada a frances e ingles segun los metadatos de la model card.
+- Soporte de ejecucion local y despliegue en entornos compactos ("local-first").
+- Compatible con text-generation-inference y endpoints compatibles, segun las etiquetas del Hub.
+- No se documenta soporte de tool calling, function calling, modo thinking, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con 3,2B parametros y pesos en safetensors de 6,13 GB, el modelo cabe en GPUs de consumo con 8 GB o mas de VRAM (por ejemplo RTX 4060 Ti, RTX 4070, RTX 5080). El autor reporta 1278,3 tokens/s en una RTX 5080, lo que lo hace adecuado para prototipado rapido en estacion local.
-- Experimentacion academica con modificaciones de pesos: las metricas de NLL (3,8003) y KL (0,6514) frente al base permiten estudiar el efecto de la transformacion TS2 sobre la distribucion de salida, util en investigacion sobre esparsificacion o edicion de modelos.
-- Evaluacion comparativa frente a Qwen3-4B: sirve como punto de comparacion controlado para medir degradacion o mejora de calidad tras modificar los pesos, usando el NLL y la KL como indicadores.
-- Despliegue en entornos con restricciones de VRAM: al ser un modelo de 4B, puede ejecutarse en GPUs de 8-12 GB con cuantizacion adicional (aunque no se publican pesos cuantizados, el usuario puede generarlos con llama.cpp o similar a partir de los safetensors).
-- Fine-tuning posterior: al publicarse en safetensors y con licencia Apache 2.0, es susceptible de ajuste fino con LoRA o QLoRA para tareas especificas de dominio, siempre que se valide que la modificacion TS2 no degrada la capacidad de aprendizaje.
-- Benchmarking de infraestructura de inferencia: el dato de 1278,3 tokens/s en RTX 5080 permite comparar el rendimiento de distintos motores (vLLM, TGI, llama.cpp) sobre un modelo de 4B con pesos modificados.
+- Despliegue local en portatil o equipos de usuario final: el checkpoint de 6,1 GB en BF16 puede cargarse con transformers en una GPU consumer de VRAM ≥ 6,3 GB y combinarse con GGUF INT4 para reducir requisitos adicionales.
+- Generacion conversacional en frances e ingles: el modelo conserva la entrada en ambos idiomas y sirve para asistentes de chat offline sin llamadas a API externas.
+- Investigacion sobre reduccion de modelos: el checkpoint sirve como caso de estudio reproducible de una cuarta via de compresion (eliminacion estructurada de unidades MLP) frente a poda por magnitud y cuantizacion.
+- Pipelines de prototipado rapido en entornos con presupuesto de memoria ajustado: el checkpoint reducido permite iterar sin recurrir a cuantizacion y, aun asi, combinarse con INT8/INT4 cuando se necesita aun menos VRAM.
+- Evaluacion de robustez de tecnicas de compresion en tareas de razonamiento zero-shot, usando la bateria arc_challenge/hellaswag/winogrande con lm-eval como banco de prueba.
+- Despliegue de servicios de autocompletado o generacion de texto en pipelines de text-generation-inference, aprovechando la compatibilidad declarada con endpoints.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| NLL media por token (validacion inedita) | 3,8003 |
-| KL frente al modelo base | 0,6514 |
-| Proporcion de unidades activas | 70,0 % |
-| Debito medido (RTX 5080) | 1278,3 tokens/s |
-| Tamano en disco | 6144,4 MB |
-| Pesos safetensors | 6133,5 MB |
+Loss de validacion con presupuesto equivalente (30 % de unidades MLP eliminadas, conjunto held-out):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Variante | NLL de referencia completa | NLL con poda por magnitud | NLL con TS² | Tamano de exportacion | VRAM asignada pico |
+|---|---:|---:|---:|---:|---:|
+| Qwen3-4B-TS2 | 3,2775 | 12,9381 | 3,8003 | 6.144,4 MB | 6,27 GB |
+
+Evaluacion zero-shot con lm-eval (BF16, seed=0, use_kernels=False, batch_size=8 en cuda:0, limite de 200 items por tarea, sin ajuste posterior):
+
+| Tarea (0-shot, n=200) | Metrica | Qwen/Qwen3-4B | Qwen3-4B-TS2 |
+|---|---|---:|---:|
+| arc_challenge | acc_norm | 0,540 (±0,0353) | 0,370 (±0,0342) |
+| hellaswag | acc_norm | 0,580 (±0,0350) | 0,485 (±0,0354) |
+| winogrande | acc | 0,645 (±0,0339) | 0,585 (±0,0349) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6,5-7 GB (pesos de 6,13 GB mas overhead de activaciones y KV cache), por lo que requiere GPU de 8 GB o mas.
-- VRAM estimada con cuantizacion 8 bits: aproximadamente 3,5-4 GB (no se publican pesos cuantizados, pero son generables a partir de los safetensors).
-- VRAM estimada con cuantizacion 4 bits: aproximadamente 2-2,5 GB, apto para GPUs de 4 GB.
-- GPU recomendadas: NVIDIA GeForce RTX 5080 (medicion oficial del autor, 1278,3 tokens/s), RTX 4090, RTX 4080, RTX 4070, RTX 4060 Ti; en datacenter, A100, H100, L40S.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas de VRAM en precision completa, y en GPUs de 4 GB con cuantizacion 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversion a GGUF), Ollama (previa conversion), transformers de Hugging Face. El autor no especifica el motor usado para la medicion de 1278,3 tokens/s.
-- Latencia y throughput: 1278,3 tokens/s en RTX 5080 segun el autor; no se detallan latencia por token ni condiciones de batching.
+- VRAM estimada para inferencia en BF16: 6,27 GB asignados como pico con 512 tokens de prompt y 128 de generacion, segun el autor.
+- Tamano del checkpoint en disco: 6.144,4 MB en safetensors (repo completo: 6,4 GB).
+- GPU recomendadas: cualquier GPU con ≥ 6,3 GB de VRAM en BF16; con cuantizacion INT8 o INT4 el requisito se reduce y puede ejecutarse en GPUs consumer de 8 GB o menos, aunque no se especifican cifras concretas.
+- Cabe en GPU consumer: si, en BF16 cabe en RTX 4090, RTX 4080, RTX 4070 Ti, RTX 3090 y tarjetas de 8 GB o mas; con cuantizacion puede caber en tarjetas de 6-8 GB.
+- Opciones de despliegue: transformers, text-generation-inference, llama.cpp (via GGUF), Ollama (via GGUF); no se documenta soporte de vLLM en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hypermnesic/Qwen3-4B-TS2 | 3,2B | no disponible | Apache 2.0 | Pesos modificados, NLL 3,8003, KL 0,6514 frente al base |
-| Qwen/Qwen3-4B | 3,2B | no disponible en esta ficha | Apache 2.0 (segun modelo original) | Modelo base sin modificar |
-| Llama 3.2 3B | 3,2B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | Alternativa densa de tamano similar |
-| Gemma 2 2B | 2,6B | 8K (segun documentacion publica de Google) | Gemma Terms of Use | Alternativa densa de tamano similar |
-
-La comparativa con Qwen3-4B es la mas directa: TS2 es una derivacion del mismo, con pesos alterados y metricas de divergencia (KL 0,6514) que cuantifican la distancia respecto al original. No se dispone de datos de contexto, idiomas ni benchmarks estandar para establecer comparaciones mas finas.
+| Modelo | Parametros totales | Contexto | Licencia | Comentarios |
+|---|---:|---|---|---|
+| Qwen3-4B-TS2 (este) | 3.215.699.456 | No disponible | Apache 2.0 | 30 % de unidades MLP eliminadas; NLL 3,8003 en held-out |
+| Qwen/Qwen3-4B (base) | No disponible en la informacion | No disponible | Apache 2.0 | Referencia completa; NLL 3,2775; acc_norm 0,540 en arc_challenge |
+| Alternativas de mismo tamano (p. ej., familias Llama 3.2 3B, Gemma 2 2B, Phi-3 Mini) | No disponible | No disponible | No disponible | No se aportan datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta que transformacion se aplico a los pesos ("TS2"); la reproducibilidad del metodo no esta garantizada.
-- La divergencia KL de 0,6514 frente al modelo base indica una desviacion no trivial en la distribucion de salida; en tareas sensibles puede degradar la calidad respecto a Qwen3-4B.
-- No se publican benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no es posible evaluar capacidades de razonamiento, codigo o matematicas con datos objetivos.
-- No se declaran idiomas soportados; el uso multilingue no esta verificado.
-- No se declara longitud de contexto; no apto para tareas que requieran ventanas largas sin validacion previa.
-- Riesgo de alucinacion: no cuantificado en la model card; se asume el del modelo base, sin confirmacion.
-- Sesgos conocidos: no documentados.
-- Licencia Apache 2.0 declarada por el autor, pero al ser obra derivada de Qwen3-4B conviene verificar que la modificacion cumple con los terminos de la licencia original del modelo base.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face; no hay evidencia de uso en produccion ni validacion por parte de la comunidad.
-- El autor indica explicitamente que los pesos estan modificados; no se recomienda su uso en produccion sin evaluacion previa frente al modelo base.
+- Caida significativa de rendimiento frente al modelo base: la diferencia es de 0,170 puntos en arc_challenge, 0,095 en hellaswag y 0,060 en winogrande (metricas acc_norm/acc, n=200). No se recomienda como sustituto directo del Qwen3-4B completo.
+- El autor no detalla el criterio de seleccion de las unidades MLP eliminadas, lo que dificulta reproducir la tecnica o auditar el checkpoint.
+- Sesgos: no se documentan, pero el modelo hereda los sesgos del checkpoint base Qwen3-4B.
+- Riesgo de alucinacion: no se ha evaluado de forma especifica; los datos de NLL y de tareas de razonamiento no permiten cuantificarlo.
+- Cobertura de idiomas limitada a frances e ingles segun la model card; el comportamiento en castellano u otros idiomas no esta verificado.
+- Licencia Apache 2.0: permite uso comercial, pero se declara expresamente que los pesos son modificados respecto a Qwen/Qwen3-4B; conviene revisar las condiciones de la licencia base al redistribuir.
+- La evaluacion fila a fila se realizao con lm-eval en un subconjunto de 200 items por tarea; los intervalos de confianza son amplios (±0,034 a 0,035) y los resultados no deben interpretarse como definitivos.
+- El modelo tiene 59 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion independiente.
+- No se documenta soporte de tool calling, agentes ni modo thinking; no se recomienda para flujos que dependan de esos mecanismos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hypermnesic/Qwen3-4B-TS2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Sitio del autor: https://hypermnesic.ai

@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "felsager/smolvla_joint_pick_cube_rel_acts_long_warmup_even_less_steps",
+  "slug": "felsager-smolvla_joint_pick_cube_rel_acts_long_warmup_even_less_steps",
+  "author": "felsager",
+  "url": "https://huggingface.co/felsager/smolvla_joint_pick_cube_rel_acts_long_warmup_even_less_steps",
+  "created_at": "2026-10-08T13:47:28.000Z",
+  "updated_at": "2026-12-26T19:59:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "smolvla",
+    "dataset:felsager/vla_cubes_v4",
+    "arxiv:2506.01844",
+    "base_model:lerobot/smolvla_base",
+    "base_model:finetune:lerobot/smolvla_base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 9,
+  "trending_score": 0,
+  "parameters": 450046176,
+  "parameters_human": "450.0M",
+  "storage_bytes": 3958184024,
+  "storage_human": "4.0 GB",
+  "context_length": null,
+  "base_model": "lerobot/smolvla_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Best Crypto Bridges 2026: Tested & Compared | GetBlock.io",
+      "url": "https://getblock.io/blog/best-crypto-bridges-2025/",
+      "snippet": "Nov 17, 2025 · Best crypto bridges in 2026: compare fees, speed, security, and supported chains. Pick a safe route for swaps. …Read more"
+    }
+  ]
+}

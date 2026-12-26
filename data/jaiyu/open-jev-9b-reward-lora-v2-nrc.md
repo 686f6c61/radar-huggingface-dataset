@@ -1,99 +1,88 @@
 # jaiyu/Open-Jev-9B-reward-lora-v2-NRC
 
 ## Resumen
+Open-Jev-9B-reward-lora-v2-NRC es un adaptador LoRA publicado por el usuario jaiyu sobre el modelo base ZefanCai/Open-Jev-9B (derivado de Qwen/Qwen3.5-9B) para una tarea concreta de puntuacion numerica: asignar a una palabra una valoracion escalar de 1 a 7, en el marco de los datos WorryWords / motivation rating. No es un modelo de proposito general, sino un checkpoint de inferencia especifico ("inference checkpoint") que combina el adaptador LoRA con una cabeza escalar ("scalar head") y un parametro de temperatura de decision.
 
-Open-Jev-9B-reward-lora-v2-NRC es un adaptador LoRA publicado por el usuario jaiyu sobre el modelo base ZefanCai/Open-Jev-9B (a su vez derivado de Qwen/Qwen3.5-9B, revisión `c202236235762e1c871ad0ccb60c8ee5ba337b9a`). No es un modelo generativo de propósito general, sino un checkpoint de inferencia especializado en una tarea concreta de puntuación: asignar una valoración numérica de 1 a 7 a palabras individuales dentro del corpus WorryWords / motivation rating. El paquete incluye el adaptador LoRA, una cabeza escalar (`head.pt`) y un fichero de temperatura de decisión (`temperature.json`).
+El modelo resuelve un problema acotado de evaluacion automatica de juicios humanos sobre palabras: prediccion de la media de anotadores en escala 1-7. En el conjunto de test reservado de 1.000 palabras, el checkpoint reporta MAE 0,390, RMSE 0,482, Pearson 0,897 y Spearman 0,890. El entrenamiento se realizo sobre particiones filtradas de NRC (4.313 ejemplos de entrenamiento, 479 de validacion y 1.000 de test), con el conjunto de test bloqueado durante entrenamiento y seleccion de modelo.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigación de nicho, con 0 descargas y 0 likes en el momento de la consulta, orientado a reproducir un pipeline de evaluación concreto (`jev_pipeline.metrics.compare_predictions`). Su interés técnico reside en la metodología de ajuste fino con LoRA de rango 8 sobre un modelo de 9B y en las métricas de regresión reportadas sobre un conjunto de test bloqueado de 1.000 palabras.
-
-Arquitectura subyacente: transformer denso de 9B parámetros heredado de Qwen3.5-9B, con adaptador LoRA de rango 8 y una cabeza escalar añadida. La longitud máxima de secuencia empleada en entrenamiento es de 4.096 tokens. Licencia Apache 2.0.
+Es relevante para desarrolladores e investigadores que trabajen en modelado de actitudes/emociones a nivel de palabra o en pipelines de "reward modeling" ligero: el adaptador ocupa un repositorio de 0,0 GB (solo pesos LoRA y cabeza), su licencia es Apache 2.0 y la receta de hiperparametros esta documentada con el historial de validacion por epoca. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta (publicado el 23 de diciembre de 2026), por lo que la evidencia de uso externo es nula.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen/Qwen3.5-9B) + adaptador LoRA + cabeza escalar de regresión |
-| Parametros totales | 9B (modelo base; el adaptador LoRA de rango 8 añade una fracción mínima, no cuantificada en la información disponible) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens (max_length usado en entrenamiento) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only; modelo base ZefanCai/Open-Jev-9B, derivado de Qwen/Qwen3.5-9B (revision c202236235762e1c871ad0ccb60c8ee5ba337b9a) |
+| Parametros totales | No disponible (el repo aloja el adaptador, no los pesos completos del modelo base) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 4.096 tokens (max_length de entrenamiento) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PEFT / safetensors (adaptador LoRA) + `head.pt` + `model.json` + `temperature.json` |
+| Formato de pesos | safetensors (adaptador LoRA) mas head.pt (cabeza escalar), model.json y temperature.json |
 
 ## Arquitectura y entrenamiento
+El checkpoint se compone de un adaptador LoRA de rango 8 y alpha 16 (dropout 0,0) aplicado sobre ZefanCai/Open-Jev-9B, junto con una cabeza escalar que produce la prediccion continua de la valoracion y un fichero de temperatura de decision. La tarea se formula como regresion ordinal/escalar sobre una escala 1-7 y la funcion de perdida incorpora un termino de tipo Brier con peso 0,1 (brier_weight = 0.1), lo que mide la calibracion de la distribucion de probabilidad sobre la escala.
 
-El modelo parte de ZefanCai/Open-Jev-9B, checkpoint derivado de Qwen/Qwen3.5-9B en la revisión `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Sobre esa base se aplica un adaptador LoRA con rango 8, alpha 16 y dropout 0.0, junto con una cabeza escalar entrenada específicamente para predecir la valoración media de anotadores humanos en escala 1-7. La pérdida combina el objetivo de regresión con un término Brier de peso 0.1 (`brier_weight`), lo que sugiere una formulación que también penaliza la calibración probabilística de la predicción.
-
-El entrenamiento se realizó sobre los splits filtrados por NRC (`data/splits_nrc`) de la tarea *reward*: 4.313 ejemplos de entrenamiento, 479 de validación y 1.000 de test bloqueado (nunca tocados durante entrenamiento ni selección de modelo). Se usó una tasa de aprendizaje constante de 1e-4 tanto para el adaptador como para la cabeza, acumulación de gradientes de 16 con batch efectivo 16, semilla 42 y tres etapas de 270 pasos cada una (810 pasos totales, equivalentes a 3 épocas). La selección de checkpoint se hizo por MAE de validación, eligiendo la etapa 3 (época 3). La temperatura de decisión se calibró sobre `calibration.jsonl` (200 filas), obteniéndose 0,8817, pero la evaluación final se reporta a T=1 sin aplicar escalado.
+El entrenamiento empleo las particiones filtradas de NRC (data/splits_nrc): 4.313 palabras de entrenamiento, 479 de validacion y 1.000 de test (en la validacion se reportan n = 287 filas evaluadas). Se ejecutaron 3 etapas de 270 pasos de optimizador cada una (810 pasos en total), con learning rate 1e-4 constante tanto para el adaptador como para la cabeza (head_lr = 1e-4), acumulacion de gradiente 16, batch efectivo 16, semilla 42 y max_length 4096. La seleccion final corresponde a la etapa 3 (epoca 3), elegida en validacion: MAE 0,401 / RMSE 0,482 / Pearson 0,897 / Spearman 0,896, frente a MAE 0,396 en la epoca 2 y 0,406 en la epoca 1. La temperatura se calibro sobre 200 filas (calibration.jsonl) con un valor ajustado de 0,8817, pero la evaluacion publicada se realiza con T = 1 (sin escalado de temperatura). El conjunto de test de 1.000 palabras no se toco durante el entrenamiento ni la seleccion.
 
 ## Capacidades
-
-- Puntuación de palabras individuales en escala 1-7 (tarea de *word rating*).
-- Regresión escalar con cabeza dedicada y salida continua, no generación de texto libre.
-- Evaluación calibrada mediante temperatura de decisión configurable.
-- Integración con el pipeline `jev` (`DecisionModel.load`, `jev_pipeline.metrics.compare_predictions`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni multilingüismo.
-- No se documenta modo de razonamiento explícito ni etiquetas think.
+- Prediccion de valoraciones escalares de 1 a 7 a partir de una palabra, en la tarea de word-rating de WorryWords / motivation rating.
+- Regresion continua con cabeza escalar entrenada especificamente para la salida numerica, no generacion de texto libre.
+- Calibracion de la salida mediante termino Brier en la perdida y temperatura de decision ajustable (valor calibrado 0,8817, evaluado a T = 1).
+- Protocolo de evaluacion reproducible mediante `jev_pipeline.metrics.compare_predictions`.
+- Funcionamiento sobre el checkpoint base Qwen3.5-9B de 9.000 millones de parametros, cargado con la API `jev.model.DecisionModel.load(...)`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni soporte multilingue.
 
 ## Casos de uso
-
-- Evaluación de modelos de valoración léxica: el checkpoint sirve como referencia reproducible para comparar predicciones de rating de palabras frente a medias de anotadores humanos en el conjunto de test bloqueado de 1.000 palabras.
-- Investigación en psicoinformática y análisis de texto: permite puntuar automáticamente palabras de un corpus según la dimensión *reward* del dataset WorryWords, sustituyendo anotación manual en estudios exploratorios.
-- Reproducción de experimentos de ajuste fino con LoRA: la configuración documentada (rango 8, alpha 16, lr 1e-4, 3 etapas de 270 pasos, semilla 42) permite replicar el procedimiento sobre otros dominios de puntuación.
-- Calibración de cabezas de regresión sobre LLM: el par `temperature.json` / `calibration_fitted_temperature` ilustra cómo separar la temperatura de calibración de la temperatura de evaluación.
-- Análisis de sesgo en anotación: al comparar predicciones del modelo con medias humanas por palabra se pueden detectar palabras con alta discrepancia sistemática.
-- Componente de un pipeline de filtrado o ponderación de léxicos: las puntuaciones 1-7 pueden usarse como pesos en tareas posteriores de recuperación o clasificación, siempre que se valide el dominio de aplicación.
+- Anotacion asistida de lexico emocional o de preocupacion: el modelo predice la media de anotadores en escala 1-7, lo que permite pre-etiquetar miles de palabras y reducir el coste de anotacion humana, reservando la revision manual para los casos de mayor error (MAE 0,39 en test).
+- Investigacion en psicologia computacional y linguistica de corpus: sustituir o complementar protocolos de rating humano sobre listas de palabras con una medida reproducible y calibrada (Pearson 0,897 y Spearman 0,890 sobre 1.000 palabras).
+- Construccion de features para modelos aguas abajo: generar una dimension numerica por palabra (valoracion 1-7) para pipelines de analisis de sentimiento a nivel de token o de lexico.
+- Reward modeling ligero en pipelines de investigacion: el adaptador produce una puntuacion escalar continua que puede usarse como senal de recompensa o como termino de filtrado en conjuntos de datos, sin necesidad de desplegar un modelo de tamano completo adicional (el adaptador es un repo de 0,0 GB sobre un base de 9B).
+- Evaluacion comparativa de conjuntos de datos: ejecutar la misma cabecera sobre distintas particiones (por ejemplo, variantes filtradas de NRC) para medir la estabilidad de las valoraciones entre conjuntos y detectar sesgos de anotacion.
+- Control de calidad de anotadores: comparar las predicciones del modelo con el acuerdo inter-anotador para identificar palabras con alta varianza de juicio y priorizar su revision.
 
 ## Benchmarks y rendimiento
-
-Resultados reportados en la model card sobre el conjunto de test bloqueado (1.000 palabras), comparando la predicción frente a la media de anotadores humanos en escala 1-7:
+Resultados sobre el conjunto de test reservado de 1.000 palabras (prediccion frente a la media de anotadores humanos, escala 1-7, T = 1):
 
 | Conjunto | n | MAE | RMSE | Pearson | Spearman |
 |---|---:|---:|---:|---:|---:|
-| Test (bloqueado) | 1.000 | 0,390 | 0,482 | 0,897 | 0,890 |
+| Test (1.000 palabras) | 1.000 | 0,390 | 0,482 | 0,897 | 0,890 |
+| Validacion, etapa 1 (epoca 1) | 287 | 0,406 | 0,498 | 0,890 | 0,892 |
+| Validacion, etapa 2 (epoca 2) | 287 | 0,396 | 0,477 | 0,898 | 0,898 |
+| Validacion, etapa 3 (epoca 3, seleccionada) | 287 | 0,401 | 0,482 | 0,897 | 0,896 |
 
-Histórico de validación por etapa (n=287, T=1):
-
-| Etapa | n | MAE | RMSE | Pearson | Spearman |
-|---|---:|---:|---:|---:|---:|
-| Stage 1 (época 1, 270 pasos) | 287 | 0,406 | 0,498 | 0,890 | 0,892 |
-| Stage 2 (época 2, 270 pasos) | 287 | 0,396 | 0,477 | 0,898 | 0,898 |
-| Stage 3 (época 3, 270 pasos) | 287 | 0,401 | 0,482 | 0,897 | 0,896 |
-
-Nota: la model card declara en el texto de selección un MAE medio de validación de 0,389 para la época 3 frente a 0,394 para la época 2, cifras que no coinciden exactamente con el `validation_history` detallado (0,401 y 0,396 respectivamente). Se reproducen ambos datos tal como aparecen. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un transformer denso de 9B, en FP16 se sitúa en torno a 18-20 GB y en cuantización de 4 bits en torno a 6-7 GB, pero estos valores no están confirmados por el autor.
+- El repositorio contiene solo el adaptador LoRA (rango 8), la cabeza escalar y los ficheros de configuracion; el tamanio de repo reportado es 0,0 GB, por lo que el requisito real de memoria viene determinado por el modelo base de 9B.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; en funcion del modelo base de 9B, el rango habitual va desde decenas de GB en precision nativa (fp16/bf16) hasta varios GB con cuantizacion agresiva, aunque no se documentan cuantizaciones ni configuraciones concretas para este checkpoint.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; un modelo de 9B en FP16 no cabe en GPUs de 24 GB sin cuantización, y en 4 bits podría caber en RTX 3090/4090, pero no hay datos del autor.
-- Opciones de despliegue: el autor documenta únicamente la carga vía `jev.model.DecisionModel.load` con los ficheros `model.json`, `head.pt`, `temperature.json` y `adapter/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible; el checkpoint no documenta configuraciones de cuantizacion.
+- Opciones de despliegue: carga mediante la libreria `jev` (`jev.model.DecisionModel.load`) con model.json, head.pt, temperature.json y el directorio adapter/. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada (ni alternativas de la misma tarea de word-rating ni del mismo modelo base publicadas por el autor).
 
-No se han proporcionado modelos comparables en la información disponible. El artefacto es un adaptador LoRA de nicho para una tarea de regresión léxica concreta, por lo que las alternativas naturales serían otros adaptadores entrenados sobre el mismo dataset WorryWords o sobre el mismo modelo base ZefanCai/Open-Jev-9B, pero no se dispone de datos de esos posibles comparadores.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Open-Jev-9B-reward-lora-v2-NRC | 9B (base) + LoRA r8 | 4.096 | Rating de palabras 1-7 | Apache 2.0 | Hugging Face (0 descargas) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | Open-Jev-9B-reward-lora-v2-NRC | Alternativas comparables |
+|---|---|---|
+| Parametros | Adaptador LoRA rango 8 sobre base de 9B | No disponible |
+| Contexto | 4.096 tokens | No disponible |
+| Rendimiento | MAE 0,390 / Pearson 0,897 en test (n = 1.000) | No disponible |
+| Licencia | Apache 2.0 | No disponible |
+| Disponibilidad | Publicado en Hugging Face (0 descargas, 0 likes) | No disponible |
 
 ## Limitaciones y advertencias
-
-- Dominio muy restringido: el modelo está ajustado exclusivamente para puntuar palabras individuales en la dimensión *reward* del dataset WorryWords; no debe esperarse comportamiento de chat, generación de texto ni razonamiento general.
-- Riesgo de alucinación no evaluado en el sentido habitual: al ser un regresor escalar, el riesgo relevante es de predicciones mal calibradas fuera de la distribución de entrenamiento, no de texto inventado.
-- La temperatura calibrada (0,8817) no se aplica en la evaluación reportada (T=1); en producción habría que decidir explícitamente si usarla, lo que alteraría las métricas.
-- Idiomas soportados no documentados; el dataset WorryWords es presumiblemente en inglés, pero no se confirma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base ZefanCai/Open-Jev-9B y Qwen/Qwen3.5-9B tienen sus propias condiciones que deben verificarse por separado.
-- Inconsistencia menor entre las cifras de validación citadas en el texto de selección y el `validation_history` detallado; conviene tratar las métricas de validación con cautela.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni de validación independiente por terceros.
-- Tamaño del repo reportado como 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar completamente subidos o que el cálculo es aproximado; verificar antes de usar.
+- Sesgos conocidos: no documentados; el entrenamiento se realizo sobre particiones filtradas de NRC, por lo que el sesgo del corpus de origen se hereda.
+- Riesgo de alucinacion: el modelo no esta disenado para generar texto libre, sino para emitir una puntuacion escalar; el error medido es MAE 0,390 y RMSE 0,482 en escala 1-7, lo que implica desviaciones de hasta aproximadamente medio punto en promedio.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; el contexto de entrenamiento es de 4.096 tokens y la tarea es de una sola palabra.
+- Restricciones de licencia: la licencia del adaptador es Apache 2.0, pero el uso comercial esta condicionado por la licencia del modelo base (Qwen/Qwen3.5-9B a traves de ZefanCai/Open-Jev-9B), que no se detalla en la informacion disponible.
+- La temperatura esta calibrada a 0,8817 pero la evaluacion publicada se realizo a T = 1; quien active el escalado de temperatura obtendra resultados distintos de los reportados.
+- El checkpoint exige fijar la revision concreta del modelo base (c202236235762e1c871ad0ccb60c8ee5ba337b9a); versiones distintas del base pueden invalidar el adaptador.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de validacion por terceros.
+- No se documentan pruebas de cuantizacion, latencia ni despliegue en produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/jaiyu/Open-Jev-9B-reward-lora-v2-NRC
-- Modelo base: https://huggingface.co/ZefanCai/Open-Jev-9B
-- Modelo original Qwen3.5-9B (revisión `c202236235762e1c871ad0ccb60c8ee5ba337b9a`): https://huggingface.co/Qwen/Qwen3.5-9B
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- [Modelo en Hugging Face](https://huggingface.co/jaiyu/Open-Jev-9B-reward-lora-v2-NRC)
+- [Modelo base ZefanCai/Open-Jev-9B](https://huggingface.co/ZefanCai/Open-Jev-9B)
+- [Modelo de referencia Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.

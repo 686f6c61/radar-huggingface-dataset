@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Usman-Javaid1234/qwen2.5-0.5b-urdu-sft-only",
+  "slug": "usman-javaid1234-qwen2-5-0-5b-urdu-sft-only",
+  "author": "Usman-Javaid1234",
+  "url": "https://huggingface.co/Usman-Javaid1234/qwen2.5-0.5b-urdu-sft-only",
+  "created_at": "2026-12-26T13:26:05.000Z",
+  "updated_at": "2026-12-26T13:34:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ur",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "urdu",
+    "bilingual",
+    "continual-pretraining",
+    "lora",
+    "qwen2.5",
+    "conversational",
+    "ur",
+    "en",
+    "dataset:wikimedia/wikipedia",
+    "dataset:statmt/cc100",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:large-traversaal/urdu-instruct",
+    "dataset:CohereLabs/aya_dataset",
+    "dataset:csebuetnlp/xlsum",
+    "dataset:yahma/alpaca-cleaned",
+    "dataset:databricks/databricks-dolly-15k",
+    "base_model:Qwen/Qwen2.5-0.5B",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 999519716,
+  "storage_human": "1000 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "rule 34 - Reddit",
+      "url": "https://www.reddit.com/r/rule34/?feedViewType=cardView",
+      "snippet": "Not all porn is rule 34. Not all porn is rule 34. Doing rule34 of someone only you or a few people know is not okay to post here. …"
+    }
+  ]
+}

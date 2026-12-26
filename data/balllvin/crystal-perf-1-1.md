@@ -2,101 +2,120 @@
 
 ## Resumen
 
-Crystal Perf 1.1 es un modelo de predicción de series temporales financieras desarrollado por el usuario balllvin, fine-tuneado a partir de mistralai/Timestral-209M (209.312.256 parámetros). Su tarea es predecir la distribución completa de retornos de precio de acciones y ETF para horizontes de 1 a 20 barras, devolviendo 21 cuantiles calibrados en cada horizonte y en seis marcos temporales (5m, 15m, 1h, 1d, 1W, 1M). Acepta desde 30 precios de cierre recientes (hasta 256) y está optimizado para ejecutarse en CPU mediante ONNX Runtime con cuantización selectiva INT8.
+Crystal Perf 1.1 es un modelo de predicción de series temporales financieras desarrollado por el usuario balllvin, orientado a estimar la distribución de retornos de precio para acciones y ETF en horizontes de 1 a 20 barras. Deriva del modelo base mistralai/Timestral-209M (arquitectura transformer de 209 millones de parámetros), sobre el que se ha realizado un ajuste específico para pronóstico financiero cuantílico: el modelo emite 21 cuantiles por barra en seis intervalos temporales (5m, 15m, 1h, 1d, 1W y 1M).
 
-El modelo se publica como una actualización de investigación documentada respecto a balllvin/crystal-perf-1.0, que permanece activo. Según la model card, supera a 1.0 en los 5 benchmarks principales sobre la evaluación congelada v1 (97.927 ventanas) e invierte la única derrota de 1.0 frente a LightGBM en Same-Day Entry (-14,05 a -12,08 bps). El autor documenta explícitamente que 1.1 pasó 4 de 7 puertas pre-registradas y falló 3 por márgenes estrechos, y recomienda crystal-intra-1.1 para pronósticos intradía a 5m.
+Su relevancia radica en que ofrece inferencia en CPU (20,9 ms por predicción, sin GPU) con un grafo ONNX int8 selectivo de 273,5 MB, lo que lo hace desplegable en entornos de producción de bajo coste. El autor reporta mejoras frente a su versión anterior (1.0), frente a baselines clásicos como LightGBM y frente a un modelo de paseo aleatorio en los cinco benchmarks principales declarados, incluyendo datos de mercados no vistos (150 tickers no incluidos en entrenamiento).
+
+La licencia es mistral-modified-mit, heredada del modelo base, lo que condiciona el uso comercial. El repositorio ocupa 2,0 GB y contiene pesos en safetensors, además de grafos ONNX en FP32 e INT8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en mistralai/Timestral-209M (transformer de series temporales); detalles internos no disponibles |
+| Arquitectura | Transformer (derivada de mistralai/Timestral-209M) |
 | Parametros totales | 209.312.256 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entrada de 30 a 256 precios de cierre recientes; horizontes de predicción de 1 a 20 barras |
-| Tipos de cuantizacion | INT8 selectiva (ONNX); pesos base en F32 |
-| Idiomas soportados | No aplica (modelo numérico de series temporales); no disponible |
-| Licencia | mistral-modified-mit |
-| Formato de pesos | safetensors (F32) y ONNX (INT8 selectiva) |
+| Longitud de contexto | No disponible (la ventana de entrada requiere al menos 30 barras de cierre; no se especifica la longitud máxima) |
+| Tipos de cuantizacion | INT8 selectivo (273,5 MB) y FP32 (800,0 MB) |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no de texto) |
+| Licencia | mistral-modified-mit (license: other, license_name: mistral-modified-mit) |
+| Formato de pesos | safetensors, ONNX (model_int8_selective.onnx, model_fp32.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mistralai/Timestral-209M, un transformer de 209 millones de parámetros orientado a series temporales, y se fine-tunea para forecasting financiero multi-horizonte y multi-marco temporal. La model card no detalla la arquitectura interna del backbone ni la composición exacta del dataset de entrenamiento.
+El modelo parte de mistralai/Timestral-209M, un transformer de 209 millones de parámetros adaptado a series temporales, y se ajusta para producir una distribución cuantílica de retornos futuros: 21 cuantiles por barra y por horizonte, en seis marcos temporales (5m, 15m, 1h, 1d, 1W, 1M). La inferencia se realiza mediante onnxruntime, con soporte para CPU y sin necesidad de GPU.
 
-La innovación principal de la versión 1.1 es un currículo de entrenamiento en dos etapas: la etapa 1 entrena solo con datos intradía (5m, 15m, 1h) y la etapa 2 incorpora los seis marcos temporales con ponderación de horizonte 1/sqrt(h). Además, 1.1 elimina el escalado conformal de validación (alpha=0,91) que aplicaba 1.0 y entrega cuantiles crudos sin calibrar. El entrenamiento usó 10.322.289 ventanas, con 2-4 veces más segmentos intradía y 3,9 veces más ventanas intradía que la versión 1.0, mientras que los recuentos de 1d, 1W y 1M se mantuvieron prácticamente iguales (1,00x).
+El entrenamiento de la versión 1.1 se realiza en dos etapas: primero sobre datos intradía (5m, 15m, 1h) para que la microestructura de corto plazo converja, y después sobre los seis intervalos con ponderación de horizonte 1/sqrt(h). Respecto a 1.0, se amplía la cobertura intradía a entre 2 y 4 veces más segmentos de tickers (3,9 veces más ventanas intradía, 10,32 millones de ventanas totales frente a 6,93 millones en 1.0), manteniendo el recuento de ventanas diarias, semanales y mensuales en 1,00x. A diferencia de 1.0, que aplicaba un escalado conformal con alpha=0,91 sobre validación en mercados tranquilos, 1.1 entrega cuantiles sin calibrar y sin ese encogimiento del 0,91. La evaluación se realiza out-of-sample sobre 97.927 ventanas de 1.151 símbolos (150 completamente no vistos) con una separación mínima de 46 barras entre entrenamiento y test.
 
 ## Capacidades
 
-- Predicción de retornos de precio con 21 cuantiles calibrados por horizonte, de 1 a 20 barras.
-- Cobertura de seis marcos temporales: 5m, 15m, 1h, 1d, 1W y 1M.
-- Entrada flexible: desde 30 hasta 256 precios de cierre recientes.
-- Inferencia en CPU sin GPU, con latencia mediana de 20,9 ms en modo INT8 selectiva (b=1, 6 hilos).
-- Evaluación en regímenes extremos: crash (2020, 2022) y rebote.
-- Generalización a mercados no vistos (benchmark Unseen Cross-Market).
-- Soporte de cuantización INT8 selectiva mediante ONNX Runtime.
-- No dispone de tool calling, capacidades de agente, visión, audio ni generación de texto; es un modelo puramente numérico de forecasting.
+- Pronóstico de rango de retornos de precio para acciones y ETF en horizontes de 1 a 20 barras.
+- Emisión de 21 cuantiles por barra en seis intervalos: 5m, 15m, 1h, 1d, 1W y 1M.
+- Resumen agregado por horizonte (summary_5d, summary_20d) con mediana (p50), percentiles p10 y p90, probabilidad de subida (prob_up) y puntuación de entrada (entry_score).
+- Inferencia sobre CPU con onnxruntime (20,9 ms por predicción, sin GPU).
+- Soporte de entrada mediante fichero CSV de precios de cierre o array de NumPy con al menos 30 barras.
+- Modo de cuantización INT8 selectivo para reducir huella en memoria (273,5 MB frente a 800,0 MB en FP32).
+- No dispone de generación de texto, visión, audio, tool calling ni capacidades de agente; su naturaleza es puramente numérica y de forecasting.
 
 ## Casos de uso
 
-- Gestión de riesgo de cartera: el modelo devuelve cuantiles p05 y p10 por horizonte, lo que permite dimensionar posiciones con un presupuesto de pérdida downside concreto; la model card reporta un error de sizing del 10% de 0,0743 puntos frente a 0,3084 de la versión 1.0.
-- Ejecución de órdenes con límite (Same-Day Entry): en sesiones intradía de 5m, 15m y 1h, los cuantiles permiten fijar precios límite y estimar la probabilidad de ejecución; el benchmark reporta un ahorro medio de -12,08 bps con tasa de ejecución del 40,63%.
-- Detección de regímenes de caída: el modelo mantiene el mejor p10 pinball loss en los periodos de crash de 2020 y 2022 (1,4804 normalizado), útil para alertas tempranas de riesgo bajista.
-- Planificación de horizontes largos: los marcos 1d, 1W y 1M permiten generar escenarios de retorno semanal y mensual; el CRPS mensual mejora a 1,92573 frente a 1,93325 de LightGBM.
-- Investigación cuantitativa y backtesting: al ser un modelo universal con API numérica simple (30-256 precios de entrada), se integra en pipelines de investigación para comparar contra baselines como Random Walk o LightGBM.
-- Despliegue en infraestructura sin GPU: la inferencia en CPU con ONNX Runtime INT8 (20,9 ms por ventana) permite servir pronósticos en entornos de producción con recursos limitados o en edge.
-- Análisis de activos no vistos: el benchmark Unseen Cross-Market (CRPS 1,9865) indica capacidad de generalización a símbolos no presentes en entrenamiento, útil para cribado de universos amplios de acciones y ETF.
+- Gestión de riesgo y dimensionamiento de posiciones: el modelo permite obtener los percentiles p10 y p90 del retorno esperado a 1-20 barras, lo que facilita calcular bandas de pérdida potencial (Value at Risk aproximado) antes de abrir una posición en acciones o ETF.
+- Temporización de entrada en el mismo día (same-day entry): el campo entry_score y las bandas de retorno a corto plazo permiten decidir si conviene colocar una orden limitada o esperar; el autor reporta una mejora mediana de +10,0 bps por operación frente a 1.0.
+- Señalización en estrategias cuantitativas de múltiples marcos temporales: la disponibilidad de predicciones simultáneas en 5m, 15m, 1h, 1d, 1W y 1M permite construir estrategias que combinen señales intradía con confirmación diaria o semanal en un único pipeline.
+- Evaluación de régimen de mercado y cobertura de colas: gracias a la emisión de cuantiles extremos (p05, p10), el modelo se puede usar para monitorizar el riesgo de caída en carteras, con mejor rendimiento declarado en los regímenes de crash de 2020 y 2022.
+- Ejecución en entornos de producción con CPU: al ejecutarse en onnxruntime sobre CPU en ~21 ms, puede integrarse en servicios backend sin coste de GPU, por ejemplo para generar pronósticos periódicos de una cesta de tickers en un servidor modesto.
+- Análisis de mercados no vistos: el rendimiento reportado en 150 tickers no incluidos en entrenamiento (CRPS 1,9865) lo hace apto para usarse en universos de activos fuera del conjunto de entrenamiento, como carteras nuevas o mercados internacionales.
+- Backtesting y simulación de estrategias: la salida en forma de distribución cuantílica permite simular escenarios de precios y evaluar estrategias de entrada/salida sobre la distribución completa, no solo sobre una predicción puntual.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Mejor | Crystal Perf 1.1 | Crystal Perf 1.0 | LightGBM | Random Walk |
-|---|---|---|---:|---:|---:|---:|
-| Same-Day Entry | Save (bps) | Mayor | -12,08 | -14,05 | -12,31 | -13,57 |
-| Horizon Trajectory | All-TF CRPS | Menor | 2,0069 | 2,0117 | 2,0224 | 2,0288 |
-| Crash Regime | p10 Pinball | Menor | 1,4804 | 1,4981 | 1,5138 | 1,5115 |
-| Rebound Regime | Regime CRPS | Menor | 1,81976 | 1,81985 | 1,82397 | 1,84224 |
-| Unseen Cross-Market | Unseen CRPS | Menor | 1,9865 | 1,9873 | 2,0028 | 2,0226 |
-| Overall Index (4 modelos, media pares = 100) | Compuesto | Mayor | 111,0 | 102,4 | 98,7 | 87,9 |
-| Overall Index (3 modelos, anclado a 1.0) | Compuesto | Mayor | 111,5 | 107,6 | 99,9 | 88,6 |
+Datos reportados por el autor en la model card (out-of-sample, 97.927 ventanas, 1.151 símbolos, 150 no vistos):
 
-Datos adicionales de la model card: en la ventana OOS futura (2026-12-10 a 2026-12-23, 45.720 filas), el CRPS enmascarado global fue 2,00020 frente a 1,99185 (+0,00835), con empeoramiento en 5m (+0,01904) y 15m (+0,00603), mejora en 1d (-0,00253) y empate en 1h (+0,00016). La cobertura del intervalo del 90% fue 87,16% (frente a 85,97% de 1.0) y el QCE fue 0,01770 (-19,3% frente a 1.0).
+| Benchmark | Qué mide | Crystal Perf 1.1 | Crystal Perf 1.0 | LightGBM | Random Walk |
+|---|---|---:|---:|---:|---:|
+| Same-Day Entry | Ahorro frente a 1.0 (mayor mejor) | +1,98 bps | 0,00 bps | +1,75 bps | +0,49 bps |
+| Horizon Trajectory | Error de pronóstico, CRPS (menor mejor) | 2,0069 | 2,0117 | 2,0224 | 2,0288 |
+| Crash Regime | Error p10 a la baja, 2020 y 2022 (menor mejor) | 1,4804 | 1,4981 | 1,5138 | 1,5115 |
+| Rebound Regime | Error de distribución, 2024-2026 (menor mejor) | 1,81976 | 1,81985 | 1,82397 | 1,84224 |
+| Unseen Cross-Market | Error en 150 tickers no vistos (menor mejor) | 1,9865 | 1,9873 | 2,0028 | 2,0226 |
+| Overall Index | Puntuación compuesta (mayor mejor) | 111,0 | 102,4 | 98,7 | 87,9 |
+
+Métricas adicionales reportadas:
+
+| Métrica | Mejor | Crystal Perf 1.1 | Crystal Perf 1.0 | LightGBM | Random Walk |
+|---|---|---|---:|---:|---:|
+| Overall Index (3 modelos, anclado a 1.0) | Mayor | 111,5 | 107,6 | 99,9 | 88,6 |
+| CRPS overall (97.927 obs) | Menor | 2,00689 | 2,01169 | 2,02243 | 2,02883 |
+| CRPS vistos (79.603 obs) | Menor | 2,01159 | 2,01730 | 2,02695 | 2,03026 |
+| CRPS no vistos (18.324 obs) | Menor | 1,98648 | 1,98733 | 2,00277 | 2,02264 |
+| Cobertura del 90% | Cerca del 90% | 87,16% | 85,97% | 85,13% | 88,59% |
+| Quantile Calibration Error (QCE) | Menor | 0,01770 | 0,02194 | 0,02325 | 0,02330 |
+
+Otras cifras citadas por el autor: error de calibración reducido un 19,3% (QCE de 0,02194 a 0,01770); error mensual (1M) reducido en -0,02011 (de 1,94583 a 1,92573, frente a 1,93325 de LightGBM); error en mercado bajista de 2022 reducido en -0,02184; mediana de ahorro en Same-Day Entry de +10,0 bps (frente a 0,0 bps en 1.0 y +7,2 bps en LightGBM); órdenes limitadas ejecutadas con ahorro de +145,5 bps y tasa de ejecución del 40,6%. En retorno bruto medio frente a compra inmediata, todos los modelos quedan por debajo de cero (1.1: -12,08 bps; LightGBM: -12,31 bps; Random Walk: -13,57 bps; 1.0: -14,05 bps) porque las órdenes no ejecutadas caen al cierre de la barra 20.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo está diseñado para CPU con ONNX Runtime. En GPU, los pesos F32 de 209 millones de parámetros ocuparían aproximadamente 0,8 GB, aunque el autor no publica requisitos de VRAM para GPU.
-- GPU recomendadas: no disponibles; el caso de uso documentado es CPU.
-- Cabe en GPU de consumo: sí, por tamaño de pesos, aunque no es el escenario previsto ni documentado.
-- Opciones de despliegue: ONNX Runtime (librería declarada en el Hub); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo numérico de forecasting.
-- Latencia y throughput: latencia mediana de 20,9 ms en INT8 selectiva con batch 1 y 6 hilos de CPU. Throughput no disponible.
+- Inferencia en CPU: el grafo INT8 selectivo ocupa 273,5 MB en disco y el modelo declara 20,9 ms de latencia por predicción en CPU sin GPU.
+- Grafo FP32: 800,0 MB en disco, también ejecutable en CPU vía onnxruntime.
+- Pesos safetensors: el repositorio completo ocupa 2,0 GB; los pesos completos son 209.312.256 parámetros.
+- VRAM estimada: no disponible (el modelo está diseñado para ejecutarse en CPU; no se publican requisitos de GPU).
+- GPU recomendadas: no disponibles; el autor no publica recomendaciones de GPU.
+- GPU de consumo: no aplica de forma necesaria, ya que la inferencia está optimizada para CPU.
+- Opciones de despliegue: onnxruntime (librería declarada), con dependencias numpy>=1.26 y onnxruntime>=1.18. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 20,9 ms por predicción en CPU (según la model card). Throughput no disponible.
+- Hilos: el script de ejemplo usa 6 hilos (--threads 6).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Crystal Perf 1.1 | 209.312.256 | 30-256 precios, horizontes 1-20 barras | Overall Index 111,0 (4 modelos) | mistral-modified-mit | Hugging Face (balllvin/crystal-perf-1.1) |
-| Crystal Perf 1.0 | No disponible | Mismo esquema | Overall Index 102,4 (4 modelos) | mistral-modified-mit | Hugging Face (balllvin/crystal-perf-1.0) |
-| Crystal Intra 1.1 | No disponible | Enfocado en 5m intradía | No disponible | No disponible | Hugging Face (balllvin/crystal-intra-1.1) |
-| LightGBM (baseline v1) | No disponible | Baselines congelados v1 | Overall Index 98,7 | No disponible | Baseline de evaluación |
-| Random Walk (baseline v1) | No aplica | Baselines congelados v1 | Overall Index 87,9 | No aplica | Baseline de evaluación |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento (Overall Index) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Crystal Perf 1.1 | Transformer para forecasting financiero | 209,3 M | No disponible | 111,0 | mistral-modified-mit | Hugging Face (balllvin/crystal-perf-1.1) |
+| Crystal Perf 1.0 | Versión anterior del mismo modelo | No disponible | No disponible | 102,4 | No disponible | Hugging Face (balllvin/crystal-perf-1.0) |
+| LightGBM (baseline v1) | Gradient boosting | No disponible | No disponible | 98,7 | No disponible | Baseline del autor |
+| Random Walk (baseline v1) | Modelo estadístico trivial | No aplica | No aplica | 87,9 | No aplica | Baseline del autor |
+| crystal-intra-1.1 | Modelo dedicado a intradía 5m | No disponible | No disponible | No disponible | No disponible | Hugging Face (balllvin/crystal-intra-1.1) |
 
 ## Limitaciones y advertencias
 
-- El autor documenta que 1.1 pasó 4 de 7 puertas pre-registradas y falló 3 por márgenes estrechos: G1 (CI de CRPS con límite superior +0,00074), G3 (cobertura 90% en 87,16%, 0,34 pp por debajo del 87,5%) y G5 (regresión en 15m de +0,00815 y en covid_2020 de +0,00538, por encima del tope de +0,005).
-- En ventana OOS futura el CRPS global empeoró +0,00835, concentrado en 5m (+0,01904) y 15m (+0,00603); el autor recomienda crystal-intra-1.1 para pronósticos a 5m.
-- Los benchmarks se evaluaron sobre un archivo de test congelado v1 (97.927 ventanas, 1.151 símbolos, 150 no vistos, embargo mínimo de 46 barras); el rendimiento fuera de ese esquema no está garantizado.
-- El modelo se entrenó con 10.322.289 ventanas, con 2-4 veces más segmentos intradía que 1.0, lo que puede introducir sesgo hacia los marcos 5m, 15m y 1h.
-- Riesgo de alucinación no aplica en el sentido de texto, pero los cuantiles son predicciones estadísticas sin garantía de calibración en mercados o regímenes no representados en entrenamiento.
-- Licencia mistral-modified-mit: es una licencia modificada de Mistral, no MIT estándar; deben revisarse las condiciones comerciales en el archivo LICENSE antes de uso en producción.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin pipeline declarado; madurez y soporte comunitario limitados.
-- Idiomas soportados no disponibles: el modelo es numérico y no procesa texto.
+- Los benchmarks son reportados por el propio autor y no se ha realizado una validación independiente; deben interpretarse con cautela.
+- El modelo predice distribuciones de retornos, no precios ni direcciones garantizadas; la mediana de retorno bruto frente a compra inmediata es negativa en todos los modelos evaluados (-12,08 bps para 1.1).
+- Riesgo de sobreajuste a los datos históricos utilizados (1.151 símbolos, con separación mínima de 46 barras entre train y test); el rendimiento en mercados futuros o con regímenes no representados no está garantizado.
+- La cobertura del intervalo del 90% es del 87,16%, por debajo del 90% nominal; las bandas pueden subestimar la cola de pérdidas en mercados volátiles (tasa de breach de p05 en covid_1d del 29,32%).
+- Licencia mistral-modified-mit con cláusulas adicionales respecto a MIT: es necesario revisar el fichero LICENSE antes de cualquier uso comercial, ya que puede imponer restricciones heredadas del modelo base Mistral.
+- No hay información sobre sesgos, idiomas ni comportamiento en activos distintos de acciones y ETF.
+- El modelo no genera texto ni razonamiento simbólico; no debe esperarse interpretabilidad de las predicciones más allá de los cuantiles emitidos.
+- El campo entry_score y las recomendaciones de entrada son heurísticos del autor y no constituyen asesoramiento financiero.
+- No se publican resultados de latencia para cargas concurrentes ni throughput en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/balllvin/crystal-perf-1.1
+- Repositorio Hugging Face: https://huggingface.co/balllvin/crystal-perf-1.1
 - Modelo base: https://huggingface.co/mistralai/Timestral-209M
+- Modelo relacionado (intradía): https://huggingface.co/balllvin/crystal-intra-1.1
 - Versión anterior: https://huggingface.co/balllvin/crystal-perf-1.0
-- Modelo recomendado para intradía 5m: https://huggingface.co/balllvin/crystal-intra-1.1
-- Dataset Same-Day Entry: https://huggingface.co/datasets/balllvin/crystal-v1-bench-sameday-entry
-- Dataset Horizon Trajectory: https://huggingface.co/datasets/balllvin/crystal-v1-bench-horizon-trajectory
-- Dataset Crash Regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-crash-regime
-- Dataset Rebound Regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-rebound-regime
-- Dataset Unseen Cross-Market: https://huggingface.co/datasets/balllvin/crystal-v1-bench-perf-unseen
+- Dataset benchmark Same-Day Entry: https://huggingface.co/datasets/balllvin/crystal-v1-bench-sameday-entry
+- Dataset benchmark Horizon Trajectory: https://huggingface.co/datasets/balllvin/crystal-v1-bench-horizon-trajectory
+- Dataset benchmark Crash Regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-crash-regime
+- Dataset benchmark Rebound Regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-rebound-regime
+- Dataset benchmark Unseen Cross-Market: https://huggingface.co/datasets/balllvin/crystal-v1-bench-perf-unseen
+- Licencia: fichero LICENSE del repositorio (mistral-modified-mit)

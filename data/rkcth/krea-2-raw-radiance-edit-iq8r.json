@@ -9,7 +9,7 @@
   "license": "krea-2-community",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-image",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

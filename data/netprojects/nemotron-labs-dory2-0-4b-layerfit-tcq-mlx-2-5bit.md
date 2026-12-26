@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Nemotron-Labs-Dory2.0-4B-LayerFit-TCQ-MLX-2.5bit es una cuantizacion de 2,5 bits del modelo NVIDIA Nemotron-Labs-Dory 2.0 4B, realizada por NetProjects (Paris Michalas) para su ejecucion en Macs con Apple Silicon mediante MLX. El modelo base es un transformer "looped" de NVIDIA: un bloque compartido de 24 capas que se ejecuta entre una y cuatro veces por token, de modo que un unico checkpoint permite intercambiar velocidad por precision sin cargar un segundo modelo. La arquitectura combina capas recurrentes Gated DeltaProduct con seis capas de atencion, y NVIDIA valida contextos de hasta 256K tokens.
+Nemotron-Labs-Dory2.0-4B-LayerFit-TCQ-MLX-2.5bit es una cuantización de 2,5 bits por peso del modelo NVIDIA Nemotron-Labs Dory 2.0 4B, creada por NetProjects (Paris Michalas) para su ejecución en Apple Silicon mediante la librería MLX. El modelo base es un transformer "looped" de 4.000 millones de parámetros que ejecuta un bloque compartido de 24 capas entre una y cuatro veces por token, lo que permite intercambiar velocidad por precisión sin cargar un segundo checkpoint.
 
-Esta build concreta aplica la receta LayerFit con cuantizacion TCQ (trellis-coded quantization), que codifica las matrices de pesos principales a 2,5 bits por peso a lo largo de una trellis, ponderando por la importancia de cada entrada en texto de muestra. El resultado ocupa 1,55 GB de descarga y 2,2 GB de memoria pico, con un 80,7% de coincidencia de siguiente token frente al bf16 a 2 loops y una divergencia KL de 0,192. Es relevante porque permite ejecutar un modelo de razonamiento y tool calling de 4B, con contexto muy largo, en memoria muy reducida de Apple Silicon, manteniendo un comportamiento funcional en tareas de matematicas y llamadas a herramientas.
+Esta build aplica la receta LayerFit con TCQ (trellis-coded quantization): codifica las matrices de pesos principales sobre un trellis a 2,5 bits por peso, manteniendo en 8 bits la maquinaria del bucle y dos proyecciones de puerta pequeñas, y en 3 bits los embeddings y la capa de salida. El resultado pesa 1,55 GB y alcanza un 81,2 % de coincidencia de siguiente token con el modelo bf16 frente al 74,4-76,0 % de una cuantización 3-bit plana, con un KL de 0,189 a 4 bucles. Es relevante porque permite ejecutar un modelo con razonamiento y tool calling en Macs con 8 GB de memoria unificada, eligiendo 1-4 bucles en tiempo de ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer looped: bloque compartido de 24 capas (Gated DeltaProduct recurrente + 6 capas de atencion), con 1 a 4 loops configurables por token |
-| Parametros totales | 4B (modelo base); no disponible el desglose exacto de parametros activos del checkpoint cuantizado |
-| Parametros activos | no disponible (no es un MoE; el bloque compartido se reutiliza en cada loop) |
-| Longitud de contexto | Hasta 256K tokens (validado por NVIDIA en el modelo base) |
-| Tipos de cuantizacion | 2,5 bits TCQ/LayerFit en matrices principales; 8 bits en proyecciones de gate y maquinaria de loop; 3 bits en embeddings y capa de salida |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiqueta "other" en el repo) |
-| Formato de pesos | safetensors para MLX (libreria mlx, custom_code con `dory2_tcq.py`) |
+| Arquitectura | Transformer "looped" con bloque compartido de 24 capas (16 capas recurrentes Gated DeltaProduct y 6 capas de atención), 1-4 bucles por token |
+| Parametros totales | 4B (valor nominal del nombre del modelo; recuento de parametros sin verificar) |
+| Parametros activos | No aplica (no es MoE); el bloque compartido se ejecuta 1-4 veces por token |
+| Longitud de contexto | Hasta 256K tokens validados por NVIDIA en el modelo base |
+| Tipos de cuantizacion | 2,5 bits TCQ (LayerFit) en matrices principales; 8 bits en maquinaria del bucle y dos proyecciones de puerta por capa recurrente; 3 bits en embeddings y capa de salida |
+| Idiomas soportados | No disponible |
+| Licencia | openmdw-1.1 (etiquetada como "other" en la ficha de Hugging Face) |
+| Formato de pesos | safetensors (MLX) más código personalizado `dory2_tcq.py` con el decodificador trellis |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer looped de NVIDIA en el que un bloque compartido de 24 capas se aplica de una a cuatro veces por token. Las capas mezclan Gated DeltaProduct (recurrentes) con seis capas de atencion, lo que permite contextos largos con coste recurrente acotado. La maquinaria de loop (condicionamiento de loop, entrada y salida de loop, actualizacion de estado y adaptadores de loop por capa) se mantiene a 8 bits en esta build. El numero de loops se selecciona en tiempo de ejecucion (`DORY2_LOOPS`, `n_recurrent_loops` o `model.set_loops`), sin cambiar los pesos.
+El modelo base Dory 2.0 4B de NVIDIA es un transformer de arquitectura looped: un juego único de 24 capas se aplica de una a cuatro veces a cada token, de modo que el número de bucles es un hiperparámetro de inferencia, no un peso distinto. Cada bucle pasa por 16 capas recurrentes Gated DeltaProduct y 6 capas de atención estándar. El mecanismo de bucle (acondicionamiento de bucle, entrada y salida del bucle, actualización de estado y adaptadores por capa) forma parte del checkpoint; en esta cuantización esos tensores se mantienen a 8 bits porque intervienen en cada pasada.
 
-La cuantizacion LayerFit TCQ codifica las matrices principales a 2,5 bits por peso a lo largo de una trellis, usando la importancia de cada entrada en texto de muestra; el decodificador (`dory2_tcq.py`) desempaqueta los pesos en la GPU dentro de la multiplicacion. Las matrices cuya forma no admite el formato trellis (dos proyecciones de gate pequenas en cada capa recurrente) quedan a 8 bits, y embeddings y capa de salida a 3 bits. Para este modelo looped, las capas del bloque compartido se redondean considerando como las usan los loops a 2 y 4 pasadas. La receta esta en `layerfit-recipe.json`. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en la informacion proporcionada.
+La cuantización LayerFit TCQ de NetProjects codifica las matrices principales a 2,5 bits por peso ponderando cuánto importa cada entrada sobre texto de muestra, y redondea cada peso teniendo en cuenta cómo lo usan realmente los bucles a 2 y 4 pasadas, ya que las capas del bloque compartido aprenden de todas las pasadas. Los tensores cuya forma no admite el formato trellis (dos proyecciones de puerta pequeñas por capa recurrente) se dejan a 8 bits. La receta completa está en `layerfit-recipe.json`. NVIDIA reporta para el modelo base que más bucles mejora el razonamiento y reduce el número de tokens generados, y que el modelo "piensa" antes de responder por defecto. No se dispone de detalles sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento activado por defecto (etiquetas think); se puede desactivar con `enable_thinking: false`.
-- Tool calling / function calling: la model card indica que las llamadas a herramientas funcionan en esta build.
-- Razonamiento multi-paso y agentes, con precision ajustable mediante el numero de loops (1 a 4).
-- Matematicas: la model card menciona respuesta correcta a una pregunta de matematicas en todas las builds de NetProjects.
-- Contexto largo: hasta 256K tokens validados por NVIDIA en el modelo base.
-- Capacidades multilingues: no disponible.
-- Vision y audio: no disponibles.
+- Generación de texto y razonamiento con modo de pensamiento activado por defecto (pensamiento antes de responder); se puede desactivar mediante argumentos de la plantilla de chat.
+- Soporte de tool calling / function calling: el autor confirma que las llamadas a herramientas funcionan en esta build y que todas las builds de NetProjects respondieron correctamente a una llamada de herramienta de prueba.
+- Ajuste del compromiso precisión/velocidad en tiempo de arranque o entre peticiones mediante `DORY2_LOOPS` (1-4 bucles), `n_recurrent_loops` o `model.set_loops()`.
+- Contexto largo: NVIDIA validó contextos de hasta 256K tokens en el modelo base.
+- Matemáticas: NVIDIA reporta 94,6 en AIME25 a 4 bucles; el autor indica que todas las builds de la tabla resolvieron una pregunta de matemáticas.
+- Ingeniería de software: NVIDIA reporta 65,5 en SWE-bench Verified a 4 bucles.
+- Capacidad multilingüe: no disponible (idiomas no especificados en la información).
+- Despliegue como servidor compatible con la API de OpenAI mediante `mlx_lm.server`.
 
 ## Casos de uso
 
-- Asistente local de razonamiento en Mac: ejecutar el modelo con 3 o 4 loops en un MacBook con Apple Silicon para resolver problemas de matematicas y logica sin conexion, aprovechando que el checkpoint ocupa 1,55 GB y 2,2 GB de memoria pico.
-- Agente con tool calling en local: usar `mlx_lm.server` en modo compatible con OpenAI para exponer el modelo a un orquestador de agentes que necesite llamadas a funciones, con `DORY2_LOOPS=4` cuando la precision importa.
-- Procesamiento de documentos largos: aprovechar el contexto de hasta 256K tokens del modelo base para resumir o consultar repositorios de codigo y documentacion extensa en una sola pasada.
-- Generacion de codigo asistida en el portatil: integrar el modelo en un flujo de edicion de codigo local con MLX, ajustando el numero de loops segun latencia tolerada (1 loop para maxima velocidad, 3-4 para mayor exactitud).
-- Prototipado de agentes multi-paso en investigacion: comparar el comportamiento del modelo a 1, 2, 3 y 4 loops sin cambiar de checkpoint, util para estudiar el compromiso precision-coste computacional en modelos looped.
-- Despliegue en entornos con memoria muy limitada: usar la build de 2,5 bits en Macs con poca memoria unificada donde una build de 8 bits (4,39 GB, 5,1 GB pico) no cabria, aceptando la perdida de fidelidad frente al bf16 (KL 0,192).
+- Asistente de razonamiento y matemáticas en local: usar la build con `DORY2_LOOPS=4` en un Mac para preguntas de matemáticas competitivas y problemas de múltiples pasos; el modelo base reporta 94,6 en AIME25 a 4 bucles y el modo de pensamiento viene activado por defecto.
+- Agente de programación con tool calling: lanzar `mlx_lm.server` en modo compatible con OpenAI y conectar un cliente agéntico (edición de ficheros, ejecución de comandos) aprovechando el soporte de llamadas a herramientas y el rendimiento de SWE-bench Verified (65,5 a 4 bucles).
+- Prototipado de aplicaciones de IA en Apple Silicon sin GPU dedicada: la build ocupa 1,55 GB en disco y 2,2 GB de pico de memoria a 2 bucles, por lo que cabe en Macs con 8 GB de memoria unificada y permite probar modelos de razonamiento en portátiles.
+- Atención al cliente o chat multi-turno con contexto extenso: el modelo base valida hasta 256K tokens de contexto y la build soporta peticiones conversacionales; para conversaciones largas conviene usar 2-3 bucles y reconstruir la caché de prompt tras cambiar el número de bucles.
+- Inferencia de baja latencia en servicios locales: con 103 tok/s a 2 bucles (M5 Max, 128 GB) y 1 bucle para máxima velocidad, es adecuado para servicios personales o de equipo con poca concurrencia donde importa más el coste cero de GPU que el throughput agregado.
+- Evaluación comparativa de cuantizaciones: el modelo de bucles permite estudiar cómo afecta el número de pasadas a la calidad de una cuantización agresiva (la tabla del autor muestra métricas de coincidencia de siguiente token y KL a 2 y 4 bucles), útil para investigadores que analizan compresión de modelos.
+- Generación de documentación o código en flujos CI de un equipo de desarrollo macOS: integrable como servidor OpenAI-compatible dentro de scripts o pipelines que corren en estaciones Apple Silicon sin acceso a GPUs externas.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card de NVIDIA para el modelo base (la tabla de la model card de NetProjects aparece truncada en la informacion proporcionada):
+No se han publicado resultados de benchmarks en la información disponible para esta build cuantizada en AIME25, SWE-bench Verified, MMLU, HumanEval o GSM8K. Las únicas métricas disponibles son las del autor sobre fidelidad frente al bf16 y velocidad en un MacBook Pro M5 Max (128 GB), medidas el 23 de diciembre de 2026 (coincidencia de siguiente token y KL sobre 8.192 posiciones de documentos y código no usados para crear las builds; velocidad para una petición de 128 tokens):
 
-| Benchmark | 1 loop | 2 loops | 4 loops |
-|---|---|---|---|
-| AIME25 | no disponible | no disponible | 94,6 |
-| SWE-bench Verified | no disponible | no disponible | 65,5 |
+| Build | Tamano | Mismo siguiente token, 2 bucles | Mismo siguiente token, 4 bucles | KL, 2 bucles | KL, 4 bucles | Velocidad a 2 bucles | Memoria pico |
+|---|---|---|---|---|---|---|---|
+| 8-bit | 4,39 GB | 98,3 % | 98,1 % | 0,002 | 0,001 | 77 tok/s | 5,1 GB |
+| 6-bit (recomendada) | 3,41 GB | 96,3 % | 96,2 % | 0,006 | 0,006 | 88 tok/s | 4,1 GB |
+| 4-bit LayerFit | 2,40 GB | 90,1 % | 90,5 % | 0,051 | 0,050 | 116 tok/s | 3,1 GB |
+| 4-bit plana | 2,42 GB | 86,9 % | 87,3 % | 0,081 | 0,079 | 115 tok/s | 3,1 GB |
+| 3-bit LayerFit TCQ | 1,75 GB | 85,2 % | 84,9 % | 0,114 | 0,112 | 103 tok/s | 2,4 GB |
+| 3-bit LayerFit | 1,91 GB | 79,7 % | 79,6 % | 0,258 | 0,266 | 129 tok/s | 2,6 GB |
+| 3-bit plana | 1,92 GB | 74,4 % | 76,0 % | 0,334 | 0,324 | – | – |
+| **2,5-bit LayerFit TCQ (esta build)** | 1,55 GB | 80,7 % | 81,2 % | 0,192 | 0,189 | 103 tok/s | 2,2 GB |
+| 2-bit LayerFit TCQ | 1,36 GB | 75,2 % | 75,7 % | 0,350 | 0,344 | 107 tok/s | 2,0 GB |
+| 2-bit plana | 1,43 GB | 37,4 % | 38,6 % | 2,417 | 2,351 | – | – |
 
-Metricas de fidelidad de esta build frente al bf16, medidas por NetProjects en un MacBook Pro M5 Max (128 GB) el 23 de diciembre de 2026 sobre 8.192 posiciones de tokens de documentos y codigo no usados para construir las builds:
-
-| Metrica | Valor |
-|---|---|
-| Mismo siguiente token, 2 loops | 80,7% |
-| Mismo siguiente token, 4 loops | 81,2% |
-| KL, 2 loops | 0,192 |
-| KL, 4 loops | 0,189 |
-| Velocidad a 2 loops (1 peticion, 128 tokens) | 103 tok/s |
-| Memoria pico | 2,2 GB |
+Del modelo base, NVIDIA reporta 94,6 en AIME25 y 65,5 en SWE-bench Verified a 4 bucles; no se especifica el número de bucles al que corresponden más allá de indicar que con más bucles el rendimiento mejora.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 2,2 GB de memoria pico segun la model card (medido en Apple Silicon).
-- Hardware objetivo: Macs con Apple Silicon (la libreria es MLX); no se indica soporte para GPU NVIDIA en esta build.
-- Cabe en GPU consumer: si, en Macs con Apple Silicon; no hay datos de ejecucion en RTX 4090 u otras GPU consumer NVIDIA.
-- Opciones de despliegue: `mlx-lm==0.32.2` (`mlx_lm.generate` y `mlx_lm.server` compatible con OpenAI), con `--trust-remote-code` para cargar `dory2_tcq.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
-- Latencia y throughput: 103 tok/s a 2 loops en un MacBook Pro M5 Max (128 GB) para una peticion de 128 tokens; no disponible para otros loops o hardware.
+- Memoria: 2,2 GB de pico a 2 bucles según el autor (2,0 GB para la build de 2 bits; 2,4 GB para la de 3 bits TCQ). El tamaño del repositorio es de 1,6 GB.
+- Hardware objetivo: Macs con Apple Silicon y memoria unificada; las mediciones del autor son de un MacBook Pro M5 Max (128 GB). No hay datos de rendimiento en otras GPUs.
+- Cabe en equipos consumer Apple: con 2,2 GB de pico, encaja en Macs de 8 GB de memoria unificada.
+- Opciones de despliegue: la librería `mlx-lm==0.32.2` con `--trust-remote-code`; línea de comandos con `mlx_lm.generate`; servidor compatible con OpenAI con `mlx_lm.server`; carga desde Python con `load(...)` y `model.set_loops(n)`.
+- Latencia y throughput: 103 tok/s a 2 bucles en M5 Max (una petición de 128 tokens); 1 bucle es la opción más rápida y 3-4 bucles, las de mayor precisión. No hay datos de throughput con concurrencia.
+- No compatible con vLLM, TGI, llama.cpp ni Ollama: el formato MLX y el decodificador trellis personalizado (`dory2_tcq.py`) exigen el runtime de MLX. El autor enlaza builds GGUF en la ficha de 6 bits, pero esta build no es GGUF.
+- Número de bucles configurable con `DORY2_LOOPS` (CLI y servidor) o `n_recurrent_loops` (Python).
 
 ## Comparativa con modelos similares
 
-Builds del mismo modelo base cuantizado por NetProjects (mismo hardware de medida):
-
-| Build | Tamano | Mismo siguiente token, 2 loops | KL, 2 loops | Velocidad a 2 loops | Memoria pico |
+| Build / modelo | Tamano | Mismo siguiente token (4 bucles) | KL (4 bucles) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 8-bit | 4,39 GB | 98,3% | 0,002 | 77 tok/s | 5,1 GB |
-| 6-bit (recomendada) | 3,41 GB | 96,3% | 0,006 | 88 tok/s | 4,1 GB |
-| 4-bit LayerFit | 2,40 GB | 90,1% | 0,051 | 116 tok/s | 3,1 GB |
-| 3-bit LayerFit | 1,91 GB | 79,7% | 0,258 | 129 tok/s | 2,6 GB |
-| 2,5-bit LayerFit TCQ (esta build) | 1,55 GB | 80,7% | 0,192 | 103 tok/s | 2,2 GB |
-| 2-bit LayerFit TCQ | 1,36 GB | 75,2% | 0,350 | 107 tok/s | 2,0 GB |
-| 2-bit plano | 1,43 GB | 37,4% | 2,417 | no disponible | no disponible |
+| Esta build (2,5-bit LayerFit TCQ MLX) | 1,55 GB | 81,2 % | 0,189 | openmdw-1.1 | Hugging Face (NetProjects, MLX) |
+| 3-bit LayerFit TCQ MLX (NetProjects) | 1,75 GB | 84,9 % | 0,112 | openmdw-1.1 | Hugging Face |
+| 3-bit LayerFit MLX (NetProjects) | 1,91 GB | 79,6 % | 0,266 | openmdw-1.1 | Hugging Face |
+| 3-bit plana (mismo tamano) | 1,92 GB | 76,0 % | 0,324 | según base | Usada como referencia por el autor |
+| 2-bit LayerFit TCQ MLX (NetProjects) | 1,36 GB | 75,7 % | 0,344 | openmdw-1.1 | Hugging Face |
+| NVIDIA Dory2.0-4B BF16 (base) | No disponible en la información | Referencia | 0 | openmdw-1.1 | Hugging Face |
 
-Frente a la build 3-bit LayerFit, esta 2,5-bit TCQ es 0,36 GB mas pequena y tiene mejor KL (0,192 frente a 0,258) y mayor coincidencia de siguiente token a 2 loops (80,7% frente a 79,7%). Frente al 2-bit plano, la mejora es muy grande (80,7% frente a 37,4% de coincidencia; KL 0,192 frente a 2,417). No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
+Frente a alternativas externas de 4B en Apple Silicon (por ejemplo, modelos 4B de otras familias): no disponible, porque la información proporcionada solo cubre las builds de NetProjects y el modelo base.
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad frente al bf16: 80,7% de coincidencia de siguiente token a 2 loops y KL de 0,192; puede degradar tareas sensibles a precision.
-- La cuantizacion TCQ requiere `--trust-remote-code` y el decodificador `dory2_tcq.py` incluido en el repo; no es compatible con cargadores MLX estandar sin ese codigo personalizado.
-- Solo soportada en Apple Silicon con MLX; no hay soporte documentado para GPU NVIDIA ni para llama.cpp/Ollama.
-- El numero de loops debe fijarse al arrancar o entre peticiones (`model.set_loops`), y tras cambiarlo hay que iniciar una cache de prompt nueva.
-- El modelo base tiene el modo de pensamiento activado por defecto, lo que incrementa el numero de tokens generados salvo que se desactive.
-- Licencia openmdw-1.1 (etiqueta "other" en el repo): revisar los terminos antes de uso comercial.
-- Idiomas soportados no disponibles; no se garantiza un comportamiento multilingue.
-- Riesgo de alucinacion inherente a modelos de 4B, agravado por la cuantizacion agresiva a 2,5 bits.
-- La model card indica que el proyecto no esta afiliado a NVIDIA; LayerFit es marca registrada de NetProjects.
-- Repo con 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
+- Es una cuantización de 2,5 bits: la coincidencia de siguiente token con el bf16 es del 80,7-81,2 % y el KL es de 0,189-0,192, de modo que la calidad es claramente inferior al modelo original; el propio autor recomienda la build de 6 bits (3,41 GB) como opción de referencia y sitúa el 3-bit LayerFit TCQ (1,75 GB) por encima de esta.
+- Requiere `--trust-remote-code` y ejecuta código incluido en el repositorio (`dory2_tcq.py`, decodificador trellis y arquitectura MLX): hay que auditar o aceptar ese código antes de usarlo en producción.
+- Dependencia del ecosistema MLX: no hay ruta oficial a vLLM, llama.cpp, TGI u Ollama; el rendimiento solo está medido en Apple Silicon (M5 Max).
+- Licencia openmdw-1.1, etiquetada como "other" en Hugging Face: las condiciones completas están en el enlace de la licencia y deben revisarse antes de uso comercial; no se dispone de un resumen de restricciones en la información.
+- Idiomas soportados no especificados: no se puede asumir calidad multilingüe fuera de la documentación de NVIDIA.
+- Riesgo de alucinación estándar en modelos de 4B y mayor al cuantizar agresivamente; el modo de pensamiento incrementa el número de tokens generados y el coste por petición.
+- Cambiar el número de bucles entre peticiones exige iniciar una nueva caché de prompt.
+- Proyecto de terceros no afiliado a NVIDIA; LayerFit es una marca de NetProjects. Los resultados del modelo base (AIME25, SWE-bench) corresponden a NVIDIA y no están verificados en esta build cuantizada.
+- No se han verificado el recuento de parámetros ni la integridad de los pesos más allá de lo indicado por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-LayerFit-TCQ-MLX-2.5bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-LayerFit-TCQ-MLX-2.5bit
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Build 6-bit (recomendada, con enlaces a bf16 y GGUF): https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-6bit
-- Build 8-bit: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-8bit
-- Build 4-bit LayerFit: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-LayerFit-MLX-4bit
-- Build 3-bit LayerFit: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-LayerFit-MLX-3bit
-- Build 2-bit LayerFit TCQ: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-LayerFit-TCQ-MLX-2bit
-- Receta LayerFit: https://github.com/internet-projects/layerfit
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- NetProjects: https://netprojects.com
+- Repositorio de la receta LayerFit: https://github.com/internet-projects/layerfit
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
+- Build de referencia de 6 bits (incluye enlaces a bf16 y GGUF): https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-6bit

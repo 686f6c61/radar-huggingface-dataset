@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Václav AI es un ajuste fino (LoRA) de Qwen3.5-9B desarrollado por el usuario vbtronic, orientado a un caso de uso muy concreto: un navegador de terminal con un LLM local que indexa páginas web mediante RAG (SQLite FTS5) y responde preguntas en inglés o checo con citas a las fuentes. El modelo no busca conocimiento nuevo, sino un estilo de respuesta corto, uniforme y siempre citado, además de una frase fija para declarar cuándo la información no está en las páginas abiertas.
+Václav AI es un ajuste fino (LoRA fusionado) de Qwen3.5-9B orientado a ser un asistente de terminal con RAG integrado, desarrollado por Viktor Brunclík (vbtronic). Resuelve el problema de obtener respuestas cortas y con fuentes citadas a partir de páginas web indexadas localmente o de búsquedas web, ejecutándose íntegramente en un Mac con Apple Silicon. El repositorio incluye los pesos en formato MLX (mayoritariamente 4 bits, 5,9 GB), el adaptador LoRA original, el código del asistente y el conjunto de datos de entrenamiento.
 
-El proyecto incluye los pesos fusionados en formato MLX (mayoritariamente 4-bit, 5,9 GB), el adaptador LoRA, el código del navegador de terminal y el conjunto de datos de entrenamiento. Está pensado para ejecutarse íntegramente en un Mac con Apple Silicon y unos 8 GB de memoria libre, lo que lo convierte en un ejemplo práctico de RAG local con un modelo de 9B parámetros.
+El modelo está afinado específicamente para seleccionar pasajes relevantes de un índice SQLite FTS5 bilingüe (inglés y checo), responder con citas numeradas [1], [2], etc., y admitir explícitamente cuando la respuesta no está disponible en lugar de inventarla. El ajuste se centró en el estilo de respuesta (más breve y uniforme), no en añadir conocimiento. Requiere Python 3.11+, Apple Silicon y unos 8 GB de memoria libre.
 
-Su relevancia radica en mostrar cómo un ajuste fino pequeño (540 ejemplos, 55 minutos de entrenamiento en un M5 con 32 GB) puede modificar de forma medible el comportamiento de un modelo base en tareas de respuesta citada, sin alterar su conocimiento subyacente.
+Su relevancia radica en ser un ejemplo práctico y reproducible de pipeline RAG local completo (descarga, indexado, recuperación, generación con citas) sobre un modelo de 9B cuantizado a 4 bits, con licencia Apache 2.0 y datos de entrenamiento y scripts incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles internos no disponibles) |
-| Parametros totales | No disponible (el recuento de parametros del repo figura sin verificar) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (MLX, mayoritariamente 4-bit; 5,9 GB) |
+| Arquitectura | Transformer (Qwen3.5-9B ajustado con LoRA y fusionado) |
+| Parametros totales | 9B (heredados de Qwen3.5-9B; el repositorio indica que el recuento sin verificar no debe usarse para inferir tamano) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits (mayoritariamente); capas entrenadas almacenadas en 8 bits tras la fusion |
 | Idiomas soportados | Ingles (en) y checo (cs) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX / safetensors (pesos fusionados) + adaptador LoRA en `adapters/` |
+| Formato de pesos | MLX / safetensors (5,9 GB en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA sobre Qwen3.5-9B, cargado con la librería MLX. El adaptador publicado corresponde al checkpoint del paso 320, con el parámetro `scale` reducido de 10 a 5 en `adapter_config.json`, ya que a fuerza completa producía más errores factuales. La fusión debe hacerse con `fuse.py` del propio repositorio y no con `mlx_lm fuse`, porque recuantizar a 4 bits borraba el efecto del entrenamiento.
+El modelo parte de Qwen3.5-9B (transformer denso de 9.000 millones de parámetros) cuantizado a 4 bits en MLX. Sobre esa base se aplicó un ajuste LoRA con `mlx_lm lora`, entrenado durante unos 55 minutos en un M5 con 32 GB de RAM. El adaptador publicado corresponde al checkpoint del paso 320, con el parámetro `scale` reducido de 10 a 5 en `adapter_config.json`, lo que según el autor eliminó un error factual observado con la fuerza completa.
 
-El conjunto de entrenamiento consta de 540 ejemplos (462 de entrenamiento y 78 de validación), mitad en checo y mitad en inglés, construidos a partir de textos escritos a mano sobre 20 temas. Incluye preguntas con fuentes en el mismo idioma y en el otro, respuestas ausentes, ranking de pasajes, resúmenes y etiquetas. Los textos y respuestas fueron generados por Claude (Anthropic), no recopilados de la web. El entrenamiento completo llevó unos 55 minutos en un Apple M5 con 32 GB de memoria.
+El conjunto de entrenamiento consta de 540 ejemplos (462 de entrenamiento y 78 de validación), mitad en checo y mitad en inglés, construidos a partir de textos escritos a mano sobre 20 temas: preguntas con fuentes en el mismo idioma y en el otro, respuestas ausentes, ranking de pasajes, resúmenes y etiquetas. Los textos y respuestas fueron redactados por Claude (Anthropic), no recogidos de la web.
+
+La fusión debe realizarse con `fuse.py`, no con `mlx_lm fuse`: este último redondea a 4 bits, lo que hace desaparecer los cambios del LoRA y devuelve un modelo que responde como el Qwen original. `fuse.py` guarda las capas entrenadas en 8 bits para preservar el ajuste. El pipeline RAG asociado usa búsqueda SQLite FTS5 bilingüe, selección de pasajes por parte del modelo y generación con citas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y checo.
-- Respuestas cortas con citas numeradas a las fuentes abiertas en el navegador.
-- Declaración explícita, con una frase fija, cuando la respuesta no está en las páginas indexadas.
-- Ranking y selección de pasajes relevantes dentro de un pipeline RAG con SQLite FTS5.
-- Búsqueda bilingüe: preguntas en un idioma sobre páginas en el otro.
-- Resúmenes y generación de etiquetas (presentes en los datos de entrenamiento).
-- Integración con un navegador de terminal que gestiona URLs, enlaces, historial, recarga y bloqueo de dominios.
-- Lista corta de comprobación antifishing por frases (no es una protección real).
-- No se documentan capacidades de tool calling, agentes multi-paso ni visión.
+- Generación de texto conversacional con respuestas breves (media de 10 palabras en la evaluación) y citas numeradas de fuentes.
+- Búsqueda web autónoma (consultas a Yahoo y Wikipedia) cuando no hay página abierta en contexto.
+- Indexado y consulta de páginas web abiertas localmente mediante RAG con SQLite FTS5.
+- Selección de los pasajes más relevantes del índice antes de generar la respuesta.
+- Respuesta multilingüe: pregunta en inglés sobre página en checo y viceversa.
+- Reconocimiento explícito de respuestas ausentes con una frase fija ("no lo sé"), sin alucinar.
+- Comprensión de preguntas de seguimiento a partir de la anterior (por ejemplo, "¿y cuántos tokens ahorra?").
+- Ordenación de fuentes por fecha de publicación para preguntas sobre lo más reciente.
+- Navegación por enlaces de una página (lectura de páginas relacionadas enlazadas).
+- Comandos de terminal integrados: `search`, `links`, `back`, `reload`, `history`, `block <domain>`, `quit`.
+- Modo sin razonamiento explícito (`enable_thinking=False` en el ejemplo de Python).
 
 ## Casos de uso
 
-- Consulta de documentación técnica local: el usuario abre páginas de referencia y pregunta en inglés o checo; el modelo responde con citas a los pasajes concretos, útil para verificar APIs sin salir de la terminal.
-- Investigación rápida sobre temas de Wikipedia: con dos o tres páginas abiertas, el modelo responde preguntas cruzadas entre idiomas (pregunta en checo sobre página en inglés y viceversa).
-- Verificación de datos con trazabilidad: al mostrar siempre la fuente `[n]`, el usuario puede comprobar cada afirmación en el pasaje original, lo que reduce el riesgo de aceptar alucinaciones en contextos de estudio.
-- Asistente de lectura de artículos largos: el pipeline de ranking de pasajes permite preguntar repetidamente sobre un documento extenso sin exceder el contexto del modelo.
-- Detección de información ausente: la frase fija de "no está en las páginas" permite distinguir con claridad cuándo el modelo no tiene evidencia, algo útil en flujos automatizados que necesitan decidir si escalar a otra fuente.
-- Prototipado de RAG en local: el repositorio incluye código, datos y scripts de entrenamiento y evaluación, por lo que sirve como plantilla para construir asistentes RAG bilingües sobre Apple Silicon.
-- Navegación y extracción de enlaces: el navegador de terminal lista enlaces y permite abrirlos por número, combinable con preguntas sobre el contenido resultante.
+- Asistente de terminal para búsquedas web con fuentes: el usuario formula una pregunta y el modelo busca en la web, indexa los resultados y responde con citas [1], [2], [3], lo que permite verificar la respuesta.
+- Consulta de documentación técnica local: abrir una URL de documentación y preguntar sobre ella; el modelo indexa la página con SQLite FTS5 y responde desde los pasajes relevantes sin salir del Mac.
+- Verificación de datos con trazabilidad: en contextos donde cada afirmación debe poder rastrearse a una fuente, el modelo asocia cada respuesta a citas y admite cuando no encuentra la información en lugar de inventarla.
+- Búsqueda bilingüe inglés-checo: un usuario checo puede preguntar en checo sobre una página en inglés (y al revés), útil para consulta de documentación técnica o artículos científicos.
+- Seguimiento de preguntas recientes: al ordenar las fuentes por fecha de publicación, sirve para preguntas sobre lo más reciente (por ejemplo, "¿cuál es el último modelo X?"), como se muestra en el ejemplo del repositorio.
+- Integración en scripts y pipelines de desarrollo: mediante la API de Python (`mlx_lm.load` y `mlx_lm.generate`) se puede invocar el modelo para resumir o responder sobre páginas descargadas en un flujo de trabajo de terminal.
+- Filtrado de dominios y navegación controlada: los comandos `block <domain>`, `links` y `back` permiten restringir las fuentes y navegar por enlaces de una página concreta.
+- Evaluación de pipelines RAG: el código y los 78 ejemplos de validación publicados permiten reproducir y comparar el efecto del ajuste sobre un modelo base, útil para experimentar con RAG y LoRA en MLX.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 78 ejemplos de tres temas no presentes en los datos de entrenamiento (`evaluate.py`):
+Evaluación del autor sobre 78 ejemplos de tres temas no incluidos en el entrenamiento (`evaluate.py`):
 
 | Metrica | Qwen3.5-9B 4-bit | Václav AI |
 |---|---|---|
-| Afirma el dato correcto | 35/36 | 36/36 |
+| Afirma el hecho correcto | 35/36 | 36/36 |
 | Cita exactamente la fuente correcta | 36/36 | 36/36 |
 | Selecciona exactamente los pasajes correctos | 18/18 | 18/18 |
-| Declara en una frase fija que falta la respuesta | 0/12 | 12/12 |
-| Longitud media de respuesta | 18 palabras | 10 palabras |
+| Dice en una frase fija que falta la respuesta | 0/12 | 12/12 |
+| Longitud media de la respuesta | 18 palabras | 10 palabras |
 
-El propio autor advierte que el conjunto es pequeño y se usó para elegir el checkpoint, por lo que los números deben leerse como una comprobación de cordura y no como un benchmark. El ajuste cambió el estilo (respuestas más cortas y uniformes), no el conocimiento.
+El modelo base también reconocía las 12 respuestas ausentes, pero con una redacción más larga y variable. El autor indica que el conjunto es pequeño y se usó para elegir el checkpoint, por lo que los números deben leerse como una comprobación de cordura y no como un benchmark. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: unos 8 GB libres en un Mac con Apple Silicon; el repositorio ocupa 5,9 GB.
-- Entorno: macOS con Apple Silicon, Python 3.11 o superior y la librería MLX.
-- GPU recomendadas: Apple Silicon (M5 con 32 GB usado para el entrenamiento). No se documentan requisitos para GPU NVIDIA.
-- No se indica compatibilidad con GPU de consumo NVIDIA ni con CUDA; el formato MLX es específico de Apple.
-- Despliegue: `mlx_lm` (carga y generación), script `vaclav` para el navegador de terminal y `fuse.py` para fusionar adaptador y base. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio indica unos 8 GB de memoria libre para ejecutar el asistente con el modelo en 4 bits (5,9 GB de pesos).
+- Plataforma: requiere un Mac con Apple Silicon (MLX) y Python 3.11+; no es compatible con CUDA en esta distribución.
+- Cabe en equipos de consumo: el autor lo probó en un M5 con 32 GB durante el entrenamiento (55 minutos); la inferencia funciona con 8 GB libres.
+- Opciones de despliegue: `mlx_lm` (`load` y `generate`) y la interfaz de terminal incluida (`./vaclav`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ajuste de dominio | Licencia | Formato / plataforma |
 |---|---|---|---|---|---|
-| Václav AI | No disponible (base 9B) | No disponible | RAG citado bilingue en/checo, MLX 4-bit | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B (base) | 9B | No disponible | Modelo generalista | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B-MLX-4bit (mlx-community) | 9B | No disponible | Version cuantizada 4-bit para MLX | Apache 2.0 | Hugging Face |
+| Václav AI | 9B | No disponible | RAG con citas, EN/CS | Apache 2.0 | MLX, 4 bits |
+| Qwen3.5-9B | 9B | No disponible | Base general | Apache 2.0 | Original (no MLX) |
+| Qwen3.5-9B-MLX-4bit (mlx-community) | 9B | No disponible | General, cuantizado MLX 4 bits | Apache 2.0 | MLX, 4 bits |
 
-La comparación directa con el modelo base muestra que Václav AI no supera al base en conocimiento, sino en formato de respuesta: respuestas más cortas, citas consistentes y una frase fija para información ausente. Frente a la versión cuantizada de mlx-community, añade el adaptador LoRA entrenado y el pipeline RAG completo.
+Václav AI se distingue de Qwen3.5-9B y de la versión MLX-4bit de la comunidad por el ajuste LoRA específico para respuestas cortas con citas, la renuencia a inventar y el soporte bilingüe inglés-checo; la arquitectura base y la cuantización son las mismas que las del modelo original en MLX. No hay datos en la información proporcionada para comparar rendimiento con otros modelos de estilo similar.
 
 ## Limitaciones y advertencias
 
-- Puede equivocarse incluso con cita: en las pruebas describió el test de Turing por su forma inversa (CAPTCHA) porque ese pasaje apareció primero. Hay que verificar la fuente en temas importantes.
-- Las frases en checo son ocasionalmente torpes.
-- Las páginas que requieren JavaScript o inicio de sesión no se cargan correctamente.
-- La comprobación antifishing es solo una lista corta de frases y no constituye una protección real.
-- El conjunto de evaluación es pequeño (78 ejemplos) y se usó para seleccionar el checkpoint, por lo que los resultados no son un benchmark fiable.
-- El ajuste está orientado a un estilo muy concreto (respuestas cortas y citadas); fuera de ese formato el comportamiento puede degradarse.
-- Solo soporta inglés y checo.
-- Requiere Apple Silicon y MLX; no hay soporte documentado para CUDA ni para otros runtimes.
-- La licencia Apache 2.0 permite uso comercial, pero se debe consultar el archivo NOTICE para la atribución.
+- Alucinación con citas: el autor documenta un caso en el que, preguntado por el test de Turing, respondió que determina "si un usuario es humano o un ordenador", describiendo en realidad un CAPTCHA (un test de Turing invertido), apoyándose en un pasaje sobre CAPTCHA. Conviene verificar la fuente para cualquier uso importante.
+- Redacción irregular en checo: las frases en checo son ocasionalmente torpes.
+- Búsqueda web dependiente de servicios gratuitos sin clave de API: a veces encuentra poco o nada; en ese caso hay que pegar un enlace manualmente.
+- Páginas con JavaScript o que requieren inicio de sesión no cargan correctamente.
+- La comprobación de phishing se limita a una lista corta de frases y no constituye una protección real.
+- La evaluación del autor usa 78 ejemplos y el mismo conjunto sirvió para elegir el checkpoint: los resultados no son un benchmark independiente.
+- Licencia Apache 2.0, igual que Qwen3.5-9B, con atribución indicada en el archivo NOTICE.
+- El recuento de parámetros del repositorio está sin verificar; el tamaño real de pesos y la VRAM no deben inferirse a partir de él.
+- Solo funciona sobre Apple Silicon con MLX; no hay soporte documentado para GPU NVIDIA ni para otros motores de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vbtronic/vaclav-ai
+- Repositorio en Hugging Face: https://huggingface.co/vbtronic/vaclav-ai
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Versión MLX 4-bit del base: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
-- Licencia Apache 2.0: https://huggingface.co/vbtronic/vaclav-ai/blob/main/LICENSE
+- Modelo base cuantizado (MLX 4 bits): https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
+- Licencia: https://huggingface.co/vbtronic/vaclav-ai/blob/main/LICENSE
 - Aviso de atribución: https://huggingface.co/vbtronic/vaclav-ai/blob/main/NOTICE
+- Perfil del autor: https://huggingface.co/vbtronic
+- Ejemplo de página del asistente: https://en.wikipedia.org/wiki/Alan_Turing

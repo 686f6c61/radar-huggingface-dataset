@@ -2,94 +2,94 @@
 
 ## Resumen
 
-ThoxAir-0.5B-WaveC2-Merged es un modelo de generacion de texto de 0,5B parametros derivado de Qwen/Qwen2.5-0.5B-Instruct mediante un fine-tune LoRA de rango 32 sobre el corpus de factualidad THOX (1.246 ejemplos), cuyos pesos se han fusionado en bf16 en el modelo base. Lo publica Thox-ai, un proyecto que comercializa un asistente on-device y usa este modelo como capa de hechos y comportamiento, no como mejora de capacidades.
+ThoxAir-0.5B-WaveC2-Merged es la build de pesos fusionados del lanzamiento promocionado ThoxAir-0.5B de Thox-ai. Se trata de un ajuste fino mediante LoRA de rango 32 sobre Qwen/Qwen2.5-0.5B-Instruct, con el adaptador fusionado en los pesos base en bf16. El modelo tiene 494.032.768 parámetros y una ventana de contexto heredada de la familia Qwen2.5 (no especificada en la información disponible).
 
-El modelo se distribuye como build fusionado del release ThoxAir-0.5B y su interes practico es limitado pero concreto: sirve como asistente de dispositivo para preguntas de producto THOX y chat de modelo pequeno, con una evaluacion interna (GATE49) de 47/49 y una media de 4,837/5. La arquitectura subyacente es la de Qwen2 (transformer denso), con contexto heredado de Qwen2.5-0.5B-Instruct, licencia Apache-2.0 y pesos en safetensors y GGUF.
+Su propósito es actuar como capa de hechos y comportamiento sobre un modelo pequeño, orientado a preguntas sobre productos THOX, ayuda de dispositivo y chat de modelo pequeño. El entrenamiento se realizó sobre el corpus de factualidad THOX de 1.246 ejemplos. Según la model card, la evaluación GATE49 registró 47 de 49 aciertos con una media de 4,837 sobre 5.
 
-Es relevante ahora porque muestra un patron creciente: modelos muy pequenos especializados en factualidad y comportamiento, desplegables en CPU o GPU consumer, que delegan las preguntas fuera de dominio a un sistema de escalado (MeshStack en este caso).
+Es relevante ahora porque demuestra un patrón de despliegue en dispositivo de bajo coste (0,5B, cuantizable a GGUF) con evaluación de factualidad explícita y política de escalado a un sistema superior (MeshStack) para preguntas fuera de los hechos entrenados. El repositorio mide 1,9 GB e incluye pesos safetensors y GGUF.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2), fine-tune LoRA rango 32 fusionado en bf16 |
-| Parametros totales | 494.032.768 (0,5B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | GGUF incluido en el repo; safetensors en bf16; otras cuantizaciones no disponibles |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, según tag `qwen2`) |
+| Parámetros totales | 494.032.768 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (incluye `Q4_K_M`); safetensors en bf16 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-0.5B-Instruct, un transformer denso de la familia Qwen2 con 494 millones de parametros. Sobre esa base se aplico un fine-tune LoRA de rango 32 en precision completa, entrenado con el corpus de factualidad THOX de 1.246 ejemplos, y posteriormente se fusionaron los pesos del adaptador en los pesos base en bf16 para producir este build.
+El modelo parte de Qwen/Qwen2.5-0.5B-Instruct y aplica un ajuste fino LoRA de rango 32 en precisión completa sobre el corpus de factualidad THOX, compuesto por 1.246 ejemplos. Posteriormente, el adaptador se fusiona en los pesos base en bf16, generando esta build de pesos fusionados. No se documenta en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO adicionales.
 
-No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO. La model card describe el adaptador como una capa de hechos y comportamiento, no como una mejora de capacidades, lo que implica que las capacidades generales del modelo son las del base Qwen2.5-0.5B-Instruct. El unico mecanismo de evaluacion descrito es GATE49, una puerta de factualidad de 49 preguntas con pesos que mide respuestas verificadas, desconocidas, falsas conocidas y precios.
+La innovación relevante no es arquitectónica sino metodológica: el ajuste actúa como capa de hechos y comportamiento sobre un modelo de 0,5B, y se acompaña de una compuerta de evaluación de factualidad (GATE49, 49 preguntas) con categorías verificadas, desconocidas, falsas conocidas y precios. El resultado reportado es 47/49 con media 4,837/5, desglosado en 11/12 verificadas (4,75), 25/26 desconocidas (4,808), 10/10 falsas conocidas (5,0) y 1/1 de precios (5,0), sin fallos duros en la categoría de falsas conocidas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de Qwen2.5-0.5B-Instruct.
-- Responder preguntas de producto THOX y ayuda de dispositivo, el dominio para el que se entreno el adaptador.
-- Gestion de respuestas de declive cuando la pregunta cae fuera de los hechos aprendidos (segun la evaluacion GATE49).
-- Razonamiento basico y generacion de codigo limitados por el tamano de 0,5B, no reforzados por el fine-tune.
-- Soporte de tool calling: no disponible de forma explicita en la informacion proporcionada; depende de lo que herede del base Qwen2.5-0.5B-Instruct.
-- Capacidades de agente y razonamiento multi-paso: no disponibles como caracteristica documentada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales: no se documentan vision, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en inglés.
+- Respuesta a preguntas factuales sobre productos THOX y ayuda de dispositivo, según el rol declarado en la model card.
+- Comportamiento de rechazo o declive ante preguntas fuera de los hechos entrenados (categoría "unknown" de GATE49).
+- Chat de modelo pequeño con prompts de sistema (el repositorio incluye un Modelfile con prompt de sistema).
+- Compatibilidad con `text-generation-inference` y endpoints compatibles, según los tags del Hub.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de dispositivo on-device: el modelo responde preguntas frecuentes de producto THOX y ayuda de dispositivo desde un host emparejado, con un peso de 0,5B que permite ejecucion en CPU o GPU de gama baja.
-- Chat de modelo pequeno en local: para conversaciones cortas en ingles en entornos con recursos muy limitados (Raspberry Pi, portatiles sin GPU dedicada), usando el GGUF con Ollama.
-- Clasificacion y enrutado de consultas: usar el modelo como primer nivel que responde hechos conocidos y declina el resto, derivando a MeshStack o a un modelo mayor las preguntas fuera de dominio.
-- Prototipado de pipelines de factualidad: sirve como banco de pruebas para evaluar tecnicas de declive y control de alucinacion en modelos pequenos antes de escalar a tamanos mayores.
-- Generacion de respuestas de FAQ con control de hechos: en dominios cerrados y con un corpus de hechos acotado, el adaptador puede mantener respuestas consistentes y rechazar lo que no sabe.
-- Base para fine-tunes especificos: al estar bajo Apache-2.0 y en safetensors, se puede reentrenar con LoRA sobre dominios propios partiendo de este checkpoint fusionado.
-- Demo y educacion: ejemplo reproducible de merge de adaptadores LoRA en bf16 y despliegue con Ollama mediante Modelfile incluido en el repo.
+- Asistente en dispositivo para ThoxAir: el modelo puede responder preguntas frecuentes sobre productos THOX y ayuda básica de dispositivo en un entorno con recursos muy limitados, gracias a sus 494 millones de parámetros y a la disponibilidad de GGUF cuantizado.
+- Chat conversacional de bajo coste: integrable como chatbot ligero en inglés para consultas simples, con la ventaja de que el Modelfile y el GGUF permiten desplegarlo con Ollama o llama.cpp en CPU.
+- Filtro de declive factual: puede usarse como primera capa que reconoce preguntas fuera de su dominio y devuelve una respuesta de declive, escalando después a MeshStack, tal como recomienda la model card.
+- Prototipado de pipelines de evaluación de factualidad: el resultado GATE49 y su desglose por categorías sirven como referencia reproducible para validar compuertas de calidad en modelos pequeños.
+- Despliegue en entornos air-gapped o de borde: al ser de 1,9 GB el repositorio y existir versión GGUF `Q4_K_M`, es viable ejecutarlo en dispositivos sin GPU dedicada.
+- Base para ajustes posteriores: al ser una build fusionada en bf16 sobre Qwen2.5-0.5B-Instruct, puede servir como punto de partida para nuevos LoRA sin tener que recomponer el adaptador original.
+- Servicio de endpoints compatibles: los tags `endpoints_compatible` y `text-generation-inference` permiten exponerlo mediante una API compatible con el ecosistema Transformers.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Detalle |
+| Evaluación | Resultado | Detalle |
 |---|---|---|
-| GATE49 (factualidad, 49 preguntas) | 47/49 aprobadas, media 4,837/5 | Verificadas 11/12 (4,75); desconocidas 25/26 (4,808); falsas conocidas 10/10 (5,0); precios 1/1 (5,0) |
-| Fallos duros conocidos | 0 en la categoria known_false | Un fallo duro tecnico en una respuesta de sede en forma de declive correcta no reconocida por el detector |
-| Fallos suaves con error real | 1 | Pregunta de titulo de fundador respondida con el nombre del fundador equivocado |
+| GATE49 (factualidad, 49 preguntas) | 47/49, media 4,837/5 | Verificadas 11/12 (4,75); desconocidas 25/26 (4,808); falsas conocidas 10/10 (5,0); precios 1/1 (5,0) |
+| Fallos duros en `known_false` | 0 | Política de cero fallos duros de cualquier categoría |
+| Fallo duro restante | 1 | Respuesta de sede en forma de declive corto correcta que el detector de declive no reconoció; no afirma ningún hecho falso |
+| Fallo blando con error real | 1 | Pregunta sobre cargo de fundador respondida con el nombre de otro fundador |
+| Prueba de carga (llama.cpp, CPU x86, 2026-12-23) | Correcta | `ThoxAir-0.5B.Q4_K_M.gguf` respondió "París" a la capital de Francia; un prompt, greedy; no es una evaluación |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. GATE49 es una evaluacion interna del proyecto THOX, no un benchmark publico comparable.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, aproximadamente 1 GB de pesos mas overhead de activaciones (del orden de 1,5-2 GB en total); en GGUF Q4, alrededor de 0,3-0,5 GB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para 0,5B.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, y tambien en CPU.
-- Opciones de despliegue: Ollama (el repo incluye Modelfile y GGUF), transformers, text-generation-inference (tag text-generation-inference en el Hub), llama.cpp para el GGUF y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; con 494 millones de parámetros, la inferencia en bf16 ronda los 1 GB de pesos y en GGUF `Q4_K_M` aproximadamente 0,3-0,4 GB, más overhead de contexto.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU consumer moderna es suficiente.
+- Cabe en GPU consumer: sí, en tarjetas con 2 GB o más de VRAM en cuantización Q4; también en CPU.
+- Opciones de despliegue: Ollama (mediante el Modelfile del repositorio), llama.cpp / llama-cpp-python (probado con la versión 0.3.38), Transformers, y text-generation-inference según los tags.
+- Latencia y throughput: no disponibles; solo consta una prueba de carga en CPU x86 en la nube con un único prompt greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThoxAir-0.5B-WaveC2-Merged | 0,5B | No disponible | GATE49 47/49 (evaluacion interna) | Apache-2.0 | Hugging Face, GGUF y safetensors |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | No disponible en la informacion | No disponible | Apache-2.0 | Hugging Face |
-| Thox-ai/ThoxAir-0.5B | 0,5B | No disponible | GATE49 47/49 segun la card | Apache-2.0 | Hugging Face |
+| ThoxAir-0.5B-WaveC2-Merged | 494M | No disponible | Apache-2.0 | Público en HF (1.370 descargas) | Ajuste LoRA de factualidad sobre Qwen2.5-0.5B-Instruct |
+| Qwen/Qwen2.5-0.5B-Instruct | ~0,5B | No disponible en esta ficha | Apache-2.0 | Público en HF | Modelo base; capacidades generales, sin la capa de hechos THOX |
+| Thox-ai/ThoxAir-0.5B | ~0,5B | No disponible | Apache-2.0 | Público en HF | Repositorio canónico del lanzamiento promocionado; esta build es la fuente fusionada |
 
-El modelo es un derivado directo de Qwen2.5-0.5B-Instruct, por lo que la comparativa natural es contra su propio base y contra el release canonico ThoxAir-0.5B, del que este repo es el build fusionado. No se dispone de datos de benchmarks publicos que permitan compararlo con otros modelos de 0,5B como SmolLM2-360M o Gemma-2-2B.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5B: capacidad muy limitada por diseno; el adaptador anade hechos y comportamiento, no capacidades nuevas.
-- Riesgo de fabricacion elevado: la propia card senala que los modelos pequenos son el nivel mas propenso a fabricar en el historial de evaluaciones de THOX; los fallos medidos (un nombre de fundador equivocado) son sus limites conocidos.
-- Idioma: solo ingles; no hay soporte multilingue documentado.
-- Contexto: la longitud de contexto no esta documentada en esta ficha; conviene verificar la del base Qwen2.5-0.5B-Instruct antes de usarlo en conversaciones largas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y el adaptador deben cumplir las condiciones de atribucion correspondientes.
-- Caveat de produccion: la card recomienda emparejar las superficies desplegadas con escalado MeshStack para preguntas fuera de los hechos entrenados; sin ese escalado, el modelo debe tratarse como un asistente de dominio cerrado.
-- Nota de visibilidad: la card indica que el repositorio es publico desde el 2026-12-23; el texto que lo describe como privado o interno refleja su estado anterior y no aplica.
-- Evaluacion: GATE49 es una prueba interna de 49 preguntas; no sustituye a una evaluacion publica independiente.
+- Modelo de 0,5B: capacidad intrínsecamente limitada por diseño; el adaptador es una capa de hechos y comportamiento, no una mejora de capacidad.
+- Los modelos pequeños son el nivel más propenso a fabricaciones en el historial de compuertas de THOX; los fallos medidos en GATE49 son los límites conocidos de esta build.
+- Un fallo duro técnico por detección de declive (respuesta correcta no reconocida) y un fallo blando con error real (nombre de fundador incorrecto).
+- Solo inglés; no se documenta soporte multilingüe.
+- Longitud de contexto no especificada en la información disponible.
+- Riesgo de alucinación en preguntas fuera de los 1.246 ejemplos del corpus de hechos; la model card recomienda emparejar las superficies desplegadas con escalado a MeshStack.
+- Restricciones de licencia: Apache-2.0 cubre el ajuste fino de THOX y las adiciones del repositorio; el uso comercial está permitido bajo los términos de Apache-2.0.
+- La model card advierte de que el texto que describía el repositorio como privado o interno corresponde a su estado en el momento de redacción; el repositorio es público desde el 2026-12-23, pero los límites de uso y la licencia siguen vigentes.
+- Las instrucciones de Ollama del README no fueron ejecutadas por el autor; solo se verificó la carga del GGUF en llama.cpp con un prompt greedy.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxAir-0.5B-WaveC2-Merged
-- Release canonico ThoxAir-0.5B: https://huggingface.co/Thox-ai/ThoxAir-0.5B
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxAir-0.5B-WaveC2-Merged
+- Repositorio canónico del lanzamiento: https://huggingface.co/Thox-ai/ThoxAir-0.5B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio del autor en Hugging Face: https://huggingface.co/Thox-ai

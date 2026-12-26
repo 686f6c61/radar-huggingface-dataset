@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "ArgoSA/D-FINE-seg-pose",
+  "slug": "argosa-d-fine-seg-pose",
+  "author": "ArgoSA",
+  "url": "https://huggingface.co/ArgoSA/D-FINE-seg-pose",
+  "created_at": "2026-12-26T14:35:23.000Z",
+  "updated_at": "2026-12-26T14:35:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "keypoint-detection",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "pose-estimation",
+    "keypoint-detection",
+    "human-pose",
+    "real-time",
+    "detection-transformer",
+    "d-fine",
+    "tensorrt",
+    "openvino",
+    "coreml",
+    "arxiv:2410.13842",
+    "arxiv:2602.23043",
+    "en",
+    "dataset:coco",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 571646587,
+  "storage_human": "572 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Keypoint Detection",
+      "dataset": "COCO",
+      "metric": "Keypoint AP (val2017)",
+      "value": 55.87
+    },
+    {
+      "task": "Keypoint Detection",
+      "dataset": "COCO",
+      "metric": "Keypoint AP (val2017)",
+      "value": 66.68
+    },
+    {
+      "task": "Keypoint Detection",
+      "dataset": "COCO",
+      "metric": "Keypoint AP (val2017)",
+      "value": 68.77
+    },
+    {
+      "task": "Keypoint Detection",
+      "dataset": "COCO",
+      "metric": "Keypoint AP (val2017)",
+      "value": 70.25
+    },
+    {
+      "task": "Keypoint Detection",
+      "dataset": "COCO",
+      "metric": "Keypoint AP (val2017)",
+      "value": 70.99
+    }
+  ],
+  "sources": []
+}

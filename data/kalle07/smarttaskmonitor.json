@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "kalle07/SmartTaskMonitor",
+  "slug": "kalle07-smarttaskmonitor",
+  "author": "kalle07",
+  "url": "https://huggingface.co/kalle07/SmartTaskMonitor",
+  "created_at": "2025-06-23T11:06:04.000Z",
+  "updated_at": "2026-12-26T19:09:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "de"
+  ],
+  "tags": [
+    "smarttasktool",
+    "en",
+    "de",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 348092186,
+  "storage_human": "348 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

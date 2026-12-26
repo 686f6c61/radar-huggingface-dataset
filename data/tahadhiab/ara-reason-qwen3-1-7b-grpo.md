@@ -2,106 +2,115 @@
 
 ## Resumen
 
-`ara-reason-qwen3-1.7b-grpo` es un ajuste fino del modelo `unsloth/Qwen3-1.7B` orientado al razonamiento matemático en árabe. Lo desarrolla Taha Mohammed Mohammed Saleh Dhiab (usuario `tahadhiab`) y se publica como adaptador PEFT con pesos fusionados y cuantizaciones GGUF. El entrenamiento emplea Group Relative Policy Optimization (GRPO) sobre el conjunto `IFM/Arabic-gsm8k_verified` (7.473 ejemplos de entrenamiento y 1.306 de test, con verificación de ausencia de fuga train/test mediante SHA-256).
+`ara-reason-qwen3-1.7b-grpo` es un ajuste fino del modelo Qwen3-1.7B de Alibaba (distribuido en formato Unsloth) especializado en razonamiento matematico en arabe mediante Group Relative Policy Optimization (GRPO). Lo desarrolla Taha Mohammed Mohammed Saleh Dhiab bajo el identificador `tahadhiab`, y resuelve un problema concreto: que un modelo de 1.7 mil millones de parametros genere cadenas de razonamiento en arabe estandar moderno (MSA) sin contaminacion de ingles, algo que los modelos base multilingues raramente garantizan en idiomas de baja representacion.
 
-El objetivo del modelo es resolver problemas aritméticos de tipo GSM8K formulados en árabe manteniendo el razonamiento intermedio (etiquetas think) en árabe estándar moderno y emitiendo la respuesta final dentro de etiquetas answer. La versión publicada como principal (`v1.1.0`, SFT + Arabic-GRPO) prioriza la pureza lingüística y el cumplimiento de formato sobre la precisión bruta: alcanza un 98,85 % de cumplimiento de formato y un 98,61 % de pureza de árabe en el bloque de razonamiento, con una precisión del 38,97 % en el test.
+El modelo se entrena sobre `IFM/Arabic-gsm8k_verified`, un corpus de 7.473 ejemplos de entrenamiento y 1.306 de test con verificacion de no solapamiento via SHA-256. Su relevancia actual reside en la combinacion de tres factores: es desplegable en CPU y dispositivos Android con la cuantizacion `Q4_K_M` (~1.11 GB de RAM), alcanza un 98,85% de cumplimiento de formato y un 98,61% de pureza linguistica arabe en la etiqueta think, y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones.
 
-Su relevancia actual radica en que demuestra que un modelo de 1,7B parámetros puede ejecutarse totalmente offline en CPU y dispositivos Android (la cuantización Q4_K_M ocupa unos 1,11 GB de RAM) ofreciendo razonamiento matemático en árabe con formato estructurado, algo poco habitual en el ecosistema open source para esa lengua.
+La arquitectura es la de Qwen3-1.7B, un transformer denso con modo de razonamiento estructurado, y la longitud de contexto del modelo base no se detalla en la ficha del autor, por lo que se reporta como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-1.7B) con adaptador LoRA entrenado mediante GRPO |
-| Parametros totales | 1,7B (modelo base); el recuento exacto de parámetros del adaptador no está verificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (recomendada para CPU/edge/Android) y Q8_0; además safetensors del adaptador y pesos fusionados |
-| Idiomas soportados | Árabe (`ar`) |
+| Arquitectura | Transformer denso (base Qwen3-1.7B) con modo de razonamiento estructurado |
+| Parametros totales | 1.700 millones (modelo base; recuento sin verificar) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF `Q4_K_M` y `Q8_0` (ademas de adaptador LoRA PEFT en safetensors) |
+| Idiomas soportados | Arabe (ar); el modelo base es multilingue pero el ajuste esta orientado a arabe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA y pesos fusionados), GGUF |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT), GGUF (`Q4_K_M`, `Q8_0`) |
+
+Tamano del repositorio: 12.8 GB. Descargas historicas: 1.612. Fecha de creacion: 2026-12-14. Ultima actualizacion: 2026-12-26.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3-1.7B`, un transformer decoder-only de 1,7B parámetros de la familia Qwen3. Sobre esa base se aplica un adaptador LoRA (librería `peft`) entrenado con Group Relative Policy Optimization (GRPO), una variante de optimización por política con recompensas relativas por grupo que no requiere un modelo crítico separado. El conjunto de datos es `IFM/Arabic-gsm8k_verified`, con 7.473 ejemplos de entrenamiento y 1.306 de test; el autor declara verificación de ausencia de solapamiento train/test mediante hashes SHA-256.
+El modelo parte de `unsloth/Qwen3-1.7B`, una version optimizada del Qwen3-1.7B de Alibaba. Sobre esa base se aplica un ajuste fino con Group Relative Policy Optimization (GRPO), una variante de optimizacion de politica que agrupa muestras y compara recompensas relativas dentro del grupo en lugar de usar un modelo critico independiente. La autoria reporta un regimen de entrenamiento en tres variantes: baseline `v0.2.0` (Qwen3-1.7B), GRPO-only `v1.0.0` y SFT mas Arabic-GRPO `v1.1.0`, con un ablation de tres vias cuyo diagrama se publica en el repositorio.
 
-Se documentan tres variantes en la ablación: baseline `v0.2.0`, GRPO puro `v1.0.0` y SFT + Arabic-GRPO `v1.1.0`. La variante `v1.0.0` maximiza la precisión (53,06 %) pero produce razonamiento en inglés y un cumplimiento de formato del 70,29 %; la `v1.1.0` añade una fase SFT que fuerza el razonamiento en árabe estándar y el formato `<answer>...</answer>`, sacrificando precisión (38,97 %) a cambio de 98,85 % de cumplimiento de formato y 98,61 % de pureza de árabe. La longitud media del bloque think se reduce de 231,5 a 199,4 caracteres.
+El conjunto de datos es `IFM/Arabic-gsm8k_verified`, con 7.473 ejemplos de entrenamiento y 1.306 de test; la verificacion de ausencia de fuga train/test se realizo con SHA-256. El artefacto distribuido corresponde a la version `v1.1.0` (SFT + Arabic-GRPO), que prioriza pureza linguistica y cumplimiento de formato sobre precision maxima de respuesta: la variante `v1.0.0` (GRPO-only) alcanza 53,06% de precision pero con cadenas think en ingles, mientras que `v1.1.0` obtiene 38,97% de precision con 98,61% de pureza arabe.
+
+El formato de salida entrenado es explicito: una etiqueta think que contiene el razonamiento paso a paso en arabe estandar moderno y una etiqueta answer que contiene unicamente la respuesta numerica final. La longitud media de la cadena think es de 199,4 caracteres en `v1.1.0`, frente a 231,5 del baseline y 637,0 de `v1.0.0`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático paso a paso en árabe estándar moderno.
-- Resolución de problemas aritméticos de enunciado (estilo GSM8K) con respuesta numérica final.
-- Emisión estructurada de razonamiento y respuesta mediante etiquetas think y answer.
-- Modo de razonamiento explícito (thinking) con control de idioma del bloque intermedio.
-- Conversación multi-turno básica en formato chat (`<|im_start|>` / `<|im_end|>`).
-- Ejecución offline en CPU y Android mediante GGUF y llama.cpp/Ollama.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generacion de cadenas de razonamiento matematico paso a paso en arabe estandar moderno dentro de etiquetas think.
+- Emision de respuesta final numerica aislada dentro de etiquetas answer, con 98,85% de cumplimiento de formato en el test set.
+- Razonamiento aritmetico y de problemas verbales al estilo GSM8K en ingles estrechamente ligado a la formulacion arabe.
+- Conversacion multi-turno (pipeline `text-generation`, etiqueta conversacional) con plantilla de chat estilo Qwen (`<|im_start|>system` / `<|im_start|>user` / `<|im_start|>assistant`).
+- Capacidad multilingue heredada del modelo base Qwen3, aunque el ajuste esta optimizado para arabe y penaliza la fuga de ingles en el razonamiento.
+- Inferencia offline en CPU y Android mediante GGUF `Q4_K_M`, integrable en `llama.cpp` y Ollama.
+- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Tutoría matemática offline en árabe: el modelo explica paso a paso en árabe estándar dentro de las etiquetas think y da la respuesta numérica en answer, lo que permite integrarlo en aplicaciones educativas sin conexión en regiones con conectividad limitada.
-- Aplicaciones Android on-device: la cuantización Q4_K_M (1,11 GB) se integra en apps nativas con llama.cpp (el autor lo demuestra en su app SilentExec) para asistencia aritmética totalmente local.
-- Evaluación de razonamiento en árabe: sirve como referencia reproducible para medir precisión, pureza lingüística y cumplimiento de formato en benchmarks tipo Arabic GSM8K.
-- Procesamiento por lotes en servidores sin GPU: con GGUF Q4_K_M o Q8_0 se puede desplegar en CPU para corregir ejercicios escolares en árabe a bajo coste.
-- Investigación en RL para modelos pequeños: el repositorio incluye curvas de recompensa, ablación de tres vías y ficheros de procedencia de evaluación, útil para estudiar GRPO en modelos de 1,7B.
-- Filtrado y normalización de enunciados matemáticos en árabe: el formato estructurado de salida facilita extraer la respuesta numérica de forma programática en pipelines de datos.
-- Demostración interactiva: el Space asociado permite probar el modelo sin infraestructura propia para validar su comportamiento antes de integrarlo.
+- Tutoria matematica en arabe para educacion secundaria: el modelo emite el razonamiento en MSA paso a paso antes de la respuesta, lo que permite mostrar el proceso al alumnado con un 98,61% de pureza linguistica arabe y sin fugas de ingles.
+- Inferencia en dispositivo movil sin conexion: con `ara-reason-qwen3-1.7b-grpo-Q4_K_M.gguf` (~1.11 GB) se ejecuta en Android via `llama.cpp` (por ejemplo, la integracion de la app SilentExec), util en entornos con conectividad intermitente o requisitos de privacidad.
+- Asistente de ejercicios en aplicaciones educativas de mercado arabofono: el cumplimiento de formato del 98,85% permite parsear de forma fiable la etiqueta answer y validar la respuesta del usuario de forma automatica.
+- Generacion de datasets sinteticos de razonamiento arabe: la salida estructurada (razonamiento en MSA mas respuesta aislada) sirve como material de entrenamiento para modelos mayores o para SFT posterior.
+- Correccion automatica de soluciones numericas: el modelo puede comparar la respuesta del estudiante con su propio resultado y exponer el paso discrepante dentro de la cadena think.
+- Investigacion en RL para idiomas de baja representacion: el repositorio publica curvas de recompensa, ablation de tres vias y ficheros de procedencia de evaluacion (`eval_results/*.jsonl`, `eval_manifest.json`), lo que lo convierte en una referencia reproducible para experimentos GRPO en arabe.
+- Despliegue en servidores modestos o contenedores: con 1.7B de parametros y cuantizacion de 8 bits cabe en una GPU consumer, lo que permite servir un modelo de razonamiento arabe dedicado sin infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre `IFM/Arabic-gsm8k_verified` (split test, N = 1.306):
+Resultados declarados por el autor sobre `IFM/Arabic-gsm8k_verified` (split `test`, N = 1.306). La metrica principal del model-index (accuracy, 38,97%, `verified: false`) corresponde a la version `v1.1.0` (SFT + Arabic-GRPO).
 
-| Metrica | Baseline v0.2.0 | GRPO v1.0.0 | SFT+GRPO v1.1.0 | Delta v1.1 vs baseline |
+| Metrica | Baseline `v0.2.0` | GRPO-only `v1.0.0` | SFT+Arabic-GRPO `v1.1.0` | Delta `v1.1` vs `v0.2` |
 |---|---|---|---|---|
-| Precision (IC 95 %) | 37,83 % [35,07; 40,51] | 53,06 % [50,54; 55,59] | 38,97 % [36,22; 41,65] | +1,15 pp |
-| Cumplimiento de formato | 19,91 % | 70,29 % | 98,85 % | +78,94 pp |
-| Pureza de arabe en think | 0,19 % | 0,94 % | 98,61 % | +98,42 pp |
-| Fuga de ingles en think | 19,91 % | 70,29 % | 0,92 % | -18,99 pp |
-| Fuga de CJK en think | 0,00 % | 0,00 % | 0,08 % | +0,08 pp |
-| Longitud media de think (caracteres) | 231,5 | 637,0 | 199,4 | -32,1 |
-| Consistencia linguistica arabe media | 0,0007 | no disponible | 0,3941 | +0,3934 |
+| Precision (IC 95%) | 37,83% [35,07%, 40,51%] | 53,06% [50,54%, 55,59%] | 38,97% [36,22%, 41,65%] | +1,15 pp |
+| Cumplimiento de formato | 19,91% | 70,29% | 98,85% | +78,94 pp |
+| Pureza arabe (think) | 0,19% | 0,94% | 98,61% | +98,42 pp |
+| Fuga de ingles (think) | 19,91% | 70,29% | 0,92% | -18,99 pp |
+| Fuga CJK (think) | 0,00% | 0,00% | 0,08% | +0,08 pp |
+| Longitud media think (chars) | 231,5 | 637,0 | 199,4 | -32,1 |
+| Consistencia arabe media | 0,0007 | no disponible | 0,3941 | +0,3934 |
 
-El `model-index` de la model card declara únicamente la precisión de 38,97 % para la versión publicada. No hay datos de MMLU, HumanEval ni otros benchmarks generales en la información disponible.
+Los intervalos de confianza al 95% se calculan por bootstrap. La variante `v1.0.0` obtiene una precision notablemente superior (53,06%) a costa de un razonamiento en ingles (70,29% de fuga), mientras que `v1.1.0` sacrifica precision por coherencia linguistica. No se han publicado resultados de benchmarks en la informacion disponible para tareas distintas de GSM8K arabe (MMLU, HumanEval, GSM8K ingles, etc.).
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: la cuantización Q4_K_M ocupa unos 1,11 GB y el autor indica que se ejecuta en CPU de consumo y Android con ese consumo de memoria; Q8_0 requiere aproximadamente el doble (estimación no confirmada en la documentación).
-- GPU recomendadas: no disponible; el modelo está pensado para CPU y edge, aunque puede ejecutarse en cualquier GPU con llama.cpp o vLLM (no verificado).
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM usando GGUF, aunque no hay cifras oficiales.
-- Opciones de despliegue: Ollama (Modelfile incluido), llama.cpp (`llama-cli -hf tahadhiab/ara-reason-qwen3-1.7b-grpo:Q4_K_M`), interfaz Gradio local (`space/app.py`) y pesos PEFT/safetensors para carga con la librería `peft`.
+- VRAM estimada: aproximadamente 1,11 GB de RAM con `Q4_K_M` segun la model card; no se reporta cifra para `Q8_0` ni para el adaptador LoRA en precision nativa (fp16/bf16).
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano (1.7B), una RTX 4090, A100 o H100 ejecutarian el modelo con holgura, pero no hay datos oficiales de latencia ni throughput.
+- GPU consumer: si cabe; el autor menciona explicitamente ejecucion en CPU de consumo y dispositivos Android con el GGUF de 4 bits.
+- Opciones de despliegue: Ollama (Modelfile incluido), `llama.cpp` (`llama-cli -hf tahadhiab/ara-reason-qwen3-1.7b-grpo:Q4_K_M`), interfaz Gradio local (`space/app.py`, dependencias en `space/requirements.txt`) y despliegue mediante adaptador PEFT sobre `unsloth/Qwen3-1.7B`.
 - Latencia y throughput: no disponibles.
+- Suite de pruebas: `pytest -v` para reproducir la evaluacion.
+- Plataformas objetivo declaradas: Desktop, Termux en Android y la app SilentExec con catologo `llama.cpp` en el dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision Arabic GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ara-reason-qwen3-1.7b-grpo (v1.1.0) | 1,7B | no disponible | 38,97 % (formato 98,85 %) | Apache 2.0 | HF + GGUF + Space |
-| ara-reason-qwen3-1.7b-grpo (v1.0.0) | 1,7B | no disponible | 53,06 % (formato 70,29 %) | Apache 2.0 | HF |
-| Qwen3-1.7B base | 1,7B | no disponible | 37,83 % (baseline del autor) | Apache 2.0 | HF |
-| Otros modelos arabes de ~1-3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay datos publicados en la informacion disponible sobre modelos comparables con cifras propias; la tabla siguiente recoge solo lo declarado en este repositorio y marca como no disponible el resto.
 
-La información proporcionada no incluye comparaciones con modelos externos de la misma categoría, por lo que no se dispone de cifras de terceros.
+| Modelo | Parametros | Contexto | Precision en Arabic GSM8K (test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ara-reason-qwen3-1.7b-grpo` v1.1.0 | 1,7B | no disponible | 38,97% (IC 95%: 36,22%-41,65%) | Apache 2.0 | Hugging Face (safetensors, GGUF, Modelfile) |
+| `ara-reason-qwen3-1.7b-grpo` v1.0.0 | 1,7B | no disponible | 53,06% (IC 95%: 50,54%-55,59%) | Apache 2.0 | Variante del mismo repositorio |
+| Baseline Qwen3-1.7B (v0.2.0) | 1,7B | no disponible | 37,83% (IC 95%: 35,07%-40,51%) | Apache 2.0 | `unsloth/Qwen3-1.7B` |
+| Otros modelos de razonamiento arabe de ~1-3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en aritmética de enunciado en árabe; su rendimiento fuera de ese dominio no está evaluado y probablemente sea limitado.
-- Existe un compromiso explícito entre precisión y pureza lingüística: la versión publicada (v1.1.0) obtiene 38,97 % de precisión, inferior al 53,06 % de la variante GRPO pura (v1.0.0).
-- Riesgo de alucinación en razonamientos matemáticos: el propio autor documenta casos de fallo cualitativos.
-- El idioma declarado es únicamente árabe; aunque la fuga de inglés se reduce al 0,92 %, no hay garantía de comportamiento correcto en otros idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3 tiene su propia licencia que debe respetarse.
-- La información de la model card es declarada por el autor sin verificación externa (el `model-index` marca `verified: false`).
-- El tamaño del repositorio (12,8 GB) incluye artefactos de entrenamiento y evaluación, no solo pesos; no debe confundirse con el tamaño del modelo.
-- No hay datos publicados de longitud de contexto efectiva ni de comportamiento en conversaciones largas.
+- La precision de respuesta (`v1.1.0`) es solo 1,15 puntos porcentuales superior al baseline, con intervalos de confianza al 95% que se solapan ampliamente (35,07-40,51 frente a 36,22-41,65); la mejora estadisticamente clara esta en formato y pureza linguistica, no en exactitud matematica.
+- Las metricas son declaradas por el autor con `verified: false` en el model-index; no hay evaluacion independiente.
+- Especializacion estrecha: el entrenamiento se limita a GSM8K arabe verificado, por lo que no hay evidencia de generalizacion a otros dominios matematicos, a otras tareas de razonamiento ni a otros idiomas.
+- Riesgo de alucinacion: como modelo de 1.7B, la tasa de error en problemas de varios pasos puede ser sustancial; el 38,97% de precision implica que casi dos de cada tres respuestas seran incorrectas en el test set oficial.
+- Fuga residual de ingles (0,92%) y de caracteres CJK (0,08%) en la cadena think, pequena pero no nula.
+- El modelo esta entrenado para devolver solo una respuesta numerica dentro de la etiqueta answer; peticiones abiertas en formato libre pueden no seguir esa plantilla sin un prompt de sistema explicito.
+- Idiomas: optimizado para arabe estandar moderno; no hay garantia de calidad en dialectos arabes.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales de copyleft, pero debe conservarse el aviso de licencia.
+- Contexto: la longitud maxima de contexto del modelo base no se documenta en la ficha, por lo que no debe asumirse un valor concreto en produccion sin verificarlo.
+- El recuento de parametros indicado por la plataforma esta sin verificar; no se deben inferir tamanos de pesos o requisitos de VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahadhiab/ara-reason-qwen3-1.7b-grpo
 - Demo interactiva (Space): https://huggingface.co/spaces/tahadhiab/ara-reason-qwen3-1.7b-demo
 - Repositorio GitHub: https://github.com/tahadeab-ai/ara-reason-grpo
-- Registro OTA: https://github.com/tahadeab-ai/edge-modelops-registry
+- Registro OTA centralizado: https://github.com/tahadeab-ai/edge-modelops-registry
 - App Android SilentExec: https://github.com/tahadeab-ai/silent-exec
+- Modelo base: https://huggingface.co/unsloth/Qwen3-1.7B
+- Dataset: https://huggingface.co/datasets/IFM/Arabic-gsm8k_verified
 - Perfil del autor en GitHub: https://github.com/tahadeab-ai
 - Perfil del autor en LinkedIn: https://www.linkedin.com/in/taha-dhiab
 - Perfil del autor en Kaggle: https://www.kaggle.com/tahadhiab
-- Modelo base: https://huggingface.co/unsloth/Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/IFM/Arabic-gsm8k_verified
+- Correo de contacto: tahadeab60@gmail.com

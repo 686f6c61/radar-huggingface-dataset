@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje generativo, sino un conjunto de block-sparse featurizers (BSF) entrenados sobre la corriente residual de `google/gemma-3-1b-pt`, el modelo base de 1.000 millones de parametros de la familia Gemma 3 de Google. Los BSF son una variante de autoencoder disperso (SAE) en la que las unidades activas se agrupan en bloques contiguos de tamano fijo, lo que impone una estructura de dispersion mas realista que la dispersion por latente individual. El autor es `chanind-goodfire` y la libreria de carga es SAELens.
+BSF Gemma 3 1B PT es una colección de block-sparse featurizers (BSF) entrenados sobre el flujo residual del modelo `google/gemma-3-1b-pt`. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista que descompone las activaciones internas del modelo base en características dispersas y agrupadas en bloques. Lo publica el usuario `chanind-goodfire` bajo la librería SAELens.
 
-El interes practico es de interpretabilidad mecanistica: estos featurizers permiten descomponer las activaciones internas de Gemma 3 1B en caracteristicas interpretables en las capas 1, 6, 12 y 19, con configuraciones que van de 16.384 a 65.536 bloques y tamanos de bloque de 4, 8 y 12 latentes. El repo ocupa 99,1 GB y agrupa decenas de variantes con distinto presupuesto de dispersion (L0 de 8 y 32 bloques), lo que permite estudiar el compromiso entre reconstruccion (FVU) y dispersión.
+El repositorio contiene decenas de variantes organizadas por capa (1, 6, 12 y 19), número de bloques (16.384, 32.768 y 65.536), tamaño de bloque (4, 8 y 12) y nivel de dispersión L0 (8 y 32 bloques activos). Cada variante es un sparse autoencoder con activación JumpReLU que mapea las activaciones del residual stream a un espacio latente de hasta 393.216 dimensiones, con métricas de reconstrucción (FVU y dCE) reportadas por el autor.
 
-Su relevancia ahora es doble: por un lado, Gemma 3 1B es un modelo pequeno y facil de ejecutar en GPU de consumo, lo que abarata los estudios de interpretabilidad a gran escala; por otro, la implementacion de BSF en SAELens todavia requiere una pull request abierta, de modo que este repo es uno de los primeros conjuntos publicos de featurizers de este tipo para un modelo de la familia Gemma 3.
+Su relevancia radica en que permite analizar y descomponer representaciones internas de Gemma 3 1B con granularidad de bloque, una aproximación más estructurada que los SAE clásicos. El repositorio ocupa 99,1 GB y requiere una versión de SAELens con soporte de block-sparse featurizers, disponible de momento solo mediante un pull request abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-sparse featurizer (SAE con activacion JumpReLU y agrupacion en bloques) sobre la corriente residual de Gemma 3 1B |
-| Parametros totales | No disponible (el repo contiene multiples variantes; el modelo base subyacente es Gemma 3 1B) |
+| Arquitectura | Sparse autoencoder con activacion JumpReLU y estructura block-sparse (featurizer), entrenado sobre el residual stream de google/gemma-3-1b-pt |
+| Parametros totales | No disponible (depende de la variante: hasta 393.216 latentes con bloques de 4 a 12) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Gemma 3 1B sobre el que se entrena) |
+| Longitud de contexto | No aplica (herramienta de interpretabilidad, no modelo generativo) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (heredados del modelo base Gemma 3 1B) |
-| Licencia | No disponible |
-| Formato de pesos | Pesos de SAELens (cargables via `SAE.from_pretrained`) |
+| Idiomas soportados | No aplica (hereda el espacio de representacion del modelo base) |
+| Licencia | no disponible |
+| Formato de pesos | Pesos compatibles con SAELens (formato concreto no disponible) |
 
-Variantes incluidas (seleccion representativa):
+Capas y puntos de enganche cubiertos: `blocks.1.hook_resid_post`, `blocks.6.hook_resid_post`, `blocks.12.hook_resid_post` y `blocks.19.hook_resid_post`.
 
-| Carpeta | Capa | Punto de hook | Bloques | Tamano de bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `layer_1/blocks_16k_size_4/l0_8` | 1 | `blocks.1.hook_resid_post` | 16.384 | 4 | 65.536 | 8,00 | 32,0 | 0,114 | 0,054 | 3 | 5 |
-| `layer_1/blocks_16k_size_12/l0_32` | 1 | `blocks.1.hook_resid_post` | 16.384 | 12 | 196.608 | 31,99 | 383,8 | 0,029 | 0,006 | 17 | 24 |
-| `layer_1/blocks_32k_size_12/l0_32` | 1 | `blocks.1.hook_resid_post` | 32.768 | 12 | 393.216 | 31,98 | 383,7 | 0,024 | 0,005 | 33 | 44 |
-| `layer_6/blocks_16k_size_8/l0_32` | 6 | `blocks.6.hook_resid_post` | 16.384 | 8 | 131.072 | 31,98 | 255,9 | 0,110 | 0,034 | 1 | 5 |
-| `layer_12/blocks_16k_size_8/l0_32` | 12 | `blocks.12.hook_resid_post` | 16.384 | 8 | 131.072 | 31,92 | 255,4 | 0,152 | 0,072 | 1 | 1 |
-| `layer_19/blocks_16k_size_12/l0_32` | 19 | `blocks.19.hook_resid_post` | 16.384 | 12 | 196.608 | 31,95 | 383,4 | 0,095 | 0,067 | 15 | 20 |
+Variantes por capa, bloques, tamano de bloque y L0: 10 en capa 1, 12 en capa 6, 8 en capa 12 y 5 en capa 19 (lista parcial en la model card).
 
 ## Arquitectura y entrenamiento
 
-Cada featurizer es un autoencoder disperso con activacion JumpReLU entrenado sobre las activaciones post-residual (`hook_resid_post`) de una capa concreta de `google/gemma-3-1b-pt`. A diferencia de un SAE clasico, donde cada latente se activa de forma independiente, un block-sparse featurizer agrupa los latentes en bloques contiguos de 4, 8 o 12 unidades y aplica la dispersion a nivel de bloque: cuando un bloque se activa, lo hacen todos sus latentes. El resultado es una representacion mas estructurada y semanticamente coherente, con un numero efectivo de latentes activos igual a L0 bloques multiplicado por el tamano de bloque (por ejemplo, 8 bloques de 8 latentes dan 64 latentes activos).
+Cada artefacto es un block-sparse featurizer: un autoencoder disperso que proyecta las activaciones del residual stream de Gemma 3 1B en un vector latente, con activacion JumpReLU y una restriccion de dispersión estructurada en bloques. Los hiperparámetros clave son el número de bloques (16.384, 32.768 o 65.536), el tamaño de bloque (4, 8 o 12 latentes por bloque) y el L0 objetivo en bloques activos (8 o 32, equivalentes a 32-384 latentes activos según la variante).
 
-El repositorio cubre cuatro capas (1, 6, 12 y 19), tres tamanos de diccionario (16.384, 32.768 y 65.536 bloques), tres tamanos de bloque (4, 8 y 12) y dos presupuestos de dispersion (L0 de 8 y 32 bloques). Las metricas reportadas incluyen FVU (fraccion de varianza no explicada), dCE en nats (cambio en la perdida de entropia cruzada al sustituir la activacion original por la reconstruida) y el numero de latentes muertos e inertes. Los mejores valores de reconstruccion aparecen en la capa 1 con diccionarios grandes: `blocks_32k_size_12/l0_32` alcanza FVU 0,024 y dCE 0,005 nats, mientras que en capas mas profundas (12 y 19) el FVU sube a 0,095-0,233 con dCE de 0,067-0,385 nats, lo que refleja la mayor dificultad de descomponer representaciones mas abstractas.
-
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de regularizacion adicionales mas alla de la propia JumpReLU y la dispersion por bloques.
+El autor reporta por variante cuatro métricas: FVU (fracción de varianza no explicada), dCE en nats (cambio en la pérdida de entropía cruzada al sustituir activaciones por la reconstrucción), y número de latentes muertos e inertes. Los mejores valores de FVU y dCE se obtienen en capa 1 con 32.768 bloques de tamaño 12 y L0 32 (FVU 0,009, dCE 0,005). Las capas más profundas (12 y 19) muestran mayor FVU y dCE, coherente con representaciones más abstractas y difíciles de reconstruir. No se detalla en la información disponible el conjunto de datos de entrenamiento, el número de tokens ni si se empleó algún tipo de regularización adicional.
 
 ## Capacidades
 
-- Extraccion de caracteristicas interpretables de las activaciones internas de Gemma 3 1B en las capas 1, 6, 12 y 19.
-- Reconstruccion de la corriente residual con niveles de error medidos (FVU entre 0,024 y 0,290 segun variante y capa).
-- Analisis de dispersion controlada: permite elegir entre L0 de 8 o 32 bloques para ajustar el compromiso entre fidelidad y esparsidad.
-- Soporte de agrupacion en bloques de 4, 8 y 12 latentes, lo que facilita el analisis de caracteristicas correlacionadas.
-- Carga programatica mediante la libreria SAELens (`SAE.from_pretrained`), con identificador de variante compuesto por capa, numero de bloques, tamano de bloque y L0.
-- No es un modelo generativo: no produce texto, no hace razonamiento ni tool calling, y no tiene capacidades multilingues propias.
+- Descomposición de activaciones del residual stream de Gemma 3 1B en características dispersas y agrupadas en bloques.
+- Interpretabilidad mecanicista: identificación de direcciones latentes activas por bloque ante entradas concretas.
+- Evaluación cuantitativa de la calidad de reconstrucción mediante FVU y dCE reportadas por variante.
+- Selección flexible de granularidad: desde 32 latentes activos (L0 8 con bloques de 4) hasta 384 latentes activos (L0 32 con bloques de 12).
+- Cobertura de cuatro profundidades del modelo (capas 1, 6, 12 y 19) para estudiar la evolución de representaciones.
+- Integración con SAELens mediante `SAE.from_pretrained`.
+- No ofrece generación de texto, tool calling ni capacidades de agente: es una herramienta de análisis.
 
 ## Casos de uso
 
-- Analisis de mecanismos en Gemma 3 1B: cargar una variante de capa 1 o 6 y proyectar las activaciones de un prompt concreto para identificar que bloques se activan ante conceptos especificos, aprovechando que el FVU bajo (0,024-0,114) garantiza que la reconstruccion es fiel.
-- Deteccion de caracteristicas latentes en tareas de seguridad: usar las variantes de capa 12 y 19, donde las representaciones son mas abstractas, para localizar direcciones asociadas a sesgos o toxicidad y monitorizar su activacion en produccion.
-- Estudio de la evolucion de representaciones entre capas: comparar las mismas entradas a traves de las variantes de capa 1, 6, 12 y 19 para trazar como un concepto se transforma a lo largo de la red, gracias a que el repo cubre cuatro profundidades con configuraciones equivalentes.
-- Seleccion de variantes para investigacion reproducible: el autor publica FVU, dCE y conteo de latentes muertos e inertes para cada configuracion, lo que permite elegir a priori la variante con mejor relacion fidelidad/esparsidad sin reentrenar.
-- Integracion en pipelines de SAELens: cargar los featurizers con `SAE.from_pretrained` dentro de notebooks o scripts de analisis, siempre que se aplique la pull request 844 de SAELens que anade soporte de block-sparse featurizers.
-- Comparacion de metodos de interpretabilidad: usar estos BSF como linea base frente a SAE clasicos entrenados sobre el mismo modelo base, comparando FVU y dCE bajo presupuestos de dispersion equivalentes.
-- Docencia y divulgacion: al estar construidos sobre un modelo de 1B parametros, permiten demostrar tecnicas de interpretabilidad en GPU de consumo sin necesidad de infraestructura grande.
+- Análisis de características en investigación de interpretabilidad: cargar una variante concreta con SAELens y examinar qué bloques se activan ante prompts específicos para estudiar cómo Gemma 3 1B representa conceptos en la capa 1 o 6.
+- Comparación entre capas: usar las variantes de las capas 1, 6, 12 y 19 para trazar cómo cambia la dispersión y la reconstrucción (FVU/dCE) a lo largo de la profundidad del modelo.
+- Auditoría de sesgos y comportamientos: inspeccionar latentes activos ante entradas sensibles para localizar direcciones asociadas a sesgos o tópicos concretos.
+- Estudio de circuitos y mecanismos: combinar la estructura por bloques con análisis de atribución para aislar subconjuntos de características correlacionadas.
+- Validación de metodologías de SAE: usar las métricas publicadas (FVU, dCE, latentes muertos e inertes) como referencia para comparar nuevos featurizers entrenados sobre el mismo modelo base.
+- Selección de hiperparámetros en experimentos propios: las 35 variantes publicadas permiten elegir el equilibrio entre granularidad (tamaño de bloque), capacidad (número de bloques) y dispersión (L0) sin reentrenar.
+- Docencia y divulgación: ilustrar cómo funciona un sparse autoencoder block-sparse sobre un modelo real de 1B de parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas proporcionadas son las de reconstruccion de los propios featurizers (FVU, dCE, latentes muertos e inertes) recogidas en la tabla de especificaciones.
+No se han publicado resultados de benchmarks en la información disponible. El autor sí publica métricas internas de reconstrucción por variante; se muestran las más representativas:
+
+| Variante | Capa | Bloques | Tamano bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| layer_1/blocks_16k_size_4/l0_8 | 1 | 16.384 | 4 | 65.536 | 8,00 | 32,0 | 0,038 | 0,054 | 3 | 5 |
+| layer_1/blocks_32k_size_12/l0_32 | 1 | 32.768 | 12 | 393.216 | 31,98 | 383,7 | 0,009 | 0,005 | 33 | 44 |
+| layer_6/blocks_32k_size_12/l0_32 | 6 | 32.768 | 12 | 393.216 | 31,98 | 383,7 | 0,017 | 0,022 | 555 | 1.103 |
+| layer_12/blocks_32k_size_8/l0_32 | 12 | 32.768 | 8 | 262.144 | 31,96 | 255,7 | 0,022 | 0,062 | 14 | 25 |
+| layer_19/blocks_16k_size_8/l0_32 | 19 | 16.384 | 8 | 131.072 | 31,97 | 255,8 | 0,074 | 0,102 | 1 | 1 |
 
 ## Requisitos de hardware
 
-- VRAM para cargar el modelo base Gemma 3 1B: aproximadamente 2-3 GB en precision completa (bf16), menos con cuantizacion.
-- VRAM para cargar un featurizer individual: depende del numero de latentes; una variante de 65.536 latentes con tamano de bloque 4 ocupa del orden de cientos de MB, mientras que las de 393.216 latentes pueden superar 1-2 GB. El repo completo ocupa 99,1 GB, por lo que no conviene descargarlo entero si solo se necesita una variante.
-- GPU recomendadas: cualquier GPU con 8 GB o mas permite ejecutar Gemma 3 1B junto con un featurizer de tamano moderado; para las variantes de 393.216 latentes se recomienda 16 GB o mas (RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4070 o RTX 4090, siempre que se elija una variante de diccionario moderado.
-- Opciones de despliegue: la carga se realiza mediante SAELens (`SAE.from_pretrained`), que requiere la pull request 844 del repositorio decoderesearch/SAELens hasta que se publique la version estable. El modelo base Gemma 3 1B se puede servir con vLLM, llama.cpp, Ollama o TGI, pero los featurizers se usan en analisis offline, no en inferencia generativa.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 99,1 GB, pero cada variante individual pesa mucho menos; el tamaño por variante no se detalla.
+- GPU recomendadas: no disponibles. Para el modelo base Gemma 3 1B se puede usar una GPU consumer, pero el featurizer y su carga en SAELens no especifican requisitos.
+- Cabe en GPU consumer: previsiblemente sí para variantes pequeñas (por ejemplo, 16k bloques de tamaño 4), pero no se confirma en la información disponible.
+- Opciones de despliegue: SAELens con soporte de block-sparse featurizers (pull request abierto en decoderesearch/SAELens, número 844). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Latentes | Dispersion | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Latentes | Dispersion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `chanind-goodfire/bsf-gemma-3-1b-pt` | Block-sparse featurizer | Gemma 3 1B | 65.536 a 393.216 | L0 de 8 o 32 bloques | No disponible | Hugging Face, requiere PR 844 de SAELens |
-| SAE clasicos para Gemma 3 1B | Sparse autoencoder | Gemma 3 1B | No disponible | L0 por latente | No disponible | No disponible en la informacion proporcionada |
-| SAE de Gemma 2 2B (referencia habitual en interpretabilidad) | Sparse autoencoder | Gemma 2 2B | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| bsf-gemma-3-1b-pt (este) | Block-sparse featurizer JumpReLU | google/gemma-3-1b-pt | Hasta 393.216 | L0 en bloques (8/32) | no disponible | Hugging Face, via SAELens (PR #844) |
+| SAE clasicos para Gemma 3 1B | Sparse autoencoder | google/gemma-3-1b-pt | No disponible | L0 en latentes | Variable | SAELens / Gemma Scope |
+| BSF para otros modelos (familia Gemma) | Block-sparse featurizer | Varios modelos Gemma | No disponible | L0 en bloques | Variable | Hugging Face, via SAELens |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos cuantitativos de comparación con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde consultas; usarlo como si fuera Gemma 3 1B es un error de categoria.
-- Requiere una version de SAELens con soporte de block-sparse featurizers, disponible solo mediante la pull request 844 en el momento de la publicacion; sin ella, la carga falla.
-- Los featurizers estan entrenados exclusivamente sobre la corriente residual de Gemma 3 1B; no son transferibles a otros modelos ni a otras arquitecturas sin reentrenamiento.
-- El FVU y el dCE empeoran notablemente en capas profundas (capa 19: FVU hasta 0,233 y dCE hasta 0,385 nats), por lo que las interpretaciones basadas en capas tardias son menos fiables.
-- Algunas variantes presentan un numero elevado de latentes muertos e inertes (por ejemplo, `layer_6/blocks_32k_size_12/l0_8` con 477 muertos y 1.444 inertes), lo que reduce la cobertura efectiva del diccionario.
-- La licencia no esta declarada en la informacion disponible; antes de un uso comercial o de redistribucion conviene verificar los terminos del repositorio y los del modelo base Gemma 3 1B.
-- El repo ocupa 99,1 GB; descargarlo completo es costoso y probablemente innecesario si solo se necesita una variante.
-- No hay informacion sobre sesgos, idiomas ni comportamiento del modelo base subyacente en esta ficha; deben consultarse en la model card de `google/gemma-3-1b-pt`.
+- Requiere una versión de SAELens con soporte de block-sparse featurizers que de momento solo existe como pull request abierto; sin ese código, la carga falla.
+- Licencia no especificada en el repositorio: verificar antes de cualquier uso, especialmente comercial o redistribución.
+- Varias variantes presentan gran número de latentes muertos e inertes (por ejemplo, 477 muertos y 1.444 inertes en layer_6/blocks_32k_size_12/l0_8), lo que limita su utilidad práctica.
+- El repo ocupa 99,1 GB: el almacenamiento y la descarga selectiva de variantes requieren planificación.
+- Las métricas FVU y dCE empeoran considerablemente en capas profundas (capa 19), por lo que la fidelidad de la descomposición es menor en esas capas.
+- No es un modelo generativo: no debe usarse para tareas de texto, código o razonamiento.
+- Los datos sobre el entrenamiento (dataset, tokens) no están documentados, lo que dificulta evaluar sesgos heredados del proceso de ajuste.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chanind-goodfire/bsf-gemma-3-1b-pt
+- Hugging Face: https://huggingface.co/chanind-goodfire/bsf-gemma-3-1b-pt
+- Pull request de SAELens con soporte BSF: https://github.com/decoderesearch/SAELens/pull/844
 - Modelo base: https://huggingface.co/google/gemma-3-1b-pt
-- Pull request de SAELens con soporte de block-sparse featurizers: https://github.com/decoderesearch/SAELens/pull/844
-- Repositorio SAELens: https://github.com/decoderesearch/SAELens

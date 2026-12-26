@@ -2,110 +2,129 @@
 
 ## Resumen
 
-NukeTorch/Muse-Glimmer-1.5-30B-INT4 es un paquete de despliegue local para Apple silicon que sirve los pesos INT4 (4 bits) del modelo Muse Glimmer 1.5 30B de Meta. No se trata de un modelo entrenado por NukeTorch, sino de una edicion (Glimmer Edition 1.0) que incluye un servidor de inferencia nativo para macOS con backend Metal, compatible con las APIs de OpenAI y Anthropic, y orientado a agentes de programacion como Claude Code u OpenCode.
+Muse-Glimmer-1.5-30B-INT4 es la distribucion cuantizada de 4 bits publicada por NukeTorch de Muse-Glimmer-1.5-30B, un modelo de lenguaje de tipo texto-a-texto desarrollado por meta-models. NukeTorch convierte los pesos originales de 16 bits a 4 bits y los acompaña de un motor propio escrito en C++ y Metal, diseñado especificamente para ejecutar el modelo en Apple silicon con aceleracion Metal. El objetivo es claro: ofrecer en un Mac un servidor local compatible con las APIs de OpenAI y de Anthropic, utilizable con agentes de programacion como Claude Code u OpenCode.
 
-El modelo base es un transformer de 30.000 millones de parametros en cuantizacion INT4 de 4 bits, con una ventana de contexto declarada de hasta 1 millon de tokens (limitada por la memoria disponible en la maquina). Incorpora un modelo auxiliar de borrador (draft model) que emplea el metodo DFlash-2 de Inco, lo que sugiere decodificacion especulativa para acelerar la generacion. El autor reporta entre 128 y 275 tokens por segundo en un M5 Max con GPU de 40 nucleos y 64 GB de memoria unificada.
+Su relevancia actual radica en que desplaza la inferencia de un modelo de 30.000 millones de parametros al hardware de sobremesa de Apple. Segun la documentacion del autor, la ventana de contexto soportada alcanza hasta 1 millon de tokens "segun lo permita la memoria", con niveles de esfuerzo de razonamiento configurables mediante el parametro `reasoning_effort` (low, medium, high y xhigh, este ultimo por defecto). El repositorio ocupa 14,0 GB en disco y el peso descargable se estima en torno a 16 GB.
 
-La relevancia actual del paquete es practica: permite ejecutar un modelo de 30B en cuantizacion 4 bits de forma privada en un Mac con Apple silicon, con soporte de tool calling, streaming, peticiones concurrentes y niveles de esfuerzo de razonamiento. El repositorio de Hugging Face no contiene pesos (tamano 0.0 GB); los pesos se descargan de los repositorios de Meta y el motor se obtiene desde GitHub.
+La licencia de los pesos es propia (`nuketorch-weights`), distinta de la del modelo base, y la del motor restringe la gratuidad a uso personal, instituciones academicas y organizaciones con menos de 10 millones de dolares. El modelo cuenta con apenas 17 descargas y ningun "me gusta" en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); el paquete incluye un modelo draft con metodo DFlash-2 para decodificacion especulativa |
-| Parametros totales | 30B (segun el nombre del modelo); parametros activos no disponibles |
+| Arquitectura | no disponible |
+| Parametros totales | 30.000 millones (segun el nombre del modelo y del base; no verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.000.000 de tokens, limitada por la memoria disponible del equipo |
-| Tipos de cuantizacion | INT4 (4 bits), pesos oficiales de Meta |
+| Longitud de contexto | Hasta 1.000.000 de tokens, condicionada por la memoria disponible |
+| Tipos de cuantizacion | 4 bits (conversion propia de NukeTorch desde los pesos de 16 bits de Meta) |
 | Idiomas soportados | no disponible |
-| Licencia | Motor: NukeTorch License, Glimmer Edition (uso gratuito personal, educativo y para organizaciones con menos de 10 millones de USD de ingresos y menos de 250 personas; evaluacion de 30 dias para el resto). Servidor y cliente: Apache 2.0. Modelo base Muse Glimmer 1.5: Apache 2.0 (Meta) |
-| Formato de pesos | Pesos INT4 de Meta descargados via `hf download` (formato exacto no disponible) |
+| Licencia | `nuketorch-weights` (licencia personalizada, `license: other`) |
+| Formato de pesos | safetensors; requiere ademas una segunda carpeta de pesos (`-DFlash2`) |
+| Motor de inferencia | NukeTorch Glimmer Edition 2.0 (C++ y Metal, exclusivo Apple silicon) |
+| Plataformas soportadas | Apple M4 y M5, macOS 27.2 o posterior (M2 y M3 no probados) |
+| Memoria recomendada | 32 GB minimo, 48 GB recomendado |
+| Version del modelo base | Muse-Glimmer-1.5-30B de meta-models |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo Muse Glimmer 1.5 30B mas alla de que es un transformer de 30B parametros en cuantizacion INT4. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo: no se indica si es un transformer denso, un mezcla de expertos (MoE), un hibrido o un modelo de espacio de estados. Tampoco se documenta el proceso de entrenamiento, el numero de tokens consumidos, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF o DPO. Todo lo conocible proviene de la informacion del modelo base (meta-models/Muse-Glimmer-1.5-30B), de la que solo consta el identificador y el parametro de tamaño.
 
-La innovacion tecnica destacable del paquete es el uso de un modelo borrador (`Muse-Glimmer-1.5-30B-INT4-assistant`) basado en el metodo DFlash-2 de Inco, que habilita decodificacion especulativa para aumentar el throughput en Apple silicon. El servidor implementa reutilizacion de prefijos en conversaciones largas ("remembers earlier prompts: a long conversation is not read again at every turn"), niveles de esfuerzo de razonamiento (`reasoning_effort` con valores low, medium, high y xhigh, siendo xhigh el predeterminado) y los parametros de muestreo recomendados por Meta: temperature 1.0, top_p 0.95 y top_k 64.
+Lo que si se documenta de forma exhaustiva es la capa de conversion y ejecucion de NukeTorch: los pesos originales de 16 bits se convierten a 4 bits con su propio flujo y se reparten en dos directorios (`4bit` y `4bit-DFlash2`) que deben descargarse en paralelo. El motor implementa decodificacion con cache de conversacion ("recuerda prompts anteriores" en lugar de releer toda la conversacion en cada turno), atencion con ventana de contexto configurable (`--max-context`), ejecucion concurrente de peticiones mediante `--lanes` (8 por defecto, ampliable a 16) y un limite de memoria con `--max-memory`. Los parametros de muestreo por defecto replican los recomendados por Meta: temperatura 1,0, top_p 0,95 y top_k 64.
 
 ## Capacidades
 
-- Generacion de texto y codigo en un servidor local para macOS con Apple silicon.
-- Tool calling / function calling, con streaming y gestion de varias peticiones concurrentes (8 por defecto, configurable con `--lanes`).
-- Integracion con agentes de programacion: compatibilidad con Claude Code (via API de Anthropic en `/v1/messages`) y OpenCode (via API compatible con OpenAI).
-- Niveles de razonamiento configurables mediante `reasoning_effort` (low, medium, high, xhigh).
-- Contexto extenso de hasta 1M tokens, sujeto a la memoria disponible.
-- Reutilizacion de prefijos para conversaciones multi-turno largas.
-- Ejecucion completamente local y privada en el Mac del usuario.
-- API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/models`) y con Anthropic (`/v1/messages`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto conversacional y de codigo, con etiquetas think para razonamiento interno cuya intensidad se ajusta con `reasoning_effort` (low, medium, high, xhigh).
+- Tool calling o function calling, con soporte de streaming y de varias peticiones simultaneas.
+- Uso como agente de programacion multi-paso, mediante integracion documentada con Claude Code y OpenCode.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/models`) y con la API de Anthropic (`/v1/messages`).
+- Interfaz web de chat en `http://127.0.0.1:8080` una vez iniciado el servidor.
+- Ventana de contexto de hasta 1 millon de tokens, limitada por la memoria del equipo, con omision de reprocesado de turnos previos en conversaciones largas.
+- Ejecucion totalmente local y privada en el Mac, sin dependencia de servicios en la nube.
+- No se documenta soporte de vision, audio ni capacidades multimodales.
 
 ## Casos de uso
 
-- Asistente de programacion local con Claude Code: el servidor expone `/v1/messages` y se conecta configurando `ANTHROPIC_BASE_URL` y `ANTHROPIC_MODEL=Muse-Glimmer-1.5-30B`. El modelo maneja tool calling y contexto largo, adecuado para tareas de edicion de codigo en repositorios.
-- Agente de codigo con OpenCode: la configuracion de `opencode.json` con `@ai-sdk/openai-compatible` apuntando a `http://127.0.0.1:8080/v1` permite usar el modelo como backend de un agente de programacion en la maquina local.
-- Generacion de codigo en pipelines de desarrollo: la API compatible con OpenAI permite sustituir llamadas a la nube por el endpoint local en scripts de generacion de tests, revisión o refactorizacion, con privacidad total del codigo.
-- Atencion al cliente o chat multi-turno con contexto largo: la reutilizacion de prefijos y la ventana de hasta 1M tokens permiten mantener conversaciones extensas sin releer todo el historial en cada turno.
-- Servidor de inferencia compartido en red local: con `--lanes 16` y `--port`, el servidor puede atender hasta 16 peticiones simultaneas desde otros equipos de la red local, util en entornos de desarrollo en equipo.
-- Evaluacion y prototipado de agentes con tool calling: el soporte de `reasoning_effort` (low a xhigh) permite ajustar el coste computacional frente a la calidad del razonamiento en tareas de varios pasos.
-- Procesamiento de documentos extensos: el contexto de hasta 1M tokens, limitado por la memoria (se recomienda 48 GB o mas), permite analizar codigo o documentacion de gran tamano en una sola peticion.
+- **Asistente de programacion local con Claude Code:** el motor expone `/v1/messages` con el esquema de la API de Anthropic, por lo que basta apuntar `ANTHROPIC_BASE_URL` al servidor local para usar Claude Code contra el modelo. Es adecuado porque evita enviar codigo propietario a terceros y permite contexto muy largo.
+- **Agente autonomo de edicion de codigo con OpenCode:** la configuracion documentada mediante proveedor compatible con OpenAI permite conectar OpenCode y trabajar en tareas de correccion y refactorizacion. Los benchmarks del autor miden especificamente "agent work with tools" y "fixing code", y las cifras de exito aumentan al desactivar el reprocesado del historial.
+- **Chat de proposito general en el portatil de un desarrollador:** con una ventana de hasta 1 millon de tokens y cache de conversacion, resulta util para discusiones largas sobre documentacion tecnicos, revisiones de diseño o analisis de repositorios extensos sin salir del equipo.
+- **Generacion de programas largos sobre repositorios completos:** la combinacion de contexto extenso y peticiones concurrentes (`--lanes`) permite procesar varios archivos o fragmentos en paralelo, lo que resulta util en tareas de sintesis y documentacion de bases de codigo.
+- **Servidor interno para equipos pequeños o laboratorios:** la licencia del motor cubre universidades y organizaciones con menos de 10 millones de dolares de ingresos, por lo que un grupo de investigacion puede montar un endpoint local compatible con OpenAI sin coste de licencia del motor.
+- **Evaluacion comparativa de motores de inferencia en Apple silicon:** el autor publica el conjunto de 40 prompts (`standard_bench_40_prompts.md`) y el informe completo con las condiciones de prueba, lo que permite reproducir y comparar NukeTorch frente a Splash, oMLX y muse-inference en un M4 Max o un M5 Max.
+- **Despliegue en entornos air-gapped:** al ejecutarse sin conexion y con los pesos en disco (unos 16 GB), encaja en entornos con restricciones de red donde no se pueden usar modelos en la nube.
 
 ## Benchmarks y rendimiento
 
-La model card publica un benchmark de velocidad (no de calidad) sobre 40 tareas de programacion en un M5 Max (GPU de 40 nucleos, 64 GB), un usuario, con thinking activado y temperature 1.0, midiendo tokens por segundo desde el primer al ultimo token:
+El autor publica cifras de velocidad de generacion (tokens por segundo) medidas de principio a fin sobre 40 tareas de codigo, con el modo de pensamiento activado, temperatura 1,0 y tres repeticiones por motor. No son benchmarks publicos tipo MMLU ni HumanEval, sino pruebas internas del propio proyecto.
 
-| Tarea (tokens/s promedio) | NukeTorch Glimmer Edition 1.0 | Splash 1.9.1 | oMLX 0.8.8 | muse-inference 0.1.0rc7 |
+**M5 Max (GPU de 40 nucleos, 64 GB), un usuario:**
+
+| Tarea | NukeTorch Glimmer 2.0 | Splash 1.9.1 | oMLX 0.8.9 | muse-inference 0.1.0rc7 |
 |---|---:|---:|---:|---:|
-| Tareas cortas de codigo | 160,8 | 133,4 | 97,7 | 84,1 |
-| Correccion de codigo | 185,4 | 156,5 | 107,0 | 76,1 |
-| Trabajo de agente con herramientas | 204,0 | 157,2 | 102,1 | 91,1 |
-| Programas largos | 159,0 | 131,2 | 90,1 | 64,4 |
-| Media de las 40 tareas | 177,3 | 144,6 | 99,2 | 78,9 |
+| Tareas cortas de codigo | 171,1 | 133,5 | 108,4 | 85,2 |
+| Correccion de codigo | 201,6 | 153,7 | 123,6 | 72,7 |
+| Trabajo con agentes y herramientas | 215,7 | 163,8 | 99,6 | 83,4 |
+| Programas largos | 163,7 | 132,1 | 101,3 | 63,9 |
+| Media de las 40 tareas | 188,0 | 145,8 | 108,2 | 76,3 |
+| Respuestas correctas | 120 de 120 | 120 de 120 | 117 de 120 | 119 de 120 |
 
-Notas del benchmark: todos los motores resolvieron todas las tareas; NukeTorch, Splash y oMLX ejecutaron cada tarea dos veces y muse-inference una vez; oMLX uso sus propios pesos oQ4e. El rango declarado en el texto es de 128 a 275 tokens por segundo en M5 Max. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+**M4 Max (GPU de 40 nucleos, 128 GB), mismos ajustes (NukeTorch dos repeticiones, el resto una):**
+
+| Tarea | NukeTorch Glimmer 2.0 | Splash 1.9.1 | oMLX 0.8.9 | muse-inference 0.1.0rc7 |
+|---|---:|---:|---:|---:|
+| Tareas cortas de codigo | 92,0 | 70,4 | 66,5 | 65,5 |
+| Correccion de codigo | 98,8 | 86,2 | 78,8 | 57,8 |
+| Trabajo con agentes y herramientas | 102,5 | 91,8 | 77,1 | 64,4 |
+| Programas largos | 87,6 | 77,0 | 67,4 | 48,7 |
+| Media de las 40 tareas | 95,2 | 81,3 | 72,4 | 59,1 |
+| Respuestas correctas | 79 de 80 | 40 de 40 | 40 de 40 | 40 de 40 |
+
+No se han publicado resultados de benchmarks de calidad estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: minimo 36 GB de memoria unificada para conversaciones cortas; se recomienda 48 GB o mas.
-- Disco: aproximadamente 18 GB para el modelo (mas el modelo borrador `Muse-Glimmer-1.5-30B-INT4-assistant`).
-- Sistema: Mac con Apple silicon y macOS 27.2 o posterior; probado en M5 Max y M4 Max.
-- GPU recomendadas: Apple M5 Max (GPU de 40 nucleos, 64 GB) y M4 Max; no se documentan requisitos para otros chips.
-- No es compatible con GPU NVIDIA ni AMD: el backend es Metal y el paquete esta disenado exclusivamente para Apple silicon.
-- Despliegue: servidor propio `nuketorch-server` (incluido en el paquete, con cliente Python via SDK de OpenAI); no consta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Opciones del servidor: `--port`, `--max-context`, `--lanes` (peticiones concurrentes, 8 por defecto) y `--max-memory` (limite en GB para impedir el arranque si el modelo cargado lo supera).
-- Latencia y throughput: 177,3 tokens/s de media en las 40 tareas del benchmark en M5 Max; rango de 128 a 275 tokens/s segun la tarea.
+- **Memoria del sistema:** 32 GB minimo, 48 GB recomendado. La ventana de contexto maxima efectiva depende de este limite: 1 millon de tokens es el maximo teorico "segun lo permita la memoria".
+- **Equipos soportados:** Apple M4 y M5 (incluidos M4 Max y M5 Max). M2 y M3 no han sido probados según el autor. Requiere macOS 27.2 o posterior.
+- **Espacio en disco:** aproximadamente 16 GB para los pesos (el repositorio en Hugging Face ocupa 14,0 GB y hay que descargar dos carpetas).
+- **GPU dedicadas (A100, H100, RTX 4090):** no aplica con el motor NukeTorch, que es exclusivo para GPU integrada de Apple con Metal. No hay informacion sobre uso en GPUs de NVIDIA.
+- **Opciones de despliegue:** `nuketorch-server` (motor propio, con las opciones `--port`, `--max-context`, `--lanes` y `--max-memory`); intercambio de API con OpenAI y Anthropic. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- **Rendimiento observado:** 188,0 tok/s de media en un M5 Max y 95,2 tok/s en un M4 Max, con picos de 215,7 y 102,5 tok/s respectivamente en tareas con herramientas. La latencia no se reporta de forma explicita.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos de 30B en cuantizacion INT4 para Apple silicon en la informacion proporcionada. La unica comparativa disponible es entre motores de inferencia ejecutando el mismo modelo (ver tabla de la seccion de benchmarks):
-
-| Aspecto | NukeTorch Glimmer Edition 1.0 | Splash 1.9.1 | oMLX 0.8.8 | muse-inference 0.1.0rc7 |
+| Caracteristica | NukeTorch Muse-Glimmer-1.5-30B-INT4 | Splash 1.9.1 (motor) | oMLX 0.8.9 (motor) | muse-inference 0.1.0rc7 (motor) |
 |---|---|---|---|---|
-| Media de tokens/s (40 tareas) | 177,3 | 144,6 | 99,2 | 78,9 |
-| Pesos usados | INT4 de Meta | INT4 de Meta | oQ4e propios | INT4 de Meta |
-| Licencia del motor | NukeTorch Glimmer Edition | no disponible | no disponible | Meta (muse-inference) |
+| Modelo ejecutado | Muse-Glimmer 1.5 30B en 4 bits | Muse-Glimmer 1.5 30B (no se detalla cuantizacion) | Muse-Glimmer 1.5 30B con sus pesos oQ4e | Muse-Glimmer 1.5 30B |
+| Plataforma | Apple silicon (M4/M5) | Apple silicon | Apple silicon | Apple silicon |
+| Media tok/s en M5 Max | 188,0 | 145,8 | 108,2 | 76,3 |
+| Media tok/s en M4 Max | 95,2 | 81,3 | 72,4 | 59,1 |
+| Aciertos en M5 Max | 120/120 | 120/120 | 117/120 | 119/120 |
+| Aciertos en M4 Max | 79/80 | 40/40 | 40/40 | 40/40 |
+| Licencia | `nuketorch-weights` (personal, academico y organizaciones < 10 M USD) | no disponible | no disponible | no disponible |
+| Disponibilidad | Hugging Face y GitHub | no disponible | no disponible | no disponible |
 
-No se han encontrado comparativas con modelos alternativos de la misma categoria (mismo tamano o misma tarea) en la informacion disponible.
+La comparativa disponible es entre motores de inferencia, no entre modelos de distinta procedencia. No se dispone de datos de otros modelos de 30.000 millones de parametros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face tiene 0.0 GB: no contiene pesos, solo la model card y enlaces. Los pesos deben descargarse de los repositorios de Meta y el motor desde GitHub.
-- La licencia del motor (NukeTorch License, Glimmer Edition) restringe el uso comercial a organizaciones con menos de 10 millones de USD de ingresos y menos de 250 personas; el resto solo dispone de 30 dias de evaluacion. Para uso comercial es necesario contactar con NukeTorch.
-- El paquete solo funciona en Apple silicon con macOS 27.2 o posterior; no hay soporte para Linux, Windows ni GPUs NVIDIA.
-- El contexto de 1M tokens es teorico: el limite real depende de la memoria disponible y de `--max-context`.
-- No hay informacion sobre idiomas soportados, sesgos conocidos ni tasas de alucinacion del modelo base.
-- No se han publicado benchmarks de calidad (razonamiento, codigo, matematicas) en la informacion disponible; solo datos de velocidad.
-- El modelo borrador DFlash-2 es de Inco y su licencia no se detalla en la model card.
-- NukeTorch no esta afiliada a Meta; el modelo base Muse Glimmer 1.5 es de Meta bajo Apache 2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- **Datos de arquitectura ausentes:** la ficha no puede detallar numero de capas, dimensiones, tipo de atencion ni composicion del dataset, porque el autor no los publica.
+- **Idiomas no declarados:** no se especifica que idiomas soporta el modelo ni su rendimiento en castellano; no hay garantia de calidad fuera del ingles.
+- **Rendimiento solo valido en su motor:** todos los benchmarks se han medido con NukeTorch Glimmer Edition 2.0; esa version "debe usarse" con estos pesos concretos, por lo que no son extrapolables a otros motores.
+- **Restricciones de licencia de los pesos:** `nuketorch-weights` con `license: other`; hay que revisar `LICENSE.md` antes de cualquier uso comercial, y no es la misma licencia que la del modelo base de Meta.
+- **Restricciones de licencia del motor:** gratuito para uso personal, escuelas y universidades y organizaciones con menos de 10 millones de dolares; cualquier otra entidad necesita autorizacion.
+- **Fragmentacion de artefactos:** los pesos estan partidos en dos repositorios (`-4bit` y `-4bit-DFlash2`) y el motor se descarga por separado desde GitHub; la instalacion depende de tres artefactos independientes que pueden quedar desalineados de version.
+- **Compatibilidad de hardware acotada:** no se soportan ni se han probado Apple M2 ni M3; Requiere macOS 27.2 o superior, lo que excluye equipos con versiones anteriores.
+- **Riesgo de alucinacion:** no se documenta ningun proceso de alineamiento ni evaluacion de seguridad, y el modelo está pensado para uso agente con acceso a herramientas, donde una alucinacion puede traducirse en ejecucion de comandos erroneos.
+- **Cifras de exito con muestra pequeña y desigual:** en el M4 Max, NukeTorch registro 79 de 80 respuestas correctas frente a 40 de 40 de los otros motores, con un numero de repeticiones distinto; la comparacion de fiabilidad no es equivalente.
+- **Adopcion muy baja:** 17 descargas y 0 likes implican poco contraste comunitario de errores y una base de usuarios minima.
+- **Concurrencia limitada:** 8 peticiones simultaneas por defecto y 16 como maximo, insuficiente para cargas de produccion con muchos usuarios.
+- **Memoria como cuello de botella real:** aunque se anuncie 1 millon de tokens de contexto, en la practica una ventana grande puede impedir el arranque en equipos de 32 GB; conviene fijar `--max-context` y `--max-memory` de forma explicita.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-INT4
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Modelo borrador: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
-- Repositorio GitHub del motor: https://github.com/NukeTorch/Muse-Glimmer-1.5-30B-INT4
-- Informe completo del benchmark: benchmark/glimmer15_30b_M5.pdf (en el repositorio)
-- Prompts del benchmark: benchmark/standard_bench_40_prompts.md (en el repositorio)
-- Metodo DFlash-2 de Inco: https://inco.ai/blog/dflash2
-- Contacto para licencia comercial: contact@nuketorch.ai
+- Modelo en Hugging Face: https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-INT4
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Repositorio y ejecutable del motor: https://github.com/NukeTorch/Muse-Glimmer-1.5-30B-4bit/releases/latest/download/NukeTorch-Glimmer-1.5-30B.tar.gz
+- Informe completo de benchmarks: https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-INT4/blob/main/benchmark/glimmer15_30b_M5.pdf
+- Prompts de prueba (40 tareas): https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-INT4/blob/main/benchmark/standard_bench_40_prompts.md
+- Licencia de los pesos: https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-INT4/blob/main/LICENSE.md
+- Pesos complementarios: https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-4bit y https://huggingface.co/NukeTorch/Muse-Glimmer-1.5-30B-4bit-DFlash2

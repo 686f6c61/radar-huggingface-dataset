@@ -1,0 +1,222 @@
+{
+  "schema": 2,
+  "id": "dleemiller/AbsoluteZero-v2-m",
+  "slug": "dleemiller-absolutezero-v2-m",
+  "author": "dleemiller",
+  "url": "https://huggingface.co/dleemiller/AbsoluteZero-v2-m",
+  "created_at": "2026-12-26T03:05:02.000Z",
+  "updated_at": "2026-12-26T10:58:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "ultrabert",
+    "cross-encoder",
+    "nli",
+    "natural-language-inference",
+    "reranking",
+    "semantic-similarity",
+    "zero-shot-classification",
+    "llm-judge",
+    "knowledge-distillation",
+    "text-classification",
+    "custom_code",
+    "en",
+    "base_model:dmis-lab/UltraBERT-150M",
+    "base_model:finetune:dmis-lab/UltraBERT-150M",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 151034883,
+  "parameters_human": "151.0M",
+  "storage_bytes": 604164876,
+  "storage_human": "604 MB",
+  "context_length": null,
+  "base_model": "dmis-lab/UltraBERT-150M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Natural Language Inference",
+      "dataset": "OpenNLI Leaderboard",
+      "metric": "Skill Index (overall)",
+      "value": 48.9
+    },
+    {
+      "task": "Natural Language Inference",
+      "dataset": "OpenNLI Leaderboard",
+      "metric": "Skill Index: NLI",
+      "value": 53.6
+    },
+    {
+      "task": "Natural Language Inference",
+      "dataset": "OpenNLI Leaderboard",
+      "metric": "Skill Index: Reasoning",
+      "value": 45.8
+    },
+    {
+      "task": "Natural Language Inference",
+      "dataset": "OpenNLI Leaderboard",
+      "metric": "Skill Index: Grounding",
+      "value": 44.6
+    },
+    {
+      "task": "Natural Language Inference",
+      "dataset": "OpenNLI Leaderboard",
+      "metric": "Skill Index: Summarization",
+      "value": 45.1
+    },
+    {
+      "task": "Natural Language Inference",
+      "dataset": "OpenNLI Leaderboard",
+      "metric": "Skill Index: Domain",
+      "value": 55.3
+    },
+    {
+      "task": "Semantic Textual Similarity",
+      "dataset": "STS Benchmark",
+      "metric": "Pearson",
+      "value": 0.891
+    },
+    {
+      "task": "Semantic Textual Similarity",
+      "dataset": "STS Benchmark",
+      "metric": "Spearman",
+      "value": 0.892
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Mean accuracy",
+      "value": 42.1
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Factuality",
+      "value": 29.3
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Precise IF",
+      "value": 36.9
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Math",
+      "value": 38.2
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Safety",
+      "value": 56.7
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Focus",
+      "value": 83.2
+    },
+    {
+      "task": "Reward Modeling",
+      "dataset": "RewardBench 2",
+      "metric": "Ties",
+      "value": 8.3
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10 (mean)",
+      "value": 0.663
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: ClimateFEVER",
+      "value": 0.392
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: DBPedia",
+      "value": 0.717
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: FEVER",
+      "value": 0.932
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: FiQA2018",
+      "value": 0.366
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: HotpotQA",
+      "value": 0.926
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: MSMARCO",
+      "value": 0.678
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: NFCorpus",
+      "value": 0.466
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: NQ",
+      "value": 0.702
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: QuoraRetrieval",
+      "value": 0.937
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: SCIDOCS",
+      "value": 0.425
+    },
+    {
+      "task": "Reranking",
+      "dataset": "NanoBEIR",
+      "metric": "nDCG@10: SciFact",
+      "value": 0.751
+    }
+  ],
+  "sources": []
+}

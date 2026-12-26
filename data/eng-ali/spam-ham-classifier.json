@@ -44,6 +44,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Spam / Ham Emails (20% held-out)",
+      "metric": "Accuracy",
+      "value": 0.978
+    },
+    {
+      "task": null,
+      "dataset": "Spam / Ham Emails (20% held-out)",
+      "metric": "F1 (spam)",
+      "value": 0.98
+    }
+  ],
   "sources": []
 }

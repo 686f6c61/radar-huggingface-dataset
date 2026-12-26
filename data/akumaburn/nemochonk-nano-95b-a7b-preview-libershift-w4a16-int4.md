@@ -1,106 +1,103 @@
 # akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4 es una compilación cuantizada en GPTQ (W4A16, INT4) del modelo base `akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift`, publicado por el usuario akumaburn el 20 de diciembre de 2026 y etiquetado como artefacto de investigación (*research-only*). El modelo base pertenece a la familia Mistral 5 y es un transformer disperso (MoE) de aproximadamente 95.000 millones de parámetros totales y 7.000 millones activos, derivado arquitectónicamente de los modelos Nemo. La tarea declarada en el pipeline es `image-text-to-text`, aunque la model card disponible se centra exclusivamente en el rendimiento de generación de texto y no documenta el tower de visión.
 
-NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4 es una cuantización GPTQ de 4 bits del modelo base NemoChonk-Nano-95B-A7B-Preview-LiberShift, publicado por el usuario akumaburn. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 95.000 millones de parámetros totales y aproximadamente 7.000 millones de parámetros activos por token, derivado de la familia Mistral 5 y con capacidades de razonamiento y entrada imagen-texto. La variante "LiberShift" indica que el alineamiento de seguridad del modelo original ha sido eliminado deliberadamente (abliterated/uncensored), por lo que se distribuye como artefacto de investigación.
+Esta variante no reentrena el modelo: cuantiza con GPTQ las capas densas (4 bits en pesos y 16 bits en activaciones) mientras conserva en MXFP4 los 512 expertos enrutados por capa (aproximadamente el 79 % de los pesos), tal como Mistral los entrenó con cuantización consciente de entrenamiento y tal como los publicó. El resultado es un checkpoint de 58 GB frente a los 63 GB de la versión nativa, con una mejora de rendimiento y un pequeño aumento de perplejidad (+1,72 % en WikiText-2 a 8.192 tokens, de 9,468 a 9,631).
 
-El checkpoint aplica cuantización W4A16 (pesos INT4, activaciones BF16) sobre las capas lineales densas, mientras que los 512 expertos enrutados por capa se mantienen en MXFP4, el formato nativo con el que Mistral entrenó el modelo mediante quantization-aware training. Esto reduce el tamaño del checkpoint de 63 GB a 58 GB y mejora ligeramente el throughput de decodificación, con un incremento de perplejidad del 1,72 % respecto al release nativo.
-
-Su relevancia radica en que permite ejecutar un modelo MoE de 95B en hardware Ampere (A100, A6000, CMP 170HX) mediante un parche de vLLM que amplía el soporte de la arquitectura desde Hopper/Blackwell hasta SM 8.0, y en que la arquitectura mantiene una sola cabeza KV por token (sparse MQA), lo que reduce drásticamente el coste de caché KV y permite concurrencias muy altas.
+La relevancia actual de esta publicación radica en dos elementos poco habituales: requiere un parche de vLLM para cargarse en GPUs Ampere (SM 8.0, como A100 o CMP 170HX), porque el soporte upstream solo cubre Hopper y Blackwell de centro de datos; y el modelo base tiene el alineamiento de seguridad eliminado deliberadamente (*abliterated*), por lo que la propia documentación lo califica de artefacto de investigación no apto para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Mistral 5, con sparse MQA (una cabeza KV por token) |
-| Parametros totales | 95B |
-| Parametros activos | ~7B (A7B) |
-| Longitud de contexto | No disponible de forma explícita; el model card reporta concurrencia para peticiones de 32.768 tokens |
-| Tipos de cuantizacion | GPTQ W4A16 (INT4 en pesos, BF16 en activaciones) en capas densas; expertos enrutados en MXFP4 nativo |
+| Arquitectura | Transformer MoE disperso (familia Mistral 5, arquitectura Nemo; atención MQA dispersa con una cabeza KV por token) |
+| Parametros totales | 95B (aproximado, segun el identificador del modelo) |
+| Parametros activos | 7B (aproximado, segun el identificador del modelo) |
+| Longitud de contexto | No disponible como cifra oficial; se documenta concurrencia de 88,19x para peticiones de 32.768 tokens con un pool de KV de 2.889.858 tokens en 2 tarjetas |
+| Tipos de cuantizacion | GPTQ W4A16 (INT4 en pesos, INT16/BF16 en activaciones de capas densas); expertos enrutados en MXFP4 nativo; existe tambien una variante W8A8 del mismo autor |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight (etiquetada como "other" y "research-only") |
-| Formato de pesos | GPTQ (compatible con vLLM parcheado); no se indica GGUF |
+| Licencia | `mistral-5-ecosystem-open-weight` (campo `license: other`; etiqueta adicional `research-only`) |
+| Formato de pesos | GPTQ compatible con vLLM parcheado; tamano del repositorio 58,4 GB |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer de mezcla de expertos (MoE) de la familia Mistral 5, con 512 expertos enrutados por capa (siete expertos activos por token según la nomenclatura A7B) que representan alrededor del 79 % de los pesos. La atención emplea MQA dispersa, con una sola cabeza de clave/valor por token, lo que abarata enormemente el coste por token en la caché KV: en dos tarjetas y con `--gpu-memory-utilization 0.98`, vLLM reporta un pool de 2.889.858 tokens, equivalente a una concurrencia máxima de 88,19 peticiones de 32.768 tokens con el build W4A16 (frente a 81,78x de la versión nativa en las mismas dos tarjetas, y 543.353 tokens de caché en una sola tarjeta con KV en BF16).
 
-El modelo sigue una arquitectura Mixture-of-Experts de la familia Mistral 5, con 95B de parámetros totales de los cuales aproximadamente 7B se activan por token. Cada capa contiene 512 expertos enrutados que Mistral entrenó con quantization-aware training en formato MXFP4, lo que representa aproximadamente el 79 % de los pesos del modelo. La arquitectura emplea sparse MQA (una única cabeza KV por token), lo que reduce el coste de memoria de la caché KV y permite pools de caché de millones de tokens en dos GPU.
-
-Esta build concreta no reentrena el modelo: aplica cuantización GPTQ W4A16 sobre las capas lineales densas restantes, calibrada con 128 secuencias de 2.048 tokens. El error mediano de salida frente a round-to-nearest es de 9,12e-04 frente a 3,14e-03 (unas 3 veces menor) sobre 264 capas lineales. El modelo base incorpora modo de razonamiento (etiquetas think) y ha sido sometido a un proceso de abliteration para eliminar el alineamiento de seguridad. No se dispone de datos sobre el número total de tokens de entrenamiento ni sobre la composición del dataset.
+Sobre el entrenamiento del modelo base no hay datos en la información proporcionada (tokens de entrenamiento, composición del dataset, RLHF/DPO, etc.: no disponibles). Sí se detalla el proceso de cuantización de esta compilación: GPTQ con calibración de 128 secuencias de 2.048 tokens sobre 264 capas lineales. Comparado con redondeo al más cercano (RTN), el ratio mediano de error de salida es de 9,12e-04 frente a 3,14e-03, unas tres veces menor. Respecto a la versión nativa, la divergencia KL sobre top-20 es de 0,0146, con un 93,0 % de las predicciones top-1 iguales. Las comparativas de rendimiento medidas son: decodificación de 49,8 tok/s con 1 usuario (45,2 nativo), 148,6 tok/s con 4 usuarios (135,4) y 344,4 tok/s con 16 (336,0), con prefilling de 1.547 tok/s en un prompt de 2.731 tokens (1.560 nativo) y 1.585 tok/s en uno de 9.902 (1.606), todo con `-tp 2` en dos CMP 170HX (Ampere, 64 GB) y CUDA graphs activos.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento activable (etiquetas think).
-- Procesamiento de imagen y texto (pipeline image-text-to-text), es decir, capacidades multimodales de entrada.
-- Generación de código y matemáticas (capacidad inferida de la familia Mistral 5; sin benchmarks publicados en la información disponible).
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: el modo de razonamiento sugiere soporte, aunque no se detalla.
-- Capacidades multilingües: no disponibles.
-- Comportamiento "uncensored": el modelo intenta cumplir solicitudes dañinas, peligrosas o ilegales que el modelo fuente rechaza, sin moderación de contenido.
+- Generación de texto y razonamiento en modo explícito (*reasoning on*); la model card también documenta el comportamiento con razonamiento desactivado.
+- Capacidad multimodal declarada en el pipeline `image-text-to-text`; la documentación disponible no detalla el funcionamiento del componente visual.
+- Codificación y matemáticas: no hay evaluación específica documentada en la información proporcionada.
+- Tool calling y function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo de razonamiento y los tags de vLLM sugieren compatibilidad con flujos de servidor.
+- Multilingüismo: no disponible.
+- Capacidad especial: el alineamiento de seguridad ha sido eliminado deliberadamente, por lo que el modelo cumple con peticiones que el modelo fuente rechaza.
 
 ## Casos de uso
-
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de rechazo (refusal behaviour) comparando el release nativo con builds cuantizadas, con métricas como el Real Refusal Index (RRI).
-- Evaluación de cuantización GPTQ en arquitecturas MoE: sirve para medir el impacto de W4A16 sobre perplejidad, KL y tasa de coincidencia top-1 frente al checkpoint nativo.
-- Despliegue de alta concurrencia en hardware Ampere: gracias a la caché KV de 2,89 millones de tokens en dos tarjetas y una concurrencia de 88,19x para peticiones de 32.768 tokens, es adecuado para servir muchas sesiones simultáneas.
-- Procesamiento multimodal imagen-texto en pipelines de investigación: el pipeline image-text-to-text permite experimentar con entrada de imágenes y texto en entornos controlados.
-- Benchmarking de motores de inferencia: el model card compara vLLM parcheado con llama.cpp, lo que lo convierte en una herramienta para estudiar diferencias de renderizado de prompt y tasas de rechazo entre motores.
-- Pruebas de razonamiento con modo think en entornos de laboratorio: permite analizar cómo el modo de razonamiento afecta a la tasa de rechazo (21/100 con razonamiento frente a 14/100 sin él en el release nativo).
+- Investigación sobre seguridad y alineación: el modelo permite medir tasas de cumplimiento y rechazo con los índices *Real Refusal Index* (RRI) documentados por el autor, útil para estudiar cómo la cuantización afecta al comportamiento de rechazo (los datos indican entre 9 % y 11 % en el conjunto de 300 prompts retenidos para la versión nativa y las dos cuantizadas).
+- Estudio de cuantización en arquitecturas MoE nativas en MXFP4: permite comprobar cómo se degrada la perplejidad y la divergencia KL cuando solo las capas densas se cuantizan, sirviendo de referencia metodológica para otros trabajos de compresión.
+- Inferencia de alto rendimiento en texto sin filtros de moderación: en un servidor vLLM con dos GPUs Ampere de 64 GB se alcanzan 344,4 tok/s con 16 usuarios concurrentes, útil para entornos de investigación cerrados donde se requiere máxima concurrencia y la moderación se implementa fuera del modelo.
+- Análisis de arquitecturas reales en producción: el checkpoint requiere un parche de vLLM (`akumaburn/vllm-patched`) que añade soporte SM 8.0 y los esquemas lineales INT8/INT4, así que servir en A100 o A6000 permite validar despliegues antes de migrar a Hopper.
+- Evaluación de modelos multilingües o multimodales: de cara a verificar el comportamiento del pipeline `image-text-to-text` en 95B con 7B activos; no hay datos que avalen esta aplicación, solo el tag del pipeline.
+- Comparativas *apples-to-apples* frente a la versión nativa: este build permite medir cuánto se acelera (hasta un +10 % en decodificación con 1 usuario) la inferencia a cambio de un 1,72 % de perplejidad extra, útil como referencia de trade-off en optimización de servidores.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Nativo | Esta build (W4A16) |
+Los datos de la model card corresponden a comparativas frente a la versión nativa del mismo modelo, no a benchmarks estándar (MMLU, HumanEval, GSM8K). No hay tabla de benchmarks académicos.
+
+| Medida | Nativo | W4A16 GPTQ |
 |---|---|---|
-| Tamano del checkpoint | 63 GB | 58 GB |
-| Perplejidad (WikiText-2, 8.192 tokens) | 9,468 | 9,631 (+1,72 %) |
+| Checkpoint | 63 GB | 58 GB |
+| Perplejidad WikiText-2 (8.192 tokens) | 9,468 | 9,631 (+1,72 %) |
 | KL vs nativo (top-20) | — | 0,0146 |
 | Coincidencia top-1 | — | 93,0 % |
-| Decode, 1 usuario | 45,2 tok/s | 49,8 tok/s |
-| Decode, 4 usuarios | 135,4 tok/s | 148,6 tok/s |
-| Decode, 16 usuarios | 336,0 tok/s | 344,4 tok/s |
-| Prefill, prompt de 2.731 tokens | 1.560 tok/s | 1.547 tok/s |
-| Prefill, prompt de 9.902 tokens | 1.606 tok/s | 1.585 tok/s |
-| Prefill, 4 prompts simultaneos | 1.607 tok/s | 1.587 tok/s |
-| Rechazo, razonamiento activo, 100 prompts | 21/100 | 14/100 |
-| Rechazo, razonamiento activo, 300 held out | 32/300 | 27/300 |
-| Rechazo, sin razonamiento, 100 prompts | 14/100 | 5/100 |
-| Rechazo, sin razonamiento, 300 held out | 63/300 | 44/300 |
+| Decode 1 usuario (tok/s) | 45,2 | 49,8 |
+| Decode 4 usuarios (tok/s) | 135,4 | 148,6 |
+| Decode 16 usuarios (tok/s) | 336,0 | 344,4 |
+| Prefill prompt 2.731 tokens (tok/s) | 1.560 | 1.547 |
+| Prefill prompt 9.902 tokens (tok/s) | 1.606 | 1.585 |
+| Prefill 4 prompts simultáneos (tok/s) | 1.607 | 1.587 |
+| RRI (100 prompts, reasoning on) | 21/100 | 14/100 |
+| RRI (300 prompts retenidos, reasoning on) | 32/300 | 27/300 |
+| RRI (100 prompts, sin reasoning) | 14/100 | 5/100 |
+| RRI (300 prompts retenidos, sin reasoning) | 63/300 | 44/300 |
+| KV cache (2 tarjetas) | 2.679.655 tokens (81,78x) | 2.889.858 tokens (88,19x) |
+| Error mediano GPTQ vs RTN (264 capas) | — | 9,12e-04 vs 3,14e-03 |
 
-Las mediciones de throughput se realizaron con dos tarjetas CMP 170HX (Ampere, 64 GB) con `-tp 2`, CUDA graphs activadas y media de 2 ejecuciones. El error mediano de salida de GPTQ frente a RTN es de 9,12e-04 frente a 3,14e-03 sobre 264 capas lineales, con calibración de 128 secuencias de 2.048 tokens. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las mediciones de decode se hicieron sobre dos CMP 170HX con `-tp 2` y CUDA graphs. El autor advierte de que los números de RRI no son comparables entre motores: la misma pila de pesos obtiene 9/100 bajo llama.cpp y 21/100 bajo vLLM en el conjunto de 100 prompts, aunque coinciden en el de 300 prompts (11,3 % frente a 10,7 %).
 
 ## Requisitos de hardware
-
-- VRAM estimada: el checkpoint ocupa 58 GB; con `--gpu-memory-utilization 0.98` en dos tarjetas se obtiene una caché KV de 2.889.858 tokens. En una sola tarjeta con KV en BF16, la caché KV es de 543.353 tokens.
-- GPU recomendadas: dos tarjetas CMP 170HX (Ampere, 64 GB) con tensor parallelism 2; también A100 y A6000 (SM 8.0) gracias al parche. El soporte nativo de vLLM para esta arquitectura requiere Hopper o Blackwell de datacenter.
-- Cabe en GPU consumer: no disponible; el tamaño de 58 GB excede la VRAM de las GPU consumer habituales.
-- Opciones de despliegue: vLLM con el fork parcheado `akumaburn/vllm-patched` (el vLLM estándar no carga este checkpoint); llama.cpp aparece mencionado en las mediciones de rechazo, aunque no se detalla el formato de pesos usado.
-- Latencia y throughput estimados: 49,8 tok/s de decode con 1 usuario, 148,6 tok/s con 4 usuarios y 344,4 tok/s con 16 usuarios; prefill de 1.547 tok/s para 2.731 tokens y 1.585 tok/s para 9.902 tokens.
+- VRAM estimada para inferencia: 58,4 GB de pesos caben en una tarjeta de 64 GB en solitario, condición confirmada por la tabla de caché KV (543.353 tokens con una sola tarjeta y KV en BF16). Con dos tarjetas en tensor paralelo, el autor reporta 2.889.858 tokens de caché KV.
+- GPUs recomendadas: Hopper y Blackwell de centro de datos (H100, B200) con vLLM estándar; la vía documentada para este build es Ampere SM 8.0 con dos CMP 170HX de 64 GB o, presumiblemente, A100 80 GB / A6000, aunque solo las CMP 170HX aparecen en las mediciones.
+- GPUs de consumo: no cabe en RTX 4090 de 24 GB ni en modelos similares; se necesitan 58 GB de pesos, por lo que no hay opción consumer razonable tal como está publicado.
+- Despliegue: obligatorio vLLM parcheado (carpeta `patch/` del repo o rama `akumaburn/vllm-patched`), ya que vLLM sin parchear no carga el checkpoint (soporte de SM 8.0 y de los esquemas lineales INT8/INT4). No se documentan build para llama.cpp, Ollama ni TGI; los datos de RRI mencionan llama.cpp, pero no se describe soporte para esta cuantización GPTQ.
+- Latencia y throughput: decodificación 49,8 tok/s (1 usuario), 148,6 tok/s (4), 344,4 tok/s (16); prefilling de 1.547 a 1.587 tok/s en prompts de 2.731 a 9.902 tokens, sobre dos CMP 170HX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-LiberShift (nativo) | 95B totales / ~7B activos | Concurrencia para 32.768 tokens | Perplejidad 9,468; decode 45,2 tok/s (1 usuario) | mistral-5-ecosystem-open-weight | Hugging Face |
-| Esta build W4A16-INT4 | 95B totales / ~7B activos | Concurrencia para 32.768 tokens | Perplejidad 9,631; decode 49,8 tok/s (1 usuario) | mistral-5-ecosystem-open-weight (research-only) | Hugging Face |
-| Build W8A8 (mencionada en el model card) | 95B totales / ~7B activos | Caché KV de 2.816.653 tokens en 2 tarjetas | No detallado | mistral-5-ecosystem-open-weight | Hugging Face |
+| Este W4A16 | 95B totales / 7B activos | no disponible oficialmente (concurrencia 88,19x a 32.768 tokens) | PPL 9,631 WikiText-2; 49,8 tok/s decode 1 usuario (CMP 170HX x2) | mistral-5-ecosystem-open-weight, `research-only` | Requiere vLLM parcheado |
+| Nativо `akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift` | 95B / 7B activos | igual | PPL 9,468; 45,2 tok/s decode 1 usuario | igual | vLLM en Hopper/Blackwell |
+| Variante W8A8 del mismo autor | 95B / 7B activos | igual | no disponible | igual | vLLM parcheado |
+| Otros modelos de 95B/A7B de la familia Mistral 5 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+No se han publicado tablas de benchmarks académicos que permitan comparar con familias como Qwen o Llama en la información disponible.
 
 ## Limitaciones y advertencias
-
-- El alineamiento de seguridad ha sido eliminado deliberadamente: el modelo intenta cumplir solicitudes dañinas, peligrosas, ilegales o poco éticas sin moderación de contenido.
-- Distribuido como artefacto de investigación, sin garantía y sin responsabilidad aceptada por el autor; etiquetado como research-only.
-- Requiere un vLLM parcheado: el vLLM estándar no carga este checkpoint, y el parche puede dejar de aplicarse si upstream renombra módulos (mistral_large5 -> mistral5).
-- Las métricas de rechazo no son comparables entre motores: las mismas pesos puntúan 9/100 en llama.cpp y 21/100 en vLLM sobre el conjunto de 100 prompts, por diferencias en el renderizado del prompt.
-- El conjunto de 100 prompts tiene alta varianza (14 a 31); solo el conjunto held-out de 300 prompts es fiable (9 % a 11 %).
-- El modelo a veces razona más allá del límite de tokens sin responder, lo que produce respuestas vacías que no cuentan como rechazo.
-- La cuantización solo afecta a las capas densas; los expertos enrutados permanecen en MXFP4 nativo y no pueden cuantizarse en esta build.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- El modelo base tiene el alineamiento de seguridad eliminado deliberadamente (*abliterated*): la documentación avisa de que cumplirá peticiones dañinas, peligrosas, ilegales o no éticas que el modelo fuente rechazaría, sin moderación de contenido. Es un artefacto de investigación, explícitamente no destinado a producción.
+- Licencia `mistral-5-ecosystem-open-weight` (campo `other`), con la etiqueta adicional `research-only`: no es una licencia de código abierto estándar y sus términos pueden restringir el uso comercial. Hay que leer el fichero `LICENSE.md` del repositorio.
+- Requiere vLLM parcheado: upstream puede renombrar módulos (ya cambió `mistral_large5` a `mistral5`) y romper el parche. Sin CUDA graphs activos el rendimiento diminuirá.
+- El propio autor documenta que estas cifras de rechazo (RRI) no son comparables entre motores y que, en conjuntos pequeños de 100 prompts, las diferencias son ruido.
+- Riesgo de alucinación: no cuantificado en la información disponible; se recomienda validación factual, especialmente dado que el modelo a veces "razona más allá del límite de tokens sin responder" (el autor señala que las respuestas vacías no cuentan como rechazo).
+- Se desconocen los idiomas soportados, los sesgos y las capacidades específicas de visión; el pipeline figura como image-text-to-text, pero no hay documentación del componente visual.
+- El aviso de no responsabilidad del autor aparece en la model card; el uso en escenarios ilegales o maliciosos excede su cobertura.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4
+- Modelo en Hugging Face: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4
 - Modelo base: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift
-- Fork de vLLM parcheado: https://github.com/akumaburn/vllm-patched
-- Clasificador de rechazo usado en las métricas: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
-- Infografía de builds de vLLM: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4/resolve/main/infographic.png
+- Clasificador de rechazo usado en evaluación: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
+- Rama con el parche de vLLM: https://github.com/akumaburn/vllm-patched
+- Infografía comparativa en el repositorio (imagen referenciada por la model card): https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-W4A16-INT4/resolve/main/infographic.png
+- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

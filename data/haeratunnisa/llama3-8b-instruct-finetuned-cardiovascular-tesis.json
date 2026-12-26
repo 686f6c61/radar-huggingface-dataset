@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "haeratunnisa/llama3-8b-Instruct-finetuned-cardiovascular-tesis",
+  "slug": "haeratunnisa-llama3-8b-instruct-finetuned-cardiovascular-tesis",
+  "author": "haeratunnisa",
+  "url": "https://huggingface.co/haeratunnisa/llama3-8b-Instruct-finetuned-cardiovascular-tesis",
+  "created_at": "2026-12-26T14:43:19.000Z",
+  "updated_at": "2026-12-26T15:01:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "base_model:unsloth/llama-3-8b-Instruct-bnb-4bit",
+    "base_model:finetune:unsloth/llama-3-8b-Instruct-bnb-4bit",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 16077766337,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "unsloth/llama-3-8b-Instruct-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,92 +1,90 @@
 # yscript/SegScale
 
 ## Resumen
+SegScale (en el Hub como `yscript/SegScale`, variante citada en la model card como SegScale-9B-RL) es un modelo vision-lenguaje para segmentacion de imagenes medicas desarrollado por Sicheng Yang y colaboradores (incluye autores de Huawei, UCL y universidades colaboradoras segun la cita del paper). Se construye como un fine-tune del modelo base Qwen3.5-9B y resuelve un problema concreto: dada una imagen clinica y un objetivo textual (por ejemplo `liver`), el modelo traza el contorno de la estructura siguiendo un punto cada vez y devuelve las coordenadas del poligono en formato JSON, que un script de inferencia convierte en una mascara binaria a la resolucion original.
 
-SegScale (publicado como SegScale-9B-RL en la model card) es un modelo de vision-lenguaje para segmentacion de imagenes medicas desarrollado por yscript (autoria academica recogida en la citacion: Sicheng Yang, Hongqiu Wang, Haipeng Zhou, Fei Song, Jiashu Xu, Rui Tang, Long Bai, Guang Yang, Nassir Navab, Yike Guo y Lei Zhu). Es un fine-tuning de Qwen/Qwen3.5-9B que, dada una imagen medica y un objetivo textual (por ejemplo, `liver`), traza el contorno del objetivo punto a punto y devuelve las coordenadas del poligono en JSON; un script de inferencia convierte esos poligonos en una mascara binaria a la resolucion original de la imagen.
+El modelo tiene 9.409.813.744 parametros (aproximadamente 9,4 mil millones, todos activos al tratarse de una arquitectura transformer densa de la familia Qwen3.5), un tamano de repositorio de 18,8 GB en safetensors y soporte de vLLM. Es relevante porque propone un enfoque de segmentacion unificado guiado por lenguaje en lugar de modelos especializados por modalidad, y porque la model card documenta cobertura en 12 modalidades de imagen (RM, rayos X, PET, fondo de ojo, OCT, TC, ecografia, microscopia, endoscopia, dermatoscopia, escaneo intraoral y patologia).
 
-El modelo se enmarca en un trabajo titulado "Exploring Scaling Laws for Generalizable Medical Image Segmentation" y cubre 12 modalidades de imagen: MRI, rayos X, PET, fotografia de fondo de ojo, OCT, CT, ecografia, microscopia, endoscopia, dermatoscopia, escaneo intraoral y patologia. Su relevancia practica es que unifica la segmentacion mediante prompting textual en un unico modelo conversacional de ~9.400 millones de parametros, en lugar de requerir un modelo especializado por modalidad o por organo.
-
-Los metadatos del Hub indican 9.409.813.744 parametros de pesos completos, un tamano de repositorio de 18,8 GB y pesos en safetensors para la libreria transformers, con soporte de despliegue mediante vLLM. La informacion publicada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni los resultados de benchmarks.
+La ficha recoge unicamente los datos disponibles en el Hub y en la model card; cualquier especificacion no documentada se indica como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Qwen/Qwen3.5-9B (transformers, image-text-to-text); arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | 9.409.813.744 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso de la familia Qwen3.5 (vision-lenguaje, fine-tune de Qwen/Qwen3.5-9B) |
+| Parametros totales | 9.409.813.744 (~9,4 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se documenta el uso de pesos safetensors con vLLM) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers; repo de 18,8 GB) |
+| Formato de pesos | safetensors (libreria `transformers`) |
+| Tamano del repositorio | 18,8 GB |
+| Modalidades de imagen | 12 modalidades medicas: RM, rayos X, PET, fondo de ojo, OCT, TC, ecografia, microscopia, endoscopia, dermatoscopia, escaneo intraoral y patologia |
+| Resolucion de entrada requerida | 1024 x 1024 RGB (redimensionado bicubico automatico) |
+| Formato de salida | poligonos en JSON (coordenadas normalizadas 1-1000) y mascara binaria generada por script |
+| Pipeline | image-text-to-text |
+| Biblioteca | transformers (inferencia documentada con vLLM 0.24.0) |
 
 ## Arquitectura y entrenamiento
+SegScale parte de Qwen3.5-9B, un modelo vision-lenguaje multimodal, y lo especializa mediante fine-tuning supervisado (la relacion declarada en el Hub es `base_model_relation: finetune`). La model card nombra la variante checkpoint como "SegScale-9B-RL", lo que sugiere una fase de ajuste por refuerzo, aunque el detalle del procedimiento de entrenamiento (tipo de RL, recompensa, datos) no se describe en la informacion disponible.
 
-SegScale es un fine-tuning de Qwen/Qwen3.5-9B segun los metadatos del Hub (`base_model: Qwen/Qwen3.5-9B`, `base_model_relation: finetune`). La model card no describe la arquitectura interna del modelo base ni del adaptado: no se detalla si emplea atencion lineal, decodificacion especulativa, vision encoder concreto, ni la configuracion de capas.
-
-El enfoque de la tarea es una segmentacion generativa: el modelo emite secuencialmente coordenadas de poligono normalizadas en el rango 1-1000 y las devuelve como JSON, que el script de inferencia (`evaluation/inference.py` del repositorio GitHub) convierte en mascara binaria a la resolucion original. La entrada debe ser RGB a 1024 x 1024; el script realiza la conversion a RGB y el reescalado bicubico sin recorte ni relleno, y la model card advierte de que otras resoluciones reducen sustancialmente la precision. El sufijo "RL" en la denominacion yscript/SegScale-9B-RL sugiere entrenamiento con refuerzo, pero no se publican detalles del procedimiento, del dataset de entrenamiento, del numero de tokens ni de las tecnicas de alineacion empleadas.
+La innovacion funcional descrita es el esquema de decodificacion de contornos punto a punto: el modelo genera secuencialmente las coordenadas de un poligono en lugar de emitir una mascara densa o un bounding box, y la mascara final se rasteriza en un script externo (`evaluation/inference.py`) a la resolucion original de la imagen. El input debe ser RGB de 1024 x 1024; la model card advierte que otras resoluciones reducen sustancialmente la precision. El numero de tokens de entrenamiento, la composicion del dataset y los detalles de alineacion (RLHF/DPO) no estan disponibles. Tampoco se documenta soporte de decodificacion especulativa ni de atencion lineal.
 
 ## Capacidades
-
-- Segmentacion de imagenes medicas guiada por texto: recibe una imagen y un objetivo textual (por ejemplo, `liver`) y devuelve el contorno como poligono en JSON.
-- Cobertura multimodal de entrada: 12 modalidades (MRI, rayos X, PET, fondo de ojo, OCT, CT, ecografia, microscopia, endoscopia, dermatoscopia, escaneo intraoral y patologia), segun la figura de referencia de la model card.
-- Generacion de texto conversacional: el pipeline declarado es `image-text-to-text` con etiqueta `conversational`.
-- Salida estructurada: coordenadas normalizadas en rango 1-1000 serializadas como JSON, consumibles por pipelines aguas abajo.
-- Integracion con vLLM: la model card documenta inferencia con `vllm==0.24.0` sobre Python 3.12 y GPU con CUDA.
-- Procesamiento por lotes: el repositorio GitHub dispone de seccion de batch inference y evaluacion.
-- Tool calling, soporte de agentes, thinking mode, audio y vision general fuera del ambito medico: no disponible en la informacion publicada.
+- Segmentacion de imagenes medicas guiada por lenguaje: recibe una imagen y una etiqueta textual del objetivo (por ejemplo `liver`) y devuelve un poligono en JSON.
+- Generacion de mascaras binarias a traves del script de inferencia del repositorio GitHub, con superposicion (`overlay.png`) y coordenadas normalizadas (`polygons.json`).
+- Cobertura sobre 12 modalidades radiologicas y de imagen clinica, segun la Figura 1c de la model card.
+- Modelo conversacional (`conversational` como tag) con pipeline image-text-to-text.
+- Integracion con vLLM (version documentada 0.24.0) para inferencia y batch.
+- Salida estructurada en JSON con poligonos punto a punto.
+- Compatibilidad declarada con endpoints compatibles (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking en la informacion disponible.
 
 ## Casos de uso
-
-- Delineado de organos en CT abdominal: pasar una rodaja de CT con ventana ajustada y el objetivo `liver` para obtener el poligono y la mascara binaria; el modelo esta entrenado especificamente para esta tarea y el script conserva la resolucion original.
-- Segmentacion de lesiones en dermatoscopia: consultar un objetivo concreto sobre imagenes de dermatoscopia para obtener contornos normalizados y medir area o perimetro tras volver a la escala original.
-- Analisis de fondo de ojo: delimitar estructuras en fotografias de retina mediante prompt textual, evitando mantener modelos especializados por tejido.
-- Segmentacion en ecografia: extraer contornos de estructuras en imagenes ecograficas de cara a mediciones y comparativas entre estudios.
-- Revision de patologia digital: generar mascaras de regiones de interes sobre laminas de microscopia como paso previo a conteos o analisis morfometricos.
-- Escaneo intraoral y odontologia: segmentar piezas o estructuras definidas por palabra clave a partir de modelos intraorales renderizados en 2D.
-- Evaluacion academica de leyes de escalado: el modelo forma parte de un estudio sobre scaling laws en segmentacion medica generalizable; sirve como punto de comparacion en experimentos reproducibles con el script de evaluacion del repositorio.
-- Preanotacion en pipelines de etiquetado: generar mascaras iniciales para que un especialista las revise, reduciendo el coste de anotacion manual en conjuntos multimodales.
+- Segmentacion de organos en TC abdominal: con una imagen en ventana de TC, el modelo recibe `--target "liver"` y devuelve el poligono del higado, util para prototipos de volumetria hepatica o preprocesamiento de estudios clinicos.
+- Segmentacion de lesiones en RM: el modelo permite consultar estructuras o regiones con etiquetas textuales sin reentrenar un modelo por tarea, aprovechando su cobertura multimodal.
+- Analisis de fondo de ojo y OCT: al cubrir ambas modalidades en el mismo backbone, se puede unificar el pipeline de segmentacion oftalmologica con una sola API de inferencia.
+- Procesamiento de imagen ecografica y endoscopica: el esquema basado en poligonos evita generar mascaras densas de gran resolucion y simplifica la rasterizacion a la resolucion original.
+- Patologia digital y dermatoscopia: segmentacion de regiones de interes (lesiones, tejido) como paso previo a clasificacion o medicion, usando el JSON de poligonos como entrada de pipelines aguas abajo.
+- Investigacion sobre scaling laws en segmentacion medica: el modelo forma parte del estudio SegScale, cuyos autores exploran leyes de escalado y generalizacion; es util como punto de comparacion y como modelo de referencia reproducible con vLLM.
+- Integracion en servidores de inferencia: al estar soportado por vLLM 0.24.0 y tener endpoints compatibles, se puede desplegar como servicio HTTP para consultas interactivas de segmentacion en herramientas de anotacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza al paper arXiv:2612.39464, pero no se incluyen tablas numericas en el material proporcionado.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no se publica cifra. Con 9.409.813.744 parametros, la carga en bf16/fp16 requiere del orden de 18-19 GB de pesos, mas la cache KV y el overhead de vision; en cuantizaciones de 8 y 4 bits el peso baja aproximadamente a 9-10 GB y 5-6 GB respectivamente, aunque la model card solo documenta pesos safetensors sin cuantizacion.
-- GPU recomendadas: la model card exige GPU con soporte CUDA y Python 3.12 con vLLM 0.24.0; no especifica modelos concretos. Por tamano, encajan GPU de datacenter (A100 40/80 GB, H100) y, en cuantizacion, GPU de consumo de gama alta.
-- Cabe en GPU de consumo: previsiblemente en tarjetas de 24 GB en bf16 con margen ajustado, y con holgura en cuantizaciones de 8 o 4 bits; no confirmado por el autor.
-- Opciones de despliegue: vLLM (documentado y etiquetado en el Hub), libreria transformers (declarada), y compatibilidad con endpoints (`endpoints_compatible` en los tags). El repositorio de 18,8 GB sugiere pesos en precision alta en safetensors.
-- Latencia y throughput estimados: no disponible. La model card advierte de que la entrada debe ser 1024 x 1024 RGB y que otras resoluciones reducen sustancialmente la precision.
+- VRAM estimada: el modelo pesa 9,4 B parametros y el repositorio ocupa 18,8 GB en safetensors (principalmente BF16/FP16). En BF16/FP16 se necesitan aproximadamente 19-20 GB de VRAM solo para pesos, mas memoria para activaciones y procesamiento de imagenes de 1024 x 1024; con cuantizacion no documentada no se puede estimar con precision.
+- GPU recomendadas: la model card exige una GPU con CUDA. Para BF16 sin cuantizar, una A100 40 GB, H100 80 GB o L40S 48 GB son opciones seguras; con cuantizacion a 8 bits podria ajustarse a GPUs de 24-32 GB, aunque no se documenta una variante cuantizada especifica.
+- GPU de consumo: no cabe en tarjetas de 16 GB en BF16; en tarjetas de 24 GB (RTX 4090, RTX 3090) solo es viable con cuantizacion no documentada o mediante offload de CPU, no verificado en la informacion disponible.
+- Despliegue: vLLM 0.24.0 con Python 3.12 y CUDA, segun el ejemplo de la model card. La libreria `transformers` esta soportada como framework base. No se documentan opciones llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El esquema de decodificacion punto a punto implica generaciones de texto con muchos tokens de salida (uno por vertice del poligono), por lo que la latencia dependera de la longitud del contorno.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yscript/SegScale | 9.409.813.744 | no disponible | Segmentacion medica guiada por texto sobre Qwen3.5-9B | no disponible | Hugging Face + GitHub |
-| Qwen/Qwen3.5-9B (modelo base) | no disponible en esta ficha | no disponible | Vision-lenguaje generalista | no disponible | Hugging Face |
-| Modelos especializados de segmentacion medica (p. ej. SAM y variantes) | no disponible | no disponible | Segmentacion por prompts visuales | no disponible | no disponible |
+| yscript/SegScale (este modelo) | 9,4 B | no disponible | VLM de segmentacion medica guiado por texto, salida en poligonos | no disponible | Hugging Face, 80 descargas, repo 18,8 GB |
+| Qwen/Qwen3.5-9B (modelo base) | ~9 B | no disponible | VLM generalista | no disponible en esta ficha | Hugging Face (modelo base) |
+| Alternativas medicas de segmentacion | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos publicados para comparar cifras de rendimiento entre SegScale y alternativas. La unica comparacion objetiva documentada es la relacion de fine-tuning con Qwen/Qwen3.5-9B.
+La informacion proporcionada solo permite comparar con el modelo base Qwen3.5-9B, del cual SegScale hereda la arquitectura. No hay datos de benchmarks ni de modelos competidores concretos en el material disponible.
 
 ## Limitaciones y advertencias
-
-- Resolucion de entrada restringida: la model card indica explicitamente que se requieren 1024 x 1024 RGB y que otras resoluciones reducen sustancialmente la precision; no hay recorte ni relleno automatico.
-- Licencia no disponible: no se publica la licencia del modelo, por lo que no puede asumirse uso comercial sin consultar al autor.
-- Idiomas no disponibles: no se documenta el soporte multilingue; la segmentacion depende de prompts de objetivo en un idioma no especificado.
-- Datos de entrenamiento no publicados: sin informacion sobre volumen de datos, composicion por modalidad ni posible sobreajuste a las 12 modalidades mostradas; el rendimiento en modalidades fuera de ese conjunto no esta validado.
-- Riesgo de alucinacion: como modelo generativo de texto, puede emitir poligonos mal formados, coordenadas fuera de rango o contornos inventados cuando el objetivo no existe en la imagen; no se documenta mecanismo de rechazo.
-- Ambito clinico: no se publican validaciones regulatorias ni estudios prospectivos; cualquier uso en contexto asistencial requiere supervision de un especialista.
-- Tamano del repositorio elevado (18,8 GB) para pesos safetensors, lo que complica el despliegue en entornos con almacenamiento o ancho de banda limitados.
-- Sin resultados de benchmarks publicados en la informacion disponible, lo que impide verificar comparativas frente a alternativas.
-- Popularidad y trazabilidad: 0 descargas y 0 likes en el momento de la consulta, y modelo creado y actualizado el mismo dia; el paper figura como "coming soon", por lo que la revision por parte de la comunidad es practicamente inexistente.
-- Dependencia de script externo: la conversion de poligonos a mascara y el preprocesado residen en `evaluation/inference.py` del repositorio GitHub, no en el propio modelo.
+- La resolucion de entrada esta fijada en 1024 x 1024 RGB; la model card advierte que otras resoluciones reducen sustancialmente la precision. El preprocesado no hace cropping ni padding, solo redimensionado bicubico.
+- Riesgo de alucinacion geometrica: al generar poligonos punto a punto, los contornos pueden ser imprecisos o inesperados en estructuras no presentes en la imagen o con etiquetas ambiguas; no se documentan medidas de calibracion.
+- Licencia no disponible: no se puede confirmar si permite uso comercial, por lo que cualquier uso en produccion sanitaria requiere contacto previo con los autores.
+- El modelo es de investigacion y no se documentan validaciones regulatorias (CE, FDA) ni uso clinico autorizado.
+- Sesgos de datos: no se documenta la composicion del conjunto de entrenamiento ni su distribucion geografica o demografica, lo que impide evaluar sesgos por poblacion, fabricante de escaner o protocolo de adquisicion.
+- Idiomas soportados no disponibles; la model card esta en ingles y no se especifica comportamiento multilingue.
+- Contexto maximo no disponible, lo que limita planificar conversaciones largas o imagenes con prompts extensos.
+- La variante se denomina "SegScale-9B-RL" en la model card pero el identificador del Hub es `yscript/SegScale`; conviene verificar la correspondencia exacta del checkpoint.
+- Dependencia de un script externo para rasterizar los poligonos: el modelo no devuelve directamente la mascara binaria.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/yscript/SegScale
+- Hugging Face: https://huggingface.co/yscript/SegScale
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Paper arXiv: https://arxiv.org/abs/2612.39464
 - Repositorio GitHub: https://github.com/script-Yang/SegScale
 - Script de inferencia: https://github.com/script-Yang/SegScale/blob/main/evaluation/inference.py
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paper: no disponible (anunciado como "coming soon" en la model card)
+- Instrucciones de batch y evaluacion: https://github.com/script-Yang/SegScale#batch-inference

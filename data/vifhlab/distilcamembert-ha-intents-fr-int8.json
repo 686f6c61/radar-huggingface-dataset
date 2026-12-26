@@ -5,7 +5,7 @@
   "author": "vifhlab",
   "url": "https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8",
   "created_at": "2026-12-22T12:16:10.000Z",
-  "updated_at": "2026-12-22T15:07:46.000Z",
+  "updated_at": "2026-12-26T07:59:12.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 125,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 68722228,
-  "storage_human": "69 MB",
+  "storage_bytes": 137444456,
+  "storage_human": "137 MB",
   "context_length": null,
   "base_model": "vifhlab/distilcamembert-ha-intents-fr",
   "formats": [
@@ -57,15 +57,15 @@
   "benchmarks": [
     {
       "task": "Classification d'intentions",
-      "dataset": "ha-intents-fr (sept jeux de test, 5 022 phrases)",
+      "dataset": "ha-intents-fr (huit jeux de test, 5 163 phrases)",
       "metric": "Exactitude",
-      "value": 98.05
+      "value": 98.37
     },
     {
       "task": "Classification d'intentions",
-      "dataset": "ha-intents-fr (sept jeux de test, 5 022 phrases)",
+      "dataset": "ha-intents-fr (huit jeux de test, 5 163 phrases)",
       "metric": "F1 macro (53 intentions)",
-      "value": 98.3
+      "value": 98.54
     }
   ],
   "sources": []

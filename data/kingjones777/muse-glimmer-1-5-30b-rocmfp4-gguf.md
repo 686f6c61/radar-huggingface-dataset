@@ -2,116 +2,119 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-ROCmFP4-GGUF es una cuantizacion de 4 bits en formato ROCmFP4 (tipo GGUF 101) del modelo denso meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario kingjones777. El modelo base es un transformer denso de 52 capas con 27.854.794.240 parametros, ventana de entrenamiento de 1M tokens y soporte de razonamiento, tool calling y entrada de texto e imagen. Esta build esta especificamente optimizada para las APU AMD "Strix Halo" (Ryzen AI Max+ 395, arquitectura gfx1151) con memoria unificada.
+Muse-Glimmer-1.5-30B-ROCmFP4-GGUF es una cuantizacion en 4 bits (formato ROCmFP4) del modelo denso meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario kingjones777 para GPUs AMD "Strix Halo", concretamente el Ryzen AI Max+ 395 con arquitectura gfx1151 y ROCm. El modelo original tiene 27.854.794.240 parametros, 52 capas y una ventana de entrenamiento de 1M tokens, con capacidades de razonamiento, tool calling y entrada de imagen.
 
-La relevancia de esta ficha radica en que el archivo emplea tipos tensoriales ROCmFP4 que el llama.cpp estandar no reconoce, por lo que requiere el runtime Super Roc (version 0.26.5 o superior) para servirse mediante un servidor HTTP compatible con OpenAI. Incluye tambien el drafter DFlash2 de Meta para decodificacion especulativa con verificacion exacta, el proyector de vision INT4 y una receta de configuracion (`superroc-recipe.json`) para el modo `--recipe auto`. El repositorio ocupa 18,4 GB y acumula 3.225 descargas.
+La ficha es relevante porque documenta una cuantizacion especifica con tipos de tensor GGUF tipo 101 (ROCmFP4) que el llama.cpp estandar no reconoce, y requiere el motor propietario Super Roc (0.26.5 o superior). El autor publica mediciones reales sobre un Ryzen AI Max+ 395 con 128 GiB de memoria unificada, incluyendo un decodificador especulativo DFlash2 de Meta.
+
+La actualizacion del 25 de diciembre de 2026 reduce la perdida frente al modelo en precision completa de 0.0576 a 0.0289 y eleva la coincidencia del siguiente token mas probable del 91.0 % al 93.8 %, manteniendo el mismo tamano de 14.82 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 52 capas (39 de sliding-window con ventana rodante de 2.048 tokens y 13 de atencion completa) |
-| Parametros totales | 27.854.794.240 (etiquetado como 30B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.048.576 tokens (1M) en Super Roc 0.26.9 o superior; versiones anteriores consumen 4 veces mas memoria KV |
-| Tipos de cuantizacion | ROCmFP4 (GGUF type 101) en todas las matrices de pesos; normas en F32; drafter DFlash2 en INT4-Q4_K; proyector de vision en INT4 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso, 52 capas (39 de ventana deslizante, 13 de atencion completa); arquitectura GGUF `muse-glimmer` |
+| Parametros totales | 27.854.794.240 (~27.85B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens con Super Roc 0.26.9 (ventana de 2.048 tokens en las 39 capas deslizantes); 1M en entrenamiento |
+| Tipos de cuantizacion | ROCmFP4 (GGUF type 101) en todas las matrices de pesos; normales en F32; drafter DFlash2 en INT4/Q4_K |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo 14,82 GB; drafter 1,88 GB; proyector de vision 1,66 GB) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluido en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 52 capas con atencion hibrida: 39 capas de sliding-window que mantienen una ventana rodante de 2.048 tokens y 13 capas de atencion completa que conservan todos los tokens. Esta combinacion reduce el consumo de memoria KV a 39.936 bytes por token (frente a 159.744 en versiones anteriores del runtime), lo que permite encajar el contexto completo de 1.048.576 tokens en un Ryzen AI Max+ 395 con 128 GiB de memoria unificada. El modelo fue entrenado con una ventana de contexto de 1M tokens.
+El modelo base es un transformer denso de 52 capas con una combinacion de atencion: 39 capas usan ventana deslizante de 2.048 tokens y 13 capas mantienen atencion completa sobre todos los tokens. Este diseno reduce el consumo de memoria KV a 39.936 bytes por token (frente a 159.744 con los 39 capas en atencion completa), lo que permite que el contexto completo de 1.048.576 tokens quepa en el Ryzen AI Max+ 395 con 128 GiB de memoria unificada. El modelo base fue entrenado con contexto de 1M tokens y soporta razonamiento y tool calling.
 
-La cuantizacion aplicada por kingjones777 convierte todas las matrices de pesos a ROCmFP4 (tipo GGUF 101) y mantiene las normas en F32. El repositorio incluye ademas el drafter DFlash2 de Meta sin modificar (revision `916bf4e673`), que habilita decodificacion especulativa con verificacion exacta: cada token propuesto se contrasta contra el siguiente token del propio modelo antes de aceptarse. El proyector de vision INT4 tambien procede del repositorio oficial de Meta. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantizacion ROCmFP4 convierte todas las matrices de pesos a 4 bits con un esquema de redondeo especifico para ROCm. No se dispone de detalles sobre el dataset de entrenamiento, el numero de tokens vistos, ni si hubo RLHF o DPO en la informacion proporcionada. La innovacion principal de esta ficha es el decodificador especulativo DFlash2 de Meta, que se incluye como archivo separado (1.88 GB, INT4/Q4_K) y que Super Roc usa con 4 tokens de borrador y verificacion exacta: cada token propuesto se comprueba contra la prediccion del propio modelo antes de aceptarse.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas no especificados.
-- Razonamiento con modo de pensamiento activable y desactivable (etiquetas think), renderizado de forma nativa por Super Roc.
-- Tool calling y function calling nativos.
-- Razonamiento multi-paso y soporte para agentes.
-- Entrada multimodal de imagen mediante el proyector de vision INT4 de Meta (2,9-4,3 s por imagen, incluyendo la respuesta).
-- Decodificacion especulativa con el drafter DFlash2 (4 tokens de borrador) y verificacion exacta.
-- Contexto largo de hasta 1M tokens con memoria KV reducida.
-- Compatibilidad con endpoints OpenAI mediante el servidor HTTP de Super Roc.
-- Cache de conversacion en RAM y en disco.
+- Generacion de texto en conversaciones multi-turno con plantilla de chat especifica de Muse Glimmer 1.5.
+- Modo de razonamiento con etiquetas think, activable o desactivable ("thinking off").
+- Tool calling y function calling nativo, servido a traves de API HTTP compatible con OpenAI.
+- Entrada de imagen mediante el proyector de vision de Meta (latencia de 2.9-4.3 s por imagen, incluyendo la respuesta).
+- Decodificacion especulativa con DFlash2 para incrementar el rendimiento de generacion.
+- Contexto largo de hasta 1M tokens con busqueda de hechos plantados verificada en 131K, 524K y 1M tokens.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente local en Ryzen AI Max+ 395: el modelo cabe en 14,82 GB de memoria unificada y genera a 38-43 tok/s tras un prompt de 1K tokens, lo que permite un asistente conversacional privado sin GPU dedicada.
-- Analisis de documentos extensos: con 1M tokens de contexto y 39.936 bytes/token de KV, se pueden procesar libros completos, bases de codigo o expedientes largos en una sola pasada; se ha verificado la recuperacion de hechos plantados a 131K, 524K y 1M tokens.
-- Generacion de codigo asistida: el modelo soporta tool calling nativo y mantiene 22,7 tok/s a 32K tokens de contexto en tareas de codigo, adecuado para autocompletado y refactorizacion en IDE.
-- Agentes autonomos multi-paso: la combinacion de razonamiento, tool calling y contexto largo permite cadenas de llamadas a herramientas con historial extenso sin truncar.
-- Procesamiento de imagenes con descripcion textual: el proyector de vision INT4 procesa imagenes en 2,9-4,3 s, util para extraccion de informacion de capturas, diagramas o documentos escaneados.
-- Servidor compatible con OpenAI en infraestructura AMD: Super Roc expone un endpoint HTTP compatible con OpenAI, lo que facilita integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI.
-- Evaluacion de cuantizaciones ROCmFP4: el repositorio incluye receta y drafter para reproducir los benchmarks publicados en hardware Strix Halo.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historial completo de interacciones y documentos de referencia sin truncar, con tool calling para consultar bases de datos o sistemas internos.
+- Asistentes de codigo en produccion: la generacion de codigo alcanza 42.9 tok/s con prompt de 1K y 22.7 tok/s con 32K en un Ryzen AI Max+ 395, suficiente para integrarse en pipelines de CI/CD o editores locales que necesiten tool calling y razonamiento.
+- Analisis de documentos extensos: con ventana de 1M tokens y verificacion de hechos plantados a 131K, 524K y 1M, es adecuado para resumir contratos, libros tecnicos o expedientes completos sin chunking.
+- Despliegue en equipos AMD Strix Halo: el archivo de 14.82 GB cabe en la memoria unificada de 128 GiB del Ryzen AI Max+ 395, permitiendo inferencia local con Super Roc sin depender de GPUs NVIDIA.
+- Procesamiento multimodal de imagenes: con el proyector de vision de Meta, puede describir o responder preguntas sobre imagenes en 2.9-4.3 s, util para inspeccion de capturas, lecturas de documentos escaneados o atencion visual.
+- Asistentes de razonamiento con modo think activado/desactivado: el modelo permite alternar entre respuestas directas y cadenas de razonamiento, util en tareas de matematicas o planificacion donde se quiere controlar el coste de generacion.
+- Evaluacion de decodificacion especulativa: el repositorio incluye el drafter DFlash2 para experimentar con tecnicas de aceleracion en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un Ryzen AI Max+ 395 (gfx1151, ROCm 7.2.4, 128 GiB) con Super Roc 0.26.5 y `--recipe auto`:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones de velocidad sobre un Ryzen AI Max+ 395 (gfx1151, ROCm 7.2.4, 128 GiB):
 
-Procesamiento de prompt (media de 3 ejecuciones, cache fria):
+| Metrica | Valor |
+|---|---|
+| Prompt processing (2.786 tokens) | 719.4 tok/s |
+| Prompt processing (10.312 tokens) | 672.2 tok/s |
+| Prompt processing (30.612 tokens) | 631.4 tok/s |
+| Generacion, codigo, 1K | 42.9 tok/s |
+| Generacion, codigo, 8K | 24.6 tok/s |
+| Generacion, codigo, 16K | 25.9 tok/s |
+| Generacion, codigo, 32K | 22.7 tok/s |
+| Generacion, prosa, 1K | 38.1 tok/s |
+| Generacion, prosa, 8K | 29.6 tok/s |
+| Generacion, prosa, 16K | 26.8 tok/s |
+| Generacion, prosa, 32K | 22.3 tok/s |
+| Entrada de imagen | 2.9-4.3 s por imagen |
+| Perdida frente a precision completa | 0.0289 |
+| Coincidencia del siguiente token | 93.8 % |
 
-| Tokens de prompt | 2.786 | 10.312 | 30.612 |
-|---|---:|---:|---:|
-| tok/s | 719,4 | 672,2 | 631,4 |
+Comparacion con motores alternativos en el mismo chip (modelo Muse Glimmer 1.0, version anterior):
 
-Generacion (256 tokens generados, drafter DFlash2 con 4 tokens de borrador, media de 3 ejecuciones):
-
-| Contenido | 1K | 8K | 16K | 32K |
+| Motor, archivo, fecha | Prompt 2K | Prompt 8K | Generacion corta | Generacion 32K |
 |---|---:|---:|---:|---:|
-| Codigo | 42,9 | 24,6 | 25,9 | 22,7 |
-| Prosa | 38,1 | 29,6 | 26,8 | 22,3 |
+| Otro motor, Q4_K_M + DFlash2 (depth 3), 2026-12-01 | 526.6 | 524.2 | 28.2 | 23.3 |
+| llama.cpp ROCm, Q4_K_M + DFlash2, 2026-11-13 | 369.7 | 379.2 | 21.0 | 21.0 |
+| llama.cpp ROCm b10362, quant 17 GB, 2026-08-11 | 427.9 | no disponible | 12.4 (sin drafter) | no disponible |
 
-Comparativa con otros motores en el mismo chip (modelo Muse Glimmer 1.0, no comparable directamente por version):
-
-| Motor, archivo, fecha | Prompt 2K | Prompt 8K | Generacion prompt corto | Generacion 32K |
-|---|---:|---:|---:|---:|
-| Otro motor, Q4_K_M + DFlash2 (profundidad 3), 2026-12-01 | 526,6 | 524,2 | 28,2 | 23,3 |
-| llama.cpp ROCm, Q4_K_M + DFlash2, 2026-11-13 | 369,7 | 379,2 | 21,0 | 21,0 |
-| llama.cpp ROCm b10362, cuantizacion 17 GB, 2026-08-11 | 427,9 | No disponible | 12,4 (sin drafter) | No disponible |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Estos datos son de una version distinta del modelo, por lo que son referencia, no comparacion directa.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 14,82 GB para el modelo, 1,88 GB para el drafter DFlash2 y 1,66 GB para el proyector de vision; total aproximado de 18,4 GB mas la memoria KV (39.936 bytes por token en Super Roc 0.26.9 o superior).
-- GPU objetivo: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GiB de memoria unificada, donde se han medido todos los datos de rendimiento.
-- Otras GPU AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas.
-- GPU con menos memoria que el modelo puede mantener algunas capas en memoria del sistema a menor velocidad.
-- No cabe en GPU de consumo convencionales con 16 GB o menos sin offloading a memoria del sistema.
-- Despliegue: exclusivamente Super Roc 0.26.5 o superior, que ofrece servidor HTTP compatible con OpenAI, cache de conversacion y decodificacion especulativa. llama.cpp estandar no reconoce el tipo GGUF 101.
-- Latencia: 2,9-4,3 s por imagen con el proyector de vision, incluyendo la respuesta.
+- VRAM/memoria: el archivo principal ocupa 14.82 GB; el drafter DFlash2 ocupa 1.88 GB; total ~16.7 GB en disco. Con KV cache de 39.936 bytes por token, el contexto completo de 1M tokens requiere ~40 GB adicionales de memoria para la cache KV, lo que cabe en los 128 GiB unificados del Ryzen AI Max+ 395.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) es el objetivo principal y el unico con velocidades medidas. Preview para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante el build AMD Preview 1 de Super Roc, sin velocidades publicadas.
+- Consumer GPU: cabe en GPUs con al menos 16 GB de VRAM para el modelo y el drafter, pero solo hay mediciones en Strix Halo; en GPUs con menos memoria que el modelo, algunas capas se quedan en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc 0.26.5 o superior (unico motor que reconoce los tipos GGUF 101 ROCmFP4 y la arquitectura `muse-glimmer`). llama.cpp estandar no es compatible con estos tipos de tensor.
+- Latencia y throughput: 719.4 tok/s de prompt processing a 2.786 tokens; 38-43 tok/s de generacion tras prompt de 1K; 22-23 tok/s a 32K; 91.9-97.9 ms por pase de 160 tokens generados a temperatura 0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (Strix Halo) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-ROCmFP4-GGUF | 27,85B (30B) | 1M | Apache-2.0 | GGUF ROCmFP4 | Optimizado para Strix Halo; requiere Super Roc |
-| meta-models/Muse-Glimmer-1.5-30B-GGUF | 30B | 1M | Apache-2.0 | GGUF | Version oficial de Meta; incluye drafter y proyector de vision |
-| Muse Glimmer 1.0 (30B) | 30B | No disponible | No disponible | GGUF Q4_K_M | Version anterior; referencia de rendimiento en el mismo chip |
+| Muse-Glimmer-1.5-30B-ROCmFP4-GGUF (esta ficha) | 27.85B | 1M | 719.4 tok/s prompt 2.8K; 42.9 tok/s gen 1K; 22.7 tok/s gen 32K | Apache-2.0 | Hugging Face, requiere Super Roc 0.26.5+ |
+| Muse-Glimmer-1.0-30B Q4_K_M + DFlash2 (otro motor, 2026-12-01) | ~30B | no disponible | 526.6 tok/s prompt 2K; 28.2 tok/s gen corta; 23.3 tok/s gen 32K | no disponible | medicion publicada |
+| Muse-Glimmer-1.0-30B Q4_K_M + DFlash2 (llama.cpp ROCm, 2026-11-13) | ~30B | no disponible | 369.7 tok/s prompt 2K; 21.0 tok/s gen corta y 32K | no disponible | llama.cpp ROCm |
+| Muse-Glimmer-1.0-30B quant 17 GB (llama.cpp ROCm b10362, 2026-08-11) | ~30B | no disponible | 427.9 tok/s prompt 2K; 12.4 tok/s gen sin drafter | no disponible | llama.cpp ROCm |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+Las comparaciones son con versiones anteriores del mismo modelo y archivos distintos, por lo que no son comparaciones equivalentes.
 
 ## Limitaciones y advertencias
 
-- Requiere Super Roc 0.26.5 o superior; llama.cpp estandar no puede cargar el archivo por el tipo GGUF 101 (ROCmFP4).
-- El contexto completo de 1M tokens solo funciona con Super Roc 0.26.9 o superior; versiones anteriores consumen 4 veces mas memoria KV.
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo (gfx1151); no hay datos para otras GPU AMD.
-- El soporte para RDNA 3, RDNA 3.5 y RDNA 4 es de vista previa y no tiene velocidades verificadas.
-- Los benchmarks comparativos se refieren a Muse Glimmer 1.0, no al modelo 1.5, y no constituyen una comparacion equiparable.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni composicion del dataset de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el runtime Super Roc y las condiciones de Meta para el modelo base deben verificarse por separado.
-- El repositorio tiene 0 likes y 3.225 descargas en el momento de la consulta, lo que indica una adopcion limitada.
+- Incompatibilidad con llama.cpp estandar: los tipos de tensor ROCmFP4 (GGUF type 101) y el campo `general.architecture: muse-glimmer` solo los reconoce Super Roc 0.26.5 o superior; no funciona en Ollama, vLLM ni llama.cpp sin modificaciones.
+- Rendimiento no medido fuera de Strix Halo: los builds preview para RDNA 3, RDNA 3.5 y RDNA 4 no tienen velocidades publicadas; el autor solicita reportes en la issue #4.
+- Riesgo de alulcinacion: no se han publicado evaluaciones de tasas de alucinacion en la informacion disponible, aunque el modelo base tiene perdida de 0.0289 frente a precision completa, lo que implica degradacion residual respecto al original.
+- Sesgos: no disponibles en la informacion proporcionada.
+- Limitaciones de idioma: no se especifican idiomas soportados; la plantilla de chat es especifica de Muse Glimmer 1.5.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el despliegue depende del motor Super Roc, cuyo terminos de licencia no se detallan en esta ficha.
+- Caveat de produccion: el autor publica el archivo como cuantizacion personal; no hay garantia de que el drafter DFlash2 sea compatible con otros motores distintos de Super Roc, aunque el archivo del drafter proviene de meta-models/Muse-Glimmer-1.5-30B-GGUF (revision `916bf4e673`).
+- Sustitucion de pesos: el 25 de diciembre de 2026 se reemplazaron los pesos con el mismo nombre de archivo y mismo tamano (14.82 GB); quien haya descargado antes de esa fecha debe volver a descargar para obtener la mejora de calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- GGUF oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- Runtime Super Roc: https://github.com/kingjones30/superroc
-- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reporte para otras GPU AMD: https://github.com/kingjones30/superroc/issues/4
-- Medicion publicada de llama.cpp en Strix Halo: https://www.soothill.io/blog/2026/08/11/muse-glimmer-30b-strix-halo-rocm-vulkan/
-- Video de velocidad: https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF/resolve/main/media/muse-glimmer-1.5-30b.mp4
+- [Hugging Face: kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF](https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF)
+- [Modelo base: meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+- [Modelo base GGUF: meta-models/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)
+- [Motor Super Roc](https://github.com/kingjones30/superroc)
+- [Release AMD Preview 1](https://github.com/kingjones30/superroc/releases/tag/amd-preview-1)
+- [Issue #4 de Super Roc (reportes de chips)](https://github.com/kingjones30/superroc/issues/4)
+- [Medicion de llama.cpp en Strix Halo (soothill.io)](https://www.soothill.io/blog/2026/08/11/muse-glimmer-30b-strix-halo-rocm-vulkan/)
+- [Video de velocidad en el repositorio](https://huggingface.co/kingjones777/Muse-Glimmer-1.5-30B-ROCmFP4-GGUF/resolve/main/media/muse-glimmer-1.5-30b.mp4)

@@ -56,22 +56,22 @@
     {
       "title": "Qdrant - Vector Search Engine",
       "url": "https://qdrant.tech/",
-      "snippet": "Qdrant is an Open-Source Vector Search Engine written in Rust. It provides fast and scalable vector similarity search service with …Read more"
+      "snippet": "Qdrant is an Open-Source Vector Search Engine written in Rust. It provides fast and scalable vector similarity search service with …"
     },
     {
       "title": "GitHub - qdrant/qdrant: Qdrant - High-performance, massive-scale …",
       "url": "https://github.com/qdrant/qdrant",
-      "snippet": "Qdrant (read: quadrant) is a vector similarity search engine and vector database. It provides a production-ready service with a …Read more"
+      "snippet": "Qdrant (read: quadrant) is a vector similarity search engine and vector database. It provides a production-ready service with a …"
     },
     {
       "title": "Installation - Qdrant",
       "url": "https://qdrant.tech/documentation/installation/",
-      "snippet": "Qdrant is written in Rust and can be compiled into a binary executable. This installation method can be helpful if you want to compile …Read more"
+      "snippet": "Qdrant is written in Rust and can be compiled into a binary executable. This installation method can be helpful if you want to compile …"
     },
     {
-      "title": "What Is Qdrant? A Vector Search Engine | Oracle France",
-      "url": "https://www.oracle.com/fr/database/vector-database/qdrant/",
-      "snippet": "Jul 21, 2025 · Qdrant is a vector database and similarity search engine that efficiently stores, manages, and searches high …Read more"
+      "title": "Qdrant - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/data-science/qdrant/",
+      "snippet": "Apr 1, 2026 · Qdrant is an open source vector database that stores embeddings and enables fast similarity search based on …"
     },
     {
       "title": "Vector Search Database · Qdrant Cloud",

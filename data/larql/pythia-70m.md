@@ -2,85 +2,88 @@
 
 ## Resumen
 
-`larql/pythia-70m` es un contenedor VINDEX3 que empaqueta los pesos originales en F16 del modelo Pythia-70M de EleutherAI (checkpoint final) junto con la estructura del modelo como un grafo ejecutable e inspeccionable para el runtime LARQL. No es un modelo nuevo ni un fine-tune: los pesos son los de `EleutherAI/pythia-70m` sin modificar, y el valor anadido esta en el formato de empaquetado y en la exposicion de la topologia interna del transformer.
+larql/pythia-70m es un contenedor VINDEX3 del checkpoint final de EleutherAI/pythia-70m, publicado por el proyecto LARQL. No es un modelo nuevo: empaqueta los pesos originales en F16 sin modificar del Pythia-70M de EleutherAI junto con la estructura del modelo expresada como un grafo ejecutable e inspeccionable, de modo que LARQL puede ejecutarlo y aplicar intervenciones sobre activaciones.
 
-El contenedor esta orientado a inspeccion y a intervenciones sobre las activaciones (captura y manipulacion via LQL), no a despliegue en produccion. Requiere una version de LARQL posterior a v0.6.1, ya que la arquitectura de Pythia no esta soportada en las releases publicadas hasta esa version. El modelo base es un transformer decoder-only de 70 millones de parametros con contexto de 2048 tokens, entrenado por EleutherAI sobre The Pile.
+El modelo subyacente es un transformer causal de 70 millones de parámetros, base y sin plantilla de chat, con arquitectura GPT-NeoX. Su relevancia es de tipo técnico y de investigación: permite inspeccionar capas y cabezas de atención (incluida la rotación de un cuarto de cada cabeza que Pythia aplica, y el cálculo en paralelo de atención y FFN sobre el residual de entrada) y realizar capturas e intervenciones con LQL sobre CPU.
 
-Su relevancia es acotada: sirve como banco de pruebas para analisis interpretativo y para validar el formato VINDEX3 sobre un modelo pequeno y bien documentado, pero no como modelo generativo de proposito general.
+El paquete es muy pequeño (repositorio de 0,1 GB) y requiere LARQL v0.7.0 o posterior; desde v0.8.0 admite ejecución con `--metal` en GPU de Apple. El autor advierte de que no supera la prueba de precisión `hf-f64-accuracy/2` del registro de LARQL y de que aún no se soportan la exportación a GGUF ni la composición `INSERT`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-NeoX), con atencion y FFN en paralelo sobre el residual de entrada de cada capa y rotacion de un cuarto de cada cabeza de atencion |
-| Parametros totales | 70 millones (heredados de EleutherAI/pythia-70m) |
+| Arquitectura | Transformer causal tipo GPT-NeoX (atención y FFN en paralelo sobre el residual de cada capa; rotación de un cuarto de cada cabeza de atención) |
+| Parametros totales | 70 millones (modelo base EleutherAI/pythia-70m) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (heredada de Pythia-70M; no se explicita en la model card) |
-| Tipos de cuantizacion | no disponible; el contenedor incluye los pesos originales en F16 sin modificar |
-| Idiomas soportados | no disponible (entrenado principalmente en ingles sobre The Pile) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Pesos en F16 sin modificar; exportacion a GGUF no soportada todavia |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor VINDEX3 (pesos F16 + grafo ejecutable); exportacion a GGUF no soportada todavia |
+| Formato de pesos | Contenedor VINDEX3 (grafo ejecutable e inspeccionable de LARQL con los pesos F16); safetensors y GGUF no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Pythia-70M, un transformer decoder-only de la familia GPT-NeoX de EleutherAI. La particularidad que la model card destaca es que Pythia ejecuta atencion y FFN en paralelo sobre el residual que entra en cada capa, en lugar de en serie, y rota un cuarto de cada cabeza de atencion. LARQL ejecuta ese bloque tal como esta declarado, sin reordenarlo.
+El contenedor encapsula el checkpoint final de Pythia-70M (`EleutherAI/pythia-70m@a39f36b100fe8a5377810d56c3f4789b9c53ac42`), un transformer causal de 70 millones de parámetros. LARQL reproduce la arquitectura declarada de Pythia: el bloque de cada capa ejecuta atención y FFN en paralelo sobre el residual entrante y aplica una rotación de un cuarto en cada cabeza de atención. El contenedor añade la estructura del modelo como grafo ejecutable, lo que habilita inspección estructural y captura/intervención de activaciones mediante LQL.
 
-El entrenamiento no es parte de este repositorio: los pesos provienen del checkpoint final de `EleutherAI/pythia-70m` en el commit `a39f36b100fe8a5377810d56c3f4789b9c53ac42`, entrenado sobre The Pile. No se documenta en la informacion disponible si hubo RLHF, DPO u otra etapa de alineacion posterior. La innovacion del contenedor es de formato: expone la estructura del modelo como grafo inspeccionable y permite capturas e intervenciones LQL sobre las activaciones.
+No se dispone en la información proporcionada de detalles sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO. El modelo es de tipo base: completa texto y no incluye plantilla de chat. Los detalles de verificación y los digests figuran en el PROVENANCE.md del repositorio.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo completado (es un modelo base, sin plantilla de chat).
-- Captura e intervencion de activaciones mediante LQL.
-- Inspeccion de la estructura interna del modelo como grafo ejecutable.
-- Ejecucion en CPU.
-- No soportado: backend Metal, exportacion a GGUF y `INSERT` de compose (se rechazan con un motivo explicito).
-- No dispone de tool calling, modo thinking, vision, audio ni capacidades de agente.
+- Generación de texto autoregresiva en modo de completado (modelo base, sin formato de conversación).
+- Captura de activaciones e intervenciones mediante LQL (requiere LARQL v0.7.0 o posterior).
+- Inspección de la estructura interna del modelo como grafo ejecutable.
+- Ejecución en CPU; desde LARQL v0.8.0, también en GPU de Apple con `larql run --metal`.
+- Precisión documentada por el autor: error máximo de log-probabilidad de 1,8e-2 en CPU y 1,9e-2 en Metal para secuencias de hasta 300 tokens.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles (el paquete no los declara).
+- No soporta todavía exportación a GGUF ni composición `INSERT` (rechazadas con motivo explícito).
 
 ## Casos de uso
 
-- Analisis interpretativo de activaciones: capturar estados intermedios con LQL para estudiar como representa Pythia-70M informacion en capas concretas, aprovechando que el grafo es inspeccionable y los pesos son los originales.
-- Validacion del formato VINDEX3: usar este contenedor como caso de prueba minimo (0,1 GB) para verificar que el runtime LARQL carga, ejecuta y expone correctamente la topologia de un modelo GPT-NeoX.
-- Intervenciones controladas sobre el residual: aplicar ediciones LQL en la entrada de una capa y medir el efecto en la continuacion generada, en experimentos de edicion de conocimiento a pequena escala.
-- Docencia y prototipado: un modelo de 70M en CPU permite demostrar conceptos de atencion, FFN y residuales sin infraestructura GPU.
-- Pruebas de regresion del runtime: comprobar que una nueva release de LARQL reproduce fielmente la semantica de ejecucion paralela de atencion y FFN de Pythia.
-- Generacion de texto de relleno en pipelines de prueba: completar prompts cortos en tests de integracion donde no se requiere calidad linguistica sino un modelo deterministico y ligero.
+- Investigación de interpretabilidad mecánica: el grafo ejecutable permite localizar capas y cabezas concretas y aplicar intervenciones LQL sobre activaciones para estudiar circuitos internos de un transformer pequeño y bien documentado.
+- Análisis de la rotación de atención de Pythia: al ejecutarse el bloque tal como Pythia lo declara, se puede verificar cómo afecta la rotación de un cuarto de cada cabeza a las representaciones y a las salidas logarítmicas.
+- Validación de herramientas de LARQL: el repositorio sirve como caso de prueba reproducible de captura e intervención de activaciones, comparando resultados en CPU y en Metal frente a Hugging Face transformers.
+- Prototipado de completados en local sin GPU dedicada: con 70 millones de parámetros y 0,1 GB de repo, cabe holgadamente en cualquier portátil para pruebas de generación de texto en CPU.
+- Docencia y experimentos de bajo coste: permite mostrar el funcionamiento de un lenguaje modelo real, incluida su estructura interna, en entornos con recursos limitados.
+- Referencia para tareas de provenance y reproducibilidad: los digests y la verificación del checkpoint base en PROVENANCE.md permiten auditar que los pesos empaquetados son los originales sin modificar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas propias ni comparativas; cualquier dato de rendimiento corresponderia al modelo base `EleutherAI/pythia-70m`, que no se reproduce aqui.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta errores de precisión numérica: error máximo de log-probabilidad de 1,8e-2 en CPU y 1,9e-2 en Metal, en secuencias de hasta 300 tokens. La ficha advierte además de que el modelo no supera la prueba del registro de LARQL `hf-f64-accuracy/2`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 70M de parametros en F16 el peso ronda los 140 MB, y el repositorio ocupa 0,1 GB.
-- GPU recomendadas: no disponible; la model card indica ejecucion en CPU y que Metal no esta soportado todavia.
-- Cabe en cualquier GPU consumer por tamano, pero el backend GPU no esta habilitado en esta version.
-- Opciones de despliegue: exclusivamente el runtime LARQL (`larql pull` / `larql run`), en version posterior a v0.6.1. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, y la exportacion a GGUF esta rechazada.
-- Latencia y throughput: no disponibles.
+- VRAM/V memoria estimada: el repositorio ocupa 0,1 GB; los pesos en F16 de un modelo de 70 millones de parámetros caben en cualquier GPU consumer, incluida memoria integrada.
+- GPU recomendadas: no se especifican GPU NVIDIA o AMD; el autor solo documenta ejecución en CPU y, desde LARQL v0.8.0, en GPU de Apple mediante `--metal`.
+- GPU consumer: sí, cabe en cualquier GPU consumer actual (por ejemplo, tarjetas RTX de gama baja con pocos GB de VRAM); la ejecución en CPU es la vía soportada oficialmente.
+- Opciones de despliegue: `larql run hf://larql/pythia-70m "texto"` (LARQL v0.7.0 o posterior); exportación a GGUF no soportada; no se mencionan vLLM, TGI, Ollama ni llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| larql/pythia-70m | 70M | 2048 (heredado) | VINDEX3 | Apache 2.0 | Pesos F16 de Pythia-70M + grafo inspeccionable; solo CPU via LARQL |
-| EleutherAI/pythia-70m | 70M | 2048 | safetensors | Apache 2.0 | Modelo base original; ejecutable con transformers, vLLM, llama.cpp |
-| EleutherAI/pythia-160m | 160M | 2048 | safetensors | Apache 2.0 | Misma familia, mayor capacidad, sin empaquetado VINDEX3 |
+| larql/pythia-70m | 70 M | no disponible | VINDEX3 (LARQL) | Apache 2.0 | Contenedor con pesos originales F16 y grafo inspeccionable; requiere LARQL v0.7.0+ |
+| EleutherAI/pythia-70m | 70 M | no disponible | safetensors / PyTorch | Apache 2.0 | Modelo base original del que derivan los pesos; ejecutable con transformers |
+| EleutherAI/pythia-160m | 160 M | no disponible | safetensors / PyTorch | Apache 2.0 | Variante de mayor tamaño de la misma familia Pythia |
 
-La diferencia frente al modelo base no es de capacidad sino de formato y de herramientas de inspeccion; en calidad de generacion son equivalentes porque los pesos son identicos.
+No se dispone en la información proporcionada de métricas de rendimiento comparativas con estos modelos.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base de 70M: la calidad de generacion es baja y no tiene plantilla de chat ni alineacion documentada.
-- Riesgo alto de alucinacion y de continuaciones incoherentes, propio de un modelo de este tamano entrenado sobre The Pile.
-- Contexto limitado a 2048 tokens y sesgo hacia el ingles; no se declaran idiomas soportados.
-- Requiere LARQL posterior a v0.6.1; las versiones anteriores no pueden ejecutar el contenedor.
-- Sin soporte de Metal, GGUF ni `INSERT` de compose; el despliegue en produccion no es viable con este formato.
-- La licencia Apache 2.0 permite uso comercial, pero las limitaciones tecnicas del runtime y del modelo lo hacen impractical para ello.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento comunitario.
+- Es un modelo base: completa texto y no incluye plantilla de chat, por lo que no es adecuado para conversación directa sin instrucciones añadidas.
+- El autor indica que no supera la prueba de precisión `hf-f64-accuracy/2` de LARQL y que sus errores de redondeo en float32 son elevados también en Hugging Face transformers (en el contenedor suelen ser menores).
+- No se soportan la exportación a GGUF ni la composición `INSERT`; ambos se rechazan con un motivo explícito.
+- Requiere LARQL v0.7.0 o posterior; las versiones anteriores no pueden ejecutar el contenedor.
+- El autor no documenta sesgos, riesgos de alucinación, estados de seguridad ni idiomas soportados: no hay información disponible sobre ello.
+- La licencia Apache 2.0 del modelo base se mantiene en el contenedor, pero conviene revisar el LICENSE y el PROVENANCE.md del repositorio antes de un uso en producción.
+- El número de descargas y likes del repositorio es cero en la fecha consultada, lo que indica un uso muy limitado y ausencia de validación por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/larql/pythia-70m
+- Repositorio Hugging Face: https://huggingface.co/larql/pythia-70m
 - Modelo base: https://huggingface.co/EleutherAI/pythia-70m
-- VINDEX3: https://vindex3.org
+- Proyecto VINDEX3: https://vindex3.org
 - Repositorio LARQL: https://github.com/chrishayuk/larql
-- Procedencia y digests: PROVENANCE.md en el repositorio del modelo
+- PROVENANCE.md: https://huggingface.co/larql/pythia-70m/blob/main/PROVENANCE.md
+- LICENSE: https://huggingface.co/larql/pythia-70m/blob/main/LICENSE

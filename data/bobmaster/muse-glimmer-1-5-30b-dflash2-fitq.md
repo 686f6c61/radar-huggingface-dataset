@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-DFlash2-FITQ es un paquete de cuantizacion FITQ del modelo base Muse-Glimmer-1.5-30B-assistant, publicado por el usuario bobmaster. No se trata de un modelo nuevo, sino de una version cuantizada a 3.8 bits por peso (bpw) que incluye un drafter DFlash-2 para decodificacion especulativa, con un peso principal de 12,08 GiB y un archivo `drafter.fitq` de 1,54 GB.
+Muse-Glimmer-1.5-30B-DFlash2-FITQ es un paquete de "drafter" (modelo borrador) cuantizado en formato FITQ 1.0 para decodificacion especulativa sobre el modelo meta-models/Muse-Glimmer-1.5-30B-assistant, publicado por el usuario bobmaster en Hugging Face. El paquete contiene 1.542.506.624 bytes (~1.5 GB) en el archivo `drafter.fitq` y esta pensado para emparejarse con el checkpoint objetivo cuantizado Muse-Glimmer-1.5-30B-FITQ-3.80bpw-16GB (3.79991 bits por peso), que pesa 12,0805 GiB en GPU principal.
 
-El paquete esta disenado para reducir el peso del modelo de 30.000 millones de parametros hasta un tamano que pueda ejecutarse en GPUs de 16 GiB, manteniendo una fidelidad alta frente al modelo original en BF16. La evaluacion publicada cubre 21 subdominios y 1.073.440 tokens, con una divergencia KL directa global de 0,0234 y un Top-1 del 96,456%.
+La relevancia del paquete es de infraestructura: permite servir simultaneamente el decodificador de 30B reducido a ~12,1 GiB y el borrador DFlash-2 de 5 capas a 1,2438 GiB dentro de una GPU de 16 GiB de VRAM (verificado en AMD Radeon RX 9070 XT, RDNA 4), con contexto KV escalonado de hasta 1M tokens (`q8@256K`, `q4@512K`, `q4-tiered@1M`). El autor reporta que los artefactos 4-bit oficiales (GGUF Q4_K, NVFP4, INT4) apuntan en cambio a GPUs de 24/32 GB.
 
-Es relevante porque muestra una aproximacion practica a la cuantizacion extrema (3,8 bpw) con calibracion especifica por tipo de capa (atencion global, MLP global, atencion local, MLP local), y porque documenta de forma inusual los detalles del proceso: planificador de sensibilidad, mapas de anchura automatica, codebooks de seleccion en BF16 y verificacion bit a bit.
+Al tratarse de un paquete de borrador y no de un modelo base, su utilidad depende de la geometria del modelo objetivo: usa proyecciones `t4` con dos codebooks BF16 de selector y consume las entradas de las capas 1, 13, 25, 37 y 49 del decodificador (numeradas desde cero), con un tamano de bloque de 16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Muse-Glimmer-1.5-30B-assistant); el paquete anade un drafter DFlash-2 para decodificacion especulativa |
-| Parametros totales | 30B (segun el nombre del modelo base; no se detalla en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la evaluacion usa limites de 4K y 16K; el modelo base no especifica contexto en la informacion proporcionada) |
-| Tipos de cuantizacion | FITQ 1.0.5, 3.79991 bpw (distribucion t3, t3.5, t4, t5, t6 por grupo de capas) |
-| Idiomas soportados | no disponible (la evaluacion incluye un dominio "multilingual" pero no se listan idiomas) |
-| Licencia | Apache 2.0 (pesos modificados de Meta; ver LICENSE, USAGE_POLICY.md, NOTICE, TEXT_NOTICE.md y LICENSE-CC-BY-4.0) |
-| Formato de pesos | FITQ (`drafter.fitq` de 1.542.506.624 bytes; pesos principales empaquetados en FITQ) |
+| Arquitectura | Borrador tipo DFlash-2 de 5 capas para decodificacion especulativa, con proyecciones lineales `t4`, bitmasks `signs` y dos codebooks BF16 de `CandidateSelector`; modelo objetivo basado en Qwen3 (`qwen3` en tags), con ViT-G/14 para vision |
+| Parametros totales | No disponible (el modelo objetivo es de 30B; el borrador contiene 128 registros de tensor: 47 proyecciones lineales `t4`, 34 tensores `exact` BF16 y 47 bitmasks `signs`) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Modelo objetivo: hasta 1M tokens con KV escalonado en 16 GiB (`q8@256K`, `q4@512K`, `q4-tiered@1M`); evaluacion realizada a 4K y 16K |
+| Tipos de cuantizacion | FITQ 1.0 (contenedor `.fitq` v1), con precisiones por tensor `t3`, `t3p5`, `t4`, `t5`, `t6`, `exact` BF16 y `signs`; modelo objetivo a 3.79991 bpw |
+| Idiomas soportados | No disponibles en la metadata; el set de calibracion incluye 84 prompts multilingues |
+| Licencia | Apache 2.0 (los pesos son modificados de los originales de Meta; se citan LICENSE, USAGE_POLICY.md, NOTICE, TEXT_NOTICE.md y LICENSE-CC-BY-4.0) |
+| Formato de pesos | `.fitq` (archivo `drafter.fitq`, 1.542.506.624 bytes); sin safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Muse-Glimmer-1.5-30B-assistant, un transformer de 30.000 millones de parametros desarrollado por meta-models. Sobre el se aplica una cuantizacion FITQ 1.0.5 (commit 231bc88) en modo "quality max" con "2x effort". La calibracion se realizo en BF16 con 600 prompts (de 627 intentos, 600 aceptados) a temperatura 1,0, top-p 0,95 y top-k 64. El conjunto de calibracion se compone de 120 prompts agenticos, 96 de codigo, 90 de chat, 84 multilingues, 78 de STEM, 72 de contexto largo y 60 estructurados. FITQ empaqueto los datos en 408 filas de documento unico de hasta 2048 tokens.
+El paquete es un borrador DFlash-2 generico para el modelo Muse-Glimmer-1.5-30B-assistant. Su arquitectura de codigo consta de 128 registros de tensor: 47 proyecciones lineales en formato `t4`, 34 tensores en `exact` BF16 (normas, kernels base de convolucion causal dinamica y codebooks de seleccion) y 47 bitmasks `signs`. El borrador consume las entradas de las capas 1, 13, 25, 37 y 49 del decodificador (numeradas desde cero) y opera con un tamano de bloque de 16. Los pesos del borrador ocupan 1,2438 GiB en GPU, mientras que ambos codebooks BF16 `CandidateSelector` de forma `[202048, 256]` permanecen `mmap` en host con 0 B de VRAM.
 
-La cuantizacion usa estadisticas de entrada y salida para las 416 matrices del decodificador, con estadisticas de salida almacenadas sin perdida en segmentos de recomputacion de seis capas. El perfil Muse emplea una ruta de logits en FP32 personalizada y redondeo bilateral para V. El planificador selecciono 3,7999 bpw antes de codificar. La distribucion final por grupo de capas es: atencion global con 28 matrices en t4, 24 en t5 y 13 en t6; MLP global con 8 en t3, 9 en t3.5 y 22 en t4; atencion local con 8 en t3.5, 74 en t4 y 113 en t5; MLP local con 28 en t3, 40 en t3.5 y 49 en t4.
-
-El drafter DFlash-2 usa proyecciones t4, conserva dos codebooks de seleccion en BF16 (verificados bit a bit frente a los tensores originales), toma taps de las entradas de las capas 1, 13, 25, 37 y 49 (numeradas desde cero) y emplea un tamano de bloque de 16. El emparejamiento requiere coincidencia de `muse_glimmer` y del SHA-256 de configuracion `31b40c168a3f00c9ad4c4c480733b3329a11223fdd50b95d286350b3098cb30e`, independiente del digest de los pesos principales.
+La cuantizacion del modelo objetivo emparejado se hizo con FITQ 1.0.5 (commit 231bc88), calidad maxima, con calibracion en BF16 sobre 600 prompts a temperatura 1.0, top-p 0.95 y top-k 64, con la plantilla de chat oficial y esfuerzo bajo y medio. El conjunto de calibracion incluyo 120 prompts agenticos, 96 de codigo, 90 de chat, 84 multilingues, 78 de STEM, 72 de contexto largo y 60 estructurados; de 627 intentos se aceptaron 600, empaquetados en 408 filas de documento unico de hasta 2048 tokens. Se usaron estadisticas de entrada y salida para las 416 matrices del decodificador, con estadisticas de salida almacenadas sin perdida en segmentos de recomputacion de seis capas, ruta FP32 para logits y redondeo bilateral para V. La distribucion final seleccionada por el planificador fue de 3.79991 bpw (28 matrices `t3`, 57 `t3p5`, 173 `t4`, 137 `t5`, 13 `t6`).
 
 ## Capacidades
 
-- Generacion de texto en dominios agenticos, chat, codigo, contexto largo, multilingue, STEM y datos estructurados (los siete dominios evaluados).
-- Razonamiento multi-paso y flujos agenticos: la evaluacion incluye 120 prompts agenticos con un Top-1 del 97,321% frente al BF16.
-- Generacion de codigo: dominio "code" con PPL BF16 de 1,54829 y FITQ de 1,54747 (practicamente identica).
-- Contexto largo: evaluacion con longitudes reales de 4096 y 14595 tokens bajo limites de 4K y 16K.
-- Capacidad multilingue: dominio "multilingual" evaluado, aunque no se listan idiomas concretos.
-- Decodificacion especulativa mediante el drafter DFlash-2 incluido en el paquete.
-- No se documenta soporte de tool calling, function calling ni vision en la informacion proporcionada.
+- Decodificacion especulativa en bloque (tamano de bloque 16) sobre el decodificador de 30B emparejado: el borrador propone candidatos que el modelo objetivo verifica.
+- Seleccion de candidatos mediante `CandidateSelector` con dos codebooks BF16, comparados bit a bit con los tensores BF16 originales.
+- Servicio conjunto de los dos modelos (objetivo + borrador) en 16 GiB de VRAM, con pesos de `embed_tokens`, codebooks y vision ViT-G/14 en host vía `mmap`.
+- Vision multimodal sin VRAM permanente: los pesos `ViT-G/14` `int8row` van embebidos en `model.fitq` y se transmiten capa por capa con doble buffer.
+- Cobertura de dominios declarada en la calibracion: agentico, codigo, chat, multilingue, STEM, contexto largo y salida estructurada.
+- Soporte de contexto largo escalonado: `q8@256K`, `q4@512K` y `q4-tiered@1M`.
+- Verificacion de integridad: el paquete paso las comprobaciones de fichero FITQ y las de `reader2` independiente, con hashes en `reader2.json`.
+- Emparejamiento verificable: requiere coincidencia de `muse_glimmer` y del SHA-256 de configuracion `31b40c168a3f00c9ad4c4c480733b3329a11223fdd50b95d286350b3098cb30e`.
+- Tool calling, agentes y modo pensamiento: no disponible (no documentado en la model card de este paquete; las etiquetas `think` del objetivo no se detallan).
 
 ## Casos de uso
 
-- Despliegue en GPU de 16 GiB: el peso principal ocupa 12,0805 GiB, lo que permite cargar el modelo en tarjetas consumer de gama alta (por ejemplo RTX 4090 de 24 GiB o GPUs de 16 GiB con gestion separada de KV cache). Es el caso de uso principal declarado por el autor.
-- Atencion al cliente automatizada: el dominio "chat" mantiene un Top-1 del 93,875% y Top-5 del 99,203% frente al BF16, con PPL de 4,23488, lo que lo hace viable para conversaciones multi-turno aunque el contexto maximo no este documentado.
-- Asistentes agenticos: los 120 prompts agenticos de calibracion y evaluacion muestran un Top-1 del 97,321%, adecuado para flujos de razonamiento multi-paso donde la fidelidad de la prediccion top-1 es critica.
-- Generacion de codigo en produccion: el dominio "code" es el de mejor comportamiento relativo (PPL FITQ ligeramente inferior a BF16), por lo que es apto para autocompletado y generacion de codigo en pipelines.
-- Procesamiento de documentos largos: la evaluacion con 14.595 tokens reales y Top-5 del 99,928% en contexto largo respalda tareas de resumen y extraccion sobre documentos extensos, siempre que se gestione el KV cache por separado.
-- Investigacion en cuantizacion: el paquete incluye `preview.json`, `sensitivity.json`, `auto_width_map.json`, `result.json`, `reader2.json` y `oracle-hf.json`, lo que lo convierte en un caso de estudio reproducible para tecnicas FITQ y decodificacion especulativa.
-- Evaluacion de decodificacion especulativa: el drafter DFlash-2 con bloque de 16 y taps en capas 1, 13, 25, 37 y 49 permite medir tasas de aceptacion sobre el modelo cuantizado.
+- Servicio de un modelo de 30B en GPU de 16 GiB: el emparejamiento con el objetivo a 3.80 bpw (12,08 GiB) y el borrador (1,24 GiB) entra en una RX 9070 XT de 16 GiB, donde los GGUF Q4_K, NVFP4 e INT4 oficiales (17,4 a 19,3 GB) requieren 24/32 GB.
+- Aceleracion de la generacion en inferencia local con decodificacion especulativa DFlash-2: el borrador de 5 capas consume las salidas de 5 capas concretas del decodificador y propone bloques de 16 tokens, reduciendo el coste por token cuando la aceptacion es alta.
+- Contexto largo en estacion de trabajo: conversaciones o documentos de 256K a 1M tokens con KV escalonado (`q8` a 256K, `q4` a 512K y `q4-tiered` a 1M) dentro de 16 GiB.
+- Flujos agenticos y de generacion de codigo: el informe de evaluacion cubre dominios agentico y de codigo con caida de KL minima respecto a BF16 (KL directa 0,0139 en agentico y 0,0347 en codigo), lo que respalda su uso en pipelines de asistencia a programacion.
+- Despliegue multimodal ligero en VRAM: usar la vision ViT-G/14 embebida en `model.fitq` con transmision por capas y doble buffer, sin reservar VRAM permanente para el codificador visual.
+- Validacion de cuantizacion en produccion: el paquete incluye `golden_oracle/` con activaciones BF16 de referencia y cabecera FP32, util para comparar la salida cuantizada frente a la original antes de desplegar.
+- Investigacion sobre compresion extrema: reproducir el reparto de precisiones por capa (173 matrices en `t4`, 137 en `t5`, 13 en `t6`) y estudiar su efecto en KL por dominio.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion completa de la cuantizacion frente al modelo BF16 original sobre 340 filas cortas y 80 largas (1.073.440 tokens puntuados en 21 subdominios). Las metricas son divergencia KL directa e inversa, Top-1, Top-5 y perplejidad. El ruido de referencia del teacher BF16 sobre 16 filas fue de 8,798669e-05 de KL directa.
+No se han publicado resultados de benchmarks en la informacion disponible. Si hay evaluaciones de fidelidad de cuantizacion (FITQ frente a BF16) sobre 340 filas cortas y 80 largas, con ruta de activacion `a8` y longitudes reales de paso de 4096 y 14595 tokens, que cubren 1.073.440 tokens puntuados en 21 subdominios:
 
-| Dominio | Forward KL | Reverse KL | Top-1 | Top-5 | BF16 PPL | FITQ PPL |
-|---|---:|---:|---:|---:|---:|---:|
-| agentic | 0,01386316 | 0,01405359 | 97,321% | 99,875% | 2,09663 | 2,10094 |
-| chat | 0,06934382 | 0,06783218 | 93,875% | 99,203% | 4,23189 | 4,23488 |
-| code | 0,03471084 | 0,03713430 | 97,667% | 99,760% | 1,54829 | 1,54747 |
-| long_context | 0,01330135 | 0,01404870 | 96,715% | 99,928% | 3,41481 | 3,44263 |
-| multilingual | 0,08204517 | 0,08058443 | 93,447% | 99,159% | 5,09770 | 5,10694 |
-| stem | 0,00276553 | 0,00278729 | 98,247% | 99,996% | 1,91397 | 1,91822 |
-| structured | 0,01394034 | 0,01432835 | 97,660% | 99,937% | 2,05130 | 2,06867 |
-| Overall | 0,02338447 | 0,02373913 | 96,456% | 99,803% | 3,14606 | 3,16459 |
+| Dominio | KL directa | KL inversa | Top-1 | Top-5 | PPL BF16 | PPL FITQ |
+|---|---|---|---|---|---|---|
+| agentic | 0,01386316 | 0,01405359 | 97,321 % | 99,875 % | 2,09663 | 2,10094 |
+| chat | 0,06934382 | 0,06783218 | 93,875 % | 99,203 % | 4,23189 | 4,23488 |
+| code | 0,03471084 | 0,03713430 | 97,667 % | 99,760 % | 1,54829 | 1,54747 |
+| long_context | 0,01330135 | 0,01404870 | 96,715 % | 99,928 % | 3,41481 | 3,44263 |
+| multilingual | 0,08204517 | 0,08058443 | 93,447 % | 99,159 % | 5,09770 | 5,10694 |
+| stem | 0,002765532 | 0,002787292 | 98,247 % | 99,996 % | 1,91397 | 1,91822 |
+| structured | 0,01394034 | 0,01432835 | 97,660 % | 99,937 % | 2,05130 | 2,06867 |
+| Overall | 0,02338447 | 0,02373913 | 96,456 % | 99,803 % | 3,14606 | 3,16459 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las puntuaciones anteriores miden fidelidad de la cuantizacion frente al BF16, no calidad absoluta ni tasa de aceptacion especulativa.
+El ruido de referencia del profesor BF16 medido sobre 16 filas fue de 8,798669e-05 de KL directa. Se indica ademas que estas metricas no miden la tasa de aceptacion especulativa.
 
 ## Requisitos de hardware
 
-- Peso principal en GPU: 12,0805 GiB. El paquete completo del repositorio ocupa 1,5 GB en disco, pero el peso cuantizado desplegado es de 12,0805 GiB.
-- El drafter `drafter.fitq` ocupa 1.542.506.624 bytes (aproximadamente 1,44 GiB) adicionales.
-- Cache KV, activaciones y overhead del allocator requieren espacio adicional no cuantificado en la model card.
-- Contexto largo en 16 GiB requiere gestion separada del KV cache y no ha sido evaluado por el autor.
-- GPU recomendadas: no se especifican modelos concretos; por tamano de peso, encaja en RTX 4090 (24 GiB) con margen y en GPUs de 16 GiB solo con gestion cuidadosa del KV cache.
-- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada).
-- Latencia y throughput: no disponibles.
+- VRAM para el borrador: 1,2438 GiB en GPU; ambos codebooks `CandidateSelector` BF16 de forma `[202048, 256]` quedan en host vía `mmap` (0 B de VRAM).
+- VRAM del modelo objetivo emparejado: 12,0805 GiB de pesos principales; cache KV, activaciones y sobrecarga del asignador requieren espacio adicional.
+- Configuracion conjunta verificada: 16 GiB de VRAM en AMD Radeon RX 9070 XT (RDNA 4, `gfx1201`, ROCm 10.2), suficiente para 30B cuantizado mas borrador con contexto escalonado hasta 1M.
+- GPU recomendadas: no se documentan modelos equivalentes de NVIDIA; los artefactos 4-bit oficiales de Meta (`GGUF Q4_K` 17,4 + 1,9 = 19,3 GB; `NVFP4` 17,4 + 1,9 = 19,3 GB; `INT4` 16,0 + 1,8 = 17,8 GB) apuntan a GPUs consumer de 24/32 GB.
+- Motor de despliegue: `hibobmaster/glimmer-hip` (C++20/HIP nativo, sin Python ni PyTorch en ejecucion). vLLM, llama.cpp, Ollama o TGI no se mencionan para el formato `.fitq`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-DFlash2-FITQ (este) | 30B (base) | no disponible | FITQ 3,79991 bpw | Apache 2.0 | Incluye drafter DFlash-2; 12,0805 GiB de peso |
-| Muse-Glimmer-1.5-30B-FITQ-3.80bpw-16GB | 30B (base) | no disponible | FITQ 3,80 bpw | Apache 2.0 | Paquete companion sin drafter; mismo base |
-| Muse-Glimmer-1.5-30B-assistant | 30B | no disponible | BF16 | Apache 2.0 (pesos de Meta) | Modelo base original sin cuantizar |
-
-No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
+| Muse-Glimmer-1.5-30B-DFlash2-FITQ (este paquete) | 30B (objetivo) + borrador de 5 capas; 12,08 GiB + 1,24 GiB | hasta 1M escalonado | Equivalencia FITQ vs BF16: Top-1 96,456 %, Top-5 99,803 %, KL directa 0,0234 | Apache 2.0 (derivado de Meta, con USAGE_POLICY) | Hugging Face, 99 descargas, 0 likes |
+| Muse-Glimmer-1.5-30B-FITQ-3.80bpw-16GB | 30B cuantizado a 3.80 bpw | no disponible | Objetivo emparejado a este borrador | Apache 2.0 | Repositorio companion en Hugging Face |
+| GGUF Q4_K oficial | 30B | no disponible | no disponible | no disponible | 17,4 + 1,9 = 19,3 GB, GPU de 24/32 GB |
+| NVFP4 / INT4 oficiales | 30B | no disponible | no disponible | no disponible | 19,3 GB / 17,8 GB, GPU de 24/32 GB |
 
 ## Limitaciones y advertencias
 
-- Las metricas publicadas miden fidelidad frente al BF16, no calidad absoluta; no hay benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
-- Las puntuaciones no miden la tasa de aceptacion de la decodificacion especulativa del drafter.
-- El dominio "multilingual" presenta la mayor divergencia KL (0,0820 directa) y el peor Top-1 (93,447%), por lo que el rendimiento multilingue es el mas degradado por la cuantizacion.
-- El dominio "chat" tambien muestra KL elevada (0,0693) y Top-1 del 93,875%, con PPL de 4,23488.
-- El contexto maximo del modelo no esta documentado; la evaluacion se limita a 4K y 16K.
-- El contexto largo en 16 GiB requiere gestion separada del KV cache y no ha sido evaluado por el autor.
-- El emparejamiento del drafter exige coincidencia exacta de `muse_glimmer` y del SHA-256 de configuracion; un desajuste invalida el paquete.
-- Los pesos son modificados respecto a los originales de Meta; deben respetarse LICENSE, USAGE_POLICY.md, NOTICE, TEXT_NOTICE.md y LICENSE-CC-BY-4.0 ademas de la licencia Apache 2.0 declarada.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni restricciones adicionales de uso comercial en la informacion proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- El paquete es solo un borrador: no contiene el decodificador de 30B; hay que descargar por separado el objetivo `Muse-Glimmer-1.5-30B-FITQ-3.80bpw-16GB`.
+- El emparejamiento exige coincidencia exacta de `muse_glimmer` y del SHA-256 de configuracion `31b40c168a3f00c9ad4c4c480733b3329a11223fdd50b95d286350b3098cb30e`; una configuracion distinta invalida el borrador.
+- Formato propietario `.fitq` v1 frente a la version `v1.0.5` de `Morrowmake/fitq`: la compatibilidad con motores estandar (llama.cpp, vLLM, Ollama) no esta documentada.
+- Las metricas publicadas son de fidelidad de cuantizacion (KL y coincidencia Top-1/Top-5), no de aceptacion especulativa ni de calidad final de tarea; no hay resultados de benchmarks como MMLU, HumanEval o GSM8K.
+- La degradacion es mayor en multilingue y chat: KL directa de 0,0820 y 0,0693, con Top-1 del 93,45 % y 93,88 %, frente a 0,0028 en STEM.
+- Los pesos derivan de los originales de Meta con condiciones adicionales en `USAGE_POLICY.md`, `NOTICE`, `TEXT_NOTICE.md` y `LICENSE-CC-BY-4.0`, por lo que la licencia Apache 2.0 no elimina obligaciones de los artefactos originales.
+- Los idiomas soportados no estan declarados en la metadata; el borrador se valido con 84 prompts multilingues dentro de un total de 600, sin lista de idiomas.
+- Los requisitos de memoria no incluyen cache KV, activaciones ni sobrecarga del asignador; el margen dentro de 16 GiB depende del nivel de contexto elegido.
+- El modelo se verifico en AMD RDNA 4 con ROCm 10.2; el rendimiento en NVIDIA no esta documentado.
+- Cualquier limitacion del modelo base de 30B (sesgos y alucinacion) aplica igualmente a este paquete, aunque no se detalla en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bobmaster/Muse-Glimmer-1.5-30B-DFlash2-FITQ
-- Paquete companion: https://huggingface.co/bobmaster/Muse-Glimmer-1.5-30B-FITQ-3.80bpw-16GB
+- Hugging Face del paquete: https://huggingface.co/bobmaster/Muse-Glimmer-1.5-30B-DFlash2-FITQ
+- Checkpoint objetivo emparejado: https://huggingface.co/bobmaster/Muse-Glimmer-1.5-30B-FITQ-3.80bpw-16GB
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Modelo original de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Motor de inferencia: https://github.com/hibobmaster/glimmer-hip
+- Formato FITQ v1.0.5: https://github.com/Morrowmake/fitq/tree/v1.0.5

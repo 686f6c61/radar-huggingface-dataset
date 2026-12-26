@@ -42,6 +42,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Housing Prices (5-fold cross-validation)",
+      "metric": "R2",
+      "value": 0.656
+    },
+    {
+      "task": null,
+      "dataset": "Housing Prices (5-fold cross-validation)",
+      "metric": "MAE",
+      "value": 806131
+    }
+  ],
   "sources": []
 }

@@ -2,112 +2,102 @@
 
 ## Resumen
 
-`univ_ecapa_tdnn_base_ge2e` es un modelo de reconocimiento de hablante (speaker verification y speaker recognition) desarrollado por el usuario wq2012 dentro del proyecto FlaxSpeaker, una reimplementación desde cero en JAX/Flax de algoritmos publicados de verificación de hablante. El modelo no es un producto oficial de Google: se construye únicamente a partir de los papers de GE2E, Dr-Vectors, ATP y PFAS, sin código ni datos propietarios.
+`univ_ecapa_tdnn_base_ge2e` es un modelo de extraccion de embeddings de locutor (speaker embeddings) para tareas de verificacion e identificacion de hablante, desarrollado por el usuario wq2012 dentro del proyecto FlaxSpeaker. Implementa una arquitectura ECAPA-TDNN de tamano base reimplementada desde cero en JAX/Flax a partir de los articulos publicados de GE2E, Dr-Vectors, ATP y PFAS, sin codigo ni datos propietarios. El checkpoint tiene 3.190.626 parametros de inferencia (encoder mas cabezas de scoring, excluyendo el clasificador de entrenamiento) y produce embeddings de 256 dimensiones.
 
-La arquitectura es una ECAPA-TDNN de tamaño "base" con pooling temporal ASP, objetivo de entrenamiento GE2E softmax con centroides leave-one-out exactos y scorer de verificación por similitud coseno. Emite embeddings de hablante de 256 dimensiones y cuenta con 3.190.626 parámetros de inferencia (encoder más cabezas de scoring, excluyendo los pesos del clasificador usados solo en entrenamiento). El repositorio pesa 0,1 GB y se distribuye en safetensors y msgpack nativo de Flax.
+El modelo resuelve el problema de transformar audio de voz en vectores comparables mediante similitud coseno, lo que permite decidir si dos fragmentos pertenecen al mismo hablante. Se entrena con la funcion de perdida GE2E softmax (con centroides leave-one-out exactos) sobre un corpus multidominio de 381 hablantes y 9.447 enunciados procedente de LibriSpeech, CN-Celeb2 y VoxCeleb1.
 
-Su relevancia es acotada y conviene entenderla bien: se trata de un checkpoint de referencia entrenado hasta convergencia sobre un corpus pequeño y controlado (381 hablantes, 9.447 utterances de LibriSpeech, CN-Celeb2 y VoxCeleb1), no de un modelo de producción a escala industrial. Sirve como línea base reproducible en JAX para comparaciones relativas dentro del benchmark FlaxSpeaker, con resultados de EER documentados y trazabilidad de semillas.
+Es relevante ahora porque ofrece una alternativa reproducible y abierta (licencia Apache 2.0, pesos en safetensors y msgpack) para construir sistemas de biometria de voz o diarizacion sin depender de modelos cerrados. Conviene subrayar que es un checkpoint de referencia convergido sobre un corpus pequeno (4.600 pasos, ~15,58 epocas), pensado para comparaciones relativas controladas dentro del benchmark de FlaxSpeaker y no como un modelo de estado del arte entrenado sobre VoxCeleb2-dev.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (`ecapa_tdnn`, variante `base`) con pooling temporal ASP |
-| Parametros totales | 3.190.626 (encoder + cabezas de scoring; excluye clasificador de entrenamiento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (opera sobre recortes de audio de 90 a 180 frames) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (entrenado con corpus multilingue: LibriSpeech en ingles, CN-Celeb2 en chino, VoxCeleb1 multilingue) |
+| Arquitectura | ECAPA-TDNN (backbone `ecapa_tdnn`, variante `base`) con pooling temporal `asp` |
+| Parametros totales | 3.190.626 (encoder + cabezas de scoring; excluye pesos del clasificador solo de entrenamiento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio; entrenamiento con recortes variables de 90 a 180 frames) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (corpus multidominio: LibriSpeech, CN-Celeb2 y VoxCeleb1) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) y msgpack nativo de Flax (`flax_model.msgpack`) |
-| Dimension del embedding | 256 |
-| Objetivo de entrenamiento | GE2E softmax (Wan et al. 2018, Eq. 6, centroides leave-one-out exactos) |
-| Scorer de verificacion | Similitud coseno |
-| Frontend de audio | Mel log-natural de 80 dimensiones a 16 kHz, VAD por energia a nivel de frame y CMVN |
-| Datos de entrenamiento | LibriSpeech + CN-Celeb2 + VoxCeleb1 (381 hablantes, 9.447 utterances) |
-| Presupuesto de entrenamiento | 4.600 pasos x 32 utterances (~15,58 epocas), semilla 42 |
+| Formato de pesos | safetensors (`model.safetensors`) y Flax msgpack (`flax_model.msgpack`) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es una ECAPA-TDNN de configuración base, una red convolucional temporal con módulos de agregación de estadísticas que combina capas TDNN con atención de canal y squeeze-excitation. Sobre ella se aplica un pooling temporal ASP (attentive statistics pooling) y se obtiene un embedding de 256 dimensiones. La verificación se realiza por similitud coseno entre embeddings, mientras que el entrenamiento usa la pérdida GE2E softmax con centroides leave-one-out exactos, tal como se describe en Wan et al. (2018).
+El modelo emplea un backbone ECAPA-TDNN de tamano base con pooling de atencion temporal (`asp`), una cabeza de embedding de 256 dimensiones y una funcion objetivo GE2E softmax con centroides leave-one-out exactos. El scoring de verificacion se realiza por similitud coseno. El frontend de audio es propio de la libreria `flaxspeaker`: Mel logaritmico natural de 80 dimensiones a 16.000 Hz, VAD por energia a nivel de frame y CMVN, gestionado por `flaxspeaker.AudioFrontend` y no por un `AutoFeatureExtractor` de Hugging Face.
 
-El entrenamiento se ejecutó durante 4.600 pasos de gradiente con mini-batches de 32 utterances (8 hablantes x 4 utterances), lo que equivale a unas 15,58 épocas sobre las 9.447 utterances del pool de 381 hablantes, con una semilla fija de 42 y un calentamiento de 460 pasos. Se usaron recortes de longitud variable U(90, 180) frames con máscara de validez exacta. El autor documenta la convergencia: el EER universal agrupado pasó de 27,94 % (1 utterance) y 24,50 % (3 utterances) en el paso 400 a 17,25 % y 14,00 % en el paso 4.600. La desviación estándar entre semillas 0-2 del EER agrupado con 1 utterance es de 0,08 a 0,41 puntos absolutos, y el intervalo de confianza bootstrap al 95 % con 8.000 ensayos tiene una semianchura de aproximadamente 0,8 puntos.
-
-El frontend de audio no es un `AutoFeatureExtractor` de Hugging Face, sino un componente propio de `flaxspeaker.AudioFrontend` que calcula Mel log-natural de 80 dimensiones a 16 kHz, aplica detección de actividad de voz por energía y normalización CMVN. El modelo requiere `flaxspeaker >= 0.8.0` y se carga mediante la API de Python de la librería, desde el Hub o desde un directorio local.
+El entrenamiento se ejecuto durante 4.600 pasos de gradiente con mini-batches de 32 enunciados (8 hablantes x 4 enunciados), lo que equivale a unas 15,58 epocas sobre un conjunto de 9.447 enunciados de 381 hablantes (con un margen de seguridad de 2 epocas y warmup de 460 pasos), en una estacion de trabajo con CPU y semilla 42. Se usaron recortes de longitud variable entre 90 y 180 frames con mascara de validez exacta. La EER agrupada evoluciono de 27,94 % (1 enunciado) y 24,50 % (3 enunciados) en el paso 400 a 17,25 % y 14,00 % en el paso 4.600. El autor declara que las metricas absolutas estan acotadas por la diversidad de hablantes del corpus reducido frente a sistemas entrenados sobre miles de hablantes.
 
 ## Capacidades
 
-- Extracción de embeddings de hablante de 256 dimensiones a partir de audio a 16 kHz.
-- Verificación de hablante (1:1) mediante similitud coseno entre embeddings.
-- Reconocimiento de hablante (1:N) agrupando o comparando embeddings contra un conjunto de referencia.
-- Evaluación con métricas estándar del dominio: EER, minDCF y ROC-AUC, con intervalos de confianza bootstrap.
-- Funcionamiento en modo multi-utterance (evaluación con 1 y 3 utterances por hablante).
-- Entrenamiento multi-dominio (inglés, chino y multilingüe) que le permite generalizar entre dominios de audio distintos.
-- Integración nativa en JAX/Flax, lo que facilita su uso en pipelines diferenciables y su ejecución en CPU o aceleradores.
-- No soporta tool calling, razonamiento multi-paso, visión, audio generativo ni modo thinking: es exclusivamente un extractor de características de audio.
+- Extraccion de embeddings de locutor de 256 dimensiones a partir de audio de voz.
+- Verificacion de hablante mediante similitud coseno entre embeddings.
+- Identificacion de hablante y tareas de agrupacion (diarizacion basica) comparando vectores.
+- Funcionamiento multidominio gracias al entrenamiento conjunto con LibriSpeech, CN-Celeb2 y VoxCeleb1.
+- Frontend de audio integrado con VAD por energia y CMVN.
+- Compatible con el ecosistema JAX/Flax mediante la libreria `flaxspeaker >= 0.9.0`.
+- Multi-step reasoning y tool calling: no disponible (no es un modelo de lenguaje).
+- Capacidades multilingues: no disponibles de forma explicita; el corpus incluye datos en ingles y chino.
 
 ## Casos de uso
 
-- Verificación biométrica de acceso: el modelo genera un embedding del audio de entrada y lo compara por coseno contra el embedding de referencia del usuario, con un umbral calibrado a partir del EER documentado. Adecuado para prototipos y entornos controlados con pocos usuarios.
-- Autenticación por voz en aplicaciones de banca o soporte telefónico: la ventana de 90 a 180 frames permite validar frases cortas, y el VAD por energía descarta segmentos sin habla antes de calcular el embedding.
-- Diarización ligera de reuniones: agrupando embeddings de segmentos cortos con clustering por coseno se pueden separar interlocutores en grabaciones de pocos participantes, usando el modelo como extractor de características.
-- Detección de locutor en pipelines de transcripción: etiquetar segmentos de audio con el hablante antes de pasarlos a un ASR, aprovechando que el modelo es independiente del idioma del contenido.
-- Investigación reproducible en JAX: servir como línea base para comparar variantes de arquitectura, pooling o funciones de pérdida dentro del benchmark FlaxSpeaker, con semillas y presupuestos de entrenamiento documentados.
-- Filtrado de datos de entrenamiento para modelos de voz: detectar y descartar utterances con hablantes duplicados o corruptos en un corpus, comparando embeddings contra un catálogo de referencia.
-- Pruebas de regresión en CI de sistemas de audio: verificar que los embeddings de un conjunto fijo de audios se mantienen estables tras cambios en el frontend o en el código, usando el fingerprint de pérdida del paso 0 documentado por el autor.
+- Autenticacion biomedica de voz en aplicaciones de contacto: se extrae el embedding del audio entrante y se compara por similitud coseno con el vector de referencia del usuario registrado; el modelo compacto de 3,19 millones de parametros permite ejecutar la inferencia en CPU o en dispositivos de borde.
+- Control de acceso a call centers: verificacion de que el locutor que llama coincide con el titular registrado antes de exponer datos sensibles, usando comparacion de embeddings por cada fragmento de audio.
+- Diarizacion y segmentacion de reuniones: agrupar segmentos de audio por hablante mediante clustering de embeddings coseno para transcripciones etiquetadas por participante.
+- Investigacion comparativa de arquitecturas y funciones de perdida: el checkpoint sirve como referencia controlada dentro del benchmark de FlaxSpeaker para medir el efecto de variantes ECAPA-TDNN, pooling o cabezas de scoring bajo condiciones identicas de entrenamiento.
+- Deteccion de fraude o suplantacion en grabaciones: comparar el embedding de una muestra sospechosa con el perfil de voz del cliente registrado para marcar discrepancias.
+- Indexacion y busqueda de archivos de audio: almacenar embeddings de locutores en una base vectorial y recuperar todos los fragmentos de un mismo hablante en un archivo historico.
+- Validacion de pipelines JAX/Flax en produccion: integrar el modelo como componente de extraccion de caracteristicas en servicios escritos en JAX sin salir del ecosistema.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son de convergencia durante el entrenamiento, no una comparación formal con otros modelos. Se recogen a continuación tal como aparecen:
+Datos publicados en la model card (conjunto abierto de 381 hablantes, evaluacion multidominio):
 
-| Metrica | Paso 400 | Paso 4000 (rodilla) | Paso 4600 (final) |
-|---|---|---|---|
-| EER universal agrupado, 1 utterance | 27,94 % | 17,57 % | 17,25 % |
-| EER universal agrupado, 3 utterances | 24,50 % | 14,50 % | 14,00 % |
+| Metrica | 1 enunciado | 3 enunciados |
+|---|---|---|
+| EER en el paso 400 | 27,94 % | 24,50 % |
+| EER en el paso 4000 | 17,57 % | 14,50 % |
+| EER en el paso 4600 (final) | 17,25 % | 14,00 % |
 
-Como referencia contextual, el autor cita que los sistemas ECAPA-TDNN publicados entrenados sobre VoxCeleb2-dev alcanzan aproximadamente 0,9 % de EER en la lista completa VoxCeleb1-O (Desplanques et al., 2020), y que los sistemas con menos de un millón de parámetros rondan el 2 % (Wang et al., EfficientTDNN, 2022). Estas cifras no son resultados de este checkpoint, sino orientativas para situar la escala.
+Otras metricas declaradas: la desviacion estandar entre semillas 0-2 de la EER agrupada con 1 enunciado es de 0,08-0,41 % absoluto; el intervalo de confianza bootstrap al 95 % con 8.000 ensayos tiene una semianchura de ~0,8 %. Se incluyen tambien metricas de minDCF, ROC-AUC y un subconjunto de 10 hablantes de VoxCeleb1-O en `eval_results.json`, aunque sus valores no se detallan en la informacion disponible.
 
-No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K y similares no aplican a este dominio) en la información disponible.
+Como referencia del autor (no resultados de este modelo): los sistemas ECAPA-TDNN publicados entrenados sobre VoxCeleb2-dev alcanzan ~0,9 % de EER en la lista completa VoxCeleb1-O, y los sistemas con menos de 1 millon de parametros ~2 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB. Con 3,19 millones de parámetros en float32, los pesos ocupan unos 13 MB; el grueso del consumo proviene del frontend de audio y del buffer de frames, no del modelo.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente. Una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está claramente sobredimensionado para estas tarjetas.
-- Cabe en cualquier GPU de consumo e incluso en CPU: el autor entrenó el checkpoint en una estación de trabajo con CPU, lo que confirma la viabilidad de la inferencia en CPU.
-- Opciones de despliegue: la vía nativa es la librería `flaxspeaker >= 0.8.0` sobre JAX/Flax. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de modelo de audio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 3,19 millones de parametros en precision completa el peso ronda los 13 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no disponible; el modelo se entreno en CPU, lo que indica que la inferencia es viable sin GPU.
+- GPU consumer: si, practicamente cualquiera (RTX 3060, RTX 4090, etc.); tambien en CPU.
+- Opciones de despliegue: libreria `flaxspeaker >= 0.9.0` (JAX/Flax) desde el Hub o directorio local. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | EER de referencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Arquitectura | Datos de entrenamiento | EER publicado | Licencia |
 |---|---|---|---|---|---|
-| `univ_ecapa_tdnn_base_ge2e` (este) | 3,19 M | Recortes de 90-180 frames, 16 kHz | 17,25 % (1 utt) / 14,00 % (3 utt) en corpus de 381 hablantes | Apache 2.0 | Hugging Face, PyPI (`flaxspeaker`) |
-| ECAPA-TDNN de Desplanques et al. | Del orden de decenas de millones (no disponible con precision) | No disponible | ~0,9 % en VoxCeleb1-O completo | No disponible | Pesos no necesariamente publicos |
-| EfficientTDNN de Wang et al. | Menos de 1 M | No disponible | ~2 % (referencia citada por el autor) | No disponible | No disponible |
+| `univ_ecapa_tdnn_base_ge2e` (este) | 3,19 M (inferencia) | ECAPA-TDNN base + GE2E softmax | 381 hablantes, 9.447 enunciados (LibriSpeech + CN-Celeb2 + VoxCeleb1) | 17,25 % (1-utt) / 14,00 % (3-utt) en corpus abierto | Apache 2.0 |
+| ECAPA-TDNN (Desplanques et al., 2020) | no disponible | ECAPA-TDNN | VoxCeleb2-dev (5.994 hablantes, ~1,1 M enunciados) | ~0,9 % en VoxCeleb1-O completo | no disponible |
+| EfficientTDNN (Wang et al., 2022) | <1 M | TDNN eficiente | no disponible | ~2 % en VoxCeleb1-O | no disponible |
 
-La comparación debe leerse con cautela: los EER de la literatura corresponden a entrenamiento sobre VoxCeleb2-dev (5.994 hablantes, ~1,1 millones de utterances), mientras que este checkpoint se entrena sobre 381 hablantes y 9.447 utterances. La diferencia de EER refleja principalmente la diversidad de hablantes del corpus, no una deficiencia arquitectónica. No se dispone de datos de otros modelos comparables en JAX/Flax en la información proporcionada.
+La comparacion no es directa: los modelos de referencia se evaluan sobre VoxCeleb1-O completo y se entrenan sobre corpus dos ordenes de magnitud mayores, mientras que este checkpoint se orienta a comparaciones relativas controladas dentro de FlaxSpeaker.
 
 ## Limitaciones y advertencias
 
-- El EER absoluto (17,25 % con 1 utterance) está lejos de los sistemas industriales. El propio autor lo atribuye a la baja diversidad de hablantes del corpus de entrenamiento (381 hablantes, máximo 25 utterances por hablante), no a la arquitectura.
-- No es una reproducción a gran escala de los papers: es un checkpoint de referencia sobre corpus pequeño. No debe presentarse como estado del arte.
-- No es un producto oficial de Google y no cuenta con soporte oficial.
-- El frontend de audio es propietario de la librería (`flaxspeaker.AudioFrontend`), no un `AutoFeatureExtractor` de Hugging Face, lo que complica la integración con pipelines estándar del ecosistema Transformers.
-- Requiere `flaxspeaker >= 0.8.0`; versiones anteriores no cargarán el checkpoint correctamente.
-- Los idiomas soportados no están documentados formalmente, aunque el entrenamiento cubre inglés, chino y audio multilingüe.
-- Riesgo de degradación en condiciones acústicas distintas a las del entrenamiento (ruido, reverberación, micrófonos lejanos) no cuantificado en la información disponible.
-- Riesgo de sesgo por desequilibrio de hablantes y acentos en el corpus de entrenamiento; no se documentan análisis de equidad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor advierte explícitamente de que el modelo no está pensado para producción a escala industrial.
-- No se han publicado datos de cuantización, por lo que no se puede garantizar el comportamiento en precisión reducida.
-- El intervalo de confianza bootstrap al 95 % del EER tiene una semianchura de ~0,8 puntos, por lo que diferencias menores entre configuraciones no son significativas.
+- No es un producto oficialmente soportado por Google; se trata de una reimplementacion independiente en JAX/Flax.
+- Es un checkpoint de benchmark convergido sobre un corpus reducido (381 hablantes, <=25 enunciados por hablante); la EER absoluta (17,25 % con 1 enunciado) esta muy lejos de los sistemas de estado del arte.
+- La diversidad de hablantes es limitada, por lo que el rendimiento fuera de los dominios de entrenamiento puede degradarse.
+- Riesgo de confusion entre locutores con voces similares; el scoring coseno sin umbral calibrado puede producir falsos positivos o negativos.
+- Idiomas soportados no declarados de forma explicita; el corpus es principalmente ingles y chino.
+- El frontend de audio no es un `AutoFeatureExtractor` estandar de Hugging Face: requiere `flaxspeaker >= 0.9.0` para reproducir las metricas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor recomienda no presentar el modelo como estado del arte.
+- Los resultados publicados incluyen un intervalo de confianza bootstrap de ~0,8 % absoluto, por lo que diferencias menores entre variantes pueden no ser significativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wq2012/univ_ecapa_tdnn_base_ge2e
-- Colección FlaxSpeaker: https://huggingface.co/collections/wq2012/flaxspeaker
-- Repositorio GitHub: https://github.com/wq2012/FlaxSpeaker
-- Paquete PyPI: https://pypi.org/project/flaxspeaker/
-- Paper GE2E: https://arxiv.org/abs/1710.10467
-- Paper Dr-Vectors: https://arxiv.org/abs/2104.01989
-- Paper ATP: https://arxiv.org/abs/2202.12163
-- Paper PFAS: https://arxiv.org/abs/2203.05642
+- [Hugging Face: wq2012/univ_ecapa_tdnn_base_ge2e](https://huggingface.co/wq2012/univ_ecapa_tdnn_base_ge2e)
+- [Coleccion FlaxSpeaker en Hugging Face](https://huggingface.co/collections/wq2012/flaxspeaker)
+- [Repositorio GitHub de FlaxSpeaker](https://github.com/wq2012/FlaxSpeaker)
+- [Paquete PyPI flaxspeaker](https://pypi.org/project/flaxspeaker/)
+- [GE2E: Generalized End-to-End Loss for Speaker Verification (arXiv:1710.10467)](https://arxiv.org/abs/1710.10467)
+- [Dr-Vectors: Decision Residual Networks and an Improved Loss for Speaker Recognition (arXiv:2104.01989)](https://arxiv.org/abs/2104.01989)
+- [Attentive Temporal Pooling for Conformer-based Streaming Language Identification (arXiv:2202.12163)](https://arxiv.org/abs/2202.12163)
+- [PFAS: Parameter-Free Attentive Scoring for Speaker Verification (arXiv:2203.05642)](https://arxiv.org/abs/2203.05642)

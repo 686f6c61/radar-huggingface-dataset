@@ -2,108 +2,111 @@
 
 ## Resumen
 
-Moon-Beam-2-8B-A1B-NVFP4-Research-Preview es una cuantizacion GGUF en precision mixta NVFP4 del modelo MoE Moon-Beam 2 Research Preview, desarrollado por tablinum. Se trata de un retrofit de bucle (loop) sobre Moon-Beam 1: un adaptador pequeno entrenado con 14M de tokens y una ventana de contexto de 131K tokens, fusionado sobre el tronco base. El modelo completo declara 7.893.392.800 parametros totales con aproximadamente 1B activos por token, siguiendo el esquema de mezcla de expertos.
+Moon-Beam 2 8B-A1B Research NVFP4 es una cuantizacion experimental en formato NVFP4 de 4 bits de NVIDIA del modelo Moon-Beam 2 8B-A1B, desarrollado por el usuario tablinum. Se publica como un unico archivo GGUF de 5,48 GB con una ventana de contexto de 131.072 tokens y 7.893.392.800 parametros totales (aproximadamente 1.000 millones activos, al tratarse de una arquitectura MoE). Reproduce las pesos del primer experimento de Moon-Beam 2, en el que se entreno un adaptador pequeno sobre Moon-Beam 1 (0,29 % de sus parametros, 14 millones de tokens) para que las capas intermedias se ejecutaran dos veces.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra una estrategia de cuantizacion mixta: las capas L1-L19 de expertos enrutados se almacenan en NVFP4 con escalado por bloques, mientras que las capas L20-L23 y la columna de atencion se mantienen en Q8_0 para preservar fidelidad. Por otro, el autor publica mediciones de divergencia (KLD de 0,0100 en mezcla y 0,0249 en wiki) y de coincidencia top-1 (97,02% y 92,85% respectivamente) frente al modelo de referencia, lo que permite evaluar el coste de la cuantizacion.
-
-Es un artefacto de investigacion, no un modelo final: el propio autor lo etiqueta como Research Preview y remite a la version de Stage 3 como release definitiva. Los pesos se ejecutan como modelo de una sola pasada en llama.cpp y mlx-lm estandar, aunque el bucle de dos pasadas requiere el script loopmb.py. La licencia es MIT, heredada del modelo base inclusionAI/Ling-3.0-tiny.
+El modelo es relevante como prueba de concepto de cuantizacion NVFP4 en llama.cpp y como referencia reproducible del primer bucle de capas de la familia Moon-Beam. El propio autor advierte de que no supera a Moon-Beam 1 y de que existe una version final NVFP4 con ventana de 3,1 millones de tokens. Esta ficha documenta unicamente el build Research Preview.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle (loop) y enrutado por bandas; cuantizacion mixta NVFP4/Q8_0 |
+| Arquitectura | Transformer MoE (mezcla de expertos); capas 1-19 con expertos enrutados en NVFP4 y capas 20-23 mas atencion en Q8_0 |
 | Parametros totales | 7.893.392.800 |
-| Parametros activos | Aproximadamente 1B (denominacion A1B) |
+| Parametros activos | Aproximadamente 1.000 millones (denominacion A1B) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | NVFP4 con escalado por bloques (expertos L1-L19) y Q8_0 (expertos L20-L23 y columna de atencion) |
+| Tipos de cuantizacion | NVFP4 (4 bits) para expertos enrutados de capas 1-19; Q8_0 para expertos de capas 20-23 y capas de atencion |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero Moon-Beam-2-8B-A1B-RP-NVFP4.gguf, 5,48 GB) |
+| Formato de pesos | GGUF (archivo unico de 5,48 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) con un mecanismo de bucle que reaplica el tronco en dos pasadas. Esta version concreta es un retrofit de la ronda 2: se entreno un adaptador LoRA sobre Moon-Beam 1 con 14M de tokens y se fusiono en el tronco, adaptando ademas los enrutadores de banda. El resultado corre como modelo de una sola pasada en runtimes estandar, mientras que el comportamiento de dos pasadas necesita el runner loopmb.py.
+Arquitectura transformer con mezcla de expertos: 8B parametros totales y en torno a 1B activos por token. El build NVFP4 cuantiza los expertos enrutados de las capas 1 a 19 a 4 bits (formato NVFP4 de NVIDIA) y mantiene los expertos de las capas 20 a 23 y las capas de atencion en Q8_0. El archivo final ocupa 5,48 GB.
 
-La innovacion principal de esta publicacion es la cuantizacion mixta. Los expertos enrutados de las capas L1 a L19 se comprimen a NVFP4 con escalado por bloques, mientras que las capas superiores (L20-L23) y la columna de atencion se mantienen en Q8_0. El autor reporta la fidelidad medida frente al modelo de referencia: KLD de 0,0100 y top-1 del 97,02% en el conjunto de mezcla, y KLD de 0,0249 con top-1 del 92,85% en wiki. No se detalla la composicion del dataset de entrenamiento mas alla del numero de tokens del adaptador, ni si hubo RLHF o DPO.
+El proceso de entrenamiento parte de Moon-Beam 1. El primer experimento consistio en un adaptador de 0,29 % de parametros entrenado sobre 14 millones de tokens, con el objetivo de que el modelo ejecutara sus capas intermedias dos veces. Este archivo representa ese experimento sin el doble paso (una sola pasada). El autor documenta que entrenamiento adicional sobre todas las 8B parametros con el bucle activo (2.278 pasos, unos 300 millones de tokens) y una fase de contexto largo con secuencias de 384.000 tokens dieron lugar a las versiones posteriores. No se detallan en la informacion disponibles datos sobre composicion del dataset, RLHF ni DPO.
+
+Fidelidad de la cuantizacion frente a los pesos BF16 del experimento de investigacion: 97,02 % de mismo siguiente token y divergencia KL de 0,0100 en chat, codigo y matematicas; 92,85 % de mismo siguiente token y divergencia KL de 0,0249 en WikiText.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte de razonamiento multi-paso mediante modo thinking.
-- Razonamiento extendido: el autor recomienda mantener el thinking activado y usar temperatura 1.0 para evitar bucles de repeticion.
-- Contexto largo de 131.072 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidad de bucle de dos pasadas (requiere loopmb.py) para refinamiento iterativo de la respuesta.
-- Ejecucion en llama.cpp y mlx-lm como modelo de una sola pasada.
-- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
-- No se documenta soporte de tool calling, vision, audio ni capacidades multilingues mas alla del ingles.
+- Generacion de texto en ingles conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento en modo pensamiento ("thinking on"), con recomendacion de reservar al menos 32.000 tokens de salida para problemas dificiles.
+- Razonamiento matematico y resolucion de problemas de tipo aritmetico (benchmark GSM8K reportado en el adaptador).
+- Conocimiento general y preguntas de opcion multiple (ARC-Challenge y MMLU reportados en el adaptador).
+- Generacion de codigo (evaluado en la comparacion de fidelidad de cuantizacion junto con chat y matematicas).
+- Ventana de contexto larga de 131.072 tokens, util para conversaciones y documentos extensos.
+- No se documentan soporte explicito de tool calling, function calling, uso de agentes o capacidades multimodales en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de documentos largos: con 131K tokens de contexto, el modelo puede ingerir informes completos, expedientes o bases de codigo de tamano medio y responder preguntas sobre ellos sin trocear el texto.
-- Razonamiento encadenado en local: el modo thinking y el bucle de dos pasadas permiten resolver problemas de logica o matematicas paso a paso en hardware de consumo, sin depender de APIs externas.
-- Despliegue en estaciones de trabajo con GPU de gama media: el fichero GGUF de 5,48 GB y la cuantizacion NVFP4 permiten servir el modelo con llama-server en una unica GPU consumer.
-- Prototipado de agentes conversacionales: la ventana de contexto y el formato GGUF facilitan iterar sobre prompts de sistema largos y flujos multi-turno en entornos de investigacion.
-- Evaluacion de tecnicas de cuantizacion: los datos de KLD y top-1 publicados convierten este artefacto en un caso de estudio para medir el impacto de NVFP4 frente a Q8_0 en modelos MoE.
-- Investigacion sobre arquitecturas con bucle: el par de artefactos (tronco mas adaptador de bucle) permite experimentar con reutilizacion de capas y comparar una pasada frente a dos.
-- Generacion de texto en ingles para entornos con requisitos de licencia permisiva: la licencia MIT elimina fricciones para uso comercial interno.
+- Procesamiento de documentos largos en ingles: con 131.072 tokens de contexto, el modelo puede ingerir informes o manuales extensos y responder preguntas sobre ellos en una sola pasada, lo que encaja con su ventana de 131K.
+- Reproduccion del experimento de doble bucle: esta version una-pasada sirve como linea base para quienes quieran repetir el experimento de Moon-Beam 2 descrito por el autor y comparar con el adaptador de investigacion.
+- Investigacion sobre cuantizacion NVFP4: permite medir en llama.cpp la fidelidad de NVFP4 frente a BF16 en un MoE de 8B con los datos publicados (97,02 % de mismo siguiente token en chat, codigo y matematicas).
+- Evaluacion de despliegue en GPU pequenas: el archivo de 5,48 GB cabe en GPU de consumo de 8 GB o 12 GB, util para probar latencias de un MoE con aproximadamente 1B activos en entornos locales.
+- Clasificacion y respuesta a preguntas de conocimiento general (estilo ARC-Challenge y MMLU): adecuado para tareas de opcion multiple en ingles sin requisitos de baja latencia.
+- Generacion de codigo asistida en local: el modelo se compara favorablemente en fidelidad cuantizada en tareas de codigo, aunque conviene limitar su uso a entornos experimentales dada la advertencia del autor de no superar a Moon-Beam 1.
+- Punto de partida para ajuste fino o adaptadores: al estar en licencia MIT y en GGUF, puede servir como base cuantizada para pruebas de adaptacion, aunque la version recomendada para uso diario es el build NVFP4 final.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de la cuantizacion, no resultados de benchmarks de tarea en esta model card. La tabla siguiente recoge los datos disponibles:
+Los resultados disponibles corresponden al adaptador de investigacion (no a este archivo NVFP4), segun la propia model card:
 
-| Metrica | Conjunto | Valor |
-|---|---|---|
-| KLD | Mezcla | 0,0100 |
-| Top-1 | Mezcla | 97,02% |
-| KLD | Wiki | 0,0249 |
-| Top-1 | Wiki | 92,85% |
+| Benchmark | Moon-Beam 1 | Research, una pasada | Research, dos pasadas |
+|---|---:|---:|---:|
+| ARC-Challenge | 90,7 % | 90,7 % | 91,3 % |
+| MMLU | 66,6 % | 67,8 % | 66,6 % |
+| GSM8K | 89,0 % | 87,0 % | 87,0 % |
 
-La model card enlaza una imagen con resultados de referencia de ARC-C, MMLU y GSM8K de la ronda 2, pero los valores numericos no se incluyen en el texto disponible. No se han publicado en la informacion disponible resultados de benchmarks de tarea con cifras verificables.
+Fidelidad de la cuantizacion NVFP4 frente a BF16 (medida en este archivo):
+
+| Texto | Mismo siguiente token | Divergencia KL |
+|---|---:|---:|
+| Chat, codigo y matematicas | 97,02 % | 0,0100 |
+| WikiText | 92,85 % | 0,0249 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 5,48 GB; con overhead de contexto y cache KV para 131K tokens, se recomienda al menos 8-10 GB de VRAM.
-- GPU recomendadas: A2000 (usada por el autor en las mediciones de referencia), RTX 4090, RTX 3090, A100 y H100 para despliegues de mayor concurrencia.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante), siempre que se ajuste el contexto a la VRAM disponible.
-- Opciones de despliegue: llama.cpp (llama-server con -ngl 99 y -fa on), mlx-lm para Apple Silicon, y variantes MLX y NPU publicadas por el autor.
-- Parametros recomendados de inferencia: temperatura 1.0, top-p 0.95, top-k 20, thinking activado; evitar decodificacion greedy.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Almacenamiento: archivo GGUF unico de 5,48 GB.
+- VRAM estimada para inferencia: en torno a 5,5 a 6 GB para los pesos; con contexto de 131.072 tokens la cache KV y los buffers cabe esperar que eleven el consumo por encima de los 8 GB.
+- GPU recomendadas: se mencionan explicitamente GPU NVIDIA como destino del formato NVFP4; el autor no publica listado de modelos concretos.
+- GPU de consumo: el tamano de pesos (5,48 GB) permite teoricamente ejecutarlo en RTX 3060 de 12 GB, RTX 3080/4070 de 10-12 GB o RTX 4090 de 24 GB; no se aportan mediciones en estos modelos.
+- Despliegue: llama.cpp mediante `llama-server`, con build que lea NVFP4 (el autor referencia `mbloop-b2`). Parametros sugeridos: `-c 131072 -ngl 99 -fa on --temp 1.0 --top-p 0.95 --top-k 20`.
+- Latencia y throughput: no disponible.
+- Nota importante del autor: no emplear decodificacion greedy ni temperatura baja, porque pueden causar bucles de repeticion en razonamiento largo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B-NVFP4-Research-Preview | 7,89B totales, ~1B activos | 131K | MIT | GGUF NVFP4/Q8_0 | Research Preview, bucle de dos pasadas |
-| Moon-Beam-2-8B-A1B-Research | 7,89B totales, ~1B activos | 131K | MIT | safetensors | Tronco de referencia con adaptador de bucle |
-| Moon-Beam 1 (8B-A1B) | 8B totales, ~1B activos | no disponible | MIT | BF16, GGUF, FP8, MLX, NPU | Release anterior de la familia |
-| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | MIT | no disponible | Modelo base de la familia |
+| Moon-Beam 2 8B-A1B NVFP4 Research Preview (este) | 7,89B totales, aprox. 1B activos | 131.072 | No supera a Moon-Beam 1 (MMLU 67,8 % en adaptador una pasada) | MIT | Hugging Face, GGUF NVFP4 |
+| Moon-Beam 2 8B-A1B NVFP4 (build final) | 7,89B totales, aprox. 1B activos | 3,1M | No disponible | MIT | Hugging Face, mismo tamano 5,48 GB |
+| Moon-Beam 1 | 8B-A1B | 131K | ARC-Challenge 90,7 %, MMLU 66,6 %, GSM8K 89,0 % | no disponible en la informacion | Hugging Face, archivo minimo 2,14 GB |
+| Moon-Beam 3 35B-A3B | 35B-A3B | 1M a 10M | No disponible | no disponible en la informacion | Hugging Face, archivo minimo 21,3 GB |
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion (Research Preview): el autor remite a la version de Stage 3 como release definitiva, por lo que no se recomienda para produccion sin evaluacion propia.
-- Solo soporta ingles; no se documentan capacidades multilingues.
-- La decodificacion greedy o con temperaturas bajas provoca bucles de repeticion en razonamiento largo, segun advierte el autor.
-- El bucle de dos pasadas no funciona en llama.cpp estandar; requiere el script loopmb.py hasta que se publique el runtime nativo.
-- Riesgo de alucinacion no cuantificado: no se publican evaluaciones de veracidad ni de sesgo en la informacion disponible.
-- La fidelidad de la cuantizacion se midio con KLD y top-1, no con benchmarks de tarea, por lo que el impacto real en calidad downstream es incierto.
-- La licencia MIT es permisiva, pero conviene verificar las condiciones del modelo base inclusionAI/Ling-3.0-tiny antes de un uso comercial.
-- El repositorio conserva ficheros de la ronda 2 anteriores; verificar que se descarga la version correcta.
+- El autor indica explicitamente que este build no supera a Moon-Beam 1; es un experimento reproducible, no una mejora.
+- Ventana de contexto limitada a 131.072 tokens frente a los 3,1 millones del build NVFP4 final.
+- Solo soporta ingles.
+- Recomendacion obligada de evitar decodificacion greedy y temperaturas bajas por riesgo de bucles de repeticion en razonamiento largo; usar temperatura 1,0, top-p 0,95 y top-k 20.
+- Requiere un build de llama.cpp especifico que lea NVFP4; el soporte en herramientas estandar puede ser limitado.
+- Riesgo de alucinacion no medido en la informacion disponible; al ser un build experimental con Gobierno de adaptador, el conocimiento factual puede verse afectado.
+- Sesgos: no se documentan sesgos conocidos.
+- Licencia MIT, por lo que el uso comercial esta permitido segun los terminos de esa licencia; no obstante, al ser una "research preview" conviene evaluar su idoneidad antes de produccion.
+- Existe una version final NVFP4 del mismo tamano recomendada por el autor para uso diario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
-- Release Stage 3 (NVFP4): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4
-- Modelo base de investigacion: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
-- GGUF de investigacion: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
-- MLX 4-bit mix: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
-- MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
-- NPU Q4_0: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
-- Checkpoint 1 GGUF (Preview): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
-- Moon-Beam 1 BF16: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
-- Moon-Beam 1 GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Moon-Beam 1 FP8: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-FP8
-- Moon-Beam 1 MLX: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX
-- Moon-Beam 1 NPU: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
-- Dataset Tablinum-3: https://huggingface.co/datasets/tablinum/tablinum-3
-- Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Modelo base inclusionAI/Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Hugging Face del modelo: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
+- Modelo base: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Build NVFP4 final: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4
+- GGUF de Moon-Beam 2: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- GGUF del adaptador de investigacion: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+- Pesos completos de Moon-Beam 2: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
+- Build NPU Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
+- MLX 4-bit Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
+- MLX 8-bit Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
+- Checkpoint 1 (GGUF): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
+- Moon-Beam 1 (GGUF): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Moon-Beam 3 (35B-A3B, GGUF): https://huggingface.co/tablinum/Moon-Beam-3-35B-A3B-GGUF
+- Build de llama.cpp con soporte NVFP4 (mbloop-b2): https://github.com/chadstthomas-svg/llama.cpp/releases/tag/mbloop-b2

@@ -5,7 +5,7 @@
   "author": "turkish-nlp-suite",
   "url": "https://huggingface.co/turkish-nlp-suite/tr_core_news_trf",
   "created_at": "2022-10-31T21:01:09.000Z",
-  "updated_at": "2026-12-25T16:33:11.000Z",
+  "updated_at": "2026-12-25T17:47:47.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 21,
-  "downloads_30d": 146,
+  "downloads_30d": 153,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

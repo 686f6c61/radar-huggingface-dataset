@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`mccloskeybr/attn_viz` es un transformer decoder-only de 69,6 millones de parametros entrenado desde cero por el usuario mccloskeybr con un objetivo puramente educativo: servir como visualizador interactivo del mecanismo de atencion en el navegador. El modelo se exporta a ONNX en int8 para ejecutarse con `onnxruntime-web` sobre WebGPU o WASM, y expone no solo los logits sino tambien las matrices de atencion pre-softmax y post-softmax de cada capa y cabeza.
+`mccloskeybr/attn_viz` es un modelo de lenguaje decoder-only de 69,6 millones de parámetros entrenado desde cero por el usuario mccloskeybr con un propósito exclusivamente educativo: servir como motor de un visualizador interactivo de mecanismos de atención en navegador. No es un modelo de uso general, sino una herramienta de inspección que expone tensores intermedios (puntuaciones de atención pre-softmax, pesos post-softmax, estados ocultos por capa y máscara de ablación de cabezas) para que quien lo use pueda entender cómo funciona la atención.
 
-Su interes no reside en el rendimiento, sino en la transparencia: al omitir deliberadamente tecnicas modernas (RoPE, GQA, SwiGLU, RMSNorm o atencion de ventana deslizante), la arquitectura resulta didactica y facil de inspeccionar. Con 12 capas, 10 cabezas, `d_model = 640` y una ventana de contexto de 512 tokens, esta pensado para prompts cortos en ingles y para que un lector pueda ver como fluye la informacion entre tokens.
+El diseño es deliberadamente didáctico y evita las técnicas de los modelos fundacionales actuales: no emplea RoPE, GQA, SwiGLU, RMSNorm ni atención de ventana deslizante. Usa codificación posicional sinusoidal, Pre-LayerNorm, proyecciones explícitas `W_q`, `W_k`, `W_v` y `W_o`, un MLP GELU de dos capas y embeddings atados. La arquitectura tiene 12 capas, 10 cabezas, `d_model = 640`, `d_head = 64` y una longitud de contexto de 512 tokens con un tokenizador BPE a nivel de byte de 16.384 tokens.
 
-El entrenamiento cubre aproximadamente 10.750 millones de tokens en tres fases (warmup, stable, decay) sobre un corpus en ingles que mezcla FineWeb-Edu, Cosmopedia-v2, Wikipedia, Simple Wikipedia, FineMath-4plus y TinyStories. El modelo no esta ajustado por instrucciones y su uso previsto es la docencia y la experimentacion, no la produccion.
+Se entrenó durante aproximadamente 10.750 millones de tokens en tres fases de warmup-stable-decay sobre texto en inglés procedente de FineWeb-Edu, Cosmopedia-v2, Wikipedia, Simple Wikipedia, FineMath-4plus y TinyStories, alcanzando una pérdida de validación final de 2,48 (perplejidad 11,96). Su relevancia radica en que democratiza la visualización de la atención en un formato ligero (ONNX int8 de unos 69 MB ejecutable con `onnxruntime-web` en WASM) sin necesidad de infraestructura.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (sin RoPE, GQA, SwiGLU, RMSNorm ni sliding-window attention) |
-| Parametros totales | 69,6 M |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (sin RoPE, GQA, SwiGLU, RMSNorm ni sliding-window) |
+| Parámetros totales | 69,6 M |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | Weight-only int8 (opset 17, `DequantizeLinear`, activaciones float32); checkpoint PyTorch en precision completa |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantización | Weight-only int8 (opset 17 `DequantizeLinear`, activaciones float32); checkpoint PyTorch en precisión completa |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`model_69m.onnx`, ~69 MB) y PyTorch (`model_69m.pt`, ~265 MB) |
-| Capas / cabezas | 12 capas, 10 cabezas, `d_model = 640`, `d_head = 64` |
-| Tokenizer | Byte-Level BPE de 16.384 tokens (`tokenizer.json`, ~1,1 MB) |
-| Tamano del repo | 0,4 GB |
-| Libreria | `onnx` |
+
+Especificaciones adicionales de la arquitectura: 12 capas, 10 cabezas de atención, `d_model = 640`, `d_head = 64`, tokenizador Byte-Level BPE de 16.384 tokens, codificación posicional sinusoidal, Pre-LayerNorm, MLP GELU de dos capas con expansión 4x y embeddings atados.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno clasico de un transformer decoder-only: 12 capas con 10 cabezas de atencion, dimension de modelo 640 y dimension por cabeza 64. Emplea codificacion posicional sinusoidal, Pre-LayerNorm, proyecciones explicitas `W_q`, `W_k`, `W_v` y `W_o`, un MLP GELU de dos capas con expansion 4x y embeddings atados (tied embeddings) entre entrada y salida. La ausencia intencionada de RoPE, GQA, SwiGLU, RMSNorm y atencion de ventana deslizante responde a un criterio pedagogico: mantener la implementacion lo mas cercana posible al transformer original para que las visualizaciones de atencion sean interpretables.
+El modelo sigue el esquema clásico de transformer decoder-only con atención multi-cabeza completa. Cada capa contiene Pre-LayerNorm, proyecciones separadas `W_q`, `W_k`, `W_v` y `W_o`, y un MLP de dos capas con activación GELU y factor de expansión 4x. Los embeddings de entrada y salida están atados. La elección de codificación posicional sinusoidal en lugar de RoPE y de RMSNorm en lugar de LayerNorm estándar (precisamente el contrario) responde al objetivo didáctico de mantener la arquitectura fácil de inspeccionar manualmente.
 
-El entrenamiento abarca aproximadamente 10.750 millones de tokens repartidos en tres etapas de warmup, stable y decay, sobre texto en ingles procedente de FineWeb-Edu, Cosmopedia-v2, Wikipedia, Simple Wikipedia, FineMath-4plus y TinyStories. La perdida de validacion final es de 2,48, equivalente a una perplejidad de 11,96. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento consumió aproximadamente 10,750B tokens en tres fases warmup-stable-decay sobre un corpus en inglés compuesto por FineWeb-Edu, Cosmopedia-v2, Wikipedia, Simple Wikipedia, FineMath-4plus y TinyStories. No se menciona RLHF, DPO ni ningún tipo de ajuste por instrucciones. La pérdida de validación final es de 2,48, equivalente a una perplejidad de 11,96.
+
+La innovación principal no está en la arquitectura sino en la interfaz de inferencia: el grafo ONNX expone como salidas los `logits` (`[1, T, 16384]`), las puntuaciones de atención pre-softmax (`attn_scores`, `[12, 10, T, T]`), los pesos post-softmax (`attn_weights`, `[12, 10, T, T]`) y los estados ocultos del flujo residual (`hidden_states`, `[26, T, 640]`, que incluyen embedding de token, post-codificación posicional y estados post-atención y post-MLP de cada capa). Además acepta una entrada `head_mask` (`[12, 10]`) que permite poner a cero la salida de cabezas concretas antes de `W_o` para realizar experimentos de ablación de cabezas directamente en el navegador.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles sobre prompts cortos (hasta 512 tokens).
-- Inspeccion del mecanismo de atencion: el grafo ONNX devuelve `attn_scores` (pre-softmax) y `attn_weights` (post-softmax) con forma `[12, 10, T, T]`, lo que permite visualizar la atencion por capa y cabeza.
-- Ejecucion en navegador mediante `onnxruntime-web` con backend WebGPU o WASM.
-- Razonamiento basico y generacion de codigo muy limitados por el tamano (69,6 M de parametros) y por la ausencia de ajuste por instrucciones.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso estructurado.
-- Multilingue: no, unicamente ingles.
-- Capacidades especiales: salida explicita de matrices de atencion para visualizacion; no hay modo de razonamiento ni vision ni audio.
+- Generación de texto autoregresiva en inglés con ventanas de hasta 512 tokens.
+- Inspección de patrones de atención: pesos pre-softmax y post-softmax por capa y cabeza.
+- Ablación de cabezas de atención mediante la entrada `head_mask`.
+- Extracción de estados ocultos intermedios por capa (26 estados del flujo residual).
+- Razonamiento básico y generación de código o matemáticas elementales, limitada por el tamaño (69,6 M parámetros) y por no estar ajustado a instrucciones.
+- Ejecución en navegador vía `onnxruntime-web` sobre WASM.
+- No dispone de tool calling, function calling, modo thinking, visión, audio ni capacidades de agente; no es un modelo ajustado a instrucciones.
 
 ## Casos de uso
 
-- Docencia de mecanismos de atencion: el modelo permite mostrar en una pagina web como cada cabeza atiende a los tokens de un prompt corto, gracias a las salidas `attn_scores` y `attn_weights` expuestas por el ONNX.
-- Visualizador interactivo en el navegador: al ejecutarse con `onnxruntime-web` sobre WebGPU o WASM, puede integrarse en una demo estatica sin backend, con un peso de ~69 MB.
-- Experimentos de interpretabilidad: investigadores pueden comparar patrones de atencion entre capas y cabezas en un modelo pequeno y sin tecnicas modernas que oscurezcan el analisis.
-- Validacion de pipelines ONNX: sirve como caso de prueba para flujos de exportacion a ONNX con cuantizacion weight-only int8 (opset 17) y verificacion de formas de salida.
-- Prototipado de interfaces de analisis de tokens: la salida `logits` de forma `[1, T, 16384]` permite construir visores de distribucion de probabilidad por posicion.
-- Educacion sobre tokenizacion BPE: el `tokenizer.json` de 16.384 tokens permite ilustrar la segmentacion byte-level BPE en ejercicios practicos.
-- Demostraciones de inferencia en cliente: util para mostrar las ventajas y limitaciones de ejecutar un transformer completo en el navegador sin servidor.
+- Visualización educativa de mecanismos de atención: el grafo ONNX expone directamente `attn_scores` y `attn_weights` por capa y cabeza, de modo que una web de docencia puede renderizar mapas de calor de la atención sobre una frase de entrada.
+- Experimentos de ablación de cabezas: gracias a la entrada `head_mask`, un investigador o estudiante puede desactivar cabezas concretas y observar el impacto en la salida o en la perplejidad sin reentrenar ni modificar el modelo.
+- Enseñanza de transformers sin infraestructura: al ejecutarse sobre WASM con apenas 69 MB de pesos int8, se puede cargar en un navegador para mostrar paso a paso cómo se generan los estados ocultos y cómo evolucionan las representaciones.
+- Análisis de flujo residual: los 26 tensores de `hidden_states` permiten trazar cómo cambia la norma de la representación a lo largo de las capas, útil para explicar Pre-LayerNorm y el efecto de las conexiones residuales.
+- Prototipado rápido de demos docentes: proyectos de blog o asignaturas de NLP pueden integrar el modelo como componente interactivo ligero sin depender de GPU ni de APIs externas.
+- Estudio comparativo del efecto de codificación posicional sinusoidal frente a alternativas modernas: al carecer de RoPE, es un caso controlado para comparar patrones posicionales con modelos actuales en elicitaciones didácticas.
+- Generación de continuaciones cortas en inglés con TinyStories: la inclusión de TinyStories en el corpus lo hace razonablemente competente en textos narrativos simples, útil como demo de longitud corta en el visualizador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es la perdida de validacion final de 2,48 (perplejidad 11,96) tras aproximadamente 10.750 millones de tokens de entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de entrenamiento reportado es pérdida de validación 2,48 / perplejidad 11,96; no se reportan MMLU, HumanEval, GSM8K ni otras evaluaciones.
 
 ## Requisitos de hardware
 
-- Inferencia en navegador: el archivo ONNX weight-only int8 ocupa ~69 MB, por lo que cabe holgadamente en cualquier equipo con WebGPU o WASM; el checkpoint PyTorch completo ocupa ~265 MB.
-- VRAM estimada para inferencia en PyTorch: no disponible de forma explicita; por el tamano del checkpoint (~265 MB en float32) es del orden de unos cientos de MB, incluyendo activaciones para contexto de 512 tokens.
-- GPU recomendadas: no se especifican; el modelo esta disenado para ejecutarse en el cliente, no en GPU de datacenter.
-- Cabe en GPU de consumo: si, con margen amplio, dado su tamano inferior a 100 M de parametros.
-- Opciones de despliegue: `onnxruntime-web` (WebGPU / WASM) para el archivo ONNX; PyTorch para el checkpoint `model_69m.pt` mediante `VanillaTransformer.from_checkpoint("model_69m.pt")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia con el grafo ONNX int8 (~69 MB): cabe holgadamente en CPU mediante `onnxruntime-web` sobre WASM, sin GPU.
+- Checkpoint PyTorch (265 MB): carga en precisión completa en CPU o en cualquier GPU de 2 GB o más.
+- GPU recomendadas: no aplica en la práctica; cualquier RTX 4090, A100, H100 o incluso integrada puede ejecutarlo sobradamente. Se trata de un modelo de menos de 0,1 B, muy por debajo de los umbrales de consumo de VRAM habituales.
+- Opciones de despliegue: `onnxruntime-web` (WASM) en navegador como destino principal; también `onnxruntime` en Python o el módulo `transformer.py` con PyTorch.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos comparativos en la informacion disponible. Como referencia de categoria, el modelo pertenece al segmento de transformers educativos de menos de 100 M de parametros con contexto de 512 tokens y licencia permisiva, pero no se dispone de cifras de benchmarks que permitan compararlo con alternativas concretas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Benchmarks |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| `mccloskeybr/attn_viz` | 69,6 M | 512 | MIT | ONNX, PyTorch | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| mccloskeybr/attn_viz | 69,6 M | 512 | Inglés | MIT | Educación / visualización de atención |
+| GPT-2 small (referencia arquitectónica) | 124 M | 1024 | Inglés | MIT | LM de propósito general |
+| SmolLM-135M (referencia de tamaño cercano) | 135 M | 8192 | Inglés | Apache-2.0 | LM de propósito general |
+| TinyStories-33M (referencia de tamaño menor) | 33 M | 512 | Inglés | MIT / según variante | LM narrativo para entrenamiento educativo |
+
+La comparativa con modelos similares no está documentada en la información proporcionada; las cifras anteriores de GPT-2 small, SmolLM-135M y TinyStories son puntos de referencia de categoría y no aparecen citadas en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no responde a instrucciones en formato conversacional y puede cometer errores factuales.
-- Ventana de contexto muy limitada (512 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Unicamente ingles; no hay soporte multilingue.
-- Tamano reducido (69,6 M de parametros): capacidad de razonamiento, codigo y matematicas muy restringida en comparacion con modelos de miles de millones de parametros.
-- Riesgo de alucinacion alto en preguntas factuales, coherente con su perdida de validacion (perplejidad 11,96) y su proposito educativo.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible; al entrenarse sobre corpus web en ingles (FineWeb-Edu, Wikipedia, etc.) es previsible que herede sesgos de esas fuentes.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el modelo no esta pensado para produccion.
-- La ausencia deliberada de tecnicas modernas (RoPE, GQA, SwiGLU, RMSNorm) implica que su comportamiento no es representativo de los transformers actuales.
-- No se especifican requisitos de hardware ni metricas de latencia, por lo que cualquier despliegue en produccion requeriria evaluacion propia.
+- No está ajustado a instrucciones: no debe esperarse formato de respuesta tipo chat ni seguimiento fiable de consignas complejas.
+- Puede cometer errores factuales; la propia model card lo advierte.
+- Entrenado exclusivamente en inglés; no se garantiza calidad en otros idiomas.
+- Ventana de contexto limitada a 512 tokens, lo que descarta tareas de contexto largo.
+- Ausencia deliberada de técnicas modernas (RoPE, GQA, SwiGLU, RMSNorm, sliding-window), lo que lo hace estructuralmente inferior a modelos actuales de tamaño similar en calidad de generación.
+- En el uso previsto (visualización y docencia) no supone un riesgo; en producción como LM de propósito general no es adecuado.
+- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de copyright. Aun así, por su carácter educativo y tamaño reducido no se recomienda su uso en aplicaciones de producción reales.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de la información; no hay evidencia de uso comunitario ni de mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mccloskeybr/attn_viz
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/mccloskeybr/attn_viz
+- Repositorio unificado con pesos PyTorch, ONNX y `transformer.py`: contenido en el propio repositorio de Hugging Face del modelo.
+- Datasets citados en la model card: HuggingFaceFW/fineweb-edu, HuggingFaceTB/smollm-corpus, wikimedia/wikipedia, HuggingFaceTB/finemath, roneneldan/TinyStories.

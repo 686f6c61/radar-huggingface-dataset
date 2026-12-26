@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "erfan86/persian-sentiment-qwen-lora",
+  "slug": "erfan86-persian-sentiment-qwen-lora",
+  "author": "erfan86",
+  "url": "https://huggingface.co/erfan86/persian-sentiment-qwen-lora",
+  "created_at": "2026-12-26T15:14:59.000Z",
+  "updated_at": "2026-12-26T15:37:28.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "persian",
+    "sentiment-analysis",
+    "qlora",
+    "lora",
+    "text-classification",
+    "fa",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13597322,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

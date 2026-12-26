@@ -2,47 +2,50 @@
 
 ## Resumen
 
-`mradermacher/finerich_27B-GGUF` es una colección de cuantizaciones en formato GGUF del modelo base `inclusionAI/finerich_27B`, publicada por el usuario mradermacher. Se trata de un modelo conversacional de aproximadamente 26.900 millones de parámetros (26.895.998.464 pesos según los metadatos del Hub), empaquetado en un repositorio de 28,3 GB que incluye múltiples variantes de cuantización para su uso con motores de inferencia locales como llama.cpp u Ollama.
+finerich_27B-GGUF es la versión cuantizada a formato GGUF del modelo inclusionAI/finerich_27B, un modelo multimodal de 27.000 millones de parámetros orientado a comprensión de documentos, OCR, grounding visual y respuesta visual a preguntas (VQA). La cuantización la publica mradermacher, autor habitual de conversiones GGUF para llama.cpp, y permite ejecutar el modelo en hardware de consumo sin necesidad de GPU de centro de datos.
 
-El propósito de este repositorio es facilitar el despliegue del modelo original en hardware con memoria limitada, ofreciendo versiones desde F16 hasta Q2_K. No se trata de un modelo entrenado por mradermacher, sino de una conversión estática del modelo de inclusionAI.
+El modelo base está etiquetado con los dominios document-understanding, optical-character-recognition, visual-grounding y visual-question-answering, y fue entrenado con RL (etiqueta grpo). La versión GGUF incluye el proyecto multimodal (mmproj) en f16 y Q8_0, necesario para procesar imágenes junto con el texto. El repo ofrece un abanico de cuantizaciones desde Q2_K (11,2 GB) hasta Q8_0 (28,7 GB), lo que cubre desde GPUs de 12-16 GB hasta configuraciones con 24 GB o más de VRAM.
 
-La relevancia de esta ficha radica en que permite evaluar rápidamente la disponibilidad, el tamaño y las opciones de cuantización del modelo, aunque la información pública disponible es escasa: no consta licencia, idiomas, pipeline ni resultados de benchmarks en los datos proporcionados.
+Es relevante porque permite ejecutar localmente un modelo de 27B con capacidad multimodal documental, algo inusual en modelos de este tamaño fuera de los grandes proveedores propietarios, y con licencia y disponibilidad de pesos en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.895.998.464 (~27B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer multimodal (imagen + texto), detalles no disponibles |
+| Parámetros totales | 26.895.998.464 (~26,9B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj f16 y Q8_0 |
+| Idiomas soportados | inglés (en) según la model card |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (conversión de pesos HF, `convert_type: hf`, `quantize_version: 2`) |
+| Formato de pesos | GGUF (con proyecto multimodal mmproj) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `inclusionAI/finerich_27B` en los datos proporcionados: no consta si es un transformer denso, un MoE o una arquitectura híbrida, ni se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La arquitectura es un transformer multimodal de 26,9 mil millones de parámetros que combina un codificador visual con un modelo de lenguaje, según se desprende del pipeline `visual-question-answering` y del archivo mmproj incluido. No hay detalles publicados en la información disponible sobre el número de capas, dimensiones, el codificador de visión o los datos de entrenamiento (tokens, composición del dataset).
 
-La única información técnica disponible corresponde al proceso de cuantización: el repositorio se generó con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica una conversión estática desde pesos Hugging Face a GGUF con tensores cuantizados. El campo `vocab_type` aparece vacío en los metadatos.
+El modelo fue entrenado con GRPO (Group Relative Policy Optimization, una variante de RL para razonamiento, popularizada en DeepSeek-R1), según la etiqueta `grpo` de la model card. El autor de la cuantización es mradermacher; la cuantización es estática (quantize_version 2, output_tensor_quantised 1) y se ha conversado al formato HF para llama.cpp. También está disponible una versión con matriz de importancia (imatrix) en `mradermacher/finerich_27B-i1-GGUF`.
 
 ## Capacidades
 
-- Generación de texto conversacional (el repositorio está etiquetado como `conversational`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades de razonamiento, código, matemáticas, visión o tool calling: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible.
-- Modos especiales (thinking mode, audio, visión): no disponibles.
+- Comprensión de documentos: interpretación de textos, tablas y layouts en imágenes.
+- OCR: extracción de texto impreso y manuscrito (según la etiqueta optical-character-recognition).
+- Grounding visual: localización de objetos o regiones de interés en imágenes.
+- Visual question answering: respuesta a preguntas sobre el contenido de imágenes.
+- Conversación multimodal (etiqueta conversational).
+- Modelo de lenguaje base: generación de texto general en inglés.
+- No hay información sobre tool calling, soporte de agentes, capacidades multilingües más allá del inglés, audio o thinking mode en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: al disponer de cuantizaciones Q4_K_M, Q3_K_M y Q2_K, el modelo puede ejecutarse con llama.cpp u Ollama en GPUs de consumo con 16-24 GB de VRAM, o incluso en CPU con cuantizaciones bajas.
-- Despliegue en servidores sin GPU dedicada: las variantes Q3_K_S y Q2_K permiten servir el modelo en máquinas con RAM abundante pero sin acelerador, útil para prototipos y pruebas internas.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes, lo que permite medir la degradación de calidad frente al modelo F16 en tareas conversacionales concretas.
-- Integración en pipelines de agentes conversacionales: la etiqueta `conversational` y la compatibilidad con endpoints sugieren su uso como backend de chat en aplicaciones con API compatible con OpenAI.
-- Fine-tuning posterior sobre el modelo base: los usuarios pueden descargar el modelo original `inclusionAI/finerich_27B` para ajuste y luego cuantizar con el mismo esquema.
-- Investigación sobre eficiencia de cuantización: comparar IQ4_XS frente a Q4_K_M o Q5_K_M en un modelo de ~27B permite estudiar el compromiso entre tamaño y perplejidad.
+- Digitalización de facturas y albaranes: extracción estructurada de campos (importes, fechas, proveedores) a partir de imágenes de documentos, usando las capacidades de OCR y document understanding del modelo.
+- Procesamiento de formularios escaneados para plataformas de gestión documental interna: el modelo convierte imágenes en texto/estructura utilizable.
+- Moderación y búsqueda sobre archivos de empresa: VQA para responder preguntas sobre capturas de pantalla o PDFs escaneados sin copiar manualmente el contenido.
+- Automatización de KYC y verificación documental: lectura de DNI/pasaportes escaneados y respuesta a preguntas de validación, gracias al grounding visual.
+- Análisis de imágenes técnicas: obtener descripciones textuales y responder preguntas sobre planos o diagramas escaneados.
+- Aplicaciones de accesibilidad: describir imágenes complejas (documentos, pantallas) a usuarios con discapacidad visual mediante Q&A multimodal.
+- Evaluación de calidad documental: comprobar si una imagen contiene los elementos esperados (sellos, firmas, campos rellenos) mediante preguntas guiadas.
 
 ## Benchmarks y rendimiento
 
@@ -50,42 +53,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa según tamaño y cuantización):
-  - F16: ~54 GB (no cabe en GPU de consumo).
-  - Q8_0: ~29 GB.
-  - Q6_K: ~22 GB.
-  - Q5_K_M: ~19 GB.
-  - Q4_K_M: ~16-17 GB.
-  - Q3_K_M: ~13 GB.
-  - Q2_K: ~10 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para cuantizaciones Q5_K_M o inferiores.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con Q5_K_M o Q4_K_M; en RTX 3090 (24 GB) de forma equivalente; en GPUs de 16 GB con Q3_K_M o Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no son compatibles de forma nativa con GGUF en la mayoría de configuraciones.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: ~11-12 GB con Q2_K, ~15-17 GB con Q4_K_S/Q4_K_M, ~19-20 GB con Q5_K_M, ~22-23 GB con Q6_K y ~29-30 GB con Q8_0. Añadir ~1 GB para el mmproj f16 (o 0,7 GB en Q8_0).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M/Q5_K_M o Q6_K con coherencia; RTX 3090 (24 GB) para Q4_K_M; A100 40/80 GB o H100 para Q8_0 y alta concurrencia.
+- Cabe en GPU de consumo: sí, con Q4_K_M en RTX 4070 Ti 16 GB o superior; Q2_K/Q3_K en GPUs de 12 GB como RTX 3060 12 GB o RTX 4070 12 GB.
+- Opciones de despliegue: llama.cpp (nativo del GGUF), Ollama, LM Studio; vLLM o TGI solo con el formato original (transformers/safetensors), no directamente con estos GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes del modelo base para establecer una comparativa rigurosa con alternativas de la misma categoría. A modo orientativo, los modelos de ~27B en GGUF suelen compararse con Gemma 2 27B, Qwen2.5 32B o Mistral Small 24B, pero no hay información en los datos proporcionados que permita contrastar parámetros, contexto, rendimiento ni licencia de `finerich_27B` frente a ellos.
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| finerich_27B-GGUF | 26,9B | no disponible | Sí (imagen + texto) | no disponible | HF (GGUF) |
+| Qwen2.5-VL-32B (GGUF) | ~32B | ~32k (según versión) | Sí | Qwen (Apache 2.0 en variantes) | HF |
+| InternVL 2.5/3 26B/38B | 26-38B | variable | Sí | MIT/Apache según versión | HF |
+| Gemma 3 27B multimodal | 27B | 128k | Sí | Gemma Terms | HF |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| finerich_27B (GGUF) | ~27B | no disponible | no disponible | Hugging Face (mradermacher) |
-| Gemma 2 27B | 27B | 8K | Gemma Terms | Hugging Face |
-| Qwen2.5 32B | 32B | 128K | Apache 2.0 / Qwen | Hugging Face |
-| Mistral Small 24B | 24B | 32K | Apache 2.0 | Hugging Face |
+Comparativa no disponible en detalle en la información proporcionada; los modelos anteriores son alternativas conocidas del mismo segmento pero no se han verificado sus cifras en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base `inclusionAI/finerich_27B` antes de desplegarlo en producción.
-- Idiomas no disponibles: no consta qué idiomas soporta el modelo, por lo que no se puede garantizar un rendimiento adecuado en castellano.
-- Contexto no disponible: se desconoce la ventana máxima, lo que limita el diseño de aplicaciones con contexto largo.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin benchmarks publicados no es posible cuantificarlo.
-- Sesgos: no hay información sobre la composición del dataset de entrenamiento ni sobre evaluaciones de sesgo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validación independiente.
-- Las cuantizaciones Q2_K y Q3_K_S pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso en producción.
-- El repositorio es una conversión de terceros (mradermacher) y no el artefacto oficial del autor del modelo; conviene verificar la integridad frente al modelo original.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo entrenado en inglés, puede rendir peor en español u otros idiomas.
+- Riesgo de alucinación: inherente a modelos de 27B con entrenamiento RL; no hay datos publicados de tasas.
+- Limitaciones de contexto o idioma: contexto y lenguas no disponibles; solo se etiqueta inglés.
+- Licencia: no disponible. La ausencia de licencia explícita impide asumir uso comercial y debe consultarse el repositorio del modelo base antes de desplegar en producción.
+- Contexto multimodal: el uso de imágenes aumenta el consumo de contexto y VRAM; los detalles de resolución y número de imágenes por prompt no están documentados.
+- Las cuantizaciones Q2_K y Q3_K tienen pérdida de calidad apreciable (la propia tabla de mradermacher califica Q3_K_M como "lower quality"); para producción se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/finerich_27B-GGUF
+- Hugging Face (repo GGUF): https://huggingface.co/mradermacher/finerich_27B-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/finerich_27B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/finerich_27B-i1-GGUF
+- Página de resumen de descargas: https://hf.tst.eu/model#finerich_27B-GGUF
+- Guía de uso de GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Repositorio de solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

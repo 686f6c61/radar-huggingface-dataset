@@ -2,91 +2,108 @@
 
 ## Resumen
 
-`soumitrapy/tinystories_tokenizer` no es un modelo de lenguaje, sino un tokenizador BPE (Byte-Pair Encoding) entrenado sobre el corpus TinyStories (`roneneldan/TinyStories`). Lo publica el usuario de Hugging Face soumitrapy como artefacto del primer trabajo de la asignatura CS336 (Stanford, "Language Modeling from Scratch"), con el código fuente disponible en un repositorio de GitHub propio.
+`soumitrapy/tinystories_tokenizer` es un tokenizador BPE (Byte Pair Encoding) entrenado desde cero sobre el corpus TinyStories (`roneneldan/TinyStories`), un conjunto de historias cortas sinteticas generadas por GPT-4 con vocabulario deliberadamente reducido. Lo publica el usuario `soumitrapy` como artefacto de la asignatura Stanford CS336 (Assignment 1: Basics), por lo que su proposito principal es educativo y de validacion de implementaciones propias de tokenizadores.
 
-El tokenizador tiene un vocabulario de 10 000 tokens (10K vocab), un único token especial `<|endoftext|>` y un patrón de pretokenización basado en expresiones regulares con soporte Unicode (`\p{L}+`, `\p{N}+`). Se distribuye en dos ficheros, `vocab.json` y `merges.txt`, y está pensado para entrenar modelos pequeños con ese vocabulario sobre el dataset TinyStories.
+No es un modelo de lenguaje: no contiene pesos de red neuronal ni realiza generacion de texto. Se distribuye unicamente como los ficheros `vocab.json` y `merges.txt`, que deben cargarse con la clase `BPETokenizer` del repositorio `cs336_basics` del propio autor. El vocabulario es de 10.000 tokens, incluyendo un unico token especial `<|endoftext|>`.
 
-Su relevancia es acotada: sirve como componente reproducible para proyectos de aprendizaje de tokenizadores BPE desde cero y para entrenar modelos del tamaño de TinyStories, no como tokenizador de propósito general. No tiene descargas ni likes, no declara idiomas soportados y no incluye pesos ni arquitectura de modelo.
+Su interes practico es limitado fuera de contextos docentes o de investigacion sobre preprocesamiento: sirve como referencia de un pipeline BPE reproducible (pretokenizacion con regex tipo GPT-2, 12 chunks, 4 workers, unos 3-4 minutos de entrenamiento) y como tokenizador de juguete para experimentar con modelos pequenos sobre TinyStories. No hay pipeline declarado, idiomas declarados ni descargas registradas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador BPE (byte-pair encoding) |
-| Parametros totales | No aplica (no es un modelo neural) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (el tokenizador no define ventana de contexto) |
-| Tipos de cuantizacion | No disponible (no aplica) |
-| Idiomas soportados | No disponible (entrenado sobre TinyStories en inglés) |
-| Licencia | MIT |
-| Formato de pesos | `vocab.json` y `merges.txt` |
-| Tamano de vocabulario | 10 000 tokens (10K) |
-| Token especial | `<|endoftext|>` |
-| Patron de pretokenizacion | `'(?:[sdmt]\|ll\|ve\|re)\| ?\p{L}+\| ?\p{N}+\| ?[^\s\p{L}\p{N}]+\|\s+(?!\S)\|\s+` |
-| Dataset de entrenamiento | `roneneldan/TinyStories` (TinyStoriesV2-GPT4-train.txt, TinyStoriesV2-GPT4-valid.txt) |
+| Arquitectura | Tokenizador BPE (Byte Pair Encoding) con pretokenizacion por regex; no es un modelo neuronal |
+| Parametros totales | no disponible (no es un modelo de parametros) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (depende del modelo que lo use) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (el corpus TinyStories es principalmente ingles) |
+| Licencia | mit |
+| Formato de pesos | `vocab.json` y `merges.txt` (formato BPE textual/JSON, no safetensors ni GGUF) |
+
+Parametros adicionales del tokenizador:
+
+| Parametro | Valor |
+|---|---|
+| Tamano de vocabulario | 10.000 tokens |
+| Tokens especiales | `<|endoftext|>` |
+| Split token | `<|endoftext|>` |
+| Patron de pretokenizacion | `'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+` |
+| Chunks de entrenamiento | 12 |
+| Workers | 4 |
+| Tiempo de entrenamiento | ~3-4 minutos |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador se implementa en Python sobre un paquete propio (`cs336_basics.bpe`), con un entrenamiento BPE paralelizado por chunks (`num_chunks` de 4 a 12 según el script de la model card, `num_workers` de 4). La pretokenización usa una expresión regular inspirada en los tokenizadores BPE de GPT-2/GPT-4 que separa contracciones inglesas, palabras Unicode, números, signos de puntuación y espacios.
+El artefacto es un tokenizador BPE implementado en Python dentro del paquete `cs336_basics` (modulo `cs336_basics.bpe.train`). El entrenamiento se ejecuta con `num_workers=4`, `num_chunks=12` y `vocab_size=10000` sobre el fichero `TinyStoriesV2-GPT4-train.txt`, con el patron de pretokenizacion de estilo GPT-2 indicado en la model card. El resultado son dos ficheros: `vocab.json` (mapa token-id) y `merges.txt` (lista ordenada de fusiones BPE).
 
-No hay red neuronal, por lo que no hay datos de parámetros, tokens de entrenamiento en el sentido de un LLM, ni RLHF o DPO. El corpus de entrenamiento es TinyStories V2 (generado con GPT-4) junto con el fichero de validación correspondiente. La model card muestra instrucciones para descargar los ficheros y entrenar con el comando `uv run python -m cs336_basics.bpe.train --input_path=... --num_workers=4 --num_chunks=12 --vocab_size=10000 --checkpoint_dir=checkpoints/tinystories_tokenizer`. La serialización resultante son `vocab.json` (mapa token→ID) y `merges.txt` (lista ordenada de fusiones).
+No hay red neuronal, ni fases de RLHF/DPO, ni decodificacion especulativa. La unica innovacion tecnica respecto a una implementacion de referencia es el propio pipeline reproducible: entrenamiento paralelizado por chunks, cache de tokenizacion configurable (`cache_size=2048` en el ejemplo de uso) y un patron de pretokenizacion que separa contracciones, palabras, numeros, signos y espacios de forma consistente con los tokenizadores tipo GPT.
+
+Nota: la model card muestra dos bloques de metadatos `datasets:` contradictorios; uno apunta a `roneneldan/TinyStories` y otro a `stanford-cs336/owt-sample`. El titulo y el comando de entrenamiento confirman que el corpus efectivamente usado es TinyStories.
 
 ## Capacidades
 
-- Codificación y decodificación de texto a IDs de token y viceversa con un vocabulario de 10 000 tokens.
-- Gestión del token especial `<|endoftext|>` para separar documentos.
-- Pretokenización Unicode con regex que separa letras, números, signos de puntuación y espacios (según el patrón incluido en la model card).
-- Caché de codificación configurable (`cache_size=2048`) en el ejemplo de uso.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, modo «thinking» ni multilingüismo más allá del soporte técnico de Unicode en la regex.
+- Tokenizacion BPE de texto en ingles (vocabulario de 10.000 tokens) mediante `BPETokenizer.from_file`.
+- Segmentacion determinista con pretokenizacion por regex compatible con el esquema de GPT-2.
+- Gestion de un token especial de fin de documento (`<|endoftext|>`) usado tambien como separador de documentos.
+- Cache de tokenizacion opcional (`cache_size`) para acelerar codificacion repetida.
+- No realiza generacion de texto, razonamiento, codigo, matematicas ni vision: no dispone de pesos neuronales.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas de facto al ingles, idioma del corpus TinyStories.
 
 ## Casos de uso
 
-- Entrenamiento de modelos tipo TinyStories: usar el tokenizador para construir un modelo pequeño de juguete o de investigación con vocabulario de 10 000 tokens, ideal para experimentos docentes con corpus cuentos infantiles.
-- Reproducción de trabajos académicos de CS336: permite reproducir exactamente el vocabulario y las fusiones del primer trabajo del curso para comparar resultados de entrenamiento de BPE frente a otras implementaciones.
-- Estudio de la influencia del vocabulario: permite comparar un BPE de 10K tokens contra otros vocabularios (por ejemplo, 30K o 50K) y medir el impacto en la longitud de secuencia y en la perplejidad de un modelo pequeño.
-- Preprocesado en pipelines de datos: tokenizar el dataset TinyStories de forma determinista antes del entrenamiento, con caché para acelerar el proceso en máquinas de varios núcleos.
-- Comprobación de implementaciones des de cero: el par `vocab.json` + `merges.txt` sirve como referencia para validar la corrección de otras implementaciones de entrenamiento BPE (números de fusión, orden, vocab_size final).
-- Análisis del tokenizador sobre texto Unicode: aprovechar la regex de pretokenización (`\p{L}`, `\p{N}`) para experimentar con la segmentación en idiomas no ingleses, aunque el vocabulario esté dominado por inglés.
-- Prototipos de generación de cuentos: integrado con un modelo pequeño entrenado sobre TinyStories, permite generar cuentos infantiles cortos con un vocabulario muy reducido.
+- Docencia y practicas de NLP: sirve para validar una implementacion propia de BPE frente a una referencia funcional entrenada con los mismos hiperparametros, comparando `vocab.json` y `merges.txt` generados por el alumno.
+- Entrenamiento de modelos pequenos sobre TinyStories: proporciona un tokenizador acorde al dominio y al tamano de vocabulario (10.000 tokens) para modelos de juguete de tipo transformer con presupuesto reducido.
+- Pruebas unitarias de pipelines de preprocesamiento: al ser pequeno y rapido de cargar, es adecuado como fixture en tests de carga, cache y serializacion de tokenizadores.
+- Experimentos de eficiencia de tokenizacion: permite medir longitud media de secuencia y numero de tokens por palabra sobre TinyStories frente a tokenizadores generalistas como GPT-2, para estudiar el impacto del vocabulario en el coste de entrenamiento.
+- Reproduccion de resultados academicos: el comando exacto de entrenamiento documentado permite regenerar el artefacto bit a bit en entornos con `uv`, util para replicar experimentos de la asignatura CS336.
+- Demos de laboratorio sobre procesamiento de lenguaje: integrar el tokenizador y un modelo diminuto permite montar ejemplos didacticos completos de tokenizacion, entrenamiento e inferencia sin dependencias de modelos preentrenados grandes.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El unico dato de rendimiento documentado es el tiempo de entrenamiento del tokenizador: aproximadamente 3-4 minutos con 12 chunks y 4 workers.
+
 ## Requisitos de hardware
 
-- No requiere GPU: el tokenizador es CPU-only.
-- El entrenamiento BPE paralelizado por chunks es sobre todo intensivo en CPU; el ejemplo usa `num_workers=4` y `num_chunks` entre 4 y 12.
-- Para el entrenamiento de un modelo TinyStories a partir de este tokenizador, el requisito de VRAM dependerá del tamaño del modelo y no del tokenizador (convocab 10K y modelos de pocos millones de parámetros cabe en una RTX 4090 o incluso en una GPU consumer modesta).
-- Despliegue: carga directa en Python con `BPETokenizer.from_file` (paquete `cs336_basics.bpe`). No hay integración declarada con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM para inferencia: no aplica; el tokenizador es CPU-only y su huella en memoria es de unos pocos MB (10.000 entradas en `vocab.json` y las fusiones de `merges.txt`).
+- GPU recomendadas: no aplica. CPU estandar suficiente tanto para tokenizar como para entrenar (entrenamiento en ~3-4 minutos).
+- Cabe en cualquier consumer GPU o incluso sin GPU: no requiere acelerador.
+- Opciones de despliegue: carga mediante la clase `BPETokenizer` del repositorio `cs336_basics`; no hay soporte para vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma publicada; el ejemplo de uso activa `cache_size=2048`, lo que indica que se espera reutilizacion de codificaciones en cargas repetidas.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Licencia | Disponibilidad |
+| Aspecto | tinystories_tokenizer | Tokenizador GPT-2 (vocab 50.257) | Tokenizador Llama 3 (vocab 128.256) |
 |---|---|---|---|
-| `soumitrapy/tinystories_tokenizer` | 10 000 tokens | MIT | HF + código GitHub CS336 |
-| Tokenizadores de GPT-2 (`openai-community/gpt2`) | 50 257 tokens | MIT | HF |
-| Tokenizadores de Llama | ~32 000–128 000 tokens | Licencia del modelo | HF |
-| Tokenizador de TinyStories de referencia (usado en el paper) | no disponible en la información proporcionada | MIT (dataset) | no disponible |
-
-Las alternativas de propósito general (GPT-2, Llama) tienen vocabularios mucho mayores y están orientados a uso de producción; este tokenizador destaca por su reproducibilidad en un entorno académico y por un vocabulario muy pequeño orientado a TinyStories.
+| Tipo | BPE, 10.000 tokens | BPE, 50.257 tokens | BPE con tiktoken, 128.256 tokens |
+| Corpus de entrenamiento | TinyStories | WebText | Corpus multilingue masivo |
+| Licencia | MIT | MIT (artefacto GPT-2) | Licencia Llama |
+| Formato | `vocab.json` + `merges.txt` | `vocab.json` + `merges.txt` | ficheros tiktoken |
+| Uso previsto | Docencia / modelos de juguete | Uso general | Uso general en modelos Llama |
+| Disponibilidad | Hugging Face, 0 descargas | Ampliamente distribuido | Ampliamente distribuido |
+| Rendimiento comparado | no disponible | no disponible en la fuente | no disponible en la fuente |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, no tiene parámetros ni ventana de contexto; solo es un tokenizador BPE.
-- No se declaran idiomas soportados; el vocabulario se entrena sobre TinyStories, un corpus en inglés, por lo que la cobertura de caracteres Unicode presentes en otros idiomas será baja aunque la regex pretokenice con `\p{L}` y `\p{N}`.
-- El vocabulario de 10 000 tokens es muy reducido: para textos generales o código, las secuencias serán más largas que con tokenizadores de 30K–100K tokens.
-- La model card mezcla metadatos de dos datasets (`roneneldan/TinyStories` y `stanford-cs336/owt-sample`), lo que puede generar confusión sobre el corpus real usado en el entrenamiento.
-- El número de descargas y likes es 0, no hay revisión de la comunidad ni resultados de evaluación publicados.
-- Aunque la licencia es MIT, el uso en producción de un tokenizador con vocabulario de 10K entrenado sobre cuentos infantiles generados por GPT-4 no tiene justificación técnica fuera de ámbitos de investigación o docencia.
+- No es un modelo de lenguaje: no genera texto ni resuelve tareas de razonamiento, codigo o matematicas.
+- Vocabulario muy reducido (10.000 tokens): produce secuencias mas largas que tokenizadores generalistas y penaliza texto fuera de dominio.
+- Entrenado sobre TinyStories, historias sinteticas en ingles generadas por GPT-4: sesgo hacia ese estilo narrativo simple; su comportamiento sobre texto tecnico, codigo o idiomas distintos del ingles no esta documentado.
+- Idiomas soportados no declarados en Hugging Face; las etiquetas no incluyen `language`.
+- Sin pipeline declarado en Hugging Face: no se puede cargar con `AutoTokenizer` de forma estandar.
+- Licencia MIT: permite uso comercial sin restricciones, pero al tratarse de un artefacto de practicas academicas no hay garantias de mantenimiento ni soporte.
+- Riesgo de alucinacion: no aplica directamente (no genera texto), pero si se combina con modelos pequenos entrenados sobre TinyStories, esos modelos heredan el domino limitado del tokenizador.
+- La model card contiene metadatos incoherentes de `datasets:` (TinyStories y `stanford-cs336/owt-sample`), lo que conviene verificar antes de reproducir el entrenamiento.
+- Repositorio con 0 descargas y creado en 2026-12-23: sin comunidad ni validacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/soumitrapy/tinystories_tokenizer
-- Código fuente: https://github.com/soumitrapy/cs336_assignment1-basics/tree/dev
+- Codigo fuente: https://github.com/soumitrapy/cs336_assignment1-basics/tree/dev
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Fichero de entrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-train.txt
-- Fichero de validación: https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-valid.txt
-- Vocab: https://huggingface.co/soumitrapy/tinystories_tokenizer/resolve/main/vocab.json
-- Merges: https://huggingface.co/soumitrapy/tinystories_tokenizer/resolve/main/merges.txt
+- Ficheros directos:
+  - https://huggingface.co/soumitrapy/tinystories_tokenizer/resolve/main/vocab.json
+  - https://huggingface.co/soumitrapy/tinystories_tokenizer/resolve/main/merges.txt
+- Dataset citado en metadatos: https://huggingface.co/datasets/stanford-cs336/owt-sample

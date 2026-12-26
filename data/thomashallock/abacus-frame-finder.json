@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 282,
+  "downloads_30d": 290,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,27 +50,9 @@
   "benchmarks": [
     {
       "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
-      "metric": "Frames of other proportions, found well (development)",
-      "value": 54.5
-    },
-    {
-      "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
-      "metric": "Studio abacus, found well (development)",
-      "value": 71.7
-    },
-    {
-      "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
-      "metric": "Soroban, found well (development)",
-      "value": 77.2
-    },
-    {
-      "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
-      "metric": "No-abacus pictures refused (development)",
-      "value": 98.6
+      "dataset": "Drawn choice sets, long sorobans in on-sale sizes (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
+      "metric": "Sorobans of 14 columns or more, counted right (development)",
+      "value": 86
     }
   ],
   "sources": []

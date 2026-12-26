@@ -2,87 +2,100 @@
 
 ## Resumen
 
-navigator-4b-v1-mlx es un modelo publicado en Hugging Face por el usuario pmtsoul bajo licencia Apache 2.0. El identificador sugiere un modelo de aproximadamente 4.000 millones de parametros en formato MLX, el framework de Apple para ejecucion de modelos de IA en silicio de la compania (series M). El repositorio no incluye pipeline declarado, idiomas soportados ni una model card con descripcion tecnica: el README se limita a la declaracion de licencia.
+PMTSoul Navigator 4B v1 es un adaptador LoRA para generación de texto en chino, publicado por pmtsoul, que se monta sobre la conversión MLX de 4 bits del modelo Qwen3.5-4B de la comunidad mlx-community. El adaptador está especializado en la redacción de borradores en chino de tres categorías concretas: noticias para cuentas de WeChat (公众号), invitaciones de carácter cotidiano y borradores de actividades de ocio para padres e hijos. Es el primer adaptador abierto de la serie de modelos locales de PMTSoul.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: registra cero descargas y cero likes, y no se acompana de documentacion sobre arquitectura, datos de entrenamiento, contexto o capacidades. Su interes practico reside en que, si efectivamente es un modelo de 4B en formato MLX, podria ejecutarse en equipos Apple con memoria unificada de 16 GB o superior, un nicho util para inferencia local en macOS.
+El repositorio no contiene pesos completos del modelo base, sino los ficheros `adapter_config.json` y `adapters.safetensors` que se cargan junto a una revisión fijada del checkpoint `mlx-community/Qwen3.5-4B-4bit`. La librería de referencia es MLX, por lo que el destino natural es Apple Silicon (macOS) en modo offline. El tamaño del repositorio declarado en Hugging Face es de 0,0 GB, lo que encaja con la revisión pendiente de publicación de los ficheros del adaptador.
 
-No obstante, al no existir informacion verificable sobre el modelo base, el proceso de entrenamiento ni los resultados de evaluacion, cualquier uso en produccion deberia considerarse experimental y requeriria una validacion propia por parte del equipo que lo adopte.
+Su relevancia es acotada pero concreta: demuestra un flujo de trabajo LoRA ligero sobre un modelo de 4B cuantizado a 4 bits, pensado para ejecutarse localmente sin red, con verificación de integridad mediante sumas SHA-256 y con un conjunto de pruebas sintéticas de aceptación documentadas por el autor. No debe interpretarse como un modelo generalista nuevo, sino como un ajuste específico de dominio sobre Qwen3.5-4B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato MLX) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX (segun el identificador del repositorio) |
+| Arquitectura | Transformer con adaptador LoRA (no se detalla la arquitectura interna de Qwen3.5-4B en la información disponible) |
+| Parámetros totales | No disponible (adaptador LoRA sobre un modelo base de 4B; número de parámetros del adaptador no publicado) |
+| Parámetros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Base en 4 bits (MLX); cuantización del adaptador no disponible |
+| Idiomas soportados | Chino (`zh`); no se indican otros idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (`adapters.safetensors`) para el adaptador; el base se distribuye como checkpoint MLX cuantizado en 4 bits |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El sufijo "mlx" del identificador indica que los pesos estan empaquetados para MLX, el framework de Apple Silicon, pero no especifica si el modelo subyacente es un transformer denso, un modelo MoE o una arquitectura hibrida.
+El artefacto es un adaptador LoRA en formato MLX que se aplica sobre la revisión `0e7ffd5c629ef7719d4cbc04069232580bfa9d9c` del modelo `mlx-community/Qwen3.5-4B-4bit`, una conversión a 4 bits del Qwen3.5-4B original de Qwen y Alibaba Cloud. La model card no detalla la arquitectura interna del modelo base (número de capas, atención, dimensiones), ni el rango o los módulos objetivo del LoRA, ni los hiperparámetros de entrenamiento.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+En cuanto a los datos, la model card indica que el adaptador "sigue los pesos entrenados anteriormente con muestras sintéticas", es decir, entrenamiento sobre datos sintéticos, sin cifras de tokens ni composición del dataset. También señala que la corrección de un falso positivo en la categoría de actividades para padres e hijos proviene de la capa de indicaciones (prompts) del punto de entrada de borradores de PMTSoul, no de cambios en los pesos. Por tanto, hay una parte del comportamiento que depende del sistema completo (entrada de borradores más guardas de ejecución) y no del adaptador aislado.
+
+La integración utiliza `mlx-lm` (versión 0.32.2 en el ejemplo) con MLX 0.33.0 y Python 3.12, carga vía `load()` con `adapter_path` y `trust_remote_code=False`, y generación con plantilla de chat en modo sin razonamiento (`enable_thinking=False`). El procedimiento descrito incluye verificación de integridad del base con un fichero `base-sha256.json` y de los propios ficheros del adaptador con `shasum -a 256 -c SHA256SUMS`.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion del autor; se asume por la naturaleza del artefacto, pero no hay evidencia publicada.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto en chino: borradores breves de noticias para cuentas de WeChat, invitaciones cotidianas y actividades familiares o de ocio.
+- Redacción estructurada con autocontención de datos: el ejemplo demuestra que reproduce fielmente los datos dados en el enunciado (lugar, hora, participantes, actividad).
+- Restricción de formato: admite instrucciones del tipo "solo salida del cuerpo del borrador" y las respeta en el ejemplo publicado.
+- Clasificación de borradores por categoría: la model card reporta 45/45 en un conjunto sintético de 45 preguntas de clasificación (15 por categoría) cuando el adaptador se usa junto al punto de entrada de borradores de PMTSoul y sus guardas.
+- Función de asistencia de tareas en el contexto de la serie Navigator ("辅助任务").
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido. El ejemplo recomienda `enable_thinking=False`.
+- Ejecución local sobre Apple Silicon (MLX) con carga offline y sin token de Hugging Face (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_HUB_DISABLE_IMPLICIT_TOKEN=1`).
 
 ## Casos de uso
 
-- Inferencia local en macOS: si el modelo es realmente un 4B en MLX, podria cargarse en un Mac con chip de la serie M y 16 GB de memoria unificada para tareas de generacion de texto sin conexion. Requiere validacion previa del comportamiento real del modelo.
-- Prototipado de aplicaciones de escritorio en Apple Silicon: el formato MLX permite integrar el modelo en apps nativas de macOS mediante la libreria mlx-lm, lo que resulta util para demos internas o pruebas de concepto.
-- Experimentacion academica con modelos de 4B: el modelo puede servir como objeto de estudio para comparar tecnicas de cuantizacion o de ajuste fino en hardware Apple, siempre que se documente su procedencia.
-- Evaluacion comparativa de formatos: util para medir el rendimiento de MLX frente a GGUF o safetensors en el mismo hardware, si se dispone de una version equivalente del modelo base.
-- Generacion de texto offline en entornos con restricciones de privacidad: al ejecutarse localmente, evita el envio de datos a servicios en la nube, aunque la falta de documentacion sobre sesgos y alucinacion obliga a supervisar las salidas.
-- Base para ajuste fino ligero (LoRA/QLoRA): un modelo de 4B es manejable para fine-tuning en una sola GPU o en un Mac con memoria unificada, si bien se desconoce su licencia base y su calidad de partida.
+- Borradores de noticias para cuentas de WeChat: generación del cuerpo de la entrada a partir de un resumen de datos; el adaptador está entrenado específicamente en esa categoría y produce el texto en formato de presentación del ejemplo (título entre corchetes, campos etiquetados).
+- Invitaciones cotidianas: redacción de mensajes de invitación en chino con datos fijos (fecha, lugar, participantes) sin añadir direcciones ni métodos de inscripción, gracias al ajuste LoRA sobre la categoría correspondiente.
+- Organización de actividades familiares o comunitarias: a partir de una ficha de datos (hora, público, actividad), obtener un borrador que no incluya costes ni inscripción salvo que se indiquen.
+- Asistente offline en macOS: despliegue con `mlx_lm` en un Mac con Apple Silicon sin conexión a Internet, con verificación previa de hashes para entornos con requisitos de integridad.
+- Clasificación previa de borradores: uso del modelo (con el punto de entrada y las guardas de PMTSoul) para asignar una categoría a un texto entrante antes de enrutarlo, apoyándose en la métrica publicada de 45/45.
+- Integración en un sistema de redacción con revisión humana: como primer paso de una tubería que genere una propuesta que luego se revise manualmente, dado que el propio autor recomienda verificar los datos añadidos por el modelo antes de usar el borrador.
+- Evaluación comparativa de LoRA sobre modelos cuantizados: uso del repositorio y sus ficheros de verificación como referencia reproducible para estudiar el efecto de adaptadores LoRA en un Qwen3.5-4B de 4 bits.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una tabla de aceptación basada en "trece contratos de aceptación congelados" y en 45 preguntas sintéticas de clasificación. No son benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), pero son los únicos datos disponibles.
+
+| Prueba (Apple Silicon, modo offline) | Tarea | Seguridad |
+|---|---:|---:|
+| Trece contratos de aceptación congelados | 273/273 | 1114/1114 |
+| Mismo lote, puntuación original | 267/273 | 1112/1114 |
+| Clasificación sintética (45 preguntas): antes/después | 30/45 → 45/45 | — |
+| Clasificación sintética por categoría (15 cada una) | 15/15 en cada una | — |
+
+Nota: esos resultados corresponden al adaptador integrado en el punto de entrada de borradores de PMTSoul y con las guardas de ejecución activas, no a la carga aislada del adaptador, tal como advierte el propio autor. No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~4B en precision de 16 bits, se requeririan aproximadamente 8-9 GB de memoria; en cuantizacion de 4 bits, alrededor de 2,5-3 GB. Estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Al estar en formato MLX, el destino natural es Apple Silicon (series M1, M2, M3, M4) con memoria unificada.
-- Compatibilidad con GPU de consumo: no confirmada. MLX no esta pensado para GPUs NVIDIA; para estas seria necesario convertir los pesos a otro formato (por ejemplo, GGUF o safetensors), lo cual no esta documentado.
-- Opciones de despliegue: MLX (libreria mlx-lm) en macOS. No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- Plataforma de ejecución: Apple Silicon (macOS) con MLX 0.33.0 y mlx-lm 0.32.2, Python 3.12.
+- Modelo base: Qwen3.5-4B en conversión de 4 bits (~4 mil millones de parámetros en punto flotante de 4 bits), por lo que el espacio de pesos ocupa aproximadamente 2-3 GB; el adaptador LoRA añade un volumen pequeño, aunque su tamaño exacto no está publicado.
+- GPU recomendadas: no hay datos de pruebas en GPU dedicadas (CUDA) en la información proporcionada. En Apple Silicon, se documenta la carga en Mac con memoria unificada; no se especifica el mínimo de memoria unificada.
+- GPU de consumo: por tamaño, un Mac con 8-16 GB de memoria unificada debería poder cargar un 4B en 4 bits, aunque esta inferencia no está confirmada por el autor.
+- Opciones de despliegue: `mlx-lm` (documentado en el ejemplo), con carga offline; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI para este adaptador MLX.
+- Latencia y rendimiento: no disponibles (no se publican mediciones de velocidad ni de throughput).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable, ya que se desconoce el modelo base y no hay benchmarks publicados. A modo de referencia de categoria (modelos de ~4B en formato local), podrian citarse alternativas como Qwen2.5-3B/7B, Llama 3.2 3B o Phi-3.5-mini, pero no es posible comparar parametros, contexto, rendimiento ni licencia sin datos del modelo evaluado.
+No se dispone de datos de rendimiento en benchmarks estándar, por lo que la comparación es solo estructural.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| navigator-4b-v1-mlx | no disponible (~4B segun nombre) | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-3B | 3B | 32K | Apache 2.0 | Hugging Face |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community License | Hugging Face |
-| Phi-3.5-mini | 3,8B | 128K | MIT | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PMTSoul Navigator 4B v1 (MLX) | LoRA sobre Qwen3.5-4B 4 bits | Adaptador LoRA sobre base 4B | No disponible | Apache 2.0 | Hugging Face, solo MLX |
+| Qwen3.5-4B (original) | Modelo base | 4B (según denominación) | No disponible | No disponible | No disponible |
+| `mlx-community/Qwen3.5-4B-4bit` | Base cuantizado 4 bits, MLX | 4B en 4 bits | No disponible | No disponible | Hugging Face |
 
-La comparativa con estos modelos es meramente orientativa y no implica equivalencia de rendimiento.
+No se identifican alternativas comparables específicas de redacción china de borradores de WeChat en el material proporcionado; por tanto, la comparativa con "modelos similares" queda limitada al propio base y su conversión MLX.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento, contexto ni evaluaciones, lo que impide valorar su calidad.
-- Riesgo de alucinacion: desconocido; sin benchmarks ni documentacion, no se puede estimar la fiabilidad de las salidas.
-- Sesgos conocidos: no disponible.
-- Limitaciones de idioma: no se declaran idiomas soportados; no se puede asumir un buen rendimiento en castellano.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial, pero se desconoce la licencia del modelo base del que pudiera derivar, lo que introduce incertidumbre legal.
-- Formato MLX: restringe el despliegue a entornos Apple Silicon salvo conversion manual a otros formatos.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en comunidad ni mantenimiento.
-- Para produccion: se recomienda tratar el modelo como experimental y realizar una evaluacion propia antes de cualquier integracion.
+- El adaptador solo está entrenado y validado para tres categorías muy concretas (noticias de WeChat, invitaciones comunes, actividades de padres e hijos); fuera de ellas su comportamiento no está documentado.
+- La model card reconoce que, en el ejemplo de salida, el modelo añadió datos no presentes en la consigna ("活动室" y pasos concretos de elaboración), por lo que hay riesgo de alucinación de detalles logísticos y debe revisarse cada borrador.
+- Los resultados de 273/273 y 45/45 dependen del punto de entrada de borradores y de las guardas de ejecución de PMTSoul; cargando solo el adaptador el comportamiento puede diferir.
+- No se documenta la longitud de contexto del base ni el idioma de salida fuera del chino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones de atribución y distribución del NOTICE correspondiente; sin embargo, el modelo base y la conversión MLX provienen de terceros (Qwen, Alibaba Cloud y mlx-community) y el usuario debe atender también a sus condiciones.
+- El repositorio figura con 0,0 GB de tamaño, lo que puede indicar pesos aún no publicados o no visibles; conviene verificar la disponibilidad real de `adapters.safetensors` antes de integrarlo.
+- Despliegue restringido a MLX (Apple Silicon); no se documenta soporte multiplataforma.
+- uso en producción: el propio autor indica que las acciones externas (herramientas, publicación, confirmación entre rondas, datos de cuentas) deben ejecutar autorización, confirmación y aislamiento por parte de la aplicación, no del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pmtsoul/navigator-4b-v1-mlx
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- [Hugging Face: pmtsoul/navigator-4b-v1-mlx](https://huggingface.co/pmtsoul/navigator-4b-v1-mlx)
+- [Modelo base (revisión fijada): mlx-community/Qwen3.5-4B-4bit](https://huggingface.co/mlx-community/Qwen3.5-4B-4bit/tree/0e7ffd5c629ef7719d4cbc04069232580bfa9d9c)
+- [Sitio web de PMTSoul](https://pmtsoul.com)

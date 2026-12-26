@@ -2,88 +2,82 @@
 
 ## Resumen
 
-`GETADEV/aitopus-picture-checker` es un repositorio de modelo publicado en Hugging Face por el usuario GETADEV bajo licencia Apache 2.0. Por la informacion disponible, la model card se reduce a la declaracion de licencia, sin descripcion funcional, arquitectura, tamano ni datos de entrenamiento. El nombre del repositorio sugiere un componente orientado a la comprobacion o validacion de imagenes dentro de un proyecto denominado "aitopus", pero esta interpretacion no esta respaldada por documentacion tecnica alguna en la ficha.
+Aitopus picture checker es un modelo de clasificación de imágenes en formato GGUF derivado de NotSoSafety Vision Large (`v0.10-preview`), desarrollado por GETADEV. Se trata de una conversión de cuantización del modelo base NotSoCompany/notsosafety-vision-large, orientada a un caso de uso muy concreto: la moderación de contenido en el dispositivo del usuario dentro del producto Aitopus, aplicada a cada imagen generada por un modelo local antes de mostrarla o guardarla.
 
-El modelo registra 0 descargas y 0 likes en el momento de la consulta, y no tiene pipeline declarado ni idiomas especificados. No se dispone de informacion sobre pesos, tokenizador, configuracion o ficheros asociados, por lo que no es posible evaluar su idoneidad para tareas concretas ni su rendimiento.
+El modelo se distribuye como un único archivo GGUF de aproximadamente 0,5 GB, con pesos de atención y MLP redondeados a 8 bits (formato Q8_0 de ggml) y el resto de componentes (embeddings de parche y posición, sonda de pooling, cabeza de clasificación, normas y sesgos) mantenidos en coma flotante de 32 bits. Cuenta con 428.778.620 parámetros según los metadatos del Hub.
 
-Su relevancia actual es limitada: se trata de un repositorio sin documentacion tecnica publicada, lo que impide recomendarlo para uso en produccion o para evaluacion comparativa hasta que el autor publique especificaciones y artefactos verificables.
+Su relevancia radica en que ofrece una alternativa de moderación visual ejecutable en local, con licencia Apache 2.0 y sin dependencia de servicios externos, lo que permite filtrar contenido sensible en pipelines de generación de imágenes sin enviar datos a terceros. No obstante, el propio autor advierte de que el archivo emplea nombres de tensor propios y no es legible por otros programas GGUF, por lo que su integración está restringida al entorno para el que fue creado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Backbone de visión derivado de SigLIP 2 con cabeza de clasificación (clasificación de imágenes) |
+| Parametros totales | 428.778.620 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | Q8_0 (atención y MLP a 8 bits); embeddings, sonda de pooling, cabeza, normas y sesgos en FP32 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con nombres de tensor propios; no legible por otros programas GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo de vision, un componente auxiliar de preprocesado o un pipeline completo. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables.
+El modelo hereda la arquitectura del base NotSoCompany/notsosafety-vision-large (`v0.10-preview`), cuyo backbone de visión deriva de SigLIP 2 de Google LLC bajo licencia Apache 2.0. La conversión realizada por GETADEV no reentrena ningún peso: se limita a transformar el formato de safetensors a GGUF, redondear las matrices de atención y MLP a Q8_0, mantener el resto de parámetros en FP32, ampliar la segunda capa de cada MLP con 16 columnas de ceros, convertir la convolución de parches en una matriz sobre parches aplanados y separar los pesos conjuntos de query, key y value de la capa de pooling en tres tensores independientes.
 
-La unica informacion tecnica verificable es la declaracion de licencia Apache 2.0 en el frontmatter de la model card y en las etiquetas del repositorio. Cualquier afirmacion adicional sobre arquitectura o entrenamiento seria especulativa.
+Según la model card, ninguna de estas transformaciones altera el resultado. En siete imágenes ordinarias, ninguna puntuación se desvió más de 0,016 respecto al original en precisión completa. En 287 obras de museo y fotos cotidianas, algunas con desnudos, el archivo produjo el mismo veredicto que el archivo de 8 bits del fabricante original para cada imagen, y la puntuación más alta leída por la regla de decisión de Aitopus se desplazó como máximo 0,07. No hay información disponible sobre el dataset de entrenamiento original ni sobre procesos de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo ni matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue ni idiomas declarados.
-- No consta soporte de vision, audio ni modos de razonamiento extendido, pese a que el nombre del repositorio alude a imagenes.
+- Clasificación de imágenes orientada a moderación de contenido sensible.
+- Detección de desnudos y contenido sexual mediante puntuaciones por categoría.
+- Señal específica `vision/subject/minor` para derivar imágenes a revisión humana.
+- Ejecución en el dispositivo del usuario (inferencia local, sin llamadas a red).
+- Integración como filtro previo a la visualización o guardado de imágenes generadas.
+- Salida de múltiples puntuaciones (la regla de decisión de Aitopus lee diez de ellas).
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas con la informacion disponible. El repositorio no documenta que problema resuelve, que entradas acepta ni que salidas produce, por lo que cualquier escenario de aplicacion seria una suposicion sin respaldo tecnico.
-
-- Validacion de imagenes en pipelines: no verificable, ya que no se describe el formato de entrada ni el tipo de comprobacion que realizaria el modelo.
-- Clasificacion o filtrado de contenido visual: no verificable, al no constar que el repositorio contenga pesos de un modelo de vision.
-- Integracion en flujos de control de calidad: no verificable, al no existir documentacion de API, tokenizador ni formato de salida.
-- Uso como componente auxiliar en un sistema mayor: no verificable, al desconocerse la interfaz de entrada y salida.
-- Evaluacion comparativa frente a otros modelos: no viable, al no haber benchmarks ni especificaciones.
-- Despliegue en produccion: no recomendable con la informacion actual, al no existir artefactos ni guia de inferencia documentados.
+- Moderación previa a la visualización en aplicaciones de generación de imágenes local: el modelo se ejecuta sobre cada imagen recién generada y bloquea su presentación si las puntuaciones superan los umbrales configurados, evitando que contenido sensible llegue a la interfaz.
+- Filtrado en el guardado de imágenes generadas: antes de escribir a disco, el pipeline consulta las puntuaciones del modelo y descarta o cuarentena el archivo, lo que permite mantener un historial limpio sin servicios externos.
+- Enrutado a revisión humana: la puntuación `vision/subject/minor` se utiliza como señal para derivar la imagen a un revisor humano cuando supera un umbral, integrándose en un flujo de escalado de moderación.
+- Aplicaciones de escritorio y móviles con requisitos de privacidad: al ejecutarse en local con un archivo de 0,5 GB, el modelo encaja en productos que no pueden enviar imágenes de usuarios a servidores de terceros por motivos regulatorios o de confianza.
+- Control parental en herramientas de creación de imágenes: el filtro se sitúa entre el modelo generador y la salida final, aplicando umbrales ajustables según el perfil de usuario.
+- Auditoría de corpus de imágenes: el modelo puede procesar lotes de fotografías u obras de arte para asignar puntuaciones de contenido sensible y clasificar el corpus antes de su publicación o almacenamiento.
+- Investigación sobre moderación visual en abierto: al tener licencia Apache 2.0 y derivar de SigLIP 2, sirve como referencia reproducible para comparar estrategias de cuantización Q8_0 frente a FP32 en tareas de clasificación sensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta dos validaciones internas: una desviación máxima de 0,016 en siete imágenes ordinarias respecto al modelo en precisión completa, y coincidencia de veredicto en 287 imágenes frente al archivo de 8 bits del fabricante original, con un desplazamiento máximo de 0,07 en la puntuación más alta leída por la regla de decisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el archivo GGUF ocupa aproximadamente 0,5 GB, por lo que la inferencia cabe holgadamente en GPU de consumo; se estima un pico de memoria en torno a 1 GB incluyendo buffers de activación, aunque no se publican cifras oficiales.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Compatibilidad con GPU de consumo: sí, cabe en tarjetas de gama baja y media, así como en Apple Silicon con Metal y en CPU.
+- Opciones de despliegue: el archivo usa nombres de tensor propios y, según la model card, ningún otro programa GGUF lo lee; el despliegue está restringido al runtime de Aitopus. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa con alternativas de la misma categoria porque no se ha identificado la categoria del modelo, su tamano ni su tarea. La tabla siguiente recoge los unicos datos verificables frente a un modelo de referencia generico del mismo ecosistema de licencia permisiva:
-
-| Aspecto | GETADEV/aitopus-picture-checker | Alternativa comparable |
-|---|---|---|
-| Categoria | no disponible | no disponible |
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Benchmarks | no publicados | no disponible |
-| Licencia | apache-2.0 | no disponible |
-| Disponibilidad | repositorio sin descargas ni documentacion | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GETADEV/aitopus-picture-checker | 428.778.620 | No aplica (visión) | Clasificación de imágenes / moderación | Apache 2.0 | GGUF propietario, solo runtime Aitopus |
+| NotSoCompany/notsosafety-vision-large | No disponible | No aplica (visión) | Clasificación de imágenes / moderación | Apache 2.0 (según la card del derivado) | Safetensors en Hugging Face |
+| SigLIP 2 (Google LLC) | No disponible en la información | No aplica (visión) | Clasificación y representación visual genérica | Apache 2.0 | Disponible en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: solo consta la licencia, sin descripcion, arquitectura ni instrucciones de uso.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Sin pipeline declarado ni idiomas especificados en los metadatos de Hugging Face.
-- Sin artefactos verificables publicados (no consta configuracion, tokenizador ni pesos en la informacion disponible).
-- Riesgo de alucinacion no evaluable, al desconocerse la naturaleza y el entrenamiento del modelo.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero la ausencia de documentacion impide verificar obligaciones adicionales del proyecto "aitopus".
-- Para produccion: no se recomienda su adopcion hasta que el autor publique especificaciones tecnicas, artefactos y resultados de evaluacion.
+- El modelo tiene falsos negativos y falsos positivos reconocidos por el autor: omite parte de lo que busca y marca contenido que no debería.
+- La puntuación `vision/subject/minor` es una señal del fabricante para enviar a revisión humana; el archivo no es una herramienta para detectar material de abuso sexual infantil y no debe usarse con ese fin.
+- Los nombres de tensor son propios de Aitopus: ningún otro programa GGUF puede leer el archivo, lo que limita su portabilidad y su evaluación independiente.
+- No se especifican idiomas soportados ni datos de sesgo; al ser un modelo de visión, el sesgo depende de la composición del dataset original, no documentada en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero se mantienen las atribuciones del fabricante original en `LICENSE`, `NOTICE` y `CREDITS.jsonl.gz`, así como la atribución a SigLIP 2 de Google LLC.
+- Riesgo de alucinación en el sentido de clasificaciones erróneas: al tratarse de un clasificador, los errores se manifiestan como puntuaciones mal calibradas, no como texto inventado.
+- Para producción se recomienda combinar el filtro con revisión humana en los umbrales críticos, dado que el autor no publica métricas de precisión o recall.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/GETADEV/aitopus-picture-checker
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/GETADEV/aitopus-picture-checker
+- Modelo base: https://huggingface.co/NotSoCompany/notsosafety-vision-large

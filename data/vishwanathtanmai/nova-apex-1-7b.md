@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Nova Apex 1.7B es un modelo de generacion de texto de 1.720.574.976 parametros (1,72B) desarrollado por el usuario vishwanathtanmai y publicado en Hugging Face bajo licencia Apache 2.0. Se construye sobre la arquitectura propietaria `nova-llm` (version v0.7.2) y se presenta como un modelo multi-dominio y multi-formato orientado a generacion de codigo, datos estructurados y respuestas tecnicas en ingles.
+Nova Apex 1.7B es un modelo de lenguaje causal de 1.720.574.976 parámetros derivado de Qwen/Qwen3-1.7B y publicado por el usuario vishwanathtanmai en Hugging Face. Se distribuye bajo licencia Apache-2.0 en formato transformers, con pesos en safetensors y copias ONNX, y está orientado exclusivamente a inglés.
 
-Su rasgo diferencial es el paradigma de entrenamiento: el autor declara un entrenamiento 100% libre de datos externos ("zero-data"), sin ficheros de dataset estaticos, mediante sintesis procedural en memoria de tareas en 14 dominios y verificadores ejecutables en vivo (`exec()`, `sqlite3` en memoria, `json.loads()`, `csv.reader()`, SymPy y contratos cuantitativos). El modelo se distribuye en `safetensors` en `bfloat16` con un adaptador fusionado de 112 capas lineales de atencion (rank 16, alpha 32,0, 6.422.528 parametros entrenables, 0,37%).
+El modelo se presenta como una adaptación mediante el procedimiento propietario nova-llm v0.7.2 ECAL (Energy-Constrained Adaptive Learning), con ajuste LoRA "suave" y condicionamiento para respuestas largas. Su propuesta principal es la profundidad adaptativa a la consulta: responde de forma concisa ante preguntas directas, genera explicaciones Markdown estructuradas en una sola pasada para preguntas estándar y, mediante el módulo auxiliar `nova_longform.py`, puede escalar hasta aproximadamente 10 páginas (4.500-6.500 palabras) en capítulos técnicos.
 
-Es relevante como experimento de entrenamiento sin corpus externo y por su enfoque en formatos verificables, aunque su adopcion es muy limitada (133 descargas, 0 likes) y la informacion publicada procede unicamente de la model card del autor.
+Es relevante ahora por dos motivos: propone un caso de uso poco habitual en modelos de 1,7B (documentos largos coherentes y consultas con formato estricto) y porque su model card reporta métricas internas muy altas frente al checkpoint base. No obstante, el modelo tiene una adopción muy limitada (196 descargas y 0 likes en el momento de la ficha) y no se han publicado evaluaciones independientes ni benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nova-llm` v0.7.2 (framework `ECALCausalTrainer`), transformer causal con adaptadores LoRA fusionados |
-| Parametros totales | 1.720.574.976 (1,72B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en `bfloat16`; el repo incluye exportacion ONNX) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (`bfloat16`), `onnx` |
+| Arquitectura | Transformer causal (adaptado de Qwen3-1.7B, estructura interna no detallada) |
+| Parametros totales | 1.720.574.976 (~1,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (existen pesos ONNX y safetensors; no se detallan cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors, ONNX |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Modelo base | Qwen/Qwen3-1.7B |
+| Tamano del repositorio | 9,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de transformer causal (`nova-llm`) con 112 capas lineales de atencion adaptadas mediante LoRA (rank 16, alpha 32,0) que posteriormente se fusionan en los pesos base en `bfloat16`. El entrenamiento se realiza con el framework `nova-llm v0.7.2` (`ECALCausalTrainer`) bajo el paradigma "Verifier-Guided Zero-Data ECAL" (Energy-Constrained Adaptive Learning): en lugar de un corpus estatico, el sistema sintetiza tareas procedurales en memoria en 14 dominios y certifica las salidas contra verificadores programaticos ejecutables (`exec()`, `sqlite3`, `json.loads()`, `csv.reader()`, SymPy y contratos exactos de identidad y formulas).
+Nova Apex 1.7B parte de Qwen/Qwen3-1.7B, un transformer causal de ~1,7B parámetros, y se obtiene mediante el sistema nova-llm v0.7.2 ECAL (Energy-Constrained Adaptive Learning), descrito por el autor como un ajuste LoRA suave orientado a preservar la generalización. El autor indica que el proceso utilizó 26 tareas procedimentales y de formato largo, con 2 rondas de "reparación suave".
 
-El autor reporta una precision global de tokens del 99,86% (partiendo de 78,16%), una precision minima por dominio del 98,75% (pico 99,51%) y una perdida de evaluacion de 0,0091 con perplejidad de 1,01. La suite de pruebas ejecutables reporta 28/28 comprobaciones superadas. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; toda esta informacion procede exclusivamente de la model card del autor y no ha sido verificada de forma independiente.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Tampoco se detalla la innovación concreta de ECAL ni la configuración de LoRA (rango, módulos, hiperparámetros). Se menciona un componente auxiliar, `nova_longform.py` (función `generate_adaptive`), responsable del escalado a documentos largos, pero sin especificación técnica de cómo opera (probablemente orquestación de prompts y decodificación).
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato de pregunta/respuesta (`### Question:` / `### Answer:`).
-- Generacion de codigo Python verificado contra pruebas unitarias en sandbox aislado.
-- Generacion de SQL ejecutable en SQLite3 en memoria.
-- Generacion de JSON, CSV, YAML y Markdown con validacion estructural.
-- Generacion de codigo JavaScript (closures, timers, construcciones ES6).
-- Generacion de codigo y comandos de sistemas (Rust y CLI POSIX/Linux).
-- Razonamiento matematico simbolico (ecuaciones y calculo con SymPy).
-- Contenido de ciencia (mecanica newtoniana, constantes fisicas), finanzas (ROI, interes simple) y salud (IMC y clasificacion OMS).
-- Respuestas sobre conceptos generales de IA y sistemas (ML supervisado frente a no supervisado, TLS/HTTPS).
-- Soporte de streaming de salida mediante `TextIteratorStreamer`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (etiquetas think).
+- Generación de texto en inglés con formato Markdown estructurado (secciones, encabezados, listas).
+- Respuestas de profundidad adaptativa a la consulta: directa para preguntas breves y extensa con código y matemáticas para peticiones explicativas.
+- Generación de documentos largos de hasta ~10 páginas (4.500-6.500 palabras) mediante el módulo `nova_longform.py`.
+- Cumplimiento de formatos estrictos (JSON, CSV, SQL, directivas concisas) según la model card.
+- Redacción de explicaciones técnicas multi-dominio con ejemplos de código.
+- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (no se mencionan etiquetas think).
+- Multilingüe: solo inglés declarado; no consta soporte de castellano pese a ser un caso de uso natural de Qwen3.
 
 ## Casos de uso
 
-- Generacion de utilidades Python en pipelines de datos: el modelo produce funciones pequenas con firma solicitada que pueden validarse automaticamente con pruebas unitarias antes de integrarlas en un repositorio.
-- Creacion de consultas SQL para analitica: genera sentencias ejecutables contra SQLite3, util para prototipado de consultas y generacion de fixtures de prueba.
-- Generacion de payloads JSON y ficheros de configuracion YAML: adecuado para tareas de relleno de esquemas y plantillas en herramientas internas, con validacion posterior con `json.loads()`.
-- Extraccion y formateo de datos tabulares en CSV: util en tareas de conversion de registros a tablas con cabecera y filas verificables.
-- Generacion de fragmentos JavaScript para utilidades de interfaz (por ejemplo, funciones de debounce o gestion de timers) en entornos de prototipado.
-- Resolucion de ejercicios matematicos simbolicos: ecuaciones y derivadas basicas con verificacion mediante SymPy, util en herramientas educativas o de autoevaluacion.
-- Calculos financieros y de salud con formulas exactas (ROI, interes simple, IMC): util en calculadoras internas o asistentes de dominio acotado donde la respuesta debe ajustarse a una formula.
-- Generacion de documentacion Markdown con tablas: util para crear README y fichas tecnicas con estructura de tabla pipe.
+- Generación de documentación técnica: el modelo puede producir guías estructuradas en Markdown sobre APIs, contenedores o conceptos de ML, con secciones y ejemplos de código, lo que lo hace útil para borradores de documentación interna.
+- Tutoriales y material didáctico extenso: con `nova_longform.py` puede redactar monografías de hasta 10 páginas; encaja en la generación automática de manuales de onboarding o cursos introductorios.
+- Salida estructurada para pipelines: la capacidad declarada de respetar JSON, CSV y SQL permite usarlo como generador de payloads en procesos de ETL, generación de queries SQL administrativas o exportaciones tabulares.
+- Asistente técnico de consultoría: para responder preguntas puntuales de desarrollo (REST, Docker, conceptos de ML) con explicación correcta y concisa, útil en chatbots de soporte interno en inglés.
+- Generación de preguntas y respuestas educativas: su perfil de respuestas detalladas en inglés permite generar bancos de preguntas con explicación ampliada para plataformas de formación.
+- Prototipado rápido en entornos con recursos limitados: por tamaño (~1,7B) puede ejecutarse en GPU de consumo y en CPU con ONNX, sirviendo para prototipos de asistentes en inglés sin infraestructura dedicada.
+- Resúmenes y capítulos de documentación a partir de requisitos breves: el condicionamiento por consulta permite pasar de una pregunta de una línea a un capítulo estructurado, útil en generadores de contenido técnico.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los reportados por el autor en la model card, sin comparacion con modelos externos:
+La model card publica métricas internas del autor. No son benchmarks estándar y no hay verificación independiente.
 
-| Metrica | Valor reportado |
-|---|---|
-| Precision global de tokens | 99,86% (desde 78,16%) |
-| Precision minima por dominio | 98,75% |
-| Precision pico por dominio | 99,51% |
-| Perdida de evaluacion | 0,0091 |
-| Perplejidad | 1,01 |
-| Suite de pruebas ejecutables | 28/28 superadas |
-| SQL, JSON, CSV, YAML, Rust/Linux, Matematicas, Ciencia, Finanzas, General AI | 100,0% |
-| Python | >=99,5% |
-| JavaScript | >=99,0% |
-| Identidad, Markdown, Healthcare | >=98,75% |
+| Metrica (fuente: model card) | Base (Qwen3-1.7B) | Nova Apex 1.7B |
+|---|---:|---:|
+| Multi-domain & long-form token accuracy | 60,32% | 92,81% |
+| Evaluation loss | 2,3522 | 0,2938 |
+| Perplexity | 10,51 | 1,34 |
+| Live executable verification suite | — | 20/20 (100%) |
+| Held-out unseen detailed Q&A suite | — | 4/4 (100%) |
+| Multi-page monograph scaling check (hasta 10 páginas) | — | PASS (656 palabras / 2 capítulos) |
+| Rondas de reparación suave | — | 2 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados en benchmarks reconocidos (MMLU, HumanEval, GSM8K, ARC, etc.) en la información disponible. La discrepancia entre el tamaño real del test de "monograph scaling" (656 palabras, 2 capítulos) y la promesa de hasta 10 páginas merece cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `bfloat16`: aproximadamente 3,5-4 GB para los pesos, mas overhead de activaciones y KV cache; el repositorio ocupa 4,7 GB.
-- En cuantizacion de 8 bits: aproximadamente 2 GB; en 4 bits: aproximadamente 1,2 GB (estimaciones teoricas, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en `bfloat16`; A100 y H100 no son necesarias.
-- Cabe en GPU consumer: si, incluida la mayoria de portatiles con GPU dedicada de 6-8 GB.
-- Opciones de despliegue: `transformers` (documentado en la model card), `text-generation-inference` (etiqueta `text-generation-inference` en el Hub), `endpoints_compatible`, y exportacion ONNX incluida en el repo. No se documenta soporte de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~3,5 GB en BF16/FP16 (1,7B × 2 bytes más overhead), ~1,1-1,2 GB en cuantización de 4 bits (no se ofrecen GGUF oficiales en el repo).
+- GPU recomendadas: cualquier GPU con ≥6 GB de VRAM para BF16 (RTX 2060 6GB, RTX 3060, RTX 4060, T4/L4). En cuantización 4 bits cabe en GPUs de 4 GB y en iGPUs modernas.
+- Cabe en GPU de consumo: sí, holgadamente; incluso en CPU con ONNX.
+- Opciones de despliegue: transformers (soporte oficial), text-generation-inference (etiqueta declarada en el Hub), ONNX Runtime; llama.cpp/Ollama no tienen conversión oficial publicada.
+- Latencia y throughput: no disponibles (no publicados por el autor).
+- El repositorio ocupa 9,4 GB porque incluye safetensors y ONNX; el checkpoint en un formato concreto es mucho más ligero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Nova Apex 1.7B | 1,72B | no disponible | Apache 2.0 | Hugging Face (133 descargas) | Entrenamiento zero-data, multi-formato |
-| Qwen3 1.7B | aproximadamente 1,7B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Arquitectura Qwen3, ecosistema amplio |
-| SmolLM2 1.7B | 1,7B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo pequeno de Hugging Face, ampliamente evaluado |
-| Gemma 2 2B | 2,6B | no disponible en esta ficha | Gemma Terms of Use | Hugging Face | Requiere aceptar terminos de licencia |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento benchmark | Disponibilidad |
+|---|---:|---|---|---|---|
+| Nova Apex 1.7B | 1,72B | no disponible | Apache-2.0 | solo métricas internas | Hugging Face (196 descargas) |
+| Qwen/Qwen3-1.7B (base) | ~1,7B | 32.768 (según Qwen3, no confirmado en la info) | Apache-2.0 | ampliamente evaluado | Hugging Face |
+| Llama 3.2 1B | 1,24B | 128K | Llama 3.2 Community License | benchmarks públicos | Hugging Face, amplia adopción |
+| SmolLM2 1.7B | 1,7B | 8K | Apache-2.0 | benchmarks públicos | Hugging Face |
 
-La comparativa se limita a parametros, licencia y disponibilidad; no hay datos publicados de rendimiento de Nova Apex 1.7B en benchmarks estandar que permitan una comparacion cuantitativa fiable.
+Dado que Nova Apex hereda la arquitectura de Qwen3-1.7B, el propio Qwen3-1.7B es el comparador más directo; Nova Apex no reporta mejoras en benchmarks estándar, solo en métricas internas de formato largo. Advertencia: los datos de contexto de los modelos comparables no proceden de la información proporcionada en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- La longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
-- Los resultados de rendimiento (99,86% de precision, perplejidad 1,01) proceden unicamente del autor y no han sido verificados de forma independiente; la perplejidad de 1,01 es inusualmente baja y debe tratarse con cautela.
-- El entrenamiento "zero-data" con verificadores ejecutables puede favorecer respuestas ajustadas a plantillas y formatos concretos, con riesgo de sobreajuste a los 14 dominios declarados y de degradacion fuera de ellos.
-- Riesgo de alucinacion en preguntas abiertas o fuera de los dominios verificados, ya que el entrenamiento se centra en contratos programaticos.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en flujos agenticos.
-- La licencia Apache 2.0 permite uso comercial, pero no hay garantias del autor sobre calidad en produccion.
-- El modelo tiene una adopcion muy baja (133 descargas, 0 likes) y fue publicado en diciembre de 2026, por lo que carece de validacion comunitaria.
-- No se especifica el tokenizador ni el tamano de vocabulario, lo que dificulta estimar costes de tokenizacion.
+- Solo inglés: no se declara soporte multilingüe; para castellano o cualquier otro idioma no hay garantía de calidad.
+- No hay datos de longitud de contexto publicados; el modelo puede degradarse en conversaciones largas o con historial extenso.
+- Evaluación no independiente: todas las métricas proceden del autor y no se ha valida externamente. El test de "long-form" reportado solo alcanzó 656 palabras frente a la promesa de hasta 10 páginas.
+- Riesgo de alucinación: como cualquier modelo de 1,7B, puede fabricar citas, cifras o detalles. La confianza en "20/20" en pruebas ejecutables no implica ausencia de errores en dominios no cubiertos.
+- Sesgos: no hay análisis de sesgos ni documentación de filtrado; no se ha publicado el dataset, lo que impide auditar composición y sesgos.
+- Licencia Apache-2.0: permite uso comercial sin restricciones relevantes, con las obligaciones habituales de atribución y sin garantía. El autor reclama la adaptación, pero la autoría del modelo base corresponde a Alibaba/Qwen; el cumplimiento de Apache-2.0 exige conservar avisos de copyright del modelo base.
+- Repositorio de 9,4 GB: la descarga completa es innecesaria si solo se quieren safetensors, pero requiere gestión cuidadosa en entornos con espacio limitado.
+- Comunidad mínima: 0 likes y 196 descargas en el momento de la ficha. No hay garantía de mantenimiento, correcciones ni soporte.
+- No se documenta soporte de tool calling ni agentes; no apto para flujos de herramientas en producción sin evaluación propia.
+- Dependencia de `nova_longform.py` para el caso de uso estrella (documentos largos); si el script no se mantiene, esa capacidad queda mermada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vishwanathtanmai/nova-apex-1.7b
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/vishwanathtanmai/nova-apex-1.7b
+- Modelo base Qwen/Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Otros enlaces (paper, blog, repositorio de nova-llm, demo): no disponibles en la información proporcionada.

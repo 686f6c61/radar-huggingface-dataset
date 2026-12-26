@@ -2,118 +2,120 @@
 
 ## Resumen
 
-HoloIO-1 es un modelo experimental de generación de texto desarrollado por staccs, publicado en Hugging Face bajo licencia MIT. A diferencia de los modelos basados en tokenizadores BPE o SentencePiece, HoloIO-1 opera directamente sobre bytes crudos: su vocabulario consta de 272 tokens (256 bytes más 16 tokens de control), lo que le permite procesar sin capas de adaptación cualquier flujo de datos, incluidos texto, imágenes PNG, audio WAV, vídeo MP4, paquetes TCP/UDP o identidades Tor onion.
+HoloIO-1 es un modelo de lenguaje a nivel de byte desarrollado por staccs (HoloIO Lab), publicado en Hugging Face en diciembre de 2026 bajo licencia MIT. Su propuesta es tratar cualquier entrada y salida (texto, imagenes, audio, paquetes TCP/UDP, identidades Tor, registros de memoria) directamente como bytes sin tokenizador, combinando una base aprendida de bytes con circuitos compilados en los pesos y un organo de memoria holografica (FHRR/VSA) junto a DeltaRAM.
 
-El checkpoint combina tres componentes en un único archivo safetensors de aproximadamente 26,4 MB: una base neuronal de 5,25 millones de parámetros entrenada desde cero sobre transcripciones de flujos de bytes, un conjunto de circuitos compilados directamente en los pesos (tensores `circ.*`, estilo qwenputer) que implementan funciones criptográficas y de red como SHA-256, Ed25519, checksums RFC-1071 o constructores de paquetes IPv4/TCP/UDP, y un órgano holográfico basado en FHRR/VSA de 2048 dimensiones junto con una memoria DeltaRAM de 1024×32.
+El checkpoint safetensors ocupa 26,4 MB y contiene alrededor de 5,25 millones de parametros en la base de bytes (272 tokens: 256 bytes brutos + 16 de control), sumando 6.602.500 parametros totales segun los metadatos del Hub. Fue entrenado desde cero durante 15.500 pasos en tres maquinas (80% MLX y NumPy), sin RLHF ni tokenizador intermedio.
 
-Su relevancia radica en que propone una arquitectura alternativa para agentes y memoria de agente: en lugar de depender de herramientas externas de protocolo o criptografía en tiempo de inferencia, el modelo integra esas operaciones en los propios pesos y añade un mecanismo de memoria persistente (xMemory) que, según el autor, supera a RAG plano en precisión y consumo de tokens. El proyecto se presenta como verificable mediante recibos Ed25519, aunque el propio autor reconoce que aún no existe un verificador externo independiente.
+Su relevancia reside en que no existe un verificador externo y deque ejecuta protocolos binarios reales (SHA-256/512/1/SHA3, Ed25519, derivacion de onion Tor v3, cabeceras IPv4/TCP/UDP, BitTorrent) sin herramientas externas en inferencia, con resultados exactos sobre conjuntos retenidos y una tasa de generacion de 1.074 tok/s en Vulkan sobre una GPU integrada Radeon 8060S. Es un prototipo de investigacion, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal byte-level denominada `holoio_byte_llama` con circuitos compilados en pesos (`circ.*`) y órgano holográfico FHRR/VSA (`holo.*`) más DeltaRAM (`delta_ram.weight`, 1024×32) |
-| Parametros totales | 6.602.500 (metadatos del Hub); la base neuronal aprendida declara 5,25 M de parámetros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Exportación a GGUF; el autor menciona Q4_K_M para el modelo Userland 9B asociado, no para HoloIO-1 |
-| Idiomas soportados | No disponible (el modelo opera sobre bytes crudos, sin tokenizador ni lista declarada de idiomas) |
+| Arquitectura | Transformer a nivel de byte (`holoio_byte_llama`), con base aprendida + circuitos compilados en los pesos (`circ.*`) + organo holografico FHRR/VSA (`holo.*`) + DeltaRAM (`delta_ram.weight` [1024x32]) |
+| Parametros totales | 6.602.500 (metadatos del Hub), de los cuales ~5,25 M en la base de bytes |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible de forma explicita; exporta a GGUF y se ejecuta en llama.cpp con Vulkan |
+| Idiomas soportados | no disponible (el modelo clasifica el flujo como bytes, no como texto por idioma) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (checkpoint de ~26,4 MB); exportación a GGUF / llama.cpp Vulkan; ejecución en MLX y NumPy puro |
+| Formato de pesos | safetensors (checkpoint de 26,4 MB); exportacion a GGUF; ejecutable en MLX (macOS) y NumPy puro (Windows/AMD) |
 
 ## Arquitectura y entrenamiento
 
-HoloIO-1 se estructura en tres capas dentro de un mismo checkpoint. La capa base es una red neuronal de 5,25 M de parámetros con vocabulario de 272 tokens (256 bytes crudos más 16 de control), entrenada desde cero sobre transcripciones de flujos de bytes que cubren tareas de eco, tramas con longitud prefijada, handshake y mensajes de BitTorrent, tracker en bencode, recuperación en contexto y aritmética de ACK de TCP, con extensiones v2 para DNS, HTTP y `bt_ext`. La segunda capa son circuitos compilados en pesos (`circ.*`, estilo qwenputer) que implementan SHA-256/512/1/SHA3, Base32, Ed25519, derivación de identidades Tor v3, checksum RFC-1071, constructores de paquetes IPv4/TCP/UDP y ficheros de host-key Ed25519. La tercera capa es un códec holográfico FHRR (complex-phasor VSA) de 2048 dimensiones con operaciones bind/unbind/bundle/cleanup y sonda de daño de slots, junto con DeltaRAM, que permite lecturas one-hot `q @ M`, sobrescrituras por regla delta y memoria temporal o persistente.
+El modelo se articula en tres capas. La primera es una base de transformer a nivel de byte ("byte-Llama") con 272 tokens (256 valores brutos de byte mas 16 simbolos de control) entrenada sobre transcripciones de flujos de bytes: echo, tramas con longitud prefijada, handshake y mensajes de BitTorrent, tracker bencode, recuperacion en contexto y aritmetica de ACK de TCP, con extension posterior a DNS y HTTP. La segunda son circuitos compilados directamente en los tensores de los pesos (`circ.*`, estilo qwenputer) que implementan SHA-256/512/1/SHA3, Base32, Ed25519, derivacion de onion Tor v3, checksum RFC-1071 y constructores de IPv4/TCP/UDP. La tercera es un organo de memoria que incluye un codec FHRR/VSA de 2048 dimensiones (bind/unbind/bundle/cleanup y sonda de dano de slots) y DeltaRAM con lecturas one-hot `q @ M`, sobreescrituras por regla delta y memoria temporal o persistente (`delta_ram.weight`, 1024x32).
 
-El entrenamiento se distribuyó en tres máquinas: mac1 M5 Pro (8.000 pasos), mac2 M3 Pro (4.000 pasos) y mac1 con pulido dirigido (1.500 + 2.000 pasos), sumando 15.500 pasos en total. El autor indica que los mismos pesos se ejecutan de forma byte-idéntica en MLX (macOS) y en NumPy puro (Windows/AMD), y que se exportan a GGUF para llama.cpp con Vulkan. No se documentan en la información disponible detalles sobre el dataset completo, el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se realizo desde cero en 15.500 pasos repartidos entre un M5 Pro (8.000), un M3 Pro (4.000) y dos fases de refinamiento dirigido en el M5 Pro (1.500 + 2.000). Segun el autor, no hay tokenizador ni capa de adaptacion multimodal; los mismos pesos producen salidas identicas byte a byte en MLX y en NumPy puro. La model card no documenta uso de RLHF ni DPO. El texto destaca resultados exactos (276/276 en retenido, perdida de 0,00194 nats, perplejidad 1,00194, precision de token objetivo 99,98%), pero estos son auto-reportados y no verificados por terceros.
 
 ## Capacidades
 
-- Procesamiento byte-native sin tokenizador: acepta y genera bytes crudos de cualquier modalidad (texto, PNG, WAV, MP4, paquetes TCP/UDP, identidades Tor onion, filas de memoria).
-- Generación de texto y tareas de eco y recuperación en contexto (in-context recall).
-- Circuitos criptográficos integrados en pesos: SHA-256/512/1/SHA3, Base32, Ed25519 y derivación de identidades Tor v3.
-- Constructores de red en pesos: paquetes IPv4/TCP/UDP, checksum RFC-1071 y ficheros de host-key Ed25519.
-- Protocolos de red: handshake y mensajes de BitTorrent, tracker en bencode, DNS y HTTP (extensiones v2).
-- Memoria holográfica FHRR/VSA: bind, unbind, bundle, cleanup y sonda de daño de slots, con roundtrip exacto al 100 % para cargas de hasta 64 bytes y 98,4 % de precisión de byte con 60 % de slots dañados.
-- Memoria DeltaRAM: lecturas one-hot, sobrescrituras por regla delta y checkpoint temporal o persistente.
-- xMemory para memoria de agente: desacoplamiento y agregación de mensajes crudos en eventos locales, componentes de memoria y grupos de alto nivel, con recuperación top-down.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso general ni modo thinking en la información disponible.
+- Generacion de salida exacta a nivel de byte sobre flujos binarios, sin tokenizador.
+- Tarea de eco y tramas con longitud prefijada.
+- Handshake y mensajes del protocolo BitTorrent y tracker en formato bencode.
+- Recuperacion de informacion en contexto.
+- Aritmetica de checksums ACK de TCP.
+- Construccion de paquetes IPv4, TCP y UDP.
+- Primtivas criptograficas verificables en los pesos: SHA-256/512/1/SHA3 y Base32.
+- Ed25519: generacion de claves y ficheros de host-key.
+- Derivacion de direcciones onion Tor v3 (aproximadamente 2 ms por identidad) que produce claves aceptadas por tor 0.4.9.8 real.
+- Checksum RFC-1071.
+- Memoria holografica FHRR/VSA con bind/unbind/bundle/cleanup y tolerancia a dano en slots (60% de slots danados y 98,4% de precision de byte).
+- DeltaRAM con lecturas one-hot, sobreescrituras por regla delta y persistencia sincronizada entre maquinas.
+- Recall de memoria tipo xMemory basado en el principio "decouple before aggregate" de Beyond RAG for Agent Memory.
+- Compatibilidad con protocolos de red (TCP, UDP, Tor) sin librerias externas en inferencia.
+- No se documenta soporte de vision, audio, tool calling, function calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Agentes autónomos con memoria persistente: el modelo puede gestionar la memoria de un agente mediante xMemory y DeltaRAM, decidiendo qué recuerdos sobrescribir y cuáles recuperar, lo que según el autor reduce el consumo de tokens frente a RAG plano.
-- Generación y verificación de identidades Tor v3: los circuitos Ed25519 y Tor v3 integrados permiten derivar identidades onion en aproximadamente 2 ms por identidad, y las claves generadas son aceptadas por `tor 0.4.9.8` real.
-- Automatización de protocolos de red: el modelo puede construir y validar paquetes IPv4, TCP y UDP, checksums RFC-1071 y mensajes de BitTorrent sin depender de bibliotecas externas como scapy.
-- Procesamiento de flujos binarios heterogéneos: al operar sobre bytes crudos, puede analizar cabeceras PNG, tramas WAV o contenedores MP4 sin capas de adaptación específicas por modalidad.
-- Firma y verificación de recibos: los circuitos SHA-256/512 y Ed25519 permiten generar recibos verificables, como el recibo Ed25519 del endpoint `/holoio/v1/run` que el autor propone como comprobación en vivo.
-- Investigación en arquitecturas VSA y memoria asociativa: el códec FHRR de 2048 dimensiones con sonda de daño de slots sirve como banco de pruebas para estudiar robustez de memorias holográficas frente a corrupción.
-- Inferencia en hardware de consumo: con 6,6 M de parámetros y exportación a GGUF, el modelo puede ejecutarse en GPU integradas y portátiles; el autor reporta 1.074 tok/s en una AMD Radeon 8060S con Vulkan.
+- **Emulacion y fuzzing de protocolos de red:** el modelo genera y responde paquetes IPv4, TCP y UDP y handshakes de BitTorrent validados frente a scapy, lo que permite usarlo como generador de trafico de pruebas en fuzzers y suites de interoperabilidad sin depender de herramientas adicionales.
+- **Verificacion inline de criptografia:** al integrar SHA-256, SHA3 y Ed25519 en los propios pesos, puede comprobar hashes y firmas dentro de un pipeline de bytes, por ejemplo en entornos aislados donde no se instalan librerias criptograficas.
+- **Generacion de identidades y host-keys en entornos restringidos:** la derivacion de onion Tor v3 en unos 2 ms y la generacion de host-keys Ed25519 son utiles para aprovisionamiento automatizado de nodos Tor en entornos sin binarios `tor` y `openssl` disponibles.
+- **Agentes con memoria estructurada bidireccional (xMemory):** el decoupling de mensajes en eventos, componentes y grupos, junto con recuperacion top-down, permite construir agentes que destaquen valores obsoletos y reduzcan el contexto enviado al LLM, mejorando precaucion y eficiencia respecto a RAG plano en memoria de conversaciones largas.
+- **Verificacion de integridad byte a byte:** la precision exacta (276/276 en retenido) en eco y tramas permite usar el modelo para comprobaciones deterministas de flujos binarios en pipelines de datos o pruebas de regresion.
+- **Procesamiento de audio y imagen sin capa multimodal:** al operar sobre bytes, admite carga de PNG, WAV o MP4 codificados como bytes y puede utilizarse para tareas de clasificacion o check de integridad de flujos de nivel bajo sin modelos auxiliares.
+- **Prototipos de agentes con memoria persistente:** DeltaRAM guarda y sobrescribe notas persistentes, sincronizables entre maquinas, lo que sirve de base para prototipar agentes que conservan estado mas alla de la ventana de contexto.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Exact match en held-out (seed 3003, 276 ejemplos) | 276/276 (100 %) |
-| Echo | 40/40 |
-| Frame | 40/40 |
-| BitTorrent handshake | 40/40 |
-| BitTorrent mensajes | 36/36 |
-| Tracker bencode | 40/40 |
-| Recuperación en contexto | 40/40 |
-| ACK TCP | 40/40 |
-| Loss objetivo | 0,00194 nats |
-| Perplejidad | 1,00194 |
-| Precisión de token objetivo | 99,98 % |
-| Estrés de eco con doble byte plantado | 300/300 |
-| Roundtrip holográfico exacto | 100 % para cargas ≤64 B |
-| Precisión de byte con 60 % de slots dañados | 98,4 % |
-| Cosino de almacenamiento cross-modal | 1,0 |
-| Throughput en AMD Radeon 8060S (Vulkan) | 1.074 tok/s |
-| xMemory frente a mejor RAG plano | 2,83–4,49× throughput-equivalente y +36,1 puntos de precisión |
+Resultados auto-reportados en la model card (sin verificador externo):
 
-El autor advierte que las puertas de verificación 1–5 y 7 son auto-ejecutadas, que la puerta 6 se midió y descartó, y que no existe todavía un verificador externo. El benchmark de throughput en Vulkan sobre hardware real está pendiente de confirmación según la propia model card.
+| Metrica | Resultado |
+|---|---|
+| Match exacto en retenido (semilla 3003, 276 ejemplos) | 276/276 (100%) |
+| Desglose por tarea | echo 40/40, frame 40/40, bt_hs 40/40, bt_msg 36/36, tracker 40/40, ctx 40/40, ack 40/40 |
+| Perdida objetivo | 0,00194 nats |
+| Perplejidad | 1,00194 |
+| Precision de token objetivo | 99,98% |
+| Estr\xe9s de eco con doble byte plantado | 300/300 |
+| Throughput en Radeon 8060S (Vulkan) | 1.074 tok/s |
+| Tor v3 por identidad | ~2 ms |
+| xMemory frente a mejor RAG plano | 2,83-4,49x throughput equivalente, +36,1 puntos de precision (un chat sintetico, semilla 42, 36 preguntas) |
+| Reconstruccion holografica | 100% exacta hasta 64 B |
+| Precision de byte con 60% de slots danados | 98,4% |
+| Cosine de almacenamiento multimodal cruzado | 1,0 |
+| Gates | 1-5 y 7 PASS (ejecucion propia), 6 medido y descartado |
+
+No hay comparaciones con MMLU, HumanEval, GSM8K ni otros benchmarks estandar, y el autor reconoce que el reindice de especificaciones se encuentra en 234 pass / 55 partial / 22 miss / 2 blocked y que el benchmark de throughput Vulkan en hardware real aun esta pendiente para el modelo Userland 9B.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 6,6 M de parámetros y un checkpoint de ~26,4 MB, la huella de inferencia es mínima y cabe en cualquier GPU moderna.
-- GPU recomendadas: el autor reporta ejecución en AMD Radeon 8060S (Ryzen AI MAX+ 395, ASUS ROG Flow Z13 GZ302EA) con Vulkan a 1.074 tok/s; también se ejecuta en Apple Silicon (M5 Pro y M3 Pro) vía MLX y en CPU con NumPy puro.
-- Cabe en GPU de consumo: sí, con margen amplio; no se documentan requisitos mínimos específicos.
-- Opciones de despliegue: llama.cpp con Vulkan (exportación GGUF), MLX en macOS, NumPy puro en Windows/AMD, y el runtime propio de HoloIO con servidor RPC (`rpc.holosol.xyz`).
-- Latencia y throughput: 1.074 tok/s en Radeon 8060S con Vulkan; ~2 ms por derivación de identidad Tor v3; el resto de latencias no está disponible.
+- El checkpoint de 26,4 MB y 6,6 M de parametros cabe en VRAM trivial: decenas de megabytes en f32 y aun menos cuantizado, por lo que cabe en practicamente cualquier GPU de consumo, integrada o incluso procesada solo en CPU.
+- Se ha ejecutado en un AMD Radeon 8060S integrada en un ASUS ROG Flow Z13 GZ302EA con Ryzen AI MAX+ 395, alcanzando 1.074 tok/s mediante Vulkan.
+- Compatible con macOS (MLX en M5 Pro y M3 Pro) y con Windows/AMD mediante NumPy puro.
+- Exportacion a GGUF y ejecucion con llama.cpp Vulkan.
+- La variante HoloIO Userland 9B (Qwen3.5-9B abliterado en Q4_K_M, 6.979.975.392 bytes) se ejecuto con el modelo montado en un `bwrap` como `/models/model.gguf`; esa variante requiere una GPU con suficiente VRAM para 9B en Q4, como la Radeon 8060S del ASUS ROG Flow Z13.
+- No se documentan latencias absolutas por turno ni throughput bajo vLLM, TGI, Ollama o SGLang.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HoloIO-1 | 6,6 M | No disponible | Byte-level con circuitos en pesos, VSA y DeltaRAM | MIT | Hugging Face (`staccs/HoloIO-1`) |
-| HoloIO-2 / HoloIO-3 / HoloIO-4 | No disponible | No disponible | Variantes de la misma familia HoloIO | No disponible | Hugging Face (misma colección) |
-| Qwen3.5-0.8B-HoloIO-Specialists | No disponible | No disponible | Especialistas HoloIO sobre Qwen3.5-0.8B | No disponible | Hugging Face |
-| Qwen4-35B-A3B-HoloIO-Specialists | No disponible | No disponible | Especialistas HoloIO sobre Qwen4-35B-A3B | No disponible | Hugging Face |
+Existen pocos modelos publicos comparables, ya que el enfoque de byte nativo con circuitos compilados es poco comun. A continuacion se comparan con referencias del mismo autor y con modelos de byte-level conocidos (los datos de los comparadores son no disponibles en la informacion proporcionada).
 
-No se han publicado en la información disponible comparativas con modelos byte-level de propósito general ni con alternativas de memoria de agente (por ejemplo, sistemas RAG o bases vectoriales), más allá de la comparación interna de xMemory frente a RAG plano.
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| HoloIO-1 | 6,6 M | no disponible | Bytes nativos + circuitos en pesos + FHRR/VSA + DeltaRAM | MIT |
+| HoloIO-2, HoloIO-3, HoloIO-4 | no disponible | no disponible | Variantes de la misma linea HoloIO Lab | no disponible |
+| Qwen4-35B-A3B-HoloIO-Specialists | no disponible | no disponible | Especialistas HoloIO sobre Qwen4 MoE | no disponible |
+| Qwen3.5-0.8B-HoloIO-Specialists | no disponible | no disponible | Especialistas HoloIO sobre Qwen3.5 0.8B | no disponible |
+
+No se dispone de datos publicados de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de muy pequeño tamaño (6,6 M de parámetros): no es un modelo de propósito general y sus capacidades se limitan a las tareas de bytes y protocolos para las que fue entrenado.
-- No se documentan sesgos conocidos, pero tampoco se ha realizado una evaluación de sesgos ni de seguridad.
-- Riesgo de alucinación no evaluado; el autor solo reporta exactitud en tareas cerradas y verificables.
-- Longitud de contexto no disponible, lo que impide planificar despliegues con ventanas largas.
-- Idiomas soportados no disponibles; al operar sobre bytes crudos, el comportamiento multilingüe no está caracterizado.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Verificación auto-ejecutada: las puertas 1–5 y 7 son PASS según el propio autor, la puerta 6 se midió y descartó, y no existe verificador externo independiente. El autor indica explícitamente "No outside verifier yet · Coin not minted".
-- El benchmark de throughput en Vulkan sobre hardware real está pendiente de confirmación, según la propia model card.
-- El modelo se distribuye con `library_name: custom`, lo que implica que no es compatible con las tuberías estándar de Transformers y requiere el runtime propio del proyecto.
-- La model card incluye enlaces promocionales (radio en streaming, endpoints RPC, referencias a Solana) que no forman parte de la funcionalidad del modelo y deben tratarse con cautela.
+- El modelo es un prototipo de investigacion; la model card reconoce que no hay verificador externo y que la moneda no ha sido emitida, de modo que los resultados de benchmarks son auto-reportados.
+- No existe documentacion sobre sesgos, uso de datos de entrenamiento eticos ni evaluaciones de seguridad; no se recomienda su uso en produccion con usuarios finales.
+- La longitud de contexto no esta publicada, lo que impide garantizar comportamiento en conversaciones largas.
+- La salida a nivel de byte carece de tokenizador y no se ha validado para idiomas naturales; no es util como generador de texto generalista en castellano ni en otros idiomas.
+- La arquitectura de circuitos compilados en los pesos puede tener un alcance limitado a los algoritmos implementados; no hay evidencia de generalizacion a protocolos o criptografia no entrenados.
+- Los resultados de xMemory se obtuvieron sobre un unico chat sintetico (semilla 42, 36 preguntas), por lo que no garantizan generalizacion.
+- La licencia MIT permite uso comercial, pero la ausencia de evaluacion de robustez adversarial y de sesgo desaconseja su uso directo en produccion.
+- Las tasas de 1.074 tok/s y ~2 ms por onion Tor se midieron en hardware y condiciones concretos; no hay mediciones independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/HoloIO-1
-- Colección HoloIO Lab: https://huggingface.co/collections/staccs/holoio-lab-6b23317ef521ad6f1d8c5e5e
-- HoloIO-2: https://huggingface.co/staccs/HoloIO-2
-- HoloIO-3: https://huggingface.co/staccs/HoloIO-3
-- HoloIO-4: https://huggingface.co/staccs/HoloIO-4
-- Qwen4-35B-A3B-HoloIO-Specialists: https://huggingface.co/staccs/Qwen4-35B-A3B-HoloIO-Specialists
-- Qwen3.5-0.8B-HoloIO-Specialists: https://huggingface.co/staccs/Qwen3.5-0.8B-HoloIO-Specialists
-- Comprobación en vivo del endpoint HoloIO: https://rpc.holosol.xyz/holoio/v1/run?task=ack&src=000000070040
-- Script de verificación: `scripts/verify_holoio1.py` (incluido en el repositorio del modelo)
-- Radio FullStacc (enlace promocional incluido en la model card): https://fullstacc.fun
+- Repositorio de Hugging Face: https://huggingface.co/staccs/HoloIO-1
+- Coleccion HoloIO Lab: https://huggingface.co/collections/staccs/holoio-lab-6b23317ef521ad6f1d8c5e5e
+- Modelos relacionados: [HoloIO-2](https://huggingface.co/staccs/HoloIO-2), [HoloIO-3](https://huggingface.co/staccs/HoloIO-3), [HoloIO-4](https://huggingface.co/staccs/HoloIO-4), [Qwen4 Specialists](https://huggingface.co/staccs/Qwen4-35B-A3B-HoloIO-Specialists), [Qwen3.5 Specialists](https://huggingface.co/staccs/Qwen3.5-0.8B-HoloIO-Specialists)
+- Comprobacion en vivo (ACK): https://rpc.holosol.xyz/holoio/v1/run?task=ack&src=000000070040
+- Script de verificacion: `scripts/verify_holoio1.py` (en el repositorio)
+- Documentacion del autor: `code/`, `scripts/`, `evidence/`, `REPORT.md` (en el repositorio)
+- Radio y sitio del autor: https://fullstacc.fun, https://fullstacc.fun/embed, https://fullstacc.fun/stream

@@ -2,99 +2,106 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo Mistral 5 Nano Preview (NemoChonk), un transformer de mezcla de expertos (MoE) desarrollado por Mistral AI con 95,2 mil millones de parámetros totales y 6,7 mil millones activos por token. Esta versión, publicada por el usuario kingjones777, aplica cuantización mixta ROCmFP4 y MXFP4 para reducir el peso a unos 49,70 GiB y hacerlo ejecutable en equipos AMD Ryzen AI Max+ ("Strix Halo") con 128 GiB de memoria unificada.
+NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF es una cuantización GGUF de tipo mixto ROCMFP4/MXFP4 del modelo Mistral 5 Nano Preview (NemoChonk), un mixture of experts de 95.200 millones de parámetros totales y 6.700 millones activos. La publica el usuario kingjones777 como cuantización del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, con el objetivo de hacerlo ejecutable en equipos AMD Ryzen AI Max+ ("Strix Halo", gfx1151) con 128 GiB de memoria unificada.
 
-El modelo está orientado a generación de texto conversacional con razonamiento y decodificación especulativa mediante un bloque interno de predicción multi-token que redacta dos tokens por paso. Su relevancia radica en que permite ejecutar un MoE de casi 100.000 millones de parámetros en hardware de escritorio AMD sin GPU dedicada de gran VRAM, gracias a la memoria unificada de Strix Halo y a un formato de pesos personalizado (tipo GGUF 101) que solo carga el motor Super Roc.
+El paquete pesa 49,70 GiB repartidos en dos ficheros GGUF y suma los 98.492.739.727 parámetros que declara el Hub. No es un GGUF estándar: usa tensores ROCmFP4 (tipo GGUF 101) conviviendo con MXFP4, por lo que necesita el motor Super Roc (0.26.6 o superior) y no carga en llama.cpp, Ollama ni otros lectores GGUF convencionales.
 
-La ficha se centra en la versión cuantizada distribuida en Hugging Face; los datos de arquitectura y entrenamiento del modelo base no están detallados en la información disponible y se indican como no disponibles cuando corresponde.
+Su relevancia radica en que demuestra inferencia de un MoE de casi 100.000 millones de parámetros en hardware de escritorio AMD mediante memoria unificada, cuantización de 4 bits incompatible con herramientas habituales y decodificación especulativa nativa del propio modelo. El autor publica cifras medidas de prompt processing de 2.639 tok/s y generación de 91,9 tok/s en un Ryzen AI Max+ 395.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con bloque interno de predicción multi-token |
-| Parametros totales | 98.492.739.727 (según metadatos del Hub); 95,2B según la model card |
-| Parametros activos | 6,7B (aproximado, según la model card) |
-| Longitud de contexto | 65.536 tokens (configurado vía `--recipe auto` en Super Roc) |
-| Tipos de cuantizacion | ROCmFP4 (tipo GGUF 101) y MXFP4, cuantización mixta Q4 |
-| Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
-| Formato de pesos | GGUF en dos partes (44,41 GB + 8,95 GB; total 49,70 GiB) |
+| Arquitectura | Mixture of experts (MoE) sobre transformer, con bloque empotrado de multi-token prediction |
+| Parámetros totales | 98.492.739.727 (94,2B según el Hub); el autor indica 95,2B en el modelo base |
+| Parámetros activos | 6.700.000.000 (6,7B) |
+| Longitud de contexto | 65.536 tokens (configuración del recipe medido) |
+| Tipos de cuantización | ROCmFP4 (GGUF type 101), etiqueta Q4_ROCMFP4_FAST; tensores MXFP4; mira el tipo Q4 en el nombre del fichero |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
+| Formato de pesos | GGUF en dos shards (44,41 GB + 8,95 GB), más vision add-on BF16 de 3,34 GB opcional |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 95,2B parámetros totales y 6,7B activos por token, lo que reduce el coste computacional por paso frente a un modelo denso de tamaño equivalente. Incorpora un bloque interno de predicción multi-token que actúa como draft model para decodificación especulativa, generando dos tokens por paso y acelerando la inferencia sin necesidad de un modelo borrador externo. La cuantización ROCmFP4/MXFP4 reduce los pesos a unos 49,70 GiB, lo que permite cargarlo íntegramente en la memoria unificada de un Ryzen AI Max+ 395 (128 GiB).
+El modelo base es un mixture of experts de 95,2B parámetros totales con 6,7B activos por token, según los datos del autor. Incorpora un bloque interno de multi-token prediction que actúa como red de borradores: propone dos tokens por paso y permite decodificación especulativa sin modelo draft externo. En esta cuantización, los tensores se almacenan en ROCmFP4 con tensores MXFP4 residuales, un formato numérico diseñado para los motores GPU AMD y que requiere el ejecutable Super Roc.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card no detalla innovaciones adicionales más allá del bloque de predicción multi-token y la decodificación especulativa integrada. El formato ROCmFP4 es un tipo GGUF personalizado (tipo 101) que solo es compatible con el motor Super Roc 0.26.6 o superior; otros lectores GGUF no pueden cargar el archivo.
+No se dispone de información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si hubo etapas de RLHF, DPO o ajuste por instrucciones: la model card de la cuantización no los detalla. Tampoco se documenta la metodología de calibración para cuantizar de BF16 a ROCMFP4/MXFP4; el autor solo indica que todos los ajustes usados están en `superroc-recipe.json` y que los números publicados se midieron sobre este fichero concreto.
 
 ## Capacidades
 
-- Generación de texto conversacional con modo de razonamiento (etiquetas think) y control de esfuerzo de razonamiento mediante el parámetro `reasoning_effort`.
-- Razonamiento multi-paso y matemáticas básicas (la model card incluye un ejemplo de cálculo aritmético).
-- Decodificación especulativa con bloque interno de predicción multi-token (dos tokens por paso).
-- Soporte de API compatible con OpenAI Chat Completions en el servidor Super Roc (`/v1/chat/completions`).
-- Capacidad multi-sesión (hasta 8 sesiones concurrentes con `-j 8`).
-- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Generación de texto conversacional con razonamiento previo a la respuesta (el modelo "piensa" antes de contestar, según la model card).
+- Mixture of experts con activación dispersa de 6,7B parámetros por token, lo que reduce el coste de cómputo por token frente a un modelo denso del mismo tamaño.
+- Decodificación especulativa nativa mediante el bloque MTP, configurada a 2 tokens de borrador.
+- Compatible con endpoints (tag `endpoints_compatible`): expone API OpenAI-compatible tipo `/v1/chat/completions` y `/v1/models` a través de Super Roc.
+- Aritmética y razonamiento básicos; la model card incluye un ejemplo de cálculo ("Compute 23 times 14 minus 29").
+- Capacidad de visión en preview: existe un add-on de visión con proyector BF16 de 3,34 GB para Strix Halo, desacoplado del paquete de texto.
+- Idiomas soportados no disponibles; el comportamiento multilingüe no está confirmado más allá del texto en inglés del ejemplo.
 
 ## Casos de uso
 
-- **Asistente conversacional local en estación de trabajo AMD**: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 65.536 tokens en un Ryzen AI Max+ 395, aprovechando la memoria unificada de 128 GiB para evitar GPU dedicada.
-- **Razonamiento aritmético y consultas técnicas**: con modo de razonamiento y `reasoning_effort` ajustable, es adecuado para preguntas que requieren pasos intermedios, como cálculos o explicaciones técnicas, manteniendo respuestas concisas cuando se configura esfuerzo bajo.
-- **Servidor privado de chat con API OpenAI**: mediante Super Roc se expone un endpoint `/v1/chat/completions` compatible con clientes OpenAI, útil para integrar el modelo en herramientas internas sin depender de la nube.
-- **Prototipado de agentes conversacionales multi-sesión**: el servidor admite hasta 8 sesiones concurrentes con `-j 8`, lo que permite probar flujos de atención al cliente o asistentes internos con varios usuarios simultáneos.
-- **Evaluación de cuantizaciones FP4 en hardware AMD**: el repositorio sirve como referencia reproducible para medir rendimiento de ROCmFP4/MXFP4 en gfx1151, con cifras de prompt processing (2.639 tok/s) y generación (91,9 tok/s) documentadas.
-- **Generación de texto en entornos con restricciones de memoria**: al ocupar 49,70 GiB, es viable en equipos con 64-128 GiB de memoria unificada donde un modelo denso de 95B en FP16 no cabría.
-- **Investigación sobre decodificación especulativa integrada**: el bloque de predicción multi-token permite estudiar el impacto de la decodificación especulativa sin modelo borrador externo.
+- Asistente conversacional local en equipos Ryzen AI Max+: el modelo cabe en 49,70 GiB de los 128 GiB de memoria unificada y genera a 91,9 tok/s en Lemonade, suficiente para chat interactivo sin salida a la nube.
+- Procesado de documentos largos: con 65.536 tokens de contexto y prompt processing de 2.639 tok/s en prompts de 16.384 y 32.768 tokens, se puede hacer pregunta-respuesta sobre informes o contratos de decenas de páginas.
+- Investigación sobre cuantización de bajo rango en GPUs AMD: el uso de tensores ROCmFP4 con precisión mixta MXFP4 permite evaluar la degradación de calidad de un MoE de 95B en 4 bits sobre gfx1151.
+- Generación de código en entornos sin GPU NVIDIA: el modelo api-compatible se puede enchufar a clientes que hablen con endpoints OpenAI, siempre dentro de una LAN o máquina local.
+- Evaluación de decodificación especulativa: el bloque MTP integrado permite medir ganancias de rendimiento con borradores de 2 tokens sin gestionar un modelo draft independiente.
+- Laboratorio de agentes con razonamiento multi-paso: el modo de razonamiento previo y la ventana de 65K son adecuados para tareas de planificación moderadas, con la limitación de que no hay tool calling documentado.
+- Exploración de multimodalidad local (preview): con el proyector de visión BF16, se puede alimentar imágenes junto a texto, aunque el autor solo publica rendimiento de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo incluye métricas de rendimiento de inferencia medidas en un Ryzen AI Max+ 395 (gfx1151, 128 GiB):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la información disponible. La model card solo reporta rendimiento en inferencia, medido sobre este fichero en Strix Halo (Ryzen AI Max+ 395, gfx1151, 128 GiB):
 
-| Metrica | Valor | Condiciones |
+| Métrica | Valor | Entorno |
 |---|---|---|
-| Prompt processing | 2.639 tok/s | Prompts de 16.384 y 32.768 tokens, Super Roc 0.26.6, ROCm 10.2 |
-| Prompt processing (Lemonade) | 2.285 tok/s | Prompts de 14.600 a 17.300 tokens, ROCm 7.13 |
-| Generación (Lemonade) | 91,9 tok/s | Mediana de tres primeras peticiones sin caché de prompt |
-| Generación greedy | 79,5 tok/s | Directo en el motor, ROCm 10.2 |
-| Generación sampled | 79,8 tok/s | Directo en el motor, ROCm 10.2 |
+| Prompt processing (16K y 32K tokens) | 2.639 tok/s | Super Roc 0.26.6, build ROCm 10.2, perfil de rendimiento |
+| Generación | 91,9 tok/s | Lemonade, mediana de tres primeras peticiones sin caché |
+| Generación greedy | 79,5 tok/s | Directamente en el motor, build ROCm 10.2 |
+| Generación con muestreo | 79,8 tok/s | Directamente en el motor, build ROCm 10.2 |
+| Prompt processing en Lemonade (14.600–17.300 tokens) | 2.285 tok/s | Build ROCm 7.13 del motor |
+
+El autor advierte de que los números corresponden al texto y a unos ajustes concretos (`--recipe auto` con drafting MTP de 2 tokens y 65.536 de contexto). No hay datos publicados para otras GPUs AMD (RDNA 3, RDNA 3.5, RDNA 4), pese a que existe una build preview de Super Roc para ellas.
 
 ## Requisitos de hardware
 
-- **VRAM/memoria estimada**: 49,70 GiB de pesos en disco; en Strix Halo se carga en memoria unificada de 128 GiB. En GPUs con menos memoria, algunas capas pueden residir en memoria del sistema a menor velocidad.
-- **GPU recomendadas**: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) es el objetivo principal y el único con cifras medidas. Build preview para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) sin velocidades publicadas.
-- **Compatibilidad con consumer GPU**: no está confirmada en GPUs NVIDIA ni en GPUs AMD de escritorio con menos de 64 GiB de VRAM; el formato ROCmFP4 requiere Super Roc.
-- **Opciones de despliegue**: Super Roc 0.26.6 o superior (contenedor `ghcr.io/kingjones30/superroc:0.26.6` o archivo de release), servidor OpenAI-compatible en el puerto 8080. No es compatible con llama.cpp, Ollama, vLLM ni TGI estándar porque el tipo GGUF 101 no lo leen otros motores.
-- **Latencia y throughput**: prompt processing 2.639 tok/s y generación 91,9 tok/s en Strix Halo con la receta medida; con `-j 8` (ocho sesiones) la model card indica que las mediciones muestran el impacto, pero no se detallan cifras concretas en la información disponible.
+- **VRAM/memoria:** 49,70 GiB de pesos en ROCmFP4/MXFP4; el hardware objetivo es un Ryzen AI Max+ 395 con 128 GiB de memoria unificada. El autor indica que GPUs con menos memoria pueden mantener algunas capas en memoria del sistema a costa de velocidad, sin cifras publicadas. Añade aparte el proyector de visión de 3,34 GB en BF16 si se usa multimodalidad.
+- **GPU objetivo:** AMD Strix Halo (gfx1151, Ryzen AI Max+). Build preview funcional sobre RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 adicional (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201).
+- **GPU NVIDIA:** no hay soporte documentado; el formato ROCmFP4 es específico de la pila ROCm.
+- **Cabe en consumer GPU:** no en GPUs de consumo con 16–24 de VRAM; sí en la clase de memoria unificada de Strix Halo o en GPUs AMD con 48+ GB de VRAM, aunque sin datos.
+- **Despliegue:** obligatoriamente Super Roc 0.26.6+ vía contenedor `ghcr.io/kingjones30/superroc:0.26.6` o archivo de release Linux x86-64; el servidor expone API OpenAI-compatible. No funciona en llama.cpp, Ollama, vLLM ni TGI porque no reconocen el tipo GGUF 101.
+- **Latencia y throughput:** ver la tabla de la sección anterior; generación en el rango de 80–92 tok/s y prompt processing por encima de 2.200 tok/s en Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF (esta ficha) | 95,2B totales / 6,7B activos | 65.536 | Mistral 5 Ecosystem Open-Weight | GGUF ROCmFP4/MXFP4, solo Super Roc |
-| Mistral 5 Nano Preview (modelo base) | 95,2B totales / 6,7B activos | No disponible | Mistral 5 Ecosystem Open-Weight | Pesos originales del Hub |
-| Otras cuantizaciones GGUF del mismo base | 95,2B totales / 6,7B activos | Depende de la receta | Mistral 5 Ecosystem Open-Weight | GGUF estándar (Q4, Q5, etc.) |
+| Modelo | Parámetros | Activos | Contexto | Cuantización | Licencia | Hardware target |
+|---|---|---|---|---|---|---|
+| NemoChonk 95B A7B ROCmFP4 GGUF (este) | 95,2B | 6,7B | 65.536 tokens | ROCmFP4 + MXFP4 | Mistral 5 Ecosystem Open-Weight | AMD Strix Halo, RDNA 3/3.5/4 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B | 6,7B | no disponible | BF16 sin cuantizar | Mistral 5 Ecosystem Open-Weight | GPU de datacenter |
+| Alternativas GGUF cuantizadas en 4 bits (llama.cpp) | depende del modelo | no disponible | no disponible | Q4_K_M, Q4_0, MXFP4 estándar | varía | CPU, CUDA, Metal, ROCm genérico |
+| Super Roc en formato ROCmFP4 para otros modelos | no disponible | no disponible | no disponible | ROCmFP4 | varía | AMD RDNA 3/3.5/4 |
 
-No se dispone de datos de benchmarks comparativos ni de otros modelos de la misma categoría en la información proporcionada. La comparativa se limita a variantes del mismo modelo base y a la versión sin cuantizar.
+La diferencia frente a la versión BF16 es exclusivamente de huella de memoria (49,70 GiB frente a decenas de vez eso en precisión completa) y de soporte de herramienta: mientras el resto del ecosistema GGUF usa Q4_K_M o MXFP4 estándar, este fichero exige un motor propio. No se han publicado comparativas de calidad frente a otras cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad restringida**: el tipo GGUF 101 (ROCmFP4) solo lo carga Super Roc 0.26.6 o superior; llama.cpp, Ollama, vLLM, TGI y otros lectores GGUF estándar no pueden abrir el archivo.
-- **Hardware objetivo muy específico**: las cifras de rendimiento solo están medidas en Ryzen AI Max+ 395 (gfx1151); en otras GPUs AMD el soporte es preview y no hay velocidades publicadas.
-- **Riesgo de alucinación**: no se documentan evaluaciones de fidelidad factual ni de tasas de alucinación; como todo modelo generativo, puede producir contenido incorrecto.
-- **Idiomas no especificados**: la model card no detalla la cobertura lingüística; no se puede asumir buen rendimiento en castellano sin evaluación previa.
-- **Licencia**: Mistral 5 Ecosystem Open-Weight License (`license: other`); es necesario revisar `LICENSE.md` antes de uso comercial, ya que puede imponer restricciones adicionales.
-- **Contexto efectivo**: el contexto configurado es de 65.536 tokens, pero no se documenta la degradación de calidad en ventanas largas.
-- **Dependencia de la receta**: el rendimiento anunciado depende de `superroc-recipe.json` y de `--recipe auto`; sin esa configuración los resultados pueden diferir.
-- **Formato en dos partes**: el modelo se distribuye en dos archivos GGUF que deben mantenerse en la misma carpeta; cargar solo la primera parte sin la segunda provoca error.
-- **Madurez del ecosistema**: Super Roc es un motor joven con build preview para GPUs distintas de Strix Halo; no se garantiza estabilidad en producción fuera del hardware objetivo.
+- **Compatibilidad de motor:** no carga en llama.cpp, Ollama, vLLM, TGI ni en interfaces gráficas habituales; el formato ROCmFP4 (type 101) solo lo lee Super Roc. Esto limita la portabilidad del repositorio a una única herramienta.
+- **Sin benchmarks de calidad:** no se reportan MMLU, HumanEval ni otras métricas; no se puede cuantificar el impacto de la cuantización de 4 bits frente al modelo base sin evaluar uno mismo.
+- **Alucinaciones y sesgos:** se trata de un modelo en vista previa y los datos de entrenamiento, sesgos y comportamiento idiomático no están documentados; los idiomas distintos del inglés no están confirmados.
+- **Multimodalidad limitada:** la visión requiere el add-on y solo está anunciada para Strix Halo; las mediciones de rendimiento son de texto únicamente.
+- **Licencia restrictiva:** mistral-5-ecosystem-open-weight-license es una licencia comunitaria que no es OSI ni puramente permisiva; hay que revisar `LICENSE.md` antes de cualquier uso comercial.
+- **Contexto:** el recipe medido fija 65.536 tokens, pero es una configuración de runtime del motor, no necesariamente la ventana nativa del modelo base.
+- **Hardware muy específico:** las cifras publicadas solo valen para Ryzen AI Max+ 395 con gfx1151; en otras tarjetas AMD no hay datos de rendimiento y el soporte es preview.
+- **Calidad de cuantización:** no se documenta el proceso de calibración ni la pérdida respecto al BF16, por lo que conviene verificarla antes de producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Guía del add-on de visión: https://huggingface.co/kingjones777/NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF/blob/main/vision/VISION.md
+- Vídeo de rendimiento: https://huggingface.co/kingjones777/NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF/resolve/main/media/nemochonk-nano-95b-a7b.mp4
+- Repositorio Super Roc: https://github.com/kingjones30/superroc
 - Release Super Roc 0.26.6: https://github.com/kingjones30/superroc/releases/tag/v0.26.6
-- Build preview AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Build preview AMD 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
 - Guía de instalación: https://github.com/kingjones30/superroc/blob/main/docs/INSTALL.md
-- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
-- Contenedor: ghcr.io/kingjones30/superroc:0.26.6
-- Vídeo de demostración: https://huggingface.co/kingjones777/NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF/resolve/main/media/nemochonk-nano-95b-a7b.mp4
+- Informe de resultados por GPU: https://github.com/kingjones30/superroc/issues/4
+- Imagen de contenedor: ghcr.io/kingjones30/superroc:0.26.6
+- Licencia del modelo: https://huggingface.co/kingjones777/NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF/blob/main/LICENSE.md

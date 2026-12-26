@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Midnight-12k-PCam",
   "created_at": "2026-12-18T07:10:21.000Z",
-  "updated_at": "2026-12-21T07:44:38.000Z",
+  "updated_at": "2026-12-26T13:59:54.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,27 +13,23 @@
   "languages": [],
   "tags": [
     "tysirai",
-    "safetensors",
-    "hosted",
+    "rebuild",
     "medical/classification/multiclass",
     "dataset:TCGA",
     "arxiv:2504.05186",
     "license:mit",
-    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 416,
+  "downloads_30d": 428,
   "trending_score": 0,
   "parameters": 1136486914,
   "parameters_human": "1.14B",
-  "storage_bytes": 4546269112,
+  "storage_bytes": 4546293880,
   "storage_human": "4.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
@@ -42,55 +38,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "PCam",
-      "metric": "accuracy",
-      "value": 92.89
-    },
-    {
-      "task": null,
-      "dataset": "PCam",
-      "metric": "auroc",
-      "value": 97.58
-    },
-    {
-      "task": null,
-      "dataset": "PCam",
-      "metric": "balanced_accuracy",
-      "value": 92.89
-    },
-    {
-      "task": null,
-      "dataset": "PCam",
-      "metric": "f1_macro",
-      "value": 92.87
-    },
-    {
-      "task": null,
-      "dataset": "histo/pcam@v1 average",
-      "metric": "accuracy, average",
-      "value": 92.89
-    },
-    {
-      "task": null,
-      "dataset": "histo/pcam@v1 average",
-      "metric": "auroc, average",
-      "value": 97.58
-    },
-    {
-      "task": null,
-      "dataset": "histo/pcam@v1 average",
-      "metric": "balanced_accuracy, average",
-      "value": 92.89
-    },
-    {
-      "task": null,
-      "dataset": "histo/pcam@v1 average",
-      "metric": "f1_macro, average",
-      "value": 92.87
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

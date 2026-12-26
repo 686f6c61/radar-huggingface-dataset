@@ -9,7 +9,7 @@
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

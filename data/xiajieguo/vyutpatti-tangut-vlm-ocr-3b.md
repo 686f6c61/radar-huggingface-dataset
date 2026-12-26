@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Vyutpatti-Tangut-VLM-OCR-3B es un modelo de lenguaje y vision (VLM) de codigo abierto derivado mediante ajuste fino de Qwen/Qwen2.5-VL-3B-Instruct, desarrollado por Xiajie Guo (Universitat Hamburg) para el reconocimiento optico de caracteres (OCR) de manuscritos y xilografias en tangut (escritura xixia), incluyendo correccion multimodal de hipotesis OCR externas. Pertenece al ecosistema Vyutpatti-Tangut, orientado a humanidades digitales y filologia.
+Vyutpatti-Tangut-VLM-OCR-3B (v2) es un modelo de vision-lenguaje (VLM) de codigo abierto especializado en OCR de escritura tangut (xixia) sobre manuscritos y xilografias historicas de Khara-Khoto (Heishuicheng). Lo desarrolla Xiajie Guo (Universitat Hamburg) como parte del ecosistema Vyutpatti-Tangut, y se obtiene mediante ajuste fino continuado de Qwen/Qwen2.5-VL-3B-Instruct en dos fases: una pre-adaptacion sintetica (v1) y una adaptacion posterior a manuscritos reales (v2).
 
-El modelo resuelve un problema muy especifico: la transcripcion de documentos historicos tangut degradados (papel envejecido, sangrado de tinta, inclinacion, lineas verticales de derecha a izquierda y lagunas por agujeros de gusano) a Unicode estandar (U+17000-U+187FF). Con 3.754.622.976 parametros y un repositorio de 7,5 GB en formato safetensors, ofrece dos tareas: `manuscript_ocr` (transcripcion directa) y `ocr_proofread` (correccion de una hipotesis OCR ruidosa comparandola con la evidencia visual).
-
-Su relevancia actual radica en que demuestra que un ajuste fino LoRA de bajo coste (r=32, 3 epocas, 98 minutos en una sola A100-80GB) sobre un VLM de 3B puede reducir el CER de 2,1103 a 0,4012 en un conjunto de 80 imagenes degradadas, pasando de 0,00% de precision a 59,88% de precision por caracter.
+El modelo resuelve dos tareas concretas para filologia digital: transcripcion directa de columnas verticales (lectura de derecha a izquierda) a Unicode estandar del bloque tangut (U+17000-U+187FF), y correccion multimodal de hipotesis OCR ruidosas comparando glifo a glifo contra la evidencia visual, marcando lagunas fisicamente ilegibles con el simbolo de recuadro vacio. Su relevancia actual radica en que reduce el CER en manuscritos reales de Khara-Khoto de 1,7534 a 0,4425 respecto a la version sintetica, con licencia Apache-2.0 y pesos de 3.754.622.976 parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Model basado en Qwen2.5-VL (transformer multimodal con encoder visual y LLM decoder) |
+| Arquitectura | Transformer vision-lenguaje Qwen2.5-VL (base: Qwen2.5-VL-3B-Instruct) |
 | Parametros totales | 3.754.622.976 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (entrenamiento e inferencia de referencia); 4-bit via MLX-VLM documentado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 en entrenamiento; conversion a 4 bits documentada con MLX-VLM (--q-bits 4) |
 | Idiomas soportados | txg (tangut), zh (chino), en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 15,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-VL-3B-Instruct, un VLM multimodal que combina un encoder de vision con un decoder de lenguaje tipo transformer. El ajuste fino se realizo con LoRA de rango 32 en precision BF16 sobre una unica GPU A100-80GB durante 98 minutos y 3 epocas.
+El modelo parte de Qwen2.5-VL-3B-Instruct, un transformer multimodal con codificador visual y decodificador de lenguaje, y se adapta con LoRA de rango 32. La fase v1 se entreno sobre 2.760 imagenes sinteticas degradadas que cubren los 6.176 glifos tangut atestiguados en Unicode, usando las fuentes Tangut N4694 y Noto Serif Tangut en renders de xilografia y manuscrito, con 3 epocas sobre una A100 de 80 GB.
 
-Los datos de entrenamiento consisten en 2.760 renders degradados de xilografias y manuscritos de dominio publico, que cubren los 6.176 caracteres tangut Unicode atestiguados, con un sobremuestreo 5x de 280 glifos inciertos senalados por especialistas. Los renders incluyen lineas de pauta verticales de derecha a izquierda, grano de papel envejecido, sangrado de tinta, inclinacion y mascaras de lagunas por agujeros de gusano marcadas con `□`. El autor declara que el 100% de los datos es abierto y seguro, sin monografias modernas con derechos de autor ni escaneos comerciales. No se documenta el uso de RLHF o DPO.
-
-La innovacion tecnica destacable es el modo `ocr_proofread`: el modelo recibe la imagen del manuscrito junto con una hipotesis OCR externa ruidosa (por ejemplo, FlagRain), compara glifo a glifo con la evidencia visual, corrige confusiones de radicales y trazos, restaura glifos omitidos, marca lagunas fisicamente ilegibles como `□` y enumera las ediciones explicitas.
+La fase v2 realiza ajuste fino continuado sobre 2.276 muestras que combinan pares linea-imagen de manuscritos reales de Khara-Khoto (Tang. 2892, Tang. 2546 y Tang. 5116) con replay sintetico, durante 2 epocas, lr=6e-5 y una unica NVIDIA L4 de 24 GB en BF16 (pérdida final de entrenamiento 0,3139 en 101,7 minutos). No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto multimodal a partir de imagenes de documentos historicos.
-- Transcripcion directa de manuscritos (`manuscript_ocr`) en columnas verticales de derecha a izquierda y tiras horizontales tangut a Unicode estandar (U+17000-U+187FF).
-- Correccion multimodal de OCR (`ocr_proofread`) con hipotesis externa, incluyendo listado explicito de ediciones.
-- Manejo de degradaciones visuales: papel envejecido, sangrado de tinta, inclinacion, lineas de pauta y lagunas por agujeros de gusano.
-- Marcado de caracteres ilegibles mediante `□`.
-- Capacidad conversacional (pipeline `image-text-to-text`, con plantilla de chat de Qwen2.5-VL).
-- Soporte multilingue en tangut, chino e ingles.
-- No se documentan capacidades de tool calling, agentes, modo de razonamiento explicito ni audio en la informacion disponible.
+- Generacion de texto multimodal con entrada de imagen y texto (pipeline image-text-to-text).
+- Transcripcion directa de manuscritos tangut reales en columnas verticales (lectura de derecha a izquierda) y tiras horizontales a Unicode estandar (U+17000-U+187FF).
+- Correccion multimodal de OCR (ocr_proofread): comparacion glifo a glifo contra la imagen, correccion de confusiones de radicales y trazos, restauracion de glifos omitidos y marcado de lagunas ilegibles con el recuadro vacio.
+- Formato conversacional compatible con plantilla de chat de Qwen2.5-VL en Transformers.
+- Capacidades multilingues orientadas a tangut, chino e ingles (prompts de ejemplo en chino tradicional).
+- Conversor documentado a MLX-VLM en 4 bits para Apple Silicon.
+- No se documentan tool calling, function calling, modo de razonamiento ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion de fondos tangut en bibliotecas y archivos: el modelo transcribe directamente fragmentos de xilografias y manuscritos a Unicode, reduciendo el trabajo manual de catalogacion de colecciones como las procedentes de Khara-Khoto.
-- Correccion de pipelines OCR existentes: integrado como etapa de posprocesado, recibe la salida ruidosa de un OCR externo (por ejemplo, FlagRain) junto con la imagen y devuelve la transcripcion corregida con lista de ediciones, lo que permite auditar cada cambio.
-- Edicion critica filologica: el listado explicito de ediciones de `ocr_proofread` facilita que investigadores revisen y validen las correcciones glifo a glifo antes de publicar una edicion.
-- Investigacion en humanidades digitales: permite generar corpus tangut etiquetados a partir de imagenes degradadas para estudios linguisticos y de frecuencia de caracteres.
-- Preservacion de patrimonio documental: la marca de lagunas con `□` conserva informacion sobre el estado fisico del documento, util para catalogar danos por agujeros de gusano o perdida de soporte.
-- Despliegue local en estaciones de trabajo de investigacion: al ser un modelo de 3B con cuantizacion 4-bit via MLX-VLM, puede ejecutarse en Apple Silicon sin infraestructura de servidor.
-- Prototipado de asistentes de transcripcion para paleografos: la interfaz conversacional permite iterar sobre fragmentos concretos con instrucciones en chino o ingles.
+- Digitalizacion de fondos de Khara-Khoto: transcripcion de columnas de manuscritos reales con CER medido de 0,4425 en 37 lineas, util para generar borradores editables antes de la revision filologica.
+- Post-procesado de pipelines OCR existentes: el modo ocr_proofread recibe una hipotesis ruidosa (por ejemplo, FlagRain) y devuelve un texto corregido con lista explicita de ediciones, alcanzando 81,62% de exactitud por caracter en las 30 lineas reales evaluadas.
+- Revision academica asistida: comparacion glifo a glifo contra la imagen permite detectar errores de radical y trazos tipicos de xilografias danadas, reduciendo el tiempo de cotejo contra testigos primarios.
+- Markup de lagunas en ediciones criticas: marcado automatico de zonas fisicamente ilegibles con el recuadro vacio, coherente con convenciones filologicas.
+- Catalogacion de fragmentos en proyectos de humanidades digitales: integracion en flujos de trabajo que asocien imagenes de inventario (por ejemplo, series Tang.) con transcripciones Unicode.
+- Prototipado local en estaciones de trabajo: al ser un modelo de 3,75B parametros con cuantizacion 4 bits via MLX-VLM, puede ejecutarse en equipos Apple Silicon sin GPU de datacenter.
+- Corpus paralelos tangut-chino: el soporte de txg y zh en el mismo modelo facilita tareas de alineamiento y anotacion bilinguie en proyectos lexicograficos como Vyutpatti.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 80 imagenes degradadas de manuscritos tangut reservadas para evaluacion:
+Resultados del autor sobre 80 muestras reservadas (67 manuscritos reales y 13 sinteticas), comparando v1 (solo sintetico) con v2 (adaptado a manuscritos reales):
 
-| Tarea (80 imagenes) | Qwen2.5-VL-3B zero-shot | Vyutpatti-Tangut-VLM-OCR-3B | Mejora |
+| Split de evaluacion (n=80) | v1 CER / exactitud | v2 CER / exactitud | Mejora |
 |---|---:|---:|---:|
-| Correccion OCR multimodal (`ocr_proofread`, 40 imgs) | CER 1,2157 (0,00% acc) | CER 0,1097 (89,03% acc por caracter) | -110,60 puntos CER (Exact Match 7,5% -> 25,0%) |
-| OCR directo de manuscrito (`manuscript_ocr`, 40 imgs) | CER 2,9584 (0,00% acc) | CER 0,6776 (32,24% acc por caracter) | -228,08 puntos CER |
-| Global (80 imgs) | CER 2,1103 (0,00% acc) | CER 0,4012 (59,88% acc por caracter) | -170,91 puntos CER |
+| OCR directo en Khara-Khoto real (37 lineas) | 1,7534 / 0,00% | 0,4425 / 55,75% | -131,09 pts CER |
+| Correccion OCR en Khara-Khoto real (30 lineas) | 0,2391 / 76,09% | 0,1838 / 81,62% | -5,53 pts CER; Exact Match 6,67% a 13,33% |
+| Correccion OCR sintetica (6 imagenes) | 0,1346 / 86,54% | 0,1250 / 87,50% | -0,96 pts CER |
+| Todos los ocr_proofread (36 muestras) | 0,2213 / 77,87% | 0,1738 / 82,62% | -4,75 pts CER; Exact Match 11,11% a 16,67% |
+| Todos los manuscript_ocr (44 muestras) | 1,5878 / 0,00% | 0,5118 / 48,82% | -107,60 pts CER |
+| Global (80 muestras) | 0,9979 / 0,21% | 0,3659 / 63,41% | -63,20 pts CER |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados de v1 frente a Qwen2.5-VL-3B en cero disparos sobre 80 imagenes sinteticas degradadas:
+
+| Tarea (80 imagenes sinteticas) | Qwen2.5-VL-3B sin ajuste | v1 sintetico | Mejora |
+|---|---:|---:|---:|
+| Correccion OCR (40 imagenes) | CER 1,2157 / 0,00% | CER 0,1097 / 89,03% | -110,60 pts CER; Exact Match 7,5% a 25,0% |
+| OCR directo de manuscrito (40 imagenes) | CER 2,9584 / 0,00% | CER 0,6776 / 32,24% | -228,08 pts CER |
+| Global (80 imagenes) | CER 2,1103 / 0,00% | CER 0,4012 / 59,88% | -170,91 pts CER |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 7,5 GB de pesos, por lo que se recomienda al menos 8-10 GB de VRAM considerando activaciones y el encoder visual.
-- GPU recomendadas: el entrenamiento se realizo en una A100-80GB; para inferencia son suficientes GPUs con 8-10 GB o mas (RTX 3060 12GB, RTX 4070, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, en GPUs con 8-12 GB de VRAM en BF16; con cuantizacion 4-bit via MLX-VLM cabe en Apple Silicon con memoria unificada moderada.
-- Opciones de despliegue: Transformers (`Qwen2_5_VLForConditionalGeneration` con `AutoProcessor`), MLX-VLM (conversion a 4-bit documentada). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 3,75B parametros, aproximadamente 8 GB en BF16 para pesos (mas activaciones y tokens de vision); en 4 bits, del orden de 2-3 GB de pesos.
+- GPU de entrenamiento documentadas: A100-80GB para v1 y una unica NVIDIA L4 de 24 GB en BF16 para v2 (LoRA r=32).
+- Encaje en GPU de consumo: no se indica explicitamente, pero un modelo de 3,75B en BF16 o 4 bits es compatible con GPUs de consumo de 8-24 GB (por ejemplo, RTX 4090) siempre que el backend lo soporte; no hay mediciones del autor.
+- Opciones de despliegue: Transformers (AutoProcessor y Qwen2_5_VLForConditionalGeneration) y MLX-VLM con conversion a 4 bits para Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El entrenamiento de v2 completo duro 101,7 minutos para 2.276 muestras en una L4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tangut | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Estado en la informacion |
 |---|---|---|---|---|---|
-| Vyutpatti-Tangut-VLM-OCR-3B | 3.754.622.976 | no disponible | CER 0,4012 global (80 imgs) | Apache-2.0 | Hugging Face |
-| Qwen2.5-VL-3B-Instruct (base) | ~3B | no disponible | CER 2,1103 global (80 imgs) | Apache-2.0 | Hugging Face |
-| Otros modelos especializados en OCR tangut | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Vyutpatti-Tangut-VLM-OCR-3B v2 | 3,75B | no disponible | OCR y correccion multimodal de tangut | Apache-2.0 | Disponible en Hugging Face |
+| Vyutpatti-Tangut-VLM-OCR-3B v1 | 3,75B | no disponible | OCR de tangut sobre datos sinteticos | Apache-2.0 | Version previa del mismo modelo |
+| Qwen2.5-VL-3B-Instruct | 3,75B (base) | no disponible | Vision-lenguaje generalista | Apache-2.0 | Modelo base; CER 2,1103 en tangut sintetico sin ajuste |
+| FlagRain | no disponible | no disponible | OCR de referencia citado como hipotesis ruidosa | no disponible | Citado en la model card sin enlace |
 
-La comparativa directa disponible es con el modelo base: el ajuste fino reduce el CER global en 170,91 puntos y eleva la precision por caracter del 0,00% al 59,88%. No se conocen en la informacion proporcionada otros modelos comparables de OCR tangut.
+No se dispone de otros modelos comparables de OCR tangut en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La precision por caracter en transcripcion directa (`manuscript_ocr`) es del 32,24%, insuficiente para uso sin revision humana en produccion.
-- El Exact Match en `ocr_proofread` es del 25,0%, lo que implica que la mayoria de las transcripciones completas requieren correccion adicional.
-- El modelo esta especializado exclusivamente en tangut y no debe esperarse buen rendimiento en otros sistemas de escritura.
-- Riesgo de alucinacion de glifos en imagenes muy degradadas: el modelo puede generar caracteres plausibles en lugar de marcar `□`.
-- El conjunto de evaluacion es pequeno (80 imagenes) y generado por el propio autor, por lo que la generalizacion a colecciones reales no esta validada de forma independiente.
-- La longitud de contexto no esta documentada, lo que dificulta planificar la transcripcion de documentos extensos.
-- No se documentan sesgos especificos, pero el entrenamiento con renders sinteticos puede no cubrir todas las variantes paleograficas reales.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento son de dominio publico y el modelo no debe usarse para reclamar derechos sobre los textos historicos subyacentes.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin validacion comunitaria independiente.
+- Dominio de entrenamiento restringido: mezcla renders sinteticos degradados (Tangut N4694, Noto Serif Tangut, 6.176 glifos) con pares de lineas de tres manuscritos reales de Khara-Khoto (Tang. 2892, Tang. 2546, Tang. 5116); la generalizacion a otras colecciones o estilos no esta medida.
+- Las salidas son borradores academicos y requieren verificacion filologica contra testigos primarios.
+- La exactitud en OCR directo real es de 55,75% por caracter (CER 0,4425): no es apta para transcripcion final sin revision humana.
+- Riesgo de alucinacion en glifos y restauraciones durante la correccion OCR; el Exact Match en correccion real es solo 13,33%.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas limitados a txg, zh y en; el comportamiento fuera del bloque Unicode tangut y de esos idiomas no esta evaluado.
+- Licencia Apache-2.0: permite uso comercial, pero la model card no ofrece garantias de aptitud para produccion.
+- El repo ocupa 15,0 GB, por encima de los pesos en BF16, lo que implica checkpoints o artefactos adicionales; conviene revisar el contenido antes de descargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XiajieGuo/vyutpatti-tangut-vlm-ocr-3b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Ecosistema Vyutpatti-Tangut: https://github.com/LeonieGUO/vyutpatti-tangut
-- Proyecto Vyutpatti: https://github.com/LeonieGUO/vyutpatti
+- Repositorio Vyutpatti-Tangut: https://github.com/LeonieGUO/vyutpatti-tangut
+- Repositorio Vyutpatti: https://github.com/LeonieGUO/vyutpatti

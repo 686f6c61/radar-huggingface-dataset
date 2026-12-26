@@ -2,120 +2,91 @@
 
 ## Resumen
 
-Olmo-3-7B-Instruct-heretic-GGUF es una cuantizacion en formato GGUF del modelo yadavkapil7155/Olmo-3-7B-Instruct-heretic, una variante "abliterated" o decensored del Olmo 3 Instruct de AI2, derivada a su vez de allenai/Olmo-3-7B-Instruct-DPO. La publica ggufvault, un repositorio especializado en generar cuantizaciones estaticas K-Quant con llama.cpp para su uso en entornos locales.
+Olmo-3-7B-Instruct-heretic-GGUF es una cuantizacion en formato GGUF del modelo instructivo Olmo-3-7B-Instruct-heretic, publicada por el usuario ggufvault en Hugging Face. Se trata de una variante conversacional derivada del modelo base `yadavkapil7155/Olmo-3-7B-Instruct-heretic`, que a su vez parte de la familia Olmo 3 de 7B parametros en su version Instruct. El modelo esta orientado a generacion de texto conversacional y se distribuye con licencia Apache 2.0.
 
-El modelo conserva la arquitectura Olmo3ForCausalLM con 7.298.011.136 parametros (7,30B) y una ventana de contexto maxima de 65.536 tokens. Su principal diferencia frente al modelo original es la eliminacion de mecanismos de rechazo: segun las cifras del modelo base, las negativas bajan de 98/100 a 39/100 con una divergencia KL de 0,1749 respecto al original.
+Con 7.298.011.136 parametros (aproximadamente 7,3B), este modelo se situa en la categoria de LLMs de tamano medio, apto para ejecucion en GPU de consumo y despliegue en entornos locales o servidores de tamano moderado. El formato GGUF facilita su uso con herramientas como llama.cpp, Ollama, LM Studio o servidores compatibles con la API de Hugging Face (el repo incluye el tag `endpoints_compatible`). El repositorio ocupa 24,7 GB, lo que sugiere la inclusion de multiples niveles de cuantizacion.
 
-Es relevante ahora porque permite ejecutar en GPU de consumo un modelo de 7B con contexto de 64K mediante llama.cpp, Ollama o LM Studio, con cuantizaciones que van de Q8_0 a Q4_K_M y plantilla ChatML lista para `--jinja`. La licencia Apache 2.0 facilita su uso comercial, aunque el etiquetado "uncensored" exige controles adicionales en produccion.
+El sufijo "heretic" indica que se trata de una variante modificada del modelo instructivo original, presumiblemente con fines de reducir restricciones de comportamiento o alineacion (practica habitual en modelos derivados tipo "abliterated"). No obstante, la model card no detalla la metodologia exacta de esa modificacion. Es relevante para desarrolladores que quieran evaluar alternativas locales de 7B con licencia permisiva y contexto conversacional, aunque se debe verificar con cautela cualquier uso en produccion dado el origen derivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Olmo3ForCausalLM (transformer causal decoder-only) |
-| Parametros totales | 7.298.011.136 (7,30B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); quants iMatrix IQ aparte en el repo i1-GGUF |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (no se detalla en la informacion disponible; heredada del modelo base Olmo 3) |
+| Parametros totales | 7.298.011.136 (aproximadamente 7,3B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No especificados en la model card; el repo de 24,7 GB sugiere multiples niveles GGUF (Q2, Q3, Q4, Q5, Q8, etc.), pero no se confirma |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI); repo original en formato transformers |
-
-Otros datos: temperatura por defecto 0,6 y top_p 0,95 (segun `generation_config.json`), plantilla ChatML con tokens de parada `<|im_end|>` e `<|im_start|>`, tamano del repo 24,7 GB, 1.704 descargas.
+| Formato de pesos | GGUF (derivado de safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal decoder-only de la familia Olmo 3 de AI2, identificado en los metadatos como `Olmo3ForCausalLM`, con 7,30B de parametros densos. El linaje es allenai/Olmo-3-7B-Instruct-DPO, seguido de un ajuste "heretic" (tecnicas de abliteration o decensored) realizado por yadavkapil7155 que reduce significativamente las negativas del modelo. Los datos de entrenamiento del ajuste heretic declarados son allenai/Dolci-Instruct-RL-7B; no se detalla el numero de tokens, la composicion completa del dataset ni si se emplearon tecnicas de RL posteriores.
+La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original. Por el nombre y la genealogia (`Olmo-3-7B-Instruct` derivado de la familia Olmo 3), se trata presumiblemente de un transformer decoder-only denso de 7B parametros, con una fase de instruccion (fine-tuning supervisado y posiblemente RLHF o DPO) sobre el modelo base. No consta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF/DPO.
 
-La cuantizacion la realiza ggufvault con llama.cpp mediante K-Quants estaticos. El corpus de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico y codigo. El repo hermano i1-GGUF ofrece cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.). No se mencionan innovaciones como decodificacion especulativa o atencion lineal.
+El modelo publicado por ggufvault es una conversion a GGUF del modelo `yadavkapil7155/Olmo-3-7B-Instruct-heretic`. El termino "heretic" sugiere una modificacion del modelo instructivo para reducir ciertos comportamientos de rechazo o alineacion restrictiva, aunque no se proporciona documentacion tecnica sobre la tecnica concreta empleada (abliteration, fine-tuning con datasets especificos, etc.). No se documentan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla ChatML y contexto de hasta 65.536 tokens.
-- Razonamiento matematico y logico: el modelo original alcanza 87,3 en MATH, 44,3 en AIME 2024 y 71,2 en BigBenchHard (version Instruct 7B).
-- Generacion de codigo: 77,2 en HumanEvalPlus y 60,2 en MBPP+ en el modelo original.
-- Seguimiento de instrucciones: 85,6 en IFEval y 32,3 en IFBench.
-- Soporte de tool calling y uso de herramientas: 49,8 en BFCL y 79,3 en SimpleQA (segun la tabla del modelo original).
-- Comportamiento "uncensored": reduccion de negativas (39/100 frente a 98/100 del original), pensado para tareas donde el filtrado excesivo es un problema.
-- Capacidad multilingue limitada: el modelo solo declara ingles.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional en ingles.
+- Instrucciones multi-turno (modelo etiquetado como "conversational").
+- Generacion de codigo y texto tecnico (capacidad habitual de los modelos instructivos, no documentada explicitamente).
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
+- No se documenta soporte de tool calling / function calling.
+- No se documenta soporte de agentes o razonamiento multi-paso.
+- No se documenta soporte multimodal (vision, audio).
+- No se documenta modo de pensamiento (etiquetas think).
+- Idiomas: solo ingles segun los metadatos.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: con 65.536 tokens de contexto, puede mantener hilos largos en aplicaciones de escritorio o servidor con Ollama o LM Studio, sin depender de API externa.
-- Generacion de codigo en entornos sin conexion: las cuantizaciones Q5_K_M y Q4_K_M caben en GPU de consumo y permiten completar y revisar codigo en IDE integrado via llama.cpp.
-- Procesamiento de documentos largos: resumen y preguntas y respuestas sobre contratos, informes o articulos de hasta 64K tokens con una sola pasada.
-- Investigacion sobre alineacion y seguridad: al estar abliterated, sirve como referencia para estudiar el efecto de eliminar mecanismos de rechazo (KL 0,1749, negativas de 98/100 a 39/100).
-- Prototipado de agentes con tool calling: el formato ChatML con `--jinja` permite conectar funciones y herramientas en flujos multi-paso, aunque el rendimiento en BFCL (49,8) es inferior a Qwen 3 8B.
-- Redaccion creativa sin restricciones de filtrado: escritura de ficcion o guiones donde el modelo original rechazaria peticiones por contenido sensible, con la advertencia de revision humana.
-- Evaluacion comparativa de cuantizaciones: el repo ofrece Q8_0 a Q4_K_M para medir perdida de calidad frente al modelo transformers original en tareas de chat y matemáticas.
+- Asistente conversacional local en ingles: el modelo puede desplegarse en una estacion de trabajo con GPU de consumo y servir como chatbot de proposito general en entornos sin conexion.
+- Prototipado rapido de aplicaciones de generacion de texto: el formato GGUF permite cargar el modelo con llama.cpp, Ollama o LM Studio en cuestion de minutos para experimentar con prompts y evaluar calidad antes de migrar a un modelo mayor.
+- Generacion de borradores tecnicos: para tareas de redaccion asistida en ingles (documentacion, correos, resumenes) con bajo coste de inferencia.
+- Investigacion academica sobre alineacion y modelos derivados: al ser una variante "heretic" de un modelo instructivo, puede ser util para estudiar el efecto de reducir restricciones de alineacion y comparar con el modelo base.
+- Evaluacion de cuantizaciones GGUF: el repositorio incluye presumiblemente multiples niveles de cuantizacion, lo que permite comparar calidad y rendimiento entre bitwidths en una misma arquitectura.
+- Integracion en pipelines de generacion de texto mediante la API compatible con endpoints de Hugging Face o servidores de inferencia locales.
+- Educacion y aprendizaje: ejecucion local de un LLM de 7B para demostrar conceptos de inferencia y cuantizacion sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Las cifras corresponden al modelo base (yadavkapil7155/Olmo-3-7B-Instruct-heretic y allenai/Olmo-3-7B-Instruct), no a las cuantizaciones GGUF, que no tienen resultados propios publicados.
-
-Referencia de abliteration:
-
-| Metrica | Este modelo | Original (allenai/Olmo-3-7B-Instruct) |
-|---|---|---|
-| Divergencia KL | 0,1749 | 0 (por definicion) |
-| Negativas | 39/100 | 98/100 |
-
-Rendimiento por tarea (Olmo 3 Instruct 7B frente a alternativas):
-
-| Tarea | Benchmark | Olmo 3 Instruct 7B | Qwen 3 8B (sin razonamiento) | Qwen 2.5 7B | Olmo 2 7B Instruct |
-|---|---|---|---|---|---|
-| Matematicas | MATH | 87,3 | 82,3 | 71,0 | 30,1 |
-| Matematicas | AIME 2024 | 44,3 | 26,2 | 11,3 | 1,3 |
-| Razonamiento | BigBenchHard | 71,2 | 73,7 | 68,8 | 43,8 |
-| Razonamiento | ZebraLogic | 32,9 | 25,4 | 10,7 | 5,3 |
-| Codigo | HumanEvalPlus | 77,2 | 79,8 | 74,9 | 25,8 |
-| Codigo | MBPP+ | 60,2 | 64,4 | 62,6 | 40,7 |
-| Codigo | LiveCodeBench v3 | 29,5 | 53,2 | 34,5 | 7,2 |
-| Instrucciones | IFEval | 85,6 | 86,3 | 73,4 | 72,2 |
-| Conocimiento | MMLU | 69,1 | 80,4 | 77,2 | 61,6 |
-| QA | GPQA | 40,4 | 44,6 | 35,6 | 31,3 |
-| Chat | AlpacaEval 2 LC | 40,9 | 49,8 | 23,0 | 18,3 |
-| Tool use | BFCL | 49,8 | 60,2 | 55,8 | no disponible |
-| Seguridad | Safety | 87,3 | 78,0 | 73,4 | 93,1 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (7,30B): aproximadamente 8,7 GB en Q8_0, 6,4 GB en Q6_K, 5,4 GB en Q5_K_M y 4,6 GB en Q4_K_M, sumando margen para la cache KV segun longitud de contexto.
-- GPU recomendadas: A100 40/80 GB o H100 para servicio de alto throughput y contexto completo de 64K; RTX 4090 (24 GB) para Q8_0 con contexto largo; RTX 3090 (24 GB) equivalente.
-- GPU de consumo: cabe en RTX 4060 Ti 16 GB, RTX 4070 12 GB (Q4_K_M/Q5_K_M), e incluso en GPU de 8 GB con Q4_K_M y contexto moderado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo esta marcado como compatible con endpoints y con `--jinja` para la plantilla ChatML.
-- Latencia y throughput: no disponible; no se han publicado mediciones especificas para estas cuantizaciones.
+- VRAM estimada para inferencia: depende del nivel de cuantizacion. Para un modelo de 7,3B, las estimaciones tipicas son aproximadamente 4-5 GB en Q4_K_M, 8-10 GB en Q8, y 14-16 GB en FP16 (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: RTX 3060 12 GB o superiores para cuantizaciones Q4-Q8 en consumer; A10, L4 o A100 para mayor throughput en servidor.
+- Aptitud en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM para cuantizaciones bajas (Q4), y 12 GB o mas para Q8 con contexto amplio.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; compatibilidad con TGI o vLLM sujeta a conversion desde GGUF, no documentada en este repo. El tag `endpoints_compatible` indica compatibilidad con la API de inference endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
-|---|---|---|---|---|---|
-| Olmo-3-7B-Instruct-heretic-GGUF (este) | 7,30B | 65.536 | Apache 2.0 | en | Abliterated, GGUF Q8_0-Q4_K_M |
-| allenai/Olmo-3-7B-Instruct-DPO | 7,30B | 65.536 | Apache 2.0 | en | Original con filtros de seguridad; MATH 79,6, BFCL 49,6 |
-| Qwen 3 8B (sin razonamiento) | ~8B | no disponible | no disponible | multilingue | MMLU 80,4, LiveCodeBench 53,2, BFCL 60,2 |
-| Qwen 2.5 7B | ~7B | no disponible | no disponible | multilingue | MMLU 77,2, MATH 71,0, sin datos de tool use |
-| Granite 3.3 8B Instruct | ~8B | no disponible | no disponible | no disponible | MATH 67,3, HumanEvalPlus 64,0 |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Olmo-3-7B-Instruct-heretic-GGUF (este) | 7,3B | No disponible | Ingles | Apache 2.0 | GGUF | Hugging Face (ggufvault) |
+| Olmo-3-7B-Instruct (modelo de la familia) | ~7B | No disponible | Ingles y otros (no confirmado) | Se presume Apache 2.0 (familia Olmo) | Safetensors | Hugging Face (Allen Institute for AI) |
+| Modelos instructivos 7B cuantizados tipo Llama-3-8B-Instruct GGUF | ~8B | 8K (tipico) | Multilingue | Llama 3 License | GGUF | Hugging Face (varios) |
+| Modelos instructivos 7B cuantizados tipo Mistral-7B-Instruct-v0.3 GGUF | ~7,2B | 32K | Multilingue | Apache 2.0 | GGUF | Hugging Face (varios) |
+
+Nota: los datos de los modelos comparables son orientativos y pueden variar segun la version; no se dispone de comparativas documentadas en la informacion proporcionada para este modelo derivado especifico.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: es probable que genere contenido que el original rechazaria; conviene aplicar filtros y revision humana en cualquier despliegue publico.
-- Solo soporta ingles; el rendimiento en castellano no esta evaluado y previsiblemente sera inferior.
-- Riesgo de alucinacion moderado-alto: MMLU 69,1 y PopQA 14,1 son inferiores a Qwen 3 8B (80,4 y 20,4), y AlpacaEval 2 LC de 40,9 queda por debajo de 49,8.
-- Las cifras de benchmarks provienen del modelo base, no de estas cuantizaciones; la perdida de precision de Q4_K_M y Q5_K_M no esta cuantificada.
-- La divergencia KL de 0,1749 frente al original indica cambios de distribucion no triviales introducidos por la abliteration.
-- El repositorio ocupa 24,7 GB y las descargas (1.704) son bajas; la comunidad y el soporte son limitados.
-- Licencia Apache 2.0: uso comercial permitido, pero la responsabilidad sobre el contenido generado recae en el desplegador.
-- No se han publicado resultados de benchmarks propios de las cuantizaciones en la informacion disponible.
+- Idioma: solo declarado para ingles; el rendimiento en castellano u otros idiomas no esta evaluado y previsiblemente sera inferior.
+- Naturaleza "heretic": al ser una variante derivada que previsiblemente reduce restricciones de alineacion, el modelo puede generar contenido inapropiado, ofensivo o inseguro con mas facilidad que el modelo instructivo original. Riesgo elevado en entornos de produccion sin filtros adicionales.
+- Alucinacion: al ser un modelo de 7B, tiene mayor tendencia a alucinar que modelos de mayor tamano; se recomienda validacion de outputs en tareas factuales.
+- Sin benchmarks publicados ni documentacion de arquitectura detallada: la evaluacion tecnica es limitada.
+- Origen del modelo derivado: la identidad y trazabilidad del autor `yadavkapil7155` y del proceso de modificacion no estan documentadas, lo que añade un riesgo de cadena de suministro.
+- Licencia: Apache 2.0 permite uso comercial, pero esta licencia solo se aplica al artefacto publicado; la compatibilidad de licencias con el modelo progenitor debe verificarse.
+- Formato GGUF: limitado a herramientas de inferencia especificas; no es compatible directamente con frameworks que esperan safetensors.
+- Contexto: no se especifica la longitud de contexto, lo que dificulta dimensionar despliegues.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-GGUF
-- Modelo base heretic: https://huggingface.co/yadavkapil7155/Olmo-3-7B-Instruct-heretic
-- Linaje upstream: https://huggingface.co/allenai/Olmo-3-7B-Instruct-DPO
-- Original AI2: https://huggingface.co/allenai/Olmo-3-7B-Instruct
-- Cuantizaciones iMatrix: https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-i1-GGUF
-- Dataset de ajuste: https://huggingface.co/datasets/allenai/Dolci-Instruct-RL-7B
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Activos de marca: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
+- Hugging Face (modelo cuantizado): https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-GGUF
+- Modelo base citado: https://huggingface.co/yadavkapil7155/Olmo-3-7B-Instruct-heretic
+- Familia Olmo 3 (Allen Institute for AI): no disponible en la informacion proporcionada
+- Paper o articulo oficial: no disponible en la informacion proporcionada
+- Repositorios de inferencia: llama.cpp (https://github.com/ggerganov/llama.cpp), Ollama (https://ollama.com), no vinculados directamente por el autor

@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Sora-Forge-Mini es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-3B-Instruct, publicado por SoraionAI en formato GGUF para su uso con llama.cpp y Ollama. El repositorio contiene un unico archivo de pesos cuantizado en Q4_K_M y un Modelfile de Ollama, lo que facilita el despliegue en entornos locales con hardware modesto. El modelo esta orientado a tareas conversacionales y de generacion de codigo, segun se deduce de su modelo base y de las etiquetas del repositorio.
+Sora-Forge-Mini es un ajuste fino de Qwen2.5-Coder (arquitectura Qwen2, licencia Apache 2.0) publicado por SoraionAI, un laboratorio indio orientado a asistentes de codigo en idiomas locales. Su objetivo es actuar como asistente de programacion conversacional en Hinglish (mezcla de hindi e ingles) e ingles, explicando los conceptos paso a paso en lugar de devolver unicamente fragmentos de codigo. El modelo esta distribuido en formato GGUF cuantizado para ejecucion local con llama.cpp, Ollama o LM Studio, sin dependencia de APIs externas.
 
-El modelo tiene 3.085.938.688 parametros (aproximadamente 3,09 mil millones) y un tamano de repositorio de 1,9 GB, coherente con una cuantizacion Q4_K_M de un modelo de 3B. La model card es minima: no documenta datos de entrenamiento, composicion del dataset, hiperparametros del fine-tuning ni resultados de evaluacion. La informacion disponible se limita al proceso de conversion a GGUF mediante Unsloth y a las instrucciones de uso con llama-cli y llama-mtmd-cli.
+El checkpoint completo tiene 3.085.938.688 parametros (aproximadamente 3,1 mil millones), lo que lo situa en la categoria de modelos pequenos aptos para GPU de consumo. El repositorio pesa 1,9 GB, coherente con una distribucion cuantizada. El ajuste se realizo con 850 ejemplos de identidad y 2000 ejemplos de codigo, un volumen reducido que debe tenerse en cuenta al evaluar su calidad en tareas de programacion complejas.
 
-Su relevancia radica en que ofrece una alternativa ligera y ejecutable en local para tareas de codigo y conversacion, aunque la ausencia de documentacion sobre el ajuste y de benchmarks publicados limita la evaluacion rigurosa de su calidad frente al modelo base.
+Su relevancia actual radica en la combinacion de tres factores: licencia permisiva (Apache 2.0), soporte nativo para ejecucion local con llama.cpp (`--jinja`) y una propuesta diferencial centrada en el idioma de usuario (Hinglish), un nicho poco cubierto por los modelos generalistas. El modelo esta marcado como compatible con endpoints y de tipo conversacional en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen2.5-Coder-3B-Instruct; detalles de la arquitectura base no disponibles en la model card) |
-| Parametros totales | 3.085.938.688 (aproximadamente 3,09B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (archivo `Qwen2.5-Coder-3B-Instruct.Q4_K_M.gguf`) |
+| Arquitectura | Transformer tipo Qwen2 (decoder-only), base Qwen2.5-Coder |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card |
+| Tipos de cuantizacion | GGUF cuantizado (niveles concretos no disponibles); repo de 1,9 GB |
+| Idiomas soportados | Ingles (en) e hindi/Hinglish (hi) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de la familia Qwen2.5, segun indican las etiquetas del repositorio (`qwen2`) y el nombre del archivo de pesos. El ajuste fino y la conversion a GGUF se realizaron con Unsloth, segun la model card, que menciona que el entrenamiento fue "2x faster" con esta herramienta. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o SFT.
+El modelo emplea la arquitectura Qwen2 de tipo decoder-only con atencion por ventanas deslizantes y RoPE, heredada directamente de Qwen2.5-Coder. Se trata de un fine-tuning, no de un entrenamiento desde cero: el autor indica explicitamente que se parte de Qwen2.5-Coder (Apache 2.0). Las herramientas citadas en las etiquetas del Hub incluyen `unsloth` y `llama.cpp`, lo que sugiere un ajuste fino eficiente en memoria y una posterior conversion a GGUF para inferencia local.
 
-La unica innovacion tecnica documentada es el propio proceso de conversion a GGUF y la inclusion de un Modelfile de Ollama para despliegue sencillo. No hay informacion sobre modificaciones arquitectonicas, decodificacion especulativa ni tecnicas de atencion especiales en el ajuste.
+El conjunto de entrenamiento descrito en la model card es de 850 ejemplos de identidad y 2000 ejemplos de codigo, lo que suma 2850 muestras. No se especifica el numero de tokens, la composicion detallada del dataset ni si hubo etapas de RLHF, DPO o aprendizaje por preferencias. Tampoco se documenta el numero de tokens de contexto durante el entrenamiento ni la longitud efectiva de secuencia usada. La model card recomienda ejecutar con `llama-cli -hf SoraionAI/Sora-Forge-Mini --jinja`, lo que implica soporte de plantillas de chat Jinja para el chat template.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el repositorio incluye la etiqueta `conversational`).
-- Generacion de codigo, heredada del modelo base Qwen2.5-Coder-3B-Instruct.
-- Razonamiento y matematicas basicas, segun las capacidades tipicas del modelo base (no verificadas en la model card).
-- Soporte de plantilla de chat mediante la opcion `--jinja` de llama.cpp.
-- Uso con `llama-cli` para modelos de texto y `llama-mtmd-cli` para modelos multimodales (la model card menciona este comando, aunque no se indica que el modelo tenga capacidades multimodales).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de codigo y explicaciones paso a paso, orientada a preguntas de programacion.
+- Resolucion de bugs y discusion de conceptos de programacion en lenguaje natural.
+- Conversacion multi-turno con plantilla de chat Jinja (marcado como `conversational` en el Hub).
+- Multilingue limitado: ingles y hindi/Hinglish.
+- Inferencia local via llama.cpp, Ollama y LM Studio; no depende de APIs propietarias.
+- Compatibilidad declarada con endpoints (etiqueta `endpoints_compatible`).
+- No se documenta soporte explicito de tool calling, agentes o razonamiento multi-paso.
+- No se documenta capacidad de vision, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede ejecutarse con llama.cpp u Ollama en equipos sin GPU dedicada gracias a su cuantizacion Q4_K_M de 1,9 GB, sirviendo como autocompletado o asistente de programacion en entornos de desarrollo sin conexion.
-- Generacion de fragmentos de codigo en pipelines de desarrollo: al derivar de Qwen2.5-Coder-3B-Instruct, puede integrarse en scripts de generacion de tests, documentacion o refactorizacion mediante llamadas a `llama-cli` o a la API compatible con OpenAI que expone llama.cpp.
-- Chat conversacional de bajo coste: el modelo puede desplegarse con Ollama mediante el Modelfile incluido para prototipos de chatbots o asistentes personales con requisitos de privacidad, manteniendo los datos en local.
-- Educacion y aprendizaje de programacion: un modelo de 3B cuantizado es adecuado para explicar conceptos de codigo en entornos educativos con recursos limitados, aunque la calidad del ajuste no esta verificada.
-- Prototipado rapido de aplicaciones con LLM: sirve como modelo de pruebas para validar prompts, plantillas de chat (`--jinja`) y flujos de integracion antes de migrar a modelos mayores.
-- Despliegue en dispositivos edge: el tamano de 1,9 GB permite ejecutarlo en portatiles, Raspberry Pi con suficiente RAM o contenedores ligeros, para tareas de generacion de texto y codigo de baja latencia.
+- Tutor de programacion en Hinglish: un estudiante indio puede preguntar en hindi mezclado con ingles y recibir codigo funcional con explicacion, ya que el modelo se entreno especificamente con ejemplos bilingues en ese registro.
+- Asistente de depuracion de errores en proyectos pequenos: el modelo analiza fragmentos de codigo y devuelve una correccion comentada, adecuado para scripts de Python, JavaScript o SQL de baja complejidad.
+- Generacion de ejercicios didacticos: dado un concepto, el modelo puede producir ejemplos comentados y explicacion progresiva, util para plataformas de aprendizaje locales en India.
+- Ejecucion completamente offline en portatiles: al estar en GGUF y pesar 1,9 GB, se puede correr con llama.cpp o Ollama sin conexion ni cuotas, escenario relevante para entornos educativos con conectividad limitada.
+- Prototipado de chatbots de soporte tecnico internas: el modelo es ligero y sigue un chat template, por lo que sirve para pruebas de concepto de asistentes de helpdesk en dominios de desarrollo.
+- Integracion en pipelines de documentacion: generar bloques de ejemplo y comentarios en ingles/hindi para guias internas, aprovechando la licencia Apache 2.0 para uso comercial sin obligacion de compartir cambios.
+- Despliegue en entornos con restricciones de red: universidades o empresas con politicas de datos que prohiben enviar codigo a APIs externas pueden servirlo en local con LM Studio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, MBPP ni GSM8K, ni comparativas con otros modelos o con la base Qwen2.5-Coder.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB con la cuantizacion Q4_K_M publicada (1,9 GB de pesos mas overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; no se dispone de datos especificos de rendimiento en A100, H100 o RTX 4090 para este ajuste.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3050, RTX 3060, RTX 4060 o superiores con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf SoraionAI/Sora-Forge-Mini --jinja`), Ollama (Modelfile incluido), y cualquier runtime compatible con GGUF. vLLM y TGI no estan documentados para este repositorio.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: para un modelo de ~3,1 B parametros, se necesitan aproximadamente 2 GB en cuantizacion Q4_K_M (coincide con el tamano del repo, 1,9 GB), ~3,5 GB en Q5_K_M y ~4,5 GB en Q8_0; en FP16 rondaria los 6,2 GB.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM funciona en cuantizaciones bajas; para FP16 se recomienda una GPU con 8 GB o mas (RTX 3060/4060, RTX 4090, A10, L4).
+- GPU de consumo: cabe sin problemas en RTX 3060 12GB, RTX 4060, RTX 4090; en formato Q4 puede ejecutarse incluso en iGPU con memoria unificada (Apple Silicon M-series a partir de 8 GB).
+- Opciones de despliegue: llama.cpp (`llama-cli -hf SoraionAI/Sora-Forge-Mini --jinja`), Ollama, LM Studio, y cualquier servidor compatible con GGUF (llama-server). vLLM puede servir la base si se obtienen pesos safetensors, pero no esta distribuido en ese formato en este repo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Sora-Forge-Mini | 3,09B | No disponible | No disponible | GGUF (Q4_K_M) | Fine-tuning de Qwen2.5-Coder-3B-Instruct con Unsloth |
-| Qwen2.5-Coder-3B-Instruct | 3,09B | No disponible en esta ficha | No disponible en esta ficha | Safetensors, GGUF | Modelo base oficial de Qwen; referencia directa del ajuste |
-| Llama 3.2 3B Instruct | 3,2B | No disponible en esta ficha | No disponible en esta ficha | GGUF, safetensors | Alternativa generalista de 3B para texto |
+| Sora-Forge-Mini | ~3,1 B | no disponible | Apache 2.0 | GGUF en HF | Fine-tune de Qwen2.5-Coder con foco en Hinglish |
+| Qwen2.5-Coder 3B | ~3,1 B | no disponible en esta ficha | Apache 2.0 | safetensors y GGUF en HF | Modelo base; el autor declara que Sora-Forge-Mini se deriva de el |
+| Qwen2.5-Coder 1.5B | ~1,5 B | no disponible en esta ficha | Apache 2.0 | safetensors y GGUF en HF | Opcion mas ligera, sin soporte especifico de Hinglish |
+| Llama 3.2 3B | ~3,2 B | no disponible en esta ficha | Llama 3.2 Community | safetensors y GGUF en HF | Alternativa generalista con contexto amplio, no especializada en codigo |
 
-La comparativa se limita a datos de parametros y formato, ya que no hay benchmarks publicados para Sora-Forge-Mini ni informacion detallada de contexto o licencia en la model card.
+No se dispone de benchmarks comparativos publicados para Sora-Forge-Mini, por lo que la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia de documentacion: la model card no describe el dataset de ajuste, el objetivo del fine-tuning ni los hiperparametros, lo que impide evaluar que comportamiento se ha modificado respecto al modelo base.
-- Sin benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni otras evaluaciones, por lo que no se puede verificar la calidad del ajuste.
-- Licencia no disponible: no se indica la licencia del modelo, lo que genera incertidumbre sobre el uso comercial y la redistribucion; conviene consultar la licencia del modelo base Qwen2.5-Coder-3B-Instruct antes de usarlo en produccion.
-- Idiomas no disponibles: no se documenta el soporte multilingue, aunque el modelo base Qwen2.5 suele cubrir varios idiomas.
-- Riesgo de alucinacion: como cualquier LLM de 3B, es propenso a generar contenido incorrecto, especialmente en tareas de codigo complejo o razonamiento largo.
-- Contexto no disponible: se desconoce la longitud de contexto efectiva del ajuste, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
-- Un solo archivo cuantizado: solo se publica Q4_K_M, sin variantes de mayor o menor precision para ajustar el compromiso calidad/recursos.
-- Etiquetas de razonamiento: la model card no menciona etiquetas think ni modo de razonamiento explicito.
+- El ajuste se realizo con solo 2850 ejemplos (850 de identidad, 2000 de codigo), por lo que la especializacion es limitada y puede degradar capacidades generales del modelo base.
+- Riesgo de alucinacion en APIs, librerias y sintaxis poco comunes, especialmente si el usuario pregunta por frameworks no representados en el dataset de entrenamiento.
+- No se documenta la longitud de contexto efectiva; usar contextos largos puede provocar perdida de calidad o errores, ya que no hay datos de entrenamiento en secuencias extensas.
+- El soporte multilingue se limita a ingles e hindi/Hinglish; no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
+- Los sesgos del modelo base persisten: sesgos de genero, culturales y de dominio de codigo (datos de Qwen2.5-Coder, predominantemente en ingles).
+- Licencia Apache 2.0: permite uso comercial y modificaciones, con obligacion de conservar avisos de licencia y declarar cambios; no exige compartir derivados.
+- Al estar distribuido en GGUF, la cuantizacion introduce perdida de precision; para tareas de codigo sensible puede requerirse Q8_0 o FP16, no disponible en este repo.
+- No se documenta soporte de tool calling ni de agentes multi-paso; no conviene usarlo en pipelines que dependan de function calling estructurado sin validar antes el comportamiento.
+- Repositorio con 175 descargas y 0 likes: no hay evidencia comunitaria de uso en produccion; conviene evaluar con muestras propias antes de adoptarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SoraionAI/Sora-Forge-Mini
-- Unsloth (herramienta de fine-tuning y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (runtime recomendado en la model card): no se incluye enlace en la informacion proporcionada
-- Ollama (despliegue mediante Modelfile incluido): no se incluye enlace en la informacion proporcionada
+- Sitio del autor: https://www.soraionai.in
+- Modelo base: Qwen2.5-Coder (Apache 2.0), disponible en Hugging Face bajo la coleccion Qwen.
+- Herramienta de inferencia: llama.cpp (`llama-cli -hf SoraionAI/Sora-Forge-Mini --jinja`), repositorio oficial en GitHub.
+- Herramientas de ajuste mencionadas: Unsloth y llama.cpp.

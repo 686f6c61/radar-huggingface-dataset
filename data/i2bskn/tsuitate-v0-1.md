@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Tsuitate (衝立) v0.1 es un modelo de clasificación de tokens en japonés desarrollado por i2bskn que detecta información personal (PII) en texto para enmascararla antes de enviarla a modelos de lenguaje externos. Está construido sobre sbintuitions/modernbert-ja-70m, un encoder ModernBERT de aproximadamente 70 millones de parámetros, y se distribuye bajo licencia Apache 2.0.
+Tsuitate (衝立) es un modelo de clasificación de tokens especializado en la detección de información personal identificable (PII) en texto japonés, desarrollado por i2bskn. Su propósito es enmascarar datos sensibles en prompts y mensajes de chat antes de enviarlos a un LLM externo, evitando fugas de privacidad hacia servicios de terceros. Está afinado a partir de sbintuitions/modernbert-ja-70m, un modelo de arquitectura ModernBERT con aproximadamente 70 millones de parámetros.
 
-El modelo resuelve un problema concreto de privacidad: filtrar datos sensibles en prompts y conversaciones antes de que salgan hacia servicios de terceros. Detecta 19 categorías (15 principales más ORGANIZATION, SECRET, ACCOUNT_HANDLE e IP_ADDRESS), incluyendo nombres, direcciones, números de teléfono, correo, tarjetas, cuentas bancarias, My Number, pasaporte, licencia de conducir, seguro médico, pensión, tarjeta de residencia y identificadores de miembro.
-
-Su relevancia radica en que funciona en CPU con una latencia media de unos 13 ms por documento, lo que lo hace viable como capa de preprocesado en pipelines locales sin depender de GPU ni de servicios en la nube.
+El modelo destaca por su eficiencia: según la model card, procesa cada ejemplo en unos 13 ms en CPU y deja sin enmascarar solo el 1,3 % de las entidades PII en documentos pegados en una evaluación con 150 ejemplos sintéticos, frente a entre el 10,4 % y el 38,8 % de modelos comparables en la misma máquina. Es relevante porque permite aplicar filtrado de PII localmente, sin GPU, en pipelines de privacidad previos a la inferencia de modelos de lenguaje en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
-| Parametros totales | 70.165.671 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (ventana deslizante de 256 tokens para textos mas largos) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo base ocupa 281 MB) |
-| Idiomas soportados | japones (ja) |
-| Licencia | Apache 2.0 |
+| Arquitectura | ModernBERT (encoder transformer), afinado para token classification |
+| Parametros totales | 70.165.671 (~70M) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512 tokens por ventana (textos más largos se dividen en ventanas con desplazamiento de 256 tokens) |
+| Tipos de cuantizacion | fp32 (safetensors); el paquete tsuitate ejecuta PyTorch en CPU |
+| Idiomas soportados | japonés (ja) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | token-classification |
-| Modelo base | sbintuitions/modernbert-ja-70m (MIT) |
-| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT afinado para clasificación de tokens (NER), heredado de sbintuitions/modernbert-ja-70m. La salida son etiquetas BIO a nivel de token que el paquete tsuitate convierte en spans a nivel de carácter con inicio, fin y categoría. La inferencia aplica dos postprocesados: extender spans cortados en medio de secuencias numéricas hasta el final del número, y unir spans de la misma categoría separados únicamente por espacios.
+Tsuitate se construye sobre sbintuitions/modernbert-ja-70m, un encoder de la familia ModernBERT adaptado al japonés, con alrededor de 70 millones de parámetros y un tamaño de repositorio de 281–300 MB. El modelo realiza token classification etiquetando cada token con la categoría de PII correspondiente y devuelve los tramos (inicio y fin en caracteres) junto con la etiqueta. El autor indica que los resultados de evaluación incluyen el postprocesado del paquete `tsuitate`, por lo que ejecutar solo el pipeline de `transformers` no reproduce las mismas métricas.
 
-El entrenamiento usó 163.436 ejemplos, todos sintéticos o de fuentes públicas, sin datos reales de personas. La composición es: 30.000 ejemplos derivados de nvidia/Nemotron-PII-Japan convertidos a las categorías del modelo; 30.000 variantes de esos mismos documentos con formatos alternativos (números en ancho completo, tratamientos honoríficos, nombres en kana o romaji); 73.463 ejemplos generados con plantillas (instrucciones cortas, chat, código, logs y negativos); y 29.973 fragmentos de aozorabunko-clean con PII insertada. Se entrenaron tres ejecuciones con distinta semilla desde la misma inicialización y se promediaron los pesos.
+Los datos de entrenamiento proceden de dos fuentes declaradas: nvidia/Nemotron-PII-Japan y globis-university/aozorabunko-clean. La model card no detalla el número de tokens, la composición exacta del dataset ni si se emplearon técnicas como RLHF o DPO. El modelo se evaluó con conjuntos sintéticos generados a partir de plantillas, sin PII de personas reales, divididos en tres estratos: textos largos con documentos pegados, instrucciones cortas y textos con falsos positivos confundibles.
 
 ## Capacidades
 
-- Detección de PII a nivel de carácter en texto japonés con 19 categorías (PERSON, ADDRESS, POSTAL_CODE, DATE_OF_BIRTH, PHONE_NUMBER, EMAIL_ADDRESS, CREDIT_CARD_NUMBER, BANK_ACCOUNT_NUMBER, MY_NUMBER, PASSPORT_NUMBER, DRIVERS_LICENSE_NUMBER, HEALTH_INSURANCE_NUMBER, PENSION_NUMBER, RESIDENCE_CARD_NUMBER, MEMBER_ID, ORGANIZATION, SECRET, ACCOUNT_HANDLE, IP_ADDRESS).
-- Enmascarado directo mediante `detector.mask(text)` con plantilla configurable (`[{label}]` por defecto).
-- Manejo de textos largos mediante ventana deslizante de 256 tokens con solapamiento sobre el límite de 512 tokens.
-- Funciona sobre entradas heterogéneas: instrucciones cortas, documentos pegados, tablas, código y logs.
-- Inferencia en CPU sin GPU, con latencia media de 13 ms por documento en el conjunto de evaluación del autor.
+- Detección de 15 categorías principales de PII: PERSON, ADDRESS, POSTAL_CODE, DATE_OF_BIRTH, PHONE_NUMBER, EMAIL_ADDRESS, CREDIT_CARD_NUMBER, BANK_ACCOUNT_NUMBER, MY_NUMBER, PASSPORT_NUMBER, DRIVERS_LICENSE_NUMBER, HEALTH_INSURANCE_NUMBER, PENSION_NUMBER, RESIDENCE_CARD_NUMBER y MEMBER_ID.
+- Emite además las categorías ORGANIZATION, SECRET, ACCOUNT_HANDLE e IP_ADDRESS, aunque la evaluación publicada cubre las 15 categorías principales.
+- Enmascaramiento directo de texto mediante `detector.mask()`, con reemplazo configurable por etiqueta o por un patrón arbitrario.
+- Procesamiento de textos largos divididos en ventanas de 512 tokens con solapamiento de 256 tokens.
+- Ejecución en CPU con baja latencia (~13 ms por ejemplo en PyTorch en un Apple M6).
+- Soporte para textos mixtos con código, logs, tablas, correos y actas de reunión.
 
 ## Casos de uso
 
-- Filtrado previo de prompts hacia LLM externos: el modelo enmascara nombres, direcciones y teléfonos antes de enviar la petición a un proveedor de API, evitando la fuga de datos personales en la fase de entrada.
-- Sanitización de logs de aplicación: se procesan logs que contienen correos, IPs y números de cuenta antes de almacenarlos o enviarlos a sistemas de observabilidad, aprovechando la detección de IP_ADDRESS y EMAIL_ADDRESS.
-- Cumplimiento de normativa de privacidad en Japón: el modelo cubre categorías específicas del marco legal japonés (My Number, tarjeta de residencia, seguro médico, pensión), útil en flujos de tratamiento de datos sujetos a la ley de protección de información personal.
-- Enmascarado en herramientas de soporte al cliente: se procesan transcripciones o correos entrantes antes de pasarlos a un asistente conversacional, reduciendo el riesgo de exponer datos de clientes en el contexto del modelo.
-- Preprocesado en pipelines de datos para entrenamiento: se eliminan identificadores personales de corpus japoneses antes de usarlos en ajuste fino o análisis, con detección a nivel de carácter que permite reemplazos consistentes.
-- Anonimización de documentos pegados en interfaces de chat: la ventana deslizante de 256 tokens permite procesar correos, actas y tablas extensas sin truncar, manteniendo la detección a lo largo de todo el documento.
-- Auditoría de contenido en repositorios de código: detecta SECRET, ACCOUNT_HANDLE e IP_ADDRESS en fragmentos de código y logs, útil como paso previo a la publicación de artefactos.
+- Enmascaramiento de prompts antes de enviar datos a un LLM externo: el modelo detecta y sustituye nombres, direcciones, teléfonos o números de tarjeta en el texto del usuario antes de la llamada a una API de terceros, reduciendo la exposición de datos personales.
+- Atención al cliente automatizada: permite procesar conversaciones y documentos adjuntos (correos, partes de incidencia) eliminando PII antes de que lleguen al modelo generativo o a sistemas de analítica.
+- Cumplimiento normativo en pipelines de datos: integrado como paso previo a tareas de logging, anonimización o exportación de datasets, ayuda a cumplir requisitos de protección de datos (APPI en Japón, RGPD en la UE) sobre texto japonés.
+- Anonimización de expedientes y documentos administrativos: el modelo cubre números de seguro de salud, pensiones, residencia y My Number, categorías habituales en documentos oficiales japoneses.
+- Filtrado de mensajes en aplicaciones de chat o plataformas internas: al ejecutarse en CPU con latencia de milisegundos, puede aplicarse en tiempo real sobre cada mensaje entrante.
+- Análisis de logs y código en pipelines de CI/CD: el modelo está entrenado para textos mixtos con código y logs, de modo que puede usarse para depurar o compartir artefactos de producción sin filtrar credenciales ni datos de clientes.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre conjunto sintético de 150 ejemplos no visto durante el ajuste (los valores de Tsuitate incluyen el postprocesado del paquete tsuitate):
+Evaluación del autor sobre 150 ejemplos sintéticos retenidos, ejecutada en CPU de la misma máquina:
 
-| Metrica | Tsuitate | pii-ja-ner-onnx | Sumi | Privacy Filter |
+| Métrica | Tsuitate | pii-ja-ner-onnx | Sumi | Privacy Filter |
 |---|---|---|---|---|
-| Fuga en `pasted` | 1,3% (11/850) | 10,4% (84/805) | 22,6% (180/798) | 38,8% (330/850) |
-| Fuga en `short` | 0% (0/25) | 4,0% (1/25) | 32,0% (8/25) | 64,0% (16/25) |
-| Falsos positivos en `short` | 0% (0/23) | 13,0% (3/23) | 21,7% (5/23) | 0% (0/23) |
-| Falsos positivos en `confusable` | 10,0% (2/20) | 85,0% (17/20) | 45,0% (9/20) | 45,0% (9/20) |
-| Fuga en PERSON | 0,2% (1/421) | 5,9% (25/421) | 15,2% (64/421) | 61,0% (257/421) |
-| Fuga en MEMBER_ID | 4,5% (3/67) | 41,8% (28/67) | 80,6% (54/67) | 32,8% (22/67) |
-| Tasa de sobremascarado | 3,0% | 21,6% | 8,8% | 11,2% |
-| Latencia por documento (CPU) | 13 ms | 26 ms | 19 ms | 194 ms |
+| Tasa de fuga en `pasted` | 1,3 % (11/850) | 10,4 % (84/805) | 22,6 % (180/798) | 38,8 % (330/850) |
+| Tasa de fuga en `short` | 0 % (0/25) | 4,0 % (1/25) | 32,0 % (8/25) | 64,0 % (16/25) |
+| Falsos positivos en negativos `short` | 0 % (0/23) | 13,0 % (3/23) | 21,7 % (5/23) | 0 % (0/23) |
+| Falsos positivos en negativos `confusable` | 10,0 % (2/20) | 85,0 % (17/20) | 45,0 % (9/20) | 45,0 % (9/20) |
+| Tasa de fuga en PERSON | 0,2 % (1/421) | 5,9 % (25/421) | 15,2 % (64/421) | 61,0 % (257/421) |
+| Tasa de fuga en MEMBER_ID | 4,5 % (3/67) | 41,8 % (28/67) | 80,6 % (54/67) | 32,8 % (22/67) |
+| Tasa de sobremascarado | 3,0 % | 21,6 % | 8,8 % | 11,2 % |
+| Tiempo de inferencia por ejemplo | 13 ms | 26 ms | 19 ms | 194 ms |
 
-Sobre el corpus público de Sumi (no usado en entrenamiento):
-
-| Metrica | Tsuitate | Sumi | pii-ja-ner-onnx | Privacy Filter |
-|---|---|---|---|---|
-| Fuga en test (2.000) | 1,5% (272/17.899) | 7,4% (1.327/17.899) | 14,0% (2.389/17.005) | 36,5% (6.539/17.899) |
-| Fuga en OOD (520) | 4,4% (87/1.964) | 8,6% (168/1.964) | 15,5% (274/1.767) | 24,3% (477/1.964) |
-| Falsos positivos en negativos (2.000) | 9,5% (190/2.000) | 0,8% (15/2.000) | 92,8% (1.856/2.000) | 32,7% (654/2.000) |
+Las categorías no soportadas por cada modelo se excluyeron del denominador de su tasa de fuga (5 en Sumi, 3 en pii-ja-ner-onnx). La model card no detalla qué categorías concretas fueron las excluidas ni publica resultados de benchmarks estándar como MMLU o HumanEval, que no aplican a una tarea de token classification.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo base ocupa 281 MB y el repo completo 0,3 GB, por lo que cabe en memoria RAM convencional.
-- GPU recomendadas: no aplica; el diseño está orientado a CPU. Cualquier GPU moderna puede ejecutarlo con latencias inferiores a las reportadas en CPU.
-- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU consumer por tamaño, aunque no es el escenario objetivo.
-- Opciones de despliegue: librería `transformers` (pipeline token-classification) y el paquete `tsuitate` (`pip install tsuitate`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 13 ms por documento en CPU (Apple M6, PyTorch) sobre el conjunto de evaluación; el resto de comparativas en la misma máquina oscilan entre 19 y 194 ms.
+- VRAM estimada: no disponible explícitamente; con 70M de parámetros en fp32 el modelo ocupa alrededor de 280–300 MB en memoria, por lo que cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y también en CPU.
+- GPU recomendadas: no se requieren GPU; el autor destaca su ejecución en CPU con 13 ms por ejemplo en un Apple M6.
+- Despliegue: compatible con `transformers` (`pipeline` de token-classification) y con el paquete `tsuitate` (`pip install tsuitate`), que incluye el postprocesado con el que se obtuvieron las métricas. No se indican soportes de vLLM, llama.cpp ni Ollama, habituales en modelos generativos y no aplicables directamente a este encoder.
+- Latencia: aproximadamente 13 ms por ejemplo en CPU (PyTorch) según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Fuga (test Sumi) | Falsos positivos (negativos) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tsuitate v0.1 | ~70 M | NER japonés, 19 categorías | 1,5% | 9,5% | Apache 2.0 | Hugging Face, paquete `tsuitate` |
-| NagaYu/sumi-ja-pii | no disponible | NER japonés con ONNX INT8 y capa de reglas | 7,4% | 0,8% | no disponible | Hugging Face |
-| ssl-jp/pii-ja-ner-onnx | no disponible | NER japonés en ONNX fp32 | 14,0% | 92,8% | no disponible | Hugging Face |
-| openai/privacy-filter | no disponible | Filtro de privacidad con decodificación Viterbi | 36,5% | 32,7% | no disponible | Hugging Face |
+| Modelo | Configuración evaluada | Tasa de fuga `pasted` | Sobremascarado | Latencia | Licencia |
+|---|---|---|---|---|---|
+| Tsuitate (i2bskn) | PyTorch CPU | 1,3 % | 3,0 % | 13 ms | Apache-2.0 |
+| NagaYu/sumi-ja-pii | ONNX INT8 + reglas | 22,6 % | 8,8 % | 19 ms | no disponible |
+| ssl-jp/pii-ja-ner-onnx | ONNX fp32 | 10,4 % | 21,6 % | 26 ms | no disponible |
+| openai/privacy-filter | Decodificación Viterbi | 38,8 % | 11,2 % | 194 ms | no disponible |
 
-Tsuitate tiene la menor tasa de fuga en las comparativas publicadas, con un coste de falsos positivos superior al de Sumi en textos sin PII. Sumi es preferible cuando la prioridad es minimizar sobremascarado; Tsuitate, cuando la prioridad es no dejar datos personales sin ocultar.
+Los datos proceden de la evaluación del autor de Tsuitate sobre el mismo conjunto retenido; las licencias de los modelos comparados no figuran en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los conjuntos de evaluación son sintéticos; el rendimiento en prompts reales no está medido.
-- Los identificadores de miembro (MEMBER_ID) varían por organización; formatos no presentes en los datos de entrenamiento tienden a escaparse (4,5% de fuga en la evaluación).
-- El honorífico japonés «さん» puede incluirse dentro del span de PERSON cuando el tokenizador lo agrupa con el nombre: ocurrió en 18 de 183 ocurrencias en el conjunto de 500 ejemplos.
-- La fuga residual no es cero en ninguna categoría; para casos donde una fuga es inaceptable debe combinarse con reglas y revisión humana.
-- El modelo está entrenado solo para japonés; no se garantiza comportamiento en otros idiomas.
-- La evaluación publicada depende del postprocesado del paquete `tsuitate`; usar solo el pipeline de `transformers` produce resultados distintos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base (MIT) y los datasets (CC BY 4.0) tienen sus propias obligaciones de atribución recogidas en el archivo NOTICE.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
+- Solo soporta japonés; textos en otros idiomas no tienen garantías de detección.
+- La evaluación se basa en conjuntos sintéticos generados a partir de plantillas, sin PII real; el rendimiento en datos de producción reales puede diferir.
+- La ventana de contexto es de 512 tokens por segmento, con solapamiento de 256; documentos muy largos requieren segmentación y postprocesado cuidadoso para no perder entidades en los bordes.
+- Los resultados publicados incluyen el postprocesado del paquete `tsuitate`; usar solo el `pipeline` de `transformers` no reproduce las mismas métricas.
+- La tasa de fuga en la categoría MEMBER_ID (4,5 %) y la tasa de falsos positivos en textos confundibles (10 %) son los puntos más débiles declarados.
+- Riesgo de alucinación no aplicable directamente por tratarse de token classification, aunque sí existe riesgo de falsos positivos y falsos negativos en la detección de entidades.
+- La model card no detalla sesgos conocidos, composición exacta del dataset de entrenamiento ni restricciones adicionales más allá de la licencia Apache-2.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/i2bskn/tsuitate-v0.1
-- Repositorio del paquete tsuitate: https://github.com/i2bskn/tsuitate
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-70m
+- Repositorio del paquete `tsuitate`: https://github.com/i2bskn/tsuitate
+- Sitio del autor: https://i2bskn.com
 - Dataset Nemotron-PII-Japan: https://huggingface.co/datasets/nvidia/Nemotron-PII-Japan
-- Dataset aozorabunko-clean: https://huggingface.co/datasets/globis-university/aozorabunko-clean
+- Dataset Aozora Bunko Clean: https://huggingface.co/datasets/globis-university/aozorabunko-clean
 - Modelo comparado Sumi: https://huggingface.co/NagaYu/sumi-ja-pii
-- Corpus de evaluación de Sumi: https://huggingface.co/datasets/NagaYu/sumi-ja-pii-corpus
 - Modelo comparado pii-ja-ner-onnx: https://huggingface.co/ssl-jp/pii-ja-ner-onnx
 - Modelo comparado Privacy Filter: https://huggingface.co/openai/privacy-filter

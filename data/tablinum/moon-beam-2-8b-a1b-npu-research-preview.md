@@ -2,110 +2,109 @@
 
 ## Resumen
 
-Moon-Beam-2-8B-A1B-NPU-Research-Preview es una compilación cuantizada en GGUF Q4_0 del modelo Moon-Beam 2, un transformer de tipo mezcla de expertos (MoE) desarrollado por tablinum. Concretamente, se trata de un build simétrico Q4_0 pensado para descarga en NPU y dispositivos edge, con el mismo diseño que su predecesor Moon-Beam-8B-A1B-NPU. El modelo base es tablinum/Moon-Beam-2-8B-A1B-Research, un retrofit de bucle (loop) de la ronda 2 sobre Moon-Beam 1, entrenado con un adaptador pequeño sobre 14 millones de tokens y una ventana de contexto de 131 000 tokens.
+Moon-Beam 2 · 8B-A1B · Research NPU Q4_0 es una build experimental de cuantización en formato GGUF `Q4_0` del adaptador de investigación Moon-Beam 2, publicada por el usuario tablinum. Se trata de un modelo de arquitectura MoE de aproximadamente 7.900 millones de parámetros totales, de los cuales unos 1.000 millones están activos por token (de ahí la nomenclatura 8B-A1B), derivado de Moon-Beam 1. El modelo base del que parte es tablinum/Moon-Beam-2-8B-A1B-Research, un adaptador pequeño (0,29 % de los parámetros de Moon-Beam 1) entrenado sobre 14 millones de tokens para que la red ejecutase sus capas intermedias dos veces.
 
-El modelo cuenta con 7 893 392 800 parámetros totales, de los cuales solo una fracción se activa por token gracias a su arquitectura MoE (denominación A1B, es decir, aproximadamente 1 000 millones de parámetros activos). Está diseñado para ejecutarse como un modelo de un solo paso (single-pass) en llama.cpp y mlx-lm estándar, aunque el bucle de dos pasadas requiere el script loopmb.py del repositorio de investigación. Su relevancia actual radica en que ofrece un MoE de 8B con contexto largo en un formato cuantizado de 4,48 GB, apto para hardware de consumo y aceleradores NPU.
+El propósito concreto de esta publicación es validar el formato `Q4_0` que consumen las NPU (unidades de procesamiento neuronal), empaquetando los pesos en un único archivo de 4,48 GB con una ventana de contexto de 131.072 tokens. Es relevante ahora porque permite reproducir un experimento temprano de inferencia en NPU y porque el propio autor documenta con transparencia la fidelidad de la cuantización frente a los pesos BF16 originales, con métricas de coincidencia del siguiente token y divergencia KL.
 
-La licencia es MIT, heredada del modelo base inclusionAI/Ling-3.0-tiny, lo que facilita su uso comercial. El modelo está etiquetado como Research Preview y solo soporta inglés de forma declarada. Se recomienda temperatura 1.0, top-p 0.95 y top-k 20 con el modo de razonamiento (thinking) activado, evitando la decodificación greedy por bucles de repetición.
+Los resultados del experimento mostraron que ejecutar las capas intermedias dos veces apenas cambia el rendimiento respecto a una sola pasada, por lo que esta build ejecuta la pasada única. El autor recomienda no usar esta build en producción y remitir a la versión final Moon-Beam 2 GGUF (contexto de 3,1 millones de tokens) o, para NPU en portátiles Snapdragon, a Moon-Beam 1 para Hexagon NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con retrofit de bucle (loop) de dos pasadas en el modelo base |
-| Parametros totales | 7 893 392 800 (aproximadamente 7,9B) |
-| Parametros activos | Aproximadamente 1B (denominación A1B) |
-| Longitud de contexto | 131 000 tokens en el adaptador de investigación; 32 768 tokens en el ejemplo de quickstart; 3M tokens anunciados para la Preview (en entrenamiento) |
-| Tipos de cuantizacion | Q4_0 (este build); el ecosistema incluye GGUF, MLX 4-bit, MLX 8-bit, NVFP4, FP8 y BF16 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | MoE (mixture of experts), derivada de Moon-Beam 1, con capas intermedias ejecutadas una sola pasada |
+| Parametros totales | 7.893.392.800 (aproximadamente 7,9B) |
+| Parametros activos | Aproximadamente 1.000 millones (1B, segun la nomenclatura 8B-A1B) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | GGUF mixta: 306 tensores en Q4_0, 5 tensores en Q4_1, 215 tensores en F32; embeddings y capa de salida en Q4_0 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (archivo unico de 4,48 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con aproximadamente 7,9B parámetros totales y cerca de 1B activos por token. La innovación principal es el bucle (loop) de dos pasadas del modelo base: el trunk se ejecuta dos veces con un adaptador de bucle, lo que permite reutilizar los pesos para un razonamiento más profundo sin aumentar el número de parámetros. Este build concreto es un retrofit de la ronda 2 sobre Moon-Beam 1, entrenado con un adaptador pequeño sobre 14 millones de tokens y una ventana de contexto de 131 000 tokens.
+El modelo es un transformer MoE de inspiración en Moon-Beam 1, con aproximadamente 7,9B de parámetros totales y en torno a 1B activos por token. Esta build concreta incorpora los pesos de un adaptador entrenado sobre 14 millones de tokens (0,29 % de los parámetros de Moon-Beam 1) cuyo objetivo era que la red ejecutase sus capas intermedias dos veces. El experimento comparó Moon-Beam 1 con la pasada única y la doble pasada, observando diferencias mínimas (ARC-Challenge: 90,7 %, 90,7 % y 91,3 %; MMLU: 66,6 %, 67,8 % y 66,6 %; GSM8K: 89,0 %, 87,0 % y 87,0 %). Por ese motivo, esta build ejecuta las capas intermedias una sola vez.
 
-Los routers de banda (band routers) fueron adaptados y el LoRA de la ronda 2 se fusionó en el trunk. En llama.cpp y mlx-lm estándar el modelo funciona como un modelo de un solo paso; el bucle de dos pasadas requiere hoy el script loopmb.py del repositorio de investigación, y se anuncia un runtime nativo con bucle para la Preview. La cuantización Q4_0 es simétrica y está dimensionada para descarga en NPU y edge, con un tamaño de archivo de 4,48 GB. La fidelidad medida del cuantizado es de KLD 0,0260 y Top-1 94,63% en el mix, y KLD 0,0590 y Top-1 88,92% en wiki.
+Los pesos se almacenan en GGUF con cuantización mixta `Q4_0`/`Q4_1`/F32. El autor documenta la fidelidad de esta cuantización frente a los pesos BF16 de investigación: coincidencia del siguiente token del 94,63 % con divergencia KL de 0,0260 en chat, código y matemáticas, y del 88,92 % con divergencia KL de 0,0590 en WikiText. No se documentan en la información disponible detalles sobre RLHF, DPO, composición del dataset ni innovaciones como decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento multi-paso con modo thinking activado (etiquetas think).
-- Arquitectura MoE con aproximadamente 1B parámetros activos, lo que reduce el coste de inferencia por token.
-- Contexto largo de 131 000 tokens en el adaptador de investigación, con 3M tokens anunciados para la Preview.
-- Ejecución en llama.cpp y mlx-lm estándar como modelo single-pass.
-- Ejecución del bucle de dos pasadas mediante el script loopmb.py.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Cuantización Q4_0 optimizada para NPU y dispositivos edge.
-- Soporte de decodificación con temperatura 1.0, top-p 0.95 y top-k 20 recomendados.
+- Generación de texto en ingles con modo de razonamiento (thinking on).
+- Ventana de contexto de 131.072 tokens, adecuada para conversaciones largas y documentos extensos.
+- Inferencia en formato GGUF compatible con llama.cpp estándar.
+- Orientado a inferencia en NPU mediante el formato `Q4_0`, con un archivo único de 4,48 GB.
+- Capacidad de razonamiento mixto demostrada en benchmarks de ARC-Challenge, MMLU y GSM8K (evaluados sobre el adaptador, no sobre este archivo).
+- Uso conversacional (tag `conversational` en el Hub).
+- No se documentan capacidades de tool calling, visión, audio, agentes o multilingüismo distintas del inglés.
 
 ## Casos de uso
 
-- Asistentes conversacionales en edge: el modelo cabe en 4,48 GB en Q4_0 y puede ejecutarse en NPU o dispositivos de consumo, lo que permite asistentes locales sin conexión con contexto de 32 768 tokens.
-- Razonamiento de cadena larga: el modo thinking con bucle de dos pasadas permite tareas de razonamiento multi-paso, como resolución de problemas matemáticos o análisis de documentos extensos.
-- Procesamiento de documentos largos: la ventana de 131 000 tokens del adaptador permite resumir o extraer información de contratos, informes o artículos extensos en una sola pasada.
-- Prototipado de investigación en MoE: al ser un Research Preview con licencia MIT, sirve para experimentar con arquitecturas MoE y bucles de dos pasadas en entornos académicos.
-- Despliegue en hardware NPU: el build Q4_0 está dimensionado para descarga en NPU, lo que facilita la integración en dispositivos con aceleradores dedicados.
-- Evaluación de cuantización: los datos de fidelidad (KLD y Top-1) permiten comparar el impacto de Q4_0 frente a otras cuantizaciones del mismo modelo en pipelines de evaluación.
-- Generación de texto en inglés para herramientas internas: con licencia MIT y formato GGUF, se puede integrar en aplicaciones de escritorio o servidores ligeros mediante llama.cpp.
+- Reproducción de investigación: replicar el experimento de doble pasada de capas intermedias y comparar métricas frente a Moon-Beam 1 usando llama.cpp estándar y los pesos BF16 de referencia.
+- Validación de cuantización Q4_0: medir empíricamente la fidelidad de Q4_0 frente a BF16 en un MoE de 8B-A1B con métricas ya publicadas (94,63 % de coincidencia del siguiente token en chat/código/matemáticas), como base para otras builds NPU.
+- Experimentación en edge / NPU: servir una sola vez un archivo de 4,48 GB en dispositivos con NPU compatible con Q4_0, aunque el autor no ha medido este archivo concreto en NPU.
+- Conversaciones largas en desarrollo: durante desarrollo, probar la ventana de 131K tokens con llama-server usando la configuración recomendada de sampling (temperatura 1.0, top-p 0.95, top-k 20).
+- Inferencia de razonamiento en portátiles con Snapdragon: integrar esta build como referencia cuando se vaya a portar el comportamiento de Moon-Beam 2 a Hexagon NPU, aunque la build recomendada para ese caso es Moon-Beam 1.
+- Banco de pruebas para comparativas de cuantizaciones: utilizar esta build junto a las variantes NVFP4, MLX 4-bit y MLX 8-bit del mismo adaptador para comparar divergencia KL y throughput entre formatos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye datos de fidelidad de la cuantización, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación los datos de fidelidad medidos:
+El autor publica resultados del adaptador (Moon-Beam 1 / Research), no de este archivo GGUF concreto. Las métricas son porcentaje de acierto:
 
-| Metrica | Valor |
-|---|---|
-| KLD (mix) | 0,0260 |
-| Top-1 (mix) | 94,63% |
-| KLD (wiki) | 0,0590 |
-| Top-1 (wiki) | 88,92% |
+| Modelo | ARC-Challenge | MMLU | GSM8K |
+|---|---:|---:|---:|
+| Moon-Beam 1 | 90,7 % | 66,6 % | 89,0 % |
+| Research build, una pasada | 90,7 % | 67,8 % | 87,0 % |
+| Research build, dos pasadas | 91,3 % | 66,6 % | 87,0 % |
 
-La model card referencia resultados de razonamiento de la ronda 2 para ARC-C, MMLU y GSM8K en la página del modelo base, pero no se incluyen los valores numéricos en la información disponible. No se han publicado resultados de benchmarks de tareas en la información disponible.
+Fidelidad de cuantización de este archivo frente a los pesos BF16:
+
+| Texto | Coincidencia siguiente token | Divergencia KL |
+|---|---:|---:|
+| Chat, código y matemáticas | 94,63 % | 0,0260 |
+| WikiText | 88,92 % | 0,0590 |
+
+No hay benchmarks de este archivo GGUF concreto ejecutado en NPU ni comparativas publicadas con modelos de terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_0 ocupa 4,48 GB, por lo que se requieren al menos unos 5-6 GB de memoria para el modelo más overhead de contexto.
-- GPU recomendadas: no disponible de forma explícita; el build está orientado a NPU y edge, y también puede ejecutarse en GPU de consumo.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4090) en Q4_0.
-- Opciones de despliegue: llama.cpp (llama-cli), mlx-lm, y el script loopmb.py para el bucle de dos pasadas; se anuncia un runtime nativo con bucle para la Preview.
-- Latencia y throughput estimados: no disponible.
+- Tamaño de archivo: 4,48 GB en GGUF, lo que permite inferencia en portátiles y equipos consumer con 8 GB de RAM o VRAM o más.
+- GPUs consumer: cabe holgadamente en RTX 3060/4060 (8-12 GB) y con margen amplio en RTX 4070/4080/4090 y GPUs Apple Silicon con 8 GB unificados o más (existen builds MLX 4-bit y 8-bit del mismo adaptador).
+- GPUs de servidor: A100, H100 y similares con soporte para llama.cpp o vLLM mediante formato GGUF; no se documentan cifras de throughput ni latencia.
+- Despliegue: llama.cpp (`llama-server -m Moon-Beam-2-8B-A1B-RP-Q4_0.gguf -c 32768 --temp 1.0 --top-p 0.95 --top-k 20`), tenga en cuenta que no se ha probado en NPU Snapdragon.
+- Recomendaciones de sampling: temperatura 1.0, top-p 0.95, top-k 20, thinking activado; evitar decodificación greedy o temperaturas bajas por riesgo de bucles de repetición; reservar al menos 32K tokens de salida para problemas difíciles.
+- No se documentan cifras de latencia, throughput ni consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B-NPU-Research-Preview | 7,9B | ~1B | 131K (adaptador); 32K en quickstart | MIT | GGUF Q4_0 |
-| Moon-Beam-8B-A1B (versión 1) | ~8B | ~1B | no disponible | MIT | BF16, GGUF, FP8, MLX |
-| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | no disponible | MIT | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
+|---|---|---|---|---:|---|
+| Moon-Beam 2 Research NPU (esta build) | 7,9B totales / ~1B activos | 131K | ARC-C 90,7 %, MMLU 67,8 %, GSM8K 87,0 % (una pasada, adaptador) | MIT | Research preview, no recomendado para uso diario |
+| Moon-Beam 2 GGUF (versión final) | 7,9B totales / ~1B activos | 3,1M | No disponible en la informacion | MIT | Recomendado para conversaciones largas en GPU pequeña, archivo mínimo 2,08 GB |
+| Moon-Beam 1 GGUF | 8B / ~1B activos | 131K | ARC-C 90,7 %, MMLU 66,6 %, GSM8K 89,0 % | MIT | Archivo mínimo 2,14 GB; recomendado para datos con librería de consulta |
+| Moon-Beam 1 NPU (Hexagon) | 8B / ~1B activos | 131K | No disponible en la informacion | MIT | Recomendado para NPU Snapdragon |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés de forma declarada; no se garantiza un rendimiento adecuado en otros idiomas.
-- Es un Research Preview: el adaptador de bucle se entrenó con solo 14 millones de tokens, lo que puede limitar la calidad frente a la versión Preview completa.
-- El bucle de dos pasadas no funciona en llama.cpp estándar; requiere el script loopmb.py hasta que se publique el runtime nativo.
-- No se debe usar decodificación greedy (temperatura 0) ni temperaturas bajas, ya que provocan bucles de repetición en razonamiento largo.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de sesgo.
-- La ventana de contexto de 3M tokens corresponde a la Preview en entrenamiento, no a este build.
-- Aunque la licencia es MIT, se debe verificar el cumplimiento de la licencia del modelo base inclusionAI/Ling-3.0-tiny para uso comercial.
-- El repositorio tiene 0 likes y 2145 descargas, lo que indica una adopción limitada y poca validación comunitaria.
+- No se han medido datos de NPU para este archivo; las cifras de velocidad y batería de la página de Moon-Beam 1 corresponden a ese modelo.
+- Esta build no supera a Moon-Beam 1 en rendimiento; el propio autor lo indica como motivo para no usarla en producción.
+- La ventana es de 131K tokens, frente a los 3,1M de la versión final.
+- Recomendación explícita del autor: usar la build final Moon-Beam 2 GGUF o, para NPU Snapdragon, Moon-Beam 1 NPU; esta página existe solo para reproducir el experimento.
+- Riesgo de bucles de repetición en razonamiento largo si se usa decodificación greedy o temperatura baja; usar temperatura 1.0, top-p 0.95 y top-k 20.
+- Solo inglés; no se documenta soporte multilingüe.
+- Sesgos y tasas de alucinación: no documentados en la información disponible.
+- Licencia MIT sin aparentes restricciones de uso comercial, aunque la condición de "research preview" implica que el autor no la respalda para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
-- Modelo base de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
-- GGUF del release: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- GGUF de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
-- MLX 4-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
-- MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
-- NVFP4: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
-- Checkpoint 1 GGUF (stage 1): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
-- Moon-Beam 1 BF16: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Modelo base / adaptador: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Versión final GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Versión Moon-Beam 1 NPU Snapdragon: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
 - Moon-Beam 1 GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Moon-Beam 1 FP8: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-FP8
-- Moon-Beam 1 MLX: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX
-- Moon-Beam 1 NPU: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
-- Librería Tablinum-3: https://huggingface.co/datasets/tablinum/tablinum-3
-- Runner terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Modelo base Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Variantes del mismo adaptador:
+  - GGUF Research: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+  - NVFP4 Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
+  - MLX 4-bit Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
+  - MLX 8-bit Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
+  - Checkpoint 1 GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
+  - Pesos completos Moon-Beam 2: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B

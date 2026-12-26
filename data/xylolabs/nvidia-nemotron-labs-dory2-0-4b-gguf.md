@@ -2,103 +2,107 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF es la version cuantizada en formato GGUF del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 de NVIDIA, publicada por Xylolabs. Se trata de un modelo de lenguaje de 4.116.202.816 parametros (aproximadamente 4B) con una arquitectura poco habitual: un modelo híbrido "looped" basado en Gated Delta Product (GDP) y atencion, en el que un bloque compartido de 24 capas se aplica entre una y cuatro veces por token. Esta recurrencia elástica permite intercambiar velocidad por precision en inferencia sin cambiar de fichero de pesos.
+NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF es la version cuantizada en formato GGUF del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 de NVIDIA, publicada por Xylolabs. El modelo base es un language model de 4B parametros con arquitectura hibrida de gated delta product (GDP) y atencion, disenado como "looped model": un bloque de capas compartido se aplica repetidamente entre 1 y 4 veces por token, de modo que la computa de inferencia se puede escalar en tiempo de ejecucion sin anadir parametros.
 
-El modelo esta orientado a razonamiento de proposito general con una huella pequena, soporta contextos de hasta 256K tokens y esta entrenado unicamente en ingles. La version GGUF esta pensada para llama.cpp y emplea cuantizacion con imatrix, ofreciendo desde Q8_0 (4,39 GB) hasta IQ3_XXS (1,83 GB), lo que permite ejecutarlo en GPU de consumo e incluso en equipos con poca memoria.
+Esta variante GGUF esta pensada para su uso en llama.cpp y aporta cuantizaciones con imatrix y GPTQ (reconstruidas el 24 de diciembre de 2026). El modelo resolveria la necesidad de razonamiento de proposito general con una huella de memoria reducida (desde 1,83 GB en IQ3_XXS hasta 4,39 GB en Q8_0) y una ventana de contexto de hasta 256K tokens. Es relevante ahora porque NVIDIA ha liberado el checkpoint bajo licencia OpenMDW-1.1 y porque permite desplegar un modelo con modo de razonamiento en equipos de consumo, aunque requiere una build especifica de llama.cpp (PR 32766) no incluida en las releases oficiales.
 
-Su relevancia actual radica en dos factores: por un lado, valida una arquitectura alternativa a los transformers densos y MoE que reduce el coste de memoria manteniendo capacidad de razonamiento; por otro, la cuantizacion GGUF bien documentada (con metricas de divergencia KL frente al BF16) facilita su despliegue local. No obstante, requiere compilar una rama especifica de llama.cpp, ya que ninguna release oficial lo soporta todavia.
+El idioma soportado es exclusivamente ingles y el soporte de tool calling, vision o audio no se documenta en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped hybrid Gated Delta Product (GDP) + atencion, con bloque compartido de 24 capas aplicado de 1 a 4 veces por token |
-| Parametros totales | 4.116.202.816 (aproximadamente 4B) |
-| Parametros activos | no disponible (no es MoE; el bloque compartido se reutiliza en bucle) |
-| Longitud de contexto | Hasta 256K tokens (la configuracion de ejemplo del servidor usa 32.768) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M, IQ3_XXS (imatrix) |
+| Arquitectura | Looped hybrid gated delta product (GDP) + attention, con Elastic Latent Recurrence |
+| Parametros totales | 4.116.202.816 (4B) |
+| Parametros activos | No disponible (no es MoE; el bloque de capas se comparte y se repite) |
+| Longitud de contexto | Hasta 256K tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M, IQ3_XXS |
 | Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW-1.1 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF (modelo base en BF16: safetensors) |
+| Licencia | OpenMDW-1.1 (modelo base: other / openmdw-1.1) |
+| Formato de pesos | GGUF (modelo base en safetensors/BF16) |
 
 ## Arquitectura y entrenamiento
 
-Dory2.0-4B emplea una arquitectura hibrida que combina Gated Delta Product (GDP) con atencion y un mecanismo de "Elastic Latent Recurrence": un bloque compartido de 24 capas se ejecuta entre una y cuatro veces por token. El numero de bucles se controla en tiempo de inferencia mediante el parametro `dory2.num_loops` (valores 1 a 4; por defecto 4, aunque NVIDIA recomienda empezar con 2). Esto convierte el modelo en una especie de "modelo de profundidad variable": mas bucles implican mas computo y, segun las metricas publicadas, menor divergencia respecto al BF16 en el mismo numero de bucles.
+Dory2.0 esta construido sobre una arquitectura hibrida que combina Gated DeltaProduct (GDP) con atencion, y se entrenamiento con Elastic Latent Recurrence. La innovacion principal es el bucle de capas compartido: el modelo aplica un bloque comun entre una y cuatro veces por token, lo que incrementa la computa por token sin aumentar el numero de parametros. El numero de bucles se configura en tiempo de inferencia mediante la clave `dory2.num_loops` (valores de 1 a 4; valor por defecto 4, si bien NVIDIA recomienda 2), lo que permite a un unico checkpoint servir a distintos presupuestos de computa.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card original de NVIDIA tiene marcadores TODO en las fechas de corte de los datos. La cuantizacion se ha realizado con imatrix (importancia matricial) para minimizar la perdida de calidad en bits bajos, y se publican metricas de divergencia KL y acuerdo top-1 frente al modelo BF16 medidos sobre WikiText-2, chat, coreano y codigo en una NVIDIA H200.
+La version GGUF de Xylolabs usa imatrix y GPTQ para construir las cuantizaciones, con interoperabilidad especifica en llama.cpp mediante el PR 32766. No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, las fechas de corte de los datos de preentrenamiento o postentrenamiento (figuran como "TODO" en la model card), ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con modo de razonamiento activable (`--reasoning on`).
-- Razonamiento de proposito general con huella de memoria reducida, segun la model card ("General-purpose reasoning on a small footprint").
-- Profundidad de computo ajustable en inferencia (1 a 4 bucles) para equilibrar latencia y precision.
-- Contexto largo de hasta 256K tokens, adecuado para documentos extensos y conversaciones multi-turno.
-- Capacidad de codigo: la evaluacion de cuantizacion incluye texto de codigo entre los dominios medidos.
-- Capacidad multilingue limitada: solo ingles declarado, aunque las metricas de KL incluyen texto en coreano como dominio de control.
-- No se documenta soporte de tool calling, function calling ni vision en la informacion disponible.
+- Generacion de texto en ingles.
+- Razonamiento de proposito general, con modo de razonamiento activable mediante `--reasoning on` en llama.cpp.
+- Generacion de codigo: la model card incluye instrucciones para agentes de programacion que ejecutan el modelo en llama.cpp.
+- Modo "thinking"/razonamiento con etiquetas think gestionado por el template Jinja (`--jinja`).
+- Escalado de computa en inferencia mediante el numero de bucles (1 a 4), ajustable sin recargar pesos.
+- Conversacional (pipeline tag: text-generation, tags conversational).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento local en equipos con GPU de consumo: con Q4_K_M (2,69 GB) el modelo cabe en GPUs de 8 GB o menos y permite ejecutar tareas de razonamiento sin depender de la nube, ajustando `num_loops` a 2 para reducir latencia.
-- Asistente conversacional de contexto largo: los 256K tokens de ventana permiten mantener conversaciones multi-turno o analizar documentos extensos en ingles sin truncar el historial.
-- Generacion y revision de codigo en local: el modelo se ha evaluado sobre texto de codigo y puede integrarse en editores o scripts de revision, aunque sin tool calling documentado.
-- Despliegue en portatiles Apple Silicon: la model card incluye instrucciones de compilacion para Mac, lo que permite ejecutar el modelo cuantizado (IQ4_XS o Q3_K_M) en memoria unificada.
-- Servidor OpenAI-compatible: `llama-server` expone el endpoint `/v1`, de modo que el modelo puede sustituir a una API remota en prototipos internos con `--jinja` y modo razonamiento.
-- Evaluacion de arquitecturas looped: investigadores pueden comparar el efecto del numero de bucles (1, 2 o 4) sobre la calidad con un mismo fichero de pesos, algo util para estudiar recurrencia latente.
-- Entornos con memoria muy limitada: las variantes IQ3_XXS (1,83 GB) e IQ3_M (2,05 GB) permiten ejecutar el modelo en equipos con 4 GB de VRAM o menos, a costa de mayor divergencia KL.
+- Razonamiento en equipos de consumo: con cuantizacion Q4_K_M (2,69 GB) el modelo cabe en GPUs de 4-8 GB de VRAM y ofrece modo de razonamiento, util para asistentes locales de analisis de texto.
+- Generacion de codigo asistida por agentes: la model card incluye un flujo para que un agente de programacion compile llama.cpp con el PR 32766 y levante un servidor; puede usarse en pipelines locales de revision o generacion de codigo.
+- Procesamiento de documentos largos: la ventana de hasta 256K tokens permite resumir o consultar documentos extensos en una sola pasada, aunque conviene verificar el rendimiento real a esa longitud.
+- Analisis conversacional multi-turno: con `--jinja --reasoning on` y bucle 2, puede servir como backend de chat local con historial extenso.
+- Investigacion sobre modelos con bucle: es una referencia practica para estudiar como el numero de bucles afecta a la KL divergencia y al coste de inferencia (la model card mide KL a 1, 2 y 4 loops).
+- Despliegue en memoria limitada: las cuantizaciones IQ3_M (2,05 GB) e IQ3_XXS (1,83 GB) permiten ejecutar el modelo en hardware con poca RAM o VRAM, con mayor degradacion de precision.
+- Evaluacion de cuantizaciones: BENCHMARKS.md compara 40 ficheros y metricas de KL y Top-1 frente a BF16, util para seleccionar el nivel de cuantizacion adecuado en produccion.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de la cuantizacion frente al BF16 (divergencia KL media sobre WikiText-2, chat, coreano y codigo; acuerdo top-1; y un test de 35 respuestas cortas a 2 bucles, donde BF16 acierta 35/35):
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. La model card si publica metricas de fidelidad de la cuantizacion frente al modelo BF16 (KL divergence media sobre WikiText-2, chat y texto retenido; Top-1 de acuerdo a 2 loops), medidas en una H200:
 
-| Cuantizacion | Tamano | KL 1 bucle | KL 2 bucles | KL 4 bucles | Top-1 (2 bucles) | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 4,39 GB | 0,0012 | 0,0013 | 0,0013 | 98,38% | 35/35 |
-| Q6_K | 3,39 GB | 0,0031 | 0,0031 | 0,0030 | 97,40% | 34/35 |
-| Q5_K_M | 3,03 GB | 0,0063 | 0,0061 | 0,0058 | 96,61% | 35/35 |
-| Q4_K_M | 2,69 GB | 0,0135 | 0,0126 | 0,0118 | 95,00% | 35/35 |
-| IQ4_XS | 2,40 GB | 0,0248 | 0,0230 | 0,0221 | 93,07% | 35/35 |
-| Q3_K_M | 2,29 GB | 0,0332 | 0,0315 | 0,0307 | 92,07% | 35/35 |
-| IQ3_M | 2,05 GB | 0,0547 | 0,0511 | 0,0489 | 90,04% | 35/35 |
-| IQ3_XXS | 1,83 GB | 0,1014 | 0,0946 | 0,0906 | 86,58% | 35/35 |
+| Cuantizacion | Tamano | KL, 1 loop | KL, 2 loops | KL, 4 loops | Top-1, 2 loops |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs Q8_0 | 4,39 GB | 0,0010 | 0,0010 | 0,0010 | 98,5% |
+| Xylolabs Q6_K | 3,39 GB | 0,0023 | 0,0022 | 0,0022 | 97,7% |
+| Xylolabs Q5_K_M | 3,03 GB | 0,0041 | 0,0038 | 0,0038 | 97,2% |
+| Xylolabs Q4_K_M | 2,69 GB | 0,0087 | 0,0082 | 0,0081 | 96,0% |
+| Xylolabs IQ4_XS | 2,40 GB | 0,0203 | 0,0190 | 0,0175 | 94,0% |
+| Xylolabs Q3_K_M | 2,29 GB | 0,0238 | 0,0226 | 0,0220 | 93,3% |
+| Xylolabs IQ3_M | 2,05 GB | 0,0439 | 0,0402 | 0,0374 | 91,0% |
+| Xylolabs IQ3_XXS | 1,83 GB | 0,0842 | 0,0754 | 0,0695 | 88,1% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Xylolabs afirma que cada tamano tiene menor KL que los ficheros de otros publicadores del mismo tamano (0,0082 frente a 0,0174 en Q4_K_M). No se aportan resultados de tareas downstream para comparar con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,83 GB (IQ3_XXS) y 4,39 GB (Q8_0) solo para los pesos; hay que sumar la cache KV, que con contexto de 32K y arquitectura hibrida GDP puede ser considerable.
-- GPU recomendadas: NVIDIA H200 es la plataforma usada para medir la divergencia KL; cualquier GPU con CUDA y al menos 4-6 GB de VRAM puede ejecutar las cuantizaciones bajas.
-- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB (RTX 3060, RTX 4060, RTX 4070) con Q4_K_M o inferiores; Q8_0 requiere unos 6 GB o mas.
-- Opciones de despliegue: llama.cpp exclusivamente por ahora. Ninguna release oficial lo soporta; hay que compilar la rama `nemotron-academia` del fork de shan18 en el commit `c7a2009584dce855eb7dece379010e89f1ceb521` (PR 32766 abierto en ggml-org/llama.cpp). El servidor se lanza con `llama-server -hf Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF:Q4_K_M -c 32768 --jinja --reasoning on --override-kv dory2.num_loops=int:2`.
-- Latencia y throughput estimados: no disponible. El coste computacional escala con el numero de bucles (1 a 4), por lo que 2 bucles es el punto de partida recomendado por NVIDIA.
-- Compilacion en Mac: la model card remite a las instrucciones de la card de NVIDIA para Apple Silicon.
+- VRAM estimada: entre 1,83 GB (IQ3_XXS) y 4,39 GB (Q8_0) solo para los pesos; la recomendacion practica es anadir margen para la cache KV dada la ventana de hasta 256K tokens.
+- GPU recomendadas: la model card cita mediciones en una NVIDIA H200 para la evaluacion de KL; la build de llama.cpp usa `GGML_CUDA=ON`, por lo que es compatible con GPUs NVIDIA CUDA.
+- Consumer GPU: si, cabe en GPUs de consumo de 4-8 GB de VRAM con cuantizaciones Q4_K_M o inferiores; las variantes Q3/IQ3 estan pensadas para memoria limitada.
+- Mac: la model card indica usar la build de Apple Silicon del modelo base de NVIDIA.
+- Despliegue: llama.cpp (obligatorio compilar el PR 32766; ninguna release oficial ejecuta aun este modelo), mediante llama-server. Para la version BF16 puede usarse el ecosistema estandar de transformers, pero no se detallan comandos.
+- Latencia y throughput: no disponibles. El coste de inferencia escala con el numero de bucles (1 a 4), de modo que el usuario puede intercambiar precisión/calidad por velocidad.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de modelos de ~4B con contexto largo y enfoque de razonamiento, pero no hay cifras que permitan compararlo con alternativas concretas (por ejemplo, modelos de 3-4B densos o MoE). La comparativa de cuantizaciones dentro del propio modelo (tabla de benchmarks) es el unico dato cuantitativo disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF (este) | 4B | 256K | OpenMDW-1.1 | GGUF via Hugging Face, requiere llama.cpp PR 32766 | Looped, 1-4 bucles configurables |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4B | 256K | OpenMDW-1.1 | BF16 en Hugging Face | Modelo base en precision completa |
+| Otros ficheros GGUF de terceros del mismo modelo | 4B | 256K | OpenMDW-1.1 | no disponible | Xylolabs afirma menor KL a igual tamano (0,0082 vs 0,0174 en Q4_K_M) |
+
+No se dispone en la informacion proporcionada de modelos alternativos de la misma categoria (mismo tamano o misma tarea) con especificaciones verificables para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no hay soporte multilingue declarado, aunque se han medido dominios en coreano para la evaluacion de cuantizacion.
-- Requiere compilacion manual de llama.cpp: ninguna release oficial ejecuta el modelo todavia; el PR 32766 sigue abierto, lo que supone un riesgo para produccion.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de veracidad ni benchmarks de razonamiento.
-- Las cuantizaciones por debajo de 4,5 bpw (Q3_K_M, IQ3_M, IQ3_XXS) estan destinadas a entornos con memoria limitada y presentan divergencias KL notablemente mayores (hasta 0,1014 en IQ3_XXS a 1 bucle).
-- El numero de bucles afecta a la calidad: los valores de KL y top-1 varian segun se usen 1, 2 o 4 bucles, y el valor por defecto (4) es mas lento que el recomendado (2).
-- Licencia OpenMDW-1.1: es una licencia de pesos abiertos con terminos propios; conviene revisar el fichero LICENSE y NOTICE antes de uso comercial.
-- Sin soporte documentado de tool calling, function calling ni vision, lo que limita su uso en pipelines de agentes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del rendimiento real.
+- Solo soporta ingles; el rendimiento en castellano no esta documentado.
+- No hay soporte documentado de tool calling, vision ni audio.
+- La ejecucion requiere una build especifica de llama.cpp (PR 32766); las releases oficiales no ejecutan este modelo aun, lo que complica el despliegue en produccion.
+- Las cuantizaciones por debajo de 4,5 bpw (Q3_K_M, IQ3_M, IQ3_XXS) estan destinadas a entornos con restriccion de memoria y muestran una degradacion notable (KL hasta 0,0842 en IQ3_XXS).
+- No se documentan datos de entrenamiento, fechas de corte ni procedimiento de alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos y riesgos de alucinacion.
+- Licencia OpenMDW-1.1: conviene revisar las condiciones del acuerdo antes de uso comercial; la model card remite a LICENSE y NOTICE.
+- El numero de bucles por defecto (4) no es el recomendado por NVIDIA (2); un uso con el valor por defecto puede aumentar latencia sin mejoras documentadas de calidad.
+- No hay resultados de benchmarks downstream (MMLU, HumanEval, GSM8K) que permitan juzgar la calidad absoluta del modelo.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Pagina de desarrollador de Nemotron: https://developer.nvidia.com/nemotron
-- Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
+- Pagina del desarrollador Nemotron: https://developer.nvidia.com/nemotron
+- Discord NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Texto de la licencia OpenMDW-1.1: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
-- Fork de llama.cpp con soporte (rama nemotron-academia): https://github.com/shan18/llama.cpp
+- Texto de la licencia: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
 - PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/32766
-- Repositorio de Xylolabs (assets y herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/blob/main/accuracy-by-size.csv
-- Paper referenciado (arXiv:2610.12582): https://arxiv.org/abs/2610.12582
+- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper referenciado en tags: arxiv:2610.12582 (no se incluye URL directa en la informacion disponible)

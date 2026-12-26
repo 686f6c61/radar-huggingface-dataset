@@ -1,107 +1,99 @@
 # puranikyashaswinsharma/qwen4-35b-a3b-ferrotensor-q4
 
 ## Resumen
+`qwen4-35b-a3b-ferrotensor-q4` es una cuantización a 4 bits del modelo Qwen4-35B-A3B, un transformer MoE (mixture of experts) desarrollado por Qwen, publicada por el usuario `puranikyashaswinsharma` en formato propietario de Ferrotensor (GGUF con extension `.ft.gguf`). El modelo base tiene 35.000 millones de parámetros totales, con 3.000 millones activos por token, y cada capa dispone de 256 expertos de los que se activan 8 por token.
 
-Qwen4-35B-A3B en cuantización de 4 bits para Ferrotensor es una conversión del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario puranikyashaswinsharma. Se distribuye como un único archivo GGUF de 32,3 GB y está pensada para ejecutarse con Ferrotensor, un motor de inferencia en Rust con soporte para Metal y Vulkan que aplica carga selectiva de expertos desde SSD para reducir los requisitos de memoria.
+El objetivo de esta publicación es permitir ejecutar un modelo de 35B en equipos con solo 8 GB de memoria RAM o VRAM, mediante un esquema de streaming de expertos desde SSD gestionado por Ferrotensor. El repositorio ocupa 32,3 GB, repartidos en un único archivo de pesos.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token. Cada capa contiene 256 expertos y cada token utiliza 8 de ellos, lo que permite mantener solo una parte en memoria y leer el resto del almacenamiento cuando se necesita. Con esta estrategia, la ficha del autor indica que el modelo funciona en equipos con 8 GB de memoria.
-
-Su relevancia radica en que demuestra inferencia de un MoE de 35B en hardware de consumo, con velocidades de entre 3,8 y 4,1 tokens por segundo en un Apple M2 MacBook Air de 8 GB y de 1,2 a 9,4 tokens por segundo en una NVIDIA L4 bajo Linux. La calidad se mantiene en matemáticas, código y conocimiento, pero el autor advierte de un deterioro claro en llamadas a herramientas.
+Es relevante porque demuestra una estrategia de despliegue para modelos MoE de gran tamaño en hardware de consumo: en un Apple M2 MacBook Air con 8 GB se miden entre 12 y 26 tokens por segundo en modo rápido, y entre 3 y 7 tokens por segundo en modo exacto. La cuantización y el streaming sacrifican calidad en tool calling, pero mantienen el nivel del modelo original en matemáticas, código y conocimiento general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) |
-| Parametros totales | 35B (según el nombre del modelo base) |
-| Parametros activos | 3B por token (según el nombre del modelo base) |
+| Arquitectura | Transformer MoE (mixture of experts), 256 expertos por capa, 8 activos por token |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (Q4), con modo rápido opcional en Ferrotensor |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único de 32,3 GB, extensión .ft.gguf) |
+| Tipos de cuantizacion | 4 bits (formato de pesos Ferrotensor, extension `.ft.gguf`) |
+| Idiomas soportados | inglés (`en` en metadatos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF propietario de Ferrotensor (`.ft.gguf`), 32,3 GB en un archivo |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Libreria | ferrotensor |
+| Descargas / likes | 154 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B sigue una arquitectura MoE con 256 expertos por capa y 8 expertos activados por token, lo que da un ratio de activación de 8/256. Con 35B parámetros totales y 3B activos, el coste de cómputo por token se sitúa en el orden del submilardo de parámetros denso, mientras que la capacidad de representación corresponde a un 35B.
 
-La arquitectura corresponde al modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos. Según la model card, cada capa dispone de 256 expertos y cada token activa 8. Esta conversión no modifica la arquitectura: aplica una cuantización de 4 bits y la empaqueta en un único archivo GGUF para el motor Ferrotensor.
-
-El motor Ferrotensor implementa carga selectiva de expertos: mantiene un número configurable de expertos por capa en memoria (`--expert-slots`) y lee del SSD los restantes cuando son necesarios. El modo rápido (`--fast`) omite parte de los expertos menos relevantes y aplica decodificación especulativa, escribiendo varios tokens por paso cuando las predicciones son correctas. Según el autor, en modo rápido el modelo eligió el mismo siguiente token que en modo normal en el 91 % de las posiciones sobre 1.850 tokens, con un 98 % en matemáticas, un 95 % en código y un 85 % en explicaciones.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
+La cuantización a 4 bits reduce los pesos a un único archivo de 32,3 GB en formato Ferrotensor. El motor Ferrotensor aplica dos mecanismos: streaming de expertos desde SSD (mantiene un número configurable de expertos por capa en memoria, `--expert-slots`, y lee el resto del disco cuando se necesitan) y, en modo rápido, prediction de tokens (decodificación especulativa) junto con selección parcial de expertos (lee solo los más relevantes y omite el resto). No se dispone de datos sobre el dataset de entrenamiento, el número de tokens vistos, la composición de los datos ni si el modelo base pasó por RLHF o DPO; esa información no está incluida en la documentación proporcionada.
 
 ## Capacidades
-
-- Generación de texto en inglés.
-- Razonamiento, matemáticas y conocimiento general, con calidad comparable al modelo original según el autor.
-- Generación de código, con calidad comparable al modelo original según el autor.
-- Llamadas a herramientas (tool calling): el autor señala un rendimiento claramente peor que el modelo original.
-- Modo rápido con decodificación especulativa y omisión selectiva de expertos.
-- Servidor compatible con la API de chat completions de OpenAI mediante `ferrotensor serve`.
-- Soporte de conversaciones multi-turno en el chat interactivo (`/reset` para reiniciar).
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto en inglés, con foco en razonamiento, matemáticas, código y conocimiento general (nivel equivalente al modelo original, según el autor).
+- Modo exacto y modo rápido: el modo rápido omite parte de los expertos y especula tokens; el modo exacto espera a todos los expertos para cada token.
+- Tool calling / function calling: soportado, aunque con calidad claramente inferior al original.
+- Razonamiento multietapa y uso en agentes: no documentado explícitamente en la model card más allá de la mención al tool calling.
+- Idiomas: solo se declara inglés.
+- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles en la documentación.
+- Servidor compatible con la API de OpenAI chat completions en `http://127.0.0.1:8790/v1` (una petición a la vez, en modo exacto, sin autenticación).
 
 ## Casos de uso
-
-- Inferencia local de un MoE de 35B en un portátil con 8 GB de memoria: el modelo permite ejecutar un modelo de gran tamaño en un Apple M2 MacBook Air mediante carga selectiva de expertos desde SSD, a unas 4 tokens por segundo en modo normal.
-- Servidor local compatible con OpenAI: `ferrotensor serve` expone un endpoint en `http://127.0.0.1:8790/v1` con el nombre de modelo `qwen4-35b-a3b`, útil para integrar el modelo en aplicaciones locales que ya hablan el protocolo de chat completions.
-- Asistencia en matemáticas y código en entornos sin GPU de gran memoria: el modo normal mantiene una calidad cercana al original en estas tareas, lo que permite usarlo para resolución de problemas y generación de código en equipos modestos.
-- Prototipado y experimentación con arquitecturas MoE: el proyecto Ferrotensor y esta conversión sirven para evaluar estrategias de offloading de expertos y decodificación especulativa sobre hardware de consumo.
-- Despliegue en servidores con GPU de gama profesional: en una NVIDIA L4 de 24 GB bajo Linux con Vulkan, el modelo ocupa entre 2,5 y 2,7 GB de VRAM y alcanza entre 1,2 y 9,4 tokens por segundo, adecuado para pruebas de concepto en infraestructura existente.
-- Evaluación de compromisos precisión-velocidad: el modo rápido permite medir el impacto de la omisión de expertos y la decodificación especulativa frente al modo normal en tareas de matemáticas, código y explicaciones.
-- Generación de texto en inglés en flujos por lotes de baja concurrencia: el servidor atiende una petición cada vez, por lo que encaja en cargas de trabajo secuenciales de un solo usuario.
+- Asistentes locales en portátiles con 8 GB de memoria: ejecutar un MoE de 35B con 3B activos a 12-26 tokens por segundo en un M2 MacBook Air permite tener un chat privado sin conexión a internet, leyendo expertos del SSD.
+- Desarrollo asistido de código en máquinas sin GPU dedicada: el autor reporta que la calidad en código mantiene el nivel del original, por lo que sirve para autocompletado, explicación de fragmentos y generación de funciones en local.
+- Investigación y evaluación de cuantización: el modelo es un caso de estudio de cuantización 4 bits con streaming de expertos, útil para medir la pérdida de calidad respecto al modelo base (el autor reporta 91% de coincidencia de token en modo rápido frente a exacto; 98% en matemáticas y 95% en código).
+- Integración en scripts y pipelines mediante API local: el servidor `ferrotensor serve` expone chat completions compatible con OpenAI, lo que permite sustituir clientes que ya usan esa API en entornos de desarrollo.
+- Prototipado de aplicaciones de agente con presupuestos reducidos de memoria: admitir tool calling, aunque degradado, permite construir prototipos y validar flujos antes de migrar a hardware mayor.
+- Educación y divulgación sobre modelos MoE: con 256 expertos y activación 8/256, el modelo permite explicar en la práctica el funcionamiento de routing y activación parcial de expertos.
+- Análisis de texto y matemáticas fuera de línea: el modo exacto con temperatura 0,7, top-p 0,8 y top-k 20 y hasta 512 tokens de salida ofrece respuestas consistentes para problemas matemáticos y preguntas de conocimiento.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible. Los únicos datos cuantitativos provienen de las mediciones del autor:
 
-No se han publicado resultados de benchmarks en la información disponible. El autor aporta únicamente mediciones de velocidad y una estimación de coincidencia de tokens del modo rápido frente al modo normal:
-
-| Maquina | Configuracion | Tokens por segundo |
-|---|---|---|
-| Apple M2 MacBook Air, 8 GB | chat normal, release 0.7.5 | 3,8 a 4,1 |
-| Apple M2 MacBook Air, 8 GB | modo rápido, dos ejecuciones | 11,7 a 25,6 |
-| Apple M2 MacBook Air, 8 GB | modo rápido, respuesta de 1.024 tokens | 24,4 y 23,0 |
-| NVIDIA L4 (24 GB), Linux, Vulkan | chat normal, dos máquinas | 1,2 a 9,4 |
-
-Coincidencia del modo rápido con el modo normal sobre 1.850 tokens: 91 % global, 98 % en matemáticas, 95 % en código y 85 % en explicaciones.
+| Metrica | Valor |
+|---|---|
+| Velocidad M2 MacBook Air 8 GB, modo rapido | 12-26 tokens/s |
+| Velocidad M2 MacBook Air 8 GB, modo exacto | 3-7 tokens/s (con `--expert-slots 8`) |
+| Velocidad M2 con 32 slots de expertos | 3,1-6,6 tokens/s, unos 4,6 GB de memoria |
+| Velocidad NVIDIA L4 (Linux), modo exacto | 1,2-9,4 tokens/s |
+| Memoria en M2, modo rapido | ~4,9 GB |
+| Memoria en M2, modo exacto | 2,9-3,6 GB |
+| Memoria en NVIDIA L4, modo exacto | 2,5-2,7 GB |
+| Coincidencia de token modo rapido vs exacto (1.850 tokens) | 91% global; 98% matematicas; 95% codigo; 85% explicaciones |
+| Latencia primera respuesta M2, modo rapido | 2-6 segundos |
 
 ## Requisitos de hardware
-
-- Memoria: 8 GB de RAM como mínimo según el autor; en Mac el chat ocupa unos 2,6 GB y el modo rápido unos 4,9 GB. Con `--expert-slots 32` el programa consume 4,1 GB.
-- VRAM en GPU discreta: entre 2,5 y 2,7 GB en una NVIDIA L4 de 24 GB.
-- Almacenamiento: 35 GB libres en un SSD rápido.
-- Plataformas: Mac con Apple silicon (Metal) o PC Linux x86_64 con GPU y driver Vulkan (glibc 2.28 o superior).
-- GPU recomendadas: NVIDIA L4 es la única GPU medida; el autor indica que las tarjetas de escritorio y portátiles no se han medido.
-- Cabe en hardware de consumo: sí, en un Apple M2 MacBook Air de 8 GB. No hay datos para GPUs de consumo tipo RTX 4090.
-- Opciones de despliegue: Ferrotensor CLI (chat y servidor compatible con OpenAI), binarios precompilados para macOS aarch64 y Linux x86_64, o compilación con `cargo install ferrotensor-cli --version 0.7.5` con Rust 1.88 o superior. El modo rápido requiere compilar la rama `develop`.
-- Latencia: en el Mac, la respuesta a una pregunta corta comienza entre 5 y 10 segundos después.
-- Concurrencia: el servidor atiende una petición cada vez y no soporta modo rápido.
+- Memoria: 8 GB como requisito del autor. En M2 MacBook Air, el modo rápido ocupa unos 4,9 GB y el modo exacto entre 2,9 y 3,6 GB. En NVIDIA L4, el modo exacto ocupa 2,5-2,7 GB de VRAM.
+- Disco: 35 GB libres en SSD rápido (el archivo de pesos ocupa 32,3 GB).
+- Sistemas soportados: macOS con Apple Silicon (Metal), Linux y Windows x86_64 con GPU y driver Vulkan. Requiere `shader f16` y verificación previa con `./ferrotensor info --check`.
+- GPU recomendadas: NVIDIA L4 es la única tarjeta con mediciones publicadas. Tarjetas de escritorio y portátil no han sido medidas. En GPU con 6 GB de VRAM o menos se recomienda añadir `--expert-slots 8`, aunque ese ajuste no se ha medido en modo rápido.
+- Opciones de despliegue: CLI `ferrotensor chat`, servidor `ferrotensor serve` (API compatible con OpenAI en localhost:8790) y cliente de chat interactivo con comandos `/reset` y `/exit`. No es compatible con vLLM, llama.cpp, Ollama ni TGI según el autor: "el archivo está hecho para Ferrotensor y no se ha probado en otros programas".
+- Instalación: binarios oficiales para `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu` (glibc 2.28+) y `x86_64-pc-windows-msvc`; compilación con `cargo install ferrotensor-cli --version 0.7.6` con Rust 1.88+.
+- Latencia y throughput: ver tabla de benchmarks. El rendimiento cae a 4-7 tokens/s en M2 cuando hay otras aplicaciones consumiendo memoria.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El único punto de referencia explícito es el modelo base Qwen/Qwen4-35B-A3B, del que esta conversión hereda arquitectura y licencia:
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (original) | 35B | 3B | no disponible | BF16/FP16 (original) | Apache-2.0 | Hugging Face |
+| `qwen4-35b-a3b-ferrotensor-q4` | 35B | 3B | no disponible | 4 bits, GGUF Ferrotensor | Apache-2.0 | Hugging Face (este repo) |
+| Alternativas de otros 35B MoE con cuantizacion 4 bits | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| puranikyashaswinsharma/qwen4-35b-a3b-ferrotensor-q4 | 35B totales, 3B activos | no disponible | GGUF 4 bits (32,3 GB) | Apache 2.0 | Hugging Face, 150 descargas |
-| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | no disponible | no disponible | Apache 2.0 (heredada) | Hugging Face |
+La comparativa frente a otras alternativas de la misma categoría no está disponible en la información proporcionada. El único punto de comparación concreto es con el modelo original: misma arquitectura y parámetros, misma licencia Apache-2.0, y cuantización 4 bits con pérdida de calidad reportada en tool calling.
 
 ## Limitaciones y advertencias
-
-- El archivo está hecho para Ferrotensor y no se ha probado en otros programas; no es directamente utilizable en llama.cpp, vLLM u Ollama.
-- El rendimiento en llamadas a herramientas es claramente inferior al del modelo original.
-- El modo rápido produce respuestas distintas del modo normal y pierde precisión (85 % de coincidencia en explicaciones); el autor recomienda el modo normal cuando la respuesta importa.
-- El modo rápido solo se ha medido en el Apple M2 MacBook Air y no está incluido en la release 0.7.5.
-- El servidor no tiene autenticación y debe permanecer en `127.0.0.1`; además atiende una sola petición a la vez.
-- El modelo solo declara soporte de inglés.
-- No hay datos publicados de benchmarks de calidad, contexto máximo ni evaluación de sesgos.
-- El rendimiento depende de la velocidad del SSD, ya que los expertos no residentes se leen de disco.
-- Las tarjetas gráficas de escritorio y portátiles no han sido medidas; solo hay datos de una NVIDIA L4.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones del modelo base no se detallan en la información disponible.
+- La cuantización a 4 bits degrada la calidad frente al modelo original, especialmente en tool calling ("claramente peor" en palabras del autor).
+- El modo rápido produce respuestas distintas del modo exacto: en 1.850 tokens, coincidió en el 91% de las elecciones de token, con mínimos del 85% en explicaciones; no debe usarse cuando la exactitud es crítica.
+- Solo se declara soporte para inglés.
+- El archivo está diseñado exclusivamente para Ferrotensor; no se ha probado con llama.cpp, vLLM, Ollama, TGI ni otros motores, por lo que el formato `.ft.gguf` no es portable sin ese motor.
+- El servidor local carece de autenticación: la documentación advierte de que debe dejarse en `127.0.0.1` para que solo accedan programas locales.
+- Requiere 35 GB de SSD y 8 GB de memoria mínimos; en equipos con otras tareas activas el rendimiento cae a 4-7 tokens/s en el caso medido.
+- El modo rápido solo se ha medido en M2 MacBook Air; el modo con `--expert-slots 8` en GPU con 6 GB o menos no se ha medido en modo rápido, y la versión 0.7.5 cayó a 1,3 tokens/s con 32 slots bajo presión de memoria.
+- Riesgo de alucinación: no se documenta ninguna mitigación específica en la model card.
+- Sesgos: no se documentan; el modelo solo se ha publicado con datos en inglés y no hay información sobre la composición del dataset de entrenamiento del modelo base.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/puranikyashaswinsharma/qwen4-35b-a3b-ferrotensor-q4
+- Modelo en Hugging Face: https://huggingface.co/puranikyashaswinsharma/qwen4-35b-a3b-ferrotensor-q4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de Ferrotensor: https://github.com/puranikyashaswin/ferrotensor
-- Release v0.7.5: https://github.com/puranikyashaswin/ferrotensor/releases/tag/v0.7.5
+- Repositorio Ferrotensor: https://github.com/puranikyashaswin/ferrotensor
 - Guía de Qwen4 en Ferrotensor: https://github.com/puranikyashaswin/ferrotensor/blob/develop/docs/qwen4.md
-- Rust: https://rustup.rs
+- Release v0.7.6: https://github.com/puranikyashaswin/ferrotensor/releases/tag/v0.7.6

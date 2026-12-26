@@ -2,82 +2,98 @@
 
 ## Resumen
 
-`ZhaolunYin/Deepseek-v4.1-1214-GSQ-RCO-IQ1_M.basalt` es un repositorio publicado en Hugging Face por el usuario ZhaolunYin que, por su nomenclatura, parece corresponder a una variante cuantizada o empaquetada de un modelo de la familia DeepSeek (presumiblemente una version "v4.1" fechada el 14 de diciembre). El identificador incluye sufijos tecnicos habituales en el ecosistema de cuantizacion de pesos (`IQ1_M`, `basalt`, `GSQ`, `RCO`), lo que sugiere una representacion de baja precision orientada a reducir huella de memoria.
+DeepSeek-V4.1-Flash-1214 GSQ-RCO IQ1_M (Basalt pack) es un empaquetado cuantizado del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario ZhaolunYin. El paquete agrupa en un único fichero `.basalt` los pesos cuantizados a IQ1_M (expertos enrutados), la tabla Engram en MXFP8, el proyector de visión en Q8_0 y los metadatos necesarios para servirlo con el runtime Basalt. El trabajo de cuantización original procede de ISTA DASLab y la tabla Engram de la versión MXFP8 de Unsloth.
 
-La informacion disponible es minima: la model card publicada solo contiene la declaracion de licencia MIT, sin descripcion tecnica, parametros, contexto ni datos de entrenamiento. El repositorio figura con un tamano de 0.0 GB, 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay artefactos de pesos publicados o que estos no son accesibles.
+El modelo emplea la arquitectura `deepseek41` con 40 capas, 384 expertos enrutados con top-6 más un experto compartido por capa, y una longitud de contexto declarada de 1.048.576 tokens. El pack ocupa 324,8 GB y está dominado por la tabla Engram (188,83 GiB) y los expertos cuantizados (106,98 GiB), lo que lo convierte en una pieza de interés para quienes investigan despliegues de modelos MoE de contexto ultra-largo en hardware con memoria agregada (SSD/NVMe o RAM), dado que la tabla Engram se lee por filas directamente desde el pack sin cargarse íntegra en RAM.
 
-Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica, ya que no se puede verificar la arquitectura, el rendimiento ni la procedencia real de los pesos a partir de la informacion proporcionada. Se recomienda tratar este repositorio como no verificado hasta que el autor publique una model card completa y los archivos de pesos correspondientes.
+Su relevancia es limitada pero específica: no es un modelo nuevo, sino una receta reproducible de conversión (con el wrapper `convert_split_engram.py`) para servir una cuantización IQ1_M extrema con dos tablas de embeddings separadas en un único contenedor Basalt, algo que los formatos GGUF estándar no permiten sin dividir el modelo. La licencia es MIT y el repo se publicó el 23 de diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El nombre del repositorio sugiere `IQ1_M` (cuantizacion de 1 bit con mezcla de precision), aunque no se confirma en la model card |
+| Arquitectura | `deepseek41` (MoE, 40 capas, 384 expertos enrutados top-6 + 1 experto compartido por capa) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantización | IQ1_M (expertos enrutados); Engram en MXFP8 (`F8_E4M3_RAW`, type 43); proyector de visión en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB, sin artefactos visibles) |
+| Formato de pesos | Basalt pack (`.basalt`), construido a partir de GGUF en 5 shards + GGUF de Engram + GGUF mmproj |
+| Tamaño del repo | 324,8 GB |
+| Secciones del pack | `dense` 0,41 GiB; `experts` 106,98 GiB; `gguf` 5,74 GiB; `engram` 188,83 GiB; `vision/mmproj` 0,48 GiB |
+| Tabla Engram | `per_layer_token_embd.weight`, 768.022.850 filas × 256 valores, 202.758.032.400 bytes |
+| Drafter DSpark | ausente (`meta.mtp` es null) |
+| Runtime | Basalt (`basalt serve <pack>`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El sufijo `IQ1_M` del identificador es coherente con los esquemas de cuantizacion de muy baja precision (1 bit) empleados habitualmente en formatos GGUF, pero no hay confirmacion documentada por parte del autor.
+La arquitectura declarada en el pack es `deepseek41`, un transformer MoE de 40 capas con mezcla dispersa: 384 expertos enrutados por capa con selección top-6 y un experto compartido adicional. No se dispone de información sobre dimensiones de atención, cabezas, número de parámetros activos, datos de entrenamiento, número de tokens vistos, composición del dataset ni si se aplicaron etapas de RLHF, DPO o refuerzo posterior al preentrenamiento del modelo base.
 
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas asociadas. No es posible confirmar si el repositorio contiene pesos reales, una receta de cuantizacion o unicamente metadatos.
+El elemento técnico distintivo del pack es la separación de la tabla Engram (`per_layer_token_embd.weight`) de los shards del backbone. El wrapper `convert_split_engram.py` sobreescribe `model_sections.check_split` para permitir que un shard GGUF contenga únicamente esa tabla y la combine con los 5 shards IQ1_M del backbone. La tabla Engram se almacena en MXFP8 (`F8_E4M3_RAW`, type 43) con 768.022.850 filas de 256 valores, y en tiempo de ejecución se lee por filas directamente desde el pack (`--ple-io direct`), de modo que no consume RAM propia. El proyector de visión (`vision/mmproj`, 518.043.616 bytes) proviene de la variante Q8_0 de ISTA DASLab. El pack no incluye drafter DSpark (`meta.mtp` es null), por lo que no hay decodificación especulativa asociada.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Generación de texto autorregresiva con ventana de contexto de 1.048.576 tokens.
+- Capacidad multimodal de entrada visual: el pack incluye proyector de visión (`vision/mmproj`), aunque la model card no detalla las tareas exactas cubiertas.
+- Razonamiento y generación de código: capacidad esperable del modelo base DeepSeek-V4.1-Flash, aunque no se documenta de forma explícita en la model card del pack.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Capacidades multilingües: no documentadas (idiomas no disponibles).
+- Etiquetas think / modo de razonamiento: no documentado en la model card del pack.
+- Lectura de la tabla Engram en modo directo por filas sin carga íntegra en RAM, controlado con `--ple-io direct`.
 
 ## Casos de uso
 
-- Evaluacion de esquemas de cuantizacion de 1 bit: el repositorio podria servir como referencia para estudiar el impacto de la cuantizacion `IQ1_M` en modelos de la familia DeepSeek, siempre que se publiquen los pesos y una metodologia reproducible.
-- Investigacion sobre empaquetado de pesos: si el sufijo `basalt` hace referencia a un formato o contenedor especifico, el repositorio podria utilizarse para documentar dicho formato, aunque actualmente no hay informacion al respecto.
-- Pruebas de carga en pipelines de Hugging Face: el repositorio puede emplearse para validar el comportamiento de herramientas de descarga y metadatos ante repositorios vacios o incompletos.
-- Referencia de licencia MIT: el repositorio ilustra un caso de publicacion con licencia permisiva sin documentacion tecnica asociada, util como ejemplo en guias de buenas practicas de model cards.
-- No se recomienda su uso en produccion ni en tareas de inferencia real, dado que no hay pesos ni especificaciones verificables.
-- No se recomienda su uso para fines comerciales hasta que el autor aclare la procedencia de los pesos y las condiciones reales de la licencia.
+- Servicio de inferencia con contexto de 1M de tokens sobre documentos extensos: el modelo cubre ventanas de hasta 1.048.576 tokens, adecuado para análisis de bases de código completas, expedientes o corpus largos en una sola pasada, siempre que el hardware permita mover los 324,8 GB del pack.
+- Evaluación comparativa de cuantizaciones IQ1_M frente a Q4/Q8: al derivar de la misma base que las variantes de ISTA DASLab, permite medir la degradación de calidad de IQ1_M en tareas concretas frente a formatos menos agresivos.
+- Investigación en infraestructuras de memoria fuera de core: el modo `--ple-io direct` lee la tabla Engram (188,83 GiB) por filas desde el pack, un patrón interesante para estudiar almacenamiento en NVMe/SSD como extensión de memoria en MoE de gran escala.
+- Desarrollo de convertidores y tooling de paquetes: el wrapper `convert_split_engram.py` documenta cómo combinar shards GGUF con una tabla de embeddings separada, útil como referencia para ingeniería de formatos de pesos.
+- Pruebas de recuperación de contenido multimodal con el proyector de visión incluido, en tareas de descripción de imágenes o extracción de información visual combinada con contexto largo.
+- Generación de código en entornos con presupuesto de memoria no convencional (offload a SSD), ya que la cuantización IQ1_M reduce los expertos a 106,98 GiB frente a los cientos de GB del modelo original.
+- Evaluación académica del efecto de IQ1_M en perplejidad y tareas de razonamiento, publicando resultados reproducibles con la receta de conversión incluida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay datos de parametros ni de pesos publicados).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM para inferencia completa en memoria: no disponible con precisión; el pack ocupa 324,8 GB en disco y con `--ple-io direct` la tabla Engram no requiere RAM propia, pero los expertos (106,98 GiB), la parte dense (0,41 GiB), el gguf (5,74 GiB) y el proyector (0,48 GiB) sí deben residir en memoria o mapearse.
+- GPU recomendadas: no disponibles en la documentación; el tamaño del pack excede la capacidad de una sola GPU comercial (incluso H100 80 GB), por lo que requiere múltiples aceleradores o técnicas de offload a SSD/RAM.
+- Cabe en GPU de consumo: no en una sola GPU. Necesitaría varias RTX 4090 (24 GB) o combinaciones con offload, sin datos confirmados por el autor.
+- Opciones de despliegue: `basalt serve Deepseek-v4.1-1214-GSQ-RCO-IQ1_M.basalt` (runtime Basalt). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato `.basalt` es específico de Basalt.
+- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: 324,8 GB libres para el pack (un único fichero, dado que con el límite por defecto de 480 GB de `cut_into_parts()` no se divide).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ZhaolunYin/Deepseek-v4.1-1214-GSQ-RCO-IQ1_M.basalt | no disponible | no disponible | MIT | Repositorio sin pesos visibles (0.0 GB) |
-| DeepSeek-V3 (referencia de la familia) | 671B totales (37B activos, MoE) | 128K | MIT (pesos) | Publicado en Hugging Face |
-| DeepSeek-R1 (referencia de la familia) | 671B totales (37B activos, MoE) | 128K | MIT | Publicado en Hugging Face |
+| DeepSeek-V4.1-Flash-1214 GSQ-RCO IQ1_M (Basalt pack, este) | no disponible | 1.048.576 | MIT | Basalt |
+| DeepSeek-V4.1-Flash-1214 GSQ-RCO GGUF (ISTA DASLab, variantes IQ1_M) | no disponible | 1.048.576 (heredado) | MIT presumible según base | GGUF, runtime GGUF estándar |
+| DeepSeek-V4.1-Flash-1214 GGUF MXFP8 de Unsloth | no disponible | 1.048.576 (heredado) | MIT presumible según base | GGUF, runtime GGUF estándar |
+| Modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` | no disponible | 1.048.576 (heredado) | MIT | Hugging Face |
 
-La comparativa con modelos de la familia DeepSeek se incluye solo como referencia de categoria; no se dispone de datos que permitan confirmar que este repositorio corresponda a una variante real de dichos modelos.
+Los tres modelos derivados comparten el mismo backbone y contextos; las diferencias son el formato (Basalt frente a GGUF) y el tratamiento de la tabla Engram (separada y en MXFP8 en este pack, o ausente en las variantes solo-texto según la receta). No se dispone de benchmarks comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: no hay descripcion de arquitectura, parametros, contexto ni datos de entrenamiento.
-- El repositorio figura con un tamano de 0.0 GB, por lo que no hay evidencia de que contenga pesos utilizables.
-- No se puede verificar la procedencia de los pesos ni si corresponden realmente a un modelo de la familia DeepSeek.
-- La licencia MIT declarada es permisiva, pero sin documentacion sobre la procedencia de los pesos no es posible garantizar su cumplimiento en uso comercial.
-- Riesgo elevado de alucinacion y de comportamiento impredecible si se intentara utilizar sin pesos verificados.
-- No hay informacion sobre sesgos conocidos, limitaciones de idioma ni restricciones de contexto.
-- Se recomienda no desplegar este repositorio en entornos de produccion hasta que el autor publique una model card completa y los artefactos de pesos correspondientes.
+- Cuantización IQ1_M: se trata de una cuantización de ~1 bit por peso en los expertos, con la degradación de calidad asociada; los resultados pueden diferir sustancialmente de la versión en BF16 o de cuantizaciones menos agresivas, y no hay benchmarks del autor que cuantifiquen esa pérdida.
+- Riesgo de alucinación: no se ha documentado para este pack; es razonable esperar mayor incertidumbre con cuantizaciones extremas.
+- Idiomas soportados: no disponibles; no hay evidencia de cobertura multilingüe en la model card.
+- Restricción de licencia: MIT según el pack, pero la model card indica que se incluye el texto de licencia de DeepSeek en `meta` y `LICENSE`; conviene revisar el texto completo de la base para uso comercial.
+- Dependencia de Basalt: el formato `.basalt` y la lectura directa de la tabla Engram requieren el runtime Basalt, un proyecto en checkout concreto (`tools/` en el commit `7dab37b53415bc8ada7da3805b420de58cd3168f`). No es un GGUF estándar; herramientas habituales como llama.cpp o vLLM no lo consumirán sin conversión previa.
+- Ausencia de drafter DSpark: `meta.mtp` es null, por lo que no hay decodificación especulativa incorporada; la latencia puede ser mayor que con un pack que incluya drafter.
+- Descargas y likes: 0 descargas publicadas en el momento de la ficha, por lo que el pack no ha sido validado de forma pública.
+- Tamaño masivo: 324,8 GB requiere almacenamiento y ancho de banda considerables; desplegarlo en producción puede no ser viable sin una infraestructura dedicada.
+- Reproducibilidad: la conversión depende de scripts externos (ISTA DASLab, Unsloth y Basalt en un commit concreto); cualquier cambio en ellos puede invalidar la receta.
+- Sin benchmarks publicados: no es posible verificar empíricamente el rendimiento frente a la versión de referencia o a otras cuantizaciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ZhaolunYin/Deepseek-v4.1-1214-GSQ-RCO-IQ1_M.basalt
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Hugging Face (este pack): https://huggingface.co/ZhaolunYin/Deepseek-v4.1-1214-GSQ-RCO-IQ1_M.basalt
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- GGUF IQ1_M IQ1_M (ISTA DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/tree/main
+- Tabla Engram MXFP8 (Unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/blob/main/engram/DeepSeek-V4.1-Flash-1214-engram-MXFP8.gguf_file
+- Repositorio Basalt (commit referenciado): no disponible como URL directa; se menciona el commit `7dab37b53415bc8ada7da3805b420de58cd3168f` en la model card.

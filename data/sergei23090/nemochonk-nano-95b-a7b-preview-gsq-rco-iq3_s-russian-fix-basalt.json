@@ -5,7 +5,7 @@
   "author": "sergei23090",
   "url": "https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-Russian-Fix-Basalt",
   "created_at": "2026-12-25T20:06:00.000Z",
-  "updated_at": "2026-12-25T20:12:47.000Z",
+  "updated_at": "2026-12-26T10:43:42.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 696,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

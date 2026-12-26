@@ -1,88 +1,82 @@
 # guardiancc/Kimi-K3.1-Pro-OBLITERATED-bitnet
 
 ## Resumen
+Kimi-K3.1-Pro-OBLITERATED-bitnet es una conversión posterior al entrenamiento (PTQ, post-training quantization) a pesos ternarios {-1, 0, +1} al estilo BitNet b1.58 del modelo OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED, publicada por el usuario guardiancc en Hugging Face el 23 de diciembre de 2026. El repositorio pesa 1122,5 GB y declara 559,34 mil millones de parámetros totales en los metadatos del Hub, lo que lo sitúa en la categoría de modelos de razonamiento de gran escala.
 
-Kimi-K3.1-Pro-OBLITERATED-bitnet es una conversión posentrenamiento (PTQ) del modelo OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED, publicada por el usuario guardiancc en Hugging Face. Su objetivo es reducir el peso de los expertos enrutados de una arquitectura Mixture-of-Experts a pesos ternarios {-1, 0, +1} al estilo de BitNet b1.58 (1,58 bits por peso), empaquetados en formato `tq1` con una escala fp16 por grupo de 128 columnas.
+La relevancia de esta ficha es doble: por un lado, documenta un experimento de cuantización ternaria agresiva (1,58 bits por peso, empaquetado `tq1` con 1,6 bits por peso y escalas fp16 por grupo de 128 columnas) aplicada a un modelo de más de medio billón de parámetros; por otro, advierte de que el resultado es un artefacto de investigación sin runtime operativo, ya que no existe todavía soporte de esta arquitectura y formato en bitnet.cpp ni en llama.cpp.
 
-El modelo no aporta un entrenamiento nuevo: parte de los pesos del modelo base y ternariza únicamente las matrices w1, w2 y w3 de los expertos enrutados. El resto de tensores (atención, embeddings, normalizaciones, router, etc.) se copian tal cual en bf16 o fp32. El repositorio ocupa 70,4 GB, lo que indica que el resto de tensores mantiene precisión alta y que la compresión efectiva sobre el total del modelo es parcial.
-
-La relevancia de esta publicación es experimental: demuestra una receta de cuantización ternaria con refinamiento Lloyd sobre un MoE de última generación, pero el propio autor advierte de que no existe todavía runtime (bitnet.cpp, llama.cpp) que soporte esta arquitectura en este formato. Es, por tanto, material de investigación más que un artefacto listo para producción.
+La conversión solo ternariza los expertos enrutados (w1/w2/w3) y las capas lineales densas en bf16; el resto de tensores se copian del modelo original en bf16/f32. La model card indica explícitamente que no hubo reentrenamiento tras la cuantización, por lo que la degradación de calidad no está caracterizada.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (heredada del modelo base) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (etiqueta `kimi_k31`, `custom_code`); expertos enrutados y lineales densas ternarizados |
+| Parametros totales | 559.344.300.800 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Ternaria {-1, 0, +1} en formato `tq1` (1,6 bits/peso) solo en expertos enrutados; resto en bf16/f32 |
+| Tipos de cuantizacion | Ternaria {-1, 0, +1} estilo BitNet b1.58, empaquetado `tq1` (1,6 bit/peso) con escala fp16 absmean por grupo de 128 columnas, refinada con Lloyd; resto de tensores en bf16/f32; etiqueta adicional "8-bit" en los tags del Hub |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Safetensors con código personalizado (`custom_code`); metadatos `__metadata__.ternary_shapes` en la cabecera de cada shard |
+| Formato de pesos | safetensors por shards (con `__metadata__.ternary_shapes` en la cabecera de cada shard) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del base OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED, identificada en el Hub con el tipo `kimi_k31` y requerimiento de `custom_code`. La conversión aplica cuantización ternaria posterior al entrenamiento sobre los expertos enrutados (pesos w1, w2 y w3) y sobre las capas lineales densas bf16, con escalas de magnitud media absoluta (absmean) por grupo de 128 columnas y un refinado posterior mediante cuantización de Lloyd. El empaquetado `tq1` ocupa 1,6 bits por peso. Los tensores restantes se conservan en bf16 o f32 copiados del original.
 
-El modelo conserva la arquitectura del base OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED, presumiblemente un Mixture-of-Experts de gran escala, aunque la información disponible no detalla el número de parámetros, capas, dimensiones ni ventana de contexto. La única modificación es la ternarización posentrenamiento de las matrices de los expertos enrutados (w1, w2, w3), aplicando una escala absmean por grupo de 128 columnas refinada con Lloyd, lo que acerca el problema de cuantización a una asignación óptima por centroides y reduce el error respecto a una escala absmean pura.
-
-El empaquetado `tq1` ocupa 1,6 bits por peso e incluye una escala fp16 por grupo. Los shapes originales de cada tensor ternarizado se recuperan desde los metadatos `__metadata__.ternary_shapes` de cada shard, y la dequantización de referencia se implementa en `dequant_ternary()` dentro de `stream_quantize_hf.py`. No hubo retreinamiento: según el autor, se trata de un PTQ sin fine-tuning posterior, por lo que no existe información sobre ajuste con RLHF/DPO ni sobre el dataset de origen.
+No consta en la información disponible ningún dato sobre el corpus de entrenamiento, el número de tokens, el proceso de alineación (RLHF/DPO) ni sobre la existencia de etapa de destilación o decodificación especulativa. Tampoco consta el número de parámetros activos por token ni la ventana de contexto, a pesar de tratarse de una arquitectura con mezcla de expertos. La model card incluye una función de dequantización de referencia, `dequant_ternary()`, dentro del script `stream_quantize_hf.py`, y documenta las formas originales de cada tensor en la clave `__metadata__.ternary_shapes` de la cabecera de cada shard.
 
 ## Capacidades
-
-- Generación de texto y razonamiento heredados del modelo base (capacidad efectiva degradada, no medida, por la ternarización).
-- Codigo y matematicas: presumiblemente presentes en el base, aunque la model card no documenta evaluations.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: no disponibles; no se documenta modo de razonamiento, visión ni audio.
+- Generación de texto y razonamiento multi-paso, heredados del modelo base (no verificados tras la cuantización).
+- Procesamiento de código y matemáticas, presumiblemente conservado del base al no ternarizarse las capas de normalización ni los tensores residuales.
+- Soporte de tool calling y function calling: no disponible en la documentación del artefacto.
+- Capacidad de agente y razonamiento multi-paso: no disponible; la model card no describe plantillas de prompt ni protocolo de uso.
+- Capacidades multilingües: no disponibles; el Hub no declara idiomas.
+- Modo de razonamiento con etiquetas think: no documentado para este artefacto.
+- Uso práctico inmediato: limitado, porque no existe runtime compatible para esta combinación de arquitectura y formato ternario.
 
 ## Casos de uso
-
-- Investigación sobre cuantización ternaria de MoE: el repositorio sirve como referencia reproducible de una receta PTQ con escalas por grupo de 128 columnas y refinamiento Lloyd, útil para estudiar degradación y asignaciones ternarias en modelos actuales.
-- Desarrollo de runtimes: comprobar la evolución de bitnet.cpp, llama.cpp o vLLM para añadir soporte a esta arquitectura y formato `tq1`; el modelo es un caso de prueba con tensores de gran dimensión y expertos enrutados.
-- Validación de dequantización: usar `dequant_ternary()` de `stream_quantize_hf.py` para verificar que los pesos reconstruidos a partir de `ternary_shapes` coinciden con el modelo base dentro de la tolerancia esperada.
-- Análisis de seguridad y alineamiento: dado el nombre "OBLITERATED", el modelo puede emplearse en investigación sobre modelos con alineamiento degradado o eliminado, aunque no hay evidencia documentada de qué hacen exactamente esos pesos.
-- Evaluación de calidad base frente a cuantizada: sirve para comparar logits de referencia (el base en bf16) frente a los del ternario, para decidir si un formato ternario es viable en un MoE concreto.
-- Reproducibilidad de formatos emergentes: ejemplo de modelo con código personalizado (`custom_code`) que exige cargadores compatibles y cabeceras propias, útil en trabajo sobre interoperabilidad de safetensors.
+- Investigación en cuantización extrema: el repositorio sirve como referencia reproducible de PTQ ternaria sobre un MoE de 559B, con escalas por grupo y refinado de Lloyd, para estudiar la pérdida de calidad sin reentrenamiento.
+- Desarrollo de kernels y runtimes: los datos `ternary_shapes` y el empaquetado `tq1` permiten implementar y validar rutinas de desempaquetado (`dequant_ternary()`) y kernels ternarios en bitnet.cpp, llama.cpp o backends propios.
+- Validación de esquemas de compresión para modelos de frontera: útil para equipos que evalúan si unMoE de medio billón de parámetros puede reducir su huella por debajo de los 2 bits por peso sin reentrenar.
+- Estudio comparativo de formatos: el artefacto permite contrastar el formato `tq1` (1,6 bit/peso con escala fp16 por 128 columnas) frente a alternativas como GGUF Q2_K o AWQ, midiendo tamaño de disco y velocidad de carga.
+- Reproducibilidad de conversiones: el script `stream_quantize_hf.py` puede reutilizarse para aplicar el mismo pipeline a otros checkpoints con arquitectura similar.
+- Docencia y publicaciones: sirve como ejemplo didáctico de qué formato de bitnet-style aplica a expertos enrutados y qué tensores conviene dejar en alta precisión.
+- No es un caso de uso el despliegue en producción: sin runtime operativo, el modelo no puede servirse hoy en vLLM, TGI, Ollama ni llama.cpp.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Tamaño del repositorio: 70,4 GB, de los cuales una parte son pesos bf16/f32 no ternarizados; el ahorro real es menor que en una cuantización integral a 1,6 bits.
-- Inferencia: no hay runtime disponible (el autor indica que bitnet.cpp y llama.cpp no soportan aún esta arquitectura en este formato), por lo que no se puede ejecutar de forma estándar.
-- Para lectura y verificación de pesos: una máquina con suficiente RAM para cargar shards de gran tamaño; si se dequantiza por completo, memoria comparаble a la del modelo base, no disponible.
-- GPU recomendadas: no disponible, derivado del desconocimiento de parámetros del modelo base.
-- Cabría en consumer GPU: no disponible para este formato concreto.
-- Opciones de despliegue: no disponibles salvo el script de referencia `stream_quantize_hf.py` para dequantizar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en el formato publicado: los pesos completos suman 1122,5 GB en el repositorio; con el empaquetado `tq1` de 1,6 bits/peso, los expertos ternarizados ocupan aproximadamente 112 GB (559B × 1,6 / 8), pero los tensores no ternarizados en bf16/f32 y las escalas fp16 incrementan la huella real muy por encima de esa cifra.
+- GPU recomendadas: no disponible. Un modelo de este tamaño en bf16 requeriría un clúster multi-GPU (8×H100 80 GB o similar) para caber en memoria; no hay datos de despliegue en el formato ternario.
+- GPU de consumo (RTX 4090, 3090, etc.): no cabe; los pesos empaquetados superan con holgura los 24 GB de una RTX 4090.
+- Opciones de despliegue: la model card advierte de que no existe runtime (bitnet.cpp ni llama.cpp) que soporte esta arquitectura en este formato. vLLM, TGI y Ollama tampoco constan como compatibles.
+- Latencia y throughput: no disponibles. No hay medidas publicadas de tokens/s ni de tiempo de carga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad del formato |
-|---|---|---|---|---|---|
-| guardiancc/Kimi-K3.1-Pro-OBLITERATED-bitnet | no disponible | no disponible | PTQ ternaria de expertos MoE, tq1 (1,6 bits) | no disponible | Repo Hugging Face, sin runtime estándar |
-| BitNet b1.58 (Microsoft Research) | 700M/3B (entrenados ternarios) | ~2048-4096 | Entrenamiento desde cero en 1,58 bits | no disponible | Pesos y bitnet.cpp disponibles |
-| OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED | no disponible | no disponible | Modelo base bf16/f32 | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Runtime | Disponibilidad |
+|---|---|---|---|---|---|---|
+| guardiancc/Kimi-K3.1-Pro-OBLITERATED-bitnet | 559,34B totales | no disponible | Ternaria `tq1` (1,6 bit/peso), bf16 residual | no disponible | No soportado (bitnet.cpp/llama.cpp no) | Hugging Face, 1044 descargas |
+| OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED (base) | no disponible en esta ficha | no disponible | bf16/f32 | no disponible | Sujeto a `custom_code` | Hugging Face |
+| BitNet b1.58 (modelos de referencia 2B/3B) | 2-3B | 4K-8K según versión | Ternaria nativa entrenada desde cero | MIT (según versión) | bitnet.cpp, llama.cpp | Hugging Face, Microsoft |
+| Llama-3.x 405B (referencia bf16) | 405B | 128K | bf16, GGUF, AWQ, etc. | Llama Community License | vLLM, TGI, llama.cpp | Amplia |
 
-La comparación directa con modelos como Llama 3.1 8B Instruct, Qwen2.5 o Mistral Small no es posible por la ausencia de datos de arquitectura, contexto y licencia del modelo base.
+La comparación tiene un límite importante: los modelos BitNet publicados por Microsoft están entrenados desde cero con pesos ternarios y tienen 2-3 mil millones de parámetros, mientras que este artefacto es un PTQ que no reentrena y que parte de un MoE de 559B. La ganancia real de compresión frente al base depende de qué fracción de los 559B corresponde a expertos enrutados, dato no disponible.
 
 ## Limitaciones y advertencias
-
-- No existe runtime compatible: bitnet.cpp, llama.cpp y vLLM no soportan esta arquitectura en formato `tq1` según la model card.
-- PTQ sin retreino: la degradación de calidad frente al modelo base no está medida ni reportada.
-- Compresión parcial: solo los expertos enrutados están ternarizados; el resto de tensores permanece en bf16/f32, por lo que el ahorro total es menor que el indicado por los 1,6 bits/peso.
-- Licencia no declarada: no está claro si se puede usar comercialmente ni bajo qué condiciones, lo que supone un riesgo legal en producción.
-- Idiomas y contexto no documentados: no hay información sobre cobertura lingüística ni ventana efectiva.
-- Antecedentes del base: el nombre "OBLITERATED" sugiere un modelo con alineamiento alterado o eliminado, pero no hay evidencia pública aportada; no debe asumirse comportamiento seguro ni alineado.
-- Sesgos y alucinaciones: no documentados; los modelos de tu tamaño suelen presentar ambos, y la cuantización ternaria puede amplificarlos.
-- Formato personalizado: los safetensors requieren `custom_code` y los metadatos `__metadata__.ternary_shapes` en cabecera; herramientas estándar pueden fallar al cargar.
-- Repositorio recién publicado: 0 descargas y 0 likes, actualizado el mismo día de su creación, sin validación comunitaria.
+- Ausencia de reentrenamiento: la model card reconoce que es un PTQ sin retreino, por lo que se espera degradación de calidad, aunque no se ha medido ni publicado.
+- Sin runtime operativo: no existe soporte para la arquitectura `kimi_k31` en el formato `tq1` en bitnet.cpp, llama.cpp ni otros motores, lo que impide ejecutar el modelo hoy sin implementar previamente el kernel.
+- Dependencia de código personalizado: el modelo requiere `trust_remote_code=True` y una función `dequant_ternary()` para reconstruir los pesos, lo que añade una superficie de ataque y riesgo de mantenimiento.
+- Licencia no especificada: el Hub no declara licencia. No puede asumirse uso comercial; debe consultarse el repositorio del modelo base OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED y la licencia original de Kimi antes de cualquier despliegue.
+- Idiomas no declarados: no hay confirmación de cobertura multilingüe.
+- Alucinación y sesgos: no hay evaluación documentada de sesgos ni de tasa de alucinación tras la cuantización. El nombre "OBLITERATED" sugiere un checkpoint modificado previamente; conviene revisar qué cambios introduce el base.
+- Riesgo de confusión de metadatos: los tags incluyen "8-bit" junto a "1.58-bit" y "ternary"; no está claro si se refiere a una capa de escalas u otro componente. El tamaño de repo de 1122,5 GB es superior al que implicaría una ternarización completa de 559B, lo que confirma que una parte sustancial de los tensores sigue en alta precisión.
+- Descargas: 1044 descargas y 0 likes indican una comunidad reducida; no hay casos de uso verificados en producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/guardiancc/Kimi-K3.1-Pro-OBLITERATED-bitnet
+- Repositorio en Hugging Face: https://huggingface.co/guardiancc/Kimi-K3.1-Pro-OBLITERATED-bitnet
 - Modelo base: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED
-- Script interno de dequantización: `stream_quantize_hf.py` (incluido en el repositorio)
+- Script de referencia de cuantización y dequantización: `stream_quantize_hf.py` (incluido en el repositorio del modelo)
+- BitNet b1.58 (referencia de cuantización ternaria): no disponible en la información proporcionada
+- Documentación de bitnet.cpp / llama.cpp: no disponible en la información proporcionada

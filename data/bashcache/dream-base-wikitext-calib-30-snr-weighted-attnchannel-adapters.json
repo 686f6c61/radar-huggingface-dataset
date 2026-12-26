@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "BashCache/dream-base-wikitext-calib-30-snr-weighted-attnchannel-adapters",
+  "slug": "bashcache-dream-base-wikitext-calib-30-snr-weighted-attnchannel-adapters",
+  "author": "BashCache",
+  "url": "https://huggingface.co/BashCache/dream-base-wikitext-calib-30-snr-weighted-attnchannel-adapters",
+  "created_at": "2026-12-26T19:34:26.000Z",
+  "updated_at": "2026-12-26T19:34:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:BashCache/dream-base-wikitext-calib-30-snr-weighted-attnchannel",
+    "base_model:adapter:BashCache/dream-base-wikitext-calib-30-snr-weighted-attnchannel",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1160179256,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "BashCache/dream-base-wikitext-calib-30-snr-weighted-attnchannel",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,104 +2,110 @@
 
 ## Resumen
 
-PyTorch Connectomics (PyTC) Tutorial es un repositorio de checkpoints preentrenados para segmentación de volúmenes de microscopía electrónica (EM) en el ámbito de la conectómica. Lo desarrolla el equipo de PyTorch Connectomics y agrupa tres modelos especializados: segmentación de instancias de neuronas (BANIS+ sobre MedNeXt-L con decodificación ABISS), segmentación de neuronas sobre el benchmark NISB y segmentación semántica de mitocondrias (MedNeXt-S). No es un modelo de lenguaje: es un conjunto de pesos de visión 3D para image-segmentation, empaquetado con la librería `pytorch-connectomics`.
+`pytc/tutorial` es el repositorio de checkpoints preentrenados de PyTorch Connectomics (PyTC), un framework de segmentación de volúmenes de microscopía electrónica (EM) para neurociencia. Lo mantiene el equipo de PyTorch Connectomics y agrupa tres modelos orientados a tareas de segmentación de instancias y semántica en datos 3D de EM: neuronas, mitocondrias y volume de referencia NISB.
 
-El modelo principal, `neuron_segneuron/banis_emneuron_200k.ckpt`, se entrena sobre EMNeuron, la base de datos de SegNeuron, que reúne diez fuentes de EM anotadas (AxonEM-H, AxonEM-M, CREMI, FIB-25, Hemibrain, J0126, Kasthuri y tres volúmenes Mira) con resoluciones de 6-9 nm en xy y 8-50 nm en z. Su objetivo es resolver un problema clásico de la conectómica: obtener segmentación de instancias de neuronas utilizable en volúmenes nuevos, ya sea en modo zero-shot o mediante fine-tuning con etiquetas propias.
+El modelo principal, `neuron_segneuron`, es un MedNeXt-L adaptado a 3D (Retino2D-MedNeXt-L) que predice mapas de afinidad interneuronal; esos mapas se convierten en instancias mediante ABISS o el pipeline de aglomeración de PyTC. Se entrenó durante 200.000 pasos sobre la base de datos EMNeuron (10 fuentes etiquetadas de microscopía electrónica, 6-9 nm en xy y 8-50 nm en z) y se distribuye junto con una exportación ONNX del backbone.
 
-La relevancia actual radica en que ofrece un pipeline reproducible y abierto (licencia MIT) que combina un backbone MedNeXt-L que predice afinidades y un decodificador watershed (ABISS) para convertir esas afinidades en identificadores de neurona. El repositorio incluye scripts de predicción y fine-tuning, además de resultados reportados sobre volúmenes de evaluación estándar.
+Su relevancia actual radica en que ofrece un pipeline reproducible y de código abierto (licencia MIT) para segmentar neuronas en volúmenes propios: 0,0949 de adapted Rand error de media en tres volúmenes externos, mejor que el baseline SegNeuron (0,1241). El repositorio ocupa 2,5 GB e incluye pesos en formato `.ckpt` (PyTorch Lightning) y `.onnx`, aunque no están documentados el número de parámetros, la longitud de contexto (no aplica a un modelo de imagen) ni las cuantizaciones disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MedNeXt-L (backbone 3D) para afinidades + decodificación watershed ABISS; MedNeXt-S en el modelo de mitocondrias |
+| Arquitectura | MedNeXt (variantes S y L) adaptado a 3D, en configuracion Retino2D-MedNeXt-L y BANIS+ (MedNeXt-L + cc3d) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D; entrada son volúmenes EM) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen) |
+| Longitud de contexto | no aplica (modelo de segmentacion de imagen 3D; entrada en parches de 32x128x128) |
+| Tipos de cuantizacion | no disponible (pesos en precision completa; el ONNX recibe uint8 dividido por 255 en float32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`.ckpt`) |
-| Tamano del repositorio | 2.0 GB |
-| Pipeline | image-segmentation |
-| Libreria | pytorch-connectomics |
-| Dataset de entrenamiento | yanchaoz/EMNeuron (modelo principal); NISB base; Lucchi++ |
+| Formato de pesos | `.ckpt` (PyTorch, pesos EMA) y `.onnx` (grafo de red para `neuron_segneuron`) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos se basan en MedNeXt, una familia de redes convolucionales 3D para segmentación médica. En el caso de neuronas, el backbone MedNeXt-L predice mapas de afinidad (affinity maps) entre vóxeles vecinos, y un decodificador watershed (ABISS) transforma esas afinidades en una segmentación de instancias con identificadores de neurona. El modelo `neuron_nisb` emplea una variante con decodificación `cc3d`, mientras que el modelo de mitocondrias usa MedNeXt-S para segmentación semántica.
+Los modelos se basan en MedNeXt, un backbone convolucional tipo U-Net con bloques de convolucion separables en profundidad y mecanismos de atencion, adaptado al dominio de volumen 3D de microscopia electronica. En `neuron_segneuron` la red (MedNeXt-L) predice seis canales por voxel: las tres afinidades X, Y y Z, tras aplicar sigmoide, mas canales auxiliares. La entrada es un parche uint8 normalizado a float32 de forma `[N, 1, 32, 128, 128]`, y la salida tiene forma `[N, 6, 32, 128, 128]`.
 
-El checkpoint principal se entrena sobre EMNeuron, que agrega diez fuentes de EM con resoluciones heterogéneas (6-9 nm en xy, 8-50 nm en z), lo que aporta diversidad de dominio para generalización zero-shot. El nombre del checkpoint (`banis_emneuron_200k`) sugiere 200 000 iteraciones de entrenamiento, aunque el número exacto de tokens o vóxeles procesados no está disponible en la información proporcionada. No se documentan fases de RLHF/DPO (no aplicables a este dominio) ni innovaciones como decodificación especulativa; la innovación principal es la combinación BANIS+ (afinidades + watershed) y el soporte de test-time augmentation de 16 vistas (`TTA=1`).
+El entrenamiento de `neuron_segneuron` se realizo durante 200.000 pasos sobre EMNeuron, que agrega 10 fuentes etiquetadas (AxonEM-H, AxonEM-M, CREMI, FIB-25, Hemibrain, J0126, Kasthuri y tres volumenes Mira) con resoluciones de 6-9 nm en xy y 8-50 nm en z. El checkpoint incluye pesos EMA. La segmentacion final combina las afinidades predichas con ABISS (algoritmo de agrupamiento por supervoxeles) o con la aglomeracion de PyTC; los ajustes de ABISS se fijaron antes de evaluar, mientras que el diseno de la aglomeracion se hizo tras analizar los errores, por lo que los resultados de esa columna son retrospectivos. Los otros dos checkpoints se entrenaron sobre NISB base (segmentacion de neuronas con BANIS+) y Lucchi++ (mitocondrias con MedNeXt-S). No se documenta el uso de RLHF/DPO, al no ser modelos de lenguaje.
 
 ## Capacidades
 
-- Segmentación de instancias de neuronas en volúmenes EM 3D, en modo zero-shot o con fine-tuning.
-- Predicción de mapas de afinidad (`<name>_aff.h5`) además de la segmentación final (`<name>_seg.h5`).
-- Segmentación semántica de mitocondrias (modelo `mito_lucchi++`).
-- Soporte de test-time augmentation de 16 vistas para mejorar la calidad de la segmentación.
-- Control del grado de fusión/separación de instancias mediante el parámetro `MERGE` (por defecto 0.6; 0.7 separa más cuando hay neuronas fusionadas).
-- Entrada en formato HDF5 (`<name>_img.h5`, dataset 3D uint8 en orden ZYX).
-- Fine-tuning con volúmenes etiquetados (`<name>_img.h5` + `<name>_seg.h5` con etiquetas de instancia).
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo de visión especializado.
+- Segmentacion de instancias de neuronas en volumenes 3D de microscopia electronica (`neuron_segneuron` y `neuron_nisb`).
+- Prediccion de mapas de afinidad X/Y/Z para agrupamiento posterior en instancias mediante ABISS o aglomeracion PyTC.
+- Segmentacion semantica de mitocondrias (`mito_lucchi++`, Jaccard 0,935).
+- Exportacion ONNX de la red de `neuron_segneuron` para inferencia sin PyTorch.
+- Salida en ficheros HDF5: `<name>_seg.h5` (IDs de neurona) y `<name>_aff.h5` (afinidades).
+- Flujo de trabajo en linea de comandos reproducible (`scripts/segment_emneuron.py`).
+- Sin capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni vision 2D natural; no hay soporte multilingue ni audio.
 
 ## Casos de uso
 
-- Segmentación zero-shot de un volumen EM nuevo: ejecutar `predict.sh` sobre un directorio de volúmenes `<name>_img.h5` para obtener identificadores de neurona sin etiquetas propias, aprovechando el entrenamiento multi-fuente sobre EMNeuron.
-- Fine-tuning con anotaciones locales: cuando se dispone de volúmenes etiquetados, `finetune.sh` adapta el checkpoint al dominio concreto (por ejemplo, una resolución z distinta) y luego se predice con el checkpoint resultante.
-- Reconstrucción de conectividad neuronal: usar los identificadores de neurona de `<name>_seg.h5` como base para trazar sinapsis y construir grafos de conectividad en estudios de neurociencia.
-- Análisis mitocondrial: emplear `mito_lucchi++` (MedNeXt-S, Jaccard 0.935 en Lucchi++) para segmentar mitocondrias y estudiar su distribución en tejido nervioso.
-- Comparación de algoritmos de decodificación: usar los checkpoints de `neuron_segneuron` (ABISS) y `neuron_nisb` (cc3d) sobre el mismo volumen para evaluar qué decodificador se adapta mejor a los datos.
-- Docencia y reproducción de experimentos: los tutoriales de PyTC incluyen configuración, comandos y resultados completos, lo que permite reproducir los experimentos en cursos de neurociencia computacional.
-- Evaluación con test-time augmentation: activar `TTA=1` en volúmenes difíciles para mejorar la segmentación a costa de mayor tiempo de cómputo.
+- Reconstruccion de circuitos neuronales en datos propios de EM: cargar un volumen HDF5 con `scripts/segment_emneuron.py` y obtener IDs de neurona listos para analisis de conectividad en grafos.
+- Segmentacion de mitochondrias en laminas de EM para estudiar densidad y morfologia organular.
+- Validacion comparativa contra baselines de conectomica (SegNeuron, BANIS+) usando los valores de adapted Rand error y VI por volumen publicados.
+- Integracion en pipelines de procesado por lotes: la exportacion ONNX permite ejecutar inferencia en entornos sin PyTorch y encadenar ABISS como paso siguiente.
+- Reproduccion o extension de los tutoriales de PyTC para nuevos conjuntos de datos y nuevas resoluciones (6-9 nm xy, 8-50 nm z).
+- Investigacion en neurociencia sobre volumenes de referencia (CREMI, Hemibrain, FIB-25) donde se necesita un modelo entrenado con datos heterogeneos.
+- Procesado en GPU de servidor: parches de 32x128x128 con MedNeXt-L son adecuados para GPU de 24 GB o superiores, permitiendo rebanar volumenes grandes por tiles.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tarea | Dataset | Metrica | Resultado |
-|---|---|---|---|---|
-| BANIS+ (MedNeXt-L + ABISS) | Segmentación de instancias de neuronas | 8 volúmenes de evaluación de SegNeuron | mean VI | 0.870 |
-| BANIS+ (MedNeXt-L + cc3d) | Segmentación de instancias de neuronas | NISB base | NERL | 0.601 |
-| MedNeXt-S | Segmentación semántica de mitocondrias | Lucchi++ | Jaccard | 0.935 |
+Resultados de segmentacion de neuronas reproducidos de la model card (adapted Rand error / variational information, convencion del paper) en tres volumenes de fuentes no vistas:
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks de lenguaje, por no ser aplicables a este dominio.
+| Volumen | SegNeuron | ABISS solo | ABISS + aglomeracion PyTC (retrospectivo) |
+|---|---|---|---|
+| Harris | 0,1170 / 1,0221 | 0,0869 / 0,9371 | 0,0826 / 0,8145 |
+| Ionsem | 0,1022 / 0,8655 | 0,1174 / 1,0246 | 0,1086 / 0,9600 |
+| MicronsB | 0,1531 / 0,7719 | 0,0959 / 0,6050 | 0,0934 / 0,5591 |
+| Media | 0,1241 / 0,8865 | 0,1001 / 0,8556 | 0,0949 / 0,7779 |
+
+Otros resultados del repositorio:
+
+| Modelo | Tarea | Dato | Resultado |
+|---|---|---|---|
+| BANIS+ (MedNeXt-L + cc3d) | Segmentacion de instancias de neuronas | NISB base | NERL 0,601 |
+| MedNeXt-S | Segmentacion semantica de mitocondrias | Lucchi++ | Jaccard 0,935 |
+
+No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, etc.) porque el modelo no es de lenguaje. Los valores de aglomeracion PyTC son retrospectivos: el diseno se hizo tras examinar errores en estos mismos volumenes, y en Ionsem siguen siendo peores que SegNeuron (0,1086 frente a 0,1022).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño del volumen de entrada y de si se activa TTA de 16 vistas.
-- GPU recomendadas: no disponible; se requiere una GPU compatible con PyTorch y suficiente memoria para MedNeXt-L 3D sobre volúmenes EM.
-- Cabe en GPU de consumo: no confirmado en la información disponible.
-- Opciones de despliegue: scripts de PyTC (`predict.sh`, `finetune.sh`) con el repositorio `pytorch_connectomics` y el decodificador ABISS (`ABISS_HOME`); descarga del checkpoint vía `hf download`.
+- VRAM estimada: no disponible en la informacion proporcionada. Con parches de 32x128x128 y MedNeXt-L (sin cuantizacion documentada) el consumo es del orden de varios GB; para trabajos seguros se recomienda GPU de centro de datos.
+- GPU recomendadas: no especificadas por el autor. MedNeXt-L es viable en A100/H100 y probablemente en RTX 4090/3090, pero no hay datos de VRAM ni de latencia.
+- Disco: el repositorio ocupa 2,5 GB; el checkpoint principal (`neuron_segneuron.ckpt`, SHA-256 `fedaf36f...9ffda`) y el ONNX (`c9965d9a...5b1e8`) son los ficheros grandes.
+- Despliegue: inferencia en PyTorch mediante PyTC (rama `master` del 2026-12-22 o posterior) y ABISS compilado previamente; inferencia sin PyTorch mediante ONNX Runtime con entrada float32 `[N, 1, 32, 128, 128]` y salida `[N, 6, 32, 128, 128]`.
+- No hay resultados de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PyTC BANIS+ (este modelo) | Segmentación de neuronas EM | MedNeXt-L + ABISS | MIT | Hugging Face + GitHub |
-| PyTC neuron_nisb | Segmentación de neuronas EM | MedNeXt-L + cc3d | MIT | Hugging Face + GitHub |
-| PyTC mito_lucchi++ | Segmentación de mitocondrias | MedNeXt-S | MIT | Hugging Face + GitHub |
-| SegNeuron | Segmentación de neuronas EM | no disponible en la información | no disponible | GitHub (referenciado) |
+| Modelo | Tarea | Arquitectura / tamano | Resultado en volumenes externos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SegNeuron (baseline) | Segmentacion de neuronas EM | No disponible | mean adapted Rand 0,1241 / VI 0,8865 | No indicada en la ficha | Codigo en GitHub (yanchaoz/SegNeuron) |
+| PyTC `neuron_segneuron` (ABISS solo) | Segmentacion de neuronas EM | MedNeXt-L 3D | 0,1001 / 0,8556 | MIT | HF `pytc/tutorial` |
+| PyTC `neuron_segneuron` (ABISS + aglomeracion) | Segmentacion de neuronas EM | MedNeXt-L 3D | 0,0949 / 0,7779 (retrospectivo) | MIT | HF `pytc/tutorial` |
+| PyTC `neuron_nisb` (BANIS+) | Segmentacion de neuronas EM | MedNeXt-L + cc3d | NERL 0,601 (NISB base) | MIT | HF `pytc/tutorial` |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas externas; la comparativa se limita a los tres checkpoints del propio repositorio y a la referencia a SegNeuron.
+No se dispone de datos comparativos de otros modelos de segmentacion de EM (por ejemplo, variantes especificas de CREMI) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio específico: no es un modelo de lenguaje ni un modelo multimodal general; solo procesa volúmenes EM 3D en formato HDF5.
-- Dependencia de resolución: entrenado con resoluciones de 6-9 nm en xy y 8-50 nm en z; volúmenes con resoluciones muy distintas pueden requerir fine-tuning.
-- Riesgo de fusión o separación incorrecta de instancias; el parámetro `MERGE` debe ajustarse según el volumen (0.7 separa más que el 0.6 por defecto).
-- El modo zero-shot puede degradarse en dominios de imagen muy alejados de las diez fuentes de EMNeuron.
-- Requiere instalar el repositorio PyTC y el decodificador ABISS por separado; el checkpoint por sí solo no produce segmentación de instancias.
-- Licencia MIT: permite uso comercial, pero se debe citar PyTorch Connectomics (arXiv:2112.05754) y, para el modelo EMNeuron, también SegNeuron (Zhang et al., MICCAI 2024).
-- No se documentan sesgos ni riesgos de alucinación en el sentido de modelos generativos; el riesgo principal es la calidad de la segmentación en datos fuera de distribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por la comunidad es limitada.
+- El resultado de la aglomeracion PyTC es retrospectivo: los parametros se ajustaron tras inspeccionar los errores en Harris, Ionsem y MicronsB, por lo que no es una estimacion limpia de generalizacion.
+- En Ionsem el modelo queda por detras de SegNeuron (adapted Rand 0,1086 frente a 0,1022).
+- Sin datos de parametros totales, VRAM, latencia ni cuantizaciones; el dimensionamiento de despliegue debe medirse en el hardware objetivo.
+- Requiere compilar ABISS y usar PyTC `master` del 2026-12-22 o posterior: es una dependencia de codigo en evolucion.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling ni agentes; las etiquetas de idioma no aplican.
+- El rendimiento depende fuertemente de la resolucion del volumen (6-9 nm en xy, 8-50 nm en z); volumenes fuera de ese rango no estan evaluados.
+- Licencia MIT: permite uso comercial, pero incluye clausulas de exencion de garantia y requiere conservar el aviso de copyright; citar PyTorch Connectomics (arXiv:2112.05754) y SegNeuron (Zhang et al., MICCAI 2024) al usar `neuron_segneuron`.
+- Riesgo de alucinacion no aplica en el sentido usual, pero si de segmentaciones erroneas (falsas uniones y divisiones) en volumenes con dominios distintos a los de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pytc/tutorial
-- Repositorio PyTorch Connectomics: https://github.com/PytorchConnectomics/pytorch_connectomics
-- Tutorial neuron_segneuron: https://github.com/PytorchConnectomics/pytorch_connectomics/tree/master/tutorials/neuron_segneuron
-- Tutorial neuron_nisb: https://github.com/PytorchConnectomics/pytorch_connectomics/tree/master/tutorials/neuron_nisb
-- Tutorial mito_lucchi++: https://github.com/PytorchConnectomics/pytorch_connectomics/tree/master/tutorials/mito_lucchi%2B%2B
-- Decodificador ABISS: https://github.com/PytorchConnectomics/ABISS
+- Repositorio Hugging Face: https://huggingface.co/pytc/tutorial
+- Codigo PyTorch Connectomics: https://github.com/PytorchConnectomics/pytorch_connectomics
+- ABISS: https://github.com/PytorchConnectomics/ABISS
+- Tutorial `neuron_segneuron`: https://github.com/PytorchConnectomics/pytorch_connectomics/tree/master/tutorials/neuron_segneuron
+- Tutorial `neuron_nisb`: https://github.com/PytorchConnectomics/pytorch_connectomics/tree/master/tutorials/neuron_nisb
+- Tutorial `mito_lucchi++`: https://github.com/PytorchConnectomics/pytorch_connectomics/tree/master/tutorials/mito_lucchi%2B%2B
 - SegNeuron: https://github.com/yanchaoz/SegNeuron
-- Dataset EMNeuron: https://huggingface.co/datasets/yanchaoz/EMNeuron
 - Paper PyTorch Connectomics: https://arxiv.org/abs/2112.05754
+- Dataset EMNeuron: https://huggingface.co/datasets/yanchaoz/EMNeuron

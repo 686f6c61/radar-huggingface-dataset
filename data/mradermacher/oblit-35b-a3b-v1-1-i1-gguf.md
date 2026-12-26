@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Oblit-35B-A3B-v1.1-i1-GGUF es una recuantizacion en formato GGUF del modelo Oblit-35B-A3B-v1.1, publicado por el usuario mradermacher en Hugging Face. El modelo original pertenece a oblitai y, por su nomenclatura (35B-A3B), se trata presumiblemente de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. Los metadatos del Hub indican 55.518.065.792 parametros en los pesos completos, un dato coherente con un modelo MoE de gran tamano.
+Oblit-35B-A3B-v1.1-i1-GGUF es la recuantizacion en formato GGUF de tipo imatrix (i1) que el usuario mradermacher publica a partir del modelo base oblitai/Oblit-35B-A3B-v1.1, una variante de 35B de parametros totales y 3B activos con arquitectura MoE derivada de la familia Qwen4, segun las etiquetas y la licencia enlazada en la model card. El modelo se presenta como una version "abliterated", "uncensored" y "decensored", es decir, con las capas de rechazo eliminadas o atenuadas respecto al modelo original.
 
-Esta publicacion concreta no es un modelo nuevo, sino un paquete de cuantizaciones GGUF generadas con el metodo de imatrix (importancia ponderada), disenado para ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. Incluye un amplio abanico de niveles de cuantizacion, desde IQ1_S e IQ2_XXS hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y uso de memoria.
+La publicacion es relevante porque pone a disposicion del ecosistema llama.cpp y de los clientes compatibles con GGUF un modelo MoE grande pero eficiente en inferencia (solo 3B activos por token), con cuantizaciones desde IQ1_S (19,9 GB) hasta Q6_K (51,1 GB), lo que permite ejecutarlo en hardware de consumo con capacidades dispares. La model card indica ademas que se trata de un modelo de vision, con archivos mmproj en el repositorio estatico, y menciona soporte MTP (multi-token prediction).
 
-Su relevancia radica en que facilita el despliegue local de un modelo MoE de 35B en equipos con VRAM limitada, algo imposible con los pesos en precision completa. No obstante, la informacion disponible sobre el modelo base es muy escasa: no se documentan licencia, idiomas, contexto ni datos de entrenamiento.
+Los metadatos del Hub registran 55.518.065.792 parametros totales, un tamano de repositorio de 678 GB, licencia Apache 2.0 y 6343 descargas. El modelo solo declara ingles como idioma soportado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), inferida por la nomenclatura 35B-A3B; no confirmada en la informacion disponible |
-| Parametros totales | 55.518.065.792 (metadatos del Hub); ~35B segun el nombre del modelo |
-| Parametros activos | ~3B (inferido del sufijo A3B; no confirmado) |
+| Arquitectura | MoE (transformer con mezcla de expertos), con MTP (multi-token prediction) segun etiquetas |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); la nomenclatura del modelo indica 35B totales y 3B activos |
+| Parametros activos | 3B (segun nomenclatura A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted) |
-| Tamano del repositorio | 53,4 GB |
-| Metodo de cuantizacion | imatrix (importancia ponderada), quantize_version 2 |
-| Modelo base | oblitai/Oblit-35B-A3B-v1.1 |
+| Tipos de cuantizacion | GGUF i1 con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Ingles (segun la model card); no se detallan otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (particionados en ficheros unicos por cuantizacion); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo original. La nomenclatura "35B-A3B" sugiere un transformer con capas de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, pero no se confirma en la model card. Los metadatos del Hub indican 55.518.065.792 parametros en los pesos, cifra superior a los 35B del nombre, lo que podria deberse a parametros adicionales, embeddings o una discrepancia de nomenclatura.
+No se dispone de informacion detallada sobre el entrenamiento en la model card proporcionada. Por las etiquetas (`moe`, `mtp`, `qwen4`) se infiere una arquitectura MoE con prediccion multi-token, derivada de la familia Qwen4, y llama la atencion el prefijo "35B-A3B", que indicaria 35.000 millones de parametros totales y 3.000 millones activos por token, aunque los metadatos del Hub reportan 55,5B totales; la ficha no resuelve esa discrepancia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion tecnica concreta es la relativa al proceso de cuantizacion: se han generado cuantizaciones ponderadas mediante imatrix (importancia ponderada), con version 2 del formato de cuantizacion y conversion desde pesos HF.
+La variante ha sido sometida a un proceso de "abliteration", "decensorship" y "heretic", segun las etiquetas y la descripcion, lo que implica la modificacion de pesos o capas de atencion para reducir los mecanismos de rechazo del modelo original. La model card tambien la identifica como modelo de vision, indicando que los proyectores mmproj asociados se encuentran en el repositorio estatico. No se documentan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag "conversational" figura en los metadatos del Hub).
-- Razonamiento y generacion de codigo: presumible por tratarse de un LLM de gran escala, aunque no se documenta explicitamente.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere uso con la infraestructura de inferencia de Hugging Face.
+- Generacion de texto conversacional, con marks de chat no detallados en la ficha.
+- Razonamiento y respuesta multi-turno, orientado a tareas generales.
+- Codigo y matematicas: capacidad esperable por la base Qwen4, pero sin datos especificos en la model card.
+- Capacidad multimodal (vision): la model card indica "This is a vision model" y situa los ficheros mmproj en el repositorio estatico.
+- Prediccion multi-token (MTP) para aumentar velocidad de decodificacion, segun la etiqueta `mtp`.
+- Modo sin censura: al estar "abliterated" y "decensored", responde a peticiones que el modelo original rechazaria.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M o IQ4_XS permiten ejecutar el modelo en GPUs con 16-24 GB de VRAM mediante llama.cpp, algo inviable con los pesos en precision completa.
-- Prototipado de aplicaciones conversacionales: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno; puede usarse en entornos de desarrollo para validar flujos de chat antes de pasar a produccion.
-- Despliegue en servidores con VRAM limitada: las cuantizaciones Q2_K o IQ2_XXS reducen drasticamente el uso de memoria, permitiendo servir el modelo en GPUs de gama media cuando no hay acceso a A100/H100.
-- Evaluacion comparativa de cuantizaciones: el amplio rango de niveles (de IQ1_S a Q6_K) permite medir el impacto de la cuantizacion en la calidad de salida para un caso de uso concreto.
-- Integracion en pipelines con llama.cpp/Ollama: el formato GGUF es compatible con herramientas de inferencia local ampliamente usadas, facilitando la integracion en aplicaciones de escritorio o entornos sin conexion.
-- Experimentacion en investigacion: investigadores que necesiten probar un modelo MoE de ~35B en hardware asequible pueden usar estas cuantizaciones para estudios preliminares antes de escalar a infraestructura mayor.
+- Inferencia local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (36,1 GB) y Q4_K_S (34,8 GB) permiten ejecutar el modelo en una RTX 4090 o en dos GPU de 24 GB mediante llama.cpp u Ollama, aprovechando que solo se activan 3B parametros por token.
+- Investigacion sobre seguridad y alineacion: evaluar el comportamiento de un modelo abliterated frente al original para medir la degradacion de rechazo, la tasa de alucinacion y la utilidad general.
+- Generacion creativa sin filtros editoriales: novelas, guiones o dialogos con contenido sensible, donde el usuario asume la responsabilidad del contenido generado.
+- Analisis de imagenes en flujos internos: combinando los pesos GGUF con los mmproj del repositorio estatico en llama.cpp, el modelo procesa imagenes para describirlas o extraer informacion.
+- Prototipado fino (LoRA) sobre GGUF: el fichero imatrix (0,5 GB) y el rango de cuantizaciones permiten elegir el punto de equilibrio entre tamano y calidad antes de fijar el despliegue definitivo.
+- Despliegue en servidores modestos con cuantizaciones IQ2 o Q3: variantes como IQ3_M (27,8 GB) o IQ2_M (24,1 GB) permiten correr el modelo en una RTX 3090 de 24 GB, con perdida de calidad asumible en tareas genericas.
+- Evaluacion academica de modelos MoE grandes: la disponibilidad de 23 cuantizaciones distintas facilita estudiar la relacion entre tamano de cuantizacion y calidad en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
@@ -55,28 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion elegida. Con Q4_K_M, un modelo de ~35B ocupa aproximadamente 20-22 GB; con Q2_K, en torno a 12-14 GB; con Q6_K, alrededor de 28-30 GB. Estas cifras son estimaciones basadas en el tamano del modelo y no estan confirmadas en la informacion disponible.
-- GPU recomendadas: para cuantizaciones altas (Q5_K_M, Q6_K), GPUs con 24 GB o mas (RTX 4090, A6000, A100). Para cuantizaciones medias (Q4_K_M, IQ4_XS), GPUs de 16-24 GB (RTX 4080, RTX 4090). Para cuantizaciones bajas (Q2_K, IQ2_XXS), GPUs de 12-16 GB.
-- Cabe en GPU de consumo: si, en funcion de la cuantizacion. Las cuantizaciones Q2/Q3 caben en GPUs de 12 GB; las Q4 en GPUs de 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El tag "endpoints_compatible" sugiere compatibilidad con los endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun cuantizacion: desde ~20 GB para IQ1_S hasta ~52 GB para Q6_K; Q4_K_M ocupa 36,1 GB en disco y requiere aproximadamente 40-42 GB de VRAM, o bien descargar parcialmente a RAM mediante offload.
+- GPUs recomendadas: H100 80 GB o A100 80 GB para las cuantizaciones altas (Q6_K, Q5_K_M) sin offload; dos RTX 4090 o una RTX 6000 Ada para Q4_K_M con tensor split; una RTX 3090 o RTX 4090 puede alojar cuantizaciones IQ3_M o IQ2_M con offload parcial.
+- Cabida en GPU de consumo: si, en cuantizaciones IQ2 e IQ3 (21,9-30,5 GB) con offload parcial en GPU de 12-24 GB; IQ1 (19,9-20,7 GB) entra en RTX 4090 aunque con calidad reducida; Q4_K_M solo en un sistema con dos GPU de 24 GB o una GPU de 48 GB.
+- Opciones de despliegue: llama.cpp (recomendado, formato nativo GGUF), Ollama, LM Studio, text-generation-webui y servidores compatibles con la API de OpenAI; vLLM y TGI requieren conversion a safetensors y no estan soportados de forma nativa por el formato GGUF.
+- Latencia y throughput: no disponibles; el uso de MoE con 3B activos y MTP deberia ofrecer velocidades superiores a un modelo denso de 35B, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni referencias a modelos comparables. Como referencia estructural, otros modelos MoE de tamano similar (por ejemplo, familias de ~30-40B con ~3B activos) podrian ser comparables, pero no se dispone de datos verificados para establecer una comparativa rigurosa.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Oblit-35B-A3B-v1.1-i1-GGUF (esta ficha) | 55,5B (metadatos) | 3B (nomenclatura) | no disponible | Apache 2.0 | GGUF en HF |
+| mradermacher/Oblit-35B-A3B-v1.1-GGUF | no disponible | no disponible | no disponible | Apache 2.0 | GGUF estatico en HF |
+| oblitai/Oblit-35B-A3B-v1.1 (modelo base) | no disponible | no disponible | no disponible | Apache 2.0 | safetensors en HF |
+| Qwen/Qwen4-35B-A3B (referenciado en la licencia) | no disponible | no disponible | no disponible | Apache 2.0 | en HF |
+
+No se han publicado datos comparativos de rendimiento entre estas variantes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base (oblitai/Oblit-35B-A3B-v1.1) antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce el soporte multilingue real.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas que requieran ventanas largas.
-- Riesgo de alucinacion: inherente a los LLM; no hay datos de evaluacion que permitan cuantificarlo.
-- Las cuantizaciones de baja precision (IQ1_S, IQ2_XXS) pueden degradar notablemente la calidad de salida; se recomienda validar con benchmarks propios antes de usarlas en produccion.
-- La informacion sobre arquitectura y parametros activos es inferida del nombre, no confirmada; podria haber discrepancias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
-- Sesgos conocidos: no disponible.
+- Al ser un modelo "abliterated" y "decensored", puede producir contenido sensible sin filtro editorial; no es adecuado para despliegues de cara al publico sin moderacion adicional.
+- El proceso de abliteration degrada habitualmente la calidad general y aumenta la tasa de alucinacion respecto al modelo original; no se han publicado evaluaciones cuantitativas.
+- Idiomas: la model card declara unicamente ingles; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- Conflicto de metadatos: los 55,5B parametros totales del Hub no coinciden con la nomenclatura "35B-A3B"; conviene verificar el tamano real en produccion.
+- La model card indica que es un modelo de vision, pero los ficheros mmproj dependen del repositorio estatico; sin ellos, la parte multimodal no funciona.
+- El repo ocupa 678 GB y contiene 23 cuantizaciones; conviene descargar solo los ficheros necesarios.
+- La licencia Apache 2.0 se mantiene por herencia del modelo base, pero la responsabilidad sobre el contenido generado recae en el usuario.
+- Las cuantizaciones IQ1 e IQ2 tienen calidad notablemente reducida (la propia model card las describe como "for the desperate" o "very low quality").
+- No se han encontrado benchmarks publicados en la informacion disponible, por lo que no es posible validar el rendimiento frente a las variantes no abliterated.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Oblit-35B-A3B-v1.1-i1-GGUF
+- Repositorio GGUF (i1): https://huggingface.co/mradermacher/Oblit-35B-A3B-v1.1-i1-GGUF
+- Repositorio GGUF estatico: https://huggingface.co/mradermacher/Oblit-35B-A3B-v1.1-GGUF
 - Modelo base: https://huggingface.co/oblitai/Oblit-35B-A3B-v1.1
+- Licencia del modelo base Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Oblit-35B-A3B-v1.1-i1-GGUF
+- Guia de uso GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa de mradermacher: https://www.nethype.de/

@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Midnight-12k",
   "created_at": "2026-12-18T06:10:59.000Z",
-  "updated_at": "2026-12-18T06:11:24.000Z",
+  "updated_at": "2026-12-26T13:59:46.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,8 +13,7 @@
   "languages": [],
   "tags": [
     "tysirai",
-    "safetensors",
-    "hosted",
+    "rebuild",
     "medical/histopathology/embedding",
     "dataset:TCGA",
     "arxiv:2504.05186",
@@ -22,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 1136480768,
   "parameters_human": "1.14B",
@@ -30,9 +29,7 @@
   "storage_human": "4.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

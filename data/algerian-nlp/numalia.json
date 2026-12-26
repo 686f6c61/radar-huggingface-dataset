@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "algerian-nlp/NUMALIA",
+  "slug": "algerian-nlp-numalia",
+  "author": "algerian-nlp",
+  "url": "https://huggingface.co/algerian-nlp/NUMALIA",
+  "created_at": "2026-09-24T08:12:16.000Z",
+  "updated_at": "2026-12-26T18:56:37.000Z",
+  "license": "algerian-nlp-community-model-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ar",
+    "arq",
+    "ary",
+    "aeb",
+    "aao",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "numalia",
+    "text-classification",
+    "algerian-nlp",
+    "dialect-identification",
+    "language-identification",
+    "algerian-darija",
+    "moroccan-darija",
+    "tunisian-darija",
+    "libyan-arabic",
+    "hassaniya",
+    "modern-standard-arabic",
+    "arabizi",
+    "code-switching",
+    "conformal-prediction",
+    "north-africa",
+    "custom_code",
+    "ar",
+    "arq",
+    "ary",
+    "aeb",
+    "aao",
+    "fr",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 83,
+  "trending_score": 0,
+  "parameters": 5191048,
+  "parameters_human": "5.2M",
+  "storage_bytes": 20770904,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Dialect identification (test split)",
+      "dataset": "LID benchmark (test, 12,990 rows)",
+      "metric": "Accuracy (test, 8 classes, single run)",
+      "value": 0.9179
+    },
+    {
+      "task": "Dialect identification (test split)",
+      "dataset": "LID benchmark (test, 12,990 rows)",
+      "metric": "Macro F1 (test, 8 classes, single run)",
+      "value": 0.9159
+    },
+    {
+      "task": "Dialect identification (validation split)",
+      "dataset": "LID benchmark (validation, 9,389 rows)",
+      "metric": "Accuracy (validation, 8 classes, single run)",
+      "value": 0.9364
+    },
+    {
+      "task": "Dialect identification (validation split)",
+      "dataset": "LID benchmark (validation, 9,389 rows)",
+      "metric": "Macro F1 (validation, 8 classes, single run)",
+      "value": 0.9408
+    }
+  ],
+  "sources": []
+}

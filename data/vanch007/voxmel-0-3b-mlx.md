@@ -1,87 +1,75 @@
 # vanch007/VoxMel-0.3B-MLX
 
 ## Resumen
+VoxMel-0.3B-MLX es la conversion nativa a MLX de los pesos del modelo text-to-speech VoxMel-0.3B, desarrollado por el usuario vanch007 y orientado a ejecucion local en Apple Silicon. El modelo resuelve la generacion de audio a partir de texto (sintesis de voz) con capacidades de clonacion de voz y representacion mediante mel-espectrogramas, publicado bajo licencia Apache 2.0.
 
-VoxMel-0.3B-MLX es la conversión nativa a MLX de los pesos del modelo VoxMel-0.3B, desarrollado originalmente por VoxDance-Lab y convertido por el usuario vanch007 para su ejecución en Apple Silicon. Se trata de un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz, que genera espectrogramas Mel a partir de texto y una referencia de audio. Con 0,3 mil millones de parámetros, está diseñado para inferencia eficiente en hardware de consumo, en particular en equipos Mac con chips de la serie M.
+La relevancia de este paquete reside en que ofrece una ruta de inferencia optimizada para hardware Apple (chips M-series) a traves de la libreria MLX, con variantes de pesos en bf16, 8-bit (cuantizacion afine con group-size 64) y 4-bit. Con 0.3 mil millones de parametros, el modelo esta disenado para ocupar poca memoria y ejecutarse en equipos de consumo, aunque la model card no detalla la arquitectura interna ni la longitud de contexto/audio maxima. El modelo soporta ingles (en) y chino (zh) y requiere el motor de inferencia mlx-voxmel para su uso.
 
-El modelo resuelve el problema de la síntesis de voz personalizada en local: permite clonar una voz a partir de una muestra de referencia sin depender de servicios en la nube. Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva (Apache 2.0) para desarrolladores que trabajan en entornos Apple Silicon y necesitan TTS con clonación de voz integrado en sus aplicaciones.
+## Especificaciones tecnicas
 
-La información disponible sobre arquitectura interna, datos de entrenamiento y rendimiento es muy limitada: la model card original del repositorio convertido solo indica los formatos de cuantización y el motor de inferencia recomendado. Los detalles técnicos que no aparecen en la información proporcionada se indican como "no disponible".
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de TTS con generación de espectrograma Mel) |
-| Parámetros totales | 0,3 mil millones (aproximado, según el nombre del modelo) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo de text-to-speech basado en mel-espectrogramas) |
+| Parametros totales | 0.3B (300 millones) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bf16, 8bit (affine group-size 64), 4bit |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Tipos de cuantizacion | bf16, 8-bit (afine, group-size 64), 4-bit |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (pesos nativos para Apple Silicon), variantes bf16, 8bit y 4bit |
+| Formato de pesos | MLX (Safetensors en formato MLX), repo de 1.9 GB |
 
 ## Arquitectura y entrenamiento
+La informacion proporcionada no detalla la arquitectura interna del modelo (si es un transformer autoregresivo, un modelo de difusion o un codificador-decodificador con decodificacion mel). Se conoce que es un modelo de text-to-speech que opera sobre mel-espectrogramas y que soporta clonacion de voz, lo que implica un componente de condicionamiento por hablante.
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Por el nombre y las etiquetas, se trata de un modelo de text-to-speech que genera espectrogramas Mel y soporta clonación de voz mediante una referencia de audio. El tamaño de 0,3B parámetros sugiere un transformer de dimensiones moderadas, pero no se confirma la arquitectura exacta ni si emplea componentes como difusión, autoregresión o modelos de flujo.
-
-Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio convertido no incluye esta información; únicamente documenta la conversión a MLX y las variantes de cuantización disponibles. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no se incluye.
+Tampoco se especifican los datos de entrenamiento: numero de horas de audio, composicion del dataset, si se aplico RLHF/DPO u otras tecnicas de post-entrenamiento, ni las innovaciones tecnicas concretas del modelo base. Esta version concreta es una conversion de pesos de VoxDance-Lab/VoxMel-0.3B a MLX, con cuantizacion afine de 8-bit (group-size 64) y variante de 4-bit para reducir el uso de memoria.
 
 ## Capacidades
-
-- Síntesis de voz (text-to-speech) a partir de texto en inglés y chino.
-- Clonación de voz: genera audio con las características de una voz de referencia proporcionada.
-- Generación de espectrogramas Mel como representación intermedia del audio.
-- Ejecución nativa en Apple Silicon mediante MLX, con variantes bf16, 8bit y 4bit para ajustar el uso de memoria.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje general).
-- Capacidades multilingües: limitadas a inglés y chino según la model card.
-- Capacidades especiales: clonación de voz y cuantización para hardware de consumo.
+- Sintesis de voz (text-to-speech) a partir de texto, con salida en mel-espectrograma y clonacion de voz.
+- Idiomas: ingles y chino.
+- Ejecucion nativa en Apple Silicon mediante MLX y el motor mlx-voxmel.
+- Inferencia con pesos en bf16, 8-bit y 4-bit, permitiendo elegir el equilibrio entre calidad y memoria.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, razonamiento multi-paso, capacidades de vision ni otros modos adicionales.
+- No se documenta soporte de streaming, marcas de tiempo o control de prosodia.
 
 ## Casos de uso
-
-- Clonación de voz para audiolibros y narración: el modelo puede generar narraciones con una voz concreta a partir de una muestra de referencia, adecuado para proyectos editoriales que requieran consistencia de voz en múltiples capítulos.
-- Asistentes de voz locales en macOS: integrable en aplicaciones de escritorio que necesiten TTS sin conexión, aprovechando la inferencia nativa en Apple Silicon y las variantes 4bit para reducir el consumo de memoria.
-- Doblaje y localización de contenido en inglés y chino: permite generar pistas de voz en estos dos idiomas con una voz clonada, útil para prototipos de localización de vídeo o pódcast.
-- Accesibilidad: generación de voz personalizada para usuarios con discapacidad del habla que deseen conservar su timbre en una voz sintética, ejecutándose en local para preservar la privacidad.
-- Prototipado de interfaces conversacionales: desarrolladores que construyen agentes de voz pueden usar el modelo para generar respuestas habladas en fases de prueba sin depender de APIs externas.
-- Investigación en síntesis de voz: el modelo, con licencia Apache 2.0 y pesos abiertos en MLX, sirve como base para experimentos de clonación de voz y ajuste fino en entornos Apple Silicon.
+- Generacion de audio para narracion local en Mac: el modelo permite sintetizar locuciones en ingles y chino sin conexion a la nube, aprovechando MLX para aceleracion en Apple Silicon.
+- Clonacion de voz para doblaje o contenido: la capacidad de voice cloning permite crear frases con una voz de referencia, util en produccion de podcast o videos con poca infraestructura.
+- Prototipado de asistentes de voz: integrado en aplicaciones de escritorio en macOS mediante mlx-voxmel para pruebas de respuesta por voz en entornos de desarrollo.
+- Lectura de articulos o documentos: sintesis de largas porciones de texto (en intervalos controlados por la aplicacion) para accesibilidad o consumo de contenido en audio.
+- Pruebas de investigacion en TTS: laboratorio local para experimentar con cuantizacion (bf16 frente a 8-bit y 4-bit) y medir efectos en calidad de audio sin usar GPUs dedicadas.
+- Generacion de voces para videojuegos o prototipos interactivos: en entornos de desarrollo local con recursos limitados, al ser un modelo de 0.3B adecuado para pruebas de personajes con voz en ingles o chino.
+- Automatizacion de contenido multilingue: conversion de texto a audio en ingles y chino en pipelines locales sin depender de servicios de nube.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: al tratarse de un modelo de 0,3B parámetros, los pesos en bf16 ocupan aproximadamente 0,6 GB; en 8bit, unos 0,3 GB; en 4bit, unos 0,15 GB. A esto hay que sumar la memoria para activaciones y el códec de audio, no cuantificada en la información disponible.
-- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4) por ser el destino nativo de MLX. No se documenta soporte para GPU NVIDIA o AMD en esta conversión.
-- ¿Cabe en GPU de consumo? Sí, en cualquier Mac con chip de la serie M; el tamaño del repositorio (1,9 GB) incluye todas las variantes de cuantización.
-- Opciones de despliegue: motor de inferencia mlx-voxmel (https://github.com/vanch007/mlx-voxmel). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM/unified memory estimada: el repo de pesos ocupa 1.9 GB en total (incluyendo las tres variantes). Un modelo de 0.3B en bf16 requiere aproximadamente 0.6-0.7 GB de memoria solo para pesos, mas memoria para activaciones; las variantes de 8-bit y 4-bit reducen esa cifra de forma proporcional, aunque no se publican cifras medidas.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con MLX. No se documenta soporte para GPUs NVIDIA/AMD mediante este paquete.
+- Si cabe en consumer GPU: si, esta orientado a equipos Apple Silicon de consumo, por su bajo numero de parametros y las variantes cuantizadas.
+- Opciones de despliegue: MLX con el motor mlx-voxmel (https://github.com/vanch007/mlx-voxmel). No se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni otros servidores.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+No se proporciona informacion suficiente para comparar este modelo con alternativas concretas en cuanto a parametros, contexto, rendimiento o latencia. No disponible.
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / plataforma |
-|---|---|---|---|---|---|
-| VoxMel-0.3B-MLX | ~0,3B | no disponible | en, zh | Apache 2.0 | MLX (Apple Silicon) |
-| VoxMel-0.3B (original) | ~0,3B | no disponible | en, zh | Apache 2.0 | Pesos originales (no especificado) |
-| Alternativas de TTS con clonación | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables en la documentación proporcionada; la comparativa se limita al modelo original y su conversión.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VoxMel-0.3B-MLX | 0.3B | no disponible | Apache 2.0 | Hugging Face (vanch007) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La información pública es muy escasa: no hay datos sobre arquitectura, entrenamiento ni evaluación, lo que dificulta valorar su calidad frente a alternativas.
-- Solo soporta inglés y chino; no se documenta soporte para castellano ni otros idiomas.
-- Riesgo de alucinación y artefactos en el audio: no se documentan métricas de calidad (MOS, WER) ni evaluaciones subjetivas.
-- Sesgos: no se documentan sesgos de género, acento o etnia en las voces generadas; la clonación de voz puede amplificar sesgos presentes en los datos de referencia.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la clonación de voz plantea riesgos legales y éticos (suplantación de identidad, consentimiento). El usuario debe verificar el cumplimiento normativo en su jurisdicción.
-- Dependencia de Apple Silicon: la conversión MLX no es portable a otras plataformas sin reconvertir los pesos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- Las variantes 8bit y 4bit pueden degradar la calidad del audio; no se documenta la pérdida respecto a bf16.
+- No se documentan evaluaciones de sesgos, calidad de audio ni fidelidad de la clonacion de voz; la clonacion de voz implica riesgo de uso indebido y requiere consentimiento de la persona cuya voz se utilice.
+- Riesgo de alucinacion o artefactos en la salida de audio no cuantificado en la informacion disponible.
+- Solo soporta ingles y chino; el rendimiento en otros idiomas no esta documentado.
+- La cuantizacion a 8-bit y 4-bit puede degradar la calidad del audio respecto a bf16; no se publican comparativas objetivas.
+- Requiere el motor mlx-voxmel y hardware Apple Silicon; no es un paquete portable a otras plataformas sin conversion adicional.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no obstante, el modelo base VoxDance-Lab/VoxMel-0.3B y las condiciones de voz clonada deben verificarse antes de produccion.
+- El modelo tiene escaso nivel de adopcion en el momento de la ficha (0 descargas, 1 like), por lo que la documentacion y el soporte de la comunidad son limitados.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/vanch007/VoxMel-0.3B-MLX
-- Modelo original: https://huggingface.co/VoxDance-Lab/VoxMel-0.3B
+- Pagina de Hugging Face: https://huggingface.co/vanch007/VoxMel-0.3B-MLX
+- Modelo base: https://huggingface.co/VoxDance-Lab/VoxMel-0.3B
 - Motor de inferencia mlx-voxmel: https://github.com/vanch007/mlx-voxmel
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- Perfil del autor en X (Twitter): https://x.com/vanchYe

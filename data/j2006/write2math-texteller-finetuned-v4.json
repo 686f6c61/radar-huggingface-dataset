@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "J2006/write2math-texteller-finetuned-v4",
+  "slug": "j2006-write2math-texteller-finetuned-v4",
+  "author": "J2006",
+  "url": "https://huggingface.co/J2006/write2math-texteller-finetuned-v4",
+  "created_at": "2026-12-26T14:31:21.000Z",
+  "updated_at": "2026-12-26T15:03:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tex",
+    "ocr",
+    "handwriting",
+    "onnx",
+    "math",
+    "en",
+    "base_model:Ji-Ha/TexTeller3",
+    "base_model:finetune:Ji-Ha/TexTeller3",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 300848985,
+  "storage_human": "301 MB",
+  "context_length": null,
+  "base_model": "Ji-Ha/TexTeller3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,101 +2,96 @@
 
 ## Resumen
 
-petiteGenAI es un paquete distribuible para Windows que empaqueta un entorno local de generación de imágenes texto-a-imagen basado en el modelo Anima de circlestone-labs, cuantizado en GGUF y ejecutado sobre stable-diffusion.cpp con backend Vulkan. No es un modelo entrenado desde cero por el autor (me-tantan), sino una distribución lista para usar que agrupa pesos cuantizados, codificador de texto, VAE, LoRA de aceleración y scripts de arranque por lotes.
+petiteGenAI es un paquete de generación de imágenes texto-a-imagen para Windows, distribuido por el usuario me-tantan y construido sobre el modelo base Anima de circlestone-labs, cuantizado en formato GGUF. A diferencia de la mayoría de repositorios de Hugging Face, no es únicamente un fichero de pesos, sino una distribución empaquetada que incluye binarios de stable-diffusion.cpp (Vulkan, CUDA y ROCm), modelos, VAE, LoRA de aceleración, upscalers y una interfaz gráfica propia que permite generar imágenes sin instalar Python ni Git.
 
-El objetivo es ofrecer generación de imágenes offline sin instalar Git ni Python, ejecutable incluso desde un USB y con un requisito de VRAM de tan solo 4 GB, lo que permite usarlo en GPU de gama baja o incluso en gráficas integradas con tiempos de generación lentos. El repositorio de Hugging Face contiene el peso cuantizado `anima_baseV10_q6_K.gguf` y suma 24,3 GB de tamaño total.
+La propuesta técnica reside en hacer viable Anima base v1.0 en GPUs con tan solo 4 GB de VRAM mediante cuantización GGUF, con el requisito adicional de una GPU compatible con Vulkan y 16 GB de RAM en el sistema. El repositorio tiene 2.091.068.928 parámetros según los metadatos del Hub y un tamaño de 42,0 GB, lo que refleja que el contenido descargable reúne varios modelos y dependencias, no solo un archivo de pesos.
 
-La relevancia actual reside en su enfoque de despliegue: demuestra que un modelo de difusión de la familia Anima/SDXL puede ejecutarse en hardware modesto mediante cuantización GGUF y LoRA turbo, con una interfaz web local servida en `127.0.0.1:1234`.
+Es relevante ahora por su enfoque de distribución offline y portable (arrancable desde una unidad USB) orientado a equipos de gama media o baja, y por la versión completa que añade traducción multilingüe al inglés mediante el LLM Hy-MT3-1.8B en Q8_0, así como la compatibilidad con modelos Anima, SDXL y MOSS-Image y sus LoRA correspondientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen (base: circlestone-labs/Anima v1.0); codificador de texto Qwen3-0.6B-Base; VAE sdxl-vae-fp16-fix |
-| Parametros totales | 2.091.068.928 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a un modelo de difusion; el prompt se procesa por el codificador de texto) |
-| Tipos de cuantizacion | GGUF (incluye q6_K; el paquete permite convertir safetensors a GGUF mediante script) |
-| Idiomas soportados | japones (etiqueta de la model card); los prompts de entrada solo se admiten en ingles |
-| Licencia | unknown en el Hub; el peso Anima incluido se rige por CircleStone Non-Commercial License |
-| Formato de pesos | GGUF (pesos principales); safetensors para modelos derivados Anima/SDXL y LoRA |
+| Arquitectura | Modelo de difusion texto-a-imagen basado en circlestone-labs/Anima; arquitectura interna del backbone no disponible |
+| Parametros totales | 2.091.068.928 (metadatos del Hub, pesos completos) |
+| Parametros activos | No procede (no es un modelo MoE) |
+| Longitud de contexto | No disponible (pipeline texto-a-imagen) |
+| Tipos de cuantizacion | GGUF (tambien admite safetensors fp16, bf16; fp8, mxfp8, int8 e int4 sujetos al soporte de la GPU) |
+| Idiomas soportados | Japones (etiqueta del Hub); el prompt de generacion se introduce en ingles. La version full ofrece traduccion a ingles desde multiples idiomas |
+| Licencia | MIT |
+| Formato de pesos | GGUF y safetensors (el repo aloja la distribucion con GGUF) |
 
 ## Arquitectura y entrenamiento
 
-petiteGenAI no entrena un modelo propio: es una capa de empaquetado y cuantizacion sobre Anima v1.0 de circlestone-labs. La arquitectura subyacente es un modelo de difusion texto-a-imagen de la familia Anima, con un codificador de texto Qwen3-0.6B-Base, un VAE derivado de `madebyollin/sdxl-vae-fp16-fix` (corregido para evitar NaN en FP16) y soporte de LoRA. La inferencia se realiza con stable-diffusion.cpp en su variante Vulkan, y la interfaz es el webUI de ese mismo proyecto.
+La ficha corresponde a una distribución cuantizada de Anima (circlestone-labs/Anima), un modelo de difusión texto-a-imagen. La inferencia se ejecuta sobre stable-diffusion.cpp, una implementación en C++ con backends Vulkan, CUDA y ROCm. El ecosistema del paquete incorpora el codificador de texto Qwen3-0.6B para Anima, los VAE correspondientes a Anima, SDXL y MOSS-Image, y LoRA de aceleración (turbo) orientados a reducir el número de pasos de muestreo.
 
-El paquete incorpora además un LoRA de aceleracion (`anima-turbo-lora-v0.2`) que reduce los pasos de muestreo a un rango de 4 a 12 y el CFG Scale a 1,0-2,0, con lo que el tiempo de generacion se reduce a menos de la mitad. Para modelos SDXL se incluye `dmd2_sdxl_4step_lora_fp16` y se recomienda el metodo de muestreo `lcm`. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens o de imágenes, ni sobre procedimientos de ajuste por refuerzo o preferencias. Tampoco se documentan innovaciones arquitectónicas específicas del backbone de Anima. La innovación principal del proyecto es, por tanto, la distribución y cuantización: permite ejecutar el modelo con 4 GB de VRAM en GPUs compatibles con Vulkan, con presets del paquete que reducen steps y resolución en sistemas lentos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a partir de prompts en ingles (unico idioma de entrada admitido).
-- Ejecucion local y completamente offline, sin conexion a red.
-- Soporte de LoRA: carga de LoRA adicionales mediante el boton Add LoRA del webUI y uso de palabras disparadoras en el prompt.
-- Compatibilidad con modelos derivados de Anima y de SDXL en formato safetensors fp16/bf16 o su version GGUF (no admite fp8, mxfp8 ni int8).
-- Conversion integrada de safetensors a GGUF mediante script por lotes para adaptar modelos a GPU con 4 GB de VRAM.
-- Generacion de scripts de arranque especificos para modelos Anima y SDXL.
-- Modo de generacion acelerada con LoRA turbo (Steps 4-12, CFG 1,0-2,0).
-- Portabilidad: ejecutable desde USB y sin necesidad de instalar Git ni Python.
-- No dispone de tool calling, razonamiento multi-paso, agentes, vision ni audio: es exclusivamente un pipeline text-to-image.
+- Generación de imágenes texto-a-imagen a partir de prompts en inglés.
+- Traducción automática al inglés y generación de prompts en inglés a partir de otros idiomas, incluido el japonés (solo en la versión full, con Hy-MT3-1.8B-Q8_0).
+- Ejecución de modelos de la familia Anima, SDXL y MOSS-Image, con selección del tipo de generación en la interfaz gráfica.
+- Aplicación de LoRA por tipo de imagen (Anima, SDXL, MOSS-Image), con hasta cinco ranuras en la interfaz y soporte adicional mediante sintaxis `<lora:nombre:peso>` en el prompt o en prefix tags.
+- Upscaling de la salida mediante tres upscalers de la familia ESRGAN y Hires.fix para mejorar la calidad.
+- Flujo por lotes: scripts `.bat` para iniciar el servidor de stable-diffusion.cpp y la interfaz web, y para convertir sabiamente safetensors a GGUF mediante arrastrar y soltar.
+- Operación completamente offline, sin conexión a red, arrancable desde USB.
+- No consta soporte de tool calling, agentes, visión de entrada, audio ni modo de razonamiento; el repositorio es exclusivamente de generación de imágenes.
 
 ## Casos de uso
 
-- Generacion de ilustraciones offline en estaciones de trabajo sin acceso a internet: el paquete se descomprime y se lanza con un archivo por lotes, sin dependencias de red ni de servidores externos.
-- Prototipado rapido de conceptos artisticos en equipos de gama baja: con 4 GB de VRAM y el LoRA turbo, un portatil con GPU integrada puede generar imagenes a baja resolucion y pocos pasos para validar ideas.
-- Uso en entornos educativos o de demostracion: al no requerir Git ni Python y poder ejecutarse desde USB, se puede distribuir en aulas o talleres sin modificar el sistema del alumno.
-- Personalizacion de estilos mediante LoRA: un ilustrador puede cargar LoRA propios en la carpeta `loras` y combinarlos con el modelo base Anima para obtener estilos consistentes en series de imagenes.
-- Migracion de flujos SDXL a hardware modesto: el script de conversion a GGUF permite cuantizar modelos SDXL propios (por ejemplo, WAI-illustrious-SDXL) y ejecutarlos en GPU con 4 GB de VRAM.
-- Generacion de recursos graficos para prototipos de aplicaciones o videojuegos en local, sin coste de API y sin enviar prompts a servicios externos.
-- Evaluacion comparativa de modelos Anima y SDXL: el webUI permite alternar entre modelos derivados verificados (anima preview3 base, WAI ANIMA, copycat-anima, WAI-illustrious-SDXL v16.0, WAI-REALISM-Illustrious v1.0) para comparar resultados.
+- Generación de ilustraciones en equipos de gama media: con 4 GB de VRAM y una GPU compatible con Vulkan se pueden producir imágenes de Anima cuantizado en GGUF, útil para creadores con hardware modesto que no pueden ejecutar modelos SDXL en fp16.
+- Prototipado de prompts en inglés desde textos en japonés u otros idiomas: la versión full traduce y reformula el prompt mediante Hy-MT3-1.8B, por lo que un usuario no anglófono puede escribir su idea en su idioma y obtener un prompt en inglés utilizable.
+- Ajuste fino ligero con LoRA: el paquete admite LoRA de Anima, SDXL y MOSS-Image, lo que permite especializar el modelo para estilos o personajes concretos sin reentrenar el backbone.
+- Flujos de trabajo sin instalación de dependencias: al incluir binarios, codificador de texto, VAE y GUI, resulta adecuado para talleres, aulas o entornos con políticas que impiden instalar Python o Git.
+- Ampliación y mejora de imágenes existentes: Hires.fix y los upscalers ESRGAN permiten pasar de resoluciones bajas a salidas de mayor tamaño, útil en un pipeline de diseño de tarjetas, portadas o material para impresión.
+- Automatización local mediante el servidor de stable-diffusion.cpp: el script de inicio del servidor y la interfaz web permiten lanzar generaciones por lotes desde la propia máquina, sin servicios en la nube y con coste nulo de inferencia.
+- Distribución en entornos aislados: la posibilidad de ejecutar desde memoria USB convierte el paquete en una opción para demostraciones en entornos sin red o con restricciones de instalación de software.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card si incluye datos cualitativos de compatibilidad hardware: se ha verificado generacion correcta en Ryzen 5 8400F + RTX 4070, Ryzen 5 5500GT + Radeon RX 9060 XT, Ryzen 5 5500GT con Radeon Graphics integrada (lento), Ryzen 5 3400G + RX Vega 11 (lento), Core i3-12100F + Intel Arc A310 (lento), Core i7-4770 + GTX 970 (lento) y Core i5-8400 + Intel UHD Graphics 630 (muy lento). No se proporcionan cifras de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: minimo 4 GB en GPU compatible con Vulkan; el peso `anima_baseV10_q6_K.gguf` esta cuantizado para caber en ese presupuesto.
-- RAM: 16 GB o mas.
-- Almacenamiento: 4 GB o mas en SSD (tambien valido HDD o USB); el repositorio completo ocupa 24,3 GB.
-- Sistema operativo: Windows 10 u 11, con Visual C++ Redistributable 14.0 o superior (`vc_redist.x64.exe`).
-- GPU recomendadas: RTX 4070, Radeon RX 9060 XT y superiores para generacion rapida; GTX 970, Intel Arc A310, RX Vega 11 y graficas integradas funcionan pero con tiempos lentos.
-- Cabe en GPU de consumo: si, desde GTX 970 o graficas integradas con Vulkan, aunque con rendimiento reducido.
-- Opciones de despliegue: stable-diffusion.cpp (backend Vulkan) con su webUI; el paquete incluye scripts `.bat` de arranque. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline text-to-image.
-- Latencia y throughput: no disponibles; la model card solo indica que el LoRA turbo reduce el tiempo de generacion a menos de la mitad.
+- VRAM mínima: 4 GB con una GPU compatible con Vulkan, según la documentación del paquete.
+- VRAM recomendada: 6 GB o más en NVIDIA GeForce RTX 2000 o superiores, o AMD Radeon RX 7000 o superiores.
+- RAM del sistema: 16 GB o más.
+- Almacenamiento: 8 GB o más (10 GB o más si se incluye la función de traducción); puede residir en SSD, HDD o USB.
+- Sistemas verificados: Ryzen 5 8400F + GeForce RTX 4070; Ryzen 5 5500GT + Radeon RX 9060 XT; Core i5-8400 + Radeon RX 6500 XT (lento); Core i3-12100F + Intel Arc A310 (lento).
+- Sistemas con advertencias: Core i7-4770 + GeForce GTX 970 requiere backend Vulkan en lugar de CUDA, VAE tile size de 32x32 o 64x64 y no admite modelos int8 ni int4.
+- Sistemas no verificados en la versión más reciente: Ryzen 5 5500GT con Radeon Graphics integrada, Ryzen 5 3400G con Vega 11, Core i5-8400 con UHD Graphics 630 (muy lento).
+- Despliegue: stable-diffusion.cpp (Vulkan, CUDA y ROCm), paquete Windows con GUI propia y scripts de servidor web.
+- Latencia y throughput: no disponibles de forma numérica; la documentación llama lentos a los equipos sin GPU dedicada y recomienda usar turbo LoRA y reducir tamaño de imagen y steps en esos casos.
+- Requisito adicional: Microsoft Visual C++ Redistributable v14 o superior (vc_redist.x64.exe).
+- No consta soporte verificado en CPU ARM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| petiteGenAI (Anima v1.0 GGUF q6_K) | 2.091.068.928 | no aplica | no disponible | unknown en Hub; peso Anima bajo CircleStone Non-Commercial License | Hugging Face, paquete Windows |
-| circlestone-labs/Anima v1.0 | no disponible | no aplica | no disponible | CircleStone Non-Commercial License | Hugging Face y Civitai |
-| SDXL (por ejemplo WAI-illustrious-SDXL v16.0) | no disponible | no aplica | no disponible | no disponible | Hugging Face / Civitai, compatible con el paquete |
-
-La comparativa se limita a la familia Anima y SDXL, que son las que el paquete soporta explicitamente. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ellas.
+| petiteGenAI (Anima GGUF) | 2.091.068.928 (pesos completos, metadatos del Hub) | no disponible | MIT | Hugging Face, paquete Windows | Distribución offline con GUI, backends Vulkan/CUDA/ROCm y soporte de Anima, SDXL y MOSS-Image |
+| circlestone-labs/Anima | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face | Modelo base sin cuantizar del que parte petiteGenAI |
+| SDXL | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face | Soportado por el paquete como tipo de generacion alternativo; permite safetensors o GGUF |
+| MOSS-Image | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face | Soportado por el paquete; requiere el codificador de texto Qwen3.5-9B que no se incluye |
 
 ## Limitaciones y advertencias
 
-- La licencia del repositorio figura como `unknown` en el Hub; el peso Anima incluido esta sujeto a la CircleStone Non-Commercial License, por lo que el uso comercial puede estar restringido. Conviene revisar los terminos completos antes de un despliegue comercial.
-- Los prompts solo se admiten en ingles; la etiqueta de idioma `ja` de la model card refleja la documentacion, no la capacidad multilingue del modelo.
-- No todos los modelos derivados de Anima y SDXL funcionan correctamente; solo se han verificado los listados en la model card.
-- Los formatos fp8, mxfp8 e int8 no son compatibles; solo se admiten fp16, bf16 y sus cuantizaciones GGUF.
-- Riesgo de alucinacion visual y artefactos propios de modelos de difusion, especialmente con pocos pasos de muestreo o CFG bajo.
-- En sistemas antiguos o con graficas integradas, el rendimiento puede ser muy bajo; la model card recomienda reducir resolucion y pasos en esos casos.
-- Requiere Visual C++ Redistributable 14.0 o superior; sin el, el arranque falla con errores de DLL (`MSVCP140.dll`).
-- El webUI puede no abrirse si el terminal tarda mas de 5 segundos en arrancar; en ese caso hay que recargar manualmente `http://127.0.0.1:1234/`.
-- Las imagenes generadas no se guardan automaticamente; hay que descargarlas manualmente desde el webUI.
-- La distribucion esta orientada exclusivamente a Windows 10/11; no se documenta soporte para Linux ni macOS.
+- Solo se ha documentado oficialmente en Windows 10 y Windows 11; no hay soporte anunciado para macOS ni Linux a nivel de paquete.
+- La generación de imágenes está orientada a prompts en inglés; fuera de la versión full con Hy-MT3-1.8B no se ofrece traducción automática.
+- El paquete no incluye el codificador de texto Qwen3.5-9B necesario para MOSS-Image, por lo que esa familia requiere una descarga adicional.
+- No todos los derivados de Anima, SDXL y MOSS-Image funcionan correctamente según la documentación del autor.
+- Los modelos en fp8, mxfp8, int8 e int4 depende de que la GPU los soporte; en equipos antiguos como la GTX 970 no son utilizables.
+- Los equipos sin GPU dedicada o con gráficos integrados presentan un rendimiento muy bajo; en esos casos el uso de turbo LoRA, menor resolución y menos steps es una mitigación, no una solución.
+- La distribución tiene un tamaño de repositorio de 42 GB, sustancialmente mayor que el de un único fichero de pesos, lo que afecta a descarga y almacenamiento.
+- Al ser un modelo de difusión no se dispone de información sobre sesgos, alucinaciones o filtrado de contenido; no se documenta ningún sistema de moderación.
+- Licencia MIT, lo que autoriza uso comercial con atribución; la distribución incluye binarios de terceros (stable-diffusion.cpp y dependencias del ecosistema) cuyas licencias pueden tener condiciones propias no detalladas en la ficha.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/me-tantan/petiteGenAI
-- Modelo base Anima (Hugging Face): https://huggingface.co/circlestone-labs/Anima
-- Modelo base Anima (Civitai): https://civitai.com/models/2458426/anima
+- Repositorio Hugging Face: https://huggingface.co/me-tantan/petiteGenAI
+- Modelo base Anima: https://huggingface.co/circlestone-labs/Anima
 - stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
-- Codificador de texto Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- VAE sdxl-vae-fp16-fix: https://huggingface.co/madebyollin/sdxl-vae-fp16-fix
-- LoRA DMD2 Speed LoRA SDXL (Civitai): https://civitai.com/models/1608870/dmd2-speed-lora-sdxl-pony-illustrious?modelVersionId=1820946
-- Visual C++ Redistributable (Microsoft, japones): https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
-- Visual C++ Redistributable (Microsoft, ingles): https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
+- Qwen3.5-9B GGUF (codificador de texto para MOSS-Image): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/main
+- Descarga de Visual C++ Redistributable (japonés): https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
+- Descarga de Visual C++ Redistributable (inglés): https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version

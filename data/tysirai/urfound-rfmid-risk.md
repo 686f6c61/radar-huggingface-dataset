@@ -2,89 +2,96 @@
 
 ## Resumen
 
-UrFound-RFMiD-Risk es un modelo de clasificación multiclase de imágenes retinianas publicado por TysirAI bajo el identificador `tysirai/UrFound-RFMiD-Risk`. No es un modelo de lenguaje: es un clasificador visual médico que predice el riesgo de enfermedad retiniana (normal frente a anormal) a partir de una imagen de fondo de ojo, según el protocolo RFMiD. Se distribuye como un grafo alojado (`kind: hosted`) que combina un encoder congelado, UrFound, y una cabeza lineal de regresión logística entrenada específicamente para la tarea de riesgo.
+UrFound-RFMiD-Risk es un modelo de clasificación multiclase de imágenes retinales publicado por Tysirai sobre el encoder UrFound, un modelo fundacional de retina presentado por Yu et al. en MICCAI 2024. El modelo combina el encoder preentrenado de UrFound (congelado) con una cabeza lineal de regresión logística ajustada para predecir el riesgo de enfermedad en el conjunto RFMiD (Retinal Fundus Multi-Disease Image Dataset), diferenciando entre imágenes normales y anómalas.
 
-El modelo resulta relevante porque reutiliza un foundation model retiniano (UrFound, presentado en MICCAI 2024) y le añade una cabeza ligera ajustada sobre las 1.920 imágenes del split oficial de entrenamiento de RFMiD, con selección de hiperparámetros mediante AUROC en el split de validación. El resultado declarado es un AUROC de 0,983 en el split de test de RFMiD, aunque con una advertencia importante: el encoder se preentrenó con imágenes de RFMiD, incluido el propio split de test, por lo que las métricas no son las de un modelo que nunca vio esas imágenes.
+El modelo se distribuye como un grafo alojado en el ecosistema TysirAI: el repositorio contiene únicamente la cabeza lineal, mientras que los pesos del encoder se cargan desde el repositorio original `yyyyk/UrFound` en el commit `44c2700f` y se verifica su SHA-256. La interfaz expone una entrada de imagen y tres salidas opcionales: logits, probabilidades y etiqueta predicha.
 
-El repositorio de Hugging Face no contiene los pesos del encoder, sino solo la cabeza lineal; el grafo carga `urfound_mm.pth` desde el repositorio `yyyyk/UrFound` en un commit fijo y verifica su SHA-256. El modelo está marcado como de uso exclusivamente en investigación y no para diagnóstico.
+Es relevante porque demuestra un patrón de reutilización de modelos fundacionales médicos con cabezas ligeras (sondas lineales) para tareas de cribado con pocos datos de ajuste (1.920 imágenes de entrenamiento). El autor advierte explícitamente de la existencia de solapamiento entre el conjunto de pretraining del encoder y el split de test de RFMiD, por lo que las métricas declaradas no reflejan el rendimiento de un modelo que nunca haya visto las imágenes de test.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder UrFound (foundation model retiniano con masked modeling guiado por conocimiento) congelado + cabeza lineal de regresión logística estandarizada |
-| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y no debe inferirse el tamaño de los pesos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de clasificación de imágenes; no hay idiomas declarados) |
-| Licencia | MIT (código y pesos); datos de entrenamiento: varios (datasets públicos del paper FLAIR) y CC-BY-4.0 (RFMiD) |
-| Formato de pesos | safetensors en el repo; el encoder externo se carga desde `urfound_mm.pth` (commit `44c2700f9225518259cc18d1e3246478f20af8d0`) |
+| Arquitectura | Encoder UrFound (modelo fundacional de retina con knowledge-guided masked modeling) congelado más cabeza lineal de regresión logística multiclase |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (modelo de visión) |
+| Licencia | MIT (código y pesos); datos de entrenamiento con licencias varias (datasets públicos del paper FLAIR; CC-BY-4.0 para RFMiD) |
+| Formato de pesos | safetensors (cabeza lineal en el repo); el encoder se carga externamente desde `yyyyk/UrFound` (`urfound_mm.pth` con verificación SHA-256) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de imágenes médicas compuesto por dos piezas. La primera es el encoder UrFound, un foundation model retiniano descrito en el paper de Yu et al. (MICCAI 2024) que emplea masked modeling guiado por conocimiento; sus pesos se cargan externamente desde el repositorio `yyyyk/UrFound` en un commit concreto, con verificación de SHA-256. La segunda es una cabeza lineal: una regresión logística de scikit-learn sobre características estandarizadas, con la estandarización plegada dentro de la cabeza, hiperparámetro C = 0,001 y ajuste sobre las 1.920 imágenes del split oficial de entrenamiento de RFMiD. El valor de C se eligió maximizando AUROC en el split oficial de validación. El encoder permanece congelado durante el ajuste de la cabeza.
+El modelo es un clasificador de imágenes retinales compuesto por dos partes. La primera es el encoder UrFound, un modelo fundacional de retina propuesto en el paper "UrFound: Towards Universal Retinal Foundation Models via Knowledge-Guided Masked Modeling" (MICCAI 2024), que se utiliza congelado y sin modificaciones. La segunda es una cabeza lineal de regresión logística ajustada con scikit-learn sobre características estandarizadas (la estandarización está integrada en la cabeza), con parámetro de regularización C = 0.001.
 
-Los datos de entrenamiento declarados incluyen los datasets de preentrenamiento del paper FLAIR (para el preentrenamiento del encoder), el dataset `tysirai/RFMiD-Cls@v1` en fases de preentrenamiento, entrenamiento y validación, y el propio RFMiD con licencia CC-BY-4.0. La receta de ajuste se identifica como `probe/1` dentro del fichero `src/tysirai/packs/retina/recipes/urfound-rfmid-risk-v1.yaml`. No se detalla en la información disponible el número total de tokens ni la composición completa de los datasets de preentrenamiento, ni si hubo etapas de RLHF o DPO (no aplican a un clasificador visual).
+La cabeza se entrenó con las 1.920 imágenes del split oficial de entrenamiento de RFMiD, y el valor de C se seleccionó maximizando AUROC sobre el split oficial de validación. El encoder fue preentrenado con los datasets públicos del paper FLAIR y con el conjunto `tysirai/RFMiD-Cls@v1`, que se usó en pretraining, entrenamiento y validación. El aviso del autor indica que el encoder se preentrenó con imágenes de RFMiD, incluido el split de test, por lo que las métricas sobre test no corresponden a un modelo sin exposición previa a esas imágenes.
 
 ## Capacidades
 
-- Clasificación binaria de riesgo de enfermedad retiniana (normal o anormal) a partir de una imagen de fondo de ojo, en el marco del protocolo RFMiD.
-- Salida de logits (`cls:logits`, tensor de forma B × C), probabilidades opcionales (`cls:probs`) y etiqueta opcional (`cls:label`, int64).
-- Procesamiento por lotes: la interfaz acepta un lote B de imágenes y devuelve salidas con dimensión de lote.
-- Integración mediante el paquete `tysirai` con carga desde Hugging Face (`tysirai.load("hf://tysirai/UrFound-RFMiD-Risk@v1")`).
-- No es un modelo generativo: no hay generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües.
-- No se declaran capacidades de visión general más allá de la clasificación retiniana; el modelo está especializado en la tarea RFMiD Risk.
+- Clasificación multiclase de imágenes de fondo de ojo (retinografía) en la tarea de riesgo de enfermedad de RFMiD (normal o anormal y categorías asociadas).
+- Inferencia por lotes: la interfaz acepta un tensor `images` de dimensión B (batch) y devuelve logits de forma `Tensor(B, C)`.
+- Salidas opcionales de probabilidades (`cls:probs`) y etiqueta predicha (`cls:label`) además de los logits.
+- Sin capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo: es un modelo de visión puro orientado a clasificación.
+- No dispone de modo de razonamiento (thinking mode), visión extendida ni audio.
 
 ## Casos de uso
 
-- Cribado preliminar de retinopatía en investigación: el modelo clasifica una imagen de fondo de ojo como normal o anormal con AUROC declarado de 0,983 en RFMiD, adecuado para estudios de tamización en entornos controlados de investigación, nunca como diagnóstico clínico.
-- Evaluación comparativa de foundation models retinianos: al reutilizar el encoder UrFound congelado y una cabeza lineal, sirve como línea base reproducible para medir cuánto aporta el preentrenamiento frente a cabezas entrenadas desde cero.
-- Prototipado de pipelines de clasificación médica: la interfaz de lotes (`Tensor(B, C)`) y la carga vía `tysirai.load` permiten integrar el modelo en cuadernos de experimentación y scripts de evaluación sin reentrenar el encoder.
-- Docencia y reproducción de resultados: el modelo documenta la receta exacta (regresión logística, C = 0,001, 1.920 imágenes de entrenamiento, selección por AUROC en validación), lo que facilita reproducir el experimento en cursos o talleres de IA médica.
-- Auditoría de fugas de datos en benchmarks: la propia model card advierte del solapamiento entre el preentrenamiento del encoder y el split de test de RFMiD, por lo que el modelo es un caso de estudio útil para discutir cómo el preentrenamiento contamina las métricas reportadas.
-- Selección de arquitecturas para clasificación retiniana: comparar el rendimiento de UrFound congelado más cabeza lineal frente a alternativas fine-tuneadas ayuda a decidir si merece la pena ajustar el encoder completo en un proyecto con recursos limitados.
+- Cribado automatizado de retinopatía en programas de salud pública: el modelo puede clasificar imágenes de fondo de ojo por lotes y priorizar revisiones humanas, como paso previo a la lectura por especialistas.
+- Investigación en modelos fundacionales médicos: sirve como referencia de sonda lineal sobre UrFound para comparar técnicas de ajuste (probe/1 frente a fine-tuning completo) en tareas retinales.
+- Evaluación reproducible en benchmarks: el repositorio incluye el protocolo `retina/rfmid-risk@v1` y el tablero de resultados, útil para reproducir y comparar experimentos en el conjunto RFMiD.
+- Prototipado de pipelines de clasificación de retina: la integración mediante `tysirai.load("hf://tysirai/UrFound-RFMiD-Risk@v1")` permite incorporar el modelo en un flujo de preprocesado y clasificación con pocas líneas.
+- Docencia y divulgación sobre IA médica: por su licencia MIT y su arquitectura sencilla (encoder congelado más cabeza logística), resulta adecuado para mostrar cómo se construye un clasificador médico a partir de un modelo fundacional.
+- Análisis de riesgo en estudios retrospectivos: el modelo puede aplicarse a cohortes de imágenes retinales para generar puntuaciones de riesgo agregadas, siempre con la supervisión de un profesional y únicamente en contexto de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en el split de test de RFMiD bajo el protocolo `retina/rfmid-risk@v1`:
+Métricas declaradas por el autor sobre el split de test de RFMiD (protocolo `retina/rfmid-risk@v1`, valores no verificados):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| AUROC | 0,983 (intervalo de confianza del 95 %: 0,974 a 0,990) |
-| Accuracy | 0,944 |
-| Balanced accuracy | 0,923 |
-| Macro F1 | 0,916 |
+| AUROC | 98,28 |
+| Accuracy | 94,38 |
+| Balanced accuracy | 92,33 |
+| F1 macro | 91,64 |
 
-Advertencia del autor: el encoder se preentrenó con imágenes de RFMiD, incluido el split de test, por lo que estas cifras no corresponden a un modelo que nunca vio las imágenes de test. No se han publicado resultados de benchmarks adicionales en la información disponible.
+El autor indica que la AUROC es de 0,983 con un intervalo de confianza del 95 % entre 0,974 y 0,990. Los resultados aparecen tanto para el split de test `tysirai/RFMiD-Cls@v1` como para la media del tablero `retina/rfmid-risk@v1 average`, con idénticos valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repo es de 0,0 GB porque solo contiene la cabeza lineal; los pesos del encoder se cargan externamente desde `yyyyk/UrFound` y no se declara su tamaño en la información proporcionada.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? no disponible; depende del tamaño del encoder UrFound, que no se especifica.
-- Opciones de despliegue: carga mediante el paquete `tysirai` (`tysirai.load("hf://tysirai/UrFound-RFMiD-Risk@v1")`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador visual de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El autor no publica el tamaño de los pesos ni el número de parámetros del encoder; el tamaño del repositorio (0,0 GB) solo refleja la cabeza lineal, ya que el encoder se carga desde un repositorio externo.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible, no se puede confirmar sin conocer el tamaño del encoder.
+- Opciones de despliegue: el modelo se usa a través de la librería `tysirai` con la llamada `tysirai.load("hf://tysirai/UrFound-RFMiD-Risk@v1")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de visión y no de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia cualitativa, el propio encoder UrFound (repositorio `yyyyk/UrFound`, licencia MIT) es el componente base sobre el que se construye este modelo; la diferencia es que UrFound-RFMiD-Risk añade una cabeza lineal específica para la tarea de riesgo de RFMiD. No se han encontrado en la información disponible otros clasificadores de riesgo retiniano con los que comparar parámetros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Tarea | Métrica principal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/UrFound-RFMiD-Risk | Encoder UrFound congelado más cabeza logística | Clasificación de riesgo en RFMiD | AUROC 98,28 en RFMiD test (no verificado) | MIT | Hugging Face (con encoder externo) |
+| yyyyk/UrFound | Encoder fundacional de retina | Pretraining de retinografía (masked modeling) | No disponible | MIT | Hugging Face |
+| Alternativas de clasificación retinal sobre RFMiD | No disponible | Clasificación de riesgo en RFMiD | No disponible | No disponible | No disponible |
+
+No se dispone de números comparables de otros clasificadores publicado en la información proporcionada para realizar una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente en investigación; el autor indica explícitamente que no es para diagnóstico.
-- Fuga de datos en la evaluación: el encoder se preentrenó con imágenes de RFMiD, incluido el split de test, de modo que el AUROC de 0,983 está inflado respecto a un escenario sin solapamiento.
-- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse sobre RFMiD, el modelo hereda los sesgos de ese dataset (población, dispositivos de captura y criterios de etiquetado no documentados aquí).
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación; el intervalo de confianza del AUROC (0,974 a 0,990) indica la variabilidad esperada.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni tiene ventana de contexto.
-- Restricciones de licencia: código y pesos MIT, pero los datos de entrenamiento tienen licencias variadas (datasets públicos del paper FLAIR y CC-BY-4.0 para RFMiD), lo que puede condicionar el uso comercial de los derivados.
-- Caveat de producción: el repositorio no aloja los pesos del encoder; el grafo los descarga desde `yyyyk/UrFound` en un commit fijo y verifica su SHA-256, por lo que la reproducibilidad depende de la disponibilidad de ese repositorio externo.
-- El recuento de parámetros del repo no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- Solapamiento de datos: el encoder se preentrenó con imágenes de RFMiD, incluido el split de test, por lo que las métricas declaradas están infladas respecto a un modelo sin exposición previa. El propio autor lo advierte.
+- Uso exclusivamente en investigación: el modelo no está destinado a diagnóstico clínico ni a decisiones médicas en producción.
+- Métricas no verificadas: todos los resultados del model-index figuran con `verified: false`; proceden del autor y no han sido auditados por terceros.
+- Dependencia externa: el encoder se descarga de `yyyyk/UrFound` en un commit concreto y se comprueba su SHA-256; si el repositorio externo deja de estar disponible, el modelo no funcionará.
+- Sesgos conocidos: no disponibles en la información proporcionada. Al entrenarse con RFMiD, heredará los sesgos de composición y etiquetado de ese conjunto.
+- Riesgo de alucinación: no aplica a un clasificador de imágenes; el riesgo en este caso es la clasificación errónea (falsos positivos y negativos) en contextos clínicos.
+- Limitaciones de idioma o contexto: no aplica, es un modelo de visión sin componente textual.
+- Licencia: código y pesos bajo MIT, pero los datos de entrenamiento provienen de datasets públicos del paper FLAIR y de RFMiD (CC-BY-4.0); conviene revisar las condiciones de estos últimos si se redistribuyen derivados.
+- El modelo solo contiene la cabeza lineal; cualquier despliegue debe resolver la carga del encoder externo y sus requisitos de hardware, no especificados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/UrFound-RFMiD-Risk
-- Encoder original UrFound en Hugging Face: https://huggingface.co/yyyyk/UrFound
-- Pesos del encoder (commit fijo): https://huggingface.co/yyyyk/UrFound/resolve/44c2700f9225518259cc18d1e3246478f20af8d0/urfound_mm.pth
-- Código original: https://github.com/yukkai/UrFound
-- Paper: Yu et al., UrFound: Towards Universal Retinal Foundation Models via Knowledge-Guided Masked Modeling, MICCAI 2024
+- Encoder original UrFound: https://huggingface.co/yyyyk/UrFound
+- Pesos del encoder (commit específico): https://huggingface.co/yyyyk/UrFound/resolve/44c2700f9225518259cc18d1e3246478f20af8d0/urfound_mm.pth
+- Código original de UrFound: https://github.com/yukkai/UrFound
+- Tablero de resultados: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Risk-Leaderboard-results/tree/2026.1
+- Paper de referencia: Yu et al., UrFound: Towards Universal Retinal Foundation Models via Knowledge-Guided Masked Modeling, MICCAI 2024 (no se proporciona URL directa en la información disponible)

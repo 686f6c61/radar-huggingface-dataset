@@ -2,102 +2,92 @@
 
 ## Resumen
 
-Kitsune-Tales-E4B-EN-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario whoashish115 sobre el modelo base google/gemma-4-E4B-it. Su proposito es especializar al modelo base en escritura creativa en ingles, concretamente en narrativa de fantasia y light novel, mediante un proceso en dos fases: ajuste supervisado (SFT) sobre 6.647 ejemplos y posterior optimizacion por preferencias (DPO) sobre 1.596 pares. El repositorio contiene unicamente el adaptador DPO, que ya incorpora la actualizacion del SFT.
+Kitsune-Tales-E4B-EN-LoRA es un adaptador LoRA (PEFT) sobre el modelo base `google/gemma-4-E4B-it` de Google, desarrollado por el usuario whoashish115. Su proposito es especializar el modelo en generacion de texto creativo en ingles, concretamente en escritura de novelas ligeras y fantasia, mediante un ajuste fino supervisado (SFT) seguido de optimizacion por preferencias (DPO). El adaptador almacena 77,8 millones de parametros entrenables, aproximadamente el 0,97 % del checkpoint base.
 
-El adaptador emplea rank 32, alpha 64 y dropout 0,05, con modulos objetivo en todas las capas lineales del modelo de lenguaje (atencion y MLP). Los parametros entrenables ascienden a 77,8 millones, un 0,97 % del checkpoint completo, lo que da una idea del caracter ligero del ajuste. El entrenamiento se realizo en bf16 con una longitud maxima de 2.048 tokens.
+El modelo resuelve la necesidad de generar narrativa coherente y estilisticamente consistente en el dominio de fantasia y light novel, un caso de uso donde los modelos generalistas suelen producir prosa generica. Es relevante por su receta de entrenamiento documentada (6.647 ejemplos de SFT y 1.596 pares de preferencias para DPO) y por su publicacion abierta bajo licencia Apache 2.0, con pesos consolidados, version GGUF y conjunto de datos disponibles.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso concreto de especializacion estilistica sobre una familia de modelos reciente (Gemma 4); por otro, ilustra el flujo habitual de publicacion de adaptadores LoRA con evaluacion publica en W&B, informe tecnico en GitHub y versiones derivadas en GGUF y modelo fusionado. El numero de descargas (25) y de likes (0) indica un proyecto de nicho, probablemente de autor individual y con escasa adopcion hasta la fecha.
+Se trata de un adaptador de bajo rango con rango 32, alpha 64 y dropout 0,05, entrenado en bf16 con una longitud maxima de 2.048 tokens. No modifica la arquitectura del modelo base; debe cargarse sobre el checkpoint exacto `ee0ef6023621cff504d758262d4e04895a5af4a2` de `google/gemma-4-E4B-it`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (google/gemma-4-E4B-it) |
-| Parametros totales | 77,8 M entrenables en el adaptador (0,97 % del checkpoint base); total del modelo base no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `google/gemma-4-E4B-it` |
+| Parametros totales | 77,8 M entrenables en el adaptador (0,97 % del checkpoint base); totales del base: no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens (longitud maxima usada en entrenamiento); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | no disponible en el adaptador; existe una version GGUF en repositorio separado (whoashish115/Kitsune-Tales-E4B-EN-GGUF) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rank / alpha / dropout | 32 / 64 / 0,05 |
-| Modulos objetivo | todas las capas lineales del modelo de lenguaje (atencion y MLP) |
-| Precision de entrenamiento | bf16 |
-| Revision del modelo base | ee0ef6023621cff504d758262d4e04895a5af4a2 |
-| Tamano del repositorio | 0,3 GB |
-| Libreria | peft |
+| Longitud de contexto | 2.048 tokens (longitud maxima usada en entrenamiento) |
+| Tipos de cuantizacion | bf16 para pesos y adaptador; version GGUF disponible en repositorio separado |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT); GGUF en `whoashish115/Kitsune-Tales-E4B-EN-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/gemma-4-E4B-it, un modelo de la familia Gemma 4 en su variante E4B de instrucciones. La arquitectura interna del modelo base no se detalla en la informacion disponible; el adaptador en si es un LoRA estandar de PEFT con rank 32 y alpha 64 sobre todas las capas lineales del modelo de lenguaje, tanto de atencion como de MLP. Los pesos y el adaptador se mantienen en bf16.
+El adaptador aplica LoRA con rango 32, alpha 64 y dropout 0,05 sobre todas las capas lineales del modelo de lenguaje (atencion y MLP) del checkpoint `google/gemma-4-E4B-it` en la revision `ee0ef6023621cff504d758262d4e04895a5af4a2`. Los pesos del adaptador y del modelo base se mantienen en bf16. La arquitectura subyacente es la del modelo Gemma 4 E4B instruct de Google; los detalles internos de esa arquitectura no se especifican en la informacion disponible.
 
-El proceso de entrenamiento consta de dos etapas secuenciales de una epoca cada una. Primero, un ajuste supervisado sobre 6.647 ejemplos del dataset whoashish115/Kitsune-Tales-EN-Fantasy-SFT. Despues, una optimizacion DPO sobre 1.596 pares de preferencia, compuestos por 1.168 pares etiquetados por un juez, 293 pares basados en reglas y 135 pares de rechazo (refusal pairs). Se uso el optimizador AdamW con schedule coseno, learning rate de 2e-4 en SFT y 2e-5 en DPO (beta 0,1), batch efectivo de 16 y semilla 42. El repositorio publicado contiene el adaptador resultante de la fase DPO, que incluye ya la actualizacion del SFT. La receta se identifica internamente como `dpo-en-main`.
-
-No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset mas alla de su tematica de fantasia en ingles, ni si se aplicaron tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento consta de dos fases de una epoca cada una: primero SFT sobre 6.647 ejemplos del dataset `whoashish115/Kitsune-Tales-EN-Fantasy-SFT`, y despues DPO sobre 1.596 pares de preferencias, compuestos por 1.168 pares etiquetados por juez, 293 basados en reglas y 135 pares de rechazo. Se uso el optimizador AdamW con schedule coseno, tasa de aprendizaje 2e-4 en SFT y 2e-5 en DPO (beta 0,1), tamano de batch efectivo 16 y semilla 42. El repositorio contiene el adaptador de DPO, que ya incorpora la actualizacion de la fase SFT. No se menciona el uso de RLHF ni de tecnicas adicionales como decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto narrativo en ingles, orientada a fantasia y light novel.
-- Escritura creativa de ficcion: descripcion de escenas, dialogos y continuacion de tramas.
-- Generacion conversacional con formato de sistema y peticion definido en la model card del modelo fusionado.
-- Estilo ajustado mediante DPO para favorecer respuestas preferidas por un juez y penalizar rechazos.
-- Capacidades heredadas del modelo base Gemma 4 E4B-it (razonamiento, codigo, matematicas, tool calling) no documentadas ni evaluadas en esta ficha.
-- Soporte multilingue limitado al ingles segun la etiqueta de idioma del repositorio.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Generacion de texto creativo en ingles, orientada a narrativa de fantasia y novelas ligeras.
+- Generacion conversacional en formato de chat (pipeline `text-generation`).
+- Escritura de prosa narrativa con control de estilo mediante el prompt de sistema y formato de peticion indicados en la model card del modelo consolidado.
+- Capacidades heredadas del modelo base `google/gemma-4-E4B-it`: no detalladas en la informacion disponible.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles, segun el campo `language`.
 
 ## Casos de uso
 
-- Generacion de novelas ligeras por capitulos: el adaptador esta entrenado sobre narrativa de fantasia en ingles y puede continuar tramas y mantener un registro estilistico consistente dentro de la ventana de 2.048 tokens.
-- Asistencia a autores de ficcion fantastica: generacion de borradores de escenas, dialogos y descripciones con un tono alineado con el corpus de entrenamiento, reduciendo la necesidad de prompting estilistico extenso.
-- Prototipado de videojuegos narrativos: generacion de texto para dialogos de PNJ y descripciones de mundo en ingles, cargando el adaptador sobre el modelo base en un servidor de inferencia.
-- Creacion de contenido para comunidades de fan fiction: generacion de continuaciones y variantes de historias con control de estilo mediante el system prompt recomendado por el autor.
-- Evaluacion comparativa de tecnicas DPO: el par SFT+DPO publicado permite reproducir el pipeline y comparar el adaptador DPO con el modelo solo SFT o con el base sin ajustar.
-- Fine-tuning incremental sobre el adaptador: al ser un LoRA de 77,8 M de parametros, sirve como punto de partida para especializaciones posteriores en otros subgeneros sin reentrenar el modelo completo.
-- Despliegue ligero en entornos con recursos limitados: al existir una version GGUF en repositorio separado, puede ejecutarse en configuraciones de cuantizacion sobre hardware de consumo, aunque las condiciones concretas no estan documentadas.
+- Generacion de capitulos de novela ligera: el adaptador ha sido ajustado especificamente sobre SFT y preferencias en fantasia y light novel, por lo que puede generar prosa narrativa en ingles con el tono y registro del dominio, usando el prompt de sistema y formato recomendados en la model card del modelo consolidado.
+- Escritura de ficcion asistida en ingles: integrado en una interfaz de chat, el modelo puede producir escenas, dialogos y descripciones, con una ventana de contexto de 2.048 tokens suficiente para escenas individuales.
+- Prototipado de narrativa interactiva: al ser un adaptador LoRA de 77,8 M de parametros, puede intercambiarse o combinarse sobre el modelo base en experimentos de investigacion sin recargar un checkpoint completo.
+- Generacion de variantes de texto mediante DPO: los 1.596 pares de preferencias orientan las respuestas hacia estilos preferidos, util en tareas de reescritura o ajuste de tono en narrativa.
+- Evaluacion de tecnicas de ajuste: sirve como referencia reproducible de una receta SFT + DPO completa (hiperparametros, dataset y curvas documentados en el sitio del proyecto) para investigadores que quieran replicar el proceso.
+- Despliegue ligero en local: al cargarse como adaptador sobre el base y existir version GGUF, puede probarse en entornos de desarrollo con recursos moderados, aunque las requisitos concretos no estan documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la del modelo fusionado (whoashish115/Kitsune-Tales-E4B-EN) para la evaluacion completa y a W&B para las curvas de entrenamiento, pero no se incluyen cifras numericas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card del modelo consolidado `whoashish115/Kitsune-Tales-E4B-EN` para la evaluacion completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base google/gemma-4-E4B-it y de la cuantizacion elegida, datos no incluidos en la informacion.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base `google/gemma-4-E4B-it` y de la cuantizacion empleada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; existe una version GGUF que sugiere viabilidad en hardware de consumo, pero sin especificaciones publicadas.
-- Opciones de despliegue: carga mediante transformers y peft (codigo de ejemplo incluido en la model card); para la version GGUF se presupone llama.cpp u Ollama, aunque no se documenta explicitamente. vLLM y TGI no estan confirmados para este adaptador.
-- Latencia y throughput: no disponible.
-- Parametros de muestreo recomendados por el autor: temperatura 0,8, top-p 0,95, top-k 50 y penalizacion por repeticion 1,05.
+- Compatibilidad con GPU de consumo: no disponible; el adaptador pesa 0,3 GB, pero el requisito de memoria lo determina el modelo base cargado en bf16 o cuantizado.
+- Opciones de despliegue: carga mediante `peft` y `transformers` con el codigo de la model card; version GGUF disponible en `whoashish115/Kitsune-Tales-E4B-EN-GGUF` para motores que soporten GGUF.
+- Latencia y throughput estimados: no disponible.
+- Parametros de inferencia recomendados: temperatura 0,8, top-p 0,95, top-k 50 y penalizacion por repeticion 1,05.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kitsune-Tales-E4B-EN-LoRA | 77,8 M entrenables (adaptador) | 2.048 tokens en entrenamiento | apache-2.0 | Hugging Face, 25 descargas | Especializado en fantasia en ingles via SFT+DPO |
-| Kitsune-Tales-E4B-EN (fusionado) | no disponible | no disponible | apache-2.0 | Hugging Face | Mismo ajuste empaquetado como modelo completo; incluye evaluacion |
-| google/gemma-4-E4B-it (base) | no disponible | no disponible | no disponible en la informacion | Hugging Face | Modelo generalista de instrucciones sin especializacion estilistica |
+| Kitsune-Tales-E4B-EN-LoRA | Adaptador LoRA sobre Gemma 4 E4B | 77,8 M entrenables (0,97 % del base) | 2.048 tokens | Apache 2.0 | Hugging Face, 35 descargas |
+| Kitsune-Tales-E4B-EN | Version consolidada del mismo proyecto | no disponible | no disponible | Apache 2.0 (segun repositorio) | Hugging Face |
+| google/gemma-4-E4B-it | Modelo base generalista | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en ingles; su uso en castellano u otros idiomas no esta validado y probablemente degrade la calidad.
-- Entrenado para fantasia y light novel; puede producir respuestas con tono narrativo fuera de lugar en tareas tecnicas o factuales.
-- Riesgo de alucinacion inherente al modelo base, no mitigado por el ajuste DPO, que se centra en preferencias estilisticas.
-- Ventana de entrenamiento de 2.048 tokens: narrativas largas requeriran estrategias de troceado o resumen, con riesgo de perdida de coherencia.
-- El adaptador debe cargarse junto con la revision exacta del modelo base (ee0ef6023621cff504d758262d4e04895a5af4a2); otras revisiones pueden romper la compatibilidad.
-- Licencia apache-2.0 declarada en el repositorio del adaptador, pero el uso comercial esta condicionado por la licencia del modelo base google/gemma-4-E4B-it, que no se detalla en la informacion disponible y debe verificarse por separado.
-- Proyecto con muy poca adopcion (25 descargas, 0 likes) y sin evaluacion independiente publicada; no se recomienda para produccion sin validacion propia.
-- Los pares DPO incluyen 135 pares de rechazo, lo que puede introducir sesgos hacia respuestas conservadoras o evasivas en ciertos contextos.
+- El adaptador solo esta entrenado para ingles; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- La longitud maxima de entrenamiento es de 2.048 tokens, lo que limita la generacion de textos largos en una sola pasada y puede requerir estrategias de encadenamiento.
+- Al ser un ajuste especializado en fantasia y light novel, es probable que el rendimiento en tareas generales (codigo, matematicas, razonamiento) se degrade respecto al modelo base; no hay evaluaciones publicadas que lo cuantifiquen.
+- Debe cargarse sobre la revision exacta `ee0ef6023621cff504d758262d4e04895a5af4a2` de `google/gemma-4-E4B-it`; usar otra revision puede provocar inconsistencia de pesos.
+- No se han documentado sesgos especificos ni tasas de alucinacion en la informacion disponible.
+- El uso de la licencia Apache 2.0 del adaptador no exime de revisar los terminos del modelo base de Google, cuya licencia no se detalla en la informacion proporcionada.
+- Con 35 descargas y 0 likes, el modelo tiene validacion externa minima; conviene realizar evaluaciones propias antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-LoRA
-- Modelo fusionado: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN
+- Modelo en Hugging Face: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-LoRA
+- Modelo consolidado: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN
 - Version GGUF: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-GGUF
-- Dataset de SFT: https://huggingface.co/datasets/whoashish115/Kitsune-Tales-EN-Fantasy-SFT
-- Demo en Spaces: https://huggingface.co/spaces/whoashish115/Kitsune-Tales
-- Sitio del proyecto: https://kitsune-tales-qwen.vercel.app
-- Repositorio GitHub: https://github.com/whoashish115/kitsune-tales-qwen
-- Informe tecnico: https://github.com/whoashish115/kitsune-tales-qwen/blob/main/REPORT.md
-- Seguimiento en W&B: https://wandb.ai/whoashish115-base/Kitsune-Tales-E4B
+- Dataset: https://huggingface.co/datasets/whoashish115/Kitsune-Tales-EN-Fantasy-SFT
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Sitio del proyecto: https://kitsune-tales-qwen.vercel.app
+- GitHub: https://github.com/whoashish115/kitsune-tales-qwen
+- Informe: https://github.com/whoashish115/kitsune-tales-qwen/blob/main/REPORT.md
+- W&B: https://wandb.ai/whoashish115-base/Kitsune-Tales-E4B
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/whoashish115/Kitsune-Tales

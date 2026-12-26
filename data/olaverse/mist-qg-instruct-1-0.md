@@ -2,95 +2,102 @@
 
 ## Resumen
 
-MIST-QG-Instruct-1.0 es un modelo de generacion de texto de 4B de parametros desarrollado por olaverse, obtenido mediante un fine-tune LoRA sobre Qwen/Qwen3.5-4B. Su proposito es especializarse en generacion de preguntas: a partir de material didactico produce items de examen (opcion multiple, verdadero/falso, rellenar huecos, respuesta corta y preguntas abiertas) y, a partir de borradores de estudiantes, genera preguntas de coaching de escritura sin proponer tramas. El modelo devuelve siempre un objeto JSON, lo que facilita su integracion directa en aplicaciones educativas.
+MIST-QG-Instruct-1.0 es un modelo de generacion de preguntas desarrollado por olaverse, un fine-tune LoRA de Qwen/Qwen3.5-4B (4.539 millones de parametros totales) orientado a la creacion de items de examen, cuestionarios de leccion y preguntas de coaching de escritura. Su proposito es convertir material docente en preguntas estructuradas (opcion multiple, verdadero/falso, rellenar huecos, respuesta corta y preguntas abiertas) ajustandose a instrucciones explicitas de tipo, numero, dificultad, estilo de enunciado, idioma y publico objetivo.
 
-Segun los metadatos del Hub, el modelo tiene 4.539.265.536 parametros y un tamano de repositorio de 9,1 GB. Su relevancia actual radica en que cubre una tarea muy concreta (generacion de preguntas con control de tipo, numero, dificultad, estilo y idioma) donde el modelo base sin ajustar falla en el cumplimiento de formato y en la calidad de los items.
+A diferencia de MIST-QG-1.1, que genera consultas de busqueda para datos de recuperacion, esta version sigue instrucciones de formato y responde siempre con un objeto JSON unico, lo que facilita su integracion directa en aplicaciones educativas. El modelo es multimodal en entrada (tag image-text-to-text), con pipeline text-generation, y soporta mas de veinte idiomas segun los metadatos.
+
+Su relevancia actual reside en la combinacion de tamano contenido (4B), licencia Apache 2.0 permisiva y una salida JSON muy estable (95% de respuestas con un unico objeto JSON limpio, 92% con el numero exacto de items solicitado y 98% con la mezcla exacta de tipos de pregunta), lo que lo hace adecuado para despliegue en produccion con costes moderados de infraestructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune LoRA de Qwen/Qwen3.5-4B) |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (fine-tune LoRA de Qwen/Qwen3.5-4B, tag qwen3_5) |
+| Parametros totales | 4.539.265.536 (4,54B) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, fr, sv, es, pt, de, it, nl, ru, pl, uk, tr, ar, fa, hi, bn, ur, id, vi, th, zh, ja, ko, ta, te, sw, am, ha, yo, ig, zu, so, af, pcm |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se detallan cuantizaciones publicadas) |
+| Idiomas soportados | en, nl, pt, ru, id, tr, it, fr, ja, ar, vi, zh, es, uk, pcm, sv, af, fa, ko, de, y multilingue; los metadatos listan ademas pl, hi, bn, ur, th, ta, te, sw, am, ha, yo, ig, zu, so |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (biblioteca transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4B de parametros, y se ajusta mediante LoRA. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica que los datos de entrenamiento fueron filtrados por Gemma 4 31B y que las evaluaciones tambien se realizaron con ese modelo.
+El modelo es un fine-tune LoRA sobre Qwen/Qwen3.5-4B, un modelo base de aproximadamente 4,54B parametros con capacidades de entrada imagen-texto segun los tags del Hub. La model card no detalla la arquitectura interna del base (atencion, capas, dimensiones) ni el numero de tokens de entrenamiento empleados en el fine-tune.
 
-La model card menciona que el modelo debe usarse como chat model con la plantilla de chat y con la funcionalidad de razonamiento desactivada (etiquetas think desactivadas, `enable_thinking=False`), junto con un system prompt que describa la tarea y el formato JSON esperado. Se ofrecen helpers en Python para construir exactamente los prompts con los que fue entrenado.
+El entrenamiento se apoya en datos filtrados por Gemma 4 31B, que tambien actua como evaluador de las puntuaciones publicadas. No se menciona el uso de RLHF ni DPO en la informacion disponible. La especializacion se centra en tres tareas: generacion de items de examen a partir de un texto fuente, generacion de preguntas de coaching sobre borradores narrativos de estudiantes sin anadir tramas, y generacion de cuestionarios de leccion a partir de puntos clave, ideas erroneas y palabras clave. Se recomienda usar la plantilla de chat con las etiquetas think desactivadas (enable_thinking=False) y un system prompt que defina la tarea y el esquema JSON.
 
 ## Capacidades
 
-- Generacion de items de examen a partir de un texto fuente: opcion multiple (3-5 opciones), verdadero/falso, rellenar huecos, respuesta corta con puntos de correccion y preguntas abiertas.
-- Control de parametros de generacion: tipo de pregunta, numero de items, dificultad, estilo del enunciado (preguntas directas, frases incompletas, "cual NO", problemas aplicados), idioma y audiencia.
-- Generacion de preguntas de coaching sobre borradores de escritura: diagnostico breve de objetivo, obstaculo y relacion causa-efecto, con citas del borrador y preguntas abiertas que no anaden eventos, motivos ni detalles.
-- Generacion de quizzes de leccion a partir de puntos clave, ideas erroneas y palabras clave: opcion multiple (una o varias respuestas), emparejamiento, ordenacion, rellenar huecos y respuesta corta.
-- Salida en JSON: el 95% de las respuestas son un unico objeto JSON sin texto adicional.
-- Soporte multilingue en mas de 30 idiomas, con mejor rendimiento en ingles y en las principales lenguas europeas y asiaticas.
-- No se menciona soporte de tool calling, function calling ni capacidades de vision o audio en la informacion disponible.
+- Generacion de items de examen: opcion multiple (3 a 5 opciones), verdadero/falso, rellenar huecos, respuesta corta con puntos de correccion y preguntas abiertas, con numero, dificultad y estilo de enunciado configurables (preguntas directas, frases incompletas, "cual NO es", problemas aplicados).
+- Generacion de preguntas de coaching de escritura: diagnostico breve de objetivo, obstaculo y causa-efecto citando el borrador, con preguntas abiertas que no anaden eventos, motivos ni detalles.
+- Generacion de cuestionarios de leccion: opcion multiple (una o varias respuestas), emparejamiento, ordenacion, rellenar huecos y respuesta corta, con mezcla controlada por el usuario.
+- Salida estructurada en JSON: un unico objeto JSON por respuesta, sin texto adicional alrededor en el 95% de los casos.
+- Capacidades multilingues amplias: mas de veinte idiomas en los metadatos, aunque el rendimiento es desigual y no se recomienda para un conjunto de idiomas concretos (ver limitaciones).
+- Capacidades de generacion de texto y conversacion (pipeline text-generation, tag conversational).
+- Entrada multimodal imagen-texto segun los tags del Hub (image-text-to-text), aunque la model card no detalla tareas de vision.
 
 ## Casos de uso
 
-- Generacion de examenes de practica para docentes: el modelo recibe un texto de material didactico y produce items de opcion multiple, verdadero/falso o respuesta corta con clave de respuestas y explicacion, ajustando numero y dificultad. Es adecuado porque el 92% de las peticiones respetan el numero de items solicitado y el 59% de los items superan una verificacion independiente.
-- Plataformas de quizzes de leccion: a partir de puntos clave e ideas erroneas de una leccion, genera mezclas de opcion multiple, emparejamiento, ordenacion y rellenar huecos con la mezcla exacta solicitada (98% de acierto en la mezcla de tipos).
-- Coaching de escritura para estudiantes: a partir de un borrador, genera preguntas abiertas sobre las partes debiles sin proponer tramas. Solo el 20% de sus preguntas de coaching anaden una idea de trama, frente al 59-74% del modelo base sin ajustar.
-- Integracion en aplicaciones educativas mediante JSON: la salida en un unico objeto JSON permite volcarla directamente en una app sin postprocesado complejo.
-- Generacion multilingue de material de evaluacion: soporta mas de 30 idiomas, con buen rendimiento en ingles, frances, espanol, portugues, sueco, chino, japones y ruso.
-- Sistemas de evaluacion automatizada: el modelo puede generar bancos de preguntas de diferentes dificultades y estilos de enunciado para alimentar plataformas de evaluacion adaptativa.
-- Asistencia a profesores en la creacion de material: genera items con explicacion y puntos de correccion, reduciendo el tiempo de preparacion de examenes.
+- Generacion automatica de examenes de practica para plataformas educativas: el modelo recibe un texto docente y devuelve items en JSON con clave de respuestas y explicaciones, listos para insertarse en el LMS sin postprocesado extenso.
+- Creacion de bancos de preguntas para profesores de secundaria: con control de numero, dificultad y estilo de enunciado, permite generar variantes de un mismo tema en lote para distintos niveles.
+- Cuestionarios de refuerzo en aplicaciones de aprendizaje adaptativo: el modelo puede recibir puntos clave e ideas erroneas de una leccion y devolver una mezcla controlada de opcion multiple, emparejamiento y respuesta corta.
+- Feedback de escritura en herramientas para aulas: el modelo genera preguntas abiertas de coaching sobre borradores de alumnos sin sugerir tramas, lo que encaja en herramientas de revision guiada.
+- Localizacion de material de evaluacion: la salida JSON con el campo de idioma solicitado facilita generar versiones en espanol, frances, aleman y otros idiomas europeos con llamadas independientes.
+- Pipelines de generacion masiva de contenido educativo con vLLM: la estabilidad de formato (95% JSON limpio) reduce la necesidad de validadores y reintentos en produccion.
+- Asistentes de estudio integrados en aplicaciones de chat: al ser un modelo de chat con plantilla estandar de transformers, puede desplegarse tras una interfaz conversacional para que el estudiante pida ejercicios sobre un tema.
 
 ## Benchmarks y rendimiento
 
-La model card incluye graficos de benchmarks (bench_exam.png, bench_story.png, bench_oak.png) que comparan MIST-QG-Instruct (azul oscuro) con sus modelos base sin ajustar (azul claro). Los datos numericos disponibles en el texto son:
+Los datos publicados en la model card provienen de evaluaciones realizadas por Gemma 4 31B como evaluador. Se presentan las cifras clave:
 
-| Metrica | MIST-QG-Instruct-1.0 | Modelo base sin ajustar |
-|---|---|---|
-| Items de examen que superan verificacion independiente | 59% (84% en ingles) | 37% |
-| Preguntas de coaching que anaden una idea de trama | 20% | 59-74% |
-| Borradores con al menos tres buenas preguntas con inicios distintos | 71% | no disponible |
-| Respuestas que son un unico objeto JSON sin texto alrededor | 95% | no disponible |
-| Peticiones con el numero exacto de items solicitado | 92% | no disponible |
-| Mezcla exacta de tipos de pregunta en quizzes | 98% | no disponible |
+| Metrica | MIST-QG-Instruct-1.0 | Base sin ajustar (Qwen3.5) | DeepSeek V4 Flash | Qwen3.5-27B |
+|---|---|---|---|---|
+| Items de examen que pasan la comprobacion independiente (global, todas las lenguas) | 59% | 37% | 70% | no disponible |
+| Items de examen que pasan la comprobacion (ingles) | 84% | no disponible | 72% | no disponible |
+| Preguntas de coaching que anaden idea de trama | 20% | 59-74% | 42% | no disponible |
+| Borradores con al menos tres preguntas buenas con inicios distintos | 71% | no disponible | 61% | no disponible |
+| Respuestas con un unico objeto JSON limpio | 95% | no disponible | no disponible | no disponible |
+| Requests con el numero exacto de items solicitado | 92% | no disponible | no disponible | no disponible |
+| Mezcla exacta de tipos de pregunta en cuestionarios | 98% | no disponible | no disponible | no disponible |
+| Preguntas de cuestionario que pasan la comprobacion | 70% | no disponible | no disponible | 90% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota: la model card menciona graficas comparativas (bench_exam.png, bench_story.png, bench_oak.png) con la leyenda "MIST-QG-Instruct en azul oscuro, bases sin ajustar en azul claro y otros modelos en gris", pero los valores numericos completos de esas graficas no estan disponibles en el texto proporcionado. No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de 4B de parametros en precision completa (fp16) requiere aproximadamente 9 GB de VRAM, y en cuantizacion de 4 bits alrededor de 2,5-3 GB, aunque estos valores no estan confirmados en la model card.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no disponible, aunque por tamano (4B) es plausible en GPUs consumer con suficiente VRAM; no confirmado en la documentacion.
-- Opciones de despliegue: la model card incluye un ejemplo de uso con vLLM (`from vllm import LLM, SamplingParams`). No se mencionan otras opciones como llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: con pesos safetensors en precision completa (bfloat16), un modelo de 4,54B requiere del orden de 9-11 GB de VRAM (solo pesos), tal como sugiere el tamano del repo (9,1 GB). Con cuantizacion de 8 bits seria del orden de 5-6 GB y con 4 bits del orden de 3-4 GB, aunque no hay cuantizaciones publicadas en el repositorio.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en produccion y alto throughput; RTX 4090 (24 GB) para inferencia local en precision completa.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM en bfloat16 (por ejemplo RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) y presumiblemente en tarjetas de 8 GB si se aplica cuantizacion, aunque no hay cuantizaciones oficiales publicadas.
+- Opciones de despliegue: vLLM (la model card incluye un ejemplo completo con LLM y SamplingParams), transformers; llama.cpp, Ollama o TGI no estan mencionados en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MIST-QG-Instruct-1.0 | 4B | no disponible | 59% items verificados (84% en ingles) | apache-2.0 | Hugging Face |
-| MIST-QG-Instruct-Large-1.0 | 9B | no disponible | no disponible | no disponible | Hugging Face (olaverse) |
-| MIST-QG-1.1 | no disponible | no disponible | no disponible | no disponible | Hugging Face (olaverse) |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | 37% items verificados | no disponible | Hugging Face |
-
-La model card menciona dos modelos hermanos de olaverse: MIST-QG-Instruct-Large-1.0 (9B) y MIST-QG-1.1, este ultimo orientado a generar consultas de busqueda para datos de entrenamiento de recuperacion, no a seguir instrucciones. No se dispone de datos comparativos detallados de esos modelos en la informacion proporcionada.
+| MIST-QG-Instruct-1.0 | 4,54B | no disponible | 59% items de examen validos; 20% coaching con trama | Apache 2.0 | Hugging Face (olaverse) |
+| MIST-QG-Instruct-Large-1.0 | 9B | no disponible | no disponible en esta informacion | no disponible | Hugging Face (olaverse) |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | 37% items de examen validos; 59-74% coaching con trama | no disponible | Hugging Face |
+| DeepSeek V4 Flash | no disponible | no disponible | 70% items de examen validos; 42% coaching con trama | no disponible | no disponible |
+| Qwen3.5-27B | 27B | no disponible | 90% preguntas de cuestionario validas | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Mejor rendimiento en ingles y en las principales lenguas europeas y asiaticas (frances, espanol, portugues, sueco, chino, japones y ruso). En yoruba, igbo, hausa, suajili, zulu y amharico menos de la mitad de los items superan la verificacion, y en hindi, tamil, telugu, bengali y thai el modelo ajustado no supera al base cuando escribe su propio pasaje de revision.
-- Todas las puntuaciones provienen de Gemma 4 31B, que tambien filtro los datos de entrenamiento. Ningun profesor ni hablante nativo ha revisado una muestra; se recomienda revisar las preguntas antes de mostrarlas a estudiantes.
-- No es una fuente de hechos: los items evaluan lo que ensena la fuente, por lo que hay que proporcionar material preciso.
-- Riesgo de alucinacion: no se menciona explicitamente, pero al ser un modelo generativo de preguntas sobre material fuente, existe riesgo de errores factuales si el material de entrada es incorrecto o incompleto.
-- Restricciones de licencia: licencia apache-2.0, que permite uso comercial con atribucion y sin restricciones copyleft.
-- Caveat de produccion: la model card indica que el modelo debe usarse con la plantilla de chat, con el razonamiento desactivado (etiquetas think desactivadas) y con un system prompt que describa la tarea y el formato JSON; no hacerlo puede degradar el cumplimiento de formato.
+- Cobertura idiomatica desigual: no se recomienda su uso en polaco, hindi, bengali, urdu, tailandes, tamil, telugu, swahili, amharico, hausa, yoruba, igbo, zulu ni somali, ya que menos de la mitad de los items generados pasan la comprobacion en esos idiomas.
+- Los cuestionarios de leccion son menos precisos que en modelos mas grandes: solo el 70% de las preguntas pasan la comprobacion frente al 90% de Qwen3.5-27B; se recomienda revisar las respuestas antes de usarlos.
+- Las evaluaciones estan realizadas por un modelo (Gemma 4 31B), que tambien filtro los datos de entrenamiento; no hay revision humana por parte de profesores ni de hablantes nativos, por lo que es necesario revisar las preguntas antes de mostrarselas a estudiantes.
+- No es una fuente de hechos: los items evaluan lo que ensena el material fuente, por lo que es imprescindible proporcionar material preciso.
+- Riesgo de alucinacion inherente a los modelos de generacion de texto, agravado en tareas de evaluacion donde una clave de respuestas incorrecta puede pasar desapercibida sin revision.
+- La model card no detalla la longitud de contexto soportada, lo que limita la planificacion de tareas con textos fuente extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y distribucion de modificaciones bajo los terminos de la licencia; no se indican restricciones adicionales en la informacion disponible.
+- El modelo debe usarse con las etiquetas think desactivadas (enable_thinking=False); no activar el modo de razonamiento si se espera la salida JSON limpia.
+- El tag image-text-to-text no viene acompanado de descripcion de capacidades de vision en la model card; comprobar antes de asumir entrada de imagenes en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/olaverse/MIST-QG-Instruct-1.0
+- Modelo en Hugging Face: https://huggingface.co/olaverse/MIST-QG-Instruct-1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo hermano grande: https://huggingface.co/olaverse/MIST-QG-Instruct-Large-1.0
-- Modelo hermano MIST-QG-1.1: https://huggingface.co/olaverse/MIST-QG-1.1
+- Hermano mayor (9B): https://huggingface.co/olaverse/MIST-QG-Instruct-Large-1.0
+- Modelo relacionado de busqueda: https://huggingface.co/olaverse/MIST-QG-1.1
+- Blog de lanzamiento: https://www.olaverselab.com/blog/questions-to-order-introducing-mist-qg-instruct

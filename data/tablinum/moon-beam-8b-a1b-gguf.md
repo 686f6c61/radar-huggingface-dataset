@@ -2,125 +2,100 @@
 
 ## Resumen
 
-Moon-Beam 8B A1B es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Tablinum, distribuido aquí en formato GGUF para inferencia local con llama.cpp. Combina los pesos de Ling-3.0-tiny (de inclusionAI) con una biblioteca de conocimiento buscable denominada *engram*, y fue afinado con QLoRA sobre pasajes recuperados, problemas matemáticos, llamadas a herramientas y conversaciones multiturno. Cuenta con 7.893.392.800 parámetros totales, aproximadamente 1B activos por token y una ventana de contexto de 131.072 tokens.
+Moon-Beam 8B-A1B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por tablinum, disenado para combinar un tamano compacto (aproximadamente 8.000 millones de parametros totales) con una activacion de apenas 1.000 millones de parametros por token, lo que lo hace especialmente adecuado para entornos con recursos limitados. Su propuesta diferencial es el mecanismo "engram", una biblioteca externa consultable que permite al modelo buscar informacion en tablas y corpus estructurados para responder preguntas factuales, reduciendo la dependencia de la memoria parametrica.
 
-El modelo está pensado para despliegues de agente con recuperación aumentada: no solo responde desde sus pesos, sino que puede invocar una herramienta `search_library` para consultar la biblioteca engram durante la generación. Su formato GGUF con cuantizaciones verificadas (con métricas de acuerdo top-1 y KLD frente a BF16) y la inclusión de una cabeza MTP para decodificación especulativa lo orientan a ejecución local en GPU de consumo.
+La distribucion GGUF de esta ficha esta optimizada para llama.cpp y el runner propio terrabeam, con soporte de thinking mode y tool calling. El modelo esta entrenado principalmente en ingles y se distribuye bajo licencia MIT, lo que facilita su uso comercial y su integracion en herramientas locales.
 
-La relevancia actual reside en su relación capacidad/coste: un MoE de ~1B activos con contexto de 131K, licencia MIT, soporte de thinking mode y tool calling, y un harness (terrabeam) que mejora sustancialmente el rendimiento en tareas de recuperación de hechos y preguntas de dos pasos respecto a configuraciones anteriores.
+Su relevancia actual radica en el enfoque hibrido: un modelo pequeno con una biblioteca externa de 6,6 GB que eleva el rendimiento en SimpleQA de un 3,0% a un 60,1%, y en EngramBench de un 12,1% a un 86,5%, demostrando que la ampliacion por recuperacion puede compensar la limitada capacidad parametrica de un modelo de 8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), familia Ling v3 / `bailingmoe3` |
-| Parametros totales | 7.893.392.800 |
-| Parametros activos | ~1B por token |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_XXS, IQ2_M, IQ2_XXS, IQ1_M; cabeza MTP en Q4_K_M |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer Mixture of Experts (MoE) con mecanismo engram de biblioteca externa |
+| Parametros totales | 7.893.392.800 (~7,9B) |
+| Parametros activos | ~1B (denominacion A1B) |
+| Longitud de contexto | 131.072 tokens (131K) |
+| Tipos de cuantizacion | GGUF (se menciona Q4_K_M; el repo contiene multiples cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base tablinum/Moon-Beam-8B-A1B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 8B parámetros totales y aproximadamente 1B activos por token, construido sobre Ling-3.0-tiny de inclusionAI (arquitectura identificada en llama.cpp como `bailingmoe3`). La ventana de contexto alcanza los 131.072 tokens. Incorpora una cabeza MTP (*multi-token prediction*) distribuida como archivo separado (`Moon-Beam-8B-A1B-MTP-Q4_K_M.gguf`) para decodificación especulativa, con una mejora reportada de ~13% en velocidad de decodificación en GPU.
+Moon-Beam 8B-A1B emplea una arquitectura Mixture of Experts de aproximadamente 7,9 mil millones de parametros totales con alrededor de 1 mil millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La innovacion principal es el mecanismo "engram": un modulo de recuperacion que consulta una biblioteca externa estructurada (tablas de datos y, opcionalmente, Wikipedia) y alimenta al modelo con informacion relevante durante la generacion. Esta biblioteca se descarga por separado (6,6 GB por defecto, 33,6 GB con el pack de Wikipedia o 76 GB con el pack completo).
 
-El ajuste se realizó en una ronda denominada 1b mediante QLoRA sobre pasajes recuperados, problemas matemáticos, llamadas a herramientas y conversaciones multiturno. Una segunda ronda de entrenamiento no superó a estos pesos en las puertas de validación (held-out gates), por lo que la release publicada corresponde a la ronda 1b. El modelo está diseñado para operar junto a la biblioteca engram: cada consulta recibe los mejores pasajes de la biblioteca en el formato exacto con el que fue entrenado, y el modelo puede volver a buscar en ella mediante la herramienta `search_library` (funcionalidad disponible en terrabeam 0.3).
+La distribucion GGUF incorpora una cabeza de borrador (draft head, MTP) para decodificacion especulativa con llama.cpp, que acelera la generacion en GPU. El modelo soporta thinking mode activado por defecto, desactivable mediante el parametro de plantilla de chat "enable_thinking": false, y tool calling. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que esa informacion no figura en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional multiturno.
-- Razonamiento con *thinking mode* activado por defecto; desactivable por petición con `"chat_template_kwargs": {"enable_thinking": false}`.
-- Razonamiento matemático (evaluado sobre GSM8K).
-- Tool calling / function calling, incluida la herramienta propia `search_library` para consultar la biblioteca engram.
-- Razonamiento multi-paso con búsqueda iterativa autónoma.
-- Recuperación de conocimiento desde una biblioteca externa (engram) y desde memoria persistente entre conversaciones (`--memory long-term`).
-- Decodificación especulativa mediante cabeza MTP.
-- Soporte de plantilla Jinja (`--jinja`) y API compatible con OpenAI.
-- Capacidades multilingües limitadas al inglés.
+- Generacion de texto conversacional en ingles.
+- Razonamiento con thinking mode activado por defecto (desactivable por peticion).
+- Tool calling y function calling.
+- Consulta a biblioteca externa (engram) para preguntas factuales sobre tablas y Wikipedia.
+- Modo de memoria a largo plazo para recordar hechos entre conversaciones (opcion `--memory long-term`).
+- Uso como agente con busqueda autonoma en la biblioteca (`--library-tool`).
+- Soporte de API compatible con OpenAI a traves de terrabeam.
+- Compatibilidad con llama.cpp (build b12078 o superior) y tooling asociado (Open WebUI, LM Studio, Ollama, Claude Code, Cursor, Continue, Cline, opencode).
 
 ## Casos de uso
 
-- Agente de soporte al cliente: el modelo obtuvo recompensas medias de 0,71 en airline, 0,80 en retail y 0,62 en telecom en tau2-bench, por lo que es adecuado para conversaciones de atención al cliente multiturno con políticas y catálogos consultables vía `search_library`.
-- Asistente sobre base de conocimiento corporativa: con la biblioteca engram servida por terrabeam, responde preguntas factuales sobre tablas de conocimiento (91,7% de acierto en hechos de tablas no vistas durante el entrenamiento en la evaluación del harness 0.3).
-- Resolución de problemas matemáticos y razonamiento paso a paso: 95,5% de acierto en 400 preguntas GSM8K con thinking activado, útil en herramientas educativas o de verificación de cálculos.
-- Preguntas de dos pasos que requieren encadenar búsquedas: el modelo formula sus propias consultas a la biblioteca de forma iterativa (63,6% de acierto en la evaluación de harness 0.3, frente al 9,1% de la configuración anterior).
-- Asistente personal con memoria: con `--memory long-term`, conserva notas de conversaciones anteriores (89,6% de acierto en tareas de memoria de chats previos en la evaluación del harness).
-- Integración en editores y CLIs de desarrollo (Claude Code, Cursor, Continue, Cline, opencode) como backend local compatible con OpenAI para generación y tool calling en flujos de código.
-- Despliegue local en estación de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (4,94 GB) e IQ4_XS (4,83 GB) permiten servir el modelo con contexto largo en GPUs de 8-12 GB, con decodificación acelerada por la cabeza MTP.
+- Asistencia tecnica documental: el modelo consulta la biblioteca engram para responder procedimientos concretos (por ejemplo, cambiar el perfil de terminal por defecto en VS Code) sin depender de su memoria parametrica.
+- Preguntas factuales con verificacion: en escenarios de QA donde se requiere precisar datos, la busqueda en la biblioteca eleva sustancialmente la tasa de acierto en SimpleQA y EngramBench.
+- Agentes locales con memoria persistente: mediante `--memory long-term` puede recordar hechos entre sesiones, util para asistentes personales en escritorio.
+- Integracion en entornos de desarrollo: como backend local compatible con OpenAI API, se conecta a Cursor, Continue, Cline o Claude Code para asistencia de codigo y tool calling.
+- Despliegue en estaciones de trabajo sin GPU de gama alta: el diseno MoE con ~1B parametros activos y cuantizacion Q4_K_M (archivo de ~6,6 GB de biblioteca asociado) permite ejecucion en equipos de consumo.
+- Busqueda aumentada sobre Wikipedia: con `--pack wiki` (33,6 GB) el modelo puede responder preguntas abiertas con recuperacion de conocimiento enciclopedico.
+- Razonamiento multietapa con thinking mode: tareas que se benefician de un modo de razonamiento explicito antes de responder, desactivable para respuestas rapidas.
 
 ## Benchmarks y rendimiento
 
-Evaluación según el protocolo de la model card (temperatura 1.0, top_p 0.95, top_k 20, hasta 32K tokens nuevos, ventana completa de 131K):
+Resultados publicados en la model card (mismo modelo y mismas preguntas con la biblioteca cerrada frente a abierta):
 
-| Benchmark | Configuración | Resultado |
-|---|---|---|
-| GSM8K (400 preguntas) | thinking on | 95,5% |
-| EngramBench (503 preguntas) | thinking on, pasajes de la tabla propia de cada pregunta | 436/503 correctas (86,5%) |
-| tau2-bench airline | agente de soporte | recompensa media 0,71 |
-| tau2-bench retail | agente de soporte | recompensa media 0,80 |
-| tau2-bench telecom | agente de soporte | recompensa media 0,62 |
+| Test (preguntas) | Thinking on, cerrado → abierto | Thinking off, cerrado → abierto | Lo que busca la biblioteca |
+|---|---:|---:|---|
+| EngramBench (503) | 12,1% → 86,5% | 8,5% → 87,9% | Tabla propia de cada pregunta |
+| SimpleQA (1.000) | 3,0% → 60,1% | 3,0% → 58,1% | Wikipedia en ingles |
+| AA-Omniscience (200) | 10,5% → 28,0% | 7,5% → 27,0% | Tablas por campo (algunas no descargables) |
 
-Evaluación del harness sobre 154 tareas de biblioteca held-out (mismos pesos, terrabeam 0.2 vs 0.3):
-
-| Tipo de tarea | terrabeam 0.2 | terrabeam 0.3 |
-|---|---:|---:|
-| Hechos (108 tareas) | 59,7% | 91,7% |
-| Preguntas de dos pasos (22) | 9,1% | 63,6% |
-| Memoria de chats anteriores (24) | 64,6% | 89,6% |
-| Todas: correctas / incorrectas | 53,2% / 14,6% | 83,4% / 12,0% |
-
-Fidelidad de cuantización frente a BF16 (8.393 posiciones mixtas de chat, código y matemáticas; y WikiText):
-
-| Archivo | Tamano | Acuerdo top-1 (mixto / WikiText) | KLD (mixto) |
-|---|---:|---:|---:|
-| Q8_0 | 8,41 GB | 99,18% / 97,20% | 0,0009 |
-| Q6_K | 7,23 GB | 98,92% / 96,74% | 0,0012 |
-| Q5_K_M | 5,86 GB | 98,45% / 94,86% | 0,0031 |
-| Q4_K_M | 4,94 GB | 97,65% / 92,74% | 0,0075 |
-| IQ4_XS | 4,83 GB | 97,32% / 92,76% | 0,0074 |
-| IQ3_XXS | 3,69 GB | 94,97% / 85,40% | 0,0285 |
-| IQ2_M | 3,07 GB | 92,98% / 80,26% | 0,0622 |
-| IQ2_XXS | 2,46 GB | 88,44% / 73,88% | 0,1456 |
-| IQ1_M | 2,14 GB | 85,09% / 66,51% | 0,2577 |
-| BF16 | 15,80 GB | referencia | 0 |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,5 GB (IQ2_XXS), ~3 GB (IQ2_M), ~3,7 GB (IQ3_XXS), ~4,9 GB (Q4_K_M / IQ4_XS), ~5,9 GB (Q5_K_M), ~7,2 GB (Q6_K), ~8,4 GB (Q8_0), ~15,8 GB (BF16). Añadir espacio para la caché KV, que crece con el contexto hasta 131K tokens.
-- GPU recomendadas: A100 o H100 para BF16 y contexto completo; RTX 4090 (24 GB) para Q8_0 o Q6_K con contexto largo; GPUs de 8-12 GB para Q4_K_M o IQ4_XS.
-- Cabe en GPU de consumo: sí, desde GPUs de ~6 GB con cuantizaciones IQ2/IQ3 y desde ~8-12 GB con Q4_K_M para uso práctico.
-- Opciones de despliegue: llama.cpp (`llama-server`, requiere build b12078 o superior por `bailingmoe3` y `draft-mtp`), terrabeam (instalador y servidor con API OpenAI en `http://127.0.0.1:8080/v1`), y clientes compatibles OpenAI como Open WebUI, LM Studio, Ollama, Claude Code, Cursor, Continue, Cline y opencode.
-- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; la única medida disponible es la mejora de ~13% en velocidad de decodificación en GPU al usar la cabeza MTP con `--spec-type draft-mtp --spec-draft-n-max 2`.
+- VRAM estimada para inferencia: dependiente de la cuantizacion. Con Q4_K_M, el modelo pesa aproximadamente 6,6 GB, por lo que cabe en GPUs de consumo con 8 GB o mas; cuantizaciones superiores requieren mas memoria.
+- GPU recomendadas: no se especifican en la model card; por el tamano y la cuantizacion Q4_K_M, cabe en RTX 4090 y GPUs equivalentes, y la decodificacion especulativa con draft head esta pensada para ejecucion en GPU.
+- GPU de consumo: si, en GPUs con al menos 8 GB de VRAM para Q4_K_M.
+- Opciones de despliegue: terrabeam (runner oficial, API compatible OpenAI en http://127.0.0.1:8080/v1), llama.cpp (llama-server, build b12078 o superior), y compatibilidad declarada con Open WebUI, LM Studio, Ollama, Claude Code, Cursor, Continue, Cline y opencode.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card recomienda la decodificacion especulativa con draft head (`-md`) para acelerar en GPU con `--spec-type draft-mtp --spec-draft-n-max 2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Moon-Beam 8B A1B (este) | 7,89B / ~1B | 131.072 | MIT | GGUF | MoE con thinking, tool calling y biblioteca engram; GSM8K 95,5% |
-| Ling-3.0-tiny (modelo base) | no disponible | no disponible | no disponible | safetensors | Base sobre la que se afina Moon-Beam; sin datos de evaluación en la información disponible |
-| Alternativas de ~8B densos | ~8B / 8B | variable | variable | safetensors, GGUF | No se dispone de datos comparativos en la información proporcionada |
+| Moon-Beam 8B-A1B (este) | ~7,9B totales, ~1B activos (MoE) | 131K | SimpleQA 60,1% con biblioteca; EngramBench 86,5% | MIT | GGUF en Hugging Face, base en safetensors |
+| Alternativas de ~8B densos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han publicado en la información disponible comparativas directas con otros modelos de la misma categoría más allá de la relación con su modelo base.
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo se declara soporte de inglés (`en`); el rendimiento en castellano u otros idiomas no está evaluado.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Alucinación: el modelo puede responder desde sus propios pesos cuando se usa llama.cpp sin la biblioteca; los resultados de EngramBench (86,5%) y de hechos en el harness (91,7%) implican tasas de error no despreciables en recuperación factual.
-- Dependencia del harness: el rendimiento en tareas de biblioteca y de dos pasos depende críticamente de terrabeam 0.3; con la configuración 0.2 las preguntas de dos pasos caían al 9,1% de acierto.
-- El razonamiento entre turnos debe conservarse: la puntuación en tau2 airline cae de 0,711 a 0,045 si se descarta el razonamiento previo del modelo, lo que exige que la aplicación cliente lo preserve.
-- Requiere llama.cpp b12078 o superior; versiones anteriores no soportan `bailingmoe3` ni `draft-mtp`.
-- Cuantizaciones por debajo de Q4 pierden fidelidad de forma acusada (IQ2_XXS: 73,88% de acuerdo top-1 en WikiText; IQ1_M: 66,51%), por lo que no son recomendables para producción.
-- Licencia MIT: permite uso comercial, pero no se ofrecen garantías ni se documentan restricciones adicionales en la información disponible.
-- La release corresponde a la ronda 1b porque la ronda 2 no superó las puertas de validación; no se detallan los motivos técnicos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: relevante cuando la biblioteca esta cerrada; con la biblioteca abierta el rendimiento en SimpleQA sigue siendo del 60,1%, por lo que una parte notable de las respuestas puede ser incorrecta.
+- Limitaciones de contexto o idioma: el modelo esta entrenado unicamente en ingles; el contexto maximo es de 131.072 tokens.
+- Restricciones de licencia: MIT, sin restricciones comerciales conocidas, aunque se recomienda verificar los terminos de los packs adicionales de la biblioteca (Wikipedia y pack completo).
+- La biblioteca engram es un componente externo descargable (6,6 GB por defecto, 33,6 GB con Wikipedia, 76 GB con el pack completo) y debe desplegarse junto al modelo para obtener los resultados publicados; sin ella, el rendimiento se degrada drasticamente.
+- El thinking mode esta activado por defecto, lo que incrementa la latencia y el consumo de tokens; conviene desactivarlo en peticiones sensibles a coste.
+- Para llama.cpp se requiere la build b12078 o superior.
+- Algunas tablas de AA-Omniscience no son descargables, lo que afecta a la reproducibilidad de esos resultados parcialmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
-- Notas de modelo y evaluación: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/README.md
-- Decisión de puertas de la ronda 2: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/round2_gate_decision.txt
+- Repositorio GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Pesos completos: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Biblioteca (dataset): https://huggingface.co/datasets/tablinum/tablinum-3
+- Resultados evaluados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
+- Script de evaluacion: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
 - Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Guía de integración con clientes: https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/harnesses.md
-- Instrucciones para agentes: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/AGENTS.md
+- Guia de aplicaciones: https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/harnesses.md
+- Release terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
+- AGENTS.md: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/AGENTS.md

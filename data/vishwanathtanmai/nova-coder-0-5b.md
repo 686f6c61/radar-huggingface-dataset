@@ -2,96 +2,107 @@
 
 ## Resumen
 
-Nova Coder 0.5B es un modelo de lenguaje especializado en generacion de codigo, desarrollado por el usuario de Hugging Face vishwanathtanmai. Con 494.032.768 parametros (aproximadamente 0,5B), esta construido sobre la arquitectura Qwen2 y entrenado mediante el framework propio nova-llm v0.7.2 con una metodologia denominada ECAL (Energy-Constrained Adaptive Learning). Su proposito es ofrecer generacion de codigo multi-lenguaje (JavaScript, SQL, Python, TypeScript, Rust, Go, C++ y Bash) en un modelo de tamano reducido que pueda ejecutarse en hardware modesto.
+Nova Coder 0.5B es un modelo de lenguaje causal de 494.032.768 parametros adaptado por el usuario vishwanathtanmai a partir de Qwen/Qwen2.5-Coder-0.5B-Instruct. Su objetivo es generar explicaciones tecnicas extensas y estructuradas en Markdown, con profundidad ajustable segun la consulta: desde una respuesta breve hasta monografias de 10 paginas (en torno a 4.500-6.500 palabras). El ajuste se ha realizado con el procedimiento que el autor denomina nova-llm v0.7.2 ECAL (Energy-Constrained Adaptive Learning), combinando LoRA "suave" con condicionamiento para formato largo.
 
-El modelo se presenta como una alternativa ligera para tareas de autocompletado y generacion de codigo en entornos con recursos limitados. El autor reporta una precision de token del 98,38% en evaluacion y una perplejidad de 1,06, aunque estas metricas provienen de la propia model card y no de benchmarks estandar de la industria. Su licencia Apache 2.0 facilita el uso comercial y la modificacion.
-
-Es relevante como ejemplo de modelos pequenos entrenados con tecnicas de adaptacion eficiente en energia, aunque su adopcion actual es practicamente nula (0 descargas y 0 likes en el momento de la consulta), lo que sugiere que se trata de un proyecto experimental o reciente.
+El modelo se distribuye como checkpoint independiente en formato transformers, con pesos safetensors y variante ONNX, y esta etiquetado como compatible con endpoints de text-generation-inference. La licencia es Apache-2.0 y el unico idioma declarado es ingles. Su relevancia actual reside en que cubre un nicho poco habitual en modelos de 0,5B: la generacion de contenido tecnico largo y estructurado en una sola pasada, aunque con resultados irregulares en el conjunto de verificacion publicado por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only) |
-| Parametros totales | 494.032.768 (494,03M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer causal (Qwen2, adaptado de Qwen2.5-Coder-0.5B-Instruct) con LoRA |
+| Parametros totales | 494.032.768 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (existe variante ONNX en el repositorio; no se detallan niveles) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen2, un transformer decoder-only con atencion causal estandar. Segun la model card, fue entrenado con el framework nova-llm v0.7.2 mediante ECAL (Energy-Constrained Adaptive Learning), una metodologia de adaptacion guiada por restricciones energeticas implementada en el componente ECALCausalTrainer. El entrenamiento se ejecuto durante 6 epocas con un tiempo total de 797,9 segundos en CPU, lo que indica un proceso de ajuste ligero sobre un modelo base preentrenado mas que un entrenamiento desde cero.
+El modelo hereda la arquitectura Qwen2 del checkpoint base Qwen/Qwen2.5-Coder-0.5B-Instruct y se ajusta mediante LoRA descrita por el autor como "gentle, generalization-preserving", junto con condicionamiento de monografia long-form y un metodo propietario llamado nova-llm v0.7.2 ECAL (Energy-Constrained Adaptive Learning). El autor indica 26 tareas procedurales y de formato largo en el proceso de adaptacion, con 2 rondas de "gentle repair".
 
-No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card reporta metricas de evaluacion interna: precision de token del 98,38%, perdida de evaluacion de 0,0588 y perplejidad de 1,06. Estas cifras, junto con el tiempo de entrenamiento en CPU, sugieren un ajuste sobre un conjunto de datos pequeno y especifico, por lo que deben interpretarse con cautela y no equivalen a rendimiento en benchmarks estandar.
+No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se publican hiperparametros de LoRA, configuracion de contexto ni detalles del algoritmo ECAL. La funcionalidad de generacion adaptativa hasta 10 paginas se implementa mediante un script auxiliar (`nova_longform.py`, funcion `generate_adaptive`) que no forma parte del repositorio del modelo.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes: JavaScript, SQL, Python, TypeScript, Rust, Go, C++ y Bash.
-- Generacion de texto conversacional en formato pregunta-respuesta (prompt con estructura `### Question:` / `### Answer:`).
-- Inferencia en streaming mediante `TextIteratorStreamer` de transformers.
-- Generacion por lotes (batch) con padding a la izquierda.
-- Despliegue como servidor REST mediante FastAPI.
-- Capacidad de identidad (el modelo responde a preguntas sobre si mismo, con una precision reportada del 92,86%).
-- No se menciona soporte de tool calling, function calling, agentes, modo thinking, vision ni audio.
-- Capacidades multilingues limitadas al ingles.
+- Generacion de texto en ingles con salidas estructuradas en Markdown (secciones, subsecciones, ejemplos de codigo y matematicas).
+- Explicaciones tecnicas de dominios multiples: machine learning, APIs REST, fotosintesis, contenedores frente a maquinas virtuales, entre otros temas presentes en su suite de evaluacion.
+- Generacion long-form con profundidad adaptativa a la consulta: desde un parrafo hasta aproximadamente 10 paginas (4.500-6.500 palabras) en capitulos tecnicos.
+- Cumplimiento de formatos estrictos declarado por el autor: JSON, CSV, SQL y directivas concisas.
+- Generacion de codigo y ejemplos ejecutables dentro de las explicaciones.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo de razonamiento tipo thinking, vision ni audio.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Autocompletado de codigo en editores ligeros: el modelo puede integrarse en extensiones de IDE para sugerir funciones cortas en Python, JavaScript o SQL, aprovechando su baja huella de memoria y su capacidad de generar codigo en un unico paso.
-- Generacion de consultas SQL en herramientas internas: su precision reportada del 100% en SQL (63 tokens evaluados) lo hace adecuado para asistentes que traducen preguntas en lenguaje natural a consultas SQL sobre esquemas sencillos.
-- Servicio REST de generacion de codigo: el ejemplo de FastAPI incluido en la model card permite desplegar un endpoint `/generate` para prototipos de herramientas internas de generacion de codigo.
-- Generacion por lotes en pipelines de documentacion: puede producir fragmentos de codigo de ejemplo para documentacion tecnica o tutoriales, procesando multiples preguntas en paralelo con padding a la izquierda.
-- Asistente de scripting para administracion de sistemas: su soporte de Bash y su capacidad de generar comandos concretos lo hacen util para sugerir comandos de shell en herramientas de operaciones.
-- Prototipado educativo: al ser un modelo de 0,5B con licencia Apache 2.0, puede usarse en entornos de aprendizaje para demostrar generacion de codigo en local sin necesidad de GPU dedicada.
-- Generacion de funciones en Rust/Go/C++ para pruebas unitarias: su precision reportada del 97,92% en lenguajes de sistemas permite generar esqueletos de funciones y tests basicos en entornos de CI.
+- Generacion de documentacion tecnica larga: peticiones del tipo "Explain Machine Learning in 10 pages" producen monografias estructuradas en varios capitulos mediante `generate_adaptive`, utiles como borrador de guias internas o material formativo.
+- Explicaciones para portales de desarrollo: responder consultas como "Explain Docker vs Virtual Machines" con secciones de conceptos, comparativa y ejemplos, aprovechando la salida en Markdown.
+- Material didactico de introduccion: temas como fotosintesis o fundamentos de machine learning se cubren con vocabulario y conceptos clave en una sola generacion.
+- Salidas estructuradas para pipelines: el autor declara cumplimiento de formatos JSON, CSV y SQL, lo que permite usar el modelo como generador de transformaciones o consultas en scripts de procesamiento.
+- Generacion de ejemplos de codigo acompanados de explicacion: el modelo produce fragmentos de codigo dentro de la respuesta, adecuado para articulos tecnicos o snippets de documentacion.
+- Prototipado de contenido en entornos con recursos limitados: al tratarse de un modelo de 0,5B, puede ejecutarse en CPU o GPU de gama baja para generar borradores que luego se revisan manualmente.
+- Clasificacion de prompts por profundidad: la logica de `generate_adaptive` puede reutilizarse para decidir si una consulta requiere respuesta corta o extendida en un sistema de generacion de contenidos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de evaluacion interna (no benchmarks estandar como MMLU o HumanEval):
+El autor publica una tabla de verificacion propia (no son benchmarks estandar como MMLU o HumanEval):
 
-| Categoria | Tokens | Precision | Perdida |
-|---|---:|---:|---:|
-| JavaScript | 127 | 100,00% | 0,0232 |
-| SQL | 63 | 100,00% | 0,0283 |
-| Python | 342 | 99,12% | 0,0411 |
-| TypeScript | 97 | 98,97% | 0,0405 |
-| Sistemas (Rust/Go/C++) | 96 | 97,92% | 0,0921 |
-| Bash | 41 | 97,56% | 0,1004 |
-| Identidad | 98 | 92,86% | 0,1542 |
+| Metrica | Base checkpoint | Final standalone |
+|---|---:|---:|
+| Precision de tokens en dominios multiples y long-form | 55,51% | 84,63% |
+| Perdida de evaluacion / perplejidad | 2,4247 / 11,30 | 0,6684 / 1,95 |
+| Suite de verificacion ejecutable en vivo | no disponible | 16/20 (80,00%) |
+| Suite de Q&A detallado con preguntas no vistas | no disponible | 3/4 (75,00%) |
+| Comprobacion de escalado a monografia de 10 paginas | no disponible | PASS (1.065 palabras / 3 capitulos) |
+| Rondas de reparacion suave | no disponible | 2 |
 
-Metricas globales reportadas: precision de token del 98,38%, perdida de evaluacion de 0,0588, perplejidad de 1,06 y pruebas funcionales en vivo del 70,00% (7 de 10 superadas). No se han publicado resultados de benchmarks estandar (HumanEval, MBPP, MMLU, GSM8K) en la informacion disponible.
+Resultados de la suite de Q&A no visto:
+
+| Prompt | Palabras / caracteres | Conceptos cubiertos | Estado |
+|---|---:|---|---|
+| `what is ML ?` | 65 / 518 | machine learning, data, model, algorithm, learn | PASS |
+| `Explain REST APIs and give an example.` | 209 / 1.852 | HTTP, GET, POST, JSON | CHECK (bucle de repeticion) |
+| `How does photosynthesis work?` | 121 / 941 | sunlight, light, chlorophyll, carbon dioxide, oxygen, glucose | PASS |
+| `Explain Docker vs Virtual Machines.` | 129 / 863 | container, kernel, hypervisor, virtual, lightweight | PASS |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en precision FP16 (494M parametros x 2 bytes) mas overhead de activaciones; alrededor de 0,5-0,7 GB en cuantizacion de 8 bits y 0,3-0,4 GB en 4 bits.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; el modelo cabe en RTX 3060, RTX 4060, RTX 4090, A100, H100 y tambien en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en GPUs integradas.
-- Opciones de despliegue: transformers (con `device_map="auto"`), text-generation-inference (tag `text-generation-inference` presente en el repo), endpoints compatibles; no se menciona soporte explicito de vLLM, llama.cpp u Ollama, aunque al estar en safetensors es convertible a GGUF.
-- Latencia y throughput estimados: no disponibles. El entrenamiento se realizo en CPU en 797,9 segundos, lo que sugiere que la inferencia en CPU es viable pero lenta; no se proporcionan cifras de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 1 GB en bfloat16 (494 millones de parametros) y en torno a 2 GB en float32, sin contar cache KV.
+- El script de referencia usa bfloat16 si hay CUDA disponible y float32 en caso contrario, lo que indica soporte de ejecucion en CPU.
+- GPU recomendadas: no disponible (no hay datos publicados); por tamano, cualquier GPU consumer con al menos 2-4 GB de VRAM es suficiente.
+- Cabe en GPU consumer: si, en modelos como GTX 1650, RTX 3050, RTX 4060 o superiores; tambien en CPU.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta endpoints_compatible) y ONNX; no se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nova Coder 0.5B | 494M | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-0.5B | 0,5B | 32K tokens | Apache 2.0 | Hugging Face (ampliamente usado) |
-| DeepSeek-Coder-1.3B | 1,3B | 16K tokens | DeepSeek License | Hugging Face |
-| CodeGemma-2B | 2B | 8K tokens | Gemma License | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| nova-coder-0.5b | 494 M | no disponible | Precision de tokens 84,63% (metrica propia) | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-0.5B-Instruct | aproximadamente 494 M | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face |
+| Alternativas de 0,5B de proposito general | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nova Coder 0.5B comparte arquitectura base con la familia Qwen2, por lo que su comparacion mas directa es Qwen2.5-Coder-0.5B, que ofrece contexto de 32K tokens y un ecosistema mucho mas maduro. Nova Coder no publica longitud de contexto ni benchmarks estandar, lo que dificulta una comparacion rigurosa. Su ventaja principal es la licencia Apache 2.0 y el tamano reducido; su desventaja es la falta de validacion independiente y la ausencia de soporte multilingue.
+El unico comparable directo documentado es el checkpoint base Qwen2.5-Coder-0.5B-Instruct, del que Nova Coder hereda arquitectura y tamano; la diferencia principal declarada es el ajuste para respuestas long-form y multi-dominio.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan, pero al estar entrenado solo en ingles y con un dataset no descrito, es probable que presente sesgos propios de los datos de entrenamiento.
-- Riesgo de alucinacion: alto en un modelo de 0,5B; las metricas reportadas (70% en pruebas funcionales en vivo) indican que aproximadamente 3 de cada 10 generaciones pueden fallar en tareas reales.
-- Limitaciones de contexto o idioma: solo soporta ingles; la longitud de contexto no esta documentada, lo que impide planificar conversaciones multi-turno largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no hay restricciones adicionales conocidas.
-- Caveats para produccion: las metricas de evaluacion provienen de la propia model card y se basan en conjuntos de evaluacion muy pequenos (41-342 tokens por categoria), por lo que no son representativas de rendimiento en produccion. El modelo tiene 0 descargas y 0 likes, sin validacion independiente. No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines complejos. El entrenamiento en CPU durante 6 epocas sugiere un ajuste ligero que puede no generalizar bien fuera de las tareas del dataset de entrenamiento.
+- Sesgos conocidos: no disponibles; el modelo no publica analisis de sesgo.
+- Riesgo de alucinacion: alto en un modelo de 0,5B; en la propia suite del autor se detecto un bucle de repeticion en la respuesta sobre APIs REST.
+- El resultado de escalado a 10 paginas se verifico con 1.065 palabras y 3 capitulos, muy por debajo del rango de 4.500-6.500 palabras que se promete en la model card; conviene validar el comportamiento real en produccion.
+- Las metricas publicadas son internas y no comparables con benchmarks estandar; la mejora de perplejidad de 11,30 a 1,95 debe interpretarse con cautela porque puede reflejar sobreajuste al formato de evaluacion.
+- Limitacion de idioma: solo ingles declarado; el uso en castellano no esta garantizado.
+- Longitud de contexto no documentada; el script `generate_adaptive` no forma parte del repositorio, por lo que la generacion de 10 paginas requiere codigo externo.
+- Licencia Apache-2.0: permite uso comercial con atribucion y manteniendo avisos de licencia; al derivar de Qwen2.5-Coder-0.5B-Instruct, deben conservarse tambien las condiciones de ese modelo.
+- Modelo con 192 descargas y 0 likes en el momento de la consulta: ecosistema minimo y poca validacion independiente.
+- El autor recomienda `repetition_penalty=1.06` y decodificacion greedy, lo que sugiere fragilidad ante configuraciones de muestreo distintas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vishwanathtanmai/nova-coder-0.5b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct

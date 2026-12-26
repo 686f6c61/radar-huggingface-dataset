@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "karwin7664/VX-Hy4.1-flash-Abliterated-Shared",
+  "slug": "karwin7664-vx-hy4-1-flash-abliterated-shared",
+  "author": "karwin7664",
+  "url": "https://huggingface.co/karwin7664/VX-Hy4.1-flash-Abliterated-Shared",
+  "created_at": "2026-12-26T14:09:40.000Z",
+  "updated_at": "2026-12-26T14:10:37.000Z",
+  "license": "tencent-hy-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "cudaxceed",
+  "languages": [
+    "en",
+    "ko",
+    "zh",
+    "ja"
+  ],
+  "tags": [
+    "cudaxceed",
+    "gguf",
+    "quantized",
+    "uncensored",
+    "voltaxceed",
+    "vtq",
+    "vtq-1.0",
+    "hy4.1-flash",
+    "hy_v4_flash",
+    "moe",
+    "multimodal",
+    "engram",
+    "dfly21",
+    "abliterated",
+    "image-text-to-text",
+    "en",
+    "ko",
+    "zh",
+    "ja",
+    "base_model:mazinb/Hy4.1-flash-Abliterated",
+    "base_model:quantized:mazinb/Hy4.1-flash-Abliterated",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 63360615936,
+  "parameters_human": "63.36B",
+  "storage_bytes": 69276073120,
+  "storage_human": "69.3 GB",
+  "context_length": null,
+  "base_model": "mazinb/Hy4.1-flash-Abliterated, tencent/Hy4.1-flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Betaflight Configurator — Online FPV Flight Controller Setup ...",
+      "url": "https://app.betaflight.uk.com/",
+      "snippet": "Free online Betaflight Configurator — set up your FPV drone flight controller in the browser. Flash firmware, configure PID, OSD, …"
+    }
+  ]
+}

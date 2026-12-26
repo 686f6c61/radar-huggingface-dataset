@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mangaba-ai/Mangaba-JEPA-Fraude-Sparkov",
+  "slug": "mangaba-ai-mangaba-jepa-fraude-sparkov",
+  "author": "mangaba-ai",
+  "url": "https://huggingface.co/mangaba-ai/Mangaba-JEPA-Fraude-Sparkov",
+  "created_at": "2026-12-26T17:39:02.000Z",
+  "updated_at": "2026-12-26T17:39:10.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "fraud-detection",
+    "jepa",
+    "self-supervised",
+    "tabular",
+    "sequences",
+    "mangaba-ai",
+    "dataset:kartik2112/fraud-detection",
+    "license:cc0-1.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 130976880,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Detecção de fraude em sequências de cartão",
+      "dataset": "Sparkov (CC0)",
+      "metric": "AP teste (média 5 sementes",
+      "value": 0.89
+    }
+  ],
+  "sources": []
+}

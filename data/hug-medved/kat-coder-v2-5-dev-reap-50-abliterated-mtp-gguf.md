@@ -2,101 +2,102 @@
 
 ## Resumen
 
-KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF es una cuantizacion GGUF Q4_K_M (con bloque MTP en Q6_K selectivo) de un modelo MoE derivado de Kwaipilot/KAT-Coder-V2.5-Dev, un modelo de generacion de texto y codigo de arquitectura Qwen3.5-MoE con 35B parametros totales y 3B activos (35B-A3B). El checkpoint ha sido podado mediante la tecnica REAP-50 (de 256 a 128 expertos enrutados por capa en las 40 capas decoder) y hereda una abliteracion de tipo Philadelphia-class aplicada en checkpoints intermedios de la comunidad.
+KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF es una version cuantizada en formato GGUF de un derivado del modelo de codigo KAT-Coder-V2.5-Dev (arquitectura MoE 35B-A3B, 256 expertos enrutados por capa) desarrollado originalmente por Kwaipilot. Este artefacto concreto ha sido publicado por el usuario Hug-medved y aplica sobre el checkpoint base una reduccion de expertos por capa de 256 a 128 (REAP-50), una ablacion heredada de checkpoints previos (eliminacion de rechazos), un cabezal MTP (Multi-Token Prediction) transplantado para decodificacion especulativa y una cuantizacion mixta Q4_K_M con el bloque MTP en Q6_K.
 
-El modelo incorpora una cabeza MTP (Multi-Token Prediction) de 19 tensores, transplantada desde Qwen/Qwen3.6-35B-A3B por Myric y calibrada de forma independiente con REAP sobre el backbone ya podado, lo que habilita decodificacion especulativa nativa (`draft-mtp`) en llama.cpp. El resultado cabe en una GPU consumer de 16 GB (unos 14,2 GiB de VRAM medidos) con contexto de 131.072 tokens y un peso de fichero de 10,93 GiB, lo que lo hace relevante para despliegues locales de generacion de codigo sin censura en hardware asequible.
+El objetivo es hacer viable un modelo MoE de codigo en una unica GPU consumer de 16 GB, manteniendo 131.072 tokens de contexto y la capacidad de decodificacion especulativa mediante el drafter `draft-mtp` de llama.cpp. Es relevante ahora porque existen muy pocos artefactos publicados de modelos de codigo MoE abliterados y podados con MTP funcional en ese rango de VRAM, y porque el autor aporta evidencia verificable (JSON de velocidad, sumas SHA-256 y resultados de un harness agente de cinco tareas).
+
+No obstante, es importante subrayar que la informacion disponible no incluye evaluaciones de benchmarks estandar (SWE-bench, LiveCodeBench, etc.), que la calibracion del MTP se hizo sobre 64 secuencias de 1.024 tokens y que el cabezal MTP proviene de otro modelo sin reentrenamiento. Se trata, por tanto, de un artefacto experimental orientado a investigacion y uso local controlado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen35moe), 41 bloques (40 decoder + 1 capa MTP) |
-| Parametros totales | 35B (nomenclatura 35B-A3B); tras REAP-50, 128 expertos enrutados por capa |
-| Parametros activos | 3B (top-8 de 128 expertos) |
-| Longitud de contexto | 131.072 tokens operativos (262.144 en metadatos GGUF) |
-| Tipos de cuantizacion | Q4_K_M base, con bloque MTP (blk.40) en Q6_K |
+| Arquitectura | Transformer MoE (qwen3.5-moe) con cabezal MTP; 40 capas MoE en el decoder |
+| Parametros totales | 35B-A3B segun la nomenclatura del modelo base; recuento exacto no disponible |
+| Parametros activos | A3B (aproximadamente 3B activos) segun nomenclatura del modelo base; no disponible el recuento verificado |
+| Longitud de contexto | 131072 tokens |
+| Tipos de cuantizacion | Q4_K_M base; bloque MTP en Q6_K |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp b13413+) |
-| Tamano del fichero | 11.736.299.520 bytes (10,93 GiB) |
-| SHA-256 | 3fec23ff2fbaab4dd8060c7c8cd18291d64729465c41815e7aca22b2acd57bb3 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Kwaipilot/KAT-Coder-V2.5-Dev, un MoE de 35B parametros totales y 3B activos con 256 expertos enrutados por capa (top-8) y sin cabeza MTP en la release base. Sobre esa base, el linaje comunitario aplica primero una abliteracion Philadelphia-class (KridgeDookie), luego injerta una cabeza MTP de 19 tensores procedente de Qwen/Qwen3.6-35B-A3B (Myric, merge de jakeroxs) y finalmente aplica REAP-50: poda de 256 a 128 expertos en las 40 capas decoder usando el keep-set recuperado de Ttimms/KAT-Coder-V2.5-Dev-REAP-50-bf16, con verificacion bit-a-bit de las 128 filas de router contra el modelo base. Los expertos compartidos se mantienen intactos.
+El modelo base Kwaipilot/KAT-Coder-V2.5-Dev es un MoE de 35B-A3B con 256 expertos enrutados por capa, especializado en generacion de codigo, y no incluia cabezal MTP en su version publicada. Sobre el se aplicaron, en cadena: una abliteracion de clase Philadelphia (KridgeDookie), la adicion de un cabezal MTP de 19 tensores (proveniente de Myric, que a su vez lo transfirio de Qwen3.6-35B-A3B sin fine-tuning), una poda REAP-50 de 256 a 128 expertos por capa en las 40 capas del decoder (con el conjunto de indices recuperado bit a bit de Ttimms REAP-50 base) y una poda adicional del cabezal MTP de 256 a 128 expertos mediante calibracion REAP propia.
 
-La cabeza MTP, al tener sus propios 256 expertos, no puede heredar la mascara del backbone: se recalibro con criterio REAP (norma L2 media de la salida del experto enrutado multiplicada por el peso normalizado top-8 del router) sobre estados ocultos del backbone ya podado, usando 64 secuencias de hasta 2.048 tokens (290.864 incidencias token-experto) de theblackcat102/evol-codealpaca-v1 con semilla 42, conservando los 128 expertos mas salientes. No es un reentrenamiento completo. La cuantizacion usa la receta Q4_K_M de llama.cpp b13413, con los tensores de computo del bloque MTP (atencion, expertos, shared-expert y `nextn.eh_proj`) elevados a Q6_K, lo que sube la tasa de aceptacion del drafter de ~0,38-0,42 a ~0,60-0,68. La abliteracion se hereda del checkpoint KridgeDookie/jakeroxs; la herramienta `p-e-w/heretic` no se ejecuto en este build.
+La calibracion del MTP se realizo sobre los estados ocultos del backbone ya podado y abliterado, con 64 secuencias de hasta 1.024 tokens de `evol-codealpaca-v1` (seed 42), totalizando 290.864 incidencias token-experto enrutadas. El criterio REAP utilizado es la media de la norma L2 de la salida bruta del experto enrutado multiplicada por el peso normalizado del top-8 del router; se conservaron los 128 expertos de mayor saliencia. La cuantizacion final emplea Q4_K_M en el resto del modelo y sube a Q6_K los tensores de computo del bloque MTP (atencion, expertos, expertos compartidos y `nextn.eh_proj`) para incrementar la tasa de aceptacion de la decodificacion especulativa de 0,33–0,44 a 0,628–0,678 con `--spec-draft-n-max 1`. No se uso imatrix.
 
 ## Capacidades
 
-- Generacion de texto y codigo en el dominio de un modelo coder (KAT-Coder), con razonamiento multi-paso.
-- Decodificacion especulativa nativa mediante cabeza MTP (`--spec-type draft-mtp`), con tasa de aceptacion medida del 67,8% a 8K de contexto.
-- Contexto largo de 131.072 tokens operativos, util para repositorios completos o conversaciones extensas.
-- Salida sin censura (uncensored/abliterated), orientada a investigacion y uso local controlado.
-- Compatibilidad con llama.cpp b13413+ y su servidor compatible con API OpenAI (`--jinja`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (no confirmado explicitamente en la model card).
-- Capacidades de vision o audio: no disponibles.
-- Idiomas: no disponible.
+- Generacion de texto y codigo, con orientacion a tareas de programacion.
+- Decodificacion especulativa con `draft-mtp` en llama.cpp b13413, con aceptacion verificada entre 0,628 y 0,678.
+- Contexto efectivo de 131.072 tokens, verificado hasta ~130.000 en el test de velocidad.
+- Capacidad conversacional (tag `conversational`) y uso como endpoint compatible.
+- Razonamiento multi-step agente en pruebas internas del autor (harness de 5 tareas, 20/25 a 25/25 puntos).
+- Al estar abliterado, no aplica rechazos de contenido, aunque su utilidad real en tareas de programacion no esta validada frente al modelo base.
+- No se declaran capacidades de vision, audio ni tool calling explicito.
 
 ## Casos de uso
 
-- Asistente de codigo local en estacion de trabajo: con 10,93 GiB de fichero y ~14,2 GiB de VRAM, se despliega en una RTX 4080 SUPER 16 GB con llama-server y contexto de 131K, adecuado para autocompletado, refactorizacion y explicacion de codigo sin salida a la nube.
-- Generacion de codigo en pipelines de CI/CD: el servidor compatible con API OpenAI (`--jinja`) permite integrarlo como endpoint de generacion o revision de parches en flujos automatizados, con throughput de ~174 tok/s en decode a 8K de contexto.
-- Investigacion en seguridad y alineacion: al ser un checkpoint abliterado, sirve para estudiar el efecto de la abliteracion sobre el comportamiento del modelo, comparando contra el base KAT-Coder-V2.5-Dev.
-- Evaluacion de tecnicas de compresion MoE: el linaje REAP-50 (256 a 128 expertos) y la recalibracion MTP ofrecen un caso reproducible para medir perdida de calidad frente a la poda de expertos.
-- Procesamiento de contexto largo en local: 131K tokens permiten analizar ficheros de configuracion, logs extensos o documentacion tecnica completa en una sola pasada, con prefill medido de ~6.374 tok/s a 8K.
-- Decodificacion especulativa en produccion local: la cabeza MTP integrada con aceptacion del ~68% reduce la latencia de generacion sin necesidad de un modelo drafter separado, util en aplicaciones interactivas de chat o asistencia en IDE.
-- Prototipado de agentes de codigo multi-paso: el contexto largo y el rendimiento en decode permiten cadenas de razonamiento y edicion de multiples ficheros en una sola sesion local.
+- Autocompletado de codigo en IDE local: la ventana de 131k tokens permite mantener en contexto varios archivos del repositorio y el bloque MTP acelera la generacion de tokens repetitivos propios del codigo.
+- Asistentes agenticos de refactorizacion: el modelo fue validado con un harness agente de cinco tareas (incluyendo herramientas CLI), lo que sugiere utilidad en bucles de edicion y ejecucion supervisados localmente.
+- Evaluacion de seguridad y estudios de abliteracion: al heredar una ablacion de clase Philadelphia sobre un MoE de codigo, sirve para investigar como afecta la poda REAP y la ablacion a la calidad y a los sesgos.
+- Experimentacion con decodificacion especulativa MTP: la combinacion Q4_K_M + MTP Q6_K con drafter `draft-mtp` es un caso concreto reproducible para medir aceptacion y throughput en llama.cpp.
+- Inferencia en una sola RTX 4080 SUPER 16 GB: el autor reporta 14,2 GiB de VRAM a 131k de contexto, lo que encaja en estaciones de trabajo con una GPU consumer.
+- Prototipado de pipelines internos de generacion de codigo sin acceso a APIs externas, con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo aporta mediciones de velocidad en RTX 4080 SUPER 16 GB con llama.cpp b13413, un slot y prompt de ~180 palabras:
+No se han publicado resultados de benchmarks estandar (SWE-bench, LiveCodeBench, MMLU, HumanEval) en la informacion disponible. Los unicos datos aportados por el autor son:
 
-| Contexto objetivo | Tokens de prompt | Decode (tok/s) | Prefill (tok/s) | Draft aceptados / generados | Aceptacion |
-|---:|---:|---:|---:|---:|---:|
-| 8.192 | 8.208 | 174,2 | 6.374,1 | 103 / 152 | 67,8% |
-| 32.000 | 32.002 | 148,4 | 6.208,8 | 101 / 153 | no disponible (fila truncada en la fuente) |
+| Prueba | Resultado |
+|---|---|
+| Harness agente 5 tareas (25 puntos) | 20/25 (run 1, con timeout de 300 s en `t08_cli`), 25/25 (run 2), 25/25 (run 3) |
+| Aceptacion MTP (`--spec-draft-n-max 1`) | 0,628–0,678 (frente a 0,33–0,44 en variantes todo Q4) |
+| Contexto probado en velocidad | 8.192 / 32.000 / 130.000 tokens, max 256 generados |
+| Hardware de prueba | RTX 4080 SUPER 16 GB, llama.cpp b13413 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~14.198-14.250 MiB medidos durante el benchmark final, sobre una GPU de 16.376 MiB; cabe completa en GPU sin `-ncmoe`.
-- GPU recomendada: RTX 4080 SUPER 16 GB (configuracion de referencia); cualquier GPU con >=16 GB de VRAM (RTX 4090, RTX 5080, A100, H100) es suficiente y deja mas margen.
-- GPU consumer: si, en tarjetas de 16 GB o mas; en 12 GB no cabe con el contexto y la cache KV configurados en la referencia (`-ctk q8_0 -ctv q8_0 -c 131072`).
-- Despliegue: llama.cpp b13413 o superior con soporte NextN MTP de Qwen3.5/3.6; llama-server con `--spec-type draft-mtp -np 1`. vLLM, Ollama o TGI: no confirmado en la informacion disponible.
-- CPU de referencia: Ryzen 9 7950X con `-t 32`; RAM del sistema 64 GB en el equipo de medida.
-- Latencia y throughput: 174,2 tok/s decode y 6.374,1 tok/s prefill a 8K de contexto; 148,4 tok/s decode y 6.208,8 tok/s prefill a 32K.
-- Nota de despliegue: el MTP exige los tensores nextn embebidos, `--spec-type draft-mtp` y `-np 1`; sin ellos el modelo funciona como un modelo sin MTP.
+- VRAM: aproximadamente 14,2 GiB a 131.072 tokens de contexto con Q4_K_M + MTP Q6_K y un solo slot.
+- GPU de 16 GB: validado en RTX 4080 SUPER; deberia funcionar tambien en RTX 4090, RTX 5070 Ti/5080 16 GB y GPUs profesionales con al menos 16 GB.
+- GPUs mayores (A100 40/80 GB, H100, L40S) permitirian mayor paralelismo de slots y contextos, aunque no hay mediciones publicadas para ellas.
+- No cabe en GPUs consumer de 8 o 12 GB a contexto completo; a contextos reducidos podria requerir pruebas adicionales no disponibles.
+- Despliegue: llama.cpp b13413 (commit `b8d32bd4fb5af838843a6616776b9a44dc3ac`), con soporte de `draft-mtp`. No hay confirmacion de compatibilidad con Ollama, vLLM o TGI en la informacion disponible.
+- Throughput: solo se reportan tasas de aceptacion de MTP; no se ofrecen tokens por segundo concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | MTP / especulacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP (este) | 35B-A3B, 128 expertos | 131.072 | Apache-2.0 | GGUF Q4_K_M + MTP Q6_K | Abliterado, MTP calibrado con REAP, ~14,2 GiB VRAM |
-| Kwaipilot/KAT-Coder-V2.5-Dev (base) | 35B-A3B, 256 expertos | no disponible | no disponible | no disponible | Sin MTP en la release base, sin abliterar |
-| Ttimms/KAT-Coder-V2.5-Dev-REAP-50-bf16 | 35B-A3B, 128 expertos | no disponible | no disponible | BF16 | Solo poda REAP-50, sin abliteracion ni MTP |
-| jakeroxs/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED | 35B-A3B, 256 expertos | no disponible | no disponible | no disponible | Abliterado con MTP, sin poda REAP-50 |
-
-Los datos de rendimiento comparativo entre estas variantes no estan disponibles en la informacion proporcionada.
+| Hug-medved/KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF (este) | 35B-A3B (post-poda REAP-50) | 131.072 | Si, `draft-mtp` funcional | Apache 2.0 | GGUF Q4_K_M/Q6_K |
+| Kwaipilot/KAT-Coder-V2.5-Dev | 35B-A3B | no disponible | No (sin MTP en release base) | Apache 2.0 | Checkpoint original |
+| Ttimms/KAT-Coder-V2.5-Dev-REAP-50-bf16 | 35B-A3B podado | no disponible | No | Apache 2.0 | BF16, mayor VRAM |
+| jakeroxs/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED | 35B-A3B | no disponible | Si, MTP transplantado | Apache 2.0 | BF16 sin REAP |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado y sin censura: puede generar contenido sensible o inapropiado; el autor lo restringe a investigacion, evaluacion y uso local controlado.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no hay benchmarks de calidad publicados que cuantifiquen el impacto de la poda REAP-50 ni de la abliteracion.
-- La cabeza MTP no fue reentrenada: es un transplante naive desde Qwen/Qwen3.6-35B-A3B calibrado con 64 secuencias, por lo que su calidad como drafter puede degradarse fuera del dominio de codigo usado en la calibracion.
-- La poda de 256 a 128 expertos reduce capacidad; no se han publicado evaluaciones de perdida de rendimiento frente al modelo base.
-- Idiomas soportados no documentados; el dominio de entrenamiento es principalmente codigo.
-- Requiere llama.cpp b13413 o superior; versiones anteriores no cargaran correctamente la cabeza MTP.
-- El contexto de 262.144 tokens en metadatos no esta validado operativamente; la configuracion medida usa 131.072.
-- La licencia Apache-2.0 se hereda del modelo base; conviene verificar las condiciones del checkpoint original Kwaipilot antes de uso comercial.
-- No mezclar el alias del servidor (`local-kat-reap50-heretic`) con valores arbitrarios del campo `model` en la API; el ID de proveedor registrado para DSH local-switch es `local-qwen36-35-heretic`.
+- Modelo abliterado: el rechazo de contenido ha sido eliminado; puede producir salidas no apropiadas y no es apto para despliegue sin filtrado adicional.
+- Sin benchmarks estandar: no hay evidencia de que la poda REAP-50 al 50% y la ablacion preserven la calidad de codigo del modelo base.
+- El cabezal MTP proviene de otro modelo (Qwen3.6-35B-A3B) y no se reentreno; su aceptacion cae a 0,33–0,44 si se cuantiza tambien como Q4_K, por lo que el rendimiento depende del bloque Q6_K.
+- Calibracion MTP con solo 64 secuencias de 1.024 tokens; puede estar sesgada hacia codigo de `evol-codealpaca-v1`.
+- El harness agente del autor solo pasa 25/25 en 2 de 3 ejecuciones y con 5 tareas; no es una evaluacion exhaustiva.
+- El nombre incluye "heretic" pero la herramienta `p-e-w/heretic` no se utilizo; es una etiqueta heredada que puede confundir.
+- Al no declarar idiomas soportados, la cobertura multilingue no esta garantizada.
+- No se ha probado con mas de un slot ni con `--spec-draft-n-max` superior a 1.
+- Licencia Apache 2.0 heredada del modelo base, pero la cadena de derivaciones (abliteracion, poda, MTP) no ha sido revisada juridicamente en dicha ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hug-medved/KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF
+- Repositorio GGUF: https://huggingface.co/Hug-medved/KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF
+- Carpeta de evidencia: https://huggingface.co/Hug-medved/KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF/tree/main/evidence
 - Modelo base: https://huggingface.co/Kwaipilot/KAT-Coder-V2.5-Dev
-- Checkpoint abliterado de origen: https://huggingface.co/KridgeDookie/KAT-Coder-V2.5-Dev-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS
+- Checkpoint abliterado origen: https://huggingface.co/KridgeDookie/KAT-Coder-V2.5-Dev-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS
 - Checkpoint con MTP: https://huggingface.co/jakeroxs/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED
-- Keep-set REAP-50: https://huggingface.co/Ttimms/KAT-Coder-V2.5-Dev-REAP-50-bf16
-- Cabeza MTP original: https://huggingface.co/Myric/KAT-Coder-V2.5-Dev-MTP-head
+- Checkpoint REAP-50: https://huggingface.co/Ttimms/KAT-Coder-V2.5-Dev-REAP-50-bf16
+- Cabezal MTP original: https://huggingface.co/Myric/KAT-Coder-V2.5-Dev-MTP-head
+- Modelo origen del cabezal MTP: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Dataset de calibracion: https://huggingface.co/datasets/theblackcat102/evol-codealpaca-v1
+- Criterio REAP: https://github.com/CerebrasResearch/reap
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Release de llama.cpp usada: https://github.com/ggml-org/llama.cpp/releases/tag/b13413

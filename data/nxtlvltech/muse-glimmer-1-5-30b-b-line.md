@@ -2,103 +2,111 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B B-Line es un paquete de cuantizaciones, adaptadores y complementos opcionales publicado por nxtlvltech sobre el modelo base `meta-models/Muse-Glimmer-1.5-30B`, un transformer denso de 30.000 millones de parametros con 52 capas (39 de ventana deslizante de 2048 tokens y 13 capas globales NoPE) y una ventana de contexto nativa de 1 millon de tokens. El repositorio no contiene un modelo nuevo, sino un conjunto de artefactos derivados: packs cuantizados en 4 y 8 bits, una torre de vision ViT-G/14, un borrador de decodificacion especulativa de pesos completos (`DBlaze-P8`) y un adaptador de atencion dispersa (`KVQSA-13Global`) para contexto largo.
+Muse-Glimmer-1.5-30B B-Line es un paquete de cuantizaciones de precisión mixta e INT4 del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, un transformer denso de 30.000 millones de parámetros con 52 capas, ventana nativa de 1 millón de tokens y torre de visión, publicado por el usuario `nxtlvltech` bajo licencia Apache 2.0. El paquete no es un modelo nuevo: redistribuye el modelo base cuantizado en varias recetas (QAT INT4, IQ4-XS, mezclas imatrix Q8/Q6/Q4) junto con complementos opcionales de decodificación especulativa, atención dispersa para contexto de 1M y un injerto tipo engram.
 
-El objetivo declarado es el despliegue local de un modelo multimodal de 30B en GPU Intel Arc Pro B70 (32 GB) y B60 (24 GB) mediante el runtime B-Line (v1.5.0/v1.5.1+), con rutas SYCL y cuantizacion mixta de precision. La relevancia practica esta en las cifras de rendimiento que el autor reporta: hasta 3.930 tok/s de prefill a 32K en 2x B70 y 101,74 tok/s (T=1.0) con 1M de contexto en una sola B70 usando el adaptador KVQSA.
+El problema que resuelve es el despliegue de un modelo de 30B multimodal en GPUs Intel Arc Pro B70 (32 GB) y B60 (24 GB, también en configuraciones de 2× y 4×), usando SYCL y el motor B-Line (v1.5.0+). La cuantización reduce el peso en disco a entre 13,81 GiB (IQ4-XS) y 20,35 GiB (Mix-B22), frente a los 93,3 GB del repositorio completo, y la model card reporta cifras concretas de rendimiento: hasta 317,9 tokens/s de decodificación en 4× B70 a temperatura 1.0, 3.930 tokens/s de prefill a 32K en 2× B70 y 101,74 / 189,32 tokens/s a 1M de contexto con KVQSA.
 
-La licencia es Apache-2.0 y el unico idioma declarado es ingles. El repositorio ocupa 93,3 GB, por lo que la descarga debe hacerse por subcarpetas con `hf download --include "<subcarpeta>/*"`.
+Es relevante ahora porque combina tres piezas poco habituales en el ecosistema abierto: cuantización post-entrenamiento con preservación del QAT oficial de INT4 sin pérdida de re-cuantización, decodificación especulativa con un drafter de pesos completos (DBlaze-P8) y atención dispersa con 13 capas globales NoPE para sostener el millón de tokens en VRAM consumer/workstation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text); 52 capas: 39 de ventana deslizante de 2048 tokens + 13 capas globales NoPE |
-| Parametros totales | 30B (modelo base); el borrador `DBlaze-P8` anade 2,77B |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M tokens nativo; atencion dispersa KVQSA sobre las 13 capas globales |
-| Tipos de cuantizacion | `W4-g32` (int4_asym_g32), `QAT-g256` (INT4 QAT oficial de Meta), `IQ4-XS`, `Mix-A18` (5,215 bpw), `Mix-B22` (6,268 bpw), `Q8-g128` para la torre de vision, KV en `int4` |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16 para el borrador `DBlaze-P8`); el repositorio hermano del borrador ofrece GGUF (`bf16`/`q8_0`/`q4_k_m`) |
+| Arquitectura | Transformer denso multimodal (image-text-to-text); 52 capas = 39 de ventana deslizante de 2048 + 13 globales NoPE |
+| Parametros totales | 30B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1M tokens nativo (via adaptador KVQSA 13-Global opcional) |
+| Tipos de cuantizacion | INT4 QAT g256 (byte-exact), int4_asym_g32, IQ4-XS, mezclas imatrix Q8_0/Q6_K/Q4_K (`Mix-A18`, 5,215 bpw) y Q8_0/Q5_K (`Mix-B22`, 6,268 bpw); visión a Q8-g128 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, repartidos en subcarpetas por GPU objetivo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B con una mezcla de atencion local y global: 39 capas con ventana deslizante de 2048 tokens y 13 capas globales sin codificacion posicional (NoPE), lo que habilita el contexto nativo de 1M. Sobre esa base, el paquete B-Line aplica cuantizacion post-entrenamiento con metodos de calibracion imatrix (packs `Mix-A18` y `Mix-B22`), una capa QAT INT4 `g256` byte-exacta del autor original sin recuantizacion, y una torre de vision ViT-G/14 de 50 capas en `Q8-g128`.
+El modelo base es un transformer denso de 30.000 millones de parámetros con 52 capas. 39 de ellas son capas de atención local con ventana deslizante de 2.048 tokens y 13 son capas globales sin codificación posicional (NoPE), lo que permite alcanzar 1M de tokens de contexto nativo; sobre esa base el paquete ofrece un adaptador opcional `KVQSA-13Global` de 211 MiB que activa la atención dispersa para el contexto largo. El paquete también incluye una torre de visión nativa en Q8-g128 (`Vision-Q8`, 1,91 GiB), un drafter de pesos completos para decodificación especulativa (`DBlaze-P8`, 5,16 GiB) y un injerto de capa 1 (`Engram-L1-Graft-V3`, 156 MiB), todos opcionales con desactivación exacta (coste cero si no se usan).
 
-Los complementos opcionales son tres: `KVQSA-13Global`, un adaptador de atencion dispersa que selecciona los top-512 tokens en las capas globales para sostener 1M de contexto con KV en VRAM o RAM de host; `DBlaze-P8`, un borrador DFlash-2 de 5 capas y 2,77B de parametros entrenados para decodificacion especulativa; y `Engram-L1-Graft-V3`, un injerto de tablas de memoria en la capa 1 (requiere tablas Engram locales de DeepSeek-V4.1 aportadas por el usuario, sin pesos donantes redistribuidos). La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
+El proceso de cuantización combina cuantización consciente del entrenamiento (QAT) de INT4 con granularidad de grupo 256, superpuesta byte a byte sobre la versión oficial de Meta, sin pérdida de re-cuantización, y recetas imatrix propias. Las mezclas de precisión se evalúan frente a BF16: `Mix-A18` reporta KL 0,00823 y 96,0 % de coincidencia top-1; `Mix-B22`, KL 0,00189, 97,8 % top-1 y 60 % de coincidencia exacta con BF16. No se dispone del detalle del corpus de entrenamiento del modelo base, del número de tokens de preentrenamiento ni de la existencia de fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, con modo de pensamiento segun la model card del base (etiquetas think).
-- Procesamiento de imagen y texto (`image-text-to-text`) mediante la torre ViT-G/14 opcional, con 22/22 aciertos reportados en Q&A visual en TP1, TP2 y TP4.
-- Contexto largo real de hasta 1M tokens con el adaptador KVQSA; 8/8 en pruebas NIAH con KV en RAM de host a 960K.
-- Decodificacion especulativa con borrador de pesos completos: 6,08 tokens por paso en prosa y +10,4% en chat.
-- Mejora de QA factual y de codigo mediante el injerto Engram: +23,81% en Strict EM factual (70,00% a 86,67%) y +76,47% en QA de API de codigo/CAD (28,33% a 50,00%).
-- Ejecucion en GPU Intel Arc Pro con SYCL/XMX y reparto multi-GPU (1x, 2x y 4x B70; B60 de 24 GB).
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional en inglés.
+- Capacidades multimodales imagen-texto (pipeline `image-text-to-text`) con torre de visión nativa Q8-g128.
+- Ventana de contexto de 1M tokens mediante el adaptador opcional KVQSA 13-Global.
+- Atención dispersa (`sparse-attention`) con 13 capas globales para sostener el contexto largo.
+- Decodificación especulativa con drafter de pesos completos `DBlaze-P8` (flag `dflash`).
+- Refuerzo de memoria/recuperación mediante injerto `Engram L1 Graft` (flag opcional).
+- Despliegue cuantizado en SYCL para Intel Arc Pro B70 y B60 (1×, 2× y 4×).
+- No se documentan en la información disponible el soporte de tool calling, function calling ni de razonamiento multi-paso en modo agente.
 
 ## Casos de uso
 
-- Analisis de documentos extensos en local: con 1M de contexto y KVQSA, el modelo puede ingerir contratos, expedientes o bases de codigo completas en una sola pasada sin troceado, manteniendo 101,74 tok/s en una B70.
-- Asistente visual sobre capturas y diagramas: la torre ViT-G/14 en Q8 permite Q&A sobre imagenes con 63-85 ms de codificacion en GPU o 2,10 GiB de RAM de host en modo CPU, util en estaciones sin VRAM libre.
-- Generacion y revision de codigo con soporte de API: el injerto Engram eleva el QA de APIs de codigo y CAD del 28,33% al 50,00%, adecuado para asistentes de autocompletado y consulta de documentacion tecnica.
-- Despliegue en estaciones de trabajo con Intel Arc Pro B60 de 24 GB: el pack `IQ4-XS` (13,81 GiB) deja margen para KV y vision en una unica tarjeta de 24 GB.
-- Servicio de chat de baja latencia en 2x o 4x B70: la decodificacion especulativa con `DBlaze-P8` y el overlay QAT alcanzan 243-249 tok/s en 2x y 317,9 tok/s en 4x a T=1.0, apto para atencion al cliente automatizada en ingles.
-- Prefill masivo para RAG: 3.930 tok/s de prefill a 32K en 2x B70 permite reindexar o resumir lotes grandes de contexto en pipelines por lotes.
-- Evaluacion de cuantizaciones: los packs `Mix-A18` (KL 0,00823, 96,0% top-1) y `Mix-B22` (KL 0,00189, 97,8% top-1) sirven para medir el compromiso precision/velocidad antes de fijar una receta de produccion.
+- **Análisis de documentos extensos en inglés**: el modelo puede resumir, extraer datos y responder preguntas sobre informes, contratos o manuales de cientos de miles de palabras thanks al contexto nativo de 1M tokens y al adaptador KVQSA, que mantiene 101–189 tokens/s de decodificación en 2× Arc Pro B70.
+- **Búsqueda visual sobre capturas y escaneos**: al ser multimodal con torre de visión Q8, permite preguntar por el contenido de capturas de pantalla, diagramas o páginas escaneadas en inglés sin pasar por un pipeline OCR separado.
+- **Inferencia on-prem de bajo coste en GPUs Intel**: el paquete IQ4-XS (13,81 GiB) permite desplegar un modelo de 30B en una única Arc Pro B60 de 24 GB, dejando margen de VRAM para la caché KV en contextos largos, útil en entornos con hardware Intel y requisitos de datos locales.
+- **Generación de texto a gran volumen con decodificación especulativa**: con `DBlaze-P8` activo en 1×, 2× o 4× B70, el sistema alcanza 164–170, 243–249 y 317,9 tokens/s respectivamente a temperatura 1.0, lo que reduce coste por token en tareas de resumen y clasificación masiva.
+- **Procesamiento de corpus jurídico o regulatorio anglosajón**: un despacho o equipo de cumplimiento puede cargar documentos completos en la ventana de 1M y hacer extracciones cruzadas entre normativas sin trocear en fragmentos.
+- **Prellenado masivo de metadatos**: los 3.930 tokens/s de prefill a 32K en 2× B70 permiten ingestas rápidas de lotes de entrada multimodal antes de generar salidas cortas, por ejemplo para etiquetado de imágenes o catalogación.
+- **Punto de partida para ajuste fino y despliegue multiusuario**: las mezclas de alta fidelidad `Mix-A18` y `Mix-B22` conservan el comportamiento de BF16 (94,8 % y 97,8 % top-1), lo que permite usar el pack como base cuantizada de referencia en entornos con hardware limitado antes de pasar a producción en BF16.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en Intel Arc Pro B70 con `W4-g32` + `QAT-g256` + `DBlaze-P8` y KV `int4`:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de rendimiento de inferencia y fidelidad de la cuantización del pack:
 
-| Configuracion | Contexto y KV | T=1.0, p=0.95 (tok/s) | Greedy T=0.0 (tok/s) | NIAH | VRAM pico por tarjeta |
-|---|---|---:|---:|:---:|---:|
-| 1x B70, 1 slot, KVQSA | 1.000.000 tok en VRAM | 101,74 (+86% vs v1.5.0) | 189,32 | PASS | 21,72-21,85 GiB |
-| 1x B70, KV global en RAM de host | 256K | 70,89 | no disponible | no disponible | no disponible |
-| 2x B70, 8 x 120K = 960K KV en RAM de host | 960K | 418,73 | 720,39 | 8/8 PASS | 10,59 GiB |
-
-Otras cifras de la model card:
-
-| Metrica | Valor |
-|---|---|
-| Decodificacion 1x / 2x / 4x B70 (T=1.0) | 164-170 / 243-249 / 317,9 tok/s |
-| Prefill a 32K en 2x B70 | 3.930 tok/s |
-| Torre de vision, codificacion en GPU | 63-85 ms, cos 0,9869 vs FP32, +1,99 GiB en tarjeta 0 |
-| Torre de vision, offload a CPU | 2,10 GiB RAM de host, cos 0,9972, 0,0% de caida en decodificacion de texto |
-| Vision Q&A | 22/22 (100%) en TP1/TP2/TP4 |
-| Borrador DBlaze-P8 | 6,08 tok/paso en prosa, +10,4% en chat |
-| Engram L1 Graft V3 | +23,81% Strict EM factual (70,00% a 86,67%, p=1,1e-5), 87,50% en C++ en vivo (21W/0L), -7,54% PPL en prosa factual, +76,47% QA de codigo/CAD, -3,57% PPL en chat general, +0,30 ms/paso |
-| Fidelidad de cuantizacion | Mix-A18: KL 0,00823, 96,0% top-1; Mix-B22: KL 0,00189, 97,8% top-1 |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor | Configuracion |
+|---|---|---|
+| Decodificacion, T=1.0 | 164–170 tok/s | 1× Arc Pro B70 (32 GB), W4-g32 + QAT-g256 |
+| Decodificacion, T=1.0 | 243–249 tok/s | 2× Arc Pro B70 |
+| Decodificacion, T=1.0 | 317,9 tok/s | 4× Arc Pro B70 |
+| Prefill 32K | 3.930 tok/s | 2× Arc Pro B70 |
+| Decodificacion a 1M de contexto | 101,74 / 189,32 tok/s | Con adaptador KVQSA 13-Global |
+| Fidelidad Mix-A18 vs BF16 | KL 0,00823; 96,0 % top-1 | Mezcla Q8_0/Q6_K/Q4_K, 5,215 bpw |
+| Fidelidad Mix-B22 vs BF16 | KL 0,00189; 97,8 % top-1; 60 % coincidencia exacta | Mezcla Q8_0/Q5_K, 6,268 bpw |
+| Perdida por re-cuantizacion QAT | 0 | Overlay INT4 QAT g256 byte-exact |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: de 13,81 GiB (`IQ4-XS`) a 20,35 GiB (`Mix-B22`); con `W4-g32` + `QAT-g256` y 1M de contexto, el pico medido es de 21,72-21,85 GiB por tarjeta.
-- GPU recomendadas: Intel Arc Pro B70 (32 GB) en configuraciones de 1x, 2x y 4x; Intel Arc Pro B60 (24 GB) con el pack `IQ4-XS` para maximo margen de KV.
-- No cabe en GPU de consumo: el tamano minimo del pack (13,81 GiB) y el requisito de SYCL/XMX descartan tarjetas consumer convencionales; no se documenta soporte para RTX 4090, A100 ni H100.
-- Opciones de despliegue: runtime B-Line v1.5.0/v1.5.1+ con SYCL; el borrador `DBlaze-P8` tiene repositorio GGUF hermano para `llama.cpp` (`bf16`, `q8_0`, `q4_k_m`). No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: 164-170 tok/s en 1x B70, 243-249 tok/s en 2x, 317,9 tok/s en 4x (T=1.0); 3.930 tok/s de prefill a 32K en 2x; 63-85 ms de codificacion de imagen en GPU.
+- **VRAM estimada para inferencia**: 13,81 GiB de pesos en IQ4-XS (pensado para 16 GB+ de VRAM), 15,03 GiB en W4-g32, 16,94 GiB en Mix-A18 y 20,35 GiB en Mix-B22; hay que sumar la caché KV, que se reduce mediante las 39 capas de ventana deslizante y el adaptador KVQSA.
+- **GPU recomendadas**: Intel Arc Pro B70 (32 GB) en 1×, 2× y 4×; Intel Arc Pro B60 (24 GB). No se documenta soporte para NVIDIA, AMD ni Apple en esta información.
+- **¿Cabe en GPU consumer?**: no se indica soporte para GPUs consumer (Arc B580, RTX 4090). El pack está limitado a las GPUs profesionales Arc Pro B60/B70 con el motor B-Line v1.5.0+/v1.5.1+.
+- **Opciones de despliegue**: exclusivamente el motor B-Line vía SYCL; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- **Complementos y coste**: DBlaze-P8 5,16 GiB (drafting), Vision-Q8 1,91 GiB, KVQSA 211 MiB, Engram L1 Graft 156 MiB; todos opcionales con sobrecoste cero si se omiten.
+- **Latencia y throughput**: 164–170 / 243–249 / 317,9 tok/s en decodificación (1×, 2×, 4× B70); 3.930 tok/s de prefill a 32K en 2× B70; 101,74–189,32 tok/s a 1M de contexto con KVQSA.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de benchmarks frente a alternativas.
+No se ha proporcionado información sobre modelos comparables de la misma categoría (30B multimodal con contexto de 1M y licencia permisiva). A título de referencia del propio paquete, estas son las variantes disponibles:
+
+| Variante del pack | Tamano en disco | Precisión | Uso recomendado |
+|---|---|---|---|
+| IQ4-XS | 13,81 GiB | 4 bits compacto | 1× Arc Pro B60 (24 GB), máximo margen KV |
+| W4-g32 | 15,03 GiB | int4 asym g32 | 1×/2×/4× B70 sin overlay QAT |
+| W4-g32 + QAT-g256 | 15,03 + 13,38 GiB | INT4 QAT oficial sin re-cuantización | Configuración más rápida |
+| Mix-A18 | 16,94 GiB | Q8_0/Q6_K/Q4_K (5,215 bpw) | Equilibrio precisión/velocidad |
+| Mix-B22 | 20,35 GiB | Q8_0/Q5_K (6,268 bpw) | Máxima fidelidad densa |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara cobertura multilingue.
-- Riesgo de alucinacion no cuantificado; el injerto Engram mejora el QA factual medido, pero no elimina el problema.
-- El repositorio depende del runtime B-Line y de GPU Intel Arc Pro con SYCL; no hay evidencia de funcionamiento en CUDA ni en GPU de consumo.
-- El injerto `Engram-L1-Graft-V3` requiere que el usuario aporte tablas Engram locales de DeepSeek-V4.1; sin ellas el complemento no es funcional.
-- Las cifras de rendimiento y calidad proceden del autor y de su propio runtime; no hay verificacion independiente en la informacion disponible.
-- El repositorio pesa 93,3 GB; descargar el conjunto completo es innecesario y debe hacerse por subcarpetas.
-- La licencia Apache-2.0 cubre los artefactos del paquete, pero conviene revisar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B` antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en produccion.
+- **Idioma**: el modelo solo declara inglés (`en`); no se garantiza calidad en castellano ni en otros idiomas, y el prompt debe formularse en inglés.
+- **Hardware**: no se menciona compatibilidad con CUDA, ROCm ni Metal; el despliegue depende de SYCL y del motor B-Line, lo que excluye las GPUs más comunes en entornos Linux de NVIDIA.
+- **Licencia y restricciones**: la licencia es Apache 2.0, permisiva para uso comercial, pero la distribución y el entrenamiento del modelo base dependen de los términos de `meta-models/Muse-Glimmer-1.5-30B`; conviene verificar la licencia original antes de producción, ya que la model card solo enlaza al modelo base.
+- **Advertencia sobre cuantización**: los resultados de fidelidad (KL 0,00823 en Mix-A18, KL 0,00189 en Mix-B22) son sobre el propio paquete; cuantizaciones de 4 bits pueden degradar tareas de razonamiento y matemáticas más que las pruebas generales indican.
+- **Riesgo de alucinación**: no hay datos de benchmarks de razonamiento ni de evaluación de alucinaciones en la información disponible; el uso en dominios críticos requiere validación humana.
+- **Estado del repositorio**: el paquete tiene 42 descargas y 1 like y se creó el 23 de diciembre de 2026, lo que indica adopción muy temprana y poca validación comunitaria.
+- **Dependencias**: los complementos (drafting, KVQSA, visión, engram) requieren flags y versiones concretas del motor B-Line (v1.5.0+/v1.5.1+); mezclar versiones puede invalidar las pruebas de rendimiento reportadas.
+- **Sin datos de entrenamiento**: no se documenta el corpus del modelo base ni su alineación (RLHF/DPO), lo que impide evaluar sesgos conocidos.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line
+- Repositorio en Hugging Face: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Runtime B-Line: https://github.com/nxtlvlyt/b-line
-- Borrador DBlaze-P8 (repo GGUF hermano): https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P8
-- Injerto Engram L1 Graft V3 (repo hermano): https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-Engram-L1-Graft-V3
+- Motor B-Line (GitHub): https://github.com/nxtlvlyt/b-line
+- Carpeta W4-g32: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/W4-g32
+- Carpeta QAT-g256: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/QAT-g256
+- Carpeta Mix-A18: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/Mix-A18
+- Carpeta Mix-B22: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/Mix-B22
+- Carpeta IQ4-XS: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/IQ4-XS
+- Complemento DBlaze-P8: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/DBlaze-P8
+- Complemento KVQSA-13Global: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/KVQSA-13Global
+- Complemento Vision-Q8: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/Vision-Q8
+- Complemento Engram-L1-Graft-V3: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main/Engram-L1-Graft-V3
+- Árbol completo del repositorio: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line/tree/main

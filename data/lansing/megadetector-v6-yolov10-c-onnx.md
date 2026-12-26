@@ -2,88 +2,88 @@
 
 ## Resumen
 
-MegaDetector V6 en su variante YOLOv10-C, exportada a ONNX por el usuario lansing, es un modelo de detección de objetos especializado en fauna salvaje, personas y vehículos en imágenes de cámaras trampa (camera traps). La versión original procede del proyecto `microsoft/megadetector`, y esta publicación ofrece convertidores a ONNX a partir del checkpoint de PyTorch upstream mediante la herramienta `megadetector-v6-engine`.
+MegaDetector V6 es un detector de objetos especializado en fauna salvaje desarrollado por Microsoft, que identifica tres clases: animal, persona y vehículo en imágenes de trampas cámara. Este repositorio, publicado por el usuario lansing, contiene exportaciones a formato ONNX en precisión FP32 del checkpoint upstream, pensadas para despliegue en motores de inferencia que consumen ONNX Runtime.
 
-El modelo resuelve el filtrado automático de imágenes en estudios de ecología y conservación: identifica de forma rápida si una captura contiene un animal, una persona o un vehículo, permitiendo descartar las imágenes vacías que suelen representar la mayoría de los disparos en este tipo de despliegues. La exportación a ONNX en formato FP32 con tres resoluciones fijas (320, 448 y 640 píxeles) facilita su despliegue en entornos sin PyTorch, como aplicaciones en C++, ONNX Runtime o servicios ligeros en el borde.
+Las exportaciones se basan en la variante YOLOv10-C de la familia V6 de MegaDetector (el sufijo "c" corresponde al tamaño compacto de la familia YOLO) y se ofrecen en tres resoluciones de entrada (320, 448 y 640 píxeles), dos disposiciones de entrada (NHWC en uint8 y NCHW en float32) y dos formatos de salida (`det`, con coordenadas en píxeles de entrada, y `v9`, con el diseño estilo YOLOv9). El objetivo es facilitar la integración en pipelines de procesado de imágenes de cámaras trampa sin depender de PyTorch en tiempo de inferencia.
 
-La ficha se publica el 23 de diciembre de 2026, con cero descargas y cero "likes" en el momento de la consulta, y el repositorio indica un tamaño de 0.0 GB, por lo que los pesos pueden no estar todavía disponibles o el repositorio puede estar vacío.
+Es relevante porque MegaDetector es el estándar de facto en la comunidad de ecología y conservación para filtrar y clasificar automáticamente grandes volúmenes de imágenes de trampas cámara, y estas exportaciones ONNX reducen la fricción de despliegue en entornos de producción, edge o servidores sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10-C (detector de objetos de una etapa) exportado a ONNX, opset 18 |
-| Parametros totales | no disponible (variante "C" del backbone YOLOv10; cifra exacta no publicada en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, entrada de imagen fija: 320x320, 448x448 o 640x640) |
-| Tipos de cuantizacion | FP32 exclusivamente en esta release (no se ofrecen INT8, FP16 ni QDQ) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidad de texto) |
+| Arquitectura | YOLOv10-C (detector de objetos one-stage) exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen de 320, 448 o 640 px) |
+| Tipos de cuantizacion | FP32 (exportaciones en precisión completa); entrada uint8 en variantes NHWC |
+| Idiomas soportados | no aplica (modelo de visión; sin datos de idiomas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (opset 18), con ficheros `.contract.json` de procedencia y `manifest.json` con tamaños y SHA-256 |
+| Formato de pesos | ONNX (12 ficheros; entrada uint8 NHWC o float32 NCHW; salidas `det` [1, 300, 6] o `v9` [1, 7, 300]) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación del detector YOLOv10-C de MegaDetector v6, generado a partir del checkpoint upstream en PyTorch. La arquitectura subyacente es YOLOv10, un detector de una etapa con diseño sin NMS (non-maximum suppression) entrenable de extremo a extremo, aunque en esta conversión se mantiene el formato de salida de 300 filas fijas por imagen (`[x_min, y_min, x_max, y_max, confidence, class]`) con coordenadas normalizadas.
+MegaDetector V6 emplea la arquitectura YOLOv10 en su variante "C", un detector one-stage de la familia YOLO optimizado para detección en tiempo real. El modelo toma imágenes redimensionadas a 320, 448 o 640 píxeles y devuelve hasta 300 detecciones por imagen con tres clases: `0=animal`, `1=person`, `2=vehicle`. Las exportaciones ONNX mantienen las salidas en FP32 y ofrecen dos convenciones: `det`, con coordenadas en píxeles de la imagen de entrada, y `v9`, con el diseño de salida de YOLOv9 de forma [1, 7, 300].
 
-La entrada acepta un tensor `uint8` en formato NHWC escalado internamente por 1/255, lo que simplifica la integración con pipelines de imagen estándar. La salida es un `float32` de forma `[1, 300, 6]`. Las clases son tres: `0 = animal`, `1 = person`, `2 = vehicle`. No se documentan en la model card datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF, DPO o técnicas de ajuste fino; la información del entrenamiento pertenece al proyecto upstream `microsoft/megadetector` y no se reproduce aquí. Tampoco se describe decodificación especulativa, atención lineal ni innovaciones técnicas adicionales.
+No se ha publicado en la información disponible el número de parámetros, el volumen de tokens o imágenes de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO (no aplicables a un detector de objetos). El repositorio indicado como exportador es `lansing/megadetector-v6-engine` en la revisión `2e1b79a`, y el checkpoint original procede del proyecto `microsoft/megadetector`.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de cámaras trampa con tres clases: animal, persona y vehículo.
-- Salida de hasta 300 detecciones por imagen con coordenadas normalizadas, confianza y clase.
-- Inferencia con resoluciones configurables mediante ficheros separados: 320x320, 448x448 y 640x640.
-- Funciona sin PyTorch mediante ONNX Runtime u otros motores compatibles con ONNX opset 18.
-- Metadatos de procedencia verificables mediante `.contract.json` y SHA-256 en `manifest.json`.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión-lenguaje, tool calling ni capacidades multilingües.
+- Detección de objetos en imágenes con tres clases: animal, persona y vehículo.
+- Procesamiento de imágenes en tres resoluciones de entrada (320, 448 y 640 píxeles).
+- Inferencia vía ONNX Runtime, con soporte para entradas uint8 NHWC y float32 NCHW.
+- Salidas en dos formatos: `det` (coordenadas en píxeles de entrada, [1, 300, 6]) y `v9` (layout estilo YOLOv9, [1, 7, 300]).
+- Uso típico en filtrado y clasificación automática de imágenes de trampas cámara.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de razonamiento (thinking) ni de procesamiento de audio.
 
 ## Casos de uso
 
-- Filtrado automático de fotografías en estudios de fauna: procesar lotes masivos de imágenes de cámaras trampa para descartar las que no contienen animal, persona ni vehículo y priorizar la revisión humana sobre las relevantes.
-- Monitorización de corredores ecológicos: desplegar el modelo en estaciones de campo con hardware modesto (por ejemplo, Raspberry Pi o Jetson) usando el fichero `model_320.onnx` para menor coste computacional y detectar paso de fauna en tiempo casi real.
-- Detección de intrusión humana en áreas protegidas: usar la clase `person` para alertar sobre presencia de personas en zonas restringidas y la clase `vehicle` para registrar accesos rodados.
-- Auditoría de calidad de datasets: aplicar el modelo sobre colecciones existentes para estimar la proporción de disparos vacíos, detectar etiquetado erróneo o seleccionar subconjuntos de interés para anotación manual.
-- Integración en pipelines de C++ o servicios sin PyTorch: los ficheros ONNX permiten ejecutar el detector desde aplicaciones nativas o desde ONNX Runtime en servidores ligeros, reduciendo la dependencia del ecosistema Python.
-- Investigación ecológica replicable: el `manifest.json` con SHA-256 y el `contract.json` permiten citar una versión inequívoca de los pesos en publicaciones y reproducir resultados.
-- Análisis de tráfico en zonas naturales: aprovechar la clase `vehicle` para cuantificar paso de vehículos en caminos rurales y detectar episodios de mayor actividad.
+- **Filtrado de grandes volúmenes de imágenes de trampas cámara**: el modelo permite descartar automáticamente imágenes vacías o clasificar las que contienen animales, personas o vehículos, reduciendo el trabajo manual en proyectos de monitorización de fauna. La exportación ONNX permite ejecutarlo en servidores sin PyTorch.
+- **Monitorización de fauna en edge computing**: las variantes a 320 px y en formato uint8 NHWC están pensadas para entornos con recursos limitados, como cámaras trampa conectadas o mini-PC de campo, donde ONNX Runtime ofrece menor huella que un stack de entrenamiento completo.
+- **Detección de presencia humana en entornos naturales**: la clase `person` permite identificar intrusiones en áreas protegidas o detectar actividad humana en zonas de seguimiento ecológico.
+- **Clasificación de vehículos en imágenes de campo**: la clase `vehicle` permite separar imágenes con tráfico rodado de las de fauna pura, útil en estudios de impacto ambiental o control de accesos en reservas.
+- **Análisis por lotes en pipelines de conservación**: integración en procesos batch que procesan miles de imágenes nocturnas y diurnas, con salidas normalizadas (`det` o `v9`) que se pueden encadenar con clasificadores de especies posteriores.
+- **Procesamiento en tiempo real en sistemas de vigilancia naturalista**: con resoluciones de 320 o 448 px y salidas directas en píxeles, el modelo puede integrarse en pipelines de vídeo o secuencias para alertar de detecciones en campo.
+- **Validación y auditoría de datasets**: uso de MegaDetector como etapa de limpieza para detectar y eliminar imágenes con personas o vehículos antes de entrenar modelos específicos de especies.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de visión con entradas de 320 a 640 píxeles y salida de 300x6, los requisitos de memoria son reducidos, pero no se publican cifras exactas de VRAM ni de tamaño de los ficheros `.onnx`.
-- Ejecución en CPU posible mediante ONNX Runtime; no se documentan latencias ni throughput para CPU.
-- GPU recomendadas: no disponible (no hay datos publicados en la model card).
-- Cabe en GPU consumer por el perfil típico de un YOLOv10-C en FP32, aunque la model card no lo confirma con mediciones concretas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java), servicios basados en Triton o integraciones personalizadas; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no aplican a un detector de objetos.
+- No se dispone de datos publicados sobre parámetros totales, VRAM estimada, latencia ni throughput en la información proporcionada.
+- El repositorio ocupa 0,1 GB, lo que indica un modelo compacto; las exportaciones a 320 px en uint8 NHWC son las más indicadas para hardware con recursos limitados.
+- No se han documentado GPU recomendadas (A100, H100, RTX 4090, etc.) en la información disponible.
+- No se confirma compatibilidad con GPU de consumo concretas; la ejecución vía ONNX Runtime permite despliegue en CPU y en GPU compatibles con ONNX Runtime.
+- Opciones de despliegue indicadas en la documentación: ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un detector ONNX).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
+| Modelo | Arquitectura | Clases | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MegaDetector V6 YOLOv10-C ONNX (este) | no disponible | no disponible (entrada 320/448/640) | AGPL-3.0 | Hugging Face `lansing/MegaDetector-V6-yolov10-c-ONNX` | Exportación ONNX FP32 de un modelo upstream de Microsoft |
-| MegaDetector upstream (PyTorch) | no disponible aquí | no disponible | no disponible en la informacion proporcionada | GitHub `microsoft/megadetector` | Modelo original; requiere PyTorch |
-| Otras variantes de MegaDetector v6 | no disponible | no disponible | no disponible en la informacion proporcionada | repos de Microsoft | Variantes de tamaño distinto (p. ej. otras letras del backbone), sin datos detallados en esta fuente |
-| Detectores genéricos COCO (p. ej. YOLOv10 estándar) | variable | no aplica | variable | múltiples repositorios | No están entrenados para la tarea específica de camera traps |
+| MegaDetector V6 YOLOv10-C (este modelo) | YOLOv10-C | animal, person, vehicle | AGPL-3.0 | ONNX (FP32) | Hugging Face |
+| MegaDetector V6 (upstream, microsoft/megadetector) | YOLOv10 (variantes) | animal, person, vehicle | no disponible en la información proporcionada | no disponible en la información proporcionada | GitHub |
+| Otras variantes de MegaDetector (V5 y anteriores) | no disponible en la información proporcionada | animal, person, vehicle | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible |
 
-Las alternativas detalladas con números concretos no están disponibles en la información proporcionada.
+No se dispone de comparativas cuantitativas de rendimiento entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión sin capacidad de generación de texto ni razonamiento; no aplica a tareas tipo LLM.
-- Salida fija de 300 detecciones por imagen; objetos adicionales podrían no reportarse si se supera ese límite.
-- Esta release es exclusivamente FP32: no hay pesos cuantizados, lo que implica mayor tamaño y consumo que versiones INT8 o FP16.
-- Licencia AGPL-3.0: presenta obligaciones copyleft fuertes; distribuir el modelo o software derivado puede requerir liberar código fuente, algo crítico para uso comercial en productos propietarios.
-- No se documentan sesgos por escenarios de cámara, condiciones de iluminación o tipos de fauna específicos; el rendimiento depende de la cercanía de las imágenes al dominio de entrenamiento upstream.
-- Riesgo de falsos positivos y falsos negativos característico de un detector de objetos; la confianza por detección debe umbralizarse adecuadamente en producción.
-- Repositorio con 0 descargas y 0 likes y tamaño 0.0 GB en el momento de la consulta, lo que sugiere que los pesos podrían no estar completos o que la publicación es muy reciente; conviene verificar disponibilidad antes de integrar.
-- No se detallan versiones mínimas de ONNX Runtime ni compatibilidades verificadas por hardware.
-- Al no haber benchmarks publicados, no es posible garantizar mejoras frente a MegaDetector v5 u otras versiones.
+- Licencia AGPL-3.0: implica obligaciones de copyleft fuerte; el uso en servicios en red puede requerir la publicación del código fuente modificado. Revisar compatibilidad antes de un uso comercial o propietario.
+- Es un modelo de detección de objetos, no un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni generación de texto.
+- Riesgo de falsos positivos y falsos negativos inherente a los detectores de objetos; no se han publicado métricas de precisión o recall en la información disponible.
+- Las coordinadas de salida dependen del formato elegido (`det` en píxeles de entrada, `v9` con layout YOLOv9); un uso incorrecto del formato puede provocar errores de interpretación de detecciones.
+- El modelo está entrenado para las tres clases indicadas; no reconoce especies concretas ni otras categorías.
+- No hay datos publicados sobre sesgos, dominio de entrenamiento (condiciones de iluminación, geografía, tipo de cámara) ni degradación en escenarios fuera de distribución.
+- Los ficheros se publicaron recientemente (diciembre de 2026) con 0 descargas y 0 likes; no hay validación de la comunidad ni historial de uso en producción.
+- No se dispone de información sobre rendimiento fuera de las resoluciones de entrada especificadas (320, 448 y 640 px).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lansing/MegaDetector-V6-yolov10-c-ONNX
-- Repositorio upstream de MegaDetector: https://github.com/microsoft/megadetector
-- Exportador utilizado: https://github.com/lansing/megadetector-v6-engine
+- Repositorio upstream: https://github.com/microsoft/megadetector
+- Exportador: https://github.com/lansing/megadetector-v6-engine
+- Fichero de manifiesto (referenciado en la model card): `manifest.json` dentro del repositorio de Hugging Face.

@@ -2,112 +2,116 @@
 
 ## Resumen
 
-L0xRE-Muse-Glimmer-1.5-30B-Low-QSA es una cuantizacion GGUF de 12 GB publicada por el usuario YourHighnessLA sobre el modelo base Muse Glimmer 1.5 30B. Se trata de una variante orientada a despliegue en GPUs de gama de consumo con 12 GB de VRAM, combinando un cuerpo cuantizado de aproximadamente 8,83 GiB en GPU, una matriz de embeddings `token_embd.weight` de 1,03 GiB en CPU, un borrador especulativo DFlash2 en INT4-Q4_K y un proyector de vision INT4 que se carga bajo demanda.
+L0xRE-Muse-Glimmer-1.5-30B-Low-QSA es una cuantizacion GGUF de la familia L0xRE-NEXT (version v0.2.0 RC1) del modelo Muse Glimmer 1.5 30B, publicada por el usuario YourHighnessLA en Hugging Face. Se trata de un artefacto de 12 GB orientado a inferencia en GPU de consumo: el cuerpo y la cabeza del modelo ocupan unos 8,83 GiB en GPU segun la model card y la matriz de embeddings (`token_embd.weight`) se mantiene en CPU con 1,03 GiB.
 
-El paquete emplea el formato de cuantizacion QSA de L0xRE y requiere el runtime L0xRE-NEXT v0.2.0 RC1 o superior. Segun las mediciones del autor, mantiene una fidelidad frente a Q8_0 de KLD 0,0911 (Wiki) y 0,0840 (Held), con Top-1 del 89,05 % y 86,71 % respectivamente, y alcanza 52,0 / 62,8 t/s de generacion y 803 / 920 t/s de prefill en una RTX 3060 de 12 GB.
+La publicacion combina tres piezas tecnicas: el GGUF principal cuantizado con el esquema QSA (etiqueta `qsa`), un cabezal de borrador especulativo DFlash2 en INT4-Q4_K (`n_max=7`, arboles de borrador de cuatro ramas) y un proyector de vision INT4 que se carga bajo demanda. El contexto declarado alcanza los 512.000 tokens (etiqueta `512k-context`), lo que explica el enfasis de la model card en pruebas de prompt de 83.000 y 253.000 tokens.
 
-Su relevancia radica en demostrar que un modelo etiquetado como 30B puede ejecutarse en hardware consumer con decodificacion especulativa y soporte de vision, aunque la informacion publicada sobre el modelo base (arquitectura, datos de entrenamiento, licencia detallada) es muy escasa.
+Su relevancia actual es practica: demuestra que un modelo etiquetado como 30B puede ejecutarse en GPUs de 12 GB (RTX 3060) midiendo memoria pico real, velocidad de decodificacion y calidad frente a Q8_0 (KLD de wiki 0,0911, Top-1 89,05%; 217/225 en una suite de 3x75 tareas). No es un modelo nuevo entrenado desde cero, sino un paquete de cuantizacion y decodificacion especulativa con requisitos de runtime propios (L0xRE-NEXT v0.2.0 RC1 o superior).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Muse Glimmer 1.5 30B; el paquete GGUF usa QSA + borrador especulativo DFlash2) |
-| Parametros totales | 7.041.373.709 (metadatos del Hub); el autor etiqueta el modelo como 30B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512k (segun el tag `512k-context`) |
-| Tipos de cuantizacion | QSA (cuerpo), INT4-Q4_K (borrador DFlash2), INT4 (proyector de vision) |
+| Arquitectura | Transformer con decodificacion especulativa DFlash2 y proyector de vision (segun etiquetas `dflash2`, `qsa`); detalles internos no disponibles |
+| Parametros totales | 7.041.373.709 segun metadatos del Hub; la nomenclatura del repo indica 30B, discrepancia no aclarada en la informacion disponible |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | 512.000 tokens (etiqueta `512k-context`; probado con prompts de hasta 253.000 tokens) |
+| Tipos de cuantizacion | QSA (GGUF principal); INT4-Q4_K en el borrador DFlash2; INT4 en el proyector de vision; Q8_0 en `conv_proj` del borrador v2; `token_embd.weight` en CPU |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin detalle de condiciones en la informacion disponible) |
-| Formato de pesos | GGUF |
-
-Artefactos incluidos en el repositorio (tamano total 14,1 GB):
-
-| Archivo | Tamano |
-|---|---|
-| `L0xRE-Muse-Glimmer-1.5-30B-Low-QSA.gguf` | 10.581.017.056 bytes |
-| `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` | 1.883.980.192 bytes |
-| `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | 1.664.293.760 bytes |
-| `build_receipt_low_qsa.json` y `SHA256SUMS` | no disponible |
+| Licencia | other (sin terminos detallados en la informacion disponible) |
+| Formato de pesos | GGUF (safetensors no disponible) |
+| Tamano del repo | 16,0 GB |
+| Artefacto principal | `L0xRE-Muse-Glimmer-1.5-30B-Low-QSA.gguf` (10.581.017.056 bytes) |
+| Borrador DFlash2 (v0.2.2) | `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K-v2.gguf` (1.780.146.592 bytes) |
+| Borrador DFlash2 (v0.2.0/v0.2.1) | `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` (1.883.980.192 bytes) |
+| Cabezal auxiliar | `draft-head-Muse-Glimmer-1.5-30B.gguf` (65.005.792 bytes) |
+| Proyector de vision | `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` (1.664.293.760 bytes) |
+| Runtime requerido | L0xRE-NEXT v0.2.0 RC1 o superior (recomendado v0.2.2) |
+| Descargas / likes | 1.337 / 2 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Muse Glimmer 1.5 30B (tipo de transformer, atencion, datos de entrenamiento, numero de tokens, uso de RLHF o DPO). La model card solo describe el empaquetado de inferencia: una cuantizacion QSA de nivel 12 GB con el cuerpo y la cabeza en GPU (aproximadamente 8,83 GiB) y la matriz de embeddings en CPU (1,03 GiB).
+La informacion disponible no describe el entrenamiento del modelo base Muse Glimmer 1.5 30B: no hay datos sobre numero de tokens, composicion del dataset ni uso de RLHF, DPO o refuerzo por retroalimentacion. Tampoco se detalla la arquitectura interna (atencion, capas, dimensiones) mas alla de las etiquetas del repo.
 
-La innovacion tecnica destacable del paquete es la decodificacion especulativa DFlash2 con un borrador INT4-Q4_K configurado con `n_max=7` y un arbol de dos hojas, junto con un proyector de vision INT4 cargado bajo demanda. El runtime necesario es L0xRE-NEXT v0.2.0 RC1 o superior, y el autor recomienda verificar los digests contra `SHA256SUMS`.
+Lo que si se documenta es la capa de inferencia añadida: una decodificacion especulativa DFlash2 con un borrador cuantizado en INT4-Q4_K que genera arboles de cuatro ramas con `n_max=7`, auxiliado por un cabezal `draft-head` que es una copia reducida de la capa de salida y se usa para localizar candidatos. El binario v0.2.2 mejora `conv_proj` a Q8_0 respecto al borrador anterior de v0.2.0/v0.2.1. La cuantizacion QSA mantiene la matriz de embeddings en CPU y envia cuerpo y cabeza a GPU, un reparto pensado para reducir la huella de VRAM.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`).
-- Razonamiento y tareas de codigo, segun la suite de evaluacion de 3x75 tareas reportada por el autor (217/225, 96,4 %).
-- Capacidades de vision mediante el proyector `mmproj` INT4 cargado bajo demanda.
-- Contexto extendido de hasta 512k tokens (segun el tag del repositorio).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Decodificacion especulativa acelerada mediante el borrador DFlash2 incluido.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional, segun la etiqueta `conversational` del repo.
+- Capacidad de vision: se distribuye un proyector multimodal (`mmproj-...-INT4.gguf`) que la model card describe como "on-demand", es decir, cargado solo cuando se necesita.
+- Contexto largo: ventana declarada de 512.000 tokens, con medidas publicadas de prompt de 83.000 y 253.000 tokens.
+- Aceleracion por borrador especulativo: DFlash2 con arboles de cuatro ramas y `n_max=7`.
+- Compatibilidad con endpoints, segun la etiqueta `endpoints_compatible`.
+- Razonamiento multi-paso, tool calling o function calling: no disponible en la informacion proporcionada.
+- Idiomas: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 12 GB: el paquete cabe en una RTX 3060 con 11.397 MiB de VRAM pico, lo que permite desplegar un asistente conversacional en hardware de consumo sin depender de la nube.
-- Procesamiento de documentos largos: el contexto de 512k tokens habilita el analisis de contratos, informes o bases de codigo extensas en una sola pasada, con prefill medido de 803 t/s a 10K y 920 t/s a 90K.
-- Generacion de codigo asistida: la suite de tareas reportada (217/225) y la velocidad de 52-62,8 t/s en ensayos y codigo lo hacen adecuado para autocompletado y generacion de codigo en entornos de desarrollo locales.
-- Analisis de imagenes con vision bajo demanda: el proyector `mmproj` INT4 permite tareas de descripcion o extraccion de informacion de imagenes sin cargar el modulo hasta que se necesita, ahorrando VRAM en el resto de flujos.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en local con llama.cpp o runtimes compatibles con GGUF, el modelo es apto para procesar datos sensibles sin salida a servicios externos.
-- Evaluacion y prototipado de tecnicas de decodificacion especulativa: el borrador DFlash2 con arbol de dos hojas y `n_max=7` sirve como banco de pruebas para medir ganancias de throughput en hardware consumer.
-- Servicio de inferencia compatible con endpoints: el tag `endpoints_compatible` facilita su integracion en servidores de inferencia que expongan una API compatible con OpenAI.
+- Revision de codebases completos: con una ventana de 512.000 tokens, el modelo puede cargar repositorios enteros o volcados de ficheros de configuracion para tareas de resumen, deteccion de cambios y verificacion cruzada de dependencias, sin trocear el contenido en chunks.
+- Analisis de documentacion tecnica y contractual extensa: la model card acredita prompts de 253.000 tokens con memoria pico de 11.225 MiB en RTX 3060, lo que permite auditar pliegos, manuales o informes de cientos de miles de tokens en un equipo domestico.
+- Asistente de escritorio o workstation con GPU de 12 GB: el historial de la decodificacion especulativa (62/90 t/s en generacion de ensayo y codigo en RTX 3060, 200/301 t/s en RTX 5090) permite conversacion interactiva local sin depender de la nube.
+- Concurrencia basada en imagenes: el proyector `mmproj` INT4 se carga bajo demanda para describir capturas, diagramas o interfaces cuando la solicitud incluye imagen, evitando ocupar VRAM cuando solo se necesita texto.
+- Procesamiento offline de idioma dentro de un mismo sistema: compatible con endpoints y runtime OPENAI, encaja como backend local en herramientas internas de extraccion de informacion de PDFs y registros tecnicos.
+- Banco de pruebas de cuantizacion y decodificacion especulativa: la publicacion incluye `build_receipt_low_qsa.json`, `SHA256SUMS` y comparativas KLD/Top-1 contra Q8_0, por lo que sirve como referencia para validar mejoras de runtime en hardware de consumo.
+- Pipeline de desarrollo con CPU como apoyo: al mantener `token_embd.weight` en CPU, permite reservar VRAM para el proyector o procesamiento adicional en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor frente a Q8_0:
+Calidad frente a Q8_0 (medida por el autor en la model card):
 
 | Metrica | Valor |
 |---|---|
 | Wiki KLD | 0,0911 |
-| Wiki Top-1 | 89,05 % |
+| Wiki Top-1 | 89,05% |
 | Held KLD | 0,0840 |
-| Held Top-1 | 86,71 % |
-| Suite de tareas 3x75 | 217/225 (96,4 %) |
+| Held Top-1 | 86,71% |
+| Suite de tareas 3x75 | 217/225 (96,4%) |
 
-Rendimiento medido en RTX 3060 12 GB (212 W):
+Velocidad con L0xRE-NEXT v0.2.2 (modo `glimmer-low`):
 
-| Metrica | Valor |
-|---|---|
-| Generacion (16 semillas, ensayo/codigo) | 52,0 / 62,8 t/s |
-| Prefill (10K / 90K) | 803 / 920 t/s |
-| VRAM pico | 11.397 MiB |
+| GPU | Decode ensayo/codigo (t/s) | v0.2.1 (t/s) | Prompt 83K (t/s) | v0.2.1 (t/s) | Pico MiB |
+|---|---:|---:|---:|---:|---:|
+| RTX 5090 | 200 / 301 | 170 / 271 | 4.441 | 3.324 | 12.644 |
+| RTX 4090 | 156 / 228 | 130 / 212 | 4.008 | 2.443 | 12.412 |
+| RTX 3060 | 62 / 90 | 48 / 72 | 1.063 | 933 | 11.421 |
+| RTX 3060 (`--low-vram on`) | — | — | 938 | 933 | 11.175 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Velocidad de prompt con v0.2.0 en RTX 3060 12 GB a 212 W: 803 t/s con 10K y 920 t/s con 90K. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8,83 GiB para cuerpo y cabeza en GPU, mas 1,03 GiB de embeddings en CPU; el pico medido es de 11.397 MiB con el borrador DFlash2 y el proyector de vision.
-- GPU recomendadas: RTX 3060 12 GB (medida por el autor); cualquier GPU con 12 GB o mas de VRAM deberia poder ejecutar el paquete, aunque no hay mediciones publicadas en otras tarjetas.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB como la RTX 3060; en tarjetas de 8 GB no hay datos que confirmen que quepa.
-- Opciones de despliegue: requiere L0xRE-NEXT v0.2.0 RC1 o superior; el formato GGUF es compatible con el ecosistema llama.cpp, aunque la cuantizacion QSA y el borrador DFlash2 son especificos del runtime L0xRE.
-- Latencia y throughput: 52,0 / 62,8 t/s de generacion y 803 / 920 t/s de prefill a 10K/90K en RTX 3060 12 GB a 212 W.
+- VRAM estimada: ~8,83 GiB para cuerpo y cabeza en GPU; 1,03 GiB en CPU para `token_embd.weight`; pico medido de 11.175 MiB en RTX 3060 con `--low-vram on` tras 253.000 tokens.
+- GPU recomendadas segun datos del autor: RTX 3060 12 GB, RTX 4090 y RTX 5090. No hay datos para A100, H100 ni otras GPUs de centro de datos.
+- Cabe en GPU de consumo: si, en RTX 3060 de 12 GB (pico 11.175 MiB) con `--low-vram on`; en tarjetas con 24 GB o mas el margen es amplio.
+- Opciones de despliegue: exclusivamente L0xRE-NEXT v0.2.0 RC1 o superior (recomendado v0.2.2), con lanzador propio segun la model card. No se lista vLLM, llama.cpp, Ollama ni TGI, y el formato GGUF puede no cargarse con pesos-enviados-en-safetensors equivalentes; cualquier otro backend no esta documentado.
+- Ajuste de memoria: el lanzador activa `--low-vram on` cuando una tarjeta de 12 GB tiene menos de 11.450 MiB libres; las rondas geneneradas con borrador cuestan ~2% mas de tiempo tras prompts largos.
+- Latencia y throughput: decodificacion de 48-62 t/s (ensayo) y 72-90 t/s (codigo) en RTX 3060; 130-156 / 212-228 t/s en RTX 4090; 170-200 / 271-301 t/s en RTX 5090 (valores v0.2.2 y v0.2.1 respectivamente). Prompt de 83K tokens a 933-4.441 t/s segun GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente sobre el modelo base Muse Glimmer 1.5 30B ni sobre alternativas comparables para elaborar una comparativa rigurosa. Los datos publicados se limitan a las mediciones internas del paquete frente a su propia version Q8_0.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| L0xRE-Muse-Glimmer-1.5-30B-Low-QSA | 7.041.373.709 (metadatos); etiquetado 30B | 512k | other | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| L0xRE-Muse-Glimmer-1.5-30B-Low-QSA | 7,04B declarados en el Hub (nombre indica 30B) | 512.000 | other | GGUF en Hugging Face | Requiere runtime L0xRE-NEXT |
+| Muse Glimmer 1.5 30B (base, sin cuantizar QSA) | no disponible | no disponible | no disponible | no disponible | Modelo de partida; no se aportan datos |
+| Otras cuantizaciones GGUF de Muse Glimmer 30B | no disponible | no disponible | no disponible | no disponible | No hay informacion en la busqueda |
+| Alternativas de 30B en 12 GB de VRAM | no disponible | no disponible | no disponible | no disponible | No se proporcionan modelos comparables |
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` sin condiciones detalladas en la informacion disponible; es imprescindible revisar los terminos completos antes de cualquier uso comercial.
-- El modelo base Muse Glimmer 1.5 30B no documenta arquitectura, datos de entrenamiento ni idiomas soportados en la informacion proporcionada, lo que dificulta evaluar sesgos y riesgos de alucinacion.
-- La cuantizacion QSA introduce perdida de fidelidad frente a Q8_0 (KLD 0,0911 en Wiki, 0,0840 en Held); en tareas sensibles a precision puede ser necesario usar una cuantizacion superior.
-- Requiere un runtime especifico (L0xRE-NEXT v0.2.0 RC1+) y no hay evidencia de compatibilidad con llama.cpp estandar, vLLM, Ollama o TGI.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia; no existe validacion independiente de las metricas reportadas por el autor.
-- El pico de VRAM medido (11.397 MiB) deja un margen muy ajustado en GPUs de 12 GB, por lo que otras cargas del sistema pueden provocar errores de memoria.
-- No hay datos sobre soporte multilingue, tool calling ni comportamiento en contextos cercanos a los 512k tokens.
+- Discrepancia de parametros: los metadatos del Hub declaran 7.041.373.709 parametros mientras el nombre del repo indica 30B. Conviene verificar el conteo real antes de dimensionar despliegues.
+- Dependencia de un runtime propietario del autor: requiere L0xRE-NEXT v0.2.0 RC1 o superior; no hay constancia de compatibilidad con llama.cpp, vLLM, Ollama o TGI.
+- Licencia "other" sin texto de terminos en la informacion disponible: no se puede confirmar si el uso comercial esta permitido ni que obligaciones adicionales implica.
+- Idiomas no declarados: no hay garantia de rendimiento en castellano ni en otros idiomas, mas alla de la etiqueta `conversational`.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluacion de fidelidad publicada. Los datos de calidad (KLD 0,0911, Top-1 89,05%-86,71% frente a Q8_0) miden fidelidad a la cuantizacion de referencia, no correccion factual.
+- Cuantizacion agresiva: el modelo se distribuye en QSA/INT4-Q4_K, por lo que habra degradacion respecto a precisiones superiores; la suite 217/225 (96,4%) tiene un universo de 225 tareas, insuficiente para extrapolar a produccion.
+- Memoria justa en 12 GB: el pico de 11.175 MiB deja ~1,1 GB libres en RTX 3060; cualquier proceso adicional o un proyector de vision cargado puede provocar fallos de memoria.
+- Penalizacion de rendimiento en modo de bajo consumo: las rondas con borrador son ~2% mas lentas tras prompts largos.
+- Fecha y contexto de la publicacion: creado el 23 de diciembre de 2026 y actualizado el 24 de diciembre de 2026, con solo 2 likes y 1.337 descargas; es un fork comunitario sin revision independiente.
+- No hay datos sobre sesgos, filtrado de seguridad, ni comportamiento en prompts adversarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Low-QSA
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Low-QSA
+- Release y notas de L0xRE-NEXT v0.2.2: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2
+- Repositorio L0xRE-Runtime (enlazado desde la model card): https://github.com/seanyourhighness/L0xRE-Runtime

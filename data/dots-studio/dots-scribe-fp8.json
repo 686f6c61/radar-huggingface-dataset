@@ -58,14 +58,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Découvrez les dots | OpenAI",
-      "url": "https://openai.com/fr-FR/index/introducing-dots/",
-      "snippet": "Sep 29, 2026 · Les dots d’OpenAI sont des assistants proactifs qui travaillent sur vos projets complexes et tâches quotidiennes. …Read more"
-    },
-    {
       "title": "Introducing dots - OpenAI",
       "url": "https://openai.com/index/introducing-dots/",
       "snippet": "Sep 29, 2026 · Dots by OpenAI are proactive assistants that can keep working across complex projects and everyday tasks. Learn …Read more"
+    },
+    {
+      "title": "Découvrez les dots | OpenAI",
+      "url": "https://openai.com/fr-FR/index/introducing-dots/",
+      "snippet": "Sep 29, 2026 · Les dots d’OpenAI sont des assistants proactifs qui travaillent sur vos projets complexes et tâches quotidiennes. …Read more"
     },
     {
       "title": "dots.",

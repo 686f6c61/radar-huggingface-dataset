@@ -1,99 +1,92 @@
 # wq2012/univ_full_ecapa_c1024_arcface
 
 ## Resumen
+`univ_full_ecapa_c1024_arcface` es un modelo de verificacion e identificacion de hablante (feature extraction de embeddings de voz de 256 dimensiones) implementado en JAX/Flax por el autor `wq2012` dentro del proyecto abierto FlaxSpeaker. Utiliza una arquitectura ECAPA-TDNN de tamano "large" con pooling atencional (`asp`) y una funcion de perdida ArcFace, y se distribuye con 14.856.832 parametros de inferencia (el encoder y la cabeza de scoring; el repo ocupa 1,2 GB e incluye tambien pesos de clasificacion solo para entrenamiento).
 
-`univ_full_ecapa_c1024_arcface` es un modelo de verificación e identificación de hablante (speaker verification/recognition) desarrollado por el autor `wq2012` dentro del proyecto FlaxSpeaker. No genera texto ni razona: es un extractor de embeddings de voz de 256 dimensiones que, dada una muestra de audio, produce una representación vectorial que permite comparar dos voces mediante similitud coseno y decidir si pertenecen al mismo hablante. Se implementa desde cero en JAX/Flax a partir de papers publicados (GE2E, Dr-Vectors, ATP, PFAS), sin código ni datos propietarios.
-
-Arquitectónicamente es una red ECAPA-TDNN de variante `large` con pooling temporal atencional (`asp`) y entrenamiento con pérdida ArcFace, sobre un frontend de 80 bandas Mel logarítmicas naturales a 16 kHz con VAD y CMVN. El checkpoint es la versión "flagship universal" del proyecto: se entrena sobre un pool multi-corpus (VoxCeleb1/2, CN-Celeb 1+2 y LibriSpeech 960h) con 12.193 hablantes y 464.557 enunciados limpios, ampliados con perturbación de velocidad y ruido MUSAN/RIR.
-
-Su relevancia actual radica en que ofrece un modelo de speaker embeddings completamente abierto (Apache 2.0), reproducible, con exportaciones TFLite FP32/INT8 y métricas de evaluación publicadas con intervalos de confianza bootstrap, algo poco habitual en el ecosistema de verificación de hablante. Con ~14,9 M de parámetros es ligero y desplegable en CPU.
+Su relevancia radica en ser una reimplementacion "from scratch" en JAX/Flax basada exclusivamente en articulos publicados (GE2E, Dr-Vectors, ATP y PFAS), sin codigo ni datos propietarios, entrenada ademas como modelo universal multi-corpus sobre 12.193 hablantes y 464.557 utterances de VoxCeleb1/2, CN-Celeb 1+2 y LibriSpeech 960h. El checkpoint se entrega listo para despliegue sin JAX mediante exportaciones ONNX (longitud dinamica) y TFLite (int8/fp32), junto con cohorte AS-Norm y calibrador QMF precalculados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (`large`) con pooling temporal atencional (`asp`) |
-| Parametros totales | 14.886.272 (safetensors); 14.856.832 en encoder + cabeza de scoring (excluye clasificador de entrenamiento) |
+| Arquitectura | ECAPA-TDNN (`ecapa_tdnn`, variante `large`) con pooling atencional (`asp`) |
+| Parametros totales | 14.886.272 (metadatos del Hub); 14.856.832 en inferencia (encoder + cabeza de scoring, excluye clasificador de entrenamiento) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | audio de hasta 3000 frames (~30 s) en inferencia JAX con máscara; TFLite fijo a 180 frames (1,8 s) |
-| Tipos de cuantizacion | FP32, INT8 (exportaciones TFLite del encoder) |
-| Idiomas soportados | no disponible (modelo agnóstico al idioma; entrenado con corpus en inglés y chino) |
+| Longitud de contexto | No aplica como contexto de lenguaje; ventana de inferencia hasta 3000 frames (~30 s) en JAX; 180 frames (1,8 s) en las exportaciones TFLite |
+| Tipos de cuantizacion | float32 e int8 (exportaciones TFLite y ONNX); pesos nativos en safetensors y Flax msgpack |
+| Idiomas soportados | no disponible (el autor no declara lista de idiomas; el entrenamiento cubre ingles y chino via LibriSpeech y CN-Celeb) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, Flax msgpack, TFLite (FP32 e INT8) |
+| Formato de pesos | safetensors, Flax msgpack, TFLite (fp32/int8), ONNX (opset 17, fp32/int8) |
 
 ## Arquitectura y entrenamiento
+El backbone es una ECAPA-TDNN "large" con pooling temporal atencional (`asp`), que produce un embedding de 256 dimensiones por utterance. La funcion de perdida de entrenamiento es ArcFace y la verificacion se realiza por similitud coseno. El frontend de audio es propio de FlaxSpeaker (no es un `AutoFeatureExtractor` de Hugging Face): Mel logaritmico natural de 80 dimensiones a 16.000 Hz, VAD a nivel de frame basado en energia y CMVN.
 
-El backbone es una ECAPA-TDNN en variante `large` con pooling temporal atencional (`asp`) y una dimensión de embedding de salida de 256. El frontend de audio no es un `AutoFeatureExtractor` de Hugging Face, sino el `flaxspeaker.AudioFrontend`: 80 bandas Mel en escala logarítmica natural a 16 kHz, VAD a nivel de frame y normalización CMVN. La función de pérdida de entrenamiento es ArcFace, y la verificación en inferencia se realiza por similitud coseno entre embeddings. El repositorio incluye además pesos de cabezas GE2E (`w,b`), Dr-Vector y PFAS.
-
-El entrenamiento se realizó durante 81.000 pasos de gradiente con batch de 512 utterances (unas 85,97 épocas), semilla 42 y warmup de 2.500 pasos, sobre 12.193 hablantes y 464.557 enunciados limpios de VoxCeleb2-dev, VoxCeleb1-dev, CN-Celeb 1+2 y LibriSpeech 960h, con solapamiento cero de hablantes respecto a los conjuntos de evaluación. Se aplicó augmentación con perturbación de velocidad de tres vías y ruido MUSAN/RIR. Los crops de entrenamiento son de longitud variable `U(140, 200)` frames con máscara de validez exacta; el autor documenta la verificación del fingerprint de pérdida en el paso 0 (12,4876 archivado frente a 12,4881 con crops variables). La desviación estándar entre semillas del EER agrupado a 1 utterance es de 0,08–0,41 % absoluto, y el intervalo bootstrap al 95 % con 8.000 ensayos tiene una semianchura de ~0,8 %.
+El modelo se entreno durante 81.000 pasos de gradiente con batch de 512 utterances (aproximadamente 85,97 epocas, semilla 42) sobre un pool universal de 12.193 hablantes y 464.557 utterances limpios (VoxCeleb2-dev, VoxCeleb1-dev, CN-Celeb 1+2 y LibriSpeech 960h), expandido con perturbacion de velocidad x3 y aumento con MUSAN/RIR, sin solapamiento de hablantes con los conjuntos de evaluacion. Los recortes de entrenamiento fueron variables en `U(140, 200)` frames con mascara de validez exacta. El autor documenta pruebas de reproducibilidad del loss en el paso 0 y una desviacion estandar entre semillas de 0,08-0,41 % absoluto en EER agrupada 1-utt.
 
 ## Capacidades
-
-- Extracción de embeddings de hablante de 256 dimensiones a partir de audio.
-- Verificación de hablante (1:1) mediante similitud coseno entre dos utterances.
-- Identificación de hablante (1:N) por comparación contra una galería de embeddings.
-- Evaluación multi-utterance (métricas reportadas para 1-utt y 3-utt).
-- Procesamiento de audio de hasta ~30 s en inferencia JAX con máscara de validez.
-- Exportación TFLite FP32 e INT8 del encoder para despliegue en dispositivos con ventana fija de 1,8 s.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades de visión ni audio generativo; es exclusivamente un extractor de características de voz.
-- Multilingüismo: no se documenta explicitamente; el entrenamiento cubre corpus en inglés (VoxCeleb, LibriSpeech) y chino (CN-Celeb).
+- Extraccion de embeddings de hablante de 256 dimensiones para verificacion (1:1) e identificacion (1:N).
+- Scoring por similitud coseno y scoring atencional sin parametros PFAS.
+- Calibracion de puntuaciones lista para usar mediante cohorte AS-Norm incluida (`cohort_centroids.npz`) y calibrador QMF (`calibration.json`).
+- Inferencia sin JAX mediante `ONNXSpeakerRunner` (entrada dinamica `(B, T, 80)`) y exportaciones TFLite para movil/edge.
+- Procesamiento de audio largo hasta 30 s en inferencia JAX con mascara completa.
+- Robustez multivariedad: diseno multi-corpus para ingles y chino, con aumento de ruido y reverberacion.
+- No es un modelo generativo: no soporta generacion de texto, tool calling, agentes ni razonamiento.
 
 ## Casos de uso
-
-- Verificación biométrica de acceso: comparar el embedding de una utterance de prueba con el de enrolamiento del usuario y aceptar o rechazar según un umbral de similitud coseno; el modelo está entrenado con ArcFace, lo que produce embeddings bien separados para esta tarea.
-- Autenticación por voz en aplicaciones móviles o de escritorio: la exportación TFLite INT8 del encoder (ventana fija de 1,8 s, salida `[1, 256]`) permite ejecutar la extracción en el propio dispositivo sin enviar audio a un servidor.
-- Diarización de reuniones y transcripciones: extraer embeddings por segmento y agrupar por similitud coseno para atribuir intervenciones a hablantes; el soporte de audio de hasta 30 s y el VAD integrado facilitan el preprocesado.
-- Indexación y búsqueda de archivos de audio: construir una galería de embeddings de 256 dimensiones y realizar búsqueda por similitud para localizar todas las apariciones de una persona en un archivo histórico.
-- Detección de suplantación en call centers: comparar la voz del interlocutor con el embedding enrolado del cliente para flagrar posibles fraudes; el modelo cubre dominios diversos (VoxCeleb, CN-Celeb, LibriSpeech) lo que ayuda con variabilidad de canal y acento.
-- Control de calidad de datasets de voz: verificar que las muestras etiquetadas con un mismo hablante son consistentes y detectar errores de etiquetado mediante umbrales de similitud.
-- Investigación en biometría de voz: servir como baseline reproducible y abierto (Apache 2.0, JAX/Flax, pesos safetensors y msgpack) para comparar nuevas pérdidas o arquitecturas bajo el mismo pipeline de evaluación.
+- Verificacion de acceso por voz en aplicaciones moviles: el modelo permite confirmar la identidad de un usuario comparando el embedding de 256 dimensiones con el registrado, y las exportaciones TFLite int8 (5,83 % EER en VoxCeleb1-O con recorte de 180 frames) permiten inferencia en dispositivo.
+- Identificacion forense o archivistas de audio: con embeddings normalizados y calibracion AS-Norm incluida se agrupan y comparan locutores dentro de grabaciones de hasta 30 s por segmento.
+- Transcripcion diarizada de reuniones: usar los embeddings como componente de clustering de hablantes para separar intervenciones en grabaciones por turnos.
+- Deteccion y mitigacion de fraude en call centers: comparacion de la voz entrante con registros autorizados para detectar suplantaciones en llamadas multi-corpus (ingles y chino).
+- Triaje de clips de consulta de atencion al cliente: etiquetado de llamadas por hablante para enrutamiento y analitica sin necesidad de framework JAX (via ONNX).
+- Evaluacion de calidad acustica en estudios de datos: extraccion masiva de embeddings sobre corpus para estudios de variabilidad de hablante y control de datos.
+- Integracion en pipelines MLOps con `flaxspeaker[onnx]`: por su licencia Apache 2.0 y entrega en ONNX int8/fp32, puede desplegarse en servicios de inferencia estandar sin dependencia de JAX.
 
 ## Benchmarks y rendimiento
+El autor publica metricas en `eval_results.json` y en la model card. Los datos disponibles:
 
-No se han publicado resultados de benchmarks en la informacion disponible de forma completa en la model card; los datos parciales que sí aparecen son:
-
-| Metrica | Valor |
-|---|---|
-| EER 1-utt VoxCeleb1-O (JAX, secuencia completa con máscara) | 2,54 % |
-| EER 1-utt VoxCeleb1-O (TFLite FP32, crop central de 180 frames) | 5,84 % |
-| EER 1-utt VoxCeleb1-O (TFLite INT8, crop central de 180 frames) | 5,83 % |
-| Fidelidad coseno media FP32 vs INT8 (entradas de 180 frames) | 0,999187 |
-| Desviación estándar entre semillas (EER agrupado 1-utt) | 0,08–0,41 % absoluto |
-| Semianchura IC bootstrap 95 % (8.000 ensayos) | ~0,8 % |
-
-El resto de métricas (3-utt EER, minDCF, ROC-AUC, subconjunto de 10 hablantes de VoxCeleb1-O) se remiten a `eval_results.json` en el repositorio; no se reproducen sus valores numéricos en la información disponible.
+| Metrica y conjunto | Configuracion | Valor |
+|---|---|---|
+| EER 1-utt, VoxCeleb1-O oficial (37.611 trials) | JAX, secuencia completa con mascara | 2,54 % |
+| EER 1-utt, VoxCeleb1-O oficial (37.611 trials) | TFLite FP32, recorte central 180 frames | 5,84 % |
+| EER 1-utt, VoxCeleb1-O oficial (37.611 trials) | TFLite INT8, recorte central 180 frames | 5,83 % |
+| Fidelidad coseno FP32 vs INT8 | 180 frames | 0,999187 |
+| EER agrupada 1-utt (desviacion entre semillas 0-2) | Presupuesto `S_safe` | 0,08-0,41 % absoluto |
+| Semiancho IC bootstrap 95 % (8.000 trials) | - | ~0,8 % |
+| minDCF y ROC-AUC (multi-dominio) | JAX y TFLite | Publicados en `eval_results.json`, valores no disponibles en la informacion proporcionada |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el encoder de ~14,9 M de parámetros; en la práctica cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 2 GB de memoria es suficiente (RTX 3060, RTX 4090, A100, H100). El modelo también se ejecuta en CPU.
-- Cabe en GPU consumer: sí, con amplio margen; también en CPU y en dispositivos móviles vía TFLite INT8.
-- Opciones de despliegue: `flaxspeaker` (Python API y CLI `scripts/inference.py`), exportaciones TFLite FP32/INT8 mediante `jax2tf`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Parametros de inferencia: 14,86 M; el checkpoint completo pesa 1,2 GB (incluye pesos de entrenamiento y exportaciones TFLite/ONNX).
+- VRAM: el modelo float32 de inferencia requiere aproximadamente 60-120 MB solo de pesos; con activaciones y secuencias de hasta 30 s, muy pocos GB son suficientes.
+- GPU recomendadas: GPU de consumo (RTX 4090) y GPUs de datacenter (A100, H100) son perfectamente capaces; el modelo es mas limitado por CPU/audio frontal que por cómputo.
+- Cabida en consumer GPU: si, en cualquier GPU consumer moderna (incluso gama media), y asi mismo en CPU para despliegues de bajo coste.
+- Opciones de despliegue: Flax/JAX nativo, `flaxspeaker.ONNXSpeakerRunner` (ONNX, sin JAX), TFLite (movil/edge), paquete PyPI `flaxspeaker`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el unico dato relacionado es que los TFLite con convertidor operan sobre 180 frames (1,8 s).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos numéricos de modelos alternativos comparables (por ejemplo, ECAPA-TDNN de SpeechBrain, WeSpeaker o Resemblyzer) que permitan una comparación rigurosa de parámetros, contexto y rendimiento. Se indica "no disponible".
+| Modelo | Arquitectura | Parametros | Embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `wq2012/univ_full_ecapa_c1024_arcface` | ECAPA-TDNN large + ArcFace | 14,86 M (inferencia) | 256 | Apache 2.0 | Hugging Face, ONNX, TFLite, PyPI |
+| ECAPA-TDNN (SpeechBrain, `spkrec-ecapa-voxceleb`) | ECAPA-TDNN | ~20 M (aproximado, no confirmado en la informacion) | 192 | Apache 2.0 | Hugging Face |
+| WinCLAP / ResNet de hablante en Pyannote/WeSpeaker | CNN/ResNet | no disponible | 256 | Varia (MIT/Apache) | PyPI/repositorios |
+
+La comparativa cuantitativa con modelos equivalentes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un producto oficialmente soportado por Google; el autor lo declara explícitamente.
-- El modelo está entrenado sobre corpus de investigación (VoxCeleb, CN-Celeb, LibriSpeech); el rendimiento en dominios muy distintos (telefonía de banda estrecha, audio con ruido severo, micrófonos de baja calidad) puede degradarse.
-- Las exportaciones TFLite usan una ventana fija de 180 frames (1,8 s) sin máscara, lo que eleva el EER de 2,54 % a ~5,84 % en VoxCeleb1-O; para producción con audio largo conviene usar la inferencia JAX completa.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias de los corpus de entrenamiento subyacentes (VoxCeleb, CN-Celeb, LibriSpeech) si redistribuye derivados.
-- Riesgo de sesgo por desbalance de hablantes entre corpus y por la composición lingüística (inglés y chino principalmente); no se documentan evaluaciones de equidad por género, edad o acento.
-- No se documentan métricas de robustez ante ataques de spoofing o replay; no debe usarse como único factor de autenticación en sistemas de alta seguridad sin contramedidas adicionales.
-- El intervalo de confianza bootstrap al 95 % (~0,8 %) es mayor que la variabilidad entre semillas, por lo que diferencias pequeñas entre modelos deben interpretarse con cautela.
-- La API requiere `flaxspeaker >= 0.8.0`; versiones anteriores no cargan el checkpoint correctamente.
+- No es un producto oficialmente soportado por Google; es una reimplementacion independiente.
+- El EER empeora significativamente con los TFLite (5,83-5,84 % frente a 2,54 % en JAX a secuencia completa) por el recorte fijo a 180 frames y la falta de mascara; el despliegue edge debe asumir esa diferencia.
+- Los embeddings estan entrenados sobre corpus predominantemente ingles y chino; el comportamiento en otros idiomas no esta documentado.
+- No se declara robustez frente a ataques de suplantacion (replay, deepfakes, TTS); no usar como unica factor de autenticacion en entornos de alta seguridad.
+- Riesgo de sesgo por dominio y locutor (edad, genero, microfono, canal) no documentado.
+- Las metricas principales no incluyen intervalos por genero/edad, solo bootstrap global.
+- El frontend es propio de FlaxSpeaker (`flaxspeaker.AudioFrontend`) y no equivale a un feature extractor estandar de Hugging Face; requiere usar la libreria o reimplementar el pipeline con exactitud.
 
 ## Enlaces
-
-- [Modelo en Hugging Face](https://huggingface.co/wq2012/univ_full_ecapa_c1024_arcface)
-- [Colección FlaxSpeaker en Hugging Face](https://huggingface.co/collections/wq2012/flaxspeaker)
-- [Repositorio GitHub FlaxSpeaker](https://github.com/wq2012/FlaxSpeaker)
-- [Paquete PyPI flaxspeaker](https://pypi.org/project/flaxspeaker/)
-- [Paper GE2E (arXiv:1710.10467)](https://arxiv.org/abs/1710.10467)
-- [Paper Dr-Vectors (arXiv:2104.01989)](https://arxiv.org/abs/2104.01989)
-- [Paper ATP (arXiv:2202.12163)](https://arxiv.org/abs/2202.12163)
-- [Paper PFAS (arXiv:2203.05642)](https://arxiv.org/abs/2203.05642)
+- Modelo en Hugging Face: https://huggingface.co/wq2012/univ_full_ecapa_c1024_arcface
+- Coleccion FlaxSpeaker: https://huggingface.co/collections/wq2012/flaxspeaker
+- Repositorio GitHub: https://github.com/wq2012/FlaxSpeaker
+- Paquete PyPI: https://pypi.org/project/flaxspeaker/
+- GE2E: https://arxiv.org/abs/1710.10467
+- Dr-Vectors: https://arxiv.org/abs/2104.01989
+- ATP: https://arxiv.org/abs/2202.12163
+- PFAS: https://arxiv.org/abs/2203.05642

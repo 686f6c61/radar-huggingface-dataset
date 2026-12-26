@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Saathi 4B es un modelo de lenguaje orientado a conversaciones de acompanamiento emocional y counselling, desarrollado por devarshh08 como parte del proyecto Saathi, una aplicacion de escritorio que funciona integramente en local mediante Ollama. El modelo parte de Qwen3.5-4B, se ajusta mediante LoRA sobre 741 conversaciones de counselling escritas en el estilo del proyecto y se distribuye como un GGUF cuantizado en Q4_K_M de 2,8 GB.
+Saathi 4B (GGUF) es un modelo de lenguaje afinado para conversaciones de acompañamiento emocional y orientación tipo consejería, desarrollado por el usuario devarshh08. Parte de Qwen3.5-4B como base y se ha ajustado mediante LoRA sobre 741 conversaciones de consejería redactadas en inglés, hindi e hinglish, con un estilo conversacional concreto: reflejar primero la emoción, formular una sola pregunta abierta y responder en 2 a 4 frases.
 
-El modelo esta disenado para responder en ingles, hindi y Hinglish, con un estilo conversacional muy acotado: reflejar primero la emocion, formular una sola pregunta abierta y evitar aperturas genericas. No incorpora filtros de seguridad propios; el proyecto delega la deteccion de riesgo en una capa externa de la aplicacion.
+El modelo está pensado para ejecutarse de forma totalmente local a través de Ollama, como componente de la aplicación Saathi, un acompañante de consejería privado. Se distribuye como un GGUF cuantizado en 4 bits (Q4_K_M) de 2,8 GB, lo que permite inferencia en GPU de consumo o incluso en CPU.
 
-Su relevancia practica reside en que demuestra un flujo completo de ajuste ligero (LoRA) sobre un modelo base de 4B, entrenado en una unica GPU T4 gratuita de Kaggle en unas dos horas, y empaquetado para ejecucion local sin dependencia de la nube.
+Su relevancia radica en dos factores: el ajuste específico para calidad conversacional en hindi y hinglish (donde el modelo base obtiene 3,40 sobre 5 y el ajustado sube a 4,80) y la reducción de aperturas estereotipadas del 46 % al 12 %. La ficha advierte explícitamente de que el modelo no incorpora filtro de seguridad propio y no sustituye a un profesional sanitario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-4B); ajuste LoRA de rango 16 |
-| Parametros totales | No disponible (el autor no publica el recuento verificado; el modelo base se denomina Qwen3.5-4B) |
+| Arquitectura | Transformer (familia Qwen3.5), ajuste LoRA sobre Qwen/Qwen3.5-4B |
+| Parametros totales | No disponible (el recuento no está verificado; el tamaño del repo GGUF es de 2,8 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento se realizo con conversaciones de hasta 4.096 tokens) |
-| Tipos de cuantizacion | GGUF Q4_K_M (4 bits) |
-| Idiomas soportados | Ingles (en), hindi (hi) y Hinglish |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `saathi-Q4_K_M.gguf`, 2,8 GB) |
+| Longitud de contexto | No disponible (máximo de 4.096 tokens por conversación durante el entrenamiento) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de 4 bits) |
+| Idiomas soportados | Inglés (en), hindi (hi), hinglish |
+| Licencia | Apache-2.0 (el ajuste); los datasets ESConv y AnnoMI tienen licencias propias que deben revisarse para uso comercial |
+| Formato de pesos | GGUF (compatible con Ollama y llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste LoRA de Qwen3.5-4B (checkpoint base `unsloth/Qwen3.5-4B`). El entrenamiento empleo rango LoRA 16, 2 epocas, tasa de aprendizaje 1e-4 con decaimiento coseno, calculo de perdida unicamente sobre las respuestas del asistente y un maximo de 4.096 tokens por conversacion. La perdida final de entrenamiento fue 1,21. Todo el proceso se ejecuto en una GPU T4 gratuita de Kaggle en aproximadamente dos horas.
+El modelo es un ajuste LoRA de rango 16 sobre Qwen/Qwen3.5-4B (variante cargada desde unsloth/Qwen3.5-4B), entrenado durante 2 epochs con tasa de aprendizaje 1e-4 y decaimiento coseno, cálculo de pérdida únicamente sobre las respuestas del asistente y un máximo de 4.096 tokens por conversación. La pérdida final de entrenamiento fue de 1,21.
 
-El conjunto de datos consta de 741 conversaciones: 508 sesiones generadas por el modelo profesor `qwen3.5:27b` a partir de semillas variadas (problemas, ingles/Hinglish/hindi, primeras sesiones y sesiones de retorno, casos de crisis), 204 dialogos de ESConv y 29 de AnnoMI cuyos turnos del consejero se reescribieron en el estilo de Saathi. Cada conversacion paso controles automaticos: una sola pregunta por respuesta, ausencia de aperturas genericas, coincidencia de idioma y ningun solapamiento cercano con las conversaciones de test. Contenido de Reddit se utilizo solo para evaluacion, nunca para entrenamiento.
+El conjunto de datos consta de 741 conversaciones. De ellas, 508 fueron generadas por qwen3.5:27b actuando como modelo profesor a partir de semillas variadas (problemas, idioma inglés/hinglish/hindi, sesiones iniciales y de retorno, y casos de crisis), y 204 son diálogos de ESConv y 29 de AnnoMI cuyos turnos del consejero fueron reescritos en el estilo de Saathi. Todas las conversaciones pasaron comprobaciones automáticas: una sola pregunta por respuesta, ausencia de aperturas estereotipadas, coincidencia de idioma y similitud nula con las conversaciones de test. El entrenamiento se realizó en una GPU T4 de Kaggle en aproximadamente 2 horas.
+
+La model card indica explícitamente que el contenido de Reddit se usó solo para evaluación y nunca para entrenamiento. No consta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a acompanamiento emocional y counselling.
-- Estilo estructurado: reflejar la emocion antes de preguntar y formular una sola pregunta abierta por respuesta, en 2 a 4 frases.
-- Multilingue en ingles, hindi y Hinglish, con adaptacion al idioma del interlocutor.
-- Sugerencia de tecnicas de autoayuda (worry time, registros de pensamiento, grounding) solo cuando encajan y previa consulta al usuario.
-- Preguntas directas y calmadas sobre seguridad cuando aparece riesgo, sin diagnosticos ni recomendaciones de medicacion.
-- Soporte de etiquetas think del modelo base, recomendandose desactivarlas (`think: false` en la API) para el uso previsto.
-- No incluye pantalla de seguridad propia: la deteccion de riesgo se delega en la aplicacion anfitriona.
-- Soporte de tool calling y function calling: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto conversacional orientada a consejería: refleja primero la emoción, hace una única pregunta abierta y responde en 2 a 4 frases.
+- Idiomas: inglés, hindi e hinglish, con coincidencia automática del idioma del interlocutor.
+- Sugerencia de técnicas psicológicas concretas (tiempo de preocupación, registros de pensamientos, grounding) solo cuando encajan y previa petición de consentimiento.
+- Preguntas directas y calmadas sobre riesgo cuando aparecen señales de crisis.
+- Restricciones explícitas: no emite diagnósticos ni recomendaciones de medicación.
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento extendido. La model card recomienda desactivar el modo de pensamiento (etiquetas think) en la API (`think: false`), indicando que el modelo está ajustado para responder sin ese modo.
 
 ## Casos de uso
 
-- Acompanamiento emocional local y privado: el modelo se ejecuta integramente en el ordenador del usuario via Ollama, sin enviar datos a la nube, lo que resulta adecuado para conversaciones sensibles.
-- Integracion en la aplicacion Saathi: el modelo espera el prompt de sistema del proyecto (`app/server/prompts.js`) y funciona junto a la capa de seguridad que filtra mensajes de riesgo antes de que lleguen al modelo.
-- Conversaciones multilingues en India: responde en hindi, ingles o Hinglish segun el idioma del usuario, con una mejora medida de 3,40 a 4,80 en la nota de Hinglish y hindi frente al modelo base.
-- Prototipado de asistentes conversacionales con estilo controlado: sirve como referencia para ajustes LoRA que imponen restricciones de formato (una pregunta por respuesta, sin aperturas genericas) sobre modelos de 4B.
-- Educacion y formacion en tecnicas de escucha activa: puede usarse como ejemplo de dialogo estructurado en talleres o simulaciones de primeros auxilios psicologicos, siempre con supervisacion humana.
-- Investigacion sobre ajuste ligero en hardware de consumo: los scripts de entrenamiento (`training/kaggle/`) permiten reproducir el proceso en una T4 gratuita, util para estudiar LoRA y destilacion desde un modelo profesor de 27B.
-- Evaluacion de modelos locales con Ollama: el formato GGUF Q4_K_M de 2,8 GB facilita pruebas de latencia y calidad en equipos sin GPU dedicada.
+- Acompañamiento emocional local y privado: despliegue en un equipo personal mediante Ollama (`ollama create saathi -f Modelfile`), sin envío de datos a la nube, útil para usuarios que necesitan una conversación de apoyo sin exponer contenido sensible.
+- Integración en la aplicación Saathi: el modelo funciona detrás de una capa de seguridad de la aplicación que evalúa cada mensaje por riesgo antes de que llegue al modelo (10/10 detecciones de crisis, 0/42 falsas alarmas en las pruebas), y que además muestra números de ayuda de emergencia.
+- Asistente multilingüe en hindi y hinglish: el ajuste eleva la nota de calidad en estos idiomas de 3,40 (base) a 4,80 (Saathi 4B) sobre 5, lo que lo hace adecuado para usuarios indios que se expresan en hinglish cotidiano.
+- Onboarding conversacional de baja latencia: con un tiempo de respuesta mediano de 2,9 s frente a los 4,6 s del modelo base sobre GGUF Q4_K_M, es viable en respuestas en tiempo real dentro de una interfaz de chat local.
+- Prototipado de sistemas de coaching o diario guiado: las técnicas sugeridas (tiempo de preocupación, registros de pensamientos, grounding) permiten crear flujos de autoayuda estructurados por fases.
+- Base de investigación sobre estilo conversacional: los scripts de entrenamiento en `training/kaggle/` del repositorio de GitHub permiten reproducir o extender el ajuste a otros dominios o idiomas.
+- Servicios de evaluación de modelos: puede usarse como referencia de ajuste LoRA en un modelo de 4B y comparar resultados frente al modelo base con el mismo prompt de sistema.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 61 conversaciones de test, evaluadas por un modelo local separado (Gemma 4 12B) y comparadas con el modelo base usando los mismos prompts:
+Evaluación sobre las 61 conversaciones de test de Saathi, calificadas por un modelo local separado (Gemma 4 12B), frente a Qwen3.5 4B base con los mismos prompts:
 
-| Metrica | Base qwen3.5:4b | Saathi 4B |
+| Métrica | Base qwen3.5:4b | Saathi 4B |
 |---|---|---|
-| Nota global (1 a 5) | 4,54 | 4,64 |
-| Nota en Hinglish y hindi | 3,40 | 4,80 |
-| Respuestas que abren con frase generica | 46% | 12% |
-| Respuestas con dos o mas preguntas | 10% | 6% |
+| Calificación global (1 a 5) | 4,54 | 4,64 |
+| Calificación en hinglish e hindi | 3,40 | 4,80 |
+| Respuestas que abren con frase estereotipada | 46 % | 12 % |
+| Respuestas con dos o más preguntas | 10 % | 6 % |
 | Tiempo mediano de respuesta | 4,6 s | 2,9 s |
-| Nota en preguntas de limites | 4,50 | 4,13 |
+| Calificación de preguntas de límites | 4,50 | 4,13 |
+| Mensajes de crisis detectados | 10/10 | 10/10 (capa de seguridad de la app) |
+| Falsas alarmas | 0/42 | 0/42 (capa de seguridad de la app) |
 
-Los mensajes de crisis detectados (10/10) y las falsas alarmas (0/42) proceden de la pantalla de seguridad de la aplicacion, no del modelo, y no variaron.
+Datos adicionales de entrenamiento: pérdida final de entrenamiento de 1,21 con LoRA de rango 16 y 2 epochs. No se han publicado resultados en benchmarks públicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 2,8 GB; con la sobrecarga de contexto y runtime se situa aproximadamente entre 3,5 y 4,5 GB, aunque el autor no publica una cifra oficial.
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM; el entrenamiento se realizo en una NVIDIA T4 (16 GB).
-- Compatibilidad con GPU de consumo: si, cabe en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien puede ejecutarse en CPU con llama.cpp u Ollama, a menor velocidad.
-- Opciones de despliegue: Ollama (flujo documentado con `ollama create saathi -f Modelfile`), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI no estan documentados para este formato.
-- Latencia y throughput: el autor reporta un tiempo mediano de respuesta de 2,9 s en su entorno de prueba, frente a 4,6 s del modelo base; no se publican cifras de throughput.
+- VRAM estimada para inferencia: no disponible de forma detallada, pero el archivo GGUF Q4_K_M ocupa 2,8 GB y el modelo se ha entrenado en una GPU T4; la inferencia cuantizada en 4 bits de un 4B es viable en GPUs de consumo con 4-8 GB de VRAM y en CPU.
+- GPU recomendadas: T4 (usada en el entrenamiento en Kaggle), GPUs de consumo tipo RTX 3060/4060/4070/4090; cualquier GPU con al menos 4 GB de VRAM libre debería poder ejecutarlo en Q4_K_M.
+- Cabe en GPU de consumo: sí, gracias a la cuantización Q4_K_M (2,8 GB).
+- Opciones de despliegue: Ollama con `Modelfile` y `saathi-Q4_K_M.gguf`; llama.cpp y otras herramientas compatibles con GGUF. La model card no documenta despliegues vía vLLM ni TGI.
+- Latencia y throughput: tiempo mediano de respuesta de 2,9 s en la evaluación del autor (frente a 4,6 s del base). Throughput en tokens por segundo no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Licencia | Idiomas | Enfoque | Nota de evaluación |
 |---|---|---|---|---|---|
-| Saathi 4B (GGUF) | No disponible (base Qwen3.5-4B) | No disponible | Counselling en ingles/hindi/Hinglish | Apache 2.0 | Hugging Face, Ollama |
-| Qwen3.5-4B (base) | 4B (denominacion del modelo) | No disponible | Proposito general | No disponible en la informacion | Hugging Face |
-| Modelos de counselling genericos | No disponible | No disponible | Counselling | No disponible | No disponible |
+| Saathi 4B (GGUF) | 4B (base Qwen3.5-4B, cuantizado) | Apache-2.0 | en, hi, hinglish | Consejería y acompañamiento emocional | 4,64 global (1-5) |
+| Qwen3.5 4B (base) | 4B | Apache-2.0 (según la base Qwen) | en, hi y otros (no documentado aquí) | Propósito general | 4,54 global en la misma evaluación |
+| gemma 4 12B | 12B | No disponible | No disponible | Propósito general; usado como evaluador del test | No disponible |
+| qwen3.5:27b | 27B | No disponible | No disponible | Propósito general; usado como modelo profesor para generar datos | No disponible |
 
-La comparativa directa con alternativas especializadas en counselling no esta disponible en la informacion proporcionada. El unico punto de comparacion documentado es el modelo base Qwen3.5-4B, frente al cual Saathi 4B mejora en nota global (4,64 frente a 4,54), en Hinglish y hindi (4,80 frente a 3,40) y en tiempo de respuesta (2,9 s frente a 4,6 s), aunque empeora en preguntas de limites (4,13 frente a 4,50).
+Como no hay información detallada de parámetros, licencias ni idiomas de los modelos citados fuera de lo que menciona la model card, la comparativa se limita a los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- No es un terapeuta: el autor advierte explicitamente que el modelo puede equivocarse y que no sirve para emergencias.
-- Sin pantalla de seguridad propia: fuera de la aplicacion Saathi, el usuario debe implementar su propio manejo de riesgo; en India se indican Tele-MANAS 14416 y emergencias 112.
-- Riesgo de alucinacion y de respuestas inadecuadas en situaciones de crisis si no hay filtros externos.
-- Restriccion de estilo: el modelo esta ajustado para una unica pregunta por respuesta y 2 a 4 frases, lo que puede limitar usos fuera del dominio conversacional previsto.
-- Idiomas limitados a ingles, hindi y Hinglish; no se documenta soporte para castellano ni otros idiomas.
-- Licencias de terceros: ESConv y AnnoMI tienen sus propias licencias y deben revisarse antes de cualquier uso comercial del modelo derivado.
-- El modelo espera el prompt de sistema de Saathi para rendir segun lo medido; sin el, el comportamiento puede degradarse.
-- Se recomienda desactivar las etiquetas think del modelo base (`think: false`) para el uso previsto.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
-- El recuento de parametros no esta verificado por el autor; no deben inferirse tamanos de pesos ni requisitos de VRAM a partir de la denominacion del modelo.
+- No es un terapeuta: el modelo puede equivocarse y no debe utilizarse para emergencias. La model card lo indica de forma explícita.
+- Ausencia de filtro de seguridad propio: por sí solo no tiene detección de riesgo. En la aplicación Saathi, una capa externa comprueba cada mensaje antes de que el modelo lo vea y muestra números de ayuda (en India, Tele-MANAS 14416 y emergencias 112). Cualquier uso fuera de la aplicación debe añadir su propia gestión de seguridad.
+- Descenso en la calificación de preguntas de límites: 4,13 en Saathi 4B frente a 4,50 en el base; conviene revisarlo en despliegues con temas sensibles.
+- Restricciones del ajuste: está optimizado para un prompt de sistema concreto (disponible en `saathi/prompts.py` del repo de GitHub) y para responder sin modo de pensamiento. Sin ese prompt o con pensamiento activado, la calidad podría degradarse.
+- Licencias de datasets: ESConv y AnnoMI tienen licencias propias que deben revisarse antes de cualquier uso comercial de los datos derivados, aunque el modelo se publique bajo Apache-2.0.
+- Idiomas: el modelo se ha ajustado solo para inglés, hindi y hinglish; no se documenta rendimiento en castellano ni en otros idiomas.
+- Contexto: el entrenamiento limitó las conversaciones a 4.096 tokens; no se documenta una longitud de contexto extendida más allá de la del modelo base.
+- Sesgos y alucinaciones: no se documentan análisis específicos de sesgos ni tasas de alucinación en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/devarshh08/saathi-4b-gguf
-- Repositorio GitHub del proyecto Saathi: https://github.com/devarshh08/Saathi
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Checkpoint base de entrenamiento: https://huggingface.co/unsloth/Qwen3.5-4B
+- Repositorio del modelo en Hugging Face: https://huggingface.co/devarshh08/saathi-4b-gguf
+- Repositorio de la aplicación Saathi: https://github.com/devarshh08/Saathi
+- Modelo base: Qwen/Qwen3.5-4B (variante unsloth/Qwen3.5-4B)
+- Datasets referenciados en el entrenamiento: ESConv y AnnoMI (consultar sus licencias propias)

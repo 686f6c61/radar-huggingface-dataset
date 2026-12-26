@@ -2,115 +2,107 @@
 
 ## Resumen
 
-`Papuguinho/aac-pictogram-retriever-ptbr-GGUF` es la version cuantizada en formato GGUF del modelo de embeddings `tardellirs/aac-pictogram-retriever-ptbr`, un encoder de aproximadamente 157 millones de parametros especializado en recuperacion semantica de pictogramas ARASAAC a partir de consultas cortas en portugues de Brasil. Lo publica el usuario Papuguinho para su uso con `llama.cpp`, y esta pensado para la aplicacion Papuguinho, una herramienta de construccion de tableros de comunicacion aumentativa y alternativa (AAC).
+aac-pictogram-retriever-ptbr-GGUF es la distribucion en formato GGUF del modelo de embeddings tardellirs/aac-pictogram-retriever-ptbr, un modelo de 155 millones de parametros especializado en recuperar pictogramas ARASAAC a partir de busquedas cortas en portugues de Brasil. Lo publica el usuario Papuguinho como builds listos para llama.cpp, pensados para ejecutarse en CPU sin GPU. El modelo resuelve un problema concreto de comunicacion aumentativa y alternativa (CAA/AAC): dado un termino o frase, devuelve el pictograma mas adecuado entre un catalogo de unos 13.800 pictogramas.
 
-El problema que resuelve es acotado pero critico: en AAC, un nino o terapeuta escribe una palabra o frase breve ("escovar os dentes", "quero agua") y la aplicacion debe devolver el pictograma que mejor la representa entre un catalogo de unos 14.000 pictogramas. Es un escenario de consulta corta, dominio cerrado y portugues brasileno donde los embedders genericos rinden mal, como muestra la evaluacion incluida en la model card.
+Se trata de un modelo de sentence-similarity (feature-extraction) con arquitectura encoder tipo transformer de 155,4 millones de parametros, cuantizado en cuatro variantes GGUF (Q4_K_M, Q6_K, Q8_0 y F16) que ocupan entre 109 MB y 312 MB. La relevancia actual radica en que permite desplegar recuperacion semantica de pictogramas en hardware muy modesto (175-327 MB de memoria del servidor) con latencias de 275-387 ms por tablero de 14 busquedas sobre 4 hilos de CPU AMD Zen 2, manteniendo una similitud coseno de 0,980-0,993 frente al modelo original en PyTorch.
 
-La relevancia practica del GGUF es que permite ejecutar el pipeline completo (pooling y proyecciones densas) en CPU con unos 190 MB de RAM en Q8_0, sin GPU ni API en la nube, lo que facilita el despliegue en entornos educativos o sanitarios con hardware modesto. Un mismo modelo sirve para dos tareas: recuperacion sobre el catalogo completo y reranking de una lista corta de candidatos.
+La licencia es Gemma Terms of Use, heredada del modelo base, y el modelo esta orientado exclusivamente al portugues (pt / pt-BR). No incluye las imagenes de los pictogramas, que se distribuyen por separado bajo CC BY-NC-SA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer para embeddings (base: `tardellirs/aac-pictogram-retriever-ptbr`, familia `colibri-embed-ptbr`); arquitectura interna detallada no disponible |
-| Parametros totales | 155.407.104 (~157M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer encoder para embeddings (task: feature-extraction / sentence-similarity); arquitectura exacta no disponible |
+| Parametros totales | 155.407.104 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Portugues de Brasil (pt-BR) |
-| Licencia | Gemma (terminos de Google) |
-| Formato de pesos | GGUF (repo de 0,7 GB en total) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, F16 (GGUF) |
+| Idiomas soportados | Portugues (pt, portugues de Brasil) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de frases de ~157M de parametros derivado de `tardellirs/colibri-embed-ptbr`, un modelo base de embeddings en portugues de Brasil. La model card no detalla el numero de capas, dimensiones ocultas ni la longitud maxima de secuencia, por lo que esos datos figuran como no disponibles. El GGUF incluye el pipeline completo de inferencia para `llama.cpp`: pooling (configurado como `--pooling mean`) y proyecciones densas, de modo que el servidor expone directamente `/v1/embeddings`.
+El modelo es un encoder de 155 millones de parametros que produce embeddings de frases y se usa para recuperacion y reranking de pictogramas ARASAAC. El detalle de la arquitectura interna (numero de capas, dimensiones, atencion) no esta disponible en la informacion proporcionada. La recuperacion se realiza mediante busqueda por similitud coseno entre embeddings normalizados, aplicando prefijos especificos: `task: search result | query: <texto>` para la consulta y `title: none | text: <etiquetas, sinonimos y tags>` para el pictograma.
 
-El entrenamiento se realizo sobre un dataset especifico de pares de recuperacion y reranking con grados de relevancia, publicado como `tardellirs/aac-pictogram-retrieval-ptbr-training`. No se indica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas como RLHF o DPO. La innovacion principal no es arquitectonica sino de dominio: el modelo usa prompts asimetricos obligatorios (`task: search result | query: <texto>` para consultas y `title: none | text: <texto del pictograma>` para documentos), lo que alinea la representacion de consultas cortas con la de las etiquetas del catalogo. Tras generar los embeddings hay que normalizarlos y calcular similitud coseno.
+Los datos de entrenamiento concretos (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; la model card remite a la pagina del modelo original para los detalles completos de entrenamiento. El repositorio enlaza ademas un corpus de benchmark de recuperacion y un dataset de entrenamiento de pares consulta-pictograma con reranking graduado. Las builds GGUF se generaron con llama.cpp y se validaron comparando sus embeddings contra los del modelo original en PyTorch, con similitud coseno de 0,980 a 0,987 para Q4_K_M, 0,985 a 0,991 para Q6_K, 0,985 a 0,993 para Q8_0 y 0,991 para F16.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y consultas cortas en portugues de Brasil.
-- Recuperacion semantica (retrieval) sobre un catalogo cerrado de unos 14.000 pictogramas ARASAAC.
-- Reranking de listas cortas de candidatos con un solo modelo.
-- Busqueda semantica con prompts asimetricos de consulta y documento.
-- Ejecucion en CPU mediante `llama.cpp`, con servidor compatible con el endpoint `/v1/embeddings` de la API de OpenAI.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso, y no soporta vision, audio ni modo de pensamiento.
+- Generacion de embeddings de frases y terminos en portugues de Brasil para busqueda semantica.
+- Recuperacion (retrieval) de pictogramas ARASAAC a partir de consultas cortas.
+- Reranking de resultados de recuperacion (la build Q8_0 alcanza 0,948 frente a 0,960 del modelo original).
+- Soporte de similitud coseno y normalizacion de vectores; requiere aplicar prefijos especificos de tarea.
+- Procesamiento por lotes de consultas (un tablero implica 14 busquedas por lote).
+- Ejecucion en CPU mediante llama.cpp / llama-server, sin necesidad de GPU.
+- Compatibilidad con endpoints tipo OpenAI (`/v1/embeddings`) en llama-server.
+- No es un modelo generativo: no produce texto, solo vectores de embedding.
 
 ## Casos de uso
 
-- Busqueda de pictogramas en aplicaciones AAC: el usuario escribe una palabra o frase breve y el modelo devuelve los pictogramas mas similares del catalogo de ~14.000, gracias a su ajuste especifico al dominio y a los prompts asimetricos.
-- Construccion de tableros de comunicacion: la aplicacion Papuguinho usa el retriever para sugerir pictogramas al crear tableros, con el modelo ejecutandose en CPU en el propio dispositivo del terapeuta o del centro educativo.
-- Reranking de resultados: tras una primera recuperacion aproximada, el modelo reordena la lista corta de candidatos, aprovechando que esta entrenado tanto para retrieval como para reranking.
-- Despliegue autoalojado en entornos con hardware limitado: con Q8_0 ocupa unos 190 MB de RAM y funciona sin GPU, lo que permite instalarlo en portatiles antiguos, raspberry o servidores modestos de colegios y clinicas.
-- Servicio de embeddings local compatible con API: `llama-server --embedding --pooling mean` expone `/v1/embeddings`, de modo que una aplicacion existente que use la API de OpenAI puede apuntar a este servidor sin cambiar el codigo cliente.
-- Prototipado e investigacion en AAC: el benchmark publico `aac-pictogram-retrieval-ptbr` y los datasets de entrenamiento permiten reproducir la evaluacion y comparar variantes de cuantizacion (Q4_K_M, Q6_K, Q8_0) con la referencia fp16.
-- Filtrado de vocabulario en herramientas de comunicacion: el modelo puede puntuar la relevancia de etiquetas candidatas para un contexto dado y descartar las que no encajan con la consulta del usuario.
+- Comunicacion aumentativa y alternativa (CAA/AAC) en aplicaciones que sugieren pictogramas durante la redaccion de mensajes: el modelo convierte una palabra o frase del usuario en un embedding y recupera los pictogramas mas cercanos por similitud coseno entre el catalogo ARASAAC.
+- Construccion de tableros de comunicacion asistida: un generador de tableros puede consultar el retriever en lotes de busquedas (el benchmark usa tableros de 14 consultas) para proponer las etiquetas visuales mas apropiadas.
+- Buscadores semanticos en aplicaciones educativas en portugues: recuperar pictogramas para terminos escolares, emociones o acciones sin depender de coincidencia exacta de palabras.
+- Reranking de candidatos en un pipeline de busqueda: tras una primera recuperacion lexical, reordenar los pictogramas candidatos por relevancia semantica con el modelo, ya que soporta tareas de reranking.
+- Despliegue en entornos con recursos muy limitados: al funcionar con llama.cpp y cuantizacion GGUF, puede ejecutarse en CPUs modestas (175-327 MB de memoria del servidor y centenares de milisegundos por tablero), adecuado para prototipos, dispositivos comunitarios o servidores sin GPU.
+- Investigacion sobre recuperacion semantica en lenguas de baja representacion: sirve como baseline reproducible con corpus de evaluacion y juicios de relevancia publicados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en el benchmark `tardellirs/aac-pictogram-retrieval-ptbr` (consultas pt-BR no vistas y no canonicas contra el catalogo completo de ~14.000 pictogramas). Los resultados corresponden al modelo base en fp16; la model card no publica resultados separados para cada cuantizacion GGUF, aunque si la fidelidad coseno frente a fp16.
+No se han publicado resultados de benchmarks completos para las builds GGUF en la informacion disponible. Los datos concretos disponibles son:
 
-| # | Sistema | R@1 | R@5 | R@10 | Tamano / tipo |
-|---|---|---|---|---|---|
-| 1 | tardellirs/aac-pictogram-retriever-ptbr | 0,546 | 0,786 | 0,827 | 157M, CPU |
-| 2 | google/gemini-embedding-001 | 0,542 | 0,797 | 0,864 | API en la nube |
-| 3 | Qwen/qwen3-embedding-4b | 0,480 | 0,745 | 0,812 | 4B |
-| 4 | openai/text-embedding-3-large | 0,472 | 0,756 | 0,845 | API en la nube |
-| 5 | voyageai/voyage-4 | 0,447 | 0,716 | 0,823 | API en la nube |
-| 6 | voyageai/voyage-4-lite | 0,354 | 0,583 | 0,712 | API en la nube |
-| 7 | openai/text-embedding-3-small | 0,347 | 0,594 | 0,675 | API en la nube |
-| 8 | intfloat/e5-base-v2 | 0,236 | 0,406 | 0,528 | 110M |
-| 9 | thenlper/gte-large | 0,229 | 0,424 | 0,505 | 335M |
-| 10 | thenlper/gte-base | 0,207 | 0,391 | 0,502 | 110M |
-| 11 | sentence-transformers/all-MiniLM-L12-v2 | 0,126 | 0,336 | 0,406 | 33M |
-| 12 | sentence-transformers/paraphrase-MiniLM-L6-v2 | 0,096 | 0,258 | 0,354 | 22M |
+| Metrica | Valor |
+|---|---|
+| R@5 del modelo original (sobre 13.800 pictogramas) | 0,786 |
+| Precision de reranking Q8_0 / modelo original | 0,948 / 0,960 |
+| Similitud coseno frente a PyTorch, Q4_K_M | 0,980-0,987 |
+| Similitud coseno frente a PyTorch, Q6_K | 0,985-0,991 |
+| Similitud coseno frente a PyTorch, Q8_0 | 0,985-0,993 |
+| Similitud coseno frente a PyTorch, F16 | 0,991 |
 
-Fidelidad de las cuantizaciones GGUF frente a fp16 (similitud coseno):
+| Build | Tamano | Memoria del servidor | Tiempo por tablero (14 busquedas) |
+|---|---|---|---|
+| aac-Q4_K_M.gguf | 109 MB | 175 MB | 275 ms |
+| aac-Q6_K.gguf | 134 MB | 158 MB | 387 ms |
+| aac-Q8_0.gguf (recomendada) | 167 MB | 189 MB | 315 ms |
+| aac-f16.gguf | 312 MB | 327 MB | 380 ms |
 
-| Cuantizacion | Coseno vs. fp16 | RAM aproximada |
-|---|---|---|
-| Q8_0 | 0,9998 | ~190 MB |
-| Q6_K | 0,9991 | ~145 MB |
-| Q4_K_M | 0,9926 | ~105 MB |
-| f16 | 1,0000 | ~320 MB |
+Medido con llama-server en 4 hilos de una CPU AMD Zen 2. La recall no se midio por separado para cada build GGUF.
 
 ## Requisitos de hardware
 
-- RAM para inferencia: ~105 MB en Q4_K_M, ~145 MB en Q6_K, ~190 MB en Q8_0 y ~320 MB en f16. No requiere VRAM.
-- GPU: no es necesaria; el modelo esta disenado para ejecutarse en CPU. Puede acelerarse con `llama.cpp` en GPU, pero no se publican datos de rendimiento en GPU.
-- Cabe en practicamente cualquier equipo moderno, incluidos portatiles basicos y dispositivos de placa unica.
-- Despliegue: `llama.cpp` mediante `llama-server -m aac-Q8_0.gguf --embedding --pooling mean`. La model card indica que hay que mantener `tokenizer.model` junto al fichero `.gguf`. No se mencionan otras opciones de despliegue (vLLM, TGI, Ollama).
-- Latencia y throughput: no disponibles en la informacion proporcionada. La model card solo indica que "runs comfortably on CPU".
+- VRAM estimada: no se necesita GPU; el modelo se ejecuta en CPU. El tamaño en disco de las builds va de 109 MB (Q4_K_M) a 312 MB (F16) y la memoria del servidor entre 158 MB y 327 MB.
+- GPU recomendadas: no aplica; el uso previsto es CPU. Cualquier GPU compatible con llama.cpp podria usarse, pero no hay datos de rendimiento en GPU.
+- Cabe en GPU de consumo y en CPUs modestas: con menos de 350 MB de memoria, funciona en practicamente cualquier equipo; el autor lo midio en 4 hilos de AMD Zen 2.
+- Opciones de despliegue: llama.cpp y llama-server (con flags `--embedding --pooling mean`), con API compatible con `/v1/embeddings`; tambien cabria cualquier runtime que consuma GGUF.
+- Latencia y throughput: 275-387 ms por tablero de 14 busquedas segun la build, en 4 hilos de CPU AMD Zen 2; Q4_K_M es la mas rapida (275 ms) y Q8_0 la recomendada por precision (315 ms).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | R@1 en benchmark AAC pt-BR | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tardellirs/aac-pictogram-retriever-ptbr (este modelo, GGUF) | 157M | No disponible | 0,546 | Gemma | Abierto, self-hosted en CPU |
-| google/gemini-embedding-001 | No disponible | No disponible | 0,542 | Propietaria | API en la nube |
-| Qwen/qwen3-embedding-4b | 4B | No disponible | 0,480 | No disponible en la informacion | Abierto |
-| openai/text-embedding-3-large | No disponible | No disponible | 0,472 | Propietaria | API en la nube |
-| intfloat/e5-base-v2 | 110M | No disponible | 0,236 | MIT (no confirmado en la informacion) | Abierto |
-
-La comparativa se limita al benchmark de dominio publicado en la model card; no hay datos de benchmarks generales (MTEB u otros) para este modelo.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (retrievers de pictogramas o embeddings especializados en portugues) con datos medibles. Los recursos relacionados del mismo autor son componentes complementarios, no alternativas equivalentes: el modelo original en PyTorch (tardellirs/aac-pictogram-retriever-ptbr), generadores de tableros (Gemmuguinho 636M y board generator 770M) y los datasets de benchmark y entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: la model card indica explicitamente que no esta pensado para embeddings de frases de proposito general ni para dominios fuera de la busqueda de pictogramas AAC.
-- Solo portugues de Brasil: no se garantiza el rendimiento en portugues europeo ni en otros idiomas.
-- Uso obligatorio de prompts asimetricos (`task: search result | query: ...` y `title: none | text: ...`); omitirlos degrada los resultados.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de Google (https://ai.google.dev/gemma/terms), que incluyen condiciones y restricciones de uso aceptable que deben revisarse antes de integrarlo en produccion.
-- Riesgo de recuperacion incorrecta de pictogramas: con un R@1 de 0,546, casi la mitad de las consultas no colocan el pictograma correcto en primera posicion; en AAC conviene mostrar varios candidatos (R@5 = 0,786) o aplicar reranking.
-- No se han publicado datos sobre sesgos, longitud de contexto maxima ni comportamiento con consultas largas o fuera de distribucion.
-- Los resultados de benchmarks corresponden al modelo base en fp16; las cuantizaciones Q4_K_M y Q6_K introducen pequenas perdidas de fidelidad (coseno 0,9926 y 0,9991 frente a fp16).
+- Usuarios de CAA: muchos son ninos que no pueden informar facilmente de un resultado erroneo; se recomienda que un cuidador, docente o terapeuta del lenguaje revise la salida antes de usarla.
+- Los modelos no han sido validados clinicamente.
+- Solo soporta portugues (pt-BR); no hay evidencia de funcionamiento en otros idiomas.
+- La recuperacion puede fallar o devolver pictogramas poco adecuados; R@5 del modelo original es 0,786, lo que implica una tasa de fallo relevante en el top 5.
+- Es obligatorio aplicar los prefijos de tarea (`task: search result | query: ...` y `title: none | text: ...`), normalizar los vectores y usar similitud coseno; omitir esto degrada los resultados.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial y de redistribucion; hay que revisar los terminos antes de desplegar en produccion.
+- Los pictogramas ARASAAC son propiedad del Gobierno de Aragon (creados por Sergio Palao) y se distribuyen bajo CC BY-NC-SA; este repositorio no incluye las imagenes, y su uso no comercial debe respetarse.
+- No se midio recall por separado para cada build GGUF; la precision de reranking de las builds es ligeramente inferior a la del modelo original (0,948 frente a 0,960 con Q8_0).
+- Longitud de contexto no disponible: no se conocen los limites de longitud de entrada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Papuguinho/aac-pictogram-retriever-ptbr-GGUF
-- Modelo base (sentence-transformers): https://huggingface.co/tardellirs/aac-pictogram-retriever-ptbr
-- Modelo base de embeddings pt-BR: https://huggingface.co/tardellirs/colibri-embed-ptbr
-- Modelo MoE para etiquetas de tableros: https://huggingface.co/Papuguinho/aac-board-generator-moe-636m-ptbr
-- Benchmark de evaluacion: https://huggingface.co/datasets/tardellirs/aac-pictogram-retrieval-ptbr
-- Datos de entrenamiento: https://huggingface.co/datasets/tardellirs/aac-pictogram-retrieval-ptbr-training
-- Aplicacion Papuguinho: https://www.papuguinho.com
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Modelo original: https://huggingface.co/tardellirs/aac-pictogram-retriever-ptbr
+- Benchmark de recuperacion: https://huggingface.co/datasets/tardellirs/aac-pictogram-retrieval-ptbr
+- Datos de entrenamiento de recuperacion: https://huggingface.co/datasets/tardellirs/aac-pictogram-retrieval-ptbr-training
+- Gemmuguinho 636M: https://huggingface.co/Papuguinho/gemmuguinho-636m
+- Gemmuguinho 636M GGUF: https://huggingface.co/Papuguinho/gemmuguinho-636m-GGUF
+- Board generator 770M: https://huggingface.co/tardellirs/aac-board-generator-770m-ptbr
+- Board generator 770M GGUF: https://huggingface.co/tardellirs/aac-board-generator-770m-ptbr-GGUF
+- ARASAAC: https://arasaac.org
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- DOI: https://doi.org/10.57967/hf/9658

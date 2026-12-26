@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "BitesBytesLab/Kokoro-82M-v1.1-zh-CoreML",
-  "renamed_at": "2026-12-12T14:17:45.292Z",
+  "renamed_to": "bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML",
+  "renamed_at": "2026-12-26T14:13:10.875Z",
   "benchmarks": [],
   "sources": []
 }

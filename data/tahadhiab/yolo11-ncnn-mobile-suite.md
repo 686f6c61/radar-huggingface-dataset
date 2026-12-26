@@ -2,110 +2,94 @@
 
 ## Resumen
 
-YOLO11n NCNN Mobile Suite es un paquete de pesos del modelo YOLO11n (variante "nano" de la familia YOLO11 de Ultralytics) convertidos al formato NCNN para inferencia en dispositivo (on-device) en Android y Flutter. Lo publica el usuario tahadhiab (Taha Dhiab) como redistribucion bajo licencia AGPL-3.0, con atribucion completa a Ultralytics (arquitectura y pesos preentrenados), a nihui (conversiones y decodificadores NCNN para YOLO11) y a Tencent NCNN (framework de inferencia).
+YOLO11n NCNN Mobile Suite es un paquete de pesos del modelo YOLO11n de Ultralytics convertidos al formato NCNN y redistribuidos por Taha Dhiab para inferencia en dispositivo (edge). No es un modelo de lenguaje: es una suite de visión por computador que incluye cinco variantes de la familia YOLO11n (detección de objetos, segmentación de instancias, estimación de pose, clasificación de imágenes y detección de cajas orientadas OBB), todas optimizadas para ejecutarse con los backends Vulkan y ARM NEON en Android y Flutter.
 
-El paquete cubre cinco tareas de vision por computador en una sola suite: deteccion de objetos, segmentacion de instancias, estimacion de pose, clasificacion de imagenes y deteccion con cajas orientadas (OBB). Cada tarea se distribuye como par de ficheros `.ncnn.bin` (pesos) y `.ncnn.param` (grafo), con tamanos entre 5,0 y 5,8 MB por modelo, lo que lo hace adecuado para despliegue en movil con aceleracion Vulkan y ARM NEON.
+El problema que resuelve es la ausencia de un paquete coherente y listo para producción de pesos YOLO11n en NCNN con hashes verificables y flujo de distribución centralizado (OTA ModelOps). Los modelos originales provienen de Ultralytics y la conversión e infraestructura de inferencia de nihui y Tencent NCNN; este repositorio empaqueta esos artefactos bajo licencia AGPL-3.0 con atribución completa.
 
-Su relevancia actual radica en que empaqueta en un unico repositorio los cinco cabezales de YOLO11n ya convertidos a NCNN, con hashes SHA-256 verificables y un pipeline OTA de ModelOps asociado, evitando al desarrollador movil tener que repetir la conversion y el empaquetado para cada tarea.
+Es relevante para desarrolladores móviles que necesitan varios pipelines de visión (detección, segmentación, pose, OBB y clasificación) con los mismos nombres de fichero, tamaños predecibles (entre 5,2 y 5,8 MB por binario) y hashes SHA-256 publicados, lo que simplifica la verificación de integridad en despliegues OTA. El repositorio ocupa 0,0 GB y no declara descargas ni resultados de benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (familia YOLO11 de Ultralytics), red convolucional de deteccion en una etapa; pesos convertidos a NCNN |
-| Parametros totales | No disponible de forma explicita; el fichero de pesos de deteccion ocupa 5.249.340 bytes (aprox. 5,0 MB en punto flotante de 32 bits) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; el paquete solo incluye pesos `.ncnn.bin` sin variantes cuantizadas declaradas |
-| Idiomas soportados | en, ar (etiquetas de idioma declaradas en la model card; el modelo no procesa texto) |
+| Arquitectura | YOLO11n (CNN de detección de un solo estadio de Ultralytics, variante nano), convertida a NCNN |
+| Parametros totales | no disponible (el tamaño del fichero .bin es de 5.249.340 bytes para Detect, 5.755.248 para Segment, 5.749.984 para Pose, 5.626.368 para Classify y 5.329.696 para OBB) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; trabaja con imágenes y la resolución de entrada configurada en cada tarea) |
+| Tipos de cuantizacion | no disponible de forma explícita; los pesoss se distribuyen en el formato binario NCNN sin cuantizar documentada |
+| Idiomas soportados | en, ar (etiquetas de la metadatos; las clases del modelo dependen del dataset COCO de YOLO11) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | NCNN (`.ncnn.bin` + `.ncnn.param`) |
-
-Ficheros incluidos en el repositorio:
-
-| Fichero | Tarea | Tamano (bytes) |
-|---|---|---:|
-| `yolo11n.ncnn.bin` | Deteccion | 5.249.340 |
-| `yolo11n.ncnn.param` | Deteccion | 21.413 |
-| `yolo11n_seg.ncnn.bin` | Segmentacion | 5.755.248 |
-| `yolo11n_seg.ncnn.param` | Segmentacion | 23.975 |
-| `yolo11n_pose.ncnn.bin` | Pose | 5.749.984 |
-| `yolo11n_pose.ncnn.param` | Pose | 23.306 |
-| `yolo11n_cls.ncnn.bin` | Clasificacion | 5.626.368 |
-| `yolo11n_cls.ncnn.param` | Clasificacion | 9.864 |
-| `yolo11n_obb.ncnn.bin` | OBB | 5.329.696 |
-| `yolo11n_obb.ncnn.param` | OBB | 23.295 |
+| Formato de pesos | NCNN: pares `.ncnn.param` (estructura de grafo) y `.ncnn.bin` (pesos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLO11n, la variante nano de la familia YOLO11 de Ultralytics: un detector convolucional de una etapa con backbone y cuello tipo CSP y cabezales especificos por tarea (deteccion, segmentacion con mascaras por instancia, estimacion de pose con puntos clave, clasificacion de imagen completa y deteccion con cajas orientadas). Sobre esa base, el paquete redistribuye los pesos ya convertidos al formato NCNN, un framework de inferencia en C++ optimizado para plataformas moviles que aprovecha Vulkan (GPU) y ARM NEON (CPU SIMD) en Android.
+Cada variante es la red YOLO11n de Ultralytics, una arquitectura CNN de detección/generación de máscaras orientada a baja latencia, convertida al formato NCNN mediante el pipeline de conversión mantenido por nihui. NCNN es un framework de inferencia en C++ optimizado para plataformas móviles con backends Vulkan (GPU) y ARM NEON (CPU), lo que permite ejecutar los modelos en Android sin CUDA.
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de ajuste como RLHF o DPO (no aplicables en un modelo de vision). Tampoco se detallan innovaciones tecnicas propias del publicador mas alla del empaquetado: la model card atribuye las conversiones y los decodificadores multi-tarea a nihui (`ncnn-android-yolo11`) y la arquitectura y los pesos preentrenados a Ultralytics. El valor anadido del repositorio es la integracion para Android/Flutter (HUD, feed nativo de Media Studio, pipeline CI/CD y empaquetado OTA de ModelOps).
+No se documentan en la información proporcionada el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, ni si hubo fases de RLHF o DPO (no aplica a un modelo de visión). Los pesos originales provienen del pretraining de Ultralytics sobre el conjunto estándar de clases COCO, pero este repositorio solo redistribuye los ficheros convertidos y no incluye el pipeline de entrenamiento ni ajustes finos propios.
 
 ## Capacidades
 
-- Deteccion de objetos: localizacion y clasificacion de objetos con el cabezal `yolo11n` (deteccion).
-- Segmentacion de instancias: mascaras por objeto con el cabezal `yolo11n_seg`.
-- Estimacion de pose: puntos clave sobre personas con el cabezal `yolo11n_pose`.
-- Clasificacion de imagenes: clasificacion de imagen completa con el cabezal `yolo11n_cls`.
-- Deteccion con cajas orientadas (OBB): objetos rotados, util en escenas aereas o de satelite, con el cabezal `yolo11n_obb`.
-- Inferencia en dispositivo con aceleracion Vulkan (GPU movil) y ARM NEON (CPU).
-- Integracion con Android nativo (NdkCamera) y con Flutter mediante el puente de feed nativo del proyecto asociado.
-- Soporte de actualizacion OTA de modelos mediante el registro de ModelOps del autor.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de audio; es un modelo exclusivamente de vision.
+- Detección de objetos en imágenes y flujos de cámara (`yolo11n.ncnn`), con decodificación de cajas y clases.
+- Segmentación de instancias (`yolo11n_seg.ncnn`), que produce máscaras por instancia además de las cajas.
+- Estimación de pose y puntos clave (`yolo11n_pose.ncnn`).
+- Clasificación de imágenes completa (`yolo11n_cls.ncnn`).
+- Detección de objetos con cajas orientadas (OBB, `yolo11n_obb.ncnn`), pensada para objetos rotados.
+- Ejecución en dispositivo con backends Vulkan y ARM NEON, orientada a Android y a integración con Flutter.
+- Integración con `ncnn-android-yolo11` de nihui para decodificación nativa y captura de cámara (NdkCamera).
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en apps Android: el modelo `yolo11n.ncnn` (5,0 MB de pesos) se carga con NCNN y se ejecuta sobre el flujo de camara con NdkCamera, aprovechando Vulkan para mantener la latencia baja en dispositivos moviles de gama media.
-- Segmentacion de instancias en apps de edicion o analisis de imagen: el cabezal `yolo11n_seg` permite recortar objetos individuales en fotos capturadas desde el movil sin enviar datos a la nube, lo que resulta adecuado por privacidad y por el tamano reducido del modelo (5,7 MB).
-- Estimacion de pose para apps de fitness o rehabilitacion: `yolo11n_pose` detecta puntos clave corporales en el dispositivo, permitiendo contar repeticiones o corregir posturas en tiempo real sin conexion.
-- Clasificacion rapida de imagenes en pipelines de preprocesado movil: `yolo11n_cls` (5,6 MB) puede filtrar o etiquetar imagenes antes de tareas mas costosas, reduciendo el consumo energetico en el dispositivo.
-- Deteccion con cajas orientadas en apps de cartografia o drones: `yolo11n_obb` (5,3 MB) permite localizar vehiculos, barcos o edificios con orientacion, escenario en el que las cajas axis-aligned pierden precision.
-- Despliegue multiplataforma con Flutter: la suite se integra en la arquitectura V2 Studio del autor con interfaz bilingue (Cairo) y HUD, lo que facilita construir una app de vision con varias tareas desde un unico paquete de pesos.
-- Gestion de modelos en produccion movil: el registro OTA de ModelOps permite actualizar los pesos de las cinco tareas en dispositivos ya desplegados sin publicar una nueva version de la app.
+- Detección de objetos en una app Android de cámara en tiempo real: usar `yolo11n.ncnn` con el backend Vulkan para mantener la inferencia en GPU y reducir el consumo de CPU; la librería `ncnn-android-yolo11` aporta los decodificadores nativos.
+- Seguridad industrial y detección de objetos rotados: `yolo11n_obb.ncnn` permite localizar vehículos, contenedores o piezas con cajas orientadas en imágenes aéreas o de cinta transportadora, algo que las cajas alineadas a los ejes no resuelven bien.
+- Monitorización deportiva o fisioterapia: `yolo11n_pose.ncnn` detecta puntos clave del cuerpo para contar repeticiones o analizar posturas en vídeo capturado por el móvil.
+- Clasificación rápida de productos en el punto de venta: `yolo11n_cls.ncnn` clasifica recortes de imagen con un modelo de 5,6 MB, apto para dispositivos de baja memoria.
+- Segmentación de instancias en apps de edición o análisis: `yolo11n_seg.ncnn` genera máscaras por objeto para recortar o contar elementos en escenas complejas.
+- Distribución OTA verificable en flotas de dispositivos: el flujo de OTA ModelOps del autor permite descargar las variantes y validar su integridad mediante los hashes SHA-256 publicados, evitando pesos manipulados en flotas remotas.
+- Integración en pipelines Flutter con HUD de cámara: la infraestructura V2 Studio y el HUD descritos en la model card permiten usar las cinco tareas con una interfaz común.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision (mAP, IoU, accuracy) ni de latencia o throughput para ninguna de las cinco tareas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano de los pesos (entre 5,0 y 5,8 MB por tarea) el modelo cabe holgadamente en la memoria de cualquier GPU movil o de escritorio, incluso cargando las cinco tareas simultaneamente (menos de 30 MB de pesos en total).
-- GPU recomendadas: no se especifican modelos concretos; el paquete esta orientado a GPU moviles compatibles con Vulkan (Android) y a CPU ARM con NEON.
-- Compatibilidad con GPU de consumo: si, por el reducido tamano del modelo es apto para GPUs integradas y moviles; no se detallan requisitos minimos de version de Vulkan.
-- Opciones de despliegue: NCNN (framework nativo del paquete), integracion Android con NdkCamera y opencv-mobile, y apps Flutter mediante el puente nativo del proyecto del autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision NCNN.
-- Latencia y throughput: no disponibles; no se publican cifras de FPS ni de tiempo de inferencia por dispositivo.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con ficheros `.bin` de entre 5,25 y 5,76 MB, el modelo es muy ligero y puede ejecutarse en la memoria compartida de móviles y CPUs ARM NEON, además de GPUs Vulkan.
+- GPU recomendadas: no especifica GPU de escritorio. El objetivo declarado son dispositivos Android con soporte Vulkan (GPU móvil) y CPUs ARM NEON.
+- Cabe en GPU de consumo: no hay datos para GPUs de escritorio (RTX, A100, H100). En MOVIL/edge sí cabe con holgura, dado el tamaño del binario.
+- Opciones de despliegue: NCNN (librería C++ en Android mediante `ncnn-android-yolo11`), integración con Flutter y `opencv-mobile`; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no son aplicables a un modelo de visión CNN.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Tareas | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros (aprox.) | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO11n NCNN Mobile Suite (este) | Aprox. 5,0-5,8 MB por tarea | Deteccion, segmentacion, pose, clasificacion, OBB | NCNN | AGPL-3.0 | Hugging Face y GitHub del autor |
-| YOLO11n original (Ultralytics) | Misma arquitectura nano | Deteccion, segmentacion, pose, clasificacion, OBB | PyTorch (`.pt`) | AGPL-3.0 | Repositorio de Ultralytics |
-| ncnn-android-yolo11 (nihui) | Conversiones NCNN de YOLO11 | Deteccion y decodificadores multi-tarea | NCNN | Segun proyecto (no disponible en detalle) | GitHub de nihui |
-| YOLOv8n (Ultralytics) | Variante nano equivalente | Deteccion, segmentacion, pose, clasificacion, OBB | PyTorch, exportable a NCNN/ONNX | AGPL-3.0 | Repositorio de Ultralytics |
+| YOLO11n NCNN Mobile Suite (esta ficha) | no disponible explícitamente; PCK de 5,2-5,8 MB | n/a (visión) | sin benchmarks publicados en el repo | AGPL-3.0 | Hugging Face y GitHub del autor |
+| Ultralytics YOLO11n oficial (PyTorch) | 2,6 M (familia YOLO11n, dato habitual de Ultralytics; no verificado en esta fuente) | n/a | métricas COCO publicadas por Ultralytics | AGPL-3.0 | ultralytics/ultralytics en GitHub |
+| nihui/ncnn-android-yolo11 | pesos YOLO11n convertidos a NCNN | n/a | depende de la variante | AGPL-3.0 (en la repo de nihui) | GitHub nihui/ncnn-android-yolo11 |
+| YOLOv8n NCNN (variante anterior) | similar, familia nano | n/a | sin datos en esta fuente | AGPL-3.0 | pesos disponibles vía Ultralytics |
 
-La comparativa se limita a lo que la informacion disponible permite afirmar: el paquete redistribuye pesos YOLO11n ya convertidos, por lo que su rendimiento intrinseco es el de YOLO11n; la diferencia frente a las alternativas es el empaquetado conjunto de las cinco tareas en NCNN con hashes verificables y soporte Android/Flutter.
+Nota: los parámetros y métricas de las alternativas no se han podido verificar en la información proporcionada; se indican como referencia de categoría y deben contrastarse con las fichas oficiales.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso comercial en productos distribuidos o en servicios en red exige cumplir con las obligaciones de la AGPL (publicar el codigo fuente derivado), lo que puede ser un obstaculo para integraciones propietarias.
-- El repositorio es una redistribucion de pesos de terceros (Ultralytics y nihui); el publicador no aporta datos de entrenamiento propios ni metricas de evaluacion, por lo que la calidad del modelo depende enteramente de los pesos originales de YOLO11n.
-- Riesgo de alucinacion en deteccion: como todo detector, puede producir falsos positivos y falsos negativos, especialmente con objetos pequenos, oclusiones o dominios distintos a los datos de entrenamiento de Ultralytics.
-- Sin datos de cuantizacion: no se ofrecen variantes int8 o fp16, lo que limita el control fino sobre el equilibrio precision/rendimiento en dispositivos de gama baja.
-- Idiomas declarados (en, ar) no implican procesamiento de texto; el modelo no es multilingue en el sentido de un LLM. La etiqueta de idioma es meramente descriptiva.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, y tamano de repo de 0,0 GB declarado; conviene verificar la integridad de los ficheros mediante los SHA-256 publicados antes de usarlos en produccion.
-- No se documentan requisitos minimos de version de Vulkan, de Android ni de Flutter, lo que puede complicar la portabilidad a dispositivos antiguos.
-- La fecha de creacion y actualizacion del repositorio indicada en la informacion (diciembre de 2026) es posterior a la fecha actual; conviene tratar esos metadatos con cautela.
+- Licencia AGPL-3.0: el uso comercial en productos distribuidos exige cumplir las obligaciones de copyleft y publicar el código derivado; no es una licencia permisiva como Apache-2.0 o MIT.
+- Los pesos originales son de Ultralytics, sujetos también a su propia política de licencia AGPL-3.0; el repositorio solo redistribuye y convierte, no concede licencia distinta.
+- El repositorio ocupa 0,0 GB y declara 0 descargas y 2 likes; no hay evidencia pública de validación en producción más allá de la documentación del autor.
+- No se documentan resultados de benchmarks propios; las cifras de precisión/velocidad deben obtenerse del proyecto original de Ultralytics o de mediciones del usuario.
+- Los idiomas `en` y `ar` en los metadatos se refieren a la documentación/etiquetas del repositorio, no al idioma del modelo; las clases detectadas corresponden al dataset COCO por defecto y pueden limitar la cobertura en dominios específicos.
+- No se especifican umbrales de confianza, tamaño de entrada ni NMS por defecto en la model card, por lo que el usuario debe configurarlos en la integración.
+- Al ser un modelo de visión de la familia nano, su precisión en objetos pequeños, oclusiones o escenas densas será inferior a variantes más grandes de YOLO11 (s/m/l/x); no hay datos comparativos en esta fuente.
+- Riesgo de alucinación no aplica como en LLM, pero sí existe riesgo de falsos positivos y de detección de objetos no presentes cuando la confianza es baja.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tahadhiab/yolo11-ncnn-mobile-suite
-- Repositorio fuente: https://github.com/tahadeab-ai/yolo11-vision-studio
+- Repositorio de origen: https://github.com/tahadeab-ai/yolo11-vision-studio
 - Release de pesos: https://github.com/tahadeab-ai/yolo11-vision-studio/releases/tag/weights-v1.0.0
-- Registro OTA de ModelOps: https://github.com/tahadeab-ai/edge-modelops-registry
+- Registro OTA ModelOps: https://github.com/tahadeab-ai/edge-modelops-registry
 - ncnn-android-yolo11 (nihui): https://github.com/nihui/ncnn-android-yolo11
 - Tencent NCNN: https://github.com/Tencent/ncnn
-- opencv-mobile (nihui): https://github.com/nihui/opencv-mobile
+- opencv-mobile: https://github.com/nihui/opencv-mobile
 - Ultralytics: https://github.com/ultralytics/ultralytics
-- Contacto del autor: tahadeab60@gmail.com
+- Contacto: tahadeab60@gmail.com

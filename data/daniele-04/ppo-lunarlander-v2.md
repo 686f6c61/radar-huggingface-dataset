@@ -2,107 +2,105 @@
 
 ## Resumen
 
-`ppo-LunarLander-v2` es un agente de aprendizaje por refuerzo profundo (deep reinforcement learning) entrenado con el algoritmo PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3. Lo publica el usuario Daniele-04 en Hugging Face como solución al entorno `LunarLander-v2` de Gymnasium, el clásico problema de control de un módulo lunar con 8 variables de estado y 4 acciones discretas (no encender motor, orientar a la izquierda, orientar a la derecha, propulsar).
+`Daniele-04/ppo-LunarLander-v2` es una política de aprendizaje por refuerzo profundo entrenada con el algoritmo PPO (Proximal Policy Optimization) de Stable-Baselines3 para resolver el entorno LunarLander-v2 de Gymnasium. El objetivo del entorno es controlar un módulo lunar en 2D y aterrizarlo de forma estable entre dos banderas, con recompensa terminal de +100 por aterrizaje exitoso. El autor, Daniele-04, publica el modelo como parte de un curso de Deep RL, junto con notebooks, registros de vuelo y scripts de evaluación reproducibles.
 
-No se trata de un modelo de lenguaje ni de una red neuronal de gran tamaño: es una política de control (actor) con dos capas densas de 64 unidades y activación tanh, entrenada durante 9.830.400 pasos de entorno en tres fases sucesivas de ajuste fino. Su relevancia es fundamentalmente educativa y de referencia: sirve como ejemplo reproducible de un agente PPO que supera con holgura el umbral de 200 puntos exigido por el curso de Deep RL de Hugging Face, con una tasa de aterrizaje exitoso del 99,6 % en 256 episodios de test independiente.
+La relevancia de este artefacto es acotada pero precisa: no es un modelo de lenguaje, sino una política pequeña (red MLP de dos capas de 64 unidades tanh, unos pocos miles de parámetros) que se usa como referencia educativa y como caso de estudio de evaluación rigurosa en RL. El autor reporta un retorno medio de 289,07 con desviación típica poblacional de 16,55 en la evaluación del curso (10 episodios) y una tasa de aterrizaje de 9.998/10.000 episodios en una prueba retenida. Es relevante ahora porque documenta el bucle completo de entrenamiento, selección y validación con datos brutos.
 
-El repositorio tiene un tamaño práctico de 0,0 GB (pesos muy ligeros), licencia no especificada y no declara idiomas ni pipeline de NLP: su pipeline es `reinforcement-learning`.
+El repositorio es muy ligero (0,0 GB según Hugging Face), con 43 descargas y 0 likes en el momento de la consulta, creado el 23 de diciembre de 2026 y actualizado el mismo día.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor PPO con dos capas densas de 64 unidades y activacion tanh (política y función de valor) |
-| Parametros totales | no disponible (red muy pequena; el autor no publica el recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; observacion de 8 variables por paso) |
-| Tipos de cuantizacion | no disponible (no se distribuye en formatos cuantizados; se carga como `.zip` de Stable-Baselines3) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `.zip` de Stable-Baselines3 (`ppo-LunarLander-v2.zip`), cargable con `PPO.load` |
+| Arquitectura | MLP de dos capas ocultas de 64 unidades con activación tanh (política PPO actor-crítico) |
+| Parametros totales | No disponible (red muy pequeña; no se declara el recuento exacto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica: entrada de vector de observación de 8 variables de estado por paso; límite de episodio de 1.000 pasos |
+| Tipos de cuantizacion | No aplica (política RL, no modelo de lenguaje) |
+| Idiomas soportados | No aplica (no procesa texto; los notebooks de la card están en italiano) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible en la información proporcionada (el autor ofrece `ppo-LunarLander-v2.zip`); librería `stable-baselines3` |
 
 ## Arquitectura y entrenamiento
 
-El agente es un PPO estándar de Stable-Baselines3 con una política MLP de dos capas de 64 unidades y activación tanh. El entorno es el `LunarLander-v2` por defecto de Gymnasium, con límite de 1.000 pasos por episodio, sin escalado de recompensas, sin lógica de acción personalizada en despliegue y sin cambios en la física. El autor indica que también probó variantes con reflexión horizontal y refinamiento CMA-ES del actor, pero el checkpoint ganador usa únicamente PPO.
+La política es una red neuronal de dos capas ocultas con 64 unidades tanh por capa que selecciona las cuatro acciones discretas del entorno LunarLander-v2 (no hacer nada, encender motor izquierdo, encender motor principal, encender motor derecho) a partir de los ocho valores del vector de observación. El entrenamiento se realizó con PPO en Stable-Baselines3, con evaluación determinista de las predicciones en todo el proceso de validación.
 
-El entrenamiento se realizó en CPU en tres fases encadenadas, cada una cargando los pesos de política y valor de la anterior y reiniciando el optimizador:
+El agente original se entrenó durante 9.830.400 pasos. Dos etapas posteriores de ajuste fino aportaron 4.456.448 y 5.767.168 pasos adicionales en la línea de descendencia seleccionada. El ajuste fino modificó la frecuencia con la que el simulador muestrea condiciones iniciales difíciles; la física, las recompensas y el límite de 1.000 pasos por episodio se mantuvieron sin cambios. La selección de etapas se decidió usando un conjunto de regresión de 3.072 vuelos, por lo que ese conjunto no constituye evidencia independiente de generalización.
 
-- Fase 1: 3.014.656 pasos de entorno, semilla 84731, 16 entornos, 1024 pasos por rollout por entorno, batch size 256, 8 épocas, γ = 0,995, GAE λ = 0,97, coeficiente de entropía 0,003, learning rate de 0,0007 a 7e-05 programado sobre 3.145.728 pasos.
-- Fase 2: 4.194.304 pasos, semilla 11693, 16 entornos, 1024 pasos por rollout, batch size 256, 6 épocas, γ = 0,9995, GAE λ = 0,965, entropía 0,0006, learning rate de 0,00032 a 3,5e-05.
-- Fase 3: 2.621.440 pasos, semilla 32610, 16 entornos, 1024 pasos por rollout, batch size 256, 5 épocas, γ = 0,9995, GAE λ = 0,965, entropía 0,0003, learning rate de 0,000145 a 1,8e-05.
-
-La selección de checkpoint se hizo con 32 episodios de desarrollo y una comparación final de 44 candidatos sobre los mismos 256 episodios de selección. El presupuesto de entrenamiento, las semillas y varios hiperparámetros cambiaron a la vez, por lo que el autor advierte que la mejora de 241,48 (mejor checkpoint con ajustes del curso) a 269,09 (agente seleccionado) no puede atribuirse a un único cambio.
+Conjuntos de evaluación declarados por el autor: evaluación del curso (10 episodios), control previo (256 episodios), regresión (3.072 episodios, usado en la selección) y prueba retenida (10.000 episodios). La prueba retenida mezcló 6.666 arranques sin filtrar, 1.667 arranques difíciles hacia abajo y 1.667 arranques difíciles hacia arriba, por lo que la tasa agregada depende de esa mezcla.
 
 ## Capacidades
 
-- Control continuo de un módulo lunar a partir de 8 variables de estado (posición, velocidad, ángulo, velocidad angular, contacto con las patas).
-- Selección de 4 acciones discretas: no encender motor, orientar a la izquierda, orientar a la derecha y propulsar.
-- Aterrizaje estable con recompensa positiva: 255 de 256 episodios exitosos en el test independiente.
-- Política determinista (`deterministic=True`) reproducible con semillas fijas.
-- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión, tool calling, agentes multi-paso ni capacidades multilingües: es exclusivamente un agente de control para `LunarLander-v2`.
-- No tiene modo de pensamiento (thinking) ni etiquetas think.
+- Control de política en el entorno LunarLander-v2: selección de las cuatro acciones discretas a partir de 8 variables de estado.
+- Inferencia determinista con PPO (modo de evaluación de las predicciones).
+- Aterrizaje exitoso en 10/10 episodios en la evaluación del curso y 9.998/10.000 en la prueba retenida declarada.
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, código, matemáticas, visión, audio ni tool calling.
+- No soporta tool calling ni function calling.
+- No está diseñado para agentes de propósito general ni razonamiento multi-paso fuera del bucle del simulador.
+- Multilingüismo no aplica: no hay interfaz de texto; el material asociado (notebook en italiano) está en italiano.
 
 ## Casos de uso
 
-- Docencia y laboratorios de deep RL: el agente sirve como referencia funcional para la unidad 1 del curso de Deep RL de Hugging Face, con notebook en italiano y scripts de evaluación reproducibles.
-- Validación de pipelines de entrenamiento PPO: al cargarse con `PPO.load` y evaluarse con `evaluate.py`, permite comprobar que un entorno y una instalación de Stable-Baselines3 funcionan correctamente antes de escalar a problemas mayores.
-- Reproducción de experimentos: el protocolo (`protocol.json`) y la comparación de selección (`selection.json`) permiten replicar la metodología de evaluación con 256 episodios y semillas disjuntas.
-- Generación de vídeos de demostración: `replay.py` produce un MP4 del primer episodio del curso (semilla 940000) a la tasa de fotogramas nativa del simulador, útil para material divulgativo.
-- Línea base para comparar algoritmos: su recompensa media de 288,65 ± 16,95 frente a una política aleatoria (−191,61 ± 112,39) sirve como referencia al evaluar SAC, DQN o CMA-ES en el mismo entorno.
-- Estudio de ajuste fino por fases: las tres fases documentadas con hiperparámetros concretos permiten analizar el efecto de cambiar γ, λ y el learning rate sobre la estabilidad de la política.
-- Pruebas de regresión de entornos Gymnasium: la nota del autor sobre la diferencia de 0,001 en el paso 126 de la semilla 730073 y la corrección de reseteo introducida en v3 son útiles para validar versiones del simulador.
+- Docencia de refuerzo profundo: el repositorio incluye notebook, `evaluate.py`, `results.json` y `flights.csv` para que el alumno reproduzca la evaluación con los comandos indicados y compare retornos por episodio.
+- Reproducibilidad de experimentos PPO: el autor documenta pasos totales, etapas de ajuste fino, pesos con SHA-256 y comparación emparejada (`comparison.json`), un ejemplo útil de trazabilidad en RL.
+- Evaluación de generalización de políticas: la división entre conjunto de selección (3.072 vuelos) y prueba retenida (10.000) sirve como plantilla metodológica para detectar sobreajuste a condiciones iniciales concretas.
+- Análisis de condiciones iniciales difíciles: la prueba incluye arranques hacia abajo y hacia arriba; se puede estudiar el impacto de cada grupo en la tasa de éxito agregada.
+- Integración en entornos de simulación con Gymnasium y Stable-Baselines3: la política se carga como `PPO.load` desde el archivo zip del autor.
+- Referencia para entrenamiento asíncrono o distribuido de PPO a pequeña escala: el desglose de pasos por etapa permite dimensionar presupuestos de entrenamiento.
+- Benchmarking de comparación emparejada: el par de políticas (intermedio 256/256 frente al final 9.998/10.000) permite ensayar métricas emparejadas y análisis de recuperación de fallos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados por Hugging Face):
+Datos declarados por el autor en la model card y en el `model-index`:
 
-| Evaluacion | Episodios | Recompensa media | Desviacion tipica poblacional | Media − DT | Aterrizajes |
-|---|---:|---:|---:|---:|---:|
-| Curso, determinista | 10 | 288,65 | 16,95 | 271,70 | 10/10 |
-| Test independiente, determinista | 256 | 289,68 | 23,39 | 266,29 | 255/256 |
-| Politica aleatoria uniforme, mismas semillas | 256 | −191,61 | 112,39 | −304,00 | 0/256 |
+| Episodios | Aterrizajes | Retorno medio | DE poblacional | Media menos DE |
+|---|---|---|---|---|
+| Curso | 10/10 | 289,0715 | 16,5457 | 272,53 |
+| Control previo | 256/256 | 291,3100 | 18,7116 | 272,60 |
+| Regresión | 3.072/3.072 | 297,3423 | 19,8535 | 277,49 |
+| Prueba retenida | 9.998/10.000 | 297,5102 | 20,2759 | 277,23 |
 
-Datos adicionales del test independiente: mediana de retorno 290,02, percentil 5 de 258,54, un choque y ningún timeout. Un bootstrap por percentiles con 5.000 remuestras sobre los 256 episodios da un intervalo del 95 % de 256,28 a 273,72 para media menos desviación típica. El verificador del curso resta los dos valores redondeados a dos decimales y exige al menos 200 puntos.
+Métricas del `model-index`: tarea `reinforcement-learning`, dataset `LunarLander-v2`, `mean_reward` = 289,0715017 +/- 16,545717232318893, con `verified: false`.
+
+El autor indica que la política de comparación (intermedia, 256/256) aterrizó 9.990 veces en el mismo conjunto; la política final recuperó los diez fallos y falló en dos arranques distintos. La evaluación usa predicciones PPO deterministas y retornos sin redondear. No hay benchmark comparativo frente a otros modelos publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el agente se ejecuta en CPU y los pesos ocupan una fracción mínima de disco (repositorio de 0,0 GB).
-- GPU recomendadas: no se requiere GPU; el autor entrenó y evaluó en CPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no aporta ventaja significativa.
-- Cabe en cualquier equipo consumer, incluido un portátil sin GPU dedicada.
-- Despliegue: carga con `stable_baselines3.PPO.load("ppo-LunarLander-v2.zip", device="cpu")` y el entorno `gymnasium.make("LunarLander-v2")`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no publicados. El autor indica que la reproducción completa de los 256 episodios en el mismo orden reprodujo todos los registros en la máquina de entrenamiento, con una única diferencia de 0,001 en el paso 126 de la semilla 730073.
-- Entorno recomendado: Python 3.12, PyTorch 2.8.0 (build CPU), Gymnasium 0.29.1 fijado por compatibilidad con el entorno v2 del curso.
+- VRAM estimada para inferencia: muy baja, dado que la red es un MLP de dos capas de 64 unidades y la entrada es un vector de 8 valores; el recuento exacto de parámetros no está declarado.
+- GPU recomendadas: innecesarias. La evaluación se reproduce con PyTorch 2.8.0 en modo CPU (`--index-url https://download.pytorch.org/whl/cpu`).
+- Cabe en cualquier GPU de consumo y también en CPU; no compite con modelos grandes por memoria.
+- Opciones de despliegue: carga mediante `stable-baselines3` (`PPO.load`) y evaluación con el script `evaluate.py` del repositorio; no está destinado a vLLM, llama.cpp, Ollama ni TGI, que son servidores de inferencia para modelos de lenguaje.
+- Latencia y throughput: no disponibles; la carga computacional es una pasada de MLP por paso, con episodios limitados a 1.000 pasos en el simulador.
+- Tamaño del repositorio: 0,0 GB en Hugging Face; el autor ofrece `ppo-LunarLander-v2.zip` como descarga separable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / observacion | Rendimiento en LunarLander-v2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Daniele-04/ppo-LunarLander-v2 | Red MLP 64×64 (recuento no publicado) | 8 variables de estado, 4 acciones | 288,65 ± 16,95 (10 episodios); 289,68 ± 23,39 (256 episodios) | no disponible | Hugging Face, formato `.zip` SB3 |
-| Agente de referencia del curso Deep RL de Hugging Face | no disponible | 8 variables de estado, 4 acciones | Umbral de aprobado: 200 puntos | no disponible | Hugging Face Spaces / curso |
-| Politica aleatoria uniforme | 0 | 8 variables de estado, 4 acciones | −191,61 ± 112,39 | no aplica | Línea base del entorno |
+No se dispone de una comparativa publicada en la información proporcionada. Se indica a continuación el único comparador con datos explícitos en la model card:
 
-No se han identificado en la información disponible otros checkpoints comparables de PPO para `LunarLander-v2` con métricas publicadas.
+| Modelo | Aterrizajes en prueba retenida | Retorno medio | Contexto / entorno | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Daniele-04/ppo-LunarLander-v2 (final) | 9.998/10.000 | 297,5102 | LunarLander-v2, 1.000 pasos | No disponible | Hugging Face |
+| Política intermedia 256/256 del mismo autor | 9.990/10.000 | No disponible | LunarLander-v2 | No disponible | En el mismo repositorio |
+| Otros agentes PPO para LunarLander-v2 | No disponible | No disponible | LunarLander-v2 | No disponible | No se ha verificado |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta tool calling ni agentes.
-- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
-- El rendimiento está acotado al entorno `LunarLander-v2` con la física y las recompensas por defecto; no hay evidencia de generalización a otras variantes ni a `LunarLanderContinuous`.
-- La recompensa media depende de la versión de Gymnasium: el autor fija 0.29.1 y advierte de que la corrección de reseteo de mundo de la v3 afecta a la reproducibilidad.
-- El orden de las semillas influye en la reproducción: cambiar el orden puede alterar resultados (diferencia observada de 0,001 en la semilla 730073, paso 126).
-- El autor reconoce que el presupuesto de entrenamiento, las semillas y varios hiperparámetros cambiaron simultáneamente entre fases, por lo que la mejora respecto al mejor checkpoint del curso no es atribuible a una sola variable.
-- Los resultados del model-index están marcados como `verified: false`: son datos declarados por el autor, no verificados por la plataforma.
-- El intervalo de confianza del bootstrap describe la variación entre episodios para unos pesos fijos; reentrenar puede añadir variación adicional.
-- Sesgos conocidos: no disponibles.
+- Licencia no declarada: no hay información sobre permisos de uso comercial, redistribución ni atribución.
+- El conjunto de regresión (3.072 vuelos) se empleó para decidir si continuar el entrenamiento, por lo que no ofrece evidencia independiente de generalización.
+- La tasa de éxito de la prueba retenida depende de la composición muestral (6.666 arranques sin filtrar, 1.667 difíciles hacia abajo, 1.667 difíciles hacia arriba); campañas con otra mezcla pueden dar tasas distintas.
+- La política se ajustó a un entorno concreto (física, recompensas y límite de 1.000 pasos fijos); no se declara transferencia a variantes de LunarLander o a otros entornos.
+- La métrica `mean_reward` del `model-index` está marcada como `verified: false`; se basa en 10 episodios con DE de 16,55, por lo que la media menos DE (272,53) es una referencia mejor de estabilidad que la media sola.
+- No hay capacidades de lenguaje ni de agentes fuera del bucle del simulador; no es utilizable como modelo de chat, código o visión.
+- El repositorio tiene 43 descargas y 0 likes en la fecha consultada, con un tamaño declarado de 0,0 GB que no permite inferir el volumen de pesos sin descargar el zip.
+- El material auxiliar está parcialmente en italiano (notebook y comentarios), lo que puede afectar a la lectura por terceros.
+- La reproducibilidad declarada depende de versiones concretas (PyTorch 2.8.0 y `requirements.txt`) y de un entorno Python 3.12.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Daniele-04/ppo-LunarLander-v2
-- Pesos descargables: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/resolve/main/ppo-LunarLander-v2.zip?download=true
-- Vídeo de repetición: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/resolve/main/replay.mp4
-- Notebook en italiano: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/blob/main/LunarLander.ipynb
-- Protocolo de evaluación: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/blob/main/protocol.json
-- Comparación de selección: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/blob/main/selection.json
-- Curso de Deep RL de Hugging Face, unidad 1: https://huggingface.co/learn/deep-rl-course/unit1/hands-on
-- Verificador del curso: https://huggingface.co/spaces/ThomasSimonini/Check-my-progress-Deep-RL-Course/blob/main/app.py
-- Historial de versiones de LunarLander en Gymnasium: https://gymnasium.farama.org/environments/box2d/lunar_lander/#version-history
+- Comprobador del curso (Space): https://huggingface.co/spaces/ThomasSimonini/Check-my-progress-Deep-RL-Course
+- Reproducción con el vídeo de vuelo: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/resolve/main/replay.mp4
+- Notebook de evaluación: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/blob/main/LunarLander.ipynb
+- Notebook de entrenamiento (historial): https://huggingface.co/Daniele-04/ppo-LunarLander-v2/blob/3ebc7606debeee2598d561a9f2759abeb5aa01c9/LunarLander.ipynb
+- Descarga de pesos: https://huggingface.co/Daniele-04/ppo-LunarLander-v2/resolve/main/ppo-LunarLander-v2.zip
+- Documentación de Stable-Baselines3: https://stable-baselines3.readthedocs.io/

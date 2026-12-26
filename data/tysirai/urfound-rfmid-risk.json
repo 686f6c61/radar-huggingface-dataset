@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": 1538,
   "parameters_human": "1538",
@@ -40,6 +40,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc",
+      "value": 98.28
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "accuracy",
+      "value": 94.38
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "balanced_accuracy",
+      "value": 92.33
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "f1_macro",
+      "value": 91.64
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid-risk@v1 average",
+      "metric": "accuracy, average",
+      "value": 94.38
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid-risk@v1 average",
+      "metric": "auroc, average",
+      "value": 98.28
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid-risk@v1 average",
+      "metric": "balanced_accuracy, average",
+      "value": 92.33
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid-risk@v1 average",
+      "metric": "f1_macro, average",
+      "value": 91.64
+    }
+  ],
   "sources": []
 }

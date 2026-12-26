@@ -5,7 +5,7 @@
   "author": "sidhrth",
   "url": "https://huggingface.co/sidhrth/BI-1s",
   "created_at": "2026-11-29T18:53:09.000Z",
-  "updated_at": "2026-12-14T11:16:39.000Z",
+  "updated_at": "2026-12-25T22:33:33.000Z",
   "license": "lfm-open-license-v1.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1943,
+  "downloads_30d": 2159,
   "trending_score": 0,
   "parameters": 1170340608,
   "parameters_human": "1.17B",

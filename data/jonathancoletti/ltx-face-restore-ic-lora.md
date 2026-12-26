@@ -1,81 +1,77 @@
 # JonathanColetti/ltx-face-restore-ic-lora
 
 ## Resumen
+`ltx-face-restore-ic-lora` es un adaptador LoRA de tipo IC-LoRA (in-context LoRA) para el modelo de vídeo LTX-2.5 de Lightricks, orientado a la restauración de rostros en vídeo. Lo publica el usuario JonathanColetti y se distribuye a través de Hugging Face como repo de 8,2 GB asociado al pipeline `video-to-video`, lo que indica que el adaptador se aplica sobre una generación vídeo-a-vídeo condicionada, reorientando la salida del modelo base hacia la reconstrucción de rostros degradados.
 
-`JonathanColetti/ltx-face-restore-ic-lora` es un adaptador LoRA de tipo IC-LoRA (in-context LoRA) para el modelo de generacion de video Lightricks/LTX-2.5, publicado por el usuario JonathanColetti. Su proposito es la restauracion de rostros en video: se aplica sobre el modelo base para mejorar la fidelidad facial en tareas de video-to-video, corrigiendo artefactos, borrosidad o perdida de identidad en caras dentro de secuencias de video.
+El problema que aborda es el de la restauración facial en vídeo: rostros borrosos, comprimidos o deteriorados que se mantienen fotograma a fotograma. Al ser un LoRA sobre LTX-2.5, no introduce un modelo nuevo, sino que reutiliza el conocimiento de vídeo del modelo base y añade el comportamiento de restauración mediante pesos de bajo rango, lo que reduce los requisitos de almacenamiento y entrenamiento.
 
-El adaptador se distribuye como un repositorio de 8,1 GB en Hugging Face, con acceso restringido (gated): es necesario aceptar las condiciones de la licencia LTX-2.x Community License Agreement antes de descargarlo. El pipeline asociado es `video-to-video` y el modelo base declarado es `Lightricks/LTX-2.5`.
+Su relevancia es limitada y muy especializada: el repo tiene 0 descargas y 2 likes en la fecha de consulta, y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face. No se han publicado especificaciones detalladas de arquitectura, parámetros, contexto ni datos de entrenamiento en la información disponible.
 
-La relevancia de este adaptador radica en que ofrece una via ligera de especializacion sobre un modelo de video ya existente, sin reentrenar el modelo completo, orientada a un problema concreto y frecuente en pipelines de generacion y postproduccion de video: la degradacion de rostros. La informacion publica disponible no incluye detalles sobre arquitectura interna del adaptador, datos de entrenamiento ni resultados de benchmarks.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (IC-LoRA) sobre Lightricks/LTX-2.5 (arquitectura exacta del modelo base: no disponible) |
-| Parametros totales | No disponible (tamano del repo: 8,1 GB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA sobre modelo base Lightricks/LTX-2.5 (arquitectura del base no disponible) |
+| Parámetros totales | No disponible (adaptador LoRA; el base no especificado) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | LTX-2.x Community License Agreement (`license:other` en Hugging Face) |
-| Formato de pesos | No disponible |
+| Licencia | LTX-2.x Community License Agreement (`license:other`, `ltx-2.x-community-license-agreement`) |
+| Formato de pesos | No disponible (repo de 8,2 GB, pesos LoRA) |
 
 ## Arquitectura y entrenamiento
+Se trata de un adaptador LoRA de tipo IC-LoRA aplicado sobre Lightricks/LTX-2.5, un modelo de generación de vídeo. El prefijo "IC" (in-context) sugiere que la condición se introduce en el contexto del modelo, junto con la entrada vídeo-a-vídeo, para que la restauración facial se guíe por información de referencia. No obstante, no se proporcionan detalles sobre la arquitectura interna del adaptador, el rango del LoRA, las capas objetivo ni el esquema de condicionamiento.
 
-El artefacto es un adaptador IC-LoRA destinado al modelo base Lightricks/LTX-2.5, orientado a video-to-video. El modelo se presenta como especializacion en restauracion facial en video (`face-restoration`, `video-restoration`). No se dispone de informacion publica sobre el numero de capas adaptadas, rango del LoRA, hiperparametros de entrenamiento ni esquema de congelado de parametros del modelo base.
-
-El repositorio referencia el dataset `JonathanColetti/ltx-face-restore-pairs`, presumiblemente compuesto por pares de video o fotogramas degradados y restaurados utilizados para el entrenamiento del adaptador. No se han publicado datos sobre numero de tokens, horas de video, composicion del dataset, ni sobre el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional mas alla del propio esquema IC-LoRA.
+El entrenamiento se asocia al dataset `JonathanColetti/ltx-face-restore-pairs`, que por su nombre indica pares de vídeo/rostros (degradados y restaurados) usados para el ajuste supervisado. No se han publicado el número de pasos de entrenamiento, la composición del dataset, la resolución, la duración de los clips, ni si hubo etapas de RLHF, DPO o preferencias humanas. Tampoco se documentan innovaciones técnicas específicas más allá del propio uso de IC-LoRA sobre el modelo base.
 
 ## Capacidades
-
-- Restauracion de rostros en video dentro de un pipeline video-to-video sobre LTX-2.5.
-- Mejora de fidelidad facial en secuencias generadas o degradadas (reduccion de artefactos y borrosidad en caras).
-- Aplicacion como adaptador ligero sobre el modelo base, sin necesidad de reentrenar el modelo completo.
-- Pipeline declarado en Hugging Face: `video-to-video`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Restauración de rostros en vídeo mediante adaptación del modelo base de vídeo-a-vídeo.
+- Procesamiento de entrada de vídeo y generación de vídeo de salida condicionado, compatible con el pipeline `video-to-video`.
+- Reutilización del modelo base LTX-2.5 para capacidades de generación de vídeo; las capacidades concretas del base no se detallan en la información disponible.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües.
+- No se documentan modos especiales (thinking mode, audio, etc.).
 
 ## Casos de uso
-
-- Postproduccion de video generado por IA: aplicar el adaptador sobre clips producidos con LTX-2.5 para corregir rostros deformados o con identidad inestable antes de su entrega final.
-- Restauracion de material de archivo digitalizado: pasar secuencias antiguas o de baja resolucion por el pipeline video-to-video para mejorar la definicion de los rostros en primeros planos.
-- Limpieza de video de vigilancia o grabaciones de baja calidad: mejorar la legibilidad facial en planos donde la cara es el elemento critico para la revision humana.
-- Flujos de doblaje y sincronizacion labial: restaurar el rostro tras procesos de retoque o reemplazo facial para mantener coherencia visual en el resultado final.
-- Prototipado de efectos en publicidad y contenido social: generar variantes de un clip con caras restauradas para evaluar calidad antes de invertir en renderizado completo.
-- Investigacion en restauracion de video: usar el adaptador como linea base reproducible sobre LTX-2.5 para comparar tecnicas de restauracion facial en tareas video-to-video.
+- Restauración de material de archivo: aplicar el LoRA en un flujo vídeo-a-vídeo para mejorar rostros de clips históricos o comprimidos, manteniendo la coherencia temporal que aporta el modelo base de vídeo.
+- Post-procesado de vídeo de cámaras de vigilancia o baja calidad: reconstruir rasgos faciales deteriorados en secuencias con pérdida de detalle, siempre dentro de los límites de uso de la licencia comunitaria.
+- Mejora de metraje de dispositivos móviles o grabaciones de baja resolución: usar pares de ajuste para recuperar definición facial en clips de redes sociales antes de su publicación o edición.
+- Revisión de contenido en producción audiovisual: aplicar restauración facial selectiva en planos donde el rostro aparece degradado por compresión, integrando el adaptador en un pipeline de vídeo-a-vídeo existente sobre LTX-2.5.
+- Restauración de vídeo antiguo digitalizado: mejorar rostros en material analógico digitalizado de baja nitidez, condicionando la generación con el clip de entrada.
+- Investigación y experimentación en adaptadores IC-LoRA: servir como ejemplo de entrenamiento de LoRA in-context para vídeo, emparejado con el dataset `ltx-face-restore-pairs`.
+- Generación de vídeo asistida para maquetación de documentales: recuperar rostros en entrevistas con pérdida de calidad, siempre que el uso comercial esté permitido por la licencia LTX-2.x.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 8,1 GB, lo que da una cota inferior del espacio en disco necesario, no de la VRAM.
-- GPU recomendadas: no disponible. Al depender del modelo base Lightricks/LTX-2.5, los requisitos reales vendran determinados por el modelo base y por el pipeline de video-to-video.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible en la informacion proporcionada; al ser un adaptador sobre LTX-2.5, el despliegue dependera de las herramientas soportadas por el modelo base.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El adaptador pesa 8,2 GB en el repo, pero el requisito real depende del modelo base LTX-2.5 y de la cuantización, datos no especificados.
+- GPU recomendadas: no disponibles.
+- Capacidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan opciones específicas (vLLM, llama.cpp, Ollama, TGI) para este adaptador de vídeo; el pipeline declarado es `video-to-video`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se han identificado alternativas comparables en la información disponible. Como referencia estructural, el modelo base Lightricks/LTX-2.5 es la única comparación directa por dependencia, pero no se dispone de sus especificaciones ni de otros adaptadores de restauración facial en los datos proporcionados.
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores o modelos comparables de restauracion facial en video para establecer una comparativa fiable.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| JonathanColetti/ltx-face-restore-ic-lora | No disponible (LoRA) | No disponible | No disponible | LTX-2.x Community License | Gated |
+| Lightricks/LTX-2.5 (base) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Acceso restringido (gated): es obligatorio aceptar la LTX-2.x Community License Agreement en Hugging Face antes de poder descargar el adaptador.
-- Licencia `other` (LTX-2.x Community License Agreement): deben revisarse las restricciones de uso comercial y las condiciones de atribucion antes de emplearlo en produccion.
-- Al ser un LoRA sobre Lightricks/LTX-2.5, hereda las limitaciones, sesgos y riesgos de alucinacion del modelo base, que no se detallan en la informacion disponible.
-- No se documentan sesgos conocidos especificos del adaptador.
-- No se dispone de informacion sobre el dataset de entrenamiento (composicion, licencias de las imagenes o videos fuente), lo que impide evaluar posibles sesgos de representacion facial.
-- No se especifican limitaciones de contexto, idioma ni resolucion de video soportada.
-- El adaptador tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria publica de su calidad.
-- No hay benchmarks ni evaluaciones cuantitativas publicadas que respalden el rendimiento declarado.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo.
+- Licencia LTX-2.x Community License Agreement: el uso comercial está sujeto a las condiciones de dicha licencia, que deben revisarse antes de integrar el adaptador en producción.
+- No se documentan sesgos conocidos, pero al ser un modelo de generación de vídeo puede heredar sesgos del modelo base, que no se especifican.
+- Riesgo de alucinación facial: un adaptador de restauración genera rasgos faciales a partir de una entrada degradada; puede producir detalles no presentes en la fuente.
+- Sin datos sobre idiomas, longitud de contexto, cuantizaciones ni formatos de pesos; no se puede evaluar su despliegue offline ni su comportamiento multilingüe.
+- El adaptador depende por completo de Lightricks/LTX-2.5: sin el modelo base y el flujo de vídeo-a-vídeo del que forma parte, el LoRA no es utilizable.
+- No se han publicado benchmarks ni métricas de calidad de restauración; la evaluación empírica queda a cargo del usuario.
+- Repo con 0 descargas y 2 likes: no hay evidencia de uso comunitario ni de validación externa.
+- Uso en vídeo con rostros humanas: posible problemática de privacidad y consentimiento, particu­larmente en restauración de imágenes de personas identificables.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora
-- Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Dataset referenciado: https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs
+- [Hugging Face: JonathanColetti/ltx-face-restore-ic-lora](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora)
+- [Dataset: JonathanColetti/ltx-face-restore-pairs](https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs)
+- [Modelo base: Lightricks/LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5)

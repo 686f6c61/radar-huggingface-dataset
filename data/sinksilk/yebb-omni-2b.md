@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Yebb-Omni-2B es un modelo fundacional multimodal de 2.009.500.160 parámetros desarrollado por el usuario sinksilk y publicado bajo licencia Apache 2.0. Se presenta como el primer lanzamiento público de una familia "Yebb" construida desde cero en aproximadamente dos meses sobre 48 NPU Huawei Ascend 910B3, sin GPUs NVIDIA, cubriendo desde la curación de datos hasta el preentrenamiento, la extensión de contexto a 128K, el SFT multimodal y el RL verificable con GRPO.
+Yebb-Omni-2B es un modelo fundacional multimodales de código abierto publicado por Si Chen (sinksilk) bajo licencia Apache 2.0, desarrollado íntegramente desde cero en aproximadamente dos meses sobre 48 NPU Huawei Ascend 910B3 (sin GPU NVIDIA). Se trata de un modelo de 2.009 millones de parámetros con arquitectura híbrida local/global de 26 bloques Transformer, entrenado sobre unos 140B tokens y con una ventana de contexto nativa de 131K tokens.
 
-El modelo combina un backbone híbrido local/global de 26 bloques Transformer (18 capas de atención local en chunks de 4.096 tokens y 8 capas de atención global completa) con GQA 20Q/4KV, QK-Norm y un mecanismo de puerta sigmoide por cabeza. Incorpora un módulo desacoplado denominado OmniBridge de 21,9M de parámetros con proyectores de visión, audio y una cabeza de clic para GUI grounding, además de torres de percepción opcionales y "stripped" (visión de 331M y audio de 186M).
+El modelo destaca por su eficiencia de entrenamiento (menos del 2% del presupuesto de tokens respecto a la industria) y por un diseño modular denominado OmniBridge (21,9M de parámetros) que añade proyectores visual, de audio y de predicción de clics GUI a un backbone puramente textual. Incluye torres de percepción opcionales y "stripped" (visión 331,4M y audio 186,4M) que se cargan por separado.
 
-Su relevancia actual radica en la eficiencia de tokens: con unos 140.000 millones de tokens de preentrenamiento (menos del 2% de los presupuestos industriales típicos de 7T–36T), el autor reporta resultados superiores a Qwen1.5-1.8B-Chat, Qwen1.5-4B-Chat y UI-TARS-2B-SFT en todos los benchmarks de matemáticas y código evaluados, y mejoras notables en MATH-500 frente a Qwen2-VL-2B y Qwen2.5-Omni-3B.
+Su relevancia actual reside en que ofrece capacidades de razonamiento matemático, generación de código y grounding GUI con un modelo de 2B, superando a referencias como Qwen1.5-4B-Chat, UI-TARS-2B-SFT, Qwen2-VL-2B y Qwen2.5-Omni-3B en varios benchmarks de matemáticas y código pese a entrenarse con dos órdenes de magnitud menos de tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido local/global (26 bloques: 18 capas de atención local en chunks de 4.096 tokens + 8 capas de atención global en índices 0, 3, 7, 11, 15, 19, 23, 25), GQA 20Q/4KV con head_dim=128, QK-Norm, puerta sigmoide por cabeza, Value Anchor en capa 1 |
-| Parametros totales | 2.009.500.160 (backbone) + 21.905.408 (OmniBridge); torres de percepción opcionales: visión 331,4M y audio 186,4M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131K máximo (base 32K con YaRN 4x, theta=1e6); evaluación needle-in-a-haystack hasta 130K |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
-| Idiomas soportados | Inglés (en) y chino (zh); vocabulario BPE bilingüe propio de 65.536 tokens |
+| Arquitectura | Transformer híbrido local/global (18 capas de atención local de chunk 4K + 8 capas de atención global completa), QK-Norm, head-wise sigmoid output gating, L1 V-Anchor residual mixing |
+| Parámetros totales | 2.009.500.160 (backbone) + 21.905.408 (OmniBridge); torres de percepción opcionales: 331,4M visión + 186,4M audio |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 131K tokens (base 32K con YaRN 4×, θ=1e6); recall needle-in-a-haystack 119/120 |
+| Tipos de cuantización | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16); towers opcionales en `vision_tower.safetensors` y `audio_tower.safetensors` |
+| Formato de pesos | safetensors (BF16), código personalizado (`modeling_yebb_omni.py`, `trust_remote_code=True`) |
+
+Otros datos técnicos relevantes: atención GQA 20Q/4KV con `head_dim=128`, 26 capas, `D=2560`, `FF=7168`, sin bias, vocabulario BPE bilingüe de 65.536 tokens con embeddings atados (eficiencia china de 0,41 tok/char), codificación posicional 3D M-RoPE (pares 24/20/20 para t/h/w).
 
 ## Arquitectura y entrenamiento
 
-El backbone es un Transformer de 26 capas con dimensión oculta D=2560 y FFN=7168, sin sesgos, con embeddings atados (tied embeddings). La atención combina 18 capas locales que operan sobre chunks de 4.096 tokens y 8 capas globales de atención completa, con QK-Norm y una puerta sigmoide por cabeza que modula la salida. Las capas globales incorporan un Value Anchor residual en la capa 1. La codificación posicional usa 3D M-RoPE con 24/20/20 pares para t/h/w y extensión YaRN 4x con theta=1.000.000 para alcanzar 131K tokens.
+El backbone es un Transformer de 26 bloques con un patrón híbrido que combina 18 capas de atención local con chunk de 4.096 tokens y 8 capas de atención global completa en las posiciones 0, 3, 7, 11, 15, 19, 23 y 25. Incluye QK-Norm, una compuerta de salida sigmoidea por cabeza y una mezcla residual "Layer-1 V-Anchor" en las capas globales que preserva la recuperación a largo contexto durante el ajuste por refuerzo. La codificación posicional es 3D M-RoPE con extensión YaRN 4× y θ=1e6.
 
-El entrenamiento se realizó desde cero sobre unos 140.000 millones de tokens con un vocabulario BPE bilingüe propio de 65.536 tokens (eficiencia reportada de 0,41 tok/char en chino). El pipeline cubre preentrenamiento, extensión de contexto a 128K, SFT multimodal y RL verificable con GRPO en "active-zone". El módulo OmniBridge (21,9M parámetros) desacopla tres componentes: proyector visual (9,4M), proyector de audio (7,3M) y cabeza de clic GUI (5,1M, con pérdida de caja en intervalo 0..1000). Las torres de percepción se distribuyen por separado y "stripped" de pesos de terceros. En infraestructura, el autor reporta 53,05% de MFU sostenido, 602,7K tok/s activos (623,7K con varlen packing), p95/p50=1,017, 36,3 GB de HBM pico y reanudación atómica con 48 shards en FP32+AdamW.
+El entrenamiento se realizó desde cero en 48 NPUs Ascend 910B3 (6 nodos × 8) con aproximadamente 140B tokens, partiendo de un dataset bilingüe curado de código abierto (`open-source-bilingual-curated`). Posteriormente se aplicaron extensión de contexto a 128K, SFT multimodal y RL verificable con GRPO en "zona activa". No se menciona RLHF ni DPO. Sobre este backbone se añade el OmniBridge (21,9M), que comprende un proyector visual (9,4M), un proyector de audio (7,3M) y una cabeza de clic GUI (5,1M, con pérdida de caja en intervalo `0..1000`). La ingeniería de entrenamiento reporta 53,05% MFU sostenido, 602,7K tok/s activos sostenidos (623,7K con empaquetado compacto varlen), 36,3 GB de HBM pico y reanudación atómica en 48 shards.
 
 ## Capacidades
 
 - Generación de texto y razonamiento en inglés y chino.
-- Razonamiento matemático con formato de respuesta en caja (`\boxed{}`) y resolución paso a paso.
-- Generación de código y proxy de tareas tipo SWE (estructura de archivos, símbolos y diffs).
-- Contexto largo nativo de hasta 131K tokens con recuperación tipo needle-in-a-haystack (119/120 reportado).
-- Capacidades multimodales modulares mediante OmniBridge: proyección visual y de audio con torres opcionales.
-- GUI grounding: predicción de clics en intervalo 0..1000 mediante `predict_click_from_hidden(...)`.
-- Inyección de embeddings multimedia mediante `inject_media_embeds(...)`.
-- RL verificable (GRPO) aplicado al entrenamiento, con anclaje en las 8 capas globales para preservar el rendimiento en contexto largo.
-- Compatible con `transformers` y con endpoints (tag `endpoints_compatible`), requiriendo `trust_remote_code=True`.
+- Matemáticas: evaluación específica en GSM8K y MATH-500 con respuestas razonadas paso a paso y formato `\boxed{}`.
+- Generación y evaluación de código: HumanEval, MBPP, BigCodeBench y un proxy de SWE-bench Lite (estructura de archivos/símbolos/diff).
+- Contexto largo nativo hasta 131K tokens con recuperación fiable (119/120 en needle-in-a-haystack).
+- Multimodalidad opcional mediante torres de percepción "stripped" separadas: visión (331,4M) y audio (186,4M), inyectadas mediante `inject_media_embeds`.
+- GUI grounding: predicción de clics con `predict_click_from_hidden` en coordenadas `0..1000`.
+- Conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
+- RL verificable con GRPO en entrenamiento, orientado a matemáticas y código.
+- No se menciona soporte explícito de tool calling ni de modo "thinking" con etiquetas think; no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente bilingüe (inglés/chino): el modelo gestiona conversaciones multi-turno con hasta 131K tokens de contexto, lo que permite mantener historiales extensos y documentación de referencia sin truncar.
-- Resolución de problemas matemáticos en pipelines educativos: el formato de respuesta en caja y el entrenamiento con RL verificable lo hacen adecuado para generar soluciones paso a paso evaluables automáticamente.
-- Generación de código en producción: soporta generación de funciones y diffs estructurados, integrable en pipelines de revisión o asistentes de IDE para repositorios pequeños o medianos.
-- Agentes GUI y automatización de escritorio: la cabeza de clic con salida en intervalo 0..1000 permite mapear predicciones a coordenadas de pantalla para tareas de grounding de interfaz.
-- Procesamiento de documentos largos con recuperación: la ventana de 131K y el rendimiento needle-in-a-haystack reportado (119/120) lo hacen apto para resumen y QA sobre contratos, informes o manuales extensos.
-- Análisis multimodal ligero en entornos con recursos limitados: con torres de visión y audio opcionales y un backbone de 2B, se puede desplegar en una sola GPU consumer para tareas de descripción de imágenes o transcripción asistida.
-- Evaluación e investigación en eficiencia de entrenamiento: su escala de 140B tokens y su entrenamiento íntegro en Ascend 910B3 lo convierten en referencia para estudios de reproducibilidad y eficiencia de tokens.
+- Razonamiento matemático interactivo: el modelo resuelve problemas paso a paso con 131K tokens de contexto, adecuado para tutores o asistentes de problemas extensos con enunciados largos.
+- Generación de código asistida con verificación: con resultados de 42,7 en HumanEval y 48,3 en MBPP, puede integrarse en flujos de autocompletado o generación de funciones y tests, con un proxy de SWE-bench Lite de 20,7 para tareas de edición de repositorio.
+- Análisis de documentos largos bilingües: gracias al recall 119/120 a 130K tokens, es adecuado para resumir o responder preguntas sobre contratos, informes o documentación técnica en inglés o chino.
+- Agente de automatización GUI: la cabeza de clic GUI (`0..1000`) permite construir agentes que localicen elementos de interfaz a partir de capturas, combinando la torre visual opcional con la cabeza de grounding.
+- Procesamiento multimodal ligero: transcripción o resumen de audio con la torre de audio (186,4M) en entornos con recursos limitados, al cargarse dichas torres solo cuando se necesitan.
+- Despliegue en hardware no NVIDIA: al haber sido entrenado y optimizado en Ascend NPU, es una opción para clústeres con Ascend 910B3 en lugar de GPUs NVIDIA, con 36,3 GB de HBM pico durante entrenamiento.
+- Investigación en eficiencia de entrenamiento: reproduce un pipeline completo (curaduría, pretraining, extensión de contexto, SFT multimodal y RLVR) con ~140B tokens, útil como referencia metodológica.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Params | Tokens preentrenamiento | GSM8K | MATH-500 | HumanEval | MBPP | BigCodeBench | SWE Proxy |
+| Modelo | Params | Tokens pretrain | GSM8K | MATH-500 | HumanEval | MBPP | BigCodeBench | SWE Proxy |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Qwen1.5-1.8B-Chat | 1,8B | ~3T | 22,0 | 4,8 | 17,1 | 19,8 | 1,7 | 3,3 |
 | Qwen1.5-4B-Chat | 4,0B | ~3T | 41,6 | 7,6 | 34,1 | 39,7 | 10,0 | 15,0 |
 | UI-TARS-2B-SFT | 2,0B | ~7T | 43,3 | 13,0 | 27,4 | 32,3 | 4,0 | 4,0 |
 | Qwen2-VL-2B | 2,2B | ~7T | 62,3 | 18,6 | 36,0 | 45,5 | 8,7 | 12,3 |
 | Qwen2.5-Omni-3B | 3,0B | ~18T | 45,6 | 24,4 | 64,6 | 65,4 | 22,7 | 34,0 |
-| Yebb-Omni-2B | 2,0B | ~0,14T | 46,3 | 36,6 | 42,7 | 48,3 | 13,7 | 20,7 |
+| **Yebb-Omni-2B** | **2,0B** | **~0,14T** | **46,3** | **36,6** | **42,7** | **48,3** | **13,7** | **20,7** |
 
-Notas del autor: los tokens de preentrenamiento son aproximados según cifras públicas; BigCodeBench se evaluó en sandbox local offline (algunos paquetes de terceros no disponibles); el SWE Proxy es un proxy estructurado de archivos/símbolos/diff sobre SWE-bench Lite, no tasa de ejecución en Docker.
+Notas del autor: los tokens de pretrain de los modelos comparados son aproximaciones publicadas; BigCodeBench se midió en sandbox local offline con algunos paquetes de terceros no disponibles; el SWE Proxy es una métrica estructurada de archivo/símbolo/diff sobre SWE-bench Lite, no una tasa de ejecución Docker.
 
-Resultados adicionales reportados en needle-in-a-haystack: 119/120 global (standard_chat 59/60, novel_heldout 60/60, 20/20 a 130K). La model card menciona también un resumen alineado con MiniCPM de 12 benchmarks (Text-6 Mean, VL-OC-6 Mean), pero los valores completos no están disponibles en la información proporcionada.
+Adicionalmente, llama de recuperación needle-in-a-haystack con doble test de 120 agujas: 119/120 total (`standard_chat`: 59/60, `novel_heldout`: 60/60, 20/20 a 130K).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 4,1 GB solo para pesos del backbone (2,01B × 2 bytes), más overhead de activaciones y KV cache; con contexto de 131K la KV cache crece de forma significativa y conviene cuantizar o limitar la ventana.
-- Torres de percepción opcionales: visión 331,4M BF16 (~0,66 GB) y audio 186,4M BF16 (~0,37 GB).
-- GPU recomendadas: el modelo se entrenó en Ascend 910B3 (48 NPU, 36,3 GB HBM pico), pero para inferencia cabe holgadamente en GPUs consumer como RTX 4090 (24 GB) o incluso RTX 3090/4080 en BF16 para contexto moderado.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (ruta oficial documentada); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible, y el código personalizado (`custom_code`) puede complicar su soporte en esos motores.
-- Latencia y throughput: no se publican cifras de inferencia; el autor reporta 602,7K tok/s activos de entrenamiento (623,7K con varlen packing) y 349,9 s para una evaluación completa de 17 benchmarks sobre 48 NPUs, datos de entrenamiento/evaluación y no de producción.
+- VRAM estimada para inferencia: en BF16, el backbone de ~2,01B parámetros ocupa aproximadamente 4 GB de pesos, más estados de atención; la torre visual opcional (331,4M) añade ~0,7 GB y la de audio (186,4M) ~0,4 GB.
+- GPU recomendadas: no se especifican GPU concretas en la información; el entrenamiento se realizó en 48 NPU Huawei Ascend 910B3 con 36,3 GB de HBM pico por dispositivo.
+- Cabe en GPU de consumo: por el tamaño de parámetros (2B) es viable en GPUs consumer de 8-16 GB en BF16 o menor precisión, aunque no se confirma oficialmente en la información proporcionada.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor reporta 602,7K tok/s activos sostenidos en entrenamiento con 48 NPUs y 349,9 s para una evaluación completa de 17 benchmarks en 48 NPUs; no hay datos de inferencia en GPU individual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Licencia | Disponibilidad | Puntos fuertes |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento relativo |
 |---|---:|---|---|---|---|
-| Yebb-Omni-2B | 2,0B | 131K | Apache 2.0 | Hugging Face (transformers) | Eficiencia de tokens, contexto largo, multimodal modular, MATH-500 36,6 |
-| Qwen2-VL-2B | 2,2B | 32K (nativo) | Apache 2.0 | Hugging Face | GSM8K 62,3 superior; ecosistema maduro |
-| Qwen2.5-Omni-3B | 3,0B | 32K (nativo) | Apache 2.0 | Hugging Face | HumanEval 64,6 y MBPP 65,4 superiores; mayor presupuesto de entrenamiento |
-| UI-TARS-2B-SFT | 2,0B | no disponible | no disponible | Hugging Face | Especializado en GUI; superado en todos los benchmarks reportados por Yebb-Omni-2B |
+| Yebb-Omni-2B | 2,0B | 131K | Apache 2.0 | Hugging Face | MATH-500 36,6; HumanEval 42,7; GSM8K 46,3 |
+| Qwen2-VL-2B | 2,2B | ~32K | Apache 2.0 | Hugging Face | MATH-500 18,6; HumanEval 36,0; GSM8K 62,3 (superior en GSM8K) |
+| Qwen2.5-Omni-3B | 3,0B | No disponible | No disponible | Hugging Face | HumanEval 64,6; MBPP 65,4; superior en código; inferior en MATH-500 (24,4) |
+| UI-TARS-2B-SFT | 2,0B | No disponible | No disponible | Hugging Face | GSM8K 43,3; MATH-500 13,0; orientado a GUI |
 
-El modelo destaca en MATH-500 (+18,0 pp sobre Qwen2-VL-2B y +12,2 pp sobre Qwen2.5-Omni-3B) y en contexto largo (131K frente a los 32K nativos de los Qwen comparados), mientras queda por detrás de Qwen2.5-Omni-3B en HumanEval, MBPP, BigCodeBench y SWE Proxy, y de Qwen2-VL-2B en GSM8K.
+Resumen comparativo: frente a Qwen2-VL-2B, Yebb-Omni-2B gana en todos los benchmarks de código y en MATH-500 (+18,0 pp) pero queda por debajo en GSM8K. Frente a Qwen2.5-Omni-3B supera en MATH-500 (+12,2 pp) y GSM8K (+0,7 pp) pero pierde en código. Frente a UI-TARS-2B-SFT, supera en todas las métricas reportadas.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se reporta cobertura de castellano ni de otras lenguas.
-- Riesgo de alucinación no cuantificado; no se publican evaluaciones de factualidad ni de calibración.
-- Sesgos no documentados: la model card no incluye análisis de sesgos ni de seguridad.
-- Licencia Apache 2.0 permite uso comercial, pero el código personalizado (`custom_code`) y las torres opcionales tienen avisos propios (`NOTICE`) que conviene revisar antes de producción.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; debe auditarse en entornos sensibles.
-- El soporte en motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI) no está documentado y puede requerir trabajo adicional por el código personalizado.
-- El SWE Proxy no es una tasa de ejecución real en Docker; los resultados de BigCodeBench se obtuvieron en sandbox offline con paquetes faltantes, lo que limita la comparabilidad.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; se trata de un lanzamiento reciente sin validación independiente de la comunidad.
-- La ventana de 131K exige gestión cuidadosa de la KV cache; en GPUs consumer con contexto completo puede haber problemas de memoria.
+- Idiomas limitados a inglés y chino; no se reporta soporte para castellano ni otros idiomas, por lo que su uso en español no está evaluado.
+- Sesgos: no se han publicado análisis de sesgo; un modelo entrenado desde cero con ~140B tokens y un dataset bilingüe curado puede heredar sesgos de la fuente.
+- Riesgo de alucinación: método no documentado en la información disponible; como modelo de generación textual, cabe esperar alucinaciones en contextos fuera de distribución.
+- Evaluación limitada: 98 descargas y 0 likes, publicación reciente (diciembre de 2026); el propio autor indica que BigCodeBench se midió offline y que el SWE Proxy no es una tasa de ejecución real.
+- Torres de percepción opcionales y "stripped": no se incluyen en el modelo base; el usuario debe cargarlas por separado con `load_vision_tower`/`load_audio_tower`. Debe revisarse el fichero `NOTICE` por posibles condiciones de terceros.
+- Requiere código personalizado (`custom_code`, `trust_remote_code=True`), lo que implica ejecutar código del repositorio en el entorno de inferencia.
+- No se reporta soporte oficial de servidores de inferencia estándar (vLLM, TGI, Ollama), lo que limita el despliegue en producción.
+- El contexto máximo efectivo depende de la extensión YaRN; fuera de longitud de entrenamiento puede degradar caso a caso.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de las torres de percepción (visión y audio) por si tuvieran licencias distintas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sinksilk/Yebb-Omni-2B
-- Repositorio de código: no disponible
-- Paper: no disponible
-- Blog o demo: no disponible
+- Perfil del autor en GitHub: https://github.com/cs-fisha
+- No se han encontrado en la información proporcionada papers, blogs, repos adicionales ni demos.

@@ -2,86 +2,102 @@
 
 ## Resumen
 
-MIRTO-containers es un repositorio de contenedores Apptainer/Singularity publicado por soumickmj que empaqueta nueve métodos de segmentación no supervisada de anomalías en resonancia magnética cerebral ponderada en T2, junto con sus pesos entrenados. El paquete está diseñado para ejecutarse sin conexión de red, lo que facilita su uso en entornos hospitalarios con restricciones de conectividad y en infraestructura de cálculo científico con GPUs NVIDIA.
+MIRTO-containers es un paquete de contenedores Apptainer/Singularity (version 0.2.0) desarrollado por soumickmj que agrupa nueve metodos de segmentacion de anomalias no supervisada en resonancia magnetica cerebral potenciada en T2, junto con sus pesos. El artefacto resuelve el problema de reproducir pipelines de investigacion en imagen medica: todo el software, los modelos y las dependencias (incluido FSL) viajan dentro de una imagen de 20,8 GB que funciona sin conexion de red y se ejecuta con una unica orden.
 
-El repositorio no distribuye un modelo generativo ni un transformer de lenguaje, sino una imagen de contenedor (`mirto-0.1.0.sif`) de 10,4 GB que expone una interfaz de línea de comandos (`infer`, `licences`) para procesar volúmenes NIfTI (`t2.nii.gz`) y producir mapas de anomalía. La relevancia actual radica en la reproducibilidad: al fijar versiones de código, pesos y dependencias (incluido FSL) dentro de una imagen verificable con SHA-256, se elimina la variabilidad de entorno que suele invalidar la comparación de métodos de segmentación en neuroimagen.
+El objetivo del pipeline es dar, para cada volumen T2, un mapa de anomalias, una segmentacion y una prediccion booleana por corte y por volumen. Esta orientacion a resultados por corte y por volumen, sumada a la ausencia de requisito de red, lo hace util para evaluacion retrospectiva de cohortes y para entornos hospitalarios con aislamiento de red.
 
-El proyecto se presenta explícitamente como material de investigación, no como dispositivo médico, y con restricción de uso no comercial debido a la inclusión de FSL en la imagen. La documentación asociada remite a un artículo en arXiv (2610.02136) y a un repositorio GitHub con guías para hospitales y detalles de licenciamiento por componente.
+El paquete se publica como artefacto de investigacion con etiqueta de pipeline `image-segmentation`, licencia "other" (uso exclusivamente investigador y no comercial, condicionada por la inclusion de FSL en la imagen) y no declara idiomas soportados. No proporciona parametros, contexto ni arquitecturas concretas por metodo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (colección de nueve métodos de segmentación no supervisada de anomalías; no se especifica la arquitectura de cada método en la información proporcionada) |
+| Arquitectura | Conjunto de nueve metodos de segmentacion de anomalias no supervisada; la arquitectura concreta de cada metodo no esta detallada en la informacion disponible |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de visión sobre volúmenes de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | `other` / `see-page`; uso no comercial (la imagen incluye FSL); cada componente tiene su propia licencia |
-| Formato de pesos | Pesos incluidos dentro de la imagen Apptainer/Singularity (`mirto-0.1.0.sif`); formato de pesos individual no disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (entrada volumetrica NIfTI; dimensiones de parche no especificadas) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen dentro de la imagen de contenedor) |
+| Idiomas soportados | No disponible (aplicacion de imagen medica, sin componente de texto) |
+| Licencia | Other, "see-page"; uso investigador, no comercial (la imagen incluye FSL). Cada componente tiene su propia licencia |
+| Formato de pesos | Empaquetados en imagen Apptainer/Singularity (`.sif`), no en safetensors ni GGUF |
+| Modo de entrada | Volumenes T2-weighted de cerebro en NIfTI (`.nii.gz`) montados en `/data` |
+| Salidas | Mapa de anomalias, segmentacion y booleano por corte y por volumen |
+| Version del contenedor | `mirto-0.2.0.sif`, con comprobacion `sha256sum` frente a `mirto-0.2.0.sif.sha256` |
+| Tamano del repositorio | 20,8 GB |
+| Aceleracion | GPU NVIDIA con `--nv`; ejecucion sin `--nv` en equipos sin GPU NVIDIA |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna de los nueve métodos empaquetados. Se trata de métodos de segmentación no supervisada de anomalías aplicados a resonancia magnética cerebral ponderada en T2, lo que implica que no requieren ejemplos etiquetados de patología durante el entrenamiento y que detectan desviaciones respecto a la distribución de cerebros normales. El repositorio distribuye los pesos ya entrenados dentro de la imagen, por lo que el usuario no ejecuta el entrenamiento.
+No se dispone de la arquitectura interna de los nueve metodos: la model card solo indica que son metodos de segmentacion de anomalias no supervisada aplicados a MRI cerebral T2-weighted. El paquete no documenta numero de parametros, diseno de red, estadisticas de entrenamiento, conjunto de datos, esquema de validacion ni procesos de ajuste por refuerzo o preferencias.
 
-No se dispone de datos sobre el número de tokens, la composición del dataset de entrenamiento, el uso de RLHF/DPO (no aplicable a este tipo de modelo) ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. La contribución técnica destacable del proyecto es de ingeniería de empaquetado: una imagen reproducible, ejecutable sin red, con verificación de integridad mediante `sha256sum` frente a `mirto-0.1.0.sif.sha256`, y con soporte opcional de GPU mediante el flag `--nv` de Apptainer.
+Lo que si esta documentado es la interfaz de ejecucion: el contenedor expone un menu interactivo y un subcomando `infer` con seleccion de metodo (por ejemplo `--method reflect`), lectura de la entrada desde `/data` en modo solo lectura, escritura en `/work` y salida en un directorio `results`. Se puede invocar ignorando la GPU con `--nv` o ejecutando y usar `singularity` en lugar de `apptainer`. Para verificar integridad se proporciona el fichero de hash SHA-256.
 
 ## Capacidades
 
-- Segmentación no supervisada de anomalías en resonancia magnética cerebral ponderada en T2.
-- Nueve métodos distintos disponibles bajo una misma interfaz de línea de comandos, seleccionables mediante el argumento `--method` (el ejemplo de la model card usa `reflect`).
-- Procesamiento de volúmenes en formato NIfTI (`.nii.gz`) como entrada y generación de resultados en un directorio de salida configurable.
-- Ejecución completamente offline: la imagen no requiere descargar pesos ni dependencias en tiempo de inferencia.
-- Ejecución con o sin GPU NVIDIA: con `--nv` se habilita la GPU; sin ese flag funciona en CPU.
-- Verificación de integridad de la imagen mediante suma SHA-256.
-- Consulta de licencias por componente desde la propia imagen (`apptainer run mirto-0.1.0.sif licences`).
-- No dispone de generación de texto, razonamiento, código, tool calling, capacidades de agente ni soporte multilingüe, al no ser un modelo de lenguaje.
+- Segmentacion no supervisada de anomalias en cerebro a partir de MRI T2-weighted, con nueve metodos seleccionables.
+- Generacion de un mapa de anomalias continuo por volumen, ademas de la segmentacion binaria derivada.
+- Decision booleana de normalidad/anomalia agregada por corte y por volumen.
+- Ejecucion completamente offline: no requiere acceso a red en tiempo de inferencia.
+- Portabilidad de entorno mediante Apptainer/Singularity, con soporte para ejecucion en CPU (omitiendo `--nv`) y en GPU NVIDIA.
+- Inclusion de FSL dentro de la imagen con su codigo fuente en `/opt/fsl/src`, lo que permite trazabilidad de las herramientas de neuroimagen.
+- Auditoria de licencias en tiempo de ejecucion con el subcomando `licences`.
+- Verificacion de integridad del contenedor mediante SHA-256.
 
 ## Casos de uso
 
-- Investigación en neuroimagen: ejecutar comparativas reproducibles de nueve métodos de detección de anomalías sobre un mismo conjunto de volúmenes T2, fijando la versión de la imagen para que los resultados sean comparables entre laboratorios.
-- Despliegue en hospitales con red restringida: al no necesitar conexión, la imagen puede instalarse en equipos de imagen médica aislados y ejecutarse localmente sobre los estudios del paciente con fines de investigación interna.
-- Validación de pipelines de preprocesado: usar la salida del contenedor como referencia para comprobar que un pipeline propio de segmentación produce mapas coherentes con métodos consolidados.
-- Docencia y formación: distribuir un entorno único con pesos y dependencias a estudiantes, evitando problemas de instalación de FSL y de librerías de aprendizaje profundo.
-- Reproducibilidad de publicaciones: adjuntar la imagen y su hash SHA-256 como material suplementario para que revisores y lectores reproduzcan exactamente las figuras del artículo arXiv:2610.02136.
-- Auditoría de licencias en entornos corporativos: ejecutar el comando `licences` dentro de la imagen para inventariar las licencias de cada componente (incluido FSL) antes de autorizar su uso interno.
-- Procesamiento por lotes en clúster: lanzar trabajos con Apptainer/Singularity sobre un directorio de estudios montado en solo lectura (`/data:ro`) y un directorio de trabajo (`/work`), aprovechando el soporte de GPU para acelerar la inferencia.
+- Evaluacion retrospectiva de cohortes en investigacion: procesar un directorio de estudios T2 montado en `/data` en modo solo lectura y obtener mapas de anomalias y segmentaciones uniformes para toda la cohorte, evitando diferencias de entorno entre centros.
+- Revision asistida en entornos hospitalarios aislados de red: el contenedor funciona sin conexion, por lo que puede ejecutarse en estaciones con acceso restringido y software aprobado dentro de una unica imagen firmada.
+- Analisis de anomalias solo a nivel de corte: para tareas de triaje o cribado de volumenes largos, la salida booleana por corte reduce el coste de revision manual frente a inspeccionar las 3D completas.
+- Comparacion metodologica de los nueve metodos: invocando el mismo contenedor con distintos valores de `--method` sobre el mismo estudio se obtienen resultados comparables sin reinstalar dependencias ni congelar versiones a mano.
+- Reproducibilidad de resultados publicados: el articulo (arXiv:2610.02136) y el repositorio documentan los resultados; el `.sif` con version fija y hash permite reconstruir las mismas salidas.
+- Integracion en pipelines de lotes en infraestructura de investigacion: el contenedor admite montajes de directorio y puede lanzarse desde un gestor de trabajos sin privilegios de administrador, usando `singularity` en sistemas HPC.
+- Formacion y auditoria de metodos: al incluir FSL con codigo fuente en `/opt/fsl/src` y exponer `licences`, el entorno es inspeccionable y adecuado para cursos o revisiones de conformidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la pagina de resultados del repositorio (`docs/results.md`) para los datos por metodo, pero las cifras no aparecen en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño de la imagen (10,4 GB) incluye pesos, código y dependencias (FSL), pero no equivale a la VRAM necesaria en ejecución.
-- GPU recomendadas: no disponibles. La model card solo indica que se puede habilitar una GPU NVIDIA con `--nv` y que, sin ese flag, el contenedor funciona en CPU.
-- Compatibilidad con GPU de consumo: no disponible; no se especifican modelos concretos (RTX 4090, A100, H100, etc.).
-- Opciones de despliegue: Apptainer o Singularity (comandos `apptainer pull`, `apptainer run`, con `singularity` como alternativa). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. La model card no publica consumo de memoria para T2-weighted; la ejecucion puede hacerse en CPU omitiendo `--nv`.
+- GPU recomendadas: no disponible; se indica compatibilidad con NVIDIA mediante `--nv`, sin modelos concretos (A100, H100, RTX 4090, etc.).
+- CPU: soportada explicitamente, aunque se espera mayor latencia que con aceleracion NVIDIA.
+- Almacenamiento: 20,8 GB de repositorio, y la imagen `.sif` debe descargarse completa con `apptainer pull`; se recomienda espacio libre adicional para resultados y NIfTI intermedios.
+- Opciones de despliegue: Apptainer o Singularity con el subcomando `infer` o el menu interactivo; no se documentan servidores de inferencia tipo vLLM, TGI, Ollama ni `llama.cpp`, que no aplican a este paquete.
+- Latencia y throughput: no disponibles.
+- Otras dependencias: montaje de directorios con `--bind /ruta/escaneos:/data:ro --bind $PWD:/work --pwd /work`; en equipos sin GPU, retirar `--nv`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros contenedores o métodos comparables con datos de parámetros, contexto, rendimiento o licencia que permitan una comparación cuantitativa.
+| Aspecto | MIRTO-containers 0.2.0 | Alternativas de segmentacion de anomalias MRI |
+|---|---|---|
+| Tipo de artefacto | Contenedor Apptainer/Singularity con 9 metodos | Zonas de pesos sueltas o repositorios de codigo, no disponible en detalle |
+| Parametros | No disponible | No disponible |
+| Contexto | No disponible | No disponible |
+| Rendimiento | No publicado en la informacion disponible | No disponible |
+| Licencia | Uso investigador, no comercial; FSL incluido | No disponible |
+| Disponibilidad | Descarga directa del `.sif` desde Hugging Face y GitHub | No disponible |
+
+No se dispone de datos verificables de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente en investigación: la model card indica explícitamente "Research use only. Not a medical device" y que no debe emplearse para diagnóstico ni para decisiones de tratamiento.
-- Un mapa de anomalía limpio no implica un cerebro sano: la propia documentación advierte de que la ausencia de detecciones no descarta patología.
-- Restricción de uso no comercial: la imagen incluye FSL, lo que impide el uso comercial del contenedor tal como se distribuye.
-- Licenciamiento fragmentado: cada componente tiene su propia licencia; es necesario revisar `docs/licensing.md` o ejecutar el comando `licences` antes de cualquier uso.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero no se documentan tasas de falsos positivos o falsos negativos de los nueve métodos.
-- Limitaciones de contexto o idioma: no aplica; el modelo opera sobre volúmenes de imagen, no sobre texto. No se especifica la resolución, el rango de intensidades ni los protocolos de adquisición soportados.
-- Caveat de producción: el contenedor está orientado a investigación y no se documentan procesos de validación clínica, certificación regulatoria ni soporte técnico.
-- Verificación obligatoria de integridad: conviene comparar `sha256sum mirto-0.1.0.sif` con el archivo `.sha256` antes de ejecutar la imagen en entornos sensibles.
+- Uso exclusivamente investigador y no comercial: la licencia es "other" ("see-page") y el propio contenedor incluye FSL, cuyas condiciones se aplican al conjunto. No usar en produccion clinica sin revisar `docs/licensing.md` y la licencia de cada componente.
+- Cada pieza de software tiene su propia licencia; ejecutar `licences` dentro del contenedor antes de distribuir resultados u otros artefactos.
+- Los metodos son no supervisados: no hay garantia de deteccion universal de patologias y los falsos positivos en estructuras normales son un riesgo esperable.
+- No se publican metricas de rendimiento en la informacion disponible; cualquier afirmacion de precision requiere consultar `docs/results.md` y el articulo.
+- No se especifican sesgos de poblacion, composicion de fabricantes de escaneres ni rango de edades de origen de los datos.
+- Entrada limitada a MRI T2-weighted de cerebro en NIfTI; no se documenta soporte para otras secuencias, otras regiones anatomicas ni otros formatos.
+- Dependencia de montajes explicitos de directorios en Apptainer/Singularity; errores de permisos o de rutas son la causa mas probable de fallo de ejecucion.
+- Integridad: comprobar `sha256sum mirto-0.2.0.sif` frente a `mirto-0.2.0.sif.sha256` antes de usar la imagen en un entorno de investigacion.
+- Tamano de 20,8 GB y ausencia de red en ejecucion implican que las actualizaciones requieren descargar de nuevo el contenedor completo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/soumickmj/MIRTO-containers
-- Documentación de contenedores: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/containers.md
-- Documentación para hospitales: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/hospitals.md
-- Documentación de licencias: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/licensing.md
-- Artículo: https://arxiv.org/abs/2610.02136
-- Repositorio de código y documentación: https://github.com/soumickmj/MIRTO
-- Imagen directa: https://huggingface.co/soumickmj/MIRTO-containers/resolve/main/mirto-0.1.0.sif
+- Modelo en Hugging Face: https://huggingface.co/soumickmj/MIRTO-containers
+- Contenedor: https://huggingface.co/soumickmj/MIRTO-containers/resolve/main/mirto-0.2.0.sif
+- Documentacion de contenedores: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/containers.md
+- Articulo: https://arxiv.org/abs/2610.02136
+- Codigo y documentacion: https://github.com/soumickmj/MIRTO
+- Resultados: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/results.md
+- Licencias: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/licensing.md

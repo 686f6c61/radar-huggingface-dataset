@@ -2,111 +2,111 @@
 
 ## Resumen
 
-AitherBits-4B v2 PTQ1_0 es una cuantización ternaria de 1,75 bits del modelo Qwen/Qwen3.5-4B, desarrollada por Aitherium. Se trata de un checkpoint denso híbrido de 4.205.751.296 parámetros que combina 24 capas Gated DeltaNet con 8 capas de atención completa con compuerta, y que elimina por completo la tabla de embeddings por capa (0 bytes PLE). El resultado es un GGUF autocontenido de 2,39 GiB (2.571.373.856 bytes) diseñado para ejecutarse en navegadores, dispositivos móviles y GPU Vulkan sin SDK propietario.
+AitherBits-4B-v2-PTQ1_0 es un checkpoint ternario de 4B parámetros derivado de Qwen/Qwen3.5-4B mediante entrenamiento consciente de cuantización (QAT) con destilación por divergencia KL forward, empaquetado en GGUF con tipo `PTQ1_0` (trits base 3 de 1,75 bits y rotación Walsh-Hadamard por bloques de 512). Lo desarrolla Aitherium y su objetivo es ejecutar un modelo de lenguaje de calidad razonable en navegadores (WebGPU o WASM SIMD128) y en dispositivos de borde con pocos recursos, sin descargas externas de embeddings (0 bytes de PLE).
 
-La relevancia de este modelo radica en su enfoque de despliegue en el borde: cuantización consciente del entrenamiento (QAT) ternaria con rotación de activaciones Walsh-Hadamard por bloques de 512 y escalas por bloque entrenadas, atención y DeltaNet en Q8_0, y embeddings atados de 248.320 filas. Aitherium publica mediciones concretas de rendimiento en WebGPU (51,02 tok/s en un RTX 5070 Laptop), en Vulkan nativo (6,36 tok/s en NVIDIA GB10) y en WASM SIMD128 para navegadores sin WebGPU (222,10 MiB de memoria lineal).
+El modelo pesa 2,39 GiB en disco (2,6 GB de repositorio) y conserva 4.205.751.296 parámetros en metadatos del Hub. Su arquitectura es híbrida: 24 capas Gated DeltaNet más 8 capas de atención completa con compuerta, con embeddings atados de 248.320 filas cuantizados en Q8_0. La relevancia actual radica en que combina una huella de memoria muy baja con ejecución verificada en WebGPU, Vulkan 1.1+ nativo y WASM de 31,2 KB, lo que permite inferencia local en entornos sin CUDA.
 
-El modelo se distribuye bajo licencia ORRL-1.0, está etiquetado únicamente para inglés y su modelo base es Qwen/Qwen3.5-4B (Apache-2.0). Es la opción de "Tier 1" de la familia Aither, orientada a entornos con poca memoria y GPU no CUDA.
+La licencia es `orrl-1.0`, una licencia propia de Aitherium que debe revisarse antes de cualquier uso comercial. El modelo está etiquetado solo para inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido denso: 24 capas Gated DeltaNet + 8 capas de atención completa con compuerta |
-| Parámetros totales | 4.205.751.296 |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Híbrida transformer: 24 capas Gated DeltaNet + 8 capas de atención completa con compuerta |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | PTQ1_0 (tipo GGUF 143, ternario base-3 de 1,75 bits con escalas por bloque); atención, DeltaNet y embeddings en Q8_0 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | ORRL-1.0 (other) |
-| Formato de pesos | GGUF (archivo `AitherBits-4B-v2-Qwen35-PTQ1_0.gguf`, 2,39 GiB) |
+| Tipos de cuantizacion | Ternaria `PTQ1_0` (GGUF tipo 143, trits base 3 de 1,75 bits, bloques de 512 con rotación Walsh-Hadamard y escalas por bloque entrenadas); atención, DeltaNet y embeddings atados en Q8_0 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `orrl-1.0` (licencia propia de Aitherium, `license: other`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y aplica una cuantización ternaria mediante Quantization-Aware Training (QAT) con destilación forward-KL en entorno limpio ("clean-room"). La representación ternaria usa trits base-3 de 1,75 bits con rotación de activaciones Walsh-Hadamard en bloques de 512 y escalas por bloque entrenadas. Las capas de atención, las capas Gated DeltaNet y la matriz de embeddings atada (248.320 filas) se mantienen en Q8_0 para preservar calidad.
+El modelo parte de Qwen/Qwen3.5-4B (Apache-2.0) y se destila con QAT ternario mediante divergencia KL forward en un proceso de sala limpia, según la model card. La cuantización `PTQ1_0` representa los pesos con trits base 3 (1,75 bits efectivos), aplica rotación Walsh-Hadamard a bloques de 512 y entrena escalas por bloque. Las capas de atención, las Gated DeltaNet y la matriz de embeddings atada de 248.320 filas permanecen en Q8_0 para preservar calidad.
 
-La arquitectura híbrida combina capas Gated DeltaNet (un mecanismo de estado recurrente lineal) con capas de atención completa con compuerta. Una característica destacada es la ausencia total de tabla de embeddings por capa (0 PLE bytes), lo que elimina búsquedas externas de embeddings y permite que el checkpoint sea completamente autocontenido. El modelo está optimizado para inferencia en WebGPU (con el LM head de 682 MiB dividido en 6 fragmentos de 113,7 MiB para respetar el límite de 128 MiB de binding de WebGPU), en Vulkan 1.1+ nativo mediante `awzeal-core` y en WASM SIMD128 (31,2 KB en brotli, 102.302 bytes sin comprimir).
+Una decisión de diseño clave es la eliminación completa de la tabla Per-Layer Embedding (0 bytes de PLE), lo que hace el checkpoint autocontenido y apto para navegadores y dispositivos con poca memoria. La cabecera LM ocupa 682 MiB y se divide en 6 fragmentos de 113,7 MiB para respetar el límite de binding de 128 MiB de WebGPU. No se detallan en la información disponible el número de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Razonamiento y conversación multi-turno (etiqueta `conversational`).
-- Ejecución en navegador mediante WebGPU y WASM SIMD128 con streaming desde Origin Private File System (OPFS).
-- Inferencia en GPU Vulkan nativa (AMD, Intel, NVIDIA, Apple MoltenVK, Mesa llvmpipe) sin SDK de CUDA ni Vulkan.
-- Soporte de ROCm HIP mediante shim (`make hip`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Paridad de tokens greedy del 100% entre WASM SIMD128 y AVX2 nativo, y entre Vulkan y CPU.
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito en la información disponible.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.5-4B.
+- Ejecución en navegador con WebGPU a 51,02 tok/s en decodificación B=1 (RTX 5070 Laptop GPU) y prefill de 301,2 a 353,5 tok/s.
+- Ejecución en navegador sin WebGPU mediante WASM SIMD128 (`awzeal.wasm`, 31,2 KB comprimido con brotli) leyendo desde Origin Private File System.
+- Ejecución nativa en GPU Vulkan 1.1+ sin SDK de CUDA ni Vulkan, con paridad de tokens greedy del 100% frente a CPU AVX2.
+- Soporte de decodificación greedy verificada byte a byte entre backends (WebGPU, Vulkan, WASM y AVX2).
+- Compatibilidad declarada con endpoints (`endpoints_compatible`).
+- No se declaran capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en navegador sin instalación: el modelo se ejecuta en WebGPU a 51,02 tok/s (RTX 5070 Laptop) o en WASM SIMD128 con 222,10 MiB de memoria lineal, lo que permite integrar un chatbot completo en una página web sin backend.
-- Aplicaciones web progresivas (PWA) offline: el streaming desde OPFS y el arranque en caliente de 148,1 ms con 31,2 KB de WASM hacen viable el uso sin conexión en dispositivos con poca RAM.
-- Inferencia en GPU no CUDA: mediante `awzeal-core` y Vulkan 1.1+ se puede desplegar en GPU AMD, Intel o Apple MoltenVK sin instalar CUDA ni el SDK de Vulkan, con 6,36 tok/s en NVIDIA GB10.
-- Prototipado en dispositivos móviles y de bajo consumo: el tamaño de 2,39 GiB y la ausencia de búsquedas externas de embeddings permiten cargar el modelo en equipos con 4-6 GB de RAM.
-- Evaluación de cuantización ternaria en investigación: el checkpoint sirve como referencia reproducible de QAT ternario con rotación Walsh-Hadamard y escalas por bloque entrenadas, con paridad greedy verificada frente a CPU AVX2.
-- Despliegue en entornos restringidos sin acceso a red: al ser autocontenido (0 PLE bytes), no requiere descargar tablas de embeddings adicionales en tiempo de ejecución.
-- Integración en pipelines de generación de texto en inglés con endpoints compatibles.
+- Chat local en navegador sin instalación: el modelo se ejecuta con WebGPU a 51,02 tok/s y 2,587 GiB de buffers residentes, adecuado para asistentes web que no pueden depender de servidores.
+- Asistentes en dispositivos de borde con poca RAM: el backend WASM consume 222,10 MiB de memoria lineal y 500,69 MiB de RSS en Chromium, lo que permite desplegarlo en móviles y equipos modestos.
+- Aplicaciones de escritorio con GPU AMD, Intel o Apple: el backend Vulkan nativo funciona en AMD, Intel, Apple MoltenVK, NVIDIA y Mesa llvmpipe sin instalar SDK de CUDA, útil para herramientas de escritorio multiplataforma.
+- Procesamiento de texto sin conexión en entornos air-gapped: el checkpoint es autocontenido (0 PLE) y no requiere descargas de embeddings, lo que simplifica la distribución en redes aisladas.
+- Generación de texto en pipelines con requisitos de memoria estrictos: con 2,39 GiB de pesos, cabe en GPUs integradas y en servidores con presupuesto de VRAM reducido.
+- Prototipado de aplicaciones web de IA generativa: el WASM de 31,2 KB con arranque en caliente de 148,1 ms facilita pruebas en navegador con baja latencia de carga.
+- Evaluación comparativa de cuantización ternaria: útil como referencia reproducible para medir degradación de calidad frente a Qwen3.5-4B en formato completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento publicados son métricas de inferencia:
+No se han publicado resultados de calidad en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos publicados son de rendimiento de inferencia:
 
-| Métrica | Valor | Entorno |
+| Metrica | Valor | Entorno |
 |---|---|---|
-| Decode B=1 (WebGPU) | 51,02 tok/s (mediana) | RTX 5070 Laptop GPU |
+| Decodificacion B=1 (WebGPU) | 51,02 tok/s | RTX 5070 Laptop GPU |
 | Prefill (WebGPU) | 301,2–353,5 tok/s | RTX 5070 Laptop GPU |
 | Buffers residentes WebGPU | 2,587 GiB | RTX 5070 Laptop GPU |
-| Decode B=1 (Vulkan) | 6,36 tok/s | NVIDIA GB10, Vulkan 1.4 |
-| Prefill (Vulkan) | 5,7–6,0 tok/s | NVIDIA GB10, Vulkan 1.4 |
-| Aceleración Vulkan vs CPU 12T | 5,26× (decode), 4,6× (prefill) | NVIDIA GB10 |
-| Memoria lineal WASM | 222,10 MiB | Chromium, CPU-only |
-| RSS completo Chromium | 500,69 MiB | Chromium, CPU-only |
-| Arranque en caliente WASM | 148,1 ms | Chromium, CPU-only |
-| Tamaño WASM | 31,2 KB brotli (102.302 B raw) | `awzeal.wasm` |
-| Paridad greedy WASM vs AVX2 | 30/30 (100%) | CPU |
-| Paridad greedy Vulkan vs CPU | 100% byte-idéntica | NVIDIA GB10 |
+| Decodificacion B=1 (Vulkan) | 6,36 tok/s | NVIDIA GB10, Vulkan 1.4, 12 hilos CPU (5,26× vs CPU) |
+| Prefill (Vulkan) | 5,7–6,0 tok/s | NVIDIA GB10, 4,6× vs CPU |
+| Memoria lineal WASM | 222,10 MiB (RSS 500,69 MiB) | Chromium |
+| Arranque en caliente WASM | 148,1 ms | Chromium |
+| Tamano WASM | 31,2 KB brotli (102.302 B sin comprimir) | `awzeal.wasm` |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,39 GiB para los pesos en PTQ1_0; 2,587 GiB de buffers residentes en WebGPU.
-- GPU recomendadas: RTX 5070 Laptop GPU (51,02 tok/s en WebGPU); NVIDIA GB10 (6,36 tok/s en Vulkan); cualquier GPU con Vulkan 1.1+ (AMD, Intel, NVIDIA, Apple MoltenVK, Mesa llvmpipe).
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 3 GB de VRAM efectiva; también en CPU-only con 222,10 MiB de memoria lineal WASM.
-- Opciones de despliegue: WebGPU en navegador; WASM SIMD128 (`awzeal.wasm`) en navegadores sin WebGPU; Vulkan nativo con `awzeal-core v1.5.0` (`make cpu vulkan`); ROCm HIP (`make hip`).
-- Latencia y throughput: ver tabla de benchmarks; arranque en caliente WASM de 148,1 ms.
+- VRAM/RAM para inferencia: los pesos ocupan 2,39 GiB (2.571.373.856 bytes) en `PTQ1_0`, con capas de atención, DeltaNet y embeddings en Q8_0.
+- GPU recomendadas: funciona en cualquier GPU con Vulkan 1.1+ (NVIDIA, AMD, Intel, Apple MoltenVK y Mesa llvmpipe) y en WebGPU. Se ha verificado en RTX 5070 Laptop GPU y NVIDIA GB10.
+- Cabe en GPU de consumo: sí, con 2,6 GB de repositorio y 2,587 GiB de buffers WebGPU, entra en GPUs de gama media y en iGPU Vulkan.
+- Opciones de despliegue: `awzeal-core v1.5.0` (backend Vulkan nativo en C, cero SDK), `awzeal.wasm` para navegador con OPFS, WebGPU en navegador y shim HIP para AMD ROCm.
+- Latencia y throughput: 51,02 tok/s en decodificación WebGPU B=1; 6,36 tok/s en Vulkan sobre GB10; arranque WASM de 148,1 ms.
+- En modo CPU: el WASM emplea 222,10 MiB de memoria lineal; el backend Vulkan reporta 5,26× de mejora frente a 12 hilos de CPU en GB10.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Licencia | Formato | Ejecucion en navegador | Notas |
 |---|---|---|---|---|---|
-| AitherBits-4B v2 PTQ1_0 | 4,21B (ternario 1,75 bits) | No disponible | 51,02 tok/s WebGPU; 6,36 tok/s Vulkan | ORRL-1.0 | GGUF, Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4,21B (BF16/FP16) | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| AitherBits-4B v3 Omni | No disponible | No disponible | 84,38 tok/s GPU | No disponible | GGUF, Hugging Face |
-| AitherCore Anima 8B | 8B (PTQ2_A32) | No disponible | No disponible | No disponible | GGUF, Hugging Face |
+| AitherBits-4B-v2-PTQ1_0 | 4,2B | orrl-1.0 | GGUF `PTQ1_0` | WebGPU y WASM SIMD128 | Objetivo: borde y navegador, sin PLE |
+| Qwen/Qwen3.5-4B | No disponible | Apache-2.0 | No disponible | No disponible | Modelo base; licencia permisiva y sin cuantización ternaria |
+| AitherBits-4B-v3-Omni | 4B (clase) | No disponible | No disponible | No disponible | Variante posterior con voz y visión; 1,91 GiB y 84,38 tok/s en GPU según su card |
 
-La comparativa se limita a modelos de la propia familia Aither y al modelo base, ya que no se dispone de datos de benchmarks de calidad para comparar con alternativas ternarias de otros desarrolladores.
+No se dispone de datos de calidad comparada (benchmarks) entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al derivar de Qwen3.5-4B hereda los sesgos del modelo base.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o tasas de alucinación para esta cuantización.
-- Limitaciones de contexto e idioma: el modelo está etiquetado únicamente para inglés y no se especifica la longitud de contexto soportada.
-- Restricciones de licencia: la licencia ORRL-1.0 es una licencia "other" distinta de Apache-2.0; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- Caveats para producción: la cuantización ternaria de 1,75 bits puede degradar la calidad respecto al modelo base en tareas de razonamiento complejo; no se han publicado benchmarks que cuantifiquen esa pérdida.
-- El rendimiento en Vulkan nativo (6,36 tok/s) es sustancialmente inferior al de WebGPU (51,02 tok/s), por lo que la elección de backend afecta de forma crítica a la latencia.
-- El modelo no incluye visión, audio ni tool calling según la información disponible.
+- Solo inglés: los tags y la model card indican `language: en`; no hay soporte multilingüe documentado.
+- La cuantización ternaria de 1,75 bits introduce pérdida de calidad frente al modelo base; no hay benchmarks publicados que cuantifiquen esa degradación.
+- Riesgo de alucinación propio de modelos de 4B, potencialmente amplificado por QAT y la reducción de precisión.
+- Licencia `orrl-1.0` de tipo propietario (`other`): es obligatorio revisar los términos del archivo LICENSE antes de uso comercial o redistribución.
+- Modelo base Qwen/Qwen3.5-4B bajo Apache-2.0: conviene comprobar cómo se aplica la licencia heredada sobre un derivado cuantizado.
+- Longitud de contexto no publicada; no debe asumirse la del modelo base.
+- Los runtimes dependen de software propio de Aitherium (`awzeal-core`, `awzeal.wasm`), lo que reduce la portabilidad frente a formatos GGUF estándar ejecutados en llama.cpp.
+- Las cifras de rendimiento publicadas corresponden a configuraciones específicas (RTX 5070 Laptop, GB10, Chromium) y no garantizan extrapolación a otros equipos.
+- El proyecto declara 0 descargas de embeddings externos, pero conviene verificar la integridad de los pesos al desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
+- Hugging Face: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio `awzeal-core` (release v1.5.0): https://github.com/Aitherium/awzeal-core/releases/tag/v1.5.0
-- AitherBits-4B v3 Omni: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
+- AitherBits-4B-v3-Omni: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
 - AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- AitherZeal-35B-Engineer-v1-Mixed: https://huggingface.co/Aitherium/AitherZeal-35B-Engineer-v1-Mixed
 - AitherCore Anima 14B: https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32
 - AitherCore Anima 8B: https://huggingface.co/Aitherium/AitherCore-8B-Hadamard-PTQ2_A32
 - AitherCore Anima 3B: https://huggingface.co/Aitherium/AitherCore-3B-Hadamard-PTQ2_A32
 - AitherApex-552B-PTQ1_0-Full384: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384
 - Aither-AudioProj-v3-WhisperSmall: https://huggingface.co/Aitherium/Aither-AudioProj-v3-WhisperSmall
+- Repositorio awzeal-core (v1.5.0): https://github.com/Aitherium/awzeal-core/releases/tag/v1.5.0
 - Aither Model Forge: https://app.aitherium.com/forge/models
-- Blog de Aitherium (Anima): https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/
+- Receipts Omni: https://omni.a30.run/
+- Blog Aitherium: https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/

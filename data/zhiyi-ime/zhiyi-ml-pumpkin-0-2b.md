@@ -1,111 +1,103 @@
 # zhiyi-ime/zhiyi-ml-pumpkin-0.2B
 
 ## Resumen
+Zhiyi ml-pumpkin-0.2B (tambien identificado como pumpkin-E92M / ml-pumpkin-1222) es un modelo poliglota para metodos de entrada (IME) desarrollado por zhiyi-ime, disenado para ejecutarse en local y en tiempo real. Parte del encoder jhu-clsp/mmBERT-small (16 capas ModernBERT de anchura 384, vocabulario reducido a 100.000 tokens) y anade una tabla de memoria de n-gramas compartida (2.000.003 filas x 64, almacenada con cuantizacion de producto PQ16, ~32 MB) y un decodificador de 8 capas ligero.
 
-Zhiyi pumpkin-E92M (también identificado como ml-pumpkin-1222) es un modelo especializado en métodos de entrada (IME) desarrollado por zhiyi-ime, orientado a la selección de palabras, la composición de texto y la predicción de la siguiente palabra en seis idiomas: chino simplificado y tradicional, inglés, japonés, coreano y vietnamita. Se construye sobre el encoder multilingüe jhu-clsp/mmBERT-small y añade un decodificador de 8 capas, todo empaquetado en un único archivo ONNX.
+La arquitectura combina 16 capas de encoder con 256 tokens de contexto y un decodificador de 8 capas (4 con self-attention y 4 con cross-attention coseno mas bloque feed-forward), todo empaquetado en un unico fichero ONNX. Con ~92 M de parametros efectivos (124 M de pesos totales segun metadatos del Hub, hasta ~220 M contando la tabla de n-gramas) cubre tres tareas: eleccion de palabra (word choice), composicion de frase token a token y prediccion de siguiente palabra, unidad o signo de puntuacion.
 
-El modelo combina 16 capas de ModernBERT de anchura 384 con una ventana de contexto de 256 tokens, una tabla de memoria de n-gramas compartida de 2.000.003 filas × 64 valores almacenada como cuantización de producto (32 MB) y un decodificador de 8 capas. El autor distingue entre unos 92 M de parámetros efectivos (la red que se ejecuta) y unos 128 M de valores de tabla de n-gramas que solo se consultan, sumando aproximadamente 220 M en total. Los metadatos del Hub indican 124.022.665 parámetros de pesos completos.
-
-Es relevante porque cubre un nicho poco atendido por los modelos generalistas: la predicción y desambiguación a nivel de sílaba y palabra para esquemas de entrada como pinyin (con o sin tonos), Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi. La versión 1222 añade pinyin simplificado con tonos escritos y dos códigos de forma tradicional nuevos (Array 30 y Dayi), manteniendo la misma interfaz de entrada y salida que la versión anterior ml-pumpkin-1214.
+Es relevante porque unifica en un solo modelo de 0.2B capacidades que normalmente requieren varios modelos y desplegarlo en dispositivos de usuario (escritorio, movil) sin GPU, con soporte de pinyin simplificado con tonos, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi, japones, coreano y vietnamita, bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT (16 capas, anchura 384) + decodificador de 8 capas (4 con self-attention, 4 ligeras con cosine cross-attention) + tabla de memoria de n-gramas con cuantización de producto |
-| Parametros totales | 124.022.665 (metadatos Hub); ~220 M contando la tabla de n-gramas (92 M efectivos) |
-| Parametros activos | No disponible (no es MoE; los ~92 M efectivos son la red que se ejecuta) |
+| Arquitectura | Encoder ModernBERT (16 capas, anchura 384, base mmBERT-small) + decodificador de 8 capas (4 self-attention + 4 cross-attention coseno) + tabla de memoria de n-gramas con cuantizacion de producto PQ16 |
+| Parametros totales | ~220 M (124.022.665 pesos en metadatos del Hub; ~92 M efectivos de red + tabla de 128 M valores) |
+| Parametros activos | No aplica (no es MoE); ~92 M efectivos por inferencia segun el autor |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | Tabla de n-gramas almacenada como PQ16 (32 MB); pesos exportados en ONNX y safetensors |
+| Tipos de cuantizacion | ONNX y Safetensors (precisión PyTorch fp32 en evaluacion); tabla n-gramas en PQ16 (cuantizacion de producto de 16) |
 | Idiomas soportados | zh (simplificado y tradicional), en, ja, ko, vi, yue |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (un único archivo) y safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (fichero unico), Safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo sigue un esquema encoder-decoder hibrido poco habitual en IME: un encoder tipo ModernBERT (16 capas bidireccionales con atencion local/global) procesa la secuencia de entrada de hasta 256 tokens sobre un vocabulario de 100.000 tokens derivado de mmBERT-small. Entre las capas del encoder y el decodificador hay una tabla compartida de n-gramas con hash de 2.000.003 filas x 64 dimensiones, almacenada como PQ16 (~32 MB); se consultan pocas filas por posicion, por lo que el coste computacional anadido es minimo. El decodificador tiene 8 capas: las 4 primeras usan self-attention y las 4 restantes son "light layers" con cross-attention de similitud coseno + bloque feed-forward, sin self-attention.
 
-El modelo parte de jhu-clsp/mmBERT-small, conservando su tokenizador (100.000 tokens) y 16 capas de ModernBERT con anchura 384. Sobre ese encoder se añade un decodificador de 8 capas: las 4 primeras emplean self-attention y las 4 restantes son capas ligeras con cosine cross-attention y un bloque feed-forward, sin self-attention. La memoria de n-gramas es una tabla compartida con hash de 2.000.003 filas × 64 valores, almacenada como cuantización de producto PQ16 (32 MB), que se consulta en unas pocas filas por posición con coste de cómputo mínimo.
-
-El entrenamiento de la versión 1222 partió de ml-pumpkin-1214, que realizó una ronda corta adicional sobre su propia mezcla de datos más las nuevas filas (tonos en pinyin simplificado, Array 30 y Dayi), y luego se promediaron los pesos 0,7 / 0,3 con 1214. La tabla de n-gramas se volvió a almacenar como PQ16. El autor no detalla el número total de tokens de entrenamiento ni la composición completa del dataset en la información disponible. La arquitectura se describe como el mismo diseño que Flash 1222, pero con el doble de profundidad de encoder, el doble de contexto y cuatro capas ligeras de decodificador frente a las dos de Flash.
+En composicion, el decodificador genera token a token (un caracter por silaba tecleada; en japones, por kana), produce 8 frases con beam 8 y el mismo decodificador actua releyendolas como modelo de lenguaje para re-ranquearlas. La version 1222 se obtuvo reentrenando 1214 con un mix propio mas filas nuevas de tonos en pinyin simplificado y codigos Array 30 y Dayi, con media de pesos 0.7/0.3 respecto a 1214. No se dispone de informacion detallada sobre volumen de datos, composicion exacta del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
-
-- Selección de palabras (word choice): una puntuación por candidato en chino simplificado (pinyin completo con o sin tonos escritos), inglés, chino tradicional (pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi), japonés, coreano y vietnamita.
-- Composición: el decodificador escribe una frase token a token, un carácter por sílaba tecleada (en japonés, por kana), en chino simplificado, chino tradicional y japonés. Genera 8 frases (beam 8) y el mismo decodificador, leído como modelo de lenguaje, las reordena.
-- Predicción de siguientes palabras en los seis idiomas: completar palabra tras confirmar una, a mitad de texto (leyendo también el texto posterior al cursor), caracteres sueltos cuando se solicita y signos de puntuación (，。！., y el resto de marcas de cada idioma) como unidad propia.
-- Soporte de tonos en pinyin simplificado: el tono se codifica como id de unidad + 3833 × tono (tonos 1-4 o 5 para el neutro), configurable en `config.json` (`ml.tones`).
-- Marcas de código de forma para Array 30 y Dayi mediante prefijos `array:` y `dayi:` (`config.json` `ml.shape_marks`).
-- Clasificación de texto (pipeline_tag: text-classification) y predicción de siguiente palabra.
-- No se menciona soporte de tool calling, agentes, visión ni audio en la información disponible.
+- Eleccion de palabra (word choice): puntuacion por candidato en chino simplificado (pinyin completo con o sin tonos tecleados), ingles, chino tradicional (pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30, Dayi), japones, coreano y vietnamita.
+- Composicion de frase (decoder): convierte entrada larga en una frase generada token a token, un caracter por silaba tecleada (kana en japones), en chino simplificado, chino tradicional y japones; beam 8 con re-rankeo por el mismo decoder como LM.
+- Prediccion de siguiente palabra/unidad: completar palabra, predicciones a mitad de texto (leyendo tambien el texto posterior al cursor), caracteres sueltos cuando se solicita, y signos de puntuacion de cada idioma como unidad completa.
+- Soporte de tonos: pinyin simplificado con tonos completos o parciales (1-4 y 5 neutro), equivalentes a Zhuyin.
+- Evaluacion configurable mediante fichero de configuracion (`ml.tones`, `ml.shape_marks`).
+- Multilingue en 6 idiomas con tipografias asiaticas y codigos de forma para chino tradicional.
 
 ## Casos de uso
-
-- Motor de IME de escritorio y móvil: el modelo puntúa candidatos por sílaba o palabra en pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi, integrándose en el motor de entrada para ordenar la lista de candidatos en tiempo real con 256 tokens de contexto.
-- Composición de frases largas en chino y japonés: el decodificador convierte una secuencia larga de sílabas o kanas en una frase completa, generando 8 hipótesis con beam 8 y reordenándolas con el propio decodificador como modelo de lenguaje.
-- Autocompletado de siguiente palabra en editores y formularios: tras confirmar una palabra, el modelo predice la siguiente unidad en los seis idiomas, incluyendo caracteres sueltos y signos de puntuación, leyendo también el texto posterior al cursor.
-- Escritura asistida en chino tradicional con códigos de forma: usuarios de Cangjie, Quick, Array 30 o Dayi obtienen desambiguación de candidatos; en las pruebas del autor, Array 30 pasa de 54,9 % (orden de la tabla de códigos) a 88,0 % con el modelo.
-- Transcripción y entrada de texto multilingüe en aplicaciones de chat: al cubrir zh, en, ja, ko, vi y yue, un mismo modelo sirve para predicción de siguiente palabra y completado en conversaciones multi-idioma.
-- Integración en pipelines de corrección o normalización de texto: la salida de clasificación por candidato puede usarse para puntuar alternativas en tareas de desambiguación de entrada romanizada antes de enviar el texto a un sistema posterior.
-- Despliegue en dispositivos con recursos limitados: al exportarse como un único archivo ONNX con ~92 M de parámetros efectivos y una tabla de 32 MB, es viable en entornos de escritorio y móviles sin GPU dedicada.
+- Teclado (IME) de escritorio en local: integrar el modelo ONNX en un editor de texto para ofrecer word choice y composicion sin conexion, aprovechando sus 256 tokens de contexto y la tabla de n-gramas de bajo coste.
+- IME en movil o dispositivo embebido: 92 M de parametros efectivos y un unico ONNX de ~2.1 GB de repo (pesos en pocos MB tras conversión) permiten ejecucion en CPU/movil sin GPU.
+- Entrada en chino simplificado con tonos: usuarios que teclean pinyin con marcas de tono obtienen desambiguacion directa (`shi4 jian4` -> 事件, `shi2 jian1` -> 时间) sin pasar por un modelo adicional.
+- Entrada en chino tradicional con codigos de forma: cubre Zhuyin, Jyutping (cantonés/yue), Cangjie, Quick, Array 30 y Dayi en una sola pieza, util para comunidades de Taiwan/Hong Kong.
+- Prediccion de siguiente palabra en escritura prolongada: completar frases en chino, ingles, japones, coreano y vietnamita; util en editores de texto y herramientas de autor.
+- Re-rankeo de candidatos de entrada: usar solo la cabeza de word choice para ordenar candidatos de diccionarios preexistentes en pipelines de IME personalizados.
+- Composicion de frases para japones: conversión de kana a texto con decoder y re-rankeo (utils para editores de texto en japones).
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor (PyTorch fp32, tabla como PQ16, comparados con ml-pumpkin-1214):
 
-Los resultados publicados por el autor comparan ml-pumpkin-1222 con ml-pumpkin-1214 en PyTorch fp32 con la tabla como PQ16:
-
-| Prueba (PyTorch, tabla PQ16) | ml-pumpkin-1214 | ml-pumpkin-1222 |
+| Prueba (Simplified full pinyin) | ml-pumpkin-1214 | ml-pumpkin-1222 |
 |---|---|---|
-| Selección de palabras, pinyin completo simplificado, sin tonos / con todos los tonos (4.719) | 91,5 / 92,2 % | 91,6 / 92,9 % |
-| Selección de palabras, entrada larga (1.345), sin tonos / con todos los tonos | 86,4 / 89,6 % | 86,5 / 90,0 % |
-| Composición, pinyin largo (3.000), frase completa, sin tonos / todos / mitad | 62,8 / 66,3 / 62,3 % | 62,7 / 67,1 / 63,3 % |
-| Array 30 (3.000 filas) | 83,2 % | 88,0 % |
-| Dayi (3.000 filas) | 85,0 % | 88,6 % |
-| Cangjie 5 (comparación) | 95,5 % | 95,4 % |
-| Quick 3 (comparación) | 79,4 % | 79,3 % |
-| Selección de palabras, neutral v2 / v3 / v4 / v5 | 94,97 / 94,53 / 91,92 / 76,88 % | 94,82 / 94,50 / 92,08 / 76,86 % |
-| Composición reordenada, web / chat | 58,6 / 46,5 % | 57,8 / 46,3 % |
-| Composición reordenada, pinyin tradicional / Zhuyin / Jyutping | 56,1 / 79,8 / 51,2 % | 56,1 / 79,3 / 52,0 % |
-| Composición reordenada, kana japonés | 77,8 % | 77,6 % |
-| Siguiente palabra, chino, primera / en el top 5 | 15,6 / 27,8 % | 15,7 / 28,0 % |
-| Siguiente unidad, incluyendo caracteres sueltos | 20,8 / 36,8 % | 20,4 / 36,9 % |
-| Siguiente palabra, inglés | 24,0 / 43,9 % | 24,5 / 44,1 % |
-| Completado en inglés | 27,9 / 38,0 % | 26,4 / 39,5 % |
-| Completado en japonés | 53,0 / 75,2 % | 52,0 / 75,2 % |
+| Word choice, palabras y pares (4.719), sin/con tonos | 91.5 / 92.2% | 91.6 / 92.9% |
+| Word choice, entrada larga (1.345), sin/con tonos | 86.4 / 89.6% | 86.5 / 90.0% |
+| Composicion, pinyin largo (3.000), frase completa: sin / todos / ~mitad | 62.8 / 66.3 / 62.3% | 62.7 / 67.1 / 63.3% |
 
-En los conjuntos completos de selección de palabras, el autor indica que 10 de 23 métricas suben y 12 bajan. No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
+Word choice por codigo de forma (3.000 filas cada uno, orden de tabla / 1214 / 1222):
+
+| Codigo | Orden tabla | 1214 | 1222 |
+|---|---|---|---|
+| Array 30 (行列 30) | 54.9% | 83.2% | 88.0% |
+| Dayi (大易) | 57.6% | 85.0% | 88.6% |
+| Cangjie 5 | 67.4% | 95.5% | 95.4% |
+| Quick 3 | 39.1% | 79.4% | 79.3% |
+
+Otras tareas (1214 vs 1222):
+
+| Tarea | 1214 | 1222 |
+|---|---|---|
+| Word choice neutral v2 / v3 / v4 / v5 | 94.97 / 94.53 / 91.92 / 76.88% | 94.82 / 94.50 / 92.08 / 76.86% |
+| Composition re-ranked, web / chat | 58.6 / 46.5% | 57.8 / 46.3% |
+| Composition re-ranked, Traditional pinyin / Zhuyin / Jyutping | 56.1 / 79.8 / 51.2% | 56.1 / 79.3 / 52.0% |
+| Composition re-ranked, Japanese kana | 77.8% | 77.6% |
+| Next word, Chinese, top-1 / top-5 | 15.6 / 27.8% | 15.7 / 28.0% |
+| Next unit (incl. single chars), top-1 / top-5 | 20.8 / 36.8% | 20.4 / 36.9% |
+| Next word, English, top-1 / top-5 | 24.0 / 43.9% | 24.5 / 44.1% |
+| English completion, top-1 / top-5 | 27.9 / 38.0% | 26.4 / 39.5% |
+| Japanese completion, top-1 / top-5 | 53.0 / 75.2% | 52.0 / 75.2% |
+
+En los test completos de word choice (23 conjuntos), 10 suben y 12 bajan, ninguna mas de 0.5 puntos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~92 M de parámetros efectivos en fp32 serían unos 0,4 GB de pesos, más la tabla PQ16 de 32 MB y las activaciones para 256 tokens de contexto.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada para fp32.
-- Cabe en GPU consumer: sí, con amplio margen; también es viable en CPU.
-- Opciones de despliegue: ONNX Runtime (formato principal, un único archivo), y safetensors para PyTorch. No se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: al tratarse de un modelo ONNX de 0.2B, la inferencia puede ejecutarse en CPU; en GPU apenas requiere 1-2 GB de VRAM segun precision y el fichero ONNX cargado.
+- GPU recomendadas: no es necesaria GPU para produccion; para experimentacion cabe en RTX 3060, RTX 4090, A10, L4 o incluso integradas. Modelos de datacenter (A100, H100) son sobredimensionados.
+- Cabe en GPU de consumo: si, con holgura; recomendado para despliegue en escritorio/móvil.
+- Opciones de despliegue: ONNX Runtime (via Python/JS/C++), llama.cpp/Ollama no son el formato principal (el modelo publica ONNX y Safetensors, no GGUF); posible despliegue en navegador con onnxruntime-web y en dispositivos moviles con onnxruntime-mobile.
+- Latencia/throughput: no disponible explicitamente en la informacion; por diseno (92 M efectivos, contexto 256) esta optimizado para latencia de teclado, pero no se proporcionan medidas.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zhiyi-ml-pumpkin-1222 | 124.022.665 (Hub); ~92 M efectivos + tabla de 128 M valores | 256 tokens | IME multilingüe: selección de palabras, composición, siguiente palabra | apache-2.0 | Hugging Face (ONNX, safetensors) |
-| zhiyi-ml-pumpkin-1214 | No disponible | No disponible | IME multilingüe (versión anterior) | apache-2.0 | Historial del repositorio |
-| zhiyi-ml-flash-E73M | ~73 M efectivos (según el nombre) | No disponible | IME multilingüe (versión más ligera) | apache-2.0 | Hugging Face (zhiyi-ime) |
-| jhu-clsp/mmBERT-small | No disponible | No disponible | Encoder multilingüe base | No disponible | Hugging Face |
-
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
+No disponible. Los modelos comparables directos (otros IME open source como librime/Rime o modelos de prediccion especificos) no aparecen con datos en la informacion proporcionada; las unicas comparaciones disponibles son frente a versiones anteriores del mismo autor (ml-pumpkin-1214 y Zhiyi Flash 1222), reflejadas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
-
-- El modelo es una vista previa: el propio autor indica que Zhiyi IME no lo usa todavía porque su motor no puede ejecutar las capas ligeras del decodificador.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no evaluado; en composición de frases largas la precisión de frase completa ronda el 62-67 %, por lo que puede producir secuencias incorrectas.
-- Limitación de contexto: 256 tokens, insuficiente para documentos largos.
-- Restricción de idioma: entrenado para seis idiomas concretos; no se garantiza comportamiento fuera de ellos.
-- Licencia apache-2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes.
-- En los conjuntos completos de selección de palabras, 12 de 23 métricas empeoran respecto a 1214, por lo que conviene validar en el caso de uso concreto antes de sustituir la versión anterior.
-- El rendimiento en predicción de siguiente palabra es bajo en términos absolutos (15,7 % en chino para la primera opción, 24,5 % en inglés), adecuado solo como sugerencia y no como predicción determinista.
+- Contexto corto (256 tokens) frente a modelos modernos; la prediccion de siguiente palabra a mitad de texto y el re-rankeo pierden informacion en documentos muy largos.
+- Es un modelo especializado en tareas de IME (clasificacion / decodificacion controlada), no un LLM generativo general: no debe usarse para generacion libre ni razonamiento.
+- Las metricas de composicion re-rankeada son modestas (por ejemplo 46%-58% en web/chat), lo que puede producir errores en produccion si no hay candidatos de respaldo.
+- Riesgo de sesgo derivado de los corpus de entrenamiento (no se detalla su composicion); la desambiguacion depende de frecuencias aprendidas del web.
+- Restricciones de licencia: Apache-2.0, sin restriccion conocida para uso comercial; verificar atribucion al modelo base mmBERT-small (tambien bajo licencia open source).
+- Al no publicarse detalles de datos, no es posible auditar completamente el modelo para seguridad o alineacion.
+- La tabla de n-gramas PQ16 introduce ruido de cuantizacion (metricas reportadas ya en PQ16); reproducir en fp32 puede requerir conversion de la tabla.
+- Estado de disponibilidad: creado en 2026-11-23, 198 descargas, 0 likes: comunidad muy pequena, sin soporte garantizado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi-ml-pumpkin-0.2B
-- Repositorio Zhiyi IME: https://github.com/dd1000001000/zhiyi_ime
-- Modelo base jhu-clsp/mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
-- Modelo Flash 1222: https://huggingface.co/zhiyi-ime/zhiyi-ml-flash-E73M
-- Colección de modelos Zhiyi: https://huggingface.co/zhiyi-ime
+- Repositorio del proyecto Zhiyi IME: https://github.com/dd1000001000/zhiyi_ime
+- Coleccion completa Zhiyi: https://huggingface.co/zhiyi-ime
+- Version hermana Zhiyi Flash 1222: https://huggingface.co/zhiyi-ime/zhiyi-ml-flash-E73M
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

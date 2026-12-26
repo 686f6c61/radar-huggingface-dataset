@@ -2,127 +2,110 @@
 
 ## Resumen
 
-Moon-Beam-8B-A1B-FP8-Preview es la version cuantizada en FP8 del modelo Moon-Beam-8B-A1B, desarrollado por Tablinum. Se trata de un modelo de mezcla de expertos (MoE) de 7.893.392.800 parametros totales, de los cuales aproximadamente 1.000 millones se activan por token, con una ventana de contexto de 131.072 tokens. El modelo parte de inclusionAI Ling-3.0-tiny y se afina con QLoRA sobre pasajes recuperados, problemas matematicos, llamadas a herramientas y conversaciones multiturno.
+Moon-Beam 1 · 8B-A1B · FP8 es la version cuantizada en FP8 del modelo Moon-Beam 1, desarrollado por tablinum. Se trata de un modelo de mezcla de expertos (MoE) de 8.000 millones de parametros totales con aproximadamente 1.000 millones activos por token, disenado para responder a partir de pasajes que le suministra una biblioteca de retrieval externa.
 
-La propuesta central del modelo es el emparejamiento con una biblioteca de conocimiento consultable denominada *engram*: el modelo esta entrenado para responder a partir de pasajes recuperados en un formato concreto, y su rendimiento depende en gran medida del arnes de servicio (terrabeam) que inyecta esos pasajes. Esta version FP8 block-wise (128x128, escalas ue8m0) ocupa 7,9 GB y replica el layout del repositorio FP8 de Ling-3.0-tiny.
+Su proposito principal es la generacion de texto con soporte de tool calling y modo de razonamiento (etiquetas think), con una ventana de contexto de 131.072 tokens. El modelo esta entrenado para usar la biblioteca de recuperacion: responde 601 de 1.000 preguntas de SimpleQA con la biblioteca abierta, frente a solo 30 con la biblioteca cerrada.
 
-Es relevante ahora porque demuestra que un MoE de ~8B totales y ~1B activos puede alcanzar resultados notables en tareas de conocimiento con recuperacion (86,5% en EngramBench, 60,1% en SimpleQA con pasajes) manteniendo un coste de inferencia bajo. La cuantizacion FP8 reduce el peso a menos de 8 GB, lo que facilita su despliegue en vLLM y SGLang.
+Esta version FP8 ocupa 8,41 GB de pesos (la mitad que los pesos BF16 originales de 16 GB) y esta orientada a servidores de inferencia como vLLM o SGLang. Es relevante para desarrolladores que ya operan infraestructura con estos motores y buscan reducir el consumo de VRAM manteniendo las capacidades de contenido y razonamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), familia bailing_hybrid, basada en inclusionAI Ling-3.0-tiny |
-| Parametros totales | 7.893.392.800 |
-| Parametros activos | Aproximadamente 1.000 millones por token |
+| Arquitectura | MoE hibrida (bailing_hybrid), 8B totales / ~1B activos |
+| Parametros totales | 7.893.392.800 (~8B) |
+| Parametros activos | ~1.000 millones por token |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | FP8 block-wise (128x128, escalas ue8m0); BF16, GGUF y MLX disponibles en repositorios hermanos |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | FP8 (esta version); GGUF disponible en repo separado |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8); GGUF y MLX en repositorios separados |
-| Tamano del repositorio | 8,4 GB |
-| Libreria | transformers (custom_code) |
-| Modelo base | tablinum/Moon-Beam-8B-A1B |
+| Formato de pesos | safetensors (FP8), libreria transformers con custom_code |
 
 ## Arquitectura y entrenamiento
 
-Moon-Beam emplea una arquitectura de mezcla de expertos heredada de inclusionAI Ling-3.0-tiny, con unos 8B parametros totales y aproximadamente 1B activos por token. La ventana de contexto alcanza los 131.072 tokens. El afinamiento de la ronda 1b se realizo con QLoRA sobre un conjunto compuesto por pasajes recuperados, problemas matematicos, llamadas a herramientas y conversaciones multiturno, en el formato exacto que el arnes terrabeam reproduce en produccion.
+Moon-Beam 1 es un modelo de mezcla de expertos (MoE) sobre una arquitectura hibrida denominada bailing_hybrid, con 8.000 millones de parametros totales y aproximadamente 1.000 millones activos por token. Su modelo base es Ling-3.0-tiny, sobre el que se entreno para utilizar la biblioteca de recuperacion.
 
-Una innovacion destacable es el diseno orientado a la recuperacion: el modelo esta entrenado para responder a partir de pasajes inyectados, y su rendimiento en tareas de conocimiento depende criticamente del arnes de servicio. La model card documenta que la ronda 2 no supero a los pesos de la ronda 1b en las puertas de validacion held-out, por lo que la release publicada corresponde a la ronda 1b. El modelo soporta modo thinking y llamadas a herramientas, incluyendo una herramienta `search_library` que le permite formular sus propias consultas de busqueda.
+El entrenamiento introduce el habilidad de recuperar y citar pasajes de una biblioteca externa (denominada "engram") mediante tool calling. En las 11 pruebas de razonamiento evaluadas, Moon-Beam 1 supero a su modelo base sin perdida de capacidad de razonamiento, lo que sugiere que el entrenamiento especifico para la biblioteca no degrada la capacidad de razonamiento del modelo base. No se dispone de informacion detallada sobre el numero exacto de tokens de entrenamiento, composicion del dataset ni pasos de RLHF o DPO mas alla de lo indicado.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno con contexto de hasta 131.072 tokens.
-- Razonamiento matematico con modo thinking activado (95,5% en 400 preguntas de GSM8K).
-- Respuesta aumentada por recuperacion sobre bibliotecas de conocimiento estructuradas (tablas Tablinum-3).
-- Llamadas a herramientas (tool calling / function calling), incluida `search_library` para busqueda autonoma.
-- Razonamiento multi-paso: las preguntas de dos pasos mejoran del 9,1% al 63,6% con el arnes terrabeam 0.3.
-- Memoria de conversaciones anteriores: recupera hechos personales contados en chats previos (89,6% de acierto en tareas de memoria con terrabeam 0.3).
-- Capacidades de agente de soporte en dominios de aerolinea, retail y telecom (tau2-bench).
-- Multilingue: solo ingles declarado.
+- Generacion de texto en ingles y razonamiento multi-paso, con modo de razonamiento activado por defecto (etiquetas think).
+- Capacidad de desactivar el modo de razonamiento por peticion mediante `enable_thinking: false`.
+- Soporte de tool calling y function calling, incluye la herramienta de biblioteca engram.
+- Capacidad de responder a partir de pasajes recuperados (retrieval-augmented generation) mediante la biblioteca externa terrabeam.
+- Agentes y razonamiento multi-step: se reporta un resultado de 0,71 de recompensa media en tau2-bench como agente de soporte.
+- Buen rendimiento en matematicas: GSM8K-Platinum 98,10%, MATH-500 86,00%, AIME 2024 72,08%.
+- Capacidades multilingues limitadas al ingles.
+- Modo de conversacion con plantilla de chat.
 
 ## Casos de uso
 
-- Agente de soporte al cliente en aerolineas: el modelo obtiene una recompensa media de 0,71 en tau2-bench airline cuando se conserva el razonamiento entre turnos (0,711 conservado frente a 0,045 descartado), por lo que es adecuado para gestionar conversaciones multiturno con historial de razonamiento persistente.
-- Asistente de retail y telecom: con recompensas de 0,80 y 0,62 en tau2-bench, puede gestionar consultas de pedidos, devoluciones y facturacion apoyandose en la biblioteca de conocimiento inyectada.
-- Base de conocimiento empresarial consultable: con terrabeam en modo `--library-tool`, el modelo formula sus propias consultas `search_library` sobre bibliotecas de decenas de tablas, lo que permite responder preguntas de dos pasos que un RAG clasico no resuelve.
-- Resolucion de problemas matematicos: con thinking activado alcanza 95,5% en GSM8K sobre 400 preguntas, util para tutoria automatica o verificacion de calculos en pipelines internos.
-- Memoria de usuario a largo plazo: el arnes conserva notas de conversaciones previas y las empareja por palabras distintivas (nombres, lugares), lo que sirve para asistentes personalizados que recuerdan preferencias del usuario.
-- Despliegue de bajo coste en produccion: al ocupar 7,9 GB en FP8 y activar ~1B parametros por token, puede servirse en una unica GPU para cargas de inferencia con contexto largo (hasta 131K tokens).
-- Evaluacion de recuperacion y benchmarking interno: sus resultados documentados en EngramBench, SimpleQA y AA-Omniscience permiten usarlo como referencia para medir la calidad de pipelines RAG propios.
+- **Atencion al cliente automatizada con retrieval**: el modelo puede gestionar conversaciones multi-turno con una ventana de contexto de 131.072 tokens y usar la biblioteca de recuperacion para responder con informacion de documentos internos, siendo adecuado por su rendimiento de 0,71 en tau2-bench como agente de soporte.
+- **Generacion de codigo con tool calling en pipelines CI/CD**: soporta tool calling y puede integrarse en flujos de automatizacion para tareas de programacion asistida y ejecucion de herramientas.
+- **Razonamiento matematico y resolucion de problemas**: con rendimientos del 98,10% en GSM8K-Platinum y 86,00% en MATH-500, es adecuado para aplicaciones de tutorizacion o resolucion automatica de ejercicios.
+- **Preguntas y respuestas basadas en conocimiento**: con la biblioteca abierta responde 601 de 1.000 preguntas de SimpleQA, lo que lo hace util para sistemas de QA sobre colecciones documentales.
+- **Asistente de investigacion con memoria de largo plazo**: terrabeam permite `--memory long-term`, lo que habilita conversaciones con memoria persistente sobre documentos consultados.
+- **Despliegue de bajo consumo en produccion**: los pesos FP8 de 8,41 GB permiten servir el modelo en vLLM o SGLang con aproximadamente la mitad de VRAM que la version BF16, adecuado para infraestructura con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (protocolo de model card: temperatura 1.0, top_p 0.95, top_k 20, hasta 32K tokens nuevos, ventana completa de 131K):
+| Benchmark | Moon-Beam 1 (con biblioteca) | Moon-Beam 1 (sin biblioteca) |
+|---|---|---|
+| SimpleQA (1.000 preguntas) | 601 | 30 |
+| EngramBench (503 preguntas) | 86,5% | 12,1% |
+| AA-Omniscience (200 preguntas) | 28,0% | 10,5% |
 
-| Benchmark | Modo thinking | Sin recuperacion | Con recuperacion |
-|---|---:|---:|---:|
-| EngramBench (503) | on | 12,1% | 86,5% |
-| EngramBench (503) | off | 8,5% | 87,9% |
-| SimpleQA (1000) | on | 3,0% | 60,1% |
-| SimpleQA (1000) | off | 3,0% | 58,1% |
-| AA-Omniscience dev (200) | on | 10,5% | 28,0% |
-| AA-Omniscience dev (200) | off | 7,5% | 27,0% |
+| Benchmark de razonamiento | Moon-Beam 1 | Ling-3.0-tiny (base) |
+|---|---|---|
+| GSM8K-Platinum | 98,10% | 97,77% |
+| GSM8K | 95,53% | 94,92% |
+| MATH-500 | 86,00% | 84,40% |
+| AIME 2024 | 72,08% | 65,00% |
+| AIME 2026 | 60,83% | 51,67% |
+| AIME 2025 | 55,00% | 53,33% |
+| GPQA Diamond | 54,17% | 50,51% |
+| HMMT Feb 2025 | 52,92% | 42,92% |
+| HMMT Feb 2026 | 31,82% | 28,03% |
+| IMO-AnswerBench | 18,75% | 15,25% |
+| Humanity's Last Exam | 5,89% | 4,08% |
 
-Otros resultados:
-
-| Evaluacion | Resultado |
-|---|---|
-| GSM8K (400 preguntas, thinking on) | 95,5% |
-| EngramBench (436 de 503, thinking on, pasajes de la propia tabla) | 86,5% |
-| tau2-bench airline (recompensa media) | 0,71 |
-| tau2-bench retail (recompensa media) | 0,80 |
-| tau2-bench telecom (recompensa media) | 0,62 |
-| Base Ling sin afinar, SimpleQA con pasajes y thinking on | 59,2% |
-
-Comparativa del arnes (154 tareas held-out, mismos pesos):
-
-| Tipo de tarea | terrabeam 0.2 | terrabeam 0.3 |
-|---|---:|---:|
-| Hechos (108 tareas) | 59,7% | 91,7% |
-| Preguntas de dos pasos (22) | 9,1% | 63,6% |
-| Memoria de chats anteriores (24) | 64,6% | 89,6% |
-| Todas las tareas (correctas / incorrectas) | 53,2% / 14,6% | 83,4% / 12,0% |
+Resultado como agente en tau2-bench: recompensa media de 0,71.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 7,9 GB solo para pesos, mas overhead de activaciones y cache KV para contextos largos.
-- Con contexto completo de 131.072 tokens la cache KV crece de forma significativa; se recomienda reservar VRAM adicional o reducir `--max-model-len`.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para contexto completo; RTX 4090 (24 GB) puede alojar los pesos FP8 pero limita la longitud de contexto efectiva.
-- Cabe en GPU de consumo con 16-24 GB si se reduce la ventana de contexto; el repositorio GGUF permite cuantizaciones aun mas agresivas para GPUs pequenas o CPU.
-- Opciones de despliegue: vLLM (`vllm serve ... --trust-remote-code --max-model-len 131072`), SGLang (`python -m sglang.launch_server ... --trust-remote-code`), llama.cpp/Ollama via GGUF y MLX en Apple Silicon.
-- El autor indica que la version FP8 no ha sido probada en vLLM por su parte ("not yet smoke-tested"), aunque el layout coincide con el repositorio FP8 de Ling-3.0-tiny que vLLM y SGLang sirven.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada**: los pesos FP8 ocupan 8,41 GB, por lo que se requiere al menos ~10 GB de VRAM para inferencia con margen para KV cache; la version BF16 completa necesita 16 GB.
+- **GPU recomendadas**: GPU de 24 GB en adelante (RTX 4090, A100, H100) para el contexto completo de 131.072 tokens; para contextos cortos, una GPU de 12-16 GB puede ser suficiente.
+- **Cabe en consumer GPU**: si, en GPUs con 16 GB o mas de VRAM (por ejemplo RTX 4080/4090) para contextos reducidos.
+- **Opciones de despliegue**: vLLM y SGLang (soporte nativo, con `--trust-remote-code`); la version GGUF del modelo permite llama.cpp y Ollama. Requiere Linux o WSL 2 en Windows.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Moon-Beam-8B-A1B-FP8 | 7,89B / ~1B | 131.072 | MIT | safetensors FP8, GGUF, MLX, BF16 |
-| inclusionAI Ling-3.0-tiny | no disponible en la informacion | no disponible | no disponible | safetensors (incluye FP8) |
-| Moon-Beam-8B-A1B (BF16) | 7,89B / ~1B | 131.072 | MIT | safetensors BF16 |
+| Moon-Beam 1 8B-A1B FP8 | 8B totales / ~1B activos | 131.072 | MIT | Hugging Face (este repo) |
+| Moon-Beam 1 8B-A1B BF16 | 8B totales / ~1B activos | 131.072 | MIT | Hugging Face (repo base) |
+| Ling-3.0-tiny (modelo base) | no disponible | no disponible | no disponible | no disponible |
 
-La informacion disponible no incluye datos de benchmarks de Ling-3.0-tiny ni de otros modelos comparables de la misma categoria, por lo que la comparacion de rendimiento con alternativas externas no esta disponible.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria fuera de los resultados frente a Ling-3.0-tiny incluidos en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado para responder a partir de pasajes recuperados; sin el arnes terrabeam y la biblioteca inyectada, su rendimiento en conocimiento cae drasticamente (SimpleQA del 60,1% al 3,0%).
-- Solo declara soporte de ingles; no se documenta calidad en otros idiomas.
-- El rendimiento depende criticamente de conservar el razonamiento entre turnos: en tau2-bench airline la recompensa pasa de 0,711 a 0,045 si se descarta.
-- La version FP8 no ha sido probada en vLLM por el autor; puede requerir ajustes o abrir una discusion si no carga.
-- La ronda 2 de entrenamiento no supero las puertas de validacion held-out, lo que sugiere margen de mejora limitado con el enfoque actual.
-- Riesgo de alucinacion en preguntas fuera de la biblioteca o cuando la recuperacion falla; la model card reporta tasas de respuestas incorrectas del 12,0% incluso con el mejor arnes.
-- La licencia MIT permite uso comercial, pero el modelo se apoya en `custom_code` y requiere `--trust-remote-code`, lo que implica ejecutar codigo del repositorio.
-- El grading de los benchmarks usa una plantilla de AA-Omniscience con juez LLM, con respuestas parciales y abstenciones contadas por separado; los numeros no son directamente comparables con evaluaciones de zero-shot estandar.
-- El modelo base Ling-3.0-tiny alcanzo 59,2% en SimpleQA con los mismos pasajes, muy cerca del 60,1% de Moon-Beam, lo que sugiere que parte del beneficio proviene del arnes mas que del afinamiento.
+- **Idioma**: el modelo solo soporta ingles; no se garantiza rendimiento en otros idiomas.
+- **Dependencia de la biblioteca**: el rendimiento en QA factual cae drasticamente sin la biblioteca (30 frente a 601 en SimpleQA), por lo que su uso en produccion para conocimiento requiere integrar terrabeam o un sistema RAG.
+- **Riesgo de alucinacion**: sin retrieval, el modelo presenta una tasa alta de respuestas incorrectas en preguntas de conocimiento factual.
+- **Decodificacion**: no usar decodificacion greedy, ya que puede causar bucles de repeticion en razonamientos largos; se recomienda temperature 1.0, top-p 0.95 y top-k 20.
+- **Licencia**: MIT, permite uso comercial sin restricciones significativas, pero se recomienda verificar las condiciones del modelo base Ling-3.0-tiny.
+- **Requisitos de entorno**: requiere Linux o WSL 2, y `--trust-remote-code` por el uso de custom_code.
+- **Estado preview**: el identificador del repositorio incluye "Preview", lo que sugiere que el modelo puede sufrir cambios o no ser una version final estable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-FP8-Preview
-- Modelo base BF16: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Repositorio Hugging Face (este modelo): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-FP8-Preview
+- Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
 - Version GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Version MLX: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX
-- Notas de modelo y evaluacion: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/README.md
-- Decision de puerta de la ronda 2: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/round2_gate_decision.txt
+- Dataset de la biblioteca: https://huggingface.co/datasets/tablinum/tablinum-3
+- Resultados calificados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
 - Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Release terrabeam 0.3.0: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.3.0
+- Release terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/0.7.5
+- Script de evaluacion: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py

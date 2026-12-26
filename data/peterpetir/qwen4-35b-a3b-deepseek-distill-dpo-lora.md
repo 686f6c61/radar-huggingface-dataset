@@ -1,100 +1,91 @@
 # PeterPetir/Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA
 
 ## Resumen
+Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA es un adaptador LoRA de 4,1 MB publicado por PeterPetir sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de unos 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El adaptador se ha entrenado mediante destilacion de conocimiento basada en respuesta a partir de 1.408 filas doradas generadas con deepseek-v4.1-flash, combinada con QLoRA de 4 bits y optimizacion de preferencias directa (DPO).
 
-Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA es un adaptador LoRA de 4,1 MB publicado por el usuario PeterPetir sobre el modelo base Qwen/Qwen4-35B-A3B, un MoE de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. El adaptador se entreno mediante destilacion de conocimiento basada en respuestas (1.408 filas "doradas" generadas por deepseek-v4.1-flash), QLoRA en 4 bits con tecnicas seguras para MoE y una fase posterior de DPO (Direct Preference Optimization) en Google Colab con una A100 de 40 GB.
+El objetivo del proyecto es ajustar el comportamiento de razonamiento del modelo base en dos direcciones: reducir la verbosidad y las fugas de formato en la salida (etiquetas think, LaTeX, bucles) y acelerar la finalizacion de las respuestas sin degradar la precision. Segun el autor, el adaptador mantiene un 10/10 de aciertos en una bateria de 10 preguntas mientras reduce el total de tokens generados un 38,5 % y el tiempo de respuesta en un factor de 1,6.
 
-El objetivo declarado es un enfoque "reasoning-first": reducir la verbosidad, eliminar fugas de etiquetas think y bucles de generacion, y acortar el tiempo de respuesta sin degradar la precision. Segun la model card, el adaptador mantiene un 10/10 de aciertos en un conjunto de 10 preguntas identicas antes y despues del ajuste, reduce el total de tokens de respuesta un 38,5 % (de 1.131 a 696) y acelera el tiempo de respuesta 1,6 veces en las preguntas 2 a 10.
-
-Es relevante porque demuestra un flujo de trabajo reproducible y de bajo coste (adaptador de apenas 4,1 MB sobre un MoE grande) para especializar modelos de razonamiento con destilacion y DPO, y porque el modelo base Qwen4-35B-A3B combina atencion lineal y dispersa con 1M de contexto nativo y capacidades multimodales.
+Es relevante ahora porque demuestra un flujo de ajuste completo y reproducible (destilacion, QLoRA seguro para MoE y DPO) ejecutable en una A100 de 40 GB, con el notebook y los scripts de evaluacion publicados en GitHub. El adaptador conserva la licencia Apache 2.0 del modelo base y se distribuye tambien como GGUF Q4_K_M independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre base MoE Qwen4 con atencion hibrida lineal + dispersa |
-| Parametros totales | ~35B en el modelo base; adaptador LoRA de 4,1 MB |
-| Parametros activos | ~3B por token (modelo base MoE) |
-| Longitud de contexto | 1M nativo (modelo base, segun Jetson AI Lab) |
-| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (QLoRA); bfloat16 en la evaluacion |
-| Idiomas soportados | indonesio (id), ingles (en) |
+| Arquitectura | Transformer de mezcla de expertos (MoE); adaptador LoRA sobre el modelo base |
+| Parametros totales | ~35.000 millones en el modelo base; adaptador LoRA de 4,1 MB |
+| Parametros activos | ~3.000 millones por token (modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA 4 bits NF4 con doble cuantizacion para entrenamiento; GGUF Q4_K_M disponible en el repositorio derivado |
+| Idiomas soportados | indonesio (id) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF Q4_K_M en el repositorio derivado |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre Qwen/Qwen4-35B-A3B, un modelo MoE de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. El ajuste se realizo con QLoRA de 4 bits en formato NF4 con doble cuantizacion, disenado para ser seguro con la estructura MoE del modelo base. El entrenamiento se ejecuto en una Google Colab con NVIDIA A100 de 40 GB.
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de ~35B parametros totales y ~3B activos por token, construido sobre una arquitectura Qwen4 que combina atencion lineal y atencion dispersa (sparse attention) y que, segun las fuentes del modelo base, soporta contexto nativo de 1M tokens, razonamiento controlable y tool calling. El adaptador en si es un LoRA de 4,1 MB entrenado con QLoRA en 4 bits (NF4, doble cuantizacion) con una configuracion declarada como "MoE-Safe".
-
-El entrenamiento tuvo dos fases: primero, destilacion de conocimiento basada en respuestas usando 1.408 filas "doradas" generadas por deepseek-v4.1-flash; segundo, DPO (Direct Preference Optimization) para alinear las preferencias de formato y concision. Todo se ejecuto en una Google Colab A100 de 40 GB. La model card indica explicitamente que no se aplico ningun procedimiento de "uncensoring" ni abliteration, y que no se uso "NKC". El modelo base no es una version uncensored.
+El procedimiento combina dos fases: por un lado, destilacion de conocimiento basada en respuesta sobre 1.408 filas doradas producidas por deepseek-v4.1-flash; por otro, optimizacion de preferencias directa (DPO) para ajustar las preferencias de salida hacia respuestas mas concisas y con un formato consistente. El autor indica que no se aplico ningun tipo de ablacion ni eliminacion de censura (sin NKC), por lo que el adaptador parte del modelo estandar y no de una variante uncensored o abliterated. El resultado declarado es la eliminacion de fugas de etiquetas think, fragmentos LaTeX y bucles, con una estructura estable de "Langkah -> Jawaban" (paso -> respuesta) en el idioma de los datos, y un 0 % de degradacion de aciertos frente al modelo base.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en modo "reasoning-first", con salida estructurada del tipo "Langkah → Jawaban:" (pasos → respuesta).
-- Razonamiento multi-paso y resolucion de problemas, con reduccion de verbosidad y de tokens de salida tras el DPO.
-- Soporte de tool calling / function calling heredado del modelo base Qwen4-35B-A3B.
-- Capacidades multimodales (vision) heredadas del base, que se carga con AutoModelForImageTextToText.
-- Contexto largo de hasta 1M tokens (modelo base).
-- Multilingue limitado a indonesio e ingles segun los metadatos del adaptador.
-- Razonamiento controlable (caracteristica del base Qwen4).
+- Generacion de texto y razonamiento paso a paso con un formato de salida mas controlado que el modelo base.
+- Reduccion de verbosidad: 696 tokens totales frente a 1.131 del modelo base en la bateria de 10 preguntas.
+- Eliminacion de fugas de formato: el autor reporta 0 fugas de etiquetas think, LaTeX o bucles.
+- Soporte multilingue limitado a indonesio e ingles, segun los metadatos de la model card.
+- Compatible con el flujo estandar de transformers y PEFT: carga con AutoModelForImageTextToText y PeftModel, con cuantizacion en 4 bits mediante BitsAndBytesConfig.
+- No se documenta soporte de tool calling, function calling, modo agente, vision, audio ni modo thinking explicito.
+- No se documenta interaccion con xgrammar u otras librerias de decodificacion restringida mas alla de la instalacion sugerida en el ejemplo de uso.
 
 ## Casos de uso
-
-- Razonamiento conciso en produccion: el adaptador reduce un 38,5 % los tokens de respuesta y elimina fugas de etiquetas think, lo que abarata la inferencia en tareas de QA y razonamiento donde la verbosidad es un coste directo.
-- Asistentes en indonesio e ingles: el adaptador esta entrenado sobre filas en indonesio, por lo que es adecuado para chatbots y soporte en esos dos idiomas con el modelo base multimodal.
-- Pipelines de agentes con tool calling: al heredar el soporte de function calling del base Qwen4-35B-A3B, puede integrarse en flujos de agentes que requieran llamadas a herramientas y contexto largo (hasta 1M tokens).
-- Evaluacion de tecnicas de destilacion y DPO: el repositorio incluye notebook de reproduccion y scripts de benchmark, por lo que sirve como referencia para investigadores que quieran replicar el flujo QLoRA + DPO sobre un MoE.
-- Generacion de respuestas estructuradas: el formato consistente "Langkah → Jawaban:" facilita el parseo en aplicaciones que necesitan separar razonamiento y respuesta final.
-- Despliegue en GPU de 24 GB: al ser un adaptador de 4,1 MB sobre un base cuantizado en 4 bits, permite experimentar con un MoE de 35B en hardware consumer de gama alta (RTX 3090/4090, L4).
+- Depuracion de modelos de razonamiento: el adaptador sirve como caso de estudio reproducible para probar si el DPO reduce fugas de formato (etiquetas think, LaTeX, bucles) sin perder exactitud, comparando el modelo base con y sin el adaptador sobre la misma bateria de preguntas.
+- Despliegue en entornos con presupuesto de tokens: al reducir el total de tokens de respuesta un 38,5 % en la evaluacion del autor, el adaptador es adecuado para aplicaciones donde el coste por token generado o la latencia importan, como asistentes conversacionales de bajo trafico.
+- Servicios en indonesio e ingles: el perfil de idiomas (id, en) lo hace util para aplicaciones de atencion al cliente o generacion de contenido dirigidas a estos mercados.
+- Evaluacion de tecnica de ajuste para MoE: el repositorio GitHub del autor incluye el notebook de entrenamiento y los scripts de evaluacion, por lo que puede reutilizarse para validar QLoRA seguro para MoE y DPO en modelos de la misma familia.
+- Despliegue cuantizado con llama.cpp u Ollama: el autor publica una version GGUF Q4_K_M de 33,59 GiB, adecuada para inferencia local en equipos con suficiente VRAM o RAM.
+- Generacion de respuestas con formato predecible: la estructura consistente (paso -> respuesta) que reporta el autor puede aprovecharse en pipelines que parsean la salida del modelo para extraer la respuesta final tras la justificacion.
+- Prototipado en Colab con GPU de 24 GB: el ejemplo de carga usa L4 de 24 GB o A100 y un adaptador de solo 4,1 MB, lo que permite experimentar con el modelo sin descargar pesos adicionales del adaptador.
 
 ## Benchmarks y rendimiento
+El autor publica una comparativa head-to-head sobre 10 preguntas identicas (3 de ellas holdout), medida en NVIDIA A100-SXM4-40GB con Bfloat16, cuantizacion 4 bits NF4, max_new_tokens=180 y do_sample=False.
 
-Datos publicados en la model card (A100-SXM4-40GB, bfloat16, 4-bit NF4, max_new_tokens=180, do_sample=False, 10 preguntas identicas incluyendo 3 holdout):
-
-| Metrica | BEFORE (base Qwen4-35B-A3B) | AFTER (DeepSeek-Distill + DPO) | Cambio |
+| Metrica | Modelo base Qwen4-35B-A3B | Modelo con adaptador | Cambio |
 |---|---:|---:|---|
-| Aciertos (10 preguntas, 3 holdout) | 10/10 | 10/10 | 0 % |
-| Tokens totales de respuesta | 1.131 (2 preguntas truncadas a 180) | 696 (10/10 completas) | -38,5 % |
-| Tiempo preguntas 2-10 | 333,1 s | 206,9 s | 1,6x mas rapido |
-| Fugas de etiquetas think / LaTeX / bucles | Presentes | 0 | Eliminadas |
+| Aciertos (10 preguntas, 3 holdout) | 10 / 10 | 10 / 10 | 0 % de degradacion |
+| Tokens totales generados | 1.131 (2 preguntas truncadas a 180 tokens) | 696 (10/10 completadas) | -38,5 % |
+| Tiempo en preguntas 2-10 (sin arranque en frio de la pregunta 1) | 333,1 s | 206,9 s | 1,6 x mas rapido |
+| Fugas de etiquetas think / LaTeX / bucles | Frecuentes (respuestas verbosas con emojis) | 0 | Eliminadas |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: >= 24 GB para inferencia en 4 bits del modelo base de 35B (la model card indica explicitamente GPU >= 24 GB).
-- GPU recomendadas: A100 40 GB (entrenamiento y evaluacion), L4 24 GB, RTX 3090/4090 24 GB.
-- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con cuantizacion 4-bit NF4.
-- Opciones de despliegue: transformers >= 5.26.0 + peft + bitsandbytes + accelerate + xgrammar; el modelo base tiene soporte day-0 en AMD Ryzen AI Max y Radeon, y aparece en Jetson AI Lab para AGX Thor.
-- Latencia y throughput: la model card reporta 206,9 s para 9 preguntas (preguntas 2-10) en A100 40 GB con 4-bit y max_new_tokens=180, frente a 333,1 s del base.
+- VRAM estimada para inferencia: el autor indica que se necesita una GPU con al menos 24 GB de VRAM para inferencia en 4 bits del modelo base mas el adaptador.
+- GPU recomendadas: Google Colab L4 (24 GB), RTX 3090 y RTX 4090 (24 GB), A100 (40 GB). El entrenamiento se realizo en una A100 de 40 GB.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB como RTX 3090 y RTX 4090 siempre que se use cuantizacion de 4 bits.
+- Opciones de despliegue: transformers con PEFT y BitsAndBytesConfig (ejemplo oficial), y la version GGUF Q4_K_M de 33,59 GiB para llama.cpp u Ollama. El ejemplo instala transformers>=5.26.0, huggingface-hub>=1.32.0,<2.0, accelerate, peft, bitsandbytes y xgrammar.
+- Latencia y throughput: el autor reporta 206,9 s para 9 preguntas (preguntas 2 a 10) con max_new_tokens=180 en A100-40GB con el adaptador, frente a 333,1 s con el modelo base.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | ~35B MoE (~3B activos) | 1M | Referencia (10/10, 1.131 tokens) | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA (este) | Adaptador 4,1 MB sobre el base | 1M (heredado) | 10/10, 696 tokens, 1,6x mas rapido | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (modelo base) | ~35B totales, ~3B activos | No disponible | 10/10 en la bateria del autor; 1.131 tokens y 333,1 s en 9 preguntas | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B + DeepSeek-Distill-DPO-LoRA (este modelo) | ~35B totales, ~3B activos + adaptador de 4,1 MB | No disponible | 10/10 en la bateria del autor; 696 tokens y 206,9 s en 9 preguntas | Apache 2.0 | Hugging Face (adaptador en safetensors y GGUF Q4_K_M) |
+| Otros modelos comparables de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros adaptadores o destilaciones comparables en la informacion proporcionada.
+El unico comparable documentado en la informacion disponible es el modelo base Qwen/Qwen4-35B-A3B. No se proporcionan datos sobre otras alternativas de tamano o tarea equivalentes.
 
 ## Limitaciones y advertencias
-
-- El adaptador solo cubre indonesio e ingles; el rendimiento en castellano no esta evaluado.
-- La evaluacion se basa en 10 preguntas, un conjunto muy pequeno; los resultados no garantizan generalizacion.
-- El modelo base no es uncensored ni abliterated; puede rechazar peticiones sensibles segun sus politicas.
-- Riesgo de alucinacion inherente al modelo base; el DPO no elimina este riesgo.
-- Requiere el modelo base Qwen4-35B-A3B y >= 24 GB de VRAM en 4 bits; no es un modelo autonomo.
-- Dependencias de versiones muy concretas (transformers >= 5.26.0, huggingface-hub >= 1.32.0 < 2.0) que pueden romper la compatibilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- Sesgos conocidos: no se han documentado sesgos especificos en la model card; al derivar del modelo base estandar, hereda los sesgos de este.
+- Riesgo de alucinacion: el adaptador no introduce mecanismos de verificacion factual; el DPO optimiza formato y concision, no veracidad.
+- La evaluacion del autor se limita a 10 preguntas, 3 de ellas holdout, en indonesio e ingles, con max_new_tokens=180 y decodificacion determinista (do_sample=False). No hay datos sobre tareas largas, codigo, matematicas ni contextos extendidos.
+- Cobertura de idiomas: solo indonesio e ingles; el comportamiento en castellano u otros idiomas no esta documentado.
+- Licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia; el adaptador hereda las condiciones del modelo base.
+- Dependencias de version: el ejemplo de uso exige transformers>=5.26.0 y huggingface-hub>=1.32.0,<2.0, ademas de peft, bitsandbytes y accelerate; versiones anteriores pueden no cargar el adaptador.
+- Requiere GPU de al menos 24 GB para inferencia en 4 bits, lo que puede ser una barrera para equipos consumer de gama baja.
+- El tamano del repositorio aparece como 0,0 GB en Hugging Face, coherente con un adaptador LoRA de 4,1 MB; no contiene los pesos base.
+- El modelo no es una variante uncensored ni abliterated; puede rechazar peticiones como lo haga el modelo base.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/PeterPetir/Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/PeterPetir/Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GitHub (notebook de reproduccion y scripts de benchmark): https://github.com/peterpetir123/qwen4-35b-a3b-deepseek-distill-dpo
+- Modelo GGUF Q4_K_M independiente: https://huggingface.co/PeterPetir/Qwen4-35B-A3B-DeepSeek-v4.1-Flash-DPO-Q4KM-GGUF
+- Repositorio GitHub con notebook y scripts de benchmark: https://github.com/peterpetir123/qwen4-35b-a3b-deepseek-distill-dpo
 - Portfolio del autor: https://peterpetir123.github.io
-- ModelScope: https://www.modelscope.ai/models/Qwen/Qwen4-35B-A3B
-- Alibaba Cloud Model Studio: https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b
-- Jetson AI Lab: https://www.jetson-ai-lab.com/models/qwen4-35b-a3b/
-- AMD blog: https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html

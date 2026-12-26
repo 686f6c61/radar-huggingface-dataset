@@ -5,7 +5,7 @@
   "author": "tunahanbucakk",
   "url": "https://huggingface.co/tunahanbucakk/distilbert-agnews-classifier",
   "created_at": "2026-12-23T16:01:19.000Z",
-  "updated_at": "2026-12-23T22:05:55.000Z",
+  "updated_at": "2026-12-25T14:56:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 66956548,
   "parameters_human": "67.0M",

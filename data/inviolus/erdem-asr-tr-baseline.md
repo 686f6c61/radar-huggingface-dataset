@@ -1,89 +1,116 @@
 # inviolus/erdem-asr-tr-baseline
 
 ## Resumen
-DictarisASR (anteriormente Turkish Whisper-Command ASR) es un proyecto de reconocimiento de voz en turco orientado a microcontroladores, desarrollado por el usuario inviolus. El repositorio `inviolus/erdem-asr-tr-baseline` aloja la ruta de linea base CTC a nivel de caracter sobre Mozilla Common Voice y FLEURS, pensada como referencia de investigacion y no como objetivo de despliegue. El objetivo final del proyecto es un clasificador de comandos fijos (12 etiquetas) que se ejecute de forma totalmente desconectada en un dispositivo tipo ESP32.
 
-La arquitectura de la linea base CTC es una red convolucional 1D con `stride=2` y bloque de cuello de botella, exportada a TFLite en formato full-int8. La familia v2.5 (de 84,7 KB a 272,6 KB) reporta un CER del 24,52 % en float y del 27,76 % en int8 completo sobre el conjunto de test turco de FLEURS. La relevancia actual radica en que demuestra que es viable ejecutar ASR offline en un ESP32-P4 real (630,46 ms por cada 4 s de audio, 6,34 veces mas rapido que tiempo real) con un arena de 44,9 KB.
+`inviolus/erdem-asr-tr-baseline` es un modelo de reconocimiento automático del habla (ASR) en turco orientado a microcontroladores (TinyML), publicado por el autor inviolus (Erdem Aslan) bajo el proyecto DictarisASR. Se trata de una red convolucional unidimensional con cabeza CTC (Conv1D-CTC) entrenada desde cero y exportada en formato TensorFlow Lite con cuantización completa a INT8, con un tamaño de fichero entre 165 y 261 KB segun la variante.
 
-El estado del clasificador de comandos, que es el objetivo de despliegue, es preliminar: el pipeline y el contrato de datos estan definidos y programados, pero la grabacion del dataset de comandos y la superacion de la puerta de precision aun no se han completado.
+El modelo resuelve el problema de transcripción de voz offline sin conexión ni dependencias de servidor en placas ESP32 (P4, S3 y C6), con latencias que van de 630 ms a 8,8 s por ventana de audio segun la placa y la variante. El repositorio se declara congelado para la rama de vocabulario abierto: el propio autor documenta un WER del 70-85 % y ventanas de 3-5 s, lo que lo hace adecuado para experimentación y benchmarking de inferencia en silicio, no para transcripción de calidad.
+
+La relevancia actual del artefacto es doble: por un lado, ofrece cifras medidas sobre hardware real (ESP-IDF v5.3.5, esp-tflite-micro, `-O3`) que son utiles como referencia de TinyML; por otro, incluye el contrato de un clasificador de 12 comandos (`commands.v1.json`) cuya fase de grabación de audio real aun no ha comenzado (0 muestras).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 1D con CTC (linea base); bloque de cuello de botella, ReLU6, `stride=2` en v2.5 |
-| Parametros totales | No disponible en la informacion proporcionada (tamanos de archivo exportado: 84,7 KB Pico a 272,6 KB Large en v2.5; 176,9 KB en v2 Flagship) |
+| Arquitectura | Conv1D con cabeza CTC (cuantizacion nativa Conv1D -> Conv2D QAT) |
+| Parametros totales | No disponible (tamano del artefacto: 165,3 KB en `v2 c96 QAT`; 261,1 KB en `v2.5 Large QAT`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de 1 s a 16 kHz para el clasificador de comandos; clips de 4 s evaluados en ESP32-P4) |
-| Tipos de cuantizacion | float y full-int8 (TFLite) |
-| Idiomas soportados | Turco (tr) |
+| Longitud de contexto | No aplica; ventana de audio de 4,0 s u 8,0 s segun configuracion |
+| Tipos de cuantizacion | INT8 completo (QAT y PTQ) |
+| Idiomas soportados | Turco (`tr`) |
 | Licencia | MIT |
-| Formato de pesos | TFLite (exportado desde Keras/TensorFlow) |
+| Formato de pesos | TensorFlow Lite (`.tflite`), libreria `tflite` |
+| Canales internos | `C=96`, `C=112` y `C=128` segun variante |
+| Entrada de audio | PCM mono a 16 kHz |
+| Repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
-La linea base CTC emplea una red convolucional 1D con `stride=2`, un bloque de cuello de botella y activacion ReLU6, con una perdida CTC intermedia que no anade bytes al archivo exportado. Los modelos v2.5 forman una familia de cinco variantes (Pico, Small, Mid, Large y Flagship) que van de 84,7 KB a 272,6 KB. El entrenamiento se realiza desde cero sobre datos publicos y personales: Mozilla Common Voice 17.0 (respetando el split oficial train/dev) y Google FLEURS, ademas de pares audio-transcripcion exportados de Wispr Flow History.
 
-El clasificador de comandos, que es el objetivo de despliegue, es una tarea de clasificacion de etiquetas fijas (12 clases: `unknown`, `silence`, `wake`, `menu_open`, `back`, `wifi_scan`, `wifi_monitor`, `bluetooth_scan`, `rfid_read`, `ir_send`, `errors_show`, `cancel`) con clips de 1 s a 16 kHz y split disjunto por hablante. La clase `wake` corresponde a "hey flipper". No se indica en la informacion disponible si hubo RLHF, DPO ni tecnicas de alineacion adicionales; al tratarse de un modelo CTC de transcripcion, no se describe ningun ajuste por preferencias.
+La arquitectura es una red convolucional unidimensional con capa de salida CTC de caracteres, sin modelo de lenguaje externo. El entrenamiento se realizo desde cero sobre corpus publicos de voz en turco: Common Voice 17.0 de Mozilla, FLEURS de Google y MediaSpeech. La cuantizacion se aplica mediante QAT nativo con reescritura de `Conv1D` a `Conv2D`, lo que permite ejecutar la inferencia con `esp-tflite-micro` y las rutinas `esp-nn` en placas sin acelerador neuronal dedicado.
+
+El zoo publicado incluye cinco variantes: `v2.5 Large QAT` (C=128, 261,1 KB), `v2 Flagship c96 QAT` (C=96, 165,3 KB), `v2.5 Large PTQ` (C=128, 272,6 KB), `v2.5 Mid PTQ` (C=112, 221,9 KB) y `v2 Flagship PTQ` (C=96, 176,9 KB). No se documenta el numero de tokens de audio, la composicion exacta del dataset ni el uso de tecnicas de ajuste por preferencias (RLHF/DPO), por lo que esos datos deben considerarse no disponibles.
+
+La segunda rama del proyecto, aun no entrenada, es un clasificador de 12 comandos fijos (`unknown`, `silence`, `wake`, `menu_open`, `back`, `wifi_scan`, `wifi_monitor`, `bluetooth_scan`, `rfid_read`, `ir_send`, `errors_show`, `cancel`) con clips de 1 segundo, 16 kHz, mono y diseno speaker-disjoint; el protocolo de grabacion esta definido pero no existen muestras reales de microfonos I2S (INMP441 / ICS-43434).
 
 ## Capacidades
-- Reconocimiento de voz offline en turco con salida CTC a nivel de caracter (linea base de investigacion).
-- Clasificacion de comandos fijos de voz (12 etiquetas) para el clasificador de despliegue, incluida deteccion de susurros a volumen muy bajo.
-- Ejecucion en microcontrolador (ESP32, ESP32-P4) con cuantizacion int8 completa.
-- Inferencia en tiempo real: 630,46 ms por cada 4 s de audio en ESP32-P4 (6,34x tiempo real).
-- No se describe soporte de tool calling, agentes, vision, audio generativo ni modo de razonamiento en la informacion disponible.
-- Capacidad multilingue limitada al turco.
+
+- Transcripcion de voz offline en turco a nivel de caracter mediante CTC, en ventanas de 4 u 8 segundos.
+- Inferencia en microcontroladores sin conexion a red y sin PSRAM obligatoria (ESP32-C6 ejecuta con XIP desde flash y 0 PSRAM).
+- Ejecucion en tiempo real o superior al tiempo real segun placa: factores de 6,34x RT en ESP32-P4 con ventana de 4 s, 2,61x RT en ESP32-S3 con ventana de 8 s y 1,58x RT en ESP32-C6 con ventana de 8 s para la variante `v2 c96 QAT`.
+- Clasificacion de 12 comandos de control (contrato `commands.v1.json`) definida a nivel de pipeline, pendiente de datos reales.
+- Exportacion reproducible via scripts: `prepare_dataset.py`, `train.py` y `export_tflite.py`.
+- No soporta tool calling, function calling, agentes, vision, audio bidireccional ni modo de razonamiento extendido.
+- Multilingue: no; unicamente turco.
 
 ## Casos de uso
-- Control por voz de un dispositivo tipo Flipper: el clasificador de comandos mapea frases turcas fijas a acciones de menu (`wifi_scan`, `rfid_read`, `ir_send`, etc.) con inferencia local sin conexion.
-- Deteccion de palabra de activacion ("hey flipper"): la clase `wake` permite activar el dispositivo con un comando corto de 1 s, con clases negativas `unknown` y `silence` para evitar falsos positivos.
-- Dispositivos IoT con restricciones de memoria: los modelos v2.5 de 84,7 KB a 272,6 KB y el arena de 44,9 KB en ESP32-P4 permiten integrar ASR en placas con pocos cientos de kilobytes de RAM.
-- Transcripcion offline de audios cortos en turco: la linea base CTC puede transcribir clips de Common Voice o FLEURS sin conexion, util para validacion de pipelines de datos.
-- Investigacion en ASR de bajo recurso: sirve como referencia para medir cuanto CER se obtiene con un modelo desde cero sobre datos publicos y personales en turco.
-- Evaluacion de cuantizacion int8 en microcontroladores: la comparativa float frente a int8 completo (por ejemplo, 24,52 % frente a 27,76 % CER en FLEURS) permite estudiar el impacto de la cuantizacion en precision y tamano.
+
+- Comandos de voz en dispositivos de consumo: con el contrato de 12 etiquetas, un altavoz o panel domotico basado en ESP32-S3 puede detectar `wake`, `wifi_scan` o `ir_send` en local con 89,7 KB de PSRAM para el arena y 3,06 s por ventana, sin enviar audio a la nube.
+- Automatizacion industrial con conectividad intermitente: la variante `v2 c96 QAT` cabe en 165,3 KB de flash y 68,4 KB de SRAM en ESP32-C6, lo que permite desplegar reconocimiento de ordenes en nodos alimentados por bateria sin PSRAM.
+- Demostraciones y evaluacion de pipelines TinyML: los scripts de preparacion, entrenamiento y exportacion permiten reproducir el flujo completo y comparar QAT frente a PTQ en la misma tarea con diferencias medidas de CER (por ejemplo, 26,06 % frente a 27,76 % en FLEURS TR con `v2.5 Large`).
+- Accesibilidad en dispositivos de bajo coste: subtitulado aproximado de frases cortas en turco en kioscos o interfaces embebidas donde no es viable un modelo basado en transformer; util como prototipo, con la advertencia del WER elevado.
+- Investigacion en cuantizacion de convoluciones 1D: el par `Conv1D -> Conv2D` con QAT nativo y las cifras de latencia por placa sirven como linea base para estudiar el impacto de INT8 en accuracy y throughput.
+- Clasificacion de eventos de audio en domotica: la arquitectura CTC puede reconducirse a etiquetas fijas para detectar palabras clave concretas en lugar de transcribir texto libre, aprovechando la ventana de 1 segundo del contrato de comandos.
 
 ## Benchmarks y rendimiento
-Los datos disponibles corresponden a la familia v2.5 y al modelo v2 Flagship, no directamente al repositorio de linea base:
 
-| Modelo | Dataset | CER float | CER int8 completo |
-|---|---|---|---|
-| v2.5 Large (272,6 KB) | FLEURS TR test | 24,52 % | 27,76 % |
-| v2.5 Large (272,6 KB) | Common Voice | 29,58 % | 31,68 % |
-| v2.5 Large (272,6 KB) | MediaSpeech TR | 30,68 % | 33,85 % |
-| v2.5 Mid (221,9 KB) | FLEURS TR test | No disponible | 29,69 % |
-| BiGRU v11 (linea base anterior) | No disponible | 45,6 % | No disponible |
+Calidad ASR (CER) por variante y dataset:
 
-Rendimiento en hardware: v2 Flagship (176,9 KB) en ESP32-P4 procesa 4 s de audio en 630,46 ms (6,34x tiempo real) con un arena de 44,9 KB.
+| Modelo | Tamano | FLEURS TR (Float / INT8 CER) | Common Voice (Float / INT8 CER) | MediaSpeech (Float / INT8 CER) |
+|---|---:|---:|---:|---:|
+| `v2.5 Large QAT` (C=128) | 261,1 KB | 24,52 % / 26,06 % | 29,58 % / 30,05 % | 30,68 % / 32,29 % |
+| `v2 Flagship c96 QAT` (C=96) | 165,3 KB | 28,42 % / 29,75 % | 33,15 % / 33,42 % | 34,60 % / 35,96 % |
+| `v2.5 Large PTQ` (C=128) | 272,6 KB | 24,52 % / 27,76 % | 29,58 % / 31,68 % | 30,68 % / 33,85 % |
+| `v2.5 Mid PTQ` (C=112) | 221,9 KB | no disponible / 29,69 % | no disponible | no disponible |
+| `v2 Flagship PTQ` (C=96) | 176,9 KB | 28,42 % / 31,03 % | 33,15 % / 34,69 % | 34,60 % / 37,21 % |
+
+Rendimiento en hardware real (ESP-IDF v5.3.5, `esp-tflite-micro`, `-O3`):
+
+| Placa | Modelo | Ventana | Flash | Arena | Latencia media | Factor tiempo real |
+|---|---|---:|---:|---:|---:|---:|
+| ESP32-P4 (360 MHz, ESP-NN) | `v2 Flagship c96` | 4,0 s | 176,9 KB | 44,9 KB SRAM | 630,46 ms | 6,34x RT |
+| ESP32-S3 N16R8 (240 MHz, esp-nn 1.6.0) | `c56` | 4,0 s | no disponible | 41,5 KB PSRAM | 541,30 ms | 7,39x RT |
+| ESP32-S3 N16R8 (240 MHz, esp-nn 1.6.0) | `v2 c96 QAT` | 8,0 s | 165,3 KB | 89,7 KB PSRAM | 3.063,69 ms | 2,61x RT |
+| ESP32-S3 N16R8 (240 MHz, esp-nn 1.6.0) | `v2.5 Large QAT` | 8,0 s | 261,1 KB | 123,3 KB PSRAM | 5.416,72 ms | 1,48x RT |
+| ESP32-C6 (160 MHz, XIP Flash, 0 PSRAM) | `v2 c96 QAT` | 8,0 s | 165,3 KB | 68,4 KB SRAM | 5.051,28 ms | 1,58x RT |
+| ESP32-C6 (160 MHz, XIP Flash, 0 PSRAM) | `v2.5 Large QAT` | 8,0 s | 261,1 KB | 89,9 KB SRAM | 8.777,84 ms | 0,91x RT |
+
+No se han publicado resultados de benchmarks comparativos con modelos de terceros en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM: no aplica; el objetivo son microcontroladores, no GPUs. El arena de inferencia medido es de 44,9 KB en ESP32-P4 para v2 Flagship.
-- GPU recomendadas: no disponibles; el entrenamiento se realiza en Python/TensorFlow, pero no se especifican GPUs concretas.
-- Consumer GPU: no aplica al despliegue; el modelo esta disenado para ejecutarse en microcontroladores (ESP32, ESP32-P4).
-- Opciones de despliegue: TFLite (formato exportado) y firmware ESP-IDF en C; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 630,46 ms por 4 s de audio en ESP32-P4 (6,34x tiempo real).
+
+- VRAM: no aplica; el modelo es de inferencia en microcontrolador. El artefacto ocupa entre 165,3 KB y 272,6 KB de flash.
+- RAM de trabajo (arena): entre 44,9 KB y 123,3 KB segun placa y variante; ESP32-C6 lo ejecuta con 68,4 KB de SRAM interna y 0 PSRAM.
+- Placas soportadas y verificadas: ESP32-P4, ESP32-S3 N16R8 y ESP32-C6. El modelo no esta pensado para GPU de escritorio.
+- GPU de escritorio (para reentrenamiento o evaluacion en host): no disponible en la informacion proporcionada. El paso de entrenamiento se describe con scripts en Python sin detallar requisitos de GPU.
+- Despliegue: `esp-tflite-micro` sobre ESP-IDF v5.3.5 con `esp-nn` 1.6.0 y optimizacion `-O3`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: 630,46 ms por ventana de 4 s en ESP32-P4 (6,34x RT); 541,30 ms en ESP32-S3 para la variante `c56`; 3.063,69 ms en ESP32-S3 con `v2 c96 QAT` sobre 8 s; 5.051,28 ms en ESP32-C6 con la misma variante; 8.777,84 ms en ESP32-C6 con `v2.5 Large QAT`, que cae por debajo del tiempo real (0,91x RT).
 
 ## Comparativa con modelos similares
-No se han proporcionado modelos comparables en la informacion disponible. Como referencia interna del mismo proyecto, la linea base BiGRU v11 reporta un 45,6 % CER, frente al 24,52 % en float de v2.5 Large en FLEURS TR.
 
-| Modelo | Parametros / tamano | Contexto | CER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| v2.5 Large | 272,6 KB | No disponible | 24,52 % float / 27,76 % int8 (FLEURS) | MIT (proyecto) | Hugging Face |
-| v2.5 Mid | 221,9 KB | No disponible | 29,69 % int8 (FLEURS) | MIT (proyecto) | Hugging Face |
-| BiGRU v11 | No disponible | No disponible | 45,6 % | MIT (proyecto) | Hugging Face |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La tabla siguiente resume la comparacion interna entre las variantes del propio zoo, que es la unica referencia disponible:
+
+| Variante | Tamano | CER INT8 FLEURS TR | Latencia ESP32-S3 (8 s) | Latencia ESP32-C6 (8 s) |
+|---|---:|---:|---:|---:|
+| `v2 c96 QAT` | 165,3 KB | 29,75 % | 3.063,69 ms (2,61x RT) | 5.051,28 ms (1,58x RT) |
+| `v2.5 Large QAT` | 261,1 KB | 26,06 % | 5.416,72 ms (1,48x RT) | 8.777,84 ms (0,91x RT) |
 
 ## Limitaciones y advertencias
-- El clasificador de comandos, que es el objetivo de despliegue, aun no tiene dataset grabado ni ha superado la puerta de precision; su estado es preliminar.
-- La linea base CTC es explicitamente una referencia de investigacion, no un modelo para produccion.
-- El CER de la linea base es alto (24,52 % a 33,85 % segun dataset y cuantizacion), insuficiente para transcripcion general de calidad.
-- Solo soporta turco; no hay capacidades multilingues.
-- La cuantizacion int8 completa degrada la precision entre 2 y 3 puntos de CER respecto a float.
-- El proyecto no tiene una placa objetivo decidida para el clasificador de comandos (el dispositivo original, un ESP32-C6, carece de microfono).
-- Parte del dataset son grabaciones de voz personales que no se publican en el repositorio; la reproducibilidad completa depende de reconstruir esos datos localmente.
-- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de copyright.
-- No se han documentado sesgos especificos ni tasas de alucinacion; al ser un modelo CTC de transcripcion, el riesgo principal es la sustitucion de caracteres, no la generacion libre.
+
+- WER documentado del 70-85 % en la rama de vocabulario abierto con CTC a nivel de caracter y sin modelo de lenguaje; no es apta para transcripcion de calidad en produccion.
+- La rama de clasificador de 12 comandos no tiene datos: 0 muestras reales grabadas con microfonos I2S, por lo que su rendimiento es desconocido.
+- Latencia de ventana de 3-5 s en el modo congelado de vocabulario abierto, lo que impide interacciones conversacionales fluidas.
+- El modelo es exclusivamente en turco; no hay soporte de otros idiomas ni de mezcla de idiomas.
+- Riesgo de alucinacion y salida espuria propio de decodificadores CTC sin LM: inserciones y sustituciones de caracteres frecuentes en audio ruidoso.
+- Sesgos de dominio: entrenado con corpus publicos (Common Voice, FLEURS, MediaSpeech); el rendimiento puede degradarse con acentos regionales, habla espontanea o ruido de campo marginal.
+- ESP32-C6 con `v2.5 Large QAT` no alcanza el tiempo real (0,91x RT), lo que obliga a usar la variante `c96` en esa placa.
+- Requiere PSRAM al menos en ESP32-S3 para el arena de las variantes de 8 s (89,7-123,3 KB en PSRAM).
+- Licencia MIT, permisiva y apta para uso comercial, pero el autor no ofrece garantias ni soporte; el propio repositorio etiqueta la rama principal como congelada.
+- Los datos de audio y las grabaciones personales del contrato de comandos se excluyen por `.gitignore` y no se publican, lo que impide verificar los datasets de entrenamiento de esa rama.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/inviolus/erdem-asr-tr-baseline
-- Familia DictarisASR en Hugging Face: https://huggingface.co/inviolus/DictarisASR
-- Proyecto makeshift-flipper: https://github.com/ErdemWilkinson/makeshift-flipper
-- Mozilla Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
-- Google FLEURS: https://huggingface.co/datasets/google/fleurs
+
+- Modelo en Hugging Face: https://huggingface.co/inviolus/erdem-asr-tr-baseline
+- Repositorio del proyecto en Hugging Face: https://huggingface.co/inviolus/DictarisASR
+- Repositorio GitHub: https://github.com/ErdemWilkinson/DictarisASR
+- Perfil del autor en GitHub: https://github.com/ErdemWilkinson
+- Perfil del autor en Hugging Face: https://huggingface.co/inviolus

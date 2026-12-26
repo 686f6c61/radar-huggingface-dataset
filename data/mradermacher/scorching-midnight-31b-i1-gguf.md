@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Scorching-Midnight-31B-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo base Scorching-Midnight-31B, publicado por Cyclone-Labs y convertido por mradermacher. El repositorio ofrece versiones cuantizadas con el método "i1" (imatrix, cuantización ponderada con matriz de importancia) pensadas para ejecución local en CPU y GPU mediante llama.cpp y derivados.
+Scorching-Midnight-31B-i1-GGUF es la distribucion en formato GGUF del modelo Cyclone-Labs/Scorching-Midnight-31B, un modelo de lenguaje de aproximadamente 30.700 millones de parametros orientado a roleplay, narracion creativa y conversaciones con contenido para adultos (etiquetado como nsfw). El modelo base es fruto de una fusion (merge) realizada con mergekit, segun las etiquetas declaradas en la model card, y esta publicado por mradermacher, creador habitual de cuantizaciones GGUF en el ecosistema Hugging Face.
 
-El modelo base cuenta con aproximadamente 30.700 millones de parámetros (30.697.345.596 según los metadatos del Hub), lo que lo sitúa en la categoría de modelos de ~31B. El repositorio ocupa 11,9 GB e incluye un amplio abanico de niveles de cuantización, desde IQ1_S e IQ2_XXS hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y memoria ocupada.
+El problema que resuelve esta publicacion es la distribucion eficiente del modelo en hardware de consumo: el repositorio ofrece una bateria amplia de cuantizaciones con imatrix (desde IQ1_S de 7,3 GB hasta Q6_K de 25,3 GB), lo que permite ejecutar un modelo de 31B en tarjetas graficas de 8 a 24 GB de VRAM. La utilidad practica para desarrolladores e investigadores es disponer de un modelo conversacional especializado en narrativa y personajes, listo para usar con llama.cpp, Ollama u otros runtimes compatibles con GGUF.
 
-Su relevancia radica en que facilita el despliegue de un modelo de 31B en hardware de consumo mediante cuantizaciones agresivas, algo especialmente útil para desarrolladores que quieren evaluar el modelo sin acceso a GPUs de datacenter. La información pública disponible del repositorio es escasa: no se detallan licencia, idiomas, arquitectura interna ni datos de entrenamiento.
+A fecha de diciembre de 2026, el repositorio acumula 3.782 descargas y ocupa 334,8 GB en el Hub, lo que refleja el numero de variantes publicadas. La model card no documenta detalles de entrenamiento, datos de entrenamiento, benchmarks ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 30.697.345.596 (~30,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, Q4_1, IQ3_XS, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix) |
+| Arquitectura | Transformer (deducido de la etiqueta transformers y del formato GGUF); detalles internos no disponibles |
+| Parametros totales | 30.697.345.596 (~30,7 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (cuantizaciones i1 con imatrix) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base esta en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Scorching-Midnight-31B (tipo de transformer, mecanismos de atención, posible uso de MoE, etc.). Los metadatos del repositorio indican únicamente el número total de parámetros (~30,7B) y que las cuantizaciones se generaron con el método i1 basado en imatrix (matriz de importancia), etiquetado como `convert_type: hf` y `quantize_version: 2`.
+La model card no documenta la arquitectura interna del modelo base mas alla de las etiquetas `transformers`, `mergekit` y `merge`, que indican que Cyclone-Labs/Scorching-Midnight-31B se construyo mediante fusion de modelos (model merging) con mergekit. El tamano de pesos completos declarado en los metadatos del Hub es de 30.697.345.596 parametros. La model card menciona ademas que se trata de un "vision model" y remite a los ficheros mmproj del repositorio estatico, aunque no se detalla la arquitectura de la parte de vision.
 
-Tampoco hay datos públicos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio de cuantización únicamente referencia el modelo original en `Cyclone-Labs/Scorching-Midnight-31B`, sin aportar detalles técnicos adicionales.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre procesos de RLHF, DPO o similar. La cuantizacion publicada por mradermacher emplea imatrix (importance matrix) para las variantes i1, lo que mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas; el repositorio hermano `mradermacher/Scorching-Midnight-31B-GGUF` contiene las cuantizaciones estaticas.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como `conversational`, lo que sugiere uso orientado a diálogo.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el formato GGUF es utilizable con servidores compatibles con la API de endpoints.
-- Ejecución local mediante llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.).
-- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión, tool calling, agentes o multilingüismo en la información disponible.
+- Generacion de texto conversacional en ingles, con enfasis declarado en roleplay y narracion creativa (storytelling).
+- Soporte de conversaciones con personajes y contexto narrativo prolongado (la ventana de contexto concreta no esta documentada).
+- Contenido para adultos (nsfw): el modelo esta etiquetado explicitamente como `not-for-all-adversaries` y `nsfw`.
+- Capacidad de vision: la model card indica que es un modelo de vision y que los ficheros mmproj, si existen, se encuentran en el repositorio estatico.
+- Tool calling / function calling: no disponible (no se documenta).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
+- Capacidades multilingues: solo ingles segun la model card.
 
 ## Casos de uso
 
-- Evaluación local de un modelo de ~31B en equipos de desarrollo: las cuantizaciones Q4_K_M o Q5_K_M permiten probar el modelo en GPUs de consumo (por ejemplo, RTX 3090/4090 con 24 GB) sin necesidad de infraestructura de datacenter.
-- Prototipado de asistentes conversacionales: al estar etiquetado como `conversational`, puede integrarse en prototipos de chat multi-turno mediante llama.cpp server o Ollama.
-- Despliegue en entornos con memoria limitada: las variantes IQ2_XXS, IQ2_XS o IQ1_S permiten ejecutar el modelo en configuraciones de VRAM muy reducida, a costa de pérdida de calidad.
-- Integración en pipelines con API compatible con OpenAI: la etiqueta `endpoints_compatible` facilita su uso detrás de servidores que expongan una API estilo OpenAI.
-- Experimentación académica con cuantizaciones imatrix: el repositorio sirve como caso de estudio para comparar la degradación de calidad entre niveles de cuantización (de Q6_K a IQ1_S) sobre un mismo modelo base.
-- Uso en estaciones de trabajo sin GPU: las cuantizaciones Q4_0 o Q4_1 permiten inferencia en CPU con llama.cpp para tareas de baja concurrencia.
+- Roleplay conversacional con personajes: el modelo esta afinado o fusionado especificamente para roleplay y storytelling, por lo que es adecuado para bots de personajes con personalidad consistente en ingles.
+- Generacion de ficcion y narrativa interactiva: sirve para asistir en la escritura de relatos, con continuacion de escenas y mantenimiento de estilo; la cuantizacion Q4_K_M de 18,8 GB es un punto de partida razonable para uso local.
+- Chat de entretenimiento para adultos: el etiquetado nsfw indica que las politicas de contenido del modelo son permisivas; debe desplegarse en entornos con control de acceso y verificacion de edad.
+- Prototipado de aplicaciones conversacionales en local: permite integrar un modelo de 31B en llama.cpp u Ollama sin depender de APIs, usando cuantizaciones IQ3 o Q4 segun la VRAM disponible.
+- Evaluacion e investigacion de tecnicas de merging: al proceder de mergekit con licencia Apache 2.0, es un objeto de estudio util para comparar el comportamiento de fusiones con contenido creativo frente a modelos base.
+- Generacion asistida en pipelines de escritura creativa: puede integrarse en herramientas de escritura para sugerir dialogos y descripciones, siempre con revision humana por el riesgo de alucinacion.
+- Despliegue offline en estaciones de trabajo: las variantes IQ2 e IQ3 (8,8-15,4 GB) permiten ejecutar el modelo en equipos sin conexion a internet para tareas de entretenimiento o generacion creativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de cada cuantización y los ~30,7B parámetros):
-  - Q6_K: ~25-26 GB
-  - Q5_K_M: ~21-22 GB
-  - Q4_K_M: ~18-19 GB
-  - Q4_K_S / Q4_0 / Q4_1: ~17-18 GB
-  - Q3_K_M / IQ3_M: ~14-15 GB
-  - Q2_K / IQ2_M: ~11-12 GB
-  - IQ1_S / IQ2_XXS: ~8-10 GB
-- GPU recomendadas: A100 40/80 GB, H100 para despliegue en datacenter; RTX 4090 (24 GB) para cuantizaciones Q4_K_M o inferiores; RTX 3090 (24 GB) equivalente.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4_K_M o menores; en GPUs de 12-16 GB solo con cuantizaciones IQ2/IQ3 agresivas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF y endpoints estilo OpenAI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los tamanos de fichero publicados indican un rango de 7,3 GB (IQ1_S) a 25,3 GB (Q6_K); conviene anadir margen para el contexto y overhead del runtime (por ejemplo, 1-3 GB adicionales).
+- Cabe en GPU de consumo: si. Con 8 GB de VRAM, variantes IQ1_S/IQ1_M (7,3-7,8 GB) con margen muy justo; con 12 GB, IQ2/IQ3 (8,8-15,4 GB, siendo recomendable hasta IQ3_S de 13,9 GB); con 16 GB, Q4_K_S (17,9 GB en RAM o con descarga de capas a CPU) o IQ4_XS (16,8 GB, muy justo); con 24 GB (RTX 3090/4090), Q4_K_M (18,8 GB) o Q5_K_M (21,9 GB) caben con contexto moderado.
+- GPU recomendadas: RTX 4060 Ti 16 GB o RTX 4070 Ti Super 16 GB para cuantizaciones IQ4; RTX 4090/3090 24 GB para Q4_K_M y Q5; A100/H100 para el modelo sin cuantizar o cuantizaciones altas con contexto largo. No hay datos especificos de soporte de las variantes en GPU profesionales, pero el formato GGUF es agnostico.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF; el modelo base con las etiquetas de transformers se puede ejecutar con vLLM o TGI si se dispone de los pesos originales. La model card indica `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Scorching-Midnight-31B-i1-GGUF | ~30,7B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base Scorching-Midnight-31B | ~30,7B (según repo de origen) | no disponible | no disponible | safetensors (presumible) | Hugging Face (Cyclone-Labs) |
-| Alternativas de ~30B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
+| Scorching-Midnight-31B-i1-GGUF | ~30,7 B | No disponible | Apache 2.0 | GGUF (cuantizado) | Fusion orientada a roleplay/nsfw; solo ingles |
+| Scorching-Midnight-31B (base, Cyclone-Labs) | ~30,7 B | No disponible | Apache 2.0 | transformers | Modelo original del que derivan estos GGUF |
+| Scorching-Midnight-31B-GGUF (estatico, mradermacher) | ~30,7 B | No disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas del mismo modelo |
+| Modelos comparables de 30-34B para roleplay | No disponible | No disponible | No disponible | No disponible | No se dispone de informacion suficiente para fijar comparaciones cuantitativas |
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos alternativos de la misma categoría.
+No se dispone de datos de rendimiento del modelo ni de alternativas comparables concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base en `Cyclone-Labs/Scorching-Midnight-31B` antes de usarlo en producción.
-- Idiomas no documentados: se desconoce el soporte multilingüe real.
-- Contexto no documentado: no se conoce la longitud máxima de contexto soportada.
-- Riesgo de alucinación: no hay evaluaciones publicadas que permitan estimar la fiabilidad del modelo.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS, IQ2_S) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No hay información sobre sesgos, datos de entrenamiento ni procedencia del corpus.
+- Solo soporta ingles segun la model card; el uso en castellano degradara la calidad.
+- Contenido para adultos (nsfw) y etiqueta `not-for-all-audiences`: no es apto para uso sin CONTROL de edad y moderacion en aplicaciones publicas.
+- Riesgo de alucinacion: al ser una fusion creativa sin datos de entrenamiento documentados, no hay garantias de factualidad; no usar para tareas de conocimiento sin verificacion.
+- No hay informacion sobre longitud de contexto; planificar el diseno de prompts y limitar el contexto por precaucion.
+- Los modelos fusionados pueden heredar sesgos y comportamientos de los modelos base; no hay documentacion de seguridad ni de mitigaciones.
+- Las cuantizaciones por debajo de IQ3 pierden calidad apreciable segun las notas del propio autor ("for the desperate", "very low quality"); no recomendadas para produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado y el etiquetado nsfw pueden exigir cumplimiento regulatorio adicional en segun que jurisdicciones.
+- No se documenta soporte de tool calling ni de agentes; no asumir estas capacidades en produccion.
+- La model card es generica de mradermacher y no incluye informacion de seguridad, evaluacion ni limitaciones especificas del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Scorching-Midnight-31B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Scorching-Midnight-31B-i1-GGUF
 - Modelo base: https://huggingface.co/Cyclone-Labs/Scorching-Midnight-31B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Scorching-Midnight-31B-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Scorching-Midnight-31B-i1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa del autor: https://www.nethype.de/

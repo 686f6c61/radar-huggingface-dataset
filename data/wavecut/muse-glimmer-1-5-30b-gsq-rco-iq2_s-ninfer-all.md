@@ -2,107 +2,116 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B es un modelo denso de 30.000 millones de parametros desarrollado por Meta que procesa texto, imagenes y video. Esta ficha corresponde a una conversion de terceros (WaveCut) del build cuantizado GSQ-RCO IQ2_S de ISTA-DASLab, empaquetada en el formato propietario NInfer v4 junto con la torre de vision de Meta y el drafter DFlash2 para decodificacion especulativa.
+Muse Glimmer 1.5 30B es un modelo denso de 30.000 millones de parametros desarrollado por Meta que processa texto, imagenes y video (pipeline image-text-to-text). Esta ficha corresponde a la conversion a formato NInfer v4 realizada por WaveCut sobre la cuantizacion GSQ-RCO IQ2_S de ISTA-DASLab, que reduce los pesos de texto a una media de 2,75 bits por peso y los empaqueta en un unico archivo de 14,37 GiB junto con la torre de vision de Meta y el borrador DFlash2.
 
-El artefacto aplica cuantizacion de precision mixta a una media de 2,75 bits por peso, lo que reduce los pesos de texto a 8,48 GiB en GPU y permite ejecutar el modelo completo en tarjetas de 12 GB con 32.768 tokens de contexto (65.536 sin borradores) en Linux. Es relevante para desarrolladores que quieren desplegar un modelo multimodal de 30B en hardware de consumo, aunque requiere obligatoriamente el runtime NInfer-all y no es compatible con llama.cpp, vLLM ni Ollama.
+El interes de esta publicacion es de despliegue: permite servir el modelo multimodal completo en tarjetas consumer de 12 GB (32.768 tokens de contexto con borradores en Linux) o de 16 GB (131.072 tokens con imagenes y borradores) mediante pesos de precision mixta y decodificacion especulativa. No es un modelo nuevo, sino un artefacto de inferencia optimizado para el runtime NInfer-all (2026-12-23.1 o posterior).
+
+La relevancia actual radica en que demuestra que un modelo multimodal denso de 30B puede ejecutarse en GPU de gama media con perdida de calidad controlada: el NLL medio sobre 2.013 tokens de texto es 1,9457 frente a 1,9242 de la variante IQ3_XXS. El repositorio acumula 114 descargas desde su creacion el 23 de diciembre de 2026, con 0 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto + vision + video), con drafter DFlash2 para decodificacion especulativa |
-| Parametros totales | 30.000 millones (modelo base) |
+| Arquitectura | Transformer denso multimodal (texto, imagen y video) con torre de vision y borrador DFlash2 para decodificacion especulativa |
+| Parametros totales | 30B (modelo base Muse Glimmer 1.5 30B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens con borradores y 65.536 sin ellos en GPU de 12 GB; 131.072 tokens con imagenes y borradores en GPU de 16 GB (variante IQ3_XXS) |
-| Tipos de cuantizacion | IQ2_S con precision mixta GSQ-RCO, media de 2,75 bits por peso; el repo incluye tambien variantes IQ2_XS (2,50 bits) e IQ3_XXS (3,00 bits) |
+| Longitud de contexto | Hasta 131.072 tokens en 16 GB con imagenes y borradores; 32.768 tokens con borradores y 65.536 sin ellos en 12 GB |
+| Tipos de cuantizacion | GSQ-RCO IQ2_S, precision mixta con media de 2,75 bits por peso en los pesos de texto |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | NInfer v4 (`.ninfer`), 14,37 GiB; el GGUF de origen es `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S.gguf` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.ninfer` v4 (14,37 GiB), conversion desde GGUF (IQ2_S de ISTA-DASLab) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B con capacidad multimodal: lee texto, imagenes y video. La conversion de WaveCut integra en un unico archivo los pesos de texto cuantizados, la torre de vision de Meta (tomada de su release NVFP4) y el drafter DFlash2, un modelo auxiliar de decodificacion especulativa que acelera la generacion.
+El modelo base es un transformer denso de 30B con capacidad multimodal (procesa texto, imagenes y video) y una torre de vision independiente de Meta. Esta release no introduce cambios arquitectonicos propios: es una conversion de pesos de precision mixta a formato NInfer v4 a partir del GGUF IQ2_S de ISTA-DASLab, manteniendo los pesos originales y anadiendo la torre de vision y el borrador DFlash2 para decodificacion especulativa en un solo archivo. La cuantizacion GSQ-RCO con cuantizacion IQ2_S reduce los pesos de texto a 2,75 bits por peso, con 8,48 GiB de pesos de texto en GPU mas 2,5 GiB de memoria host para la tabla de tokens.
 
-La cuantizacion GSQ-RCO de ISTA-DASLab emplea precision mixta con una media de 2,75 bits por peso. Segun las mediciones del autor, la perdida de calidad es moderada: la NLL media sobre 2.013 tokens de texto es 1,9457 para IQ2_S, frente a 1,9242 de IQ3_XXS y 2,1163 de IQ2_XS. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO, ni sobre detalles de atencion o innovaciones de entrenamiento. Los enlaces a los papers (arXiv:2604.18556 y arXiv:2605.00649) aparecen etiquetados pero no se incluye su contenido en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con un modo de esfuerzo de razonamiento (`xhigh`) documentado en las evaluaciones del GGUF de origen.
-- Comprension de imagenes y video (pipeline `image-text-to-text`).
-- Generacion de codigo y resolucion de problemas matematicos, segun los benchmarks reportados.
-- Decodificacion especulativa mediante el drafter DFlash2 incluido en el archivo.
-- Capacidades multilingues: no disponible.
+- Generacion de texto, razonamiento y codigo: segun datos de ISTA-DASLab en llama.cpp con esfuerzo de razonamiento `xhigh`, el modelo obtiene AIME25 98,96, GPQA-Diamond 87,21 y LiveCodeBench v6 90,29.
+- Comprension multimodal: entrada de texto, imagenes y video (pipeline image-text-to-text).
+- Decodificacion especulativa: incluye el borrador DFlash2 en el mismo archivo, activando y desactivando borradores segun el presupuesto de memoria.
+- Contexto largo: hasta 131.072 tokens segun el artefacto y la GPU.
+- Modulo LoRA conmutable: compatible con el adaptador OpenUncensored (7,79 MB en GGUF) mediante `--lora`, activable por peticion.
+- Ejecucion en CUDA: unicamente sobre el runtime NInfer-all, con builds para Linux, Windows y la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (cuda12.9 para Pascal y Volta).
 - Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal en hardware de consumo: con 8,48 GiB de pesos en GPU cabe en una tarjeta de 12 GB, permitiendo desplegar un modelo de 30B que lee imagenes y texto en un equipo local.
-- Analisis de documentos con imagenes: el soporte de imagen y un contexto de hasta 131.072 tokens (en configuraciones de 16 GB) permite procesar documentos extensos con figuras o capturas de pantalla.
-- Generacion de codigo asistida: los resultados de LiveCodeBench v6 (90,29 en el GGUF de origen) lo hacen adecuado para autocompletado y resolucion de problemas de programacion en entornos con GPU limitada.
-- Razonamiento matematico: AIME25 con 98,96 puntos en el GGUF de origen lo situa como opcion para tutoria o resolucion de problemas paso a paso.
-- Procesamiento de video en local: la capacidad de leer video permite tareas de descripcion, resumen o extraccion de informacion en pipelines offline.
-- Servicio de inferencia con contexto largo: la decodificacion especulativa mantiene velocidades de 83,6 tok/s con borradores en una RTX 4090 a 63.994 tokens de contexto, util para conversaciones multi-turno extensas.
+- Despliegue multimodal en tarjeta de 12 GB: servir un modelo de 30B con vision en GPUs consumer de gama media usando la variante IQ2_S, que a 2,75 bits por peso deja margen para 32.768 tokens de contexto con borradores en Linux.
+- Analisis de imagenes y video en entornos con pocos recursos: al incluir la torre de vision en el mismo archivo, se puede procesar contenido visual de forma local sin cargar tarjetas de 24 GB o superiores.
+- Atencion al cliente con contexto largo: el soporte de hasta 65.536 o 131.072 tokens permite mantener conversaciones multi-turno extensas con documentos o historiales largos.
+- Generacion y revision de codigo asistida: los resultados declarados en LiveCodeBench v6 (90,29 en el GGUF fuente) lo hacen utilizable para completado y revision de codigo, integrable en flujos de desarrollo.
+- Razonamiento matematico intensivo: el modo de razonamiento `xhigh` y los datos de AIME25 (98,96) lo hacen apto para tareas de matematicas complejas en entornos locales.
+- Evaluacion de calidad de cuantizaciones: el repositorio expone comparativas IQ2_XS, IQ2_S e IQ3_XXS con NLL y throughput, util para seleccionar artefacto segun el presupuesto de memoria.
+- Personalizacion con LoRA por peticion: el adaptador OpenUncensored conmutable por peticion permite alternar configuraciones de estilo o alineacion sin recargar el modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por ISTA-DASLab sobre el GGUF de origen en llama.cpp con esfuerzo de razonamiento `xhigh`, comparados con el modelo BF16:
+Resultados del GGUF fuente medidos por ISTA-DASLab en llama.cpp con esfuerzo de razonamiento `xhigh` (no repetidos en NInfer):
 
-| Benchmark | GSQ-RCO IQ2_S (GGUF) | BF16 |
+| Benchmark | IQ2_S (fuente GGUF) | BF16 (referencia) |
 |---|---|---|
 | AIME25 | 98,96 | 100,00 |
 | GPQA-Diamond | 87,21 | 90,74 |
 | LiveCodeBench v6 | 90,29 | 91,05 |
 
-Rendimiento de decodificacion en RTX 4090 (variante IQ2_S):
+Metricas propias del artefacto NInfer IQ2_S frente a las otras variantes publicadas por WaveCut:
 
-| Contexto | tok/s sin borradores | tok/s con borradores |
-|---|---|---|
-| 4.066 tokens | 81,0 | 173,8 |
-| 63.994 tokens | 83,6 | 139,3 |
-
-El autor advierte que estos benchmarks no se repitieron en NInfer; los pesos son los mismos.
+| Metrica | IQ2_XS | IQ2_S | IQ3_XXS |
+|---|---|---|---|
+| Bits por peso (media) | 2,50 | 2,75 | 3,00 |
+| Tamano de archivo | 13,61 GiB | 14,37 GiB | 15,13 GiB |
+| Pesos de texto en GPU | 7,72 GiB | 8,48 GiB | 9,24 GiB |
+| NLL medio (2.013 tokens, menor es mejor) | 2,1163 | 1,9457 | 1,9242 |
+| RTX 4090, 4.066 tokens (decode, con borradores) | 87,2 / 178,2 tok/s | 81,0 / 173,8 tok/s | 75,3 / 139,6 tok/s |
+| RTX 4090, 63.994 tokens (decode, con borradores) | 81,1 / 119,7 tok/s | 83,6 / 139,3 tok/s | 70,8 / 108,8 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM: 8,48 GiB para los pesos de texto en GPU, mas 2,5 GiB de memoria de host para la tabla de tokens. El archivo completo ocupa 14,37 GiB en disco.
-- GPU minima: 12 GB en Linux headless, con 32.768 tokens de contexto y borradores activados.
-- GPU recomendadas: RTX 4090 (24 GB) para contexto largo; el autor recomienda el artefacto NVFP4 en tarjetas de 24 GB para conservar mas calidad.
-- Despliegue: exclusivamente mediante NInfer-all 2026-12-23.1 o posterior (binarios para Linux y Windows, o imagen Docker `ghcr.io/iamwavecut/ninfer-all`). No es compatible con llama.cpp, vLLM, TGI ni Ollama.
-- Throughput: 81,0 tok/s sin borradores y 173,8 tok/s con borradores en RTX 4090 a 4.066 tokens de contexto.
+- Pesos de texto en GPU: 8,48 GiB para IQ2_S, mas 2,5 GiB de memoria host para la tabla de tokens.
+- Tarjeta minima: 12 GB en Linux headless, con 32.768 tokens de contexto y borradores; 16 GB permite 131.072 tokens con imagenes y borradores.
+- GPU probada: RTX 4090 (24 GB) como referencia de throughput.
+- Compatibilidad CUDA: builds cuda13.4 y cuda12.9 (esta ultima para Pascal y Volta).
+- Runtime obligatorio: NInfer-all 2026-12-23.1 o posterior; imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`.
+- Throughput en RTX 4090 con IQ2_S: 81,0 tob/s sin borradores y 173,8 tok/s con borradores a 4.066 tokens; 83,6 y 139,3 tok/s a 63.994 tokens.
+- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este artefacto; el modelo advierte que solo funciona en NInfer-all.
+- Las metricas de throughput y longitud de contexto se indican para Linux headless.
 
 ## Comparativa con modelos similares
 
-Comparativa entre las variantes del mismo modelo publicadas por WaveCut:
-
-| Variante | Bits por peso | Tamano | VRAM de pesos de texto | NLL (menor es mejor) | tok/s en RTX 4090 (4.066 tokens, con borradores) |
+| Modelo | Parametros | Contexto | Formato / bits | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IQ2_XS | 2,50 | 13,61 GiB | 7,72 GiB | 2,1163 | 178,2 |
-| IQ2_S (esta ficha) | 2,75 | 14,37 GiB | 8,48 GiB | 1,9457 | 173,8 |
-| IQ3_XXS | 3,00 | 15,13 GiB | 9,24 GiB | 1,9242 | 139,6 |
-
-No se dispone de datos de comparativas con modelos de otros autores en la informacion proporcionada.
+| Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S (esta release, NInfer-all) | 30B denso | 32.768 con borradores en 12 GB; 131.072 en 16 GB | `.ninfer` v4, 2,75 bits/peso | Apache-2.0 | Hugging Face, solo NInfer-all |
+| Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS (NInfer-all) | 30B denso | 65.536 con borradores en 12 GB | `.ninfer` v4, 2,50 bits/peso | Apache-2.0 | Hugging Face, solo NInfer-all |
+| Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS (NInfer-all) | 30B denso | 131.072 con imagenes y borradores en 16 GB | `.ninfer` v4, 3,00 bits/peso | Apache-2.0 | Hugging Face, solo NInfer-all |
+| Muse-Glimmer-1.5-30B-NVFP4 (NInfer-all) | 30B denso | No disponible | NVFP4 | Apache-2.0 | Hugging Face, solo NInfer-all; recomendado en 24 GB |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime NInfer-all: el formato `.ninfer` no se puede cargar en otros motores de inferencia.
-- La cuantizacion a 2,75 bits por peso introduce perdida de calidad respecto al BF16 (por ejemplo, GPQA-Diamond baja de 90,74 a 87,21).
-- Los benchmarks reportados se midieron en llama.cpp sobre el GGUF de origen, no en NInfer; el rendimiento real en este runtime no esta verificado.
-- El modelo base es de Meta y la licencia Apache 2.0 permite uso comercial, pero el runtime NInfer-all es un proyecto mantenido por un particular que busca patrocinadores; conviene evaluar su continuidad antes de usarlo en produccion.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica poca validacion por parte de la comunidad.
-- El autor indica que la ejecucion con 32.768 tokens y borradores en 12 GB requiere Linux headless.
+- Artefacto ligado a un runtime concreto: solo funciona en NInfer-all 2026-12-23.1 o posterior; no hay versiones para llama.cpp, vLLM, Ollama ni TGI.
+- Perdida de calidad por cuantizacion: el NLL medio (1,9457) es peor que el de IQ3_XXS (1,9242), y la cuantizacion IQ2_S reduce los pesos a 2,75 bits de media, con riesgo de degradacion en tareas sensibles.
+- Los benchmarks de AIME25, GPQA-Diamond y LiveCodeBench corresponden al GGUF fuente en llama.cpp y no han sido repetidos en NInfer; no deben tomarse como rendimiento verificado del artefacto.
+- Idiomas soportados no disponibles: no se puede garantizar calidad fuera del ingles sin evaluacion propia.
+- Riesgo de alucinacion inherente a modelos de este tamano y cuantizacion; no hay datos publicados sobre sesgos.
+- Requisitos de sistema: las cifras de contexto para 12 GB y 16 GB estan medidas en Linux headless; el comportamiento en Windows o con interfaz grafica puede diferir.
+- El autor del runtime solicita patrocinio para mantener las alquileres de GPU, lo que puede afectar la continuidad de los builds; la release depende de la imagen Docker y de los binarios de NInfer-all.
+- El modelo incluye un adaptador LoRA OpenUncensored conmutable por peticion: es responsabilidad del operador controlar que configuracion se aplica en produccion.
+- Uso comercial permitido por licencia Apache-2.0, sin restricciones adicionales indicadas en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S-NInfer-all
-- Pesos de texto GGUF de origen: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Release NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Asistente NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S-NInfer-all
+- Modelo base GGUF (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Modelo original (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Version NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Asistente NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
 - Variante IQ2_XS: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS-NInfer-all
 - Variante IQ3_XXS: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS-NInfer-all
-- Artefacto NVFP4 en NInfer-all: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-NVFP4-NInfer-all
-- Repositorio de NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Release 2026-12-23.1: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-23.1
-- Guia de Muse Glimmer en NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/muse-glimmer.html#gsq-rco-iq2_xs-and-iq2_s
-- Contacto del autor para patrocinio: https://selit.ski/#contact
+- Adaptador OpenUncensored LoRA: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all
+- Runtime NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Release concreta 2026-12-23.1: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-23.1
+- Guia de Muse Glimmer en NInfer: https://iamwavecut.github.io/ninfer-all/docs/muse-glimmer.html#gsq-rco-iq2_xs-and-iq2_s
+- Papers referenciados: arXiv:2604.18556 y arXiv:2605.00649

@@ -2,95 +2,91 @@
 
 ## Resumen
 
-Candy Omni 2B es un checkpoint experimental publicado por el usuario nerroplay en Hugging Face, obtenido mediante un ajuste fino completo (full fine-tune, sin LoRA) del modelo multimodal LiquidAI/LFM3-Omni-2B en su revision `481be81f08f3a8f6bec402b3f413a8f07fa9f660`. El ajuste entrena 2.166.928.384 parametros a lo largo de 5.664 pasos acumulados distribuidos en tres etapas, e incluye datos de audio en la tercera etapa (entre ellos el dataset `snorbyte/indic-text-audio-sample`, con licencia CC BY 4.0).
+Candy Omni 2B es un checkpoint experimental publicado por el usuario nerroplay en Hugging Face, resultado de un ajuste fino completo (full fine-tune, sin LoRA) de LiquidAI/LFM3-Omni-2B, un modelo multimodal de la familia LFM3 con arquitectura `lfm3_omni` y 2.166.928.384 parámetros entrenables. El ajuste se realizó en tres etapas con un total de 5.664 pasos acumulados de actualización sobre la revisión `481be81f08f3a8f6bec402b3f413a8f07fa9f660` del modelo base.
 
-El modelo conserva la arquitectura multimodal del base (`lfm3_omni`), con tokenizador de audio y configuracion multimodal includas en el checkpoint nativo, y anade variantes GGUF para inferencia en lenguaje que requieren el proyector multimodal Q8_0 correspondiente. Soporta los idiomas ingles, hindi y marati, y se distribuye bajo la licencia LFM Open License v1.0.
+El modelo resuelve, en principio, tareas conversacionales multimodales (texto y audio) con soporte declarado para inglés, hindi y maratí, e incluye el tokenizador de audio y la configuración multimodal nativa. Su relevancia es limitada y experimental: el propio autor lo describe como un "research candidate", con fallos detectados en comprobaciones de razonamiento multilingüe y sin validación de inteligibilidad en las formas de onda de voz generadas.
 
-Es relevante como objeto de evaluacion tecnica porque el propio autor lo describe como candidato de investigacion: algunas comprobaciones de razonamiento multilingue fallaron, la inteligibilidad de las formas de onda de voz generadas no esta validada y no se han medido RAM movil, velocidad, ejecucion de herramientas ni calidad en uso real. El repositorio es almacenamiento de pesos, no una API de inferencia desplegada.
+El repositorio ocupa 8,1 GB y se distribuye en safetensors (checkpoint nativo) y dos variantes GGUF de lenguaje, que requieren el proyector multimodal Q8_0 correspondiente. Es almacenamiento de modelo, no una API de inferencia desplegada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | multimodal tipo `lfm3_omni` (checkpoint nativo con tokenizador de audio y configuracion multimodal; el modelo base es LiquidAI/LFM3-Omni-2B) |
-| Parametros totales | 2.166.928.384 parametros entrenables (alcance del recuento sin verificar por parte del autor) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | `lfm3_omni` (arquitectura multimodal propietaria de la familia LFM3; detalles internos no disponibles) |
+| Parametros totales | 2.166.928.384 parametros entrenables en el fine-tune; recuento de parametros del modelo sin verificar |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (dos variantes de lenguaje; requieren proyector multimodal Q8_0) y safetensors (checkpoint nativo) |
+| Tipos de cuantizacion | GGUF (dos variantes de lenguaje; se cita explicitamente Q4 y Q8_0 para el proyector multimodal) |
 | Idiomas soportados | ingles (en), hindi (hi), marati (mr) |
-| Licencia | LFM Open License v1.0 (`lfm-open-v1.0`, etiquetada como `other`) |
-| Formato de pesos | safetensors y GGUF |
+| Licencia | lfm-open-v1.0 (etiquetada como "other" en metadatos) |
+| Formato de pesos | safetensors (checkpoint nativo) y GGUF |
 
-Datos adicionales del repositorio: tamano de 6,3 GB, etiquetas `safetensors`, `gguf`, `lfm3_omni`, `multimodal`, `full-finetune`, `custom_code`, `endpoints_compatible`, `conversational`, `region:us`. Fecha de creacion y actualizacion: 2026-12-23. Pipeline: no disponible. Descargas y likes en el momento de la consulta: 0 y 0.
+Otros datos del repositorio: 906 descargas, 0 likes, creado el 2026-12-23, actualizado el 2026-12-23, pipeline no disponible. Etiquetas: safetensors, gguf, lfm3_omni, multimodal, full-finetune, custom_code, conversational, endpoints_compatible.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-Omni-2B, un modelo multimodal de aproximadamente 2.000 millones de parametros con capacidad de procesar audio y texto. El ajuste realizado por nerroplay es un full fine-tune de todos los pesos (2.166.928.384 parametros entrenables, sin LoRA) sobre la revision `481be81f08f3a8f6bec402b3f413a8f07fa9f660` del modelo base, con 5.664 pasos de actualizacion acumulados repartidos en tres etapas.
+El modelo parte de LiquidAI/LFM3-Omni-2B, un modelo multimodal de 2B con arquitectura `lfm3_omni` que incluye tokenizador de audio y configuración multimodal nativa en el checkpoint. Candy Omni 2B no introduce cambios arquitectónicos documentados: es un ajuste fino completo de todos los pesos (no LoRA), con 2.166.928.384 parámetros entrenables, distribuido en tres etapas y 5.664 pasos acumulados de actualización.
 
-La tercera etapa incorpora datos de voz y texto en idiomas indicos, concretamente el dataset `snorbyte/indic-text-audio-sample` (CC BY 4.0, con atribucion a sus contribuyentes). Los datos de entrenamiento no se redistribuyen en el repositorio. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de RLHF o DPO. El checkpoint nativo incluye el tokenizador de audio y la configuracion multimodal; las dos variantes GGUF de lenguaje necesitan el proyector multimodal Q8_0 correspondiente, disponible en el directorio `gguf/` del repositorio.
+La etapa 3 incorporó datos de voz procedentes de `snorbyte/indic-text-audio-sample` (licencia CC BY 4.0, con atribución a sus contribuidores). No se documenta el volumen total de tokens, la composición completa del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. Los datos de entrenamiento no se redistribuyen en el repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instructivo (`conversational`), en ingles, hindi y marati.
-- Procesamiento multimodal con entrada de audio mediante tokenizador y proyector multimodal propios.
-- Generacion de formas de onda de voz: el autor indica que se generaron, aunque la inteligibilidad no esta validada.
-- Razonamiento multilingue: presente de forma parcial; el autor reconoce que algunas comprobaciones fallaron.
-- Compatibilidad con endpoints (`endpoints_compatible`), orientada a despliegue como modelo de chat conversacional.
-- Soporte de ejecucion de herramientas (tool execution): no establecido segun la model card.
-- Capacidades de agente y razonamiento multi-paso: no establecidas; el autor recomienda anadir capas de RAG y agentes en la aplicacion.
-- Vision: no disponible (solo se documenta audio y texto).
+- Generación de texto conversacional en inglés, hindi y maratí.
+- Procesamiento multimodal con audio: el checkpoint nativo incluye tokenizador de audio y configuración multimodal.
+- Generación de voz: el autor confirma que se generaron formas de onda de audio, aunque sin validación de inteligibilidad.
+- Plantilla de chat embebida en el GGUF, compatible con llama.cpp.
+- Modo de generación de texto explicitado (generation mode "text") y razonamiento desactivable ("reasoning off") para peticiones solo de texto.
+- Soporte de cuantización GGUF con proyector multimodal Q8_0 emparejado.
+- No se documenta tool calling, function calling, razonamiento agéntico, visión ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Evaluacion de investigacion en ajuste fino multimodal: usar el checkpoint como referencia reproducible de un full fine-tune de 5.664 pasos sobre LFM3-Omni-2B para comparar estrategias de entrenamiento frente a variantes con LoRA.
-- Pruebas de transcripcion y sintesis de voz en idiomas indicos: aprovechar el entrenamiento de la etapa 3 con datos `indic-text-audio-sample` para experimentar con entrada de audio y salida de texto en hindi y marati, validando manualmente la inteligibilidad antes de cualquier uso.
-- Pipeline multilingue de chat en ingles, hindi y marati: desplegar la variante GGUF con el proyector Q8_0 para prototipar asistentes conversacionales de baja huella de memoria en entornos de desarrollo.
-- Banco de pruebas de licencias abiertas: estudiar las implicaciones de la LFM Open License v1.0 en modelos derivados de full fine-tune antes de decidir un uso comercial.
-- Integracion en aplicaciones con RAG: el propio autor recomienda que la calidad real se cubra en la capa de aplicacion con RAG y agentes, de modo que el modelo actue como generador de respuestas sobre contexto recuperado.
-- Investigacion sobre alineacion y evaluacion de riesgos: los fallos documentados en razonamiento multilingue y la falta de validacion de inteligibilidad lo convierten en un caso de estudio para disenar suites de evaluacion especificas.
-- Prototipado de interfaces de voz: emplear las salidas de audio para probar cadenas de reproduccion y medir latencia en dispositivo, siempre tras ejecutar benchmarks propios.
+- Prototipos de chat de texto multilingüe en inglés, hindi y maratí: el modelo puede gestionar turnos conversacionales usando la plantilla de chat embebida y el modo "text" con razonamiento desactivado, adecuado solo para experimentación.
+- Investigación sobre ajuste fino completo en modelos multimodales: el checkpoint sirve como referencia reproducible de un full fine-tune en tres etapas con 5.664 pasos y sin LoRA, útil para estudiar efectos de datos de audio en modelos de 2B.
+- Experimentos de síntesis de voz en lenguas índicas: la etapa de entrenamiento con `indic-text-audio-sample` permite probar generación de audio en hindi y maratí, siempre evaluando manualmente la inteligibilidad.
+- Evaluación de cuantización GGUF con proyector multimodal: las variantes Q4 y Q8_0 del repositorio permiten comparar calidad de texto bajo cuantización con llama.cpp b11960 o superior.
+- Investigación en fallos de razonamiento multilingüe: los fallos documentados en comprobaciones de razonamiento multilingüe y las imperfecciones de gramática en hindi y maratí lo convierten en un caso de estudio útil para análisis de errores.
+- Integración en pipelines de prueba con llama.cpp: el modelo se puede cargar en entornos de desarrollo para validar plantillas de chat, prefill de asistente y manejo de tokens de modo audio sin invocar BOS manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La única referencia a rendimiento es que la variante Q4 publicada pasó un saludo básico con la plantilla completa, incluyendo BOS y prefill de razonamiento del asistente; el autor indica que la integridad del archivo Q8 está verificada, pero que no es un benchmark de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor indica explicitamente que no debe inferirse el tamano de pesos ni la VRAM a partir del recuento de parametros. El tamano total del repositorio es de 6,3 GB e incluye checkpoint nativo, variantes GGUF, proyector multimodal e informes, por lo que no equivale al peso de una unica variante en ejecucion.
+- VRAM estimada para inferencia: no disponible en la documentación; el repositorio ocupa 8,1 GB, pero el material recuerda que el alcance del recuento de parámetros sin verificar no permite inferir tamaño de pesos ni VRAM.
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no establecido; el autor senala que la RAM movil, la velocidad y la calidad real no estan medidas.
-- Opciones de despliegue: GGUF compatible con runtimes de inferencia GGUF (la model card menciona `gguf/` y el uso del proyector multimodal Q8_0); compatibilidad con vLLM, TGI u Ollama no documentada. El repositorio es almacenamiento de pesos, no una API desplegada.
-- Latencia y throughput: no disponibles; se recomienda ejecutar benchmarks en dispositivo por separado.
+- Cabe en GPU de consumo: no establecido; el autor declara que la RAM móvil, la velocidad y la calidad en el mundo real no están establecidas.
+- Opciones de despliegue: llama.cpp b11960 o superior (compatible con las variantes GGUF y la plantilla de chat embebida); el repositorio no es una API de inferencia desplegada. vLLM, Ollama o TGI no se mencionan.
+- Latencia y throughput: no disponible; el autor recomienda hacer benchmarks en el dispositivo por separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodalidad | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Candy-Omni-2B (nerroplay) | 2.166.928.384 entrenables | no disponible | audio + texto | en, hi, mr | LFM Open License v1.0 | Hugging Face, safetensors + GGUF |
-| LiquidAI/LFM3-Omni-2B (base) | no disponible en la informacion | no disponible | audio + texto | no disponible | LFM Open License v1.0 | Hugging Face |
-| Otros modelos omni de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Candy Omni 2B | 2.166.928.384 entrenables (sin verificar) | no disponible | en, hi, mr | lfm-open-v1.0 | Hugging Face (checkpoint experimental) |
+| LiquidAI/LFM3-Omni-2B (modelo base) | no disponible | no disponible | no disponible | lfm-open-v1.0 | Hugging Face, revision 481be81f... |
+| Alternativas de 2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica alternativa directamente comparable documentada es el propio modelo base LiquidAI/LFM3-Omni-2B, del que Candy-Omni-2B es un full fine-tune. No se dispone de datos de rendimiento de ninguno de los dos en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento frente a otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental de investigacion: el autor advierte que algunas comprobaciones de razonamiento multilingue fallaron.
-- Inteligibilidad de la voz no validada: las formas de onda de audio se generaron, pero no se ha verificado su calidad.
-- Sin mediciones de produccion: RAM movil, velocidad, ejecucion de herramientas y calidad en uso real no estan establecidas.
-- Contexto: la longitud de contexto no esta documentada, lo que impide planificar usos con ventanas largas.
-- Idiomas: solo se declaran en, hi y mr; el rendimiento fuera de esos idiomas no esta evaluado.
-- Restricciones de licencia: LFM Open License v1.0 (`other`); antes de uso comercial debe revisarse el texto de la licencia y `NOTICE.txt`. Los datos de audio de la etapa 3 proceden de `snorbyte/indic-text-audio-sample` bajo CC BY 4.0 con requisito de atribucion.
-- Atribucion y redistribucion: los datos de entrenamiento no se redistribuyen; se incluye `NOTICE.txt` para trazabilidad.
-- Dependencia de artefactos: las variantes GGUF requieren el proyector multimodal Q8_0 correspondiente; no funciona de forma autonoma una variante de lenguaje aislada.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables a cualquier modelo de 2B sin evaluacion publicada.
-- El repositorio no es un servicio: no ofrece API de inferencia desplegada; hay que montar la infraestructura de ejecucion.
+- Es un "research candidate" declarado por el autor: algunos controles de razonamiento multilingüe fallaron.
+- La inteligibilidad de las formas de onda de voz generadas no está validada.
+- La gramática en hindi y maratí sigue siendo imperfecta.
+- Al omitir manualmente el BOS o el prefill requerido del asistente pueden activarse tokens de modo audio, lo que rompe las peticiones solo de texto.
+- La RAM móvil, la velocidad, la ejecución de herramientas y la calidad real no están establecidas.
+- El recuento de parámetros está sin verificar; no se deben inferir tamaños de pesos ni requisitos de VRAM a partir de él.
+- Las variantes GGUF de lenguaje requieren el proyector multimodal Q8_0 emparejado; usar un proyector incorrecto invalida la inferencia.
+- La licencia lfm-open-v1.0 (etiquetada como "other") impone sus propios términos; el material remite a LICENSE y NOTICE.txt y no detalla restricciones de uso comercial.
+- Los datos de entrenamiento no se redistribuyen y la etapa 3 usa datos bajo CC BY 4.0 con obligación de atribución.
+- El repositorio es almacenamiento de modelos, no un servicio de inferencia; para producción se recomienda capa de aplicación con RAG/agentes y benchmarks de dispositivo independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nerroplay/Candy-Omni-2B
+- Hugging Face: https://huggingface.co/nerroplay/Candy-Omni-2B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Dataset de audio empleado: https://huggingface.co/datasets/snorbyte/indic-text-audio-sample
-- Licencia (archivo en el repositorio): https://huggingface.co/nerroplay/Candy-Omni-2B/blob/main/LICENSE
-- Directorio de variantes GGUF: https://huggingface.co/nerroplay/Candy-Omni-2B/tree/main/gguf
-- Directorio de informes: https://huggingface.co/nerroplay/Candy-Omni-2B/tree/main/reports
-- Paper, blog, repositorio de codigo o demos: no disponible en la informacion proporcionada.
+- Dataset de audio de la etapa 3: https://huggingface.co/datasets/snorbyte/indic-text-audio-sample
+- Licencia LFM Open v1.0 y NOTICE.txt: incluidos en el repositorio (README, LICENSE y NOTICE.txt)
+- Carpeta GGUF y reportes: `gguf/` y `reports/` dentro del repositorio

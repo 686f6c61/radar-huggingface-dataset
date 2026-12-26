@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "blgvpack/projet-karine",
+  "slug": "blgvpack-projet-karine",
+  "author": "blgvpack",
+  "url": "https://huggingface.co/blgvpack/projet-karine",
+  "created_at": "2026-12-26T15:45:28.000Z",
+  "updated_at": "2026-12-26T15:46:53.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": [
+    "local-ai",
+    "companion",
+    "memory",
+    "koboldcpp",
+    "gguf",
+    "en",
+    "fr",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 23588,
+  "storage_human": "23588 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

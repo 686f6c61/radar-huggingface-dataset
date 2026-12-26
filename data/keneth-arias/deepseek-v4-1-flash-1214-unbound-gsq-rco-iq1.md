@@ -1,103 +1,88 @@
 # keneth-arias/DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1 es una cuantizacion comunitaria en formato GGUF y Basalt del modelo DeepSeek-V4.1-Flash-1214, desarrollada por el usuario keneth-arias a partir del overlay "Unbound" de nokeep y de los tensores pre-cuantizados GSQ-RCO de ISTA-DASLab. El modelo emplea una arquitectura Mixture-of-Experts (MoE) con vision integrada y un drafter especulativo DSpark, y esta pensado para despliegue local en dos GPU Blackwell de 16 GB con 64 GB de RAM de sistema y almacenamiento NVMe.
 
-DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1 es una cuantización comunitaria en formato GGUF y Basalt del modelo DeepSeek-V4.1-Flash-1214, un transformer de tipo mixture-of-experts (MoE) con capacidad de visión. Lo publica el usuario keneth-arias sobre el trabajo previo de nokeepai (overlay Unbound, que modifica el comportamiento de rechazo) y de ISTA-DASLab (asignaciones de cuantización GSQ-RCO IQ1_S e IQ1_M). El modelo base lo desarrolla DeepSeek.
-
-La relevancia de esta ficha radica en que demuestra una configuración híbrida de inferencia para dos GPU Blackwell de 16 GB, 64 GB de RAM de sistema y un SSD NVMe local: el backbone MoE se reparte entre VRAM, RAM y almacenamiento, con 42,4 GiB de pesos de expertos respaldados por SSD y una tabla Engram separada de 103 GiB. El contexto configurado llega a 262.144 tokens, con decodificación especulativa (DSpark) y visión dinámica. La cuantización IQ es con pérdida, por lo que la calidad debe evaluarse antes de usarla en producción.
+La variante IQ1 combina tensores pre-cuantizados con ediciones nativas codificadas por separado, reduciendo el peso total hasta 237 GB aproximadamente (frente a los 748.494 millones de parametros del checkpoint original). El autor advierte explicitamente de que la cuantizacion IQ es con perdida y de que el overlay Unbound modifica el comportamiento de rechazo (refusal behavior), por lo que debe evaluarse antes de exponerlo a usuarios. Su relevancia actual radica en que demuestra que un modelo MoE de casi 750.000 millones de parametros puede servirse en hardware de consumo dual-GPU con decodificacion especulativa verificada y contexto configurado de hasta 262.144 tokens.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con visión y módulo Engram; 40 capas, 384 expertos enrutados por capa, 6 seleccionados por token |
-| Parametros totales | 748.494.643.824 (metadatos del Hub) |
+| Arquitectura | Transformer Mixture-of-Experts con rama de vision y drafter especulativo DSpark |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (configurado en el servidor Basalt de referencia) |
-| Tipos de cuantizacion | IQ1_S e IQ1_M (backbone GSQ-RCO), IQ4_NL (tabla Engram), BF16 (visión), MXFP4/BF16 (drafter DSpark), KV en FP8 |
+| Longitud de contexto | 262.144 tokens (limite configurado en el servidor de referencia) |
+| Tipos de cuantizacion | IQ1 (GSQ-RCO), IQ4_NL (tabla Engram), MXFP4/BF16 (drafter), BF16 (vision), FP8/FP4 en KV cache |
 | Idiomas soportados | no disponible |
-| Licencia | other (mit-and-apache-2-0) |
-| Formato de pesos | GGUF (6 shards + 2 companions) y Basalt (2 pack files) |
+| Licencia | mit-and-apache-2-0 (tag license: other) |
+| Formato de pesos | GGUF (6 shards + 2 companions) y Basalt (2 packs de 237,20 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantizacion derivada, no un entrenamiento nuevo. Parte de deepseek-ai/DeepSeek-V4.1-Flash-1214, pasa por el overlay nokeepai/DeepSeek-V4.1-Flash-1214-Unbound y los tensores ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, y el autor combina tensores pre-cuantizados con ediciones nativas codificadas por separado. La arquitectura subyacente es Mixture-of-Experts con atencion sliding-window (filas FP8 nativas) y filas comprimidas FP4 para la KV cache, ademas de una tabla Engram separada de aproximadamente 103 GiB y un drafter DSpark que actua como modelo borrador para decodificacion especulativa verificada.
 
-El backbone es un transformer MoE de 40 capas con 384 expertos enrutados por capa y 6 expertos seleccionados por token. La cuantización sigue las asignaciones GSQ-RCO IQ1_S e IQ1_M de ISTA-DASLab: de las 120 matrices enrutadas, 64 usan el layout S y 56 el layout M, incluyendo las 52 posiciones que S almacena como Q1_0 tomadas de M por compatibilidad con la build de Basalt probada. La variante R conserva las proyecciones down en IQ2_XS en las capas 10, 17 y 38, y toma matrices gate y up más pequeñas en las capas 36 y 39. Esta release no introduce nueva optimización GSQ ni entrenamiento RCO.
-
-El modelo incorpora además una tabla Engram separada de 103 GiB (cuantizada en IQ4_NL), un módulo de visión en BF16 (mmproj) y un drafter DSpark en MXFP4/BF16 para decodificación especulativa. El overlay Unbound de nokeepai modifica el comportamiento de rechazo del modelo base. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable del empaquetado es la gestion hibrida de memoria: en el modo peer verificado, cada capa coloca 53 expertos en GPU 1, 172 en RAM y 159 en SSD, mientras GPU 0 retiene copias en cache adicionales; de los 102,44 GiB de pesos de expertos, 42,4 GiB permanecen respaldados en SSD junto con la tabla Engram de 103 GiB. El engine mantiene trafico de SSD durante la generacion.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 262.144 tokens configurados).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el módulo de visión BF16.
-- Razonamiento en modo thinking, con opción de desactivarlo (`--reasoning off` en llama.cpp).
-- Decodificación especulativa mediante DSpark con 32 expertos en el drafter.
-- Enrutamiento completo de expertos (sin overrides con pérdida en la configuración de referencia).
-- Caché de conversación en disco y en memoria con reutilización de prefijos (hasta 16.554 tokens reutilizados en la prueba documentada).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y formato conversacional.
+- Generacion de texto conversacional multi-turno con contexto configurado de hasta 262.144 tokens.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base; sin benchmarks publicados en la informacion disponible).
+- Vision por imagen: pipeline image-text-to-text con modulo mmproj en BF16 y modo `--vision dynamic` en el servidor Basalt.
+- Decodificacion especulativa mediante drafter DSpark (MXFP4/BF16), con `--spec 6` y 32 expertos asignados al borrador.
+- Modo de razonamiento desactivable (`--reasoning off` en llama-server).
+- Compatible con endpoints (`endpoints_compatible`) y etiqueta `conversational`.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
-
-- Asistente conversacional local de contexto largo: con 262.144 tokens de ventana y caché de conversación en disco, el modelo puede mantener hilos extensos (la prueba documentada alcanzó 16.573 tokens) reutilizando prefijos y reduciendo el tiempo hasta el primer token a 0,47 s tras una interrupción.
-- Análisis de documentos e imágenes en estación de trabajo: el módulo de visión BF16 permite entrada image-text-to-text para extraer información de capturas, diagramas o documentos escaneados junto con texto.
-- Evaluación de modelos con comportamiento de rechazo modificado: el overlay Unbound permite estudiar cómo cambia la política de rechazo respecto al modelo base, siempre con revisión previa antes de exponerlo a usuarios.
-- Investigación sobre cuantización extrema MoE: la combinación IQ1_S/IQ1_M con expertos en SSD y RAM sirve para medir el impacto de la cuantización de 1 bit en calidad y latencia en hardware de consumo profesional.
-- Despliegue en dos GPU Blackwell de 16 GB: la configuración Basalt con `--gpu-mode peer` y reparto de expertos entre GPU 1, RAM y SSD permite servir un modelo de 748.000 millones de parámetros en hardware modesto.
-- Generación de código y razonamiento en pipelines locales: mediante el servidor llama.cpp o Basalt con API compatible con endpoints, integrable en flujos de desarrollo que requieran privacidad de datos.
-- Benchmarking de decodificación especulativa: el drafter DSpark con 32 expertos permite comparar throughput con y sin especulación en el mismo hardware (43,5 y 45,8 tokens/s medidos en dos ejecuciones).
+- Despliegue local en estacion de trabajo con dos RTX 5070 Ti de 16 GB: el pack Basalt con drafter MXFP8 permite chat interactivo a 43,5-45,8 tokens/s a 300 W por tarjeta, adecuado para asistencia de codigo y analisis de documentos sin salida a la nube.
+- Analisis de imagenes en local: la rama de vision en BF16 permite procesar capturas, diagramas o documentos escaneados dentro del mismo endpoint image-text-to-text.
+- Conversaciones largas con cache de conversacion: la configuracion de cache en disco (hasta 16.384 MiB) y reanudacion tras interrupcion (primer token en 0,47 s reutilizando 16.554 tokens) lo hace apto para sesiones de depuracion prolongadas.
+- Prototipado de agentes con contexto masivo: los 262.144 tokens configurados facilitan tareas de resumen de repositorios o analisis de logs extensos sin truncado agresivo.
+- Evaluacion de comportamiento de refusal: al incorporar el overlay Unbound, sirve para estudiar el efecto de ediciones de alineacion en modelos MoE antes de llevar cambios a produccion.
+- Servidor de inferencia compatible con endpoints: la etiqueta `endpoints_compatible` permite exponerlo tras una API local para integrarlo en herramientas de desarrollo internas.
+- Comparacion de formatos de cuantizacion: el repositorio publica tanto GGUF como Basalt, util para medir throughput y perplejidad entre IQ1 GSQ-RCO y UD IQ1 en un mismo banco de pruebas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se documentan métricas de rendimiento de inferencia en la configuración de referencia (dos GPU Blackwell de 16 GB a 300 W por tarjeta):
-
 | Metrica | Valor |
 |---|---|
-| Throughput de generación (2 ejecuciones) | 43,5 y 45,8 tokens/s |
-| Prefill sin caché (15.435 tokens) | 1.263 y 1.275 tokens/s |
-| Primer token en chat de 16.525 tokens | 13,07 s |
-| Primer token tras interrupción (16.554 tokens reutilizados) | 0,47 s |
-| Contexto máximo configurado | 262.144 tokens |
-| Chat más largo probado | 16.573 tokens |
+| Throughput en chat (Basalt, 2x RTX 5070 Ti, 300 W) | 43,5 y 45,8 tokens/s en dos ejecuciones |
+| Primer token tras prompt de 16.384 tokens | 12,58 s (MXFP8) / 13,07 s (chat de 16.525 tokens) |
+| Prefill sin cache de 15.435 tokens | 1.263 y 1.275 tokens/s |
+| Reanudacion tras interrupcion (16.554 tokens reutilizados) | 0,47 s hasta primer token |
+| Perplejidad WikiText-2 | UD IQ1 inferior a GSQ-RCO IQ1 (valor numerico no disponible) |
+| Comparativa DSpark (MXFP8 vs Q8_0) | Throughput cercano; MXFP8 con menor uso de GPU |
+| MMLU, HumanEval, GSM8K | no disponible |
 
 ## Requisitos de hardware
-
-- Configuración de referencia: dos GPU Blackwell de 16 GB, 64 GB de RAM de sistema y SSD NVMe local. El repositorio ocupa 474,5 GB; cada formato de descarga pesa unos 237 GB (Basalt: 237,20 GB en 2 pack files; GGUF: 237,28 GB en 6 shards más 2 companions).
-- Reparto de memoria verificado en modo peer: GPU 0 ejecuta el camino denso y la atención; por capa, 53 expertos en GPU 1, 172 en RAM y 159 en SSD. De los 102,44 GiB de pesos de expertos, 42,4 GiB permanecen en SSD junto a la tabla Engram de 103 GiB.
-- Con `--ram-reserve-mib 3072`, `--resident-budget-gib 46` y `--peer-reserve-mib 640` quedaron al menos 515 MiB libres en GPU 1 y 4,27 GiB en RAM; con 320 MiB de reserva peer, GPU 1 bajó a 41 MiB libres en una conversación larga.
-- No cabe en una GPU de consumo convencional (RTX 4090 de 24 GB) por el tamaño del modelo; requiere el esquema de offload a RAM y SSD o hardware con mucha más VRAM.
-- Opciones de despliegue: servidor Basalt (checkout probado cf65943) con `--gpu-mode peer`, `--kv fp8`, `--spec 6`, `--draft-experts 32` y visión dinámica; llama.cpp (commit cbe12fcefd) con `--mmproj`, `--model-draft` y `--spec-type draft-dspark` para la comprobación de compatibilidad en CPU.
-- Latencia y throughput: ver tabla de benchmarks (43,5-45,8 tokens/s de generación; 1.263-1.275 tokens/s de prefill).
+- VRAM: dos GPU de 16 GB (RTX 5070 Ti) en modo peer; GPU 0 ejecuta la ruta densa y la atencion, GPU 1 aloja 53 expertos por capa.
+- RAM de sistema: 64 GB recomendados; `--resident-budget-gib 46` y `--ram-reserve-mib 3072` en la configuracion verificada, con al menos 4,27 GiB libres medidos.
+- Almacenamiento: SSD NVMe rapido obligatorio; 237,20 GB en Basalt o 237,28 GB en GGUF, con trafico de SSD continuo durante la generacion.
+- No cabe en una unica GPU de consumo ni en GPU de 24 GB; requiere el esquema de offload hibrido GPU+RAM+SSD.
+- Despliegue: Basalt en modo peer (`bin/basalt serve --gpu 0,1 --gpu-mode peer`) o llama.cpp `llama-server` con `--model-draft`, `--mmproj` y `--spec-type draft-dspark`.
+- Ajuste de memoria verificado: reserva peer de 640 MiB deja al menos 515 MiB libres en GPU 1; con 320 MiB, GPU 1 cae a 41 MiB libres en conversaciones largas.
+- Swap desactivado durante las pruebas; sin OOM kills registrados.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Throughput | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1 (este) | 748.494.643.824 | 262.144 tokens (configurado) | GGUF, Basalt | other (mit-and-apache-2-0) | Hugging Face, 989 descargas |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF | no disponible | no disponible | GGUF | no disponible | Hugging Face (donante de cuantización) |
-| nokeepai/DeepSeek-V4.1-Flash-1214-Unbound | no disponible | no disponible | no disponible | no disponible | nokeep.ai (overlay de rechazo) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | modelo base original |
-
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos donantes en la información proporcionada, por lo que la comparación se limita a la relación de dependencia entre ellos.
+| DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1 | 748.494 M (MoE, IQ1) | 262.144 tokens | 43,5-45,8 tokens/s (2x16 GB) | mit-and-apache-2-0 | Hugging Face (este repo) |
+| DeepSeek-V4.1-Flash-1214-Unbound (UD IQ1) | misma base | no disponible | inferior a GSQ-RCO en 6 pruebas estandar | no disponible | Hugging Face (nokeepai) |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF | misma base | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- La cuantización IQ es con pérdida; la calidad de generación puede degradarse respecto al modelo base y debe evaluarse antes de usarla en producción.
-- El overlay Unbound modifica el comportamiento de rechazo del modelo; el propio autor advierte de evaluarlo antes de exponerlo a usuarios.
-- La inferencia depende de tráfico continuo al SSD durante la generación (42,4 GiB de expertos y 103 GiB de Engram respaldados por disco), lo que exige almacenamiento NVMe rápido y puede degradar la latencia con discos lentos.
-- El rendimiento medido (43,5-45,8 tokens/s) corresponde a pruebas cortas con secuencias distintas y no garantiza resultados para otros prompts o unidades de disco.
-- La memoria disponible cambia la colocación de expertos; con reservas insuficientes (320 MiB peer) la GPU 1 llegó a 41 MiB libres en conversaciones largas.
-- Los procesos del host fuera del cgroup del servicio pueden hacer swap aunque el servicio lo tenga desactivado.
-- La licencia es "other" con nombre mit-and-apache-2-0; conviene revisar el archivo LICENSE antes de uso comercial.
-- No hay información sobre idiomas soportados ni sobre sesgos conocidos del modelo.
-- El repositorio ocupa 474,5 GB y cada formato de descarga unos 237 GB; hay que descargar un solo formato y verificar los SHA256SUMS.
+- Cuantizacion IQ con perdida: el autor advierte que la cuantizacion IQ degrada la calidad y que UD IQ1 obtuvo menor perplejidad en WikiText-2.
+- Overlay Unbound: modifica el comportamiento de rechazo del modelo; debe evaluarse antes de exponerlo a usuarios finales.
+- El modelo no ha sido entrenado desde cero por este autor; se trata de una cuantizacion y empaquetado comunitario.
+- Rendimiento medido en pruebas cortas con secuencias diferentes; no garantiza resultados en otros prompts o unidades SSD.
+- Dependencia critica de almacenamiento NVMe: el trafico de SSD continua durante la generacion y afecta a la latencia.
+- Licencia "other" con nombre mit-and-apache-2-0: revisar el fichero LICENSE antes de uso comercial, ya que las condiciones de la licencia del modelo base pueden aplicar en cascada.
+- Idiomas soportados y capacidades de tool calling sin documentar.
+- Sesgo y riesgo de alucinacion: no disponibles en la informacion proporcionada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/keneth-arias/DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Overlay Unbound (nokeep): https://nokeep.ai
-- Cuantización donante ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
-- Repositorio Basalt (checkout probado): https://github.com/jesdga95/basalt/tree/cf65943e99c8f5b2316f374c3ab88b12bdcaf0d5
-- llama.cpp (commit probado): https://github.com/ggml-org/llama.cpp/tree/cbe12fcefd4a7380bc3fafce8b91f6309e0f79f4
-- Pack Basalt: https://huggingface.co/yoshua994/DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1/tree/main/Basalt
-- Archivos GGUF: https://huggingface.co/yoshua994/DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1/tree/main/GGUF
-- Commit de conversión GGUF: https://huggingface.co/yoshua994/DeepSeek-V4.1-Flash-1214-Unbound-GSQ-RCO-IQ1/tree/955c94692f1bdb36c7ea3a12a224b28583a16c07/GGUF
+- Overlay Unbound: https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
+- Tensores GSQ-RCO: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Repositorio Basalt (commit de referencia): https://github.com/jesdga95/basalt/tree/cf65943e99c8f5b2316f374c3ab88b12bdcaf0d5
+- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cbe12fcefd4a7380bc3fafce8b91f6309e0f79f4
+- Sitio de nokeep: https://nokeep.ai

@@ -1,88 +1,79 @@
 # navediqbal/Qwen2.5-VL-7B-Math-RL
 
 ## Resumen
+Qwen2.5-VL-7B-Math-RL es un ajuste fino del modelo vision-language Qwen2.5-VL-7B-Instruct realizado por el usuario navediqbal mediante aprendizaje por refuerzo (GRPO) sobre el conjunto de datos MathVista. El modelo hereda la arquitectura y el conocimiento visual general de Qwen2.5-VL-7B, pero lo especializa en razonamiento matemático y resolución de problemas lógicos a partir de imágenes, aislando siempre pasos intermedios en etiquetas de razonamiento y un bloque de solución numérica final.
 
-Qwen2.5-VL-7B-Math-RL es un ajuste fino (fine-tuning) del modelo vision-language Qwen2.5-VL-7B-Instruct, orientado a tareas de matematicas mediante aprendizaje por refuerzo (RL), publicado por el usuario navediqbal en Hugging Face. El autor ha convertido los pesos a formato GGUF empleando Unsloth, lo que facilita su ejecucion en llama.cpp y llama-mtmd-cli, tanto en modo solo texto como multimodal.
+Su relevancia radica en que aborda la tarea de matemáticas con entrada visual (leer figuras geométricas, mediciones, diagramas o problemas de física desde imágenes) con un modelo de 7.612 millones de parámetros que cabe en tarjetas gráficas de consumo en cuantizaciones bajas y ofrece pesos en formato GGUF además de safetensors originales. 
 
-El modelo hereda la arquitectura Qwen2.5-VL de Alibaba/Qwen, con aproximadamente 7.615 millones de parametros, y anade un proceso de RL centrado en razonamiento matematico. Su relevancia radica en que ofrece una alternativa cuantizada y ejecutable en hardware de consumo para tareas de matemáticas con entrada de imagen, aunque la informacion publicada por el autor es muy limitada (sin licencia explicita, sin idiomas declarados ni benchmarks).
-
-El repositorio ocupa 29.4 GB e incluye multiples cuantizaciones (Q8_0, F16, Q4_K_M) junto con el fichero mmproj necesario para el procesamiento visual.
+El modelo fue publicado el 23 de diciembre de 2026 bajo licencia Apache 2.0 y ha acumulado 1.608 descargas en el Hub, lo que refleja interés por una alternativa local y reforzada con RL para tareas matemáticas multimodales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-VL (transformer vision-language, no disponible el detalle exacto) |
+| Arquitectura | Transformer vision-language (familia Qwen2.5-VL) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, F16, Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors bf16 fusionado mencionado para Ollama) |
+| Tipos de cuantizacion | GGUF (cuantizaciones no detalladas en la informacion disponible) |
+| Idiomas soportados | ingles (tag `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (pesos originales), GGUF (repo de 29.4 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `unsloth/Qwen2.5-VL-7B-Instruct`, un transformer multimodal de la familia Qwen2.5-VL encargado de procesar imágenes y texto. El ajuste se realizó con Unsloth y TRL aplicando GRPO (Generative Reward Policy Optimization) sobre una versión filtrada del dataset AI4Math/MathVista, restringiendo el entrenamiento a problemas con respuesta numérica exacta.
 
-El modelo parte de Qwen2.5-VL-7B-Instruct, un modelo vision-language de la familia Qwen2.5-VL. La model card no detalla la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion ni encoder visual), por lo que esos datos se consideran no disponibles. El autor indica que el ajuste fino se realizo con Unsloth y que el entrenamiento fue "2x mas rapido" gracias a esa herramienta, pero no especifica el dataset, el numero de tokens de entrenamiento ni el algoritmo de RL empleado (aunque el nombre "Math-RL" sugiere aprendizaje por refuerzo sobre problemas matematicos).
-
-Tampoco se documenta si hubo RLHF, DPO u otras fases de alineamiento adicionales, ni innovaciones tecnicas concretas mas alla de la conversion a GGUF y la separacion del fichero mmproj para el modulo visual.
+Durante el entrenamiento se usaron dos funciones de recompensa: una de formato, que exige que el modelo estructure la salida con etiquetas `<REASONING>` / `</REASONING>` para el desarrollo y `<SOLUTION>` / `</SOLUTION>` para la respuesta final, y penaliza la generación repetitiva del token `addCriterion` (un artefacto conocido en el RL de Qwen 2.5 VL con visión); y otra de corrección, que extrae el número del bloque de solución y lo compara por coincidencia exacta con la verdad de referencia.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento, con enfasis declarado en matematicas (por el sufijo Math-RL).
-- Procesamiento multimodal: acepta imagenes como entrada gracias al modulo mmproj (vision-language-model).
-- Ejecucion en llama.cpp mediante llama-cli (solo texto) y llama-mtmd-cli (multimodal).
-- Compatibilidad con plantillas Jinja (flag --jinja).
-- Soporte de conversacion multi-turno (tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente o multi-step reasoning: no disponible explicitamente, aunque el RL matematico puede implicar razonamiento por pasos.
-- Capacidades multilingues: no disponible.
+- Razonamiento visual: lectura e interpretación de figuras, diagramas, mediciones y problemas de física o geometría presentados como imagen.
+- Razonamiento matemático paso a paso: el modelo descompone problemas complejos en bloques de razonamiento antes de ofrecer la respuesta numérica final.
+- Salida estructurada: genera de forma consistente etiquetas de razonamiento y solución (`<REASONING>...</REASONING>` y `<SOLUTION>...</SOLUTION>`), lo que facilita el parseo programático.
+- Capacidades generales heredadas de Qwen2.5-VL-7B-Instruct: comprensión de imagen y texto, conversación multimodal y generación de descripciones.
+- Compatibilidad con endpoints del Hub (`endpoints_compatible`) y con el formato conversacional.
+- Especialización en problemas con respuesta numérica; no se documentan capacidades explícitas de tool calling, agentes multi-paso, visión para OCR general ni audio en la información disponible.
 
 ## Casos de uso
-
-- Resolucion de problemas matematicos a partir de imagenes: el modelo puede recibir una foto de un ejercicio o una ecuacion manuscrita y generar la solucion paso a paso, aprovechando su naturaleza vision-language y el ajuste RL en matematicas.
-- Tutoria educativa multimodal: integrado en una aplicacion de chat, el modelo puede interpretar diagramas, graficas o figuras de un libro de texto y explicar conceptos matematicos al estudiante.
-- Automatizacion de correccion de ejercicios: en un pipeline docente, el modelo puede leer capturas de examenes y proponer correcciones o justificaciones, reduciendo el trabajo manual de revision.
-- Extraccion y resolucion de formulas en documentos tecnicos: el modelo puede procesar imagenes de papers o apuntes y transcribir/resolver expresiones matematicas, util en flujos de digitalizacion.
-- Prototipado local en hardware de consumo: gracias a las cuantizaciones Q4_K_M y Q8_0, un desarrollador puede ejecutar el modelo en una GPU consumer con llama.cpp para experimentar con razonamiento matematico sin depender de la nube.
-- Asistente de calculo en entornos sin conexion: al ejecutarse localmente via llama-mtmd-cli, puede desplegarse en entornos aislados (laboratorios, aulas) donde no se permite enviar datos a servicios externos.
-- Generacion de explicaciones con soporte visual: en herramientas de analisis de datos, el modelo puede describir graficas y derivar conclusiones numericas a partir de imagenes de plots.
+- Corrección automática de ejercicios matemáticos: se envía al modelo la imagen de un problema resuelto y el bloque `<SOLUTION>` permite validar la respuesta numérica de forma automática sin modelos auxiliares.
+- Asistencia en física e ingeniería: lectura de diagramas y datos visuales (mediciones, vectores, planos) acompañados de preguntas numéricas, aprovechando su entrenamiento en problemas tipo impulse-momentum.
+- Tutoría educativa: explicaciones paso a paso en inglés para estudiantes que suben fotografías de problemas de geometría o estadística, con el desarrollo visible en el bloque de razonamiento.
+- Pipelines de evaluación con RL: ejemplo funcional de GRPO con recompensas de formato y exactitud, útil como referencia para ajustar modelos de visión en otros dominios numéricos.
+- Procesamiento por lotes en Servidor: convertir ejercicios escaneados en pares (razonamiento, respuesta) para construir bases de datos de referencia, gracias al formato fijo de las etiquetas.
+- Despliegue local en estaciones de trabajo: al disponer de pesos GGUF, se puede integrado en interfaces locales de agentes de estudio o notebooks sin servidor externo.
+- Análisis de gráficos con preguntas cuantitativas: extracción de valores numéricos de barras, tablas o curvas cuando la tarea requiere contestar con un número concreto.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (7.6B parametros): Q4_K_M ~4-5 GB, Q8_0 ~8-9 GB, F16 ~15-16 GB, mas el modulo mmproj para vision (unos cientos de MB adicionales).
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo en F16 encaja en A100/H100 o RTX 4090 (24 GB); Q8_0 cabe en GPUs de 12-16 GB; Q4_K_M cabe en GPUs de 6-8 GB.
-- Cabe en consumer GPU: si, en cuantizaciones Q4_K_M y Q8_0 (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli), Ollama (con limitaciones: no soporta mmproj separado, requiere crear un modelo bf16 fusionado con Modelfile). No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM en precisión completa (fp16/bf16): aproximadamente 15-16 GB, viable en A100 40 GB, H100 80 GB, A6000 o RTX 4090 24 GB.
+- En cuantización GGUF de 4 bits: en torno a 5-7 GB, lo que permite ejecución en RTX 3060 12 GB, RTX 4070 y superiores.
+- Cabe en GPU de consumo: sí, en RTX 4090 (fp16) y en RTX 3060/4070 con GGUF cuantizado.
+- Opciones de despliegue: llama.cpp u Ollama para GGUF; vLLM o TGI para safetensors en fp16/bf16; notebooks con Unsloth/TRL para reentrenamiento.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-VL-7B-Math-RL (este) | 7.6B | no disponible | no disponible | no disponible | GGUF en HF |
-| Qwen2.5-VL-7B-Instruct (base) | ~7.6B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | HF oficial Qwen |
-| Otros modelos matematicos 7B (p. ej. Qwen2.5-Math-7B) | ~7.6B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | HF |
+| Qwen2.5-VL-7B-Math-RL | 7.612 M | no disponible | Matematicas visuales con formato de razonamiento | Apache 2.0 | Hugging Face (GGUF y safetensors) |
+| Qwen2.5-VL-7B-Instruct | 7.600 M aprox. | no disponible | Vision-language general | Apache 2.0 | Hugging Face |
+| MathVista (dataset) | no aplica | no aplica | Benchmark de matematicas visuales | no disponible | Hugging Face (AI4Math) |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa fiable; la tabla anterior es meramente estructural.
+No se dispone en la información proporcionada de cifras comparativas de rendimiento entre estas alternativas; la diferencia principal respecto a Qwen2.5-VL-7B-Instruct es el ajuste por refuerzo sobre MathVista y la salida forzada con bloques de razonamiento y solución numérica.
 
 ## Limitaciones y advertencias
-
-- Licencia no declarada: no se especifica la licencia del modelo ni la del modelo base, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia de Qwen2.5-VL-7B-Instruct antes de usarlo en produccion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa del efecto del ajuste RL matematico ni de su posible degradacion en otras tareas (olvido catastrofico).
-- Idiomas no declarados: se desconoce el soporte multilingue real, aunque el modelo base suele ser multilingue.
-- Riesgo de alucinacion: como cualquier LLM, puede generar soluciones matematicas incorrectas con apariencia plausible; no debe usarse como unico verificador en contextos criticos.
-- Limitacion de Ollama: la model card advierte que Ollama no soporta ficheros mmproj separados para modelos de vision, lo que obliga a fusionar el modelo en bf16 (mayor consumo de memoria).
-- Modelo de autor individual con 0 descargas y 0 likes: sin validacion comunitaria ni mantenimiento conocido.
-- Repositorio de 29.4 GB: requiere espacio significativo en disco si se descargan todas las cuantizaciones.
-- Datos de entrenamiento desconocidos: no se documenta el dataset ni el metodo de RL, lo que dificulta evaluar sesgos o calidad.
+- Modelo especializado en respuestas numéricas: problemas con solucion textual no numérica no están cubiertos por el entrenamiento (dataset filtrado para respuestas numéricas) y puede degradar su precisión.
+- Idiomas: tag `language: en`; no hay evidencia documentada de buen rendimiento en español u otros idiomas.
+- Riesgo de alucinación en la lectura de imágenes complejas o de baja calidad, y necesidad de validar la extracción correcta del bloque `<SOLUTION>` en producción.
+- Posible resistencia al formato en prompts fuera de distribución: si no se pide explicitamente la estructura, el modelo puede desviarse del esquema entrenado.
+- Artefactos de RL documentados por el autor (`addCriterion` repetitivo), mitigados mediante penalización but no eliminados de forma garantizada.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, con la obligación de mantener avisos y atribuciones; no incluye garantías.
+- Tamaño del repo: 29.4 GB, lo que exige espacio en disco significativo y puede complicar descargas en entornos limitados.
+- Contexto y longitud máxima no documentados; el comportamiento con entradas muy largas no está garantizado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/navediqbal/Qwen2.5-VL-7B-Math-RL
-- Unsloth (herramienta usada para el ajuste y conversion): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/navediqbal/Qwen2.5-VL-7B-Math-RL
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct
+- Dataset MathVista (AI4Math/MathVista): https://huggingface.co/datasets/AI4Math/MathVista
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

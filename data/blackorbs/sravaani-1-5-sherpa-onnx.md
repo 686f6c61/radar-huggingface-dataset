@@ -2,95 +2,94 @@
 
 ## Resumen
 
-SraVaani 1.5 para sherpa-onnx es una redistribución en formato ONNX con cuantización int8 del modelo de reconocimiento automático del habla SraVaani-1.5, desarrollado originalmente por ARTPARK-IISc. Se trata de un modelo FastConformer con decodificación TDT (Token-and-Duration Transducer) orientado a lenguas de la India, empaquetado como transducer NeMo para su uso con la librería sherpa-onnx. El repositorio lo publica el usuario blackorbs como copia sin modificaciones de una conversión previa de SumanthBolle.
+SraVaani 1.5 para sherpa-onnx es una conversión a ONNX con cuantización int8 del modelo de reconocimiento automático del habla SraVaani-1.5, desarrollado originalmente por ARTPARK-IISc. Se trata de un modelo FastConformer con decodificación TDT (Token-and-Duration Transducer) orientado a las lenguas de la India, publicado por el usuario blackorbs como réplica sin cambios de una conversión previa de SumanthBolle.
 
-La relevancia de esta ficha radica en que ofrece una alternativa ligera (unos 0,5 GB en disco) para transcripción en tamil, telugu, marathi, kannada, malayalam y punjabi, idiomas donde los modelos multilingües generalistas como Whisper Small obtienen tasas de error muy elevadas. Según las mediciones publicadas por el autor, reduce el WER de forma drástica frente a Whisper Small en esas lenguas, a costa de requerir que el idioma se indique explícitamente y de un procesamiento por fragmentos cortos.
+El paquete contiene los tres componentes propios de un transductor NeMo (encoder, decoder y joiner) más el vocabulario en `tokens.txt`, con un total de aproximadamente 0,5 GB en pesos int8. Está pensado para integrarse en sherpa-onnx como `model_type = nemo_transducer`, con 128 características a 16 kHz y búsqueda greedy, y se distribuye para dar soporte de subtítulos en bengalí, telugu, marathi, kannada y malayo en la aplicación AI Subtitle Video Player.
 
-## Especificaciones tecnicas
+Su relevancia radica en que ofrece reconocimiento de voz para ocho idiomas indios con un coste de inferencia bajo (int8, formato ONNX portable) y unas tasas de error sustancialmente menores que Whisper Small en esas lenguas según las mediciones del propio autor del paquete.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (transducer NeMo) |
+| Arquitectura | FastConformer TDT (NeMo transducer) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el autor recomienda fragmentos de hasta 10 segundos; en fragmentos de hasta 30 segundos se pierden frases completas) |
+| Longitud de contexto | no disponible (ventana de audio recomendada: fragmentos de hasta 10 s; con 30 s se producen omisiones) |
 | Tipos de cuantizacion | int8 (cuantización dinámica, sin reentrenamiento posterior) |
-| Idiomas soportados | tamil (ta), telugu (te), marathi (mr), kannada (kn), malayalam (ml), punjabi (pa); el autor reporta resultados también en hindi |
+| Idiomas soportados | bengalí (bn), hindi (hi), tamil (ta), telugu (te), marathi (mr), kannada (kn), malayo (ml), panyabí (pa) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) más tokens.txt |
-| Tamano del repositorio | 0,5 GB |
-| Entrada de audio | 128 características a 16 kHz |
-| Decodificacion | greedy search |
+| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) + tokens.txt |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es SraVaani-1.5 de ARTPARK-IISc, un FastConformer con decodificación TDT, una variante de transducer que predice conjuntamente tokens y duraciones. Esta conversión concreta no introduce entrenamiento adicional: los pesos se convierten a ONNX y se cuantizan dinámicamente a int8, manteniendo los checksums publicados por el repositorio de origen. Los ficheros incluidos son el encoder (476.457.212 bytes), el decoder (13.785.942 bytes), el joiner (11.630.107 bytes) y el vocabulario tokens.txt (294.083 bytes).
+El modelo base es SraVaani-1.5 de ARTPARK-IISc, descrito en la model card como un FastConformer TDT para las lenguas de la India. La arquitectura es, por tanto, un transductor NeMo con codificador FastConformer y decodificación Token-and-Duration (TDT), que predice tanto el token como su duración, lo que permite emitir varios tokens por paso de decodificación y reduce la latencia frente a un transductor clásico.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La única información de entrenamiento disponible es la del modelo base, que no se detalla en la documentación proporcionada.
+Los ficheros publicados en este repositorio son una copia sin modificaciones de la conversión a ONNX y cuantización int8 realizada por SumanthBolle (revisión `871128932345eabad1e0510a98e61f3cc154f896`). No hubo entrenamiento adicional tras la cuantización: se aplicó cuantización dinámica sobre los pesos de encoder, decoder y joiner. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni el uso de técnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en tamil, telugu, marathi, kannada, malayalam y punjabi, con resultados reportados también en hindi.
-- Funcionamiento como transducer NeMo dentro de sherpa-onnx con `model_type = nemo_transducer`.
-- Procesamiento de audio a 16 kHz con extracción de 128 características.
-- Decodificación greedy, adecuada para inferencia de baja latencia en dispositivos con recursos limitados.
-- Integración con detección de actividad de voz (Silero VAD) para trocear audio en pausas, tal como se emplea en el reproductor de subtítulos que motivó la publicación.
-- No se documentan capacidades de traducción, diarización de hablantes, puntuación automática ni tool calling.
+- Reconocimiento automático del habla (ASR) en ocho lenguas de la India: bengalí, hindi, tamil, telugu, marathi, kannada, malayo y panyabí.
+- Decodificación en streaming por fragmentos, con detección de voz (Silero) y corte en pausas; el autor recomienda fragmentos de hasta 10 segundos.
+- Integración nativa con sherpa-onnx mediante `model_type = nemo_transducer`, 128 características a 16 kHz y búsqueda greedy.
+- Ejecución en formato ONNX con pesos int8, apta para CPU y dispositivos con recursos limitados.
+- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo en lenguas de la India: el modelo está pensado para el reproductor AI Subtitle Video Player, que genera subtítulos en tamil, telugu, marathi, kannada, malayalam y punjabi. Su tamaño reducido (0,5 GB) y su formato ONNX permiten ejecutarlo localmente junto al reproductor.
-- Transcripción de reuniones o entrevistas en lenguas indias: con fragmentos de hasta 10 segundos cortados en pausas mediante Silero VAD, el modelo ofrece tasas de error muy inferiores a Whisper Small en estas lenguas, lo que lo hace viable para actas y notas.
-- Generación de subtítulos para contenidos educativos o institucionales: el MIT de la licencia permite uso comercial y redistribución, algo relevante para plataformas que necesiten procesar material en varios idiomas regionales.
-- Procesamiento por lotes de archivos de audio en servidores sin GPU: al ser int8 y ONNX, puede ejecutarse en CPU con sherpa-onnx, lo que reduce costes de infraestructura para volúmenes moderados.
-- Aplicaciones de accesibilidad en tiempo real: la decodificación greedy y el tamaño del modelo permiten integrarlo en aplicaciones de escritorio o móviles que transcriban voz en directo en alguna de las seis lenguas cubiertas.
-- Análisis de archivos de audio históricos o de archivo: el modelo puede transcribir grabaciones en lenguas regionales para su indexación y búsqueda, siempre que se indique el idioma y se trocee en fragmentos cortos.
+- Subtitulado automático de vídeo en lenguas indias: el modelo se integra en sherpa-onnx como transductor NeMo y genera subtítulos para bengalí, telugu, marathi, kannada y malayo, que es precisamente el uso para el que se empaquetó en AI Subtitle Video Player.
+- Transcripción de reuniones y notas de voz en hindi o marathi: con fragmentos de 10 segundos y detección de voz previa, el modelo produce transcripciones con tasas de error de carácter bajas (16,8 % en hindi, 7,6 % en marathi según las pruebas del autor).
+- Procesado por lotes de archivos de audio en servidores sin GPU: al ser ONNX int8 de unos 0,5 GB, puede ejecutarse en CPU con sherpa-onnx sin dependencias de CUDA.
+- Generación de índices de búsqueda sobre archivos de audio en bibliotecas multimedia: la transcripción permite indexar contenido hablado en varias lenguas indias y habilitar búsqueda textual.
+- Sistemas de accesibilidad para contenidos en lenguas regionales: conversión de audio a texto en tiempo casi real en aplicaciones de escritorio o móviles con sherpa-onnx.
+- Evaluación comparativa de ASR multilingüe: el paquete sirve como referencia portable para comparar FastConformer TDT int8 frente a Whisper u otros modelos en lenguas indias.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa de WER (CER entre paréntesis) sobre 30 frases de test de FLEURS por idioma, con el idioma indicado, fragmentos de hasta 10 segundos cortados en pausas por Silero y frente a Whisper Small (q8_0) ejecutado con whisper.cpp:
+El autor del paquete publica tasas de error de palabra (y de carácter entre paréntesis) sobre 30 frases de test de FLEURS por idioma, con el idioma indicado, fragmentos de hasta 10 segundos cortados en pausas por Silero y comparación frente a Whisper Small (q8_0) en whisper.cpp:
 
-| Idioma | Whisper Small | SraVaani 1.5 (esta versión) |
+| Idioma | Whisper Small (WER/CER) | SraVaani 1.5 (WER/CER) |
 |---|---|---|
+| Bengalí | 99,8 (99,9) | 33,1 (24,1) |
 | Tamil | 76,8 (34,7) | 34,0 (14,5) |
 | Telugu | 100 (96,5) | 28,8 (11,3) |
 | Marathi | 101 (90,4) | 19,0 (7,6) |
 | Kannada | 100 (95,3) | 25,3 (14,3) |
-| Malayalam | 99,6 | 37,9 (17,2) |
-| Punjabi | 99,7 (99,9) | 34,2 (27,8) |
+| Malayo | 99,6 (no disponible) | 37,9 (17,2) |
+| Panyabí | 99,7 (99,9) | 34,2 (27,8) |
 | Hindi | 76,5 (51,1) | 18,6 (16,8) |
 
-El autor advierte de que en fragmentos de hasta 30 segundos el modelo pierde frases completas (en tamil el WER sube a 73,5 frente a 34,0), por lo que recomienda mantener los fragmentos cortos. No se han publicado resultados de benchmarks adicionales en la información disponible.
+En fragmentos de hasta 30 segundos el modelo omite frases completas (en tamil el WER sube a 73,5 frente a 34,0), por lo que se recomienda mantener los fragmentos cortos. En grabaciones reales no guionizadas también omitió líneas completas en tamil (22 de 78) y panyabí (18 de 79). En esas mismas grabaciones, el bengalí obtuvo el mejor resultado entre los modelos probados (45,6 de WER, 34,9 de CER, frente a 78,3 y 59,8 de Dolphin, que derivaba a otros alfabetos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,5 GB en disco en int8, por lo que la huella en memoria es del orden de cientos de MB.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX int8 de tamaño reducido, es adecuado para CPU y para GPUs de gama baja.
-- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU de consumo moderna, aunque no se documentan pruebas concretas.
-- Opciones de despliegue: sherpa-onnx (librería principal, con `model_type = nemo_transducer`), ejecución en CPU o GPU según el backend de ONNX Runtime.
-- Latencia y throughput: no disponibles. El autor solo indica que la decodificación es greedy y que los fragmentos deben mantenerse en torno a 10 segundos.
+- VRAM/RAM estimada: el repositorio ocupa 0,5 GB en disco; el encoder int8 pesa 476,4 MB, el decoder 13,8 MB y el joiner 11,6 MB, por lo que la inferencia cabe holgadamente en memoria de CPU o en GPUs de gama baja.
+- GPU recomendadas: no se documentan; al ser un modelo int8 de menos de 1 GB, cualquier GPU con soporte ONNX Runtime (incluidas RTX 3060 o superiores) es suficiente, y no requiere A100 ni H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 1-2 GB de VRAM libre; también funciona en CPU.
+- Opciones de despliegue: sherpa-onnx (formato nativo del paquete, `model_type = nemo_transducer`), ONNX Runtime; no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible. El autor recomienda fragmentos de hasta 10 segundos y búsqueda greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / fragmento | Idiomas | Licencia | Rendimiento (WER tamil) |
+| Modelo | Arquitectura | Idiomas indios | Cuantización/formato | Licencia | Rendimiento (WER, FLEURS 30 frases) |
 |---|---|---|---|---|---|
-| SraVaani 1.5 sherpa-onnx int8 (esta versión) | no disponible | hasta 10 s recomendado | ta, te, mr, kn, ml, pa (+hi reportado) | MIT | 34,0 |
-| Whisper Small (q8_0, whisper.cpp) | no disponible | 30 s | multilingüe | MIT | 76,8 |
-| SraVaani-1.5 original (ARTPARK-IISc) | no disponible | no disponible | lenguas de la India | MIT | no disponible en esta ficha |
-| SumanthBolle/SraVaani-1.5-sherpa-onnx-int8 | no disponible | no disponible | lenguas de la India | MIT | idéntico (mismos pesos y checksums) |
+| SraVaani 1.5 (este paquete) | FastConformer TDT | 8 lenguas | int8 / ONNX | MIT | 18,6-37,9 según idioma |
+| Whisper Small (q8_0) | Transformer encoder-decoder | multilingüe general | q8_0 / GGML | MIT | 76,5-101 en lenguas indias |
+| Dolphin Small | no disponible | orientado a lenguas indias | no disponible | no disponible | 78,3 (59,8) en bengalí real |
 
 ## Limitaciones y advertencias
 
-- El modelo requiere que se indique el idioma; sin esa indicación, el autor reporta que escribe urdu en devanagari.
-- En fragmentos de hasta 30 segundos pierde frases completas (tamil: WER 73,5 frente a 34,0 con fragmentos de 10 segundos). Es imprescindible trocear el audio en pausas.
-- Escribe los préstamos del inglés en alfabeto latino, lo que penaliza las métricas de error de caracteres.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni composición del corpus, por lo que no puede evaluarse su comportamiento en dominios alejados de FLEURS.
-- El repositorio es una copia sin modificaciones de otra conversión; no hay garantía de mantenimiento ni de soporte por parte del autor original.
-- Aunque la licencia es MIT, conviene conservar el fichero LICENSE y la atribución a ARTPARK-IISc.
-- No se documentan capacidades de puntuación, diarización ni traducción, por lo que no debe asumirse su disponibilidad en producción.
+- Con fragmentos de audio de 30 segundos o más, el modelo omite frases completas; en tamil el WER pasa de 34,0 a 73,5. Hay que segmentar en trozos de 10 segundos o menos.
+- En grabaciones reales no guionizadas se documentaron líneas omitidas en tamil (22 de 78) y panyabí (18 de 79); por ese motivo la aplicación que lo usa recurre a Dolphin Small para esos dos idiomas.
+- Escribe los préstamos del inglés en alfabeto latino, lo que penaliza las métricas de error de carácter.
+- Si no se indica el idioma, transcribe urdu en devanagari.
+- Es un modelo de ASR, no un modelo de lenguaje: no ofrece tool calling, agentes ni razonamiento multi-paso.
+- La cuantización int8 es dinámica y sin reentrenamiento, por lo que puede introducir pérdidas de precisión no cuantificadas en la model card.
+- Licencia MIT: permite uso comercial con atribución; todo el crédito del modelo corresponde a ARTPARK-IISc.
+- No se dispone de información sobre sesgos por idioma o dominio, ni de evaluación fuera de los conjuntos citados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/blackorbs/sravaani-1.5-sherpa-onnx
-- Modelo base: https://huggingface.co/ARTPARK-IISc/SraVaani-1.5
-- Conversión de origen: https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8
+- Modelo base (ARTPARK-IISc): https://huggingface.co/ARTPARK-IISc/SraVaani-1.5
+- Conversión original int8 de SumanthBolle: https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8 (revisión `871128932345eabad1e0510a98e61f3cc154f896`)

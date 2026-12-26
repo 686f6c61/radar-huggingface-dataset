@@ -48,6 +48,91 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Scientific Reasoning",
+      "dataset": "GPQA Diamond (n=196)",
+      "metric": "Accuracy (11.8 GB, effort=low)",
+      "value": 82.65
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Accuracy (11.8 GB, effort=low)",
+      "value": 96
+    },
+    {
+      "task": "Broad Knowledge & Reasoning",
+      "dataset": "MMLU-Pro (stratified n=700, 50/subject x 14, seed=42)",
+      "metric": "Accuracy (11.8 GB, effort=low)",
+      "value": 81.57
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (11.8 GB, effort=low)",
+      "value": 90.94
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (11.8 GB, effort=low)",
+      "value": 97.56
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "HumanEval+",
+      "metric": "pass@1 (11.8 GB, effort=low)",
+      "value": 92.68
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "MBPP+",
+      "metric": "pass@1 (11.8 GB, effort=low)",
+      "value": 82.01
+    },
+    {
+      "task": "Scientific Reasoning",
+      "dataset": "GPQA Diamond (n=196)",
+      "metric": "Accuracy (13.5 GB, effort=low)",
+      "value": 80.61
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Accuracy (13.5 GB, effort=low)",
+      "value": 97
+    },
+    {
+      "task": "Broad Knowledge & Reasoning",
+      "dataset": "MMLU-Pro (stratified n=700, 50/subject x 14, seed=42)",
+      "metric": "Accuracy (13.5 GB, effort=low)",
+      "value": 81.86
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (13.5 GB, effort=low)",
+      "value": 91.68
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (13.5 GB, effort=low)",
+      "value": 97.56
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "HumanEval+",
+      "metric": "pass@1 (13.5 GB, effort=low)",
+      "value": 95.12
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "MBPP+",
+      "metric": "pass@1 (13.5 GB, effort=low)",
+      "value": 81.48
+    }
+  ],
   "sources": []
 }

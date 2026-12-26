@@ -2,101 +2,113 @@
 
 ## Resumen
 
-BX-Muse-Glimmer-1.5-30B-Uncensored-Win16G-NVFP4-VTQ es un paquete GGUF híbrido (NVFP4 + VTQ) del modelo Muse-Glimmer-1.5-30B-Uncensored, una variante sin censura ("abliterated") del Muse-Glimmer-1.5-30B de Meta, publicado por el usuario karwin7664. Está diseñado específicamente para que GPUs Blackwell de consumo con 16 GB de VRAM (RTX 5060 Ti 16GB, RTX 5080 16GB) puedan cargar el modelo completo de 30B junto con un drafter especulativo DFlash-2 y caché KV en INT8 dentro de la VRAM, incluso bajo Windows WDDM (~14,0–14,5 GiB usables).
+BX-Muse-Glimmer-1.5-30B-Uncensored-Win16G-NVFP4-VTQ es una distribucion GGUF cuantizada en formato hibrido NVFP4 + VTQ del modelo Muse-Glimmer-1.5-30B-Uncensored, publicado por el usuario karwin7664. Derivado del modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (a su vez construido sobre el QAT oficial de Meta, meta-models/Muse-Glimmer-1.5-30B-NVFP4), el modelo combina una ablacion de rechazos (uncensored/abliterated) con una cuantizacion de 4 bits optimizada para GPUs Blackwell de consumo con 16 GB de VRAM.
 
-La cuantización combina NVFP4 bit-exacto para las proyecciones de atención y el LM head con VTQ_T3P5 para las FFN (3,85 bpw efectivos, SQNR medio de 18,93 dB), logrando un archivo principal de 12,50 GiB que ocupa 11,78 GiB en VRAM. El modelo conserva la arquitectura y el encoder de visión de 50 capas del modelo oficial QAT de Meta, con solo 104 matrices modificadas para eliminar los rechazos.
+El paquete incluye tres ficheros GGUF: el modelo principal (12,50 GiB, con atencion, LM head y embeddings en NVFP4 bit-exacto y las capas FFN en VTQ_T3P5 de 3,85 bpw efectivos), un drafter especulativo DFlash-2 NVFP4 de 5 capas (1,65 GiB) y una variante compacta VTQ_T3 del drafter (1,24 GiB) orientada a Windows WDDM. El objetivo declarado es encajar el modelo de 30B completo mas el drafter y la cache KV INT8 dentro de VRAM (13,94 GiB a 4K de contexto) en tarjetas como la RTX 5060 Ti 16GB o la RTX 5080 16GB, sin derrame a CPU ni PCIe.
 
-Su relevancia radica en que demuestra que un modelo de 30B con capacidades de visión, decodificación especulativa y contexto largo puede ejecutarse íntegramente en GPUs de consumo de 16 GB sin offload a CPU, algo poco habitual en modelos de esta escala.
+Su relevancia radica en que es una de las pocas recetas publicadas que combina cuantizacion NVFP4 nativa de Tensor Cores, cuantizacion vectorial calibrada offline (VTQ) y decodificacion especulativa optimizada para el limite real de ~14,0-14,5 GiB de VRAM utilizable bajo Windows WDDM, con soporte declarado de vision (encoder de 50 capas) y de multilingue.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (BlackwellXceed-Dense) con encoder de visión de 50 capas; decodificación especulativa DFlash-2 (5 capas, SWA) |
-| Parámetros totales | 30B (2.772.159.780 parámetros en metadatos del Hub, probablemente parciales) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 256K en AR puro; hasta 100K en Windows WDDM / 208K en Linux con DFlash-2 VTQ_T3; hasta 40K en Windows / 148K en Linux con DFlash-2 NVFP4 |
-| Tipos de cuantización | NVFP4 (atención, LM head, embeddings), VTQ_T3P5 (FFN, 3,85 bpw efectivos), MXFP8/NVFP4 (visión), INT8 (caché KV) |
-| Idiomas soportados | Inglés, coreano, multilingüe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer denso con encoder de vision (50L); tagged como `blackwellxceed-dense` |
+| Parametros totales | 30B nominales segun el nombre del modelo; 2.772.159.780 en metadatos del Hub (posible recuento parcial) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 100K con la variante SWA de drafter recomendada (DFlash-2 de 5 capas con ventana fija cap=2600 y 50,8 MiB de KV fijo); el valor exacto del modelo principal no esta disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4 (atencion, LM head, embeddings y drafter), VTQ_T3P5 (FFN), VTQ_T3 (drafter compacto), cache KV INT8 |
+| Idiomas soportados | Ingles (en), coreano (ko), multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 (repo de 18,3 GB; fichero principal de 12,50 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Muse-Glimmer-1.5-30B de Meta en su versión QAT NVFP4, un transformer denso de 30B parámetros con 52 capas y un encoder de visión de 50 capas. Sobre esta base, OpenUncensored aplicó una ablación selectiva que modifica únicamente las 104 matrices `self_attn.o_proj` y `mlp.down_proj`, reduciendo los rechazos de 99/100 a 5/100 tanto en esfuerzo de razonamiento `low` como `xhigh`, sin degradar MMLU (87,7% antes y después) y con una deriva KL de 0,017. El resto de tensores (q/k/v/gate_proj, mlp.gate/up_proj, embed_tokens, lm_head, encoder de visión y normas) permanecen byte-idénticos a la versión oficial de Meta.
+El modelo hereda la arquitectura densa de Muse-Glimmer-1.5-30B en su version QAT oficial de Meta (meta-models/Muse-Glimmer-1.5-30B-NVFP4), con 52 capas de atencion, un encoder de vision de 50 capas y un modulo drafter DFlash-2 de 5 capas. La cuantizacion se aplica en capas: atencion (`o_proj`), LM head y embeddings se copian en NVFP4 bit-exacto desde la release QAT y desde la cuantizacion restringida por proyeccion `v` de melkorvp, mientras que las capas FFN se cuantizan con VTQ_T3P5 (vector/lattice, sin calibracion), con un SQNR medio de 18,93 dB y 3,85 bpw efectivos.
 
-La cuantización de karwin7664 mantiene las proyecciones de atención en NVFP4 bit-exacto (copiado de melkorvp) y aplica VTQ_T3P5 a las FFN, con un SQNR medio de 18,93 dB y un residuo de `down_proj` a lo largo del vector de dirección del 10,41% (local) / 10,95% (global), en línea con el suelo de ruido isotrópico de Hadamard (11,3%), lo que indica ausencia de sesgo direccional hacia el rechazo. Incluye un drafter especulativo DFlash-2 de 5 capas con atención de ventana deslizante (SWA, cap=2600) que permite decodificación especulativa sin crecimiento de KV por token.
+La modificacion uncensored proviene de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, que edita unicamente las 104 matrices `self_attn.o_proj` y `mlp.down_proj`, reduciendo la tasa de rechazos de 99/100 a 5/100 en esfuerzos de razonamiento `low` y `xhigh`. El resto de tensores (`q/k/v/gate_proj`, `mlp.gate/up_proj`, `embed_tokens`, `lm_head`, encoder de vision y normalizaciones) permanecen identicos byte a byte a la release oficial de Meta, segun la model card. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO/RL, datos que no figuran en la informacion proporcionada. Como innovaciones tecnicas destacables, el autor menciona la decodificacion especulativa con DFlash-2, la cuantizacion VTQ 1.0 libre de calibracion y la verificacion en espacio de pesos (residuo `down_proj` de 10,41% local / 10,95% global frente a un ruido de Hadamard de 11,3%, sin sesgo direccional de rechazo).
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo sin censura (abliterated), con niveles de esfuerzo de razonamiento (`low` y `xhigh`).
-- Comprensión de imágenes mediante encoder de visión de 50 capas (QAT MXFP8/NVFP4), con modo de streaming para no ocupar VRAM en reposo.
-- Generación de código y matemáticas (el modelo base reporta MMLU de 87,7%).
-- Decodificación especulativa con DFlash-2 para acelerar la inferencia manteniendo compatibilidad bit-exacta.
-- Capacidades multilingües: inglés, coreano y multilingüe.
-- Contexto largo: hasta 256K en modo AR puro y hasta 100K–208K con drafter según plataforma.
-- Servidor compatible con OpenAI y Web UI mediante la herramienta `bxd serve`.
-- No se menciona soporte explícito de tool calling o function calling en la información disponible.
+- Generacion de texto en ingles, coreano y multilingue general.
+- Razonamiento en niveles de esfuerzo (`low` y `xhigh` documentados en la ablacion upstream).
+- Capacidades de vision: encoder de 50 capas heredado del modelo original, sin modificaciones.
+- Modo "uncensored": la edicion de 104 matrices reduce drásticamente los rechazos (de 99/100 a 5/100 segun la evaluacion reportada).
+- Decodificacion especulativa nativa mediante DFlash-2 (drafter de 5 capas), con hasta 100K de contexto en la variante SWA.
+- Soporte de cache KV INT8 y cuantizacion NVFP4 para ejecucion nativa en Tensor Cores Blackwell (`sm_120a`).
+- Ejecucion 100% en VRAM en configuraciones de 16 GB con Windows WDDM segun el autor.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo thinking con etiquetas think.
 
 ## Casos de uso
 
-- Asistente local en GPU de consumo: ejecutar un modelo de 30B con visión y contexto de 100K en una RTX 5060 Ti 16GB o RTX 5080 16GB bajo Windows, sin offload a CPU, gracias a la cuantización híbrida NVFP4+VTQ y a la caché KV en INT8.
-- Generación de código asistida: el modelo base reporta MMLU de 87,7% y el bundle incluye decodificación especulativa DFlash-2 para reducir latencia en tareas de código, con servidor compatible con OpenAI para integrarse en IDEs o pipelines.
-- Análisis de documentos e imágenes: el encoder de visión de 50 capas permite procesar capturas, diagramas o documentos escaneados; el modo `--vision-mode stream` evita ocupar VRAM cuando no se usa visión.
-- Investigación sobre alineación y seguridad: la variante abliterated con verificación de deriva KL (0,017) y SQNR (18,93 dB) sirve para estudiar el efecto de la ablación selectiva de matrices en el comportamiento de rechazo.
-- Despliegue de contexto largo en local: con 100K tokens en Windows WDDM o 208K en Linux, es adecuado para resumir repositorios, contratos o transcripciones extensas sin recurrir a la nube.
-- Evaluación de cuantizaciones NVFP4/VTQ: el paquete incluye verificación bit-exacta y herramientas de conversión (`convert_hf_muse_glimmer_blackwell.py`) para reproducir la cuantización pura NVFP4 en unos 15 segundos en CPU.
-- Servidor de inferencia multiusuario ligero: `bxd serve` expone una API compatible con OpenAI y una Web UI, útil para prototipos internos en una única GPU de 16 GB.
+- Inferencia local en escritorio con GPU de 16 GB: la combinacion de 12,50 GiB de modelo, drafter y cache KV INT8 (13,94 GiB totales a 4K) permite ejecutar un modelo de 30B en RTX 5060 Ti 16GB o RTX 5080 16GB bajo Windows sin derrame a CPU, escenario habitual en estaciones de trabajo personales.
+- Aplicaciones de investigacion sobre alineacion y censura: la ablacion selectiva de 104 matrices permite estudiar taxas de rechazo y sesgos direccionales con un modelo de 30B que conserva el rendimiento MMLU reportado (87,7% sin cambios).
+- Procesamiento de imagenes y documentos en ingles y coreano: el encoder de vision de 50 capas, identico al original, sirve para tareas de VQA o extraccion de informacion en entornos donde no se puede usar un modelo de mayor tamano.
+- Asistencia multilingue en ingles y coreano: el modelo cubre ambos idiomas con contexto largo (hasta 100K en la variante SWA), util para resumenes de documentos extensos o conversaciones multi-turno.
+- Desarrollo y benchmarking de cuantizacion NVFP4/VTQ: el repo sirve como referencia reproducible (ficheros y receta abiertos, Apache 2.0) para investigar cuantizacion vectorial y decodificacion especulativa en hardware Blackwell de consumo.
+- Evaluacion de drafter y decodificacion especulativa: la disponibilidad de dos drafters (NVFP4 bit-exacto y VTQ_T3 SWA) permite comparar reutilizacion de aceptacion, memoria fija de KV y comportamiento con ventana limitada.
+- Despliegue en entornos con licencia permisiva: Apache 2.0 e identificacion completa de la cadena de derivacion facilitan la integracion en productos comerciales o de investigacion abierta.
+- Pruebas de robustez frente a rechazos y sesgos: util en pipelines de evaluacion de seguridad que necesitan un contrapunto "uncensored" con arquitectura y pesos base conocidos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son los de la ablación del modelo base:
+No se han publicado resultados de benchmarks completos en la informacion disponible. Los unicos datos numericos proporcionados en la model card son:
 
-| Métrica | Antes (base) | Después (uncensored) |
-|---|---|---|
-| Tasa de rechazo (low / xhigh) | 99/100 | 5/100 |
-| MMLU | 87,7% | 87,7% |
-| Deriva KL | — | 0,017 |
-| SQNR medio FFN (VTQ_T3P5) | — | 18,93 dB |
-| Residuo `down_proj` a lo largo de v | — | 10,41% local / 10,95% global |
+| Metrica | Valor |
+|---|---|
+| Tasa de rechazo (upstream, antes) | 99/100 (efortos `low` y `xhigh`) |
+| Tasa de rechazo (upstream, despues) | 5/100 |
+| MMLU (upstream, antes y despues) | 87,7% -> 87,7% (sin cambios) |
+| Deriva inofensiva (KL) | 0,017 |
+| VTQ mean SQNR | 18,93 dB |
+| Residuo `down_proj` (local / global) | 10,41% / 10,95% |
+| Constraint NVFP4 `v`-projection (media) | 1,00% (rango 0,65%-1,87%) |
+| VRAM total a 4K | 13,94 GiB |
+| VRAM fijo KV del drafter SWA | 50,8 MiB |
 
-No se han publicado resultados de benchmarks estándar (HumanEval, GSM8K, etc.) en la información disponible.
+No se proporcionan resultados de MMLU-Hard, HumanEval, GSM8K, MMLU en cuantizacion, latencias ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,78 GiB para el modelo principal; ~1,55 GiB para el drafter DFlash-2 NVFP4 o ~1,42 GiB para DFlash-2 VTQ_T3; 1,61 GiB para el encoder de visión (o en streaming). Total ~13,94 GiB a 4K con drafter VTQ_T3.
-- GPU recomendadas: RTX 5060 Ti 16GB y RTX 5080 16GB (Blackwell, sm_120a) bajo Windows WDDM; RTX 5090 32GB o Linux 16GB para la variante NVFP4 pura (14,61 GiB). Existe una variante Win12G para RTX 5070 12GB.
-- Cabe en GPU de consumo: sí, en GPUs Blackwell de 16 GB; requiere sm_120a.
-- Opciones de despliegue: BlackwellXceed-Dense (`bxd run`, `bxd serve`), con servidor compatible con OpenAI y Web UI. No se menciona soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles; la decodificación especulativa DFlash-2 está orientada a reducir latencia, pero no se publican cifras concretas.
+- VRAM estimada: 11,78 GiB para el fichero principal; ~1,55 GiB para el drafter NVFP4 o ~1,42 GiB para el drafter VTQ_T3 SWA; 13,94 GiB totales a 4K de contexto con la configuracion recomendada.
+- GPU recomendadas: RTX 5060 Ti 16GB y RTX 5080 16GB (objetivo principal, `sm_120a`); tambien compatibles segun la documentacion del ecosistema CUDAXceed: RTX PRO 6000, DGX Spark (`sm_120a/121a`) y, mediante puente NVFP4 -> FP8 QMMA, GPUs Ada Lovelace (RTX 40, L40S, RTX 6000 Ada, `sm_89`).
+- Cabe en GPU de consumo: si, en tarjetas Blackwell de 16 GB; no en GPUs de 12 GB o menos con esta configuracion (13,94 GiB totales, con ~14,0-14,5 GiB utiles en Windows WDDM).
+- Opciones de despliegue: los motores declarados por el autor son BlackwellXceed-Dense (findamentado), CUDAXceed (hub unificado), BlackwellXceed, AdaXceed-Dense y AdaXceed; no se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card menciona "native Tensor-Core speed" sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BX-Muse-Glimmer-1.5-30B-Uncensored-Win16G-NVFP4-VTQ | 30B | Hasta 256K (AR) / 100K–208K con drafter | Apache-2.0 | Hugging Face (karwin7664) |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B | No disponible | Apache-2.0 | Hugging Face |
-| melkorvp/Muse-Glimmer-1.5-30B-Uncensored-NVFP4 | 30B | No disponible | Apache-2.0 | Hugging Face |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | No disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| BX-Muse-Glimmer-1.5-30B-Uncensored-Win16G-NVFP4-VTQ | 30B nominales (dense) | Hasta 100K (SWA drafter) | NVFP4 + VTQ_T3P5/T3, GGUF | Apache 2.0 | MMLU 87,7% (heredado, sin cambios tras ablacion); sin benchmarks completos | Hugging Face, 4.109 descargas |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B nominales (dense) | No disponible | No cuantizado (base) | Apache 2.0 | MMLU 87,7%; rechazos 5/100 | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B nominales (dense) | No disponible | NVFP4 oficial QAT | Segun la licencia de Meta (no detallada) | Referencia base | Hugging Face |
+| melkorvp/Muse-Glimmer-1.5-30B-Uncensored-NVFP4 | 30B nominales (dense) | No disponible | NVFP4 con constraint `v` | No disponible | No disponible | Hugging Face |
 
-Los tres modelos comparables son las fuentes directas del paquete; la diferencia principal es que el bundle de karwin7664 añade la cuantización híbrida NVFP4+VTQ, el drafter DFlash-2 y el encoder de visión empaquetados para 16 GB en Windows. No se dispone de datos de benchmarks comparativos entre ellos en la información proporcionada.
+La comparativa se limita a la familia Muse-Glimmer, ya que la informacion proporcionada no describe modelos alternativos de otras familias (por ejemplo, Llama o Qwen) con los que comparar de forma fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminación de rechazos (de 99/100 a 5/100) implica que puede generar contenido sensible o inapropiado; requiere políticas de uso y filtros externos en producción.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Dependencia de hardware: requiere GPUs Blackwell (sm_120a) y la herramienta BlackwellXceed-Dense; no es portable a GPUs anteriores sin reconversión.
-- Bajo Windows WDDM la VRAM usable es de ~14,0–14,5 GiB, lo que limita el contexto máximo (100K con drafter VTQ_T3, 40K con NVFP4) frente a Linux (208K / 148K).
-- Idiomas: el soporte se declara para inglés, coreano y multilingüe, pero no se detalla la calidad por idioma.
-- Licencia Apache-2.0: permite uso comercial, pero el autor remite a `USAGE_POLICY.md`; conviene revisarlo antes de desplegar.
-- La cuantización VTQ_T3P5 introduce pérdida (SQNR 18,93 dB); para máxima fidelidad se recomienda la variante NVFP4 pura en GPUs de 32 GB o Linux 16 GB.
-- El número de parámetros reportado en metadatos del Hub (2.772.159.780) no coincide con los 30B del nombre; probablemente refleja solo parte de los tensores.
+- Sesgos conocidos: la cuantizacion VTQ_T3P5 introduce ruido isotropico de Hadamard con SQNR de 18,93 dB en las capas FFN; aunque el autor reporta ausencia de sesgo direccional de rechazo, la cuantizacion degrada potencialmente tareas sensibles a precision.
+- Riesgo de alucinacion: las modificaciones "uncensored/abliterated" aumentan la propension a generar contenido no filtrado y potencialmente erroneo o danino; sin evaluacion de seguridad independiente documentada.
+- La ablacion de 104 matrices puede alterar la calidad en dominios alejados del set de evaluacion de rechazos; el autor solo reporta KL de 0,017 frente al modelo base no modificado.
+- Limitaciones de contexto e idioma: el contexto maximo de 100K depende del modo SWA del drafter VTQ_T3; el contexto exacto del modelo principal no se especifica en la informacion disponible. Idiomas documentados: ingles, coreano y multilingue generico; no hay garantias para otros idiomas.
+- Restricciones de licencia: Apache 2.0 para esta distribucion, pero los modelos base de Meta y OpenUncensored pueden tener condiciones propias no detalladas en la informacion proporcionada; conviene verificarlas antes de uso comercial.
+- Hardware restringido: la configuracion recomendada exige GPUs Blackwell (`sm_120a`) con al menos 16 GB de VRAM; en Ada Lovelace requiere el puente NVFP4 -> FP8 QMMA de AdaXceed, con implicaciones de rendimiento no cuantificadas.
+- Dependencia de motores propietarios del autor: la ejecucion nativa depende de CUDAXceed y sus forks (repositorios personales de wjsghk7664), no de ecosistemas estandar como llama.cpp o vLLM, lo que limita portabilidad, mantenimiento y auditoria.
+- Metadatos discordantes: el ID indica 30B pero los metadatos del Hub indican 2.772.159.780 parametros; conviene tratar el tamano como no confirmado y verificar localmente.
+- Inestabilidad de la model card: incluye contenido multilingue y enlaces promocionales; no se dispone de resultados de benchmarks reproducibles ni comparacion con modelos externos.
+- Soporte de tool calling, agentes y thinking no documentado; no asumir su disponibilidad en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Uncensored-Win16G-NVFP4-VTQ
-- Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Intermedio NVFP4: https://huggingface.co/melkorvp/Muse-Glimmer-1.5-30B-Uncensored-NVFP4
-- QAT oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Herramienta BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Variante 12 GB: https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Uncensored-Win12G-NVFP4-VTQ
+- Hugging Face (modelo principal): https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Uncensored-Win16G-NVFP4-VTQ
+- Modelo base uncensored: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
+- Base NVFP4 uncensored: https://huggingface.co/melkorvp/Muse-Glimmer-1.5-30B-Uncensored-NVFP4
+- Release QAT oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- VTQ (cuantizador): https://github.com/wjsghk7664/VTQ
+- Simulador y configuracion de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta X del autor: https://x.com/CudaXceed
+- README en coreano: archivo README.ko.md dentro del repositorio de Hugging Face

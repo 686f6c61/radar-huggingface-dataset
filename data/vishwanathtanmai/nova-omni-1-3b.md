@@ -2,108 +2,94 @@
 
 ## Resumen
 
-Nova Omni 1.3B es un modelo de generacion de texto de 1.346.471.936 parametros (1,35B) desarrollado por el usuario de Hugging Face vishwanathtanmai y publicado bajo licencia Apache 2.0. Se presenta como un modelo "multi-domain" entrenado sobre un corpus de 140.000 filas repartidas en 11 dominios (Python, SQL, JavaScript/TypeScript, sistemas, matematicas, finanzas, salud, conocimiento general, ciencia, WebRAG e identidad) mediante un framework propio denominado nova-llm v0.7.2 con un metodo de entrenamiento llamado ECAL (Energy-Constrained Adaptive Learning).
+Nova Omni 1.3B es un modelo de lenguaje causal de tipo transformer, con 1.346.471.936 parametros, publicado por el usuario vishwanathtanmai y adaptado mediante ajuste fino LoRA desde deepseek-ai/deepseek-coder-1.3b-instruct. Su proposito es ofrecer respuestas detalladas y de formato largo (hasta aproximadamente 10 paginas, 4.500-6.500 palabras) de forma adaptativa a la consulta, abarcando dominios tecnicos como ML, desarrollo web, ciencias y sistemas.
 
-El modelo se distribuye en formato safetensors con arquitectura tipo Llama y pipeline de text-generation, y va acompanado de un agente incluido en el repositorio (`nova_web_agent.py`) que consulta Google y Wikipedia en tiempo real, ejecuta verificacion simbolica y financiera, y permite un bucle de fine-tuning continuo en linea mediante la opcion `--auto-finetune`. El autor reporta una precision de evaluacion independiente del 97,64% (pico del 99,00%) y una perplejidad de 1,12 sobre su propio conjunto de evaluacion.
+El modelo se distribuye en transformers y ONNX con pesos safetensors, bajo licencia Apache-2.0 y con soporte exclusivo de ingles. Su relevancia radica en que, con solo 1,3B de parametros y sin necesidad de infraestructura grande, permite generar monografias tecnicas estructuradas en Markdown, ademas de respuestas estrictas en JSON, CSV o SQL cuando se solicita.
 
-La relevancia de este modelo es limitada pero ilustrativa: se trata de un modelo pequeno (1,35B) orientado a un corpus muy especifico y con metricas autoinformadas, sin resultados en benchmarks publicos estandar. Resulta interesante como ejemplo de modelo compacto con agente web integrado y aprendizaje continuo, aunque su adopcion en produccion requiere validacion independiente.
+El autor declara un ajuste llamado nova-llm v0.7.2 ECAL (Energy-Constrained Adaptive Learning) con LoRA suave y condicionamiento para texto largo. No se detallan el dataset de entrenamiento ni el numero de tokens empleados, por lo que estos datos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (tag `llama` en el Hub) |
-| Parametros totales | 1.346.471.936 (1,35B) |
+| Arquitectura | Transformer causal (familia Llama, derivado de deepseek-coder-1.3b-instruct) |
+| Parametros totales | 1.346.471.936 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors; no se publican versiones GGUF ni cuantizadas) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 5,4 GB) |
+| Tipos de cuantizacion | No disponible (se menciona version ONNX ademas de safetensors; cuantizaciones concretas no especificadas) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo Llama, con 1.346.471.936 parametros y pesos en safetensors. El autor indica que fue entrenado con el framework propio nova-llm v0.7.2 mediante `ECALCausalTrainer`, un entrenador basado en el metodo ECAL (Energy-Constrained Adaptive Learning). No se detallan en la informacion disponible la configuracion de capas, el numero de cabezas de atencion, la dimension del embedding ni la longitud de contexto maxima.
+La arquitectura es un transformer causal de tipo decoder-only (etiquetado como llama en los tags), heredado del checkpoint deepseek-ai/deepseek-coder-1.3b-instruct, con 1,346 mil millones de parametros. Sobre ese modelo base se aplico un ajuste fino mediante LoRA "suave, orientado a preservar la generalizacion", junto con condicionamiento para monografias de formato largo mediante el framework nova-llm v0.7.2 ECAL, que segun el autor cubre 26 tareas procedimentales y de texto largo.
 
-El entrenamiento se realizo sobre un corpus de 140.000 filas divididas en 135.000 de entrenamiento y 5.000 de evaluacion, repartidas en 11 dominios: Python, SQL, JavaScript/TypeScript, sistemas (Rust/Go/Bash), matematicas, finanzas, salud, conocimiento general, ciencia, WebRAG e identidad. No se especifica el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. El autor reporta una perdida de evaluacion de 0,1120 y una perplejidad de 1,12, asi como una tasa de exito del 100% (15/15) en pruebas funcionales en vivo. Estos datos proceden exclusivamente de la model card y no han sido verificados de forma independiente.
+No hay informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre mecanismos tecnicos adicionales como decodificacion especulativa o atencion lineal. El README menciona un modulo auxiliar `nova_longform.py` con la funcion `generate_adaptive` para escalar la longitud de la respuesta hasta 10 paginas, pero no detalla el mecanismo interno.
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato de prompt `### Question: ... ### Answer: ...`.
-- Generacion de codigo en Python, SQL, JavaScript/TypeScript y lenguajes de sistemas (Rust, Go, Bash).
-- Razonamiento matematico y financiero, con verificacion simbolica y financiera cuando se usa junto al agente incluido.
-- Conocimiento general y cientifico dentro del corpus de entrenamiento.
-- Soporte de WebRAG mediante el agente `nova_web_agent.py`, que consulta Google y Wikipedia en tiempo real para fundamentar respuestas.
-- Aprendizaje continuo en linea mediante `--auto-finetune` (actualizacion ECAL sobre nuevas consultas).
-- Generacion en streaming mediante `TextIteratorStreamer` de transformers.
-- Despliegue como API REST con FastAPI (ejemplo incluido en la model card).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso nativos, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de texto en ingles con respuestas detalladas y estructuradas en Markdown (secciones, codigo y matematicas).
+- Ajuste adaptativo de profundidad: respuestas concisas o monografias de hasta ~10 paginas (4.500-6.500 palabras) segun la peticion.
+- Cumplimiento de formatos estrictos: JSON, CSV, SQL y directivas concisas sin texto adicional.
+- Codigo y explicaciones tecnicas en dominios como ML, APIs REST, Docker y maquinas virtuales, ciencias (fotosintesis).
+- No se documenta soporte de tool calling, function calling, agentes, multi-step reasoning, vision, audio ni modo de razonamiento con etiquetas think.
+- Soporte multilingue no disponible: el modelo esta entrenado y etiquetado unicamente en ingles.
 
 ## Casos de uso
 
-- Asistente de programacion para consultas puntuales: el modelo genera funciones cortas en Python, SQL o JavaScript a partir de un prompt estructurado, adecuado para autocompletado o snippets en herramientas internas gracias a su tamano reducido (1,35B) que permite ejecucion en GPU de consumo.
-- Generacion de consultas SQL: el dominio SQL reporta 100% de precision en la evaluacion del autor, por lo que puede emplearse en interfaces de consulta a bases de datos donde se traduzcan preguntas en lenguaje natural a SQL, siempre con validacion posterior.
-- Chatbot de dominio acotado con fundamentacion web: combinado con `nova_web_agent.py`, el modelo puede responder preguntas actuales recuperando contexto de Google y Wikipedia, util para prototipos de atencion al cliente o asistentes informativos.
-- Verificacion matematica y financiera asistida: el agente incluido ejecuta verificacion simbolica (SymPy) y financiera, lo que permite usar el modelo como capa de explicacion sobre calculos verificados en lugar de confiar en la generacion directa.
-- Prototipado rapido de APIs de generacion de texto: el ejemplo de servidor FastAPI de la model card sirve como base para desplegar un endpoint `/generate` en entornos de desarrollo o pruebas internas.
-- Experimentacion con aprendizaje continuo: el modo `--auto-finetune` permite investigar tecnicas de actualizacion en linea sobre nuevas consultas, interesante para lineas de investigacion en adaptacion continua de modelos pequenos.
-- Educacion y demostraciones: por su tamano y licencia permisiva, es util como ejemplo didactico de modelo Llama pequeno con agente web y fine-tuning en linea.
+- Generacion de documentacion tecnica extensa: a partir de una pregunta como "Explain Machine Learning from scratch in 10 pages", el modelo produce capitulos estructurados en Markdown, adecuado para guias internas o borradores de documentacion.
+- Asistente de FAQs y soporte tecnico en ingles: respuestas multi-seccion sobre conceptos como REST APIs o Docker, aprovechable en bases de conocimiento y chatbots de solo texto.
+- Generacion de fragmentos de codigo y explicaciones asociadas: aunque no hay tool calling, puede producir ejemplos de codigo y su explicacion en un solo paso para tutoriales o documentacion de librerias.
+- Produccion de salidas estructuradas: al obedecer directivas JSON, CSV o SQL, sirve para generar datos de prueba, plantillas de configuracion o consultas SQL en pipelines internos.
+- Material educativo y resumenes largos: su capacidad de formato largo permite crear apuntes o monografias de estudio sobre temas tecnicos en ingles.
+- Generacion de borradores para articulos de blog o informes: con salida de miles de palabras en un solo paso, reduce el trabajo inicial de redaccion en dominios tecnicos.
+- Prototipado y evaluacion en entornos con recursos limitados: con 1,3B de parametros cabe en GPU de consumo, lo que facilita experimentar en local con transformers u ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los autoinformados en la model card sobre el conjunto de evaluacion propio del autor (5.000 filas). No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+Los unicos datos disponibles provienen de la verificacion propia del autor en la model card (no son benchmarks estandar):
 
-| Dominio | Tokens evaluados | Precision | Perdida |
-|---|---:|---:|---:|
-| Python | 478 | 100,00% | 0,0001 |
-| SQL | 108 | 100,00% | 0,0014 |
-| Conocimiento general | 74 | 100,00% | 0,0120 |
-| Ciencia | 72 | 100,00% | 0,0263 |
-| WebRAG (sintesis web en vivo) | 60 | 100,00% | 0,0068 |
-| JavaScript / TypeScript | 179 | 99,44% | 0,0084 |
-| Sistemas (Rust / Go / Bash) | 150 | 99,33% | 0,0194 |
-| Salud | 84 | 97,62% | 0,0457 |
-| Matematicas | 75 | 92,00% | 0,3486 |
-| Finanzas | 111 | 91,89% | 0,2343 |
-| Identidad | 216 | 91,20% | 0,5380 |
-| **Global** | — | **97,64%** (pico 99,00%) | **0,1120** (PPL 1,12) |
+| Metrica | Checkpoint base | Modelo final |
+|---|---:|---:|
+| Precision de tokens multi-dominio y texto largo | 62,52 % | 94,33 % |
+| Loss de evaluacion / perplejidad | 2,1046 / 8,20 | 0,2394 / 1,27 |
+| Suite de verificacion ejecutable en vivo | — | 20/20 (100 %) |
+| Suite Q&A detallada con preguntas no vistas | — | 4/4 (100 %) |
+| Prueba de escalado a multiples paginas (hasta 10) | — | PASS (596 palabras / 2 capitulos) |
+| Rondas de reparacion | — | 1 |
 
-Prueba funcional en vivo: 15/15 superadas (100,00%). Estas cifras provienen unicamente del autor y no han sido contrastadas con evaluaciones independientes.
+No se han publicado resultados de benchmarks en la informacion disponible para pruebas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 2,7 GB solo para pesos (1,35B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica se recomienda reservar 4-6 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,4 GB de pesos; en 4 bits: alrededor de 0,7 GB (no se publican versiones cuantizadas oficiales, pero al ser arquitectura Llama es compatible con cuantizacion via llama.cpp o bitsandbytes).
-- GPU recomendadas: cualquier GPU consumer moderna con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090) puede ejecutar el modelo en fp16 o cuantizado. En GPU de datacenter (A100, H100) el modelo ocupa una fraccion minima de memoria y puede servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: si, en tarjetas con 6 GB o mas en fp16 y en tarjetas con 4 GB o mas cuantizado.
-- Opciones de despliegue: transformers (soporte oficial), text-generation-inference (tag `text-generation-inference` en el Hub), endpoints compatibles, FastAPI (ejemplo en la model card). Compatible con llama.cpp/Ollama por arquitectura Llama, aunque no se distribuyen pesos GGUF oficiales.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: en bfloat16, aproximadamente 2,7 GB solo para pesos (1,346B x 2 bytes), mas cache KV y overhead; en float32, unos 5,4 GB. En cuantizacion de 8 bits rondaria 1,4 GB y en 4 bits unos 0,7-1 GB, aunque el autor no publica variantes cuantizadas concretas.
+- GPU recomendadas: cualquier GPU con 4-8 GB de VRAM para bfloat16/float32, como RTX 3060, RTX 4060 o RTX 4090; en entornos profesionales puede ejecutarse en A100, H100 o L4 sin necesidad de tensor parallelism.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 4-6 GB de VRAM en bfloat16; con cuantizacion cabe en GPUs de 2-4 GB.
+- Opciones de despliegue: transformers (TextStreamer, pipeline), Text Generation Inference (tag text-generation-inference), endpoints compatibles segun metadatos del Hub, y ONNX Runtime por la presencia de artefactos ONNX. No se menciona soporte explicito en llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Nova Omni 1.3B | 1,35B | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) | Entrenamiento propio en 11 dominios con ECAL; metricas autoinformadas |
-| Llama 3.2 1B | 1,24B | 128K | Llama 3.2 Community License | Hugging Face (Meta) | Modelo oficial de Meta, ampliamente evaluado, soporte de tool calling |
-| Qwen2.5 1.5B | 1,54B | 32K | Apache 2.0 | Hugging Face (Alibaba) | Buen rendimiento en codigo y matematicas, benchmarks publicos |
-| SmolLM2 1.7B | 1,7B | 8K | Apache 2.0 | Hugging Face (HuggingFaceTB) | Modelo compacto con evaluacion publica y versiones cuantizadas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| nova-omni-1.3b | 1,346B | no disponible | Respuestas largas adaptativas sobre base deepseek-coder-1.3b-instruct | Apache-2.0 | Hugging Face (324 descargas) |
+| deepseek-ai/deepseek-coder-1.3b-instruct (base) | ~1,346B | no disponible en la informacion | Codigo e instrucciones generales en ingles | Apache-2.0 | Hugging Face |
+| TinyLlama-1.1B-Chat | ~1,1B | no disponible en la informacion | Chat general multilingue (ingles mayoritario) | Apache-2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | ~1,5B | no disponible en la informacion | Instrucciones generales, soporte multilinguismo | Apache-2.0 | Hugging Face |
 
-La comparativa se basa en caracteristicas generales conocidas de esos modelos; no se dispone de resultados de benchmarks comparativos directos con Nova Omni 1.3B en la informacion proporcionada.
+Los modelos alternativos se incluyen por categoria (modelos de ~1-1,5B orientados a instrucciones), pero no hay datos de rendimiento comparables publicados en la informacion disponible para contrastar.
 
 ## Limitaciones y advertencias
 
-- Metricas no verificadas: todas las cifras de rendimiento (97,64% de precision, PPL 1,12, 15/15 en pruebas funcionales) proceden exclusivamente de la model card del autor y no han sido contrastadas de forma independiente. El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta.
-- Corpus de evaluacion muy pequeno: los dominios se evaluan con entre 60 y 478 tokens, lo que hace que las precisiones reportadas tengan una varianza muy alta y no sean representativas de un uso general.
-- Solo ingles: el modelo esta entrenado y etiquetado unicamente para ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Longitud de contexto desconocida: no se documenta la ventana de contexto, por lo que no se puede asumir soporte para conversaciones largas ni documentos extensos.
-- Riesgo de alucinacion: al ser un modelo de 1,35B entrenado sobre un corpus acotado de 140.000 filas, es probable que genere respuestas plausibles pero incorrectas fuera de los dominios cubiertos; el propio autor recomienda usar el agente con recuperacion web y verificacion simbolica para mitigarlo.
-- Sin soporte documentado de tool calling ni function calling: no se describe integracion con APIs de herramientas al estilo de otros modelos de la misma categoria.
-- Dependencia de un framework propietario: el entrenamiento y el aprendizaje continuo dependen de `nova-llm v0.7.2`, un paquete no estandar cuya madurez y mantenimiento no se detallan.
-- El agente incluido realiza peticiones a Google y Wikipedia en tiempo real; su uso en produccion requiere revisar terminos de servicio, privacidad y latencia de red.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al no existir evaluacion independiente se recomienda validar el modelo en el dominio concreto antes de desplegarlo.
+- Solo ingles: no ofrece capacidades multilingues, por lo que su uso en castellano u otros idiomas no esta soportado.
+- Riesgo de alucinacion: como modelo pequeno de 1,3B, puede generar afirmaciones incorrectas o codigo no verificado; las metricas de la model card son autoinformadas y no provienen de benchmarks independientes.
+- Sesgos conocidos: no disponibles, pero hereda los sesgos del checkpoint base deepseek-coder-1.3b-instruct y del corpus de entrenamiento no documentado.
+- Longitud de contexto no disponible: puede limitar conversaciones multi-turno largas y condicionar el escalado a 10 paginas, cuyo mecanismo real no se detalla.
+- Licencia: Apache-2.0 permite uso comercial con atribucion y avisos, pero el modelo se distribuye como trabajo derivado con un modulo auxiliar (`nova_longform.py`) no documentado en detalle.
+- En produccion: la procedencia del ajuste (nova-llm v0.7.2 ECAL) y el dataset no estan verificados de forma externa; conviene validar las salidas antes de desplegarlo en tareas criticas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vishwanathtanmai/nova-omni-1.3b
-- Repositorio del modelo (clone via git): https://huggingface.co/vishwanathtanmai/nova-omni-1.3b (incluye `nova_web_agent.py`)
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Modelo base: https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-instruct

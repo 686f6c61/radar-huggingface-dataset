@@ -2,87 +2,91 @@
 
 ## Resumen
 
-`Thox-ai/thox-mini-3b-facts-lora` es un adaptador LoRA (PEFT) de rango 16 y alpha 32 desarrollado por Thox-ai, entrenado mediante ajuste supervisado (SFT) sobre datos de hechos corporativos de la empresa THOX. Se monta sobre el modelo base `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only de 3.2 mil millones de parámetros con ventana de contexto de 128 000 tokens, y sirve para especializar al modelo base en la recuperación y generación de información factual sobre la compañía.
+Thox-mini-3b-facts-lora es un adaptador LoRA de tipo PEFT entrenado por THOX (Thox-ai) mediante SFT sobre datos de "company facts" propios de la empresa, pensado para la línea Mini de sus modelos. No es un modelo independiente: requiere cargarse sobre el modelo base meta-llama/Llama-3.2-3B-Instruct, de 3.000 millones de parámetros y arquitectura transformer densa, y sirve para ajustar el comportamiento de ese base hacia la recuperacion de hechos internos de la compañia.
 
-El adaptador no es un modelo generalista: su comportamiento fuera del dominio de los hechos de THOX sigue el del modelo base. La model card lo describe como un artefacto de uso interno y no como una versión de publicación; la build de release es `Thox-ai/ThoxMini-3B`. A fecha de la última actualización (2026-12-23) el repositorio es público en Hugging Face Hub, con 5 descargas y 0 likes, y ocupa 1.3 GB.
+El adaptador tiene rango 16 y alpha 32, se distribuye en safetensors y ocupa 1,3 GB en el repositorio. Segun la model card, el artefacto de release es Thox-ai/ThoxMini-3B, por lo que este adaptador se describe como interno y no como producto final.
 
-Su relevancia es acotada: se trata de un adaptador pequeño y de nicho, útil como ejemplo de especialización factual mediante LoRA sobre Llama 3.2 3B, pero sin resultados de evaluación publicados que permitan validar su calidad.
+Su relevancia ahora es limitada pero informativa: la propia model card publica dos evaluaciones de factualidad (THOX factuality gates) con veredicto FAIL —puntuacion media de 0,828 sobre umbral 3,0 en el conjunto de producto (12 prompts) y 0,385 sobre 3,0 en el conjunto de compañia (13 prompts)—, pese a no registrar respuestas fabricadas. Es decir, el adaptador reduce alucinaciones en el dominio objetivo pero no alcanza el umbral de calidad definido por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Llama 3.2 3B Instruct; rango 16, alpha 32 |
-| Parametros totales | No disponible (adaptador; el base tiene 3.2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha del adaptador; el base Llama 3.2 3B Instruct soporta 128 000 tokens |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer denso (modelo base Llama 3.2 3B Instruct) con adaptador LoRA (r=16, alpha=32) sobre PEFT |
+| Parametros totales | 3B en el modelo base; el adaptador LoRA anade un numero no disponible de parametros entrenables (rango 16) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y requiere el base en el formato de transformers/PEFT |
+| Idiomas soportados | Ingles (en); el resto de idiomas depende del modelo base, sin garantia |
 | Licencia | Llama 3.2 Community License |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el base en safetensors de transformers |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre `meta-llama/Llama-3.2-3B-Instruct`. El modelo base es un transformer decoder-only con atención agrupada (GQA), RoPE y una ventana de contexto de 128 000 tokens. El adaptador se entrenó con ajuste supervisado (SFT) sobre un conjunto de datos de hechos de la empresa THOX, con el objetivo de inyectar conocimiento factual específico sin modificar los pesos del modelo base.
+El adaptador se aplica como LoRA de rango 16 y alpha 32 sobre meta-llama/Llama-3.2-3B-Instruct, un transformer denso de 3.000 millones de parametros de Llama 3.2. El entrenamiento fue SFT supervisado sobre datos de hechos corporativos de THOX (THOX-Facts) para la línea Mini, segun indica la model card; no se especifica el numero de tokens, la composicion del dataset, ni si hubo fases posteriores de RLHF o DPO.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales. Tampoco se publica ningún resultado de evaluación del sistema interno de la empresa (THOX GATE49) para este adaptador.
+El dato tecnico diferencial es la publicacion de evaluaciones de factualidad en archivos JSON versionados en el propio repositorio: thox_factuality_gate.json (suite de producto, 12 prompts, media 0,828, umbral 3,0, 0 respuestas fabricadas, veredicto FAIL) y thox_gate_company.json (suite de compania, 13 prompts, media 0,385, umbral 3,0, 0 respuestas fabricadas, veredicto FAIL). No consta ningun resultado THOX GATE49 publicado para este adaptador.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Llama 3.2 3B Instruct.
-- Recuperación y generación de hechos específicos sobre la empresa THOX dentro del alcance del dataset de entrenamiento.
-- Razonamiento y código básicos, limitados por el tamaño del modelo base (3.2B).
-- Soporte de tool calling / function calling: heredado del modelo base Instruct, no verificado en el adaptador.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de texto conversacional en ingles, heredada del modelo base Llama 3.2 3B Instruct.
+- Ajuste especifico para recuperacion de hechos de empresa de THOX dentro del ambito acotado de las suites de evaluacion.
+- Instrucciones y dialogos multi-turno propios del base Instruct.
+- Capacidades de tool calling, agentes y razonamiento multi-paso: dependen integramente del modelo base y no se han verificado para este adaptador.
+- Capacidades multilingues: solo ingles declarado; no se garantiza el resto de idiomas del base.
+- Sin vision ni audio: no disponible.
 
 ## Casos de uso
 
-- Asistente interno de preguntas frecuentes sobre THOX: el adaptador responde consultas factuales sobre la empresa (políticas, productos, datos corporativos) apoyándose en los hechos inyectados durante el SFT, con la ventana de 128 000 tokens del base para incluir documentación extensa en el prompt.
-- Chatbot de soporte para empleados: integrado sobre Llama 3.2 3B Instruct, gestiona conversaciones multi-turno en inglés sobre procedimientos internos, con latencia baja gracias al tamaño reducido del base.
-- Generación aumentada por recuperación (RAG) sobre documentación corporativa: el adaptador actúa como capa de especialización factual cuando el contexto recuperado contiene información de THOX, reduciendo la necesidad de prompts largos con ejemplos.
-- Prototipado rápido de asistentes de dominio: al ser un adaptador LoRA de 1.3 GB, permite iterar sobre el modelo base sin duplicar los pesos completos, útil en entornos de desarrollo con recursos limitados.
-- Evaluación de técnicas de especialización factual: sirve como caso de estudio para medir el efecto de un LoRA r16 sobre el conocimiento factual de un modelo de 3B, comparando respuestas con y sin adaptador.
-- Despliegue en entornos con GPU consumer: el base de 3B en cuantización de 4 bits cabe en GPUs de 8-12 GB, permitiendo servir el adaptador en estaciones de trabajo o servidores pequeños para uso interno.
+- Atencion interna y FAQ corporativa de THOX: el adaptador se usaria como capa de conocimiento sobre el base para responder preguntas sobre productos y hechos de la empresa, aunque el propio veredicto FAIL de las gates indica que no deberia desplegarse en produccion sin reentrenamiento adicional.
+- Evaluacion de factualidad en pipelines de investigacion: sirve como caso de estudio de un SFT con gates de alucinacion publicadas, útil para diseñar umbrales y suites de evaluacion propios.
+- Punto de partida para fine-tuning incremental: al ser un LoRA ligero (r16/alpha32), permite derivar rapidamente adaptadores especializados sobre Llama 3.2 3B sin reentrenar el base.
+- Clasificacion y extraccion de hechos en documentos internos: el adaptador puede combinarse con RAG para que el base priorice terminologia y entidades propietarias de THOX cuando el contexto las aporta.
+- Base para un asistente de ayuda en desarrollo y prototipado: al caber en GPU de consumo, es adecuado para demo interna y pruebas rapidas de prompts en ingles.
+- Generacion de codigo o tareas generales: no recomendado como uso principal, ya que el adaptador es un "facts adapter" y el comportamiento fuera de su ambito sigue al modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay resultado THOX GATE49 publicado para este adaptador.
+| Evaluacion | Suite | Prompts | Media | Umbral | Respuestas fabricadas | Veredicto |
+|---|---|---:|---:|---:|---:|---|
+| thox_factuality_gate.json | producto | 12 | 0,828 | 3,0 | 0 | FAIL |
+| thox_gate_company.json | compania | 13 | 0,385 | 3,0 | 0 | FAIL |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. Tampoco existe resultado THOX GATE49 para este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en sí ocupa 1.3 GB en disco; el modelo base Llama 3.2 3B requiere aproximadamente 6-7 GB en FP16/BF16, 3-4 GB en cuantización de 8 bits y 2-3 GB en 4 bits.
-- GPU recomendadas: A100, H100 o L40S para despliegue en producción; RTX 4090, RTX 3090 o RTX 4080 para inferencia en FP16.
-- Cabe en GPU consumer: sí, en GPUs con 8 GB o más en cuantización de 4 bits (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, etc.).
-- Opciones de despliegue: `transformers` + `peft` (según el ejemplo de la model card), vLLM con soporte de adaptadores LoRA, TGI, llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia del conjunto base + adaptador: aproximadamente 7-8 GB en fp16 y 3-4 GB con cuantizacion de 4 bits (estimacion a partir del base de 3B; no publicada por el autor).
+- GPU recomendadas: A100, H100 o L40S para servicio con prioridad en throughput; RTX 4090 para experimentacion.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB o mas en fp16 y desde 4 GB con cuantizacion 4-bit.
+- Opciones de despliegue: transformers + peft (metodo documentado en la model card); llama.cpp, Ollama, vLLM o TGI son posibles fusionando el LoRA con el base, aunque no estan documentados por el autor para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Natureza | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-ai/thox-mini-3b-facts-lora | LoRA r16 sobre Llama 3.2 3B (3.2B base) | 128 000 tokens (base) | Sin benchmarks publicados | Llama 3.2 Community License | Público en HF Hub |
-| meta-llama/Llama-3.2-3B-Instruct | 3.2B | 128 000 tokens | Benchmarks publicados por Meta | Llama 3.2 Community License | Público en HF Hub |
-| Thox-ai/ThoxMini-3B | No disponible | No disponible | No disponible | No disponible | Referenciado como build de release |
-| Qwen2.5-3B-Instruct | 3.1B | 32 768 tokens | Benchmarks publicados por Alibaba | Apache 2.0 | Público en HF Hub |
+| Thox-mini-3b-facts-lora | 3B (base) + LoRA r16 | no disponible | Adaptador LoRA de hechos | Llama 3.2 Community | Publico en Hugging Face |
+| meta-llama/Llama-3.2-3B-Instruct | 3B | no disponible en la info | Modelo base Instruct | Llama 3.2 Community | Publico (con aceptacion de licencia) |
+| Thox-ai/ThoxMini-3B | no disponible | no disponible | Release build propietario de THOX | Llama 3.2 Community | Publico en Hugging Face |
 
-La comparativa con Qwen2.5-3B-Instruct se incluye como alternativa de tamaño similar con licencia permisiva; no hay datos que permitan comparar rendimiento con el adaptador de THOX.
+No hay datos comparativos de benchmarks con otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de hechos, no un modelo general: fuera del alcance de los hechos de THOX, el comportamiento es el del modelo base y puede degradarse respecto a él.
-- La model card lo describe como artefacto de uso interno y no de publicación; aunque el repositorio es público, no hay garantía de soporte ni mantenimiento.
-- Sin resultados de evaluación publicados: no hay evidencia cuantitativa de la calidad de los hechos inyectados ni de posibles regresiones.
-- Riesgo de alucinación: como todo modelo de 3B sin verificación factual, puede generar afirmaciones incorrectas sobre THOX, especialmente fuera del dominio de entrenamiento.
-- Idioma: solo inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Licencia: Llama 3.2 Community License, con restricciones de uso comercial y obligaciones de atribución ("Built with Llama") que deben revisarse antes de producción.
-- La ventana de contexto de 128 000 tokens corresponde al modelo base; el adaptador no amplía ni modifica esa capacidad.
-- Tamaño reducido del base (3.2B): capacidad limitada de razonamiento complejo, matemáticas avanzadas y código en comparación con modelos de mayor escala.
+- Ambito restringido: es un adaptador de hechos, no un modelo general; fuera del alcance THOX-facts, el comportamiento coincide con el base.
+- Ambas gates de factualidad obtienen veredicto FAIL con umbral 3,0 (medias 0,828 y 0,385): no debe considerarse apto para produccion sin reentrenamiento.
+- Sesgos: no documentados, pero presentes por herencia del base Llama 3.2 3B Instruct.
+- Alucinacion: aunque las suites registran 0 respuestas fabricadas, el bajo margen sobre el umbral sugiere riesgo en prompts fuera de la distribucion evaluada.
+- Idioma: declarado solo ingles; el resto de idiomas no esta validado.
+- Licencia: Llama 3.2 Community License, que impone condiciones de uso comercial, atribucion ("Built with Llama") y restricciones para modelos con mas de 700 millones de usuarios mensuales activos.
+- Estado del repositorio: la nota de visibilidad de la model card indica que el repositorio es publico desde el 23 de diciembre de 2026, aunque el texto original lo describia como interno; el uso previsto del autor era interno.
+- El adaptador depende de descargar y aceptar la licencia de meta-llama/Llama-3.2-3B-Instruct, lo que introduce una dependencia adicional para el despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/thox-mini-3b-facts-lora
+- Release build mencionado: https://huggingface.co/Thox-ai/ThoxMini-3B
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Build de release referenciada: https://huggingface.co/Thox-ai/ThoxMini-3B
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Librería PEFT: https://huggingface.co/docs/peft
+- Archivos de evaluacion citados en la model card: thox_factuality_gate.json y thox_gate_company.json (en el propio repositorio de Hugging Face)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "XXXXRT/Index-Translate-2B-ExecuTorch",
+  "slug": "xxxxrt-index-translate-2b-executorch",
+  "author": "XXXXRT",
+  "url": "https://huggingface.co/XXXXRT/Index-Translate-2B-ExecuTorch",
+  "created_at": "2026-12-26T13:03:19.000Z",
+  "updated_at": "2026-12-26T13:29:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "executorch",
+    "cuda",
+    "xnnpack",
+    "vulkan",
+    "translation",
+    "base_model:IndexTeam/Index-Translate-2B",
+    "base_model:quantized:IndexTeam/Index-Translate-2B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 23919693637,
+  "storage_human": "23.9 GB",
+  "context_length": null,
+  "base_model": "IndexTeam/Index-Translate-2B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Traduction",
+      "url": "https://translate.google.fr/",
+      "snippet": "Google Traduction offre un service gratuit pour traduire instantanément des mots, expressions et pages Web entre le français et plus …Read more"
+    },
+    {
+      "title": "Google Traduction",
+      "url": "https://translate.google.fr/details",
+      "snippet": "Traduisez des textes instantanément avec Google Translate."
+    },
+    {
+      "title": "Google Traduction",
+      "url": "https://translate.google.fr/_/TranslateWebserverUi/bscframe",
+      "snippet": "Google Traduction permet de traduire des textes, images, documents et sites Web entre le français et plus de 100 langues."
+    }
+  ]
+}

@@ -5,10 +5,10 @@
   "author": "sathiskumarjothi0",
   "url": "https://huggingface.co/sathiskumarjothi0/Beveridge-SecGate-L1",
   "created_at": "2026-12-10T21:24:21.000Z",
-  "updated_at": "2026-12-10T21:25:07.000Z",
+  "updated_at": "2026-12-20T20:40:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-classification",
   "library": "bev-decisions",
   "languages": [
     "en"
@@ -17,21 +17,32 @@
     "bev-decisions",
     "safetensors",
     "bev-large",
+    "beveridge",
+    "bev",
     "security",
     "vulnerability-management",
-    "triage",
-    "calibration",
+    "vulnerability-triage",
+    "security-triage",
+    "calibrated-probabilities",
+    "selective-prediction",
     "decision-model",
-    "human-in-the-loop",
+    "typed-decisions",
+    "escalation",
+    "routing",
+    "triage",
+    "modernbert",
+    "commercial-use",
+    "text-classification",
     "en",
     "arxiv:2611.18655",
     "base_model:sathiskumarjothi0/Beveridge-Large-C",
     "base_model:finetune:sathiskumarjothi0/Beveridge-Large-C",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 398229261,
   "parameters_human": "398.2M",
@@ -45,11 +56,48 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-12-11T12:45:08.591Z",
-  "removal_pattern": "short_lived",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Beveridge-SecGate sealed test (all subsets)",
+      "metric": null,
+      "value": 0.8405
+    },
+    {
+      "task": null,
+      "dataset": "Beveridge-SecGate sealed test (all subsets)",
+      "metric": null,
+      "value": 0.65
+    },
+    {
+      "task": null,
+      "dataset": "Beveridge-SecGate sealed test (all subsets)",
+      "metric": null,
+      "value": 0.0289
+    },
+    {
+      "task": null,
+      "dataset": "Beveridge-SecGate sealed test (primary; new targets and groups)",
+      "metric": null,
+      "value": 0.6715
+    },
+    {
+      "task": null,
+      "dataset": "Beveridge-SecGate sealed test (primary; new targets and groups)",
+      "metric": null,
+      "value": 0.323
+    },
+    {
+      "task": null,
+      "dataset": "Beveridge-SecGate sealed test (primary; new targets and groups)",
+      "metric": null,
+      "value": 0.0714
+    }
+  ],
   "sources": []
 }

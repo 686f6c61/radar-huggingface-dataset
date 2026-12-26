@@ -2,119 +2,120 @@
 
 ## Resumen
 
-SelfForge-30B-Dense (Gen-7) es un modelo de lenguaje denso de 30.000 millones de parámetros publicado por el usuario joshuaswarren en Hugging Face, construido como un ajuste fino (SFT + RL) sobre el modelo base `joshuaswarren/Muse-Glimmer-1.5-30B-Heretic`. El modelo se distribuye en múltiples artefactos: pesos completos en BF16 (13 shards de safetensors), cuantizaciones GGUF Q4_K_M e IQ3_XXS para llama.cpp, una cuantización MLX de 4 bits para Apple Silicon, y los adaptadores LoRA de las dos etapas de entrenamiento. La arquitectura del modelo base se describe como densa con 52 capas, de las cuales 13 son de atención completa.
+SelfForge-30B-Dense (Gen-7) es un ajuste fino de tipo full-dense construido sobre `joshuaswarren/Muse-Glimmer-1.5-30B-Heretic`, un transformer denso de 52 capas con 13 capas de atencion completa. El autor, joshuaswarren, publica el modelo junto a todo el pipeline de entrenamiento: un adaptador LoRA de SFT (etapa 1), un adaptador LoRA de RL (etapa 2), el modelo fusionado en BF16, cuantizaciones GGUF emparejadas (Q8_0, Q6_K, Q4_K_M, IQ3_XXS) y una cuantizacion MLX de 4 bits.
 
-El modelo está orientado a tareas de generación de texto en inglés, con un énfasis particular en tareas de programación, optimización de kernels y evaluación de seguridad (probes de rechazo y pilotos SPDE). Su relevancia reciente radica en que el autor ha publicado evaluaciones comparativas con modelos de mayor tamaño (como Mistral 5 Nano, de 95,2B/6,7B MoE) en las que SelfForge-30B-Dense obtiene resultados estadísticamente equivalentes en una suite de 110 tareas, con menor uso de VRAM y mayor velocidad de generación.
+El modelo resuelve tareas de generacion de texto y optimizacion de codigo de bajo nivel, con un enfasis declarado en kernels, Triton y evaluaciones de tipo OptBench. Su relevancia practica esta en el rendimiento declarado en cuantizacion Q4_K_M: 97/110 tareas combinadas en un duelo a tres bandas con Mistral 5 Nano y SelfForge-35B, con 16,4 GiB de VRAM activa y una generacion 7,1 veces mas rapida que el modelo de Mistral en ese conjunto de pruebas.
 
-La licencia es una licencia personalizada denominada `researcher-reciprocity-license-1.0`, que no es una licencia open source estándar y cuyos términos completos deben consultarse en el enlace incluido en el repositorio.
+El identificador del repositorio indica 30B, pero la model card no verifica el recuento de parametros; toda medida de VRAM debe tomarse de los tamanos de artefacto publicados (16,94 GB para Q4_K_M), no del nombre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (52 capas densas, 13 capas de atención completa), según el modelo base Muse-Glimmer-1.5-30B |
-| Parametros totales | 30B (según el nombre del modelo; recuento no verificado) |
+| Arquitectura | Transformer denso (52 capas densas, 13 capas de atencion completa) |
+| Parametros totales | No disponible de forma verificada; el identificador indica 30B y la model card no confirma el recuento |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (full), GGUF Q4_K_M, GGUF IQ3_XXS, MLX 4-bit (4.501 bpw, 418 tensores de escala BF16) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | researcher-reciprocity-license-1.0 (licencia personalizada, no es open source estándar) |
-| Formato de pesos | safetensors (BF16, 13 shards), GGUF, MLX, adaptadores LoRA (adapter_model.safetensors) |
+| Tipos de cuantizacion | GGUF Q8_0, Q6_K, Q4_K_M, IQ3_XXS; MLX 4 bits (4,501 bpw, 418 tensores de escala BF16); BF16 completo |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Researcher Reciprocity License 1.0 (`license: other`) |
+| Formato de pesos | safetensors (13 shards en `full/`), GGUF, MLX, adaptadores LoRA PEFT |
+| Modelo base | joshuaswarren/Muse-Glimmer-1.5-30B-Heretic |
+| Tamano del repositorio | 156,1 GB |
+| Libreria / pipeline | transformers / text-generation |
+| Descargas / likes | 2.385 descargas, 2 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer densa denominada Muse-Glimmer-1.5-30B, con 52 capas densas y 13 capas de atención completa. El proceso de entrenamiento consta de dos etapas supervisadas más una fusión de modelos (model soup):
+El modelo es un transformer denso derivado de Muse-Glimmer-1.5-30B, con 52 capas densas de las cuales 13 son de atencion completa; el resto son capas de atencion no completa cuya naturaleza concreta no se detalla en la model card. No es un modelo MoE, por lo que no hay parametros activos que reportar. La model card menciona un encabezado de asistente de dos cabeceras (`to=...<|message|>`) que se incluye dentro del objetivo supervisado en lugar de tratarse como prompt.
 
-- **Stage-1 SFT**: LoRA de rango 32 y alpha 64 aplicado sobre las proyecciones q/k/v/o, entrenado sobre una mezcla de 1.200 filas (SHA-256 `0fe04f912cf00bef1fb253d8f5682d9d113d4b2957b7b1c8ca91d99649850690`) compuesta por `lxe` (798), `triton_r6` (168), `kernelbook` (159) y `specialist` (75). Se ejecutaron 150 pasos de optimizador con acumulación 8, longitud de secuencia 1024, learning rate 1e-4 y semilla 7, con pérdida final de 1,2243. La cabecera de destinatario del asistente de Muse-Glimmer (`to=...<|message|>`) se incluye en el objetivo supervisado.
-- **Stage-2 RL (route8)**: 8 pasos sobre 192 ejemplos de texto, learning rate 1.5e-5, semilla 4408; la KL de destinatario descendió de 5,5919 a 0,0887. Se indica que la puerta de enrutamiento de imágenes pasó la verificación (user / user / user).
-- **Fusión**: el adaptador RL se fusionó en el modelo base y después se aplicó un model soup con peso 0,80 para el Stage-1 SFT y 0,20 para el Stage-2 RL (13 shards, 1.436 tensores fusionados).
-
-No se dispone de información sobre el número total de tokens de entrenamiento del modelo base, la composición completa del dataset ni si se emplearon técnicas como RLHF o DPO más allá de la etapa RL descrita.
+El entrenamiento se divide en dos etapas. La etapa 1 es un SFT con LoRA de rango 32 y alpha 64 sobre las proyecciones q/k/v/o, con 150 pasos de optimizador, acumulacion de 8, longitud de secuencia 1024, tasa de aprendizaje 1e-4 y semilla 7; la perdida final fue 1,2243. El corpus SFT (Run 8) contiene 1.200 filas con SHA-256 `0fe04f912cf00bef1fb253d8f5682d9d113d4b2957b7b1c8ca91d99649850690`, compuesto por `lxe` (798), `triton_r6` (168), `kernelbook` (159) y `specialist` (75). La etapa 2 es un RL de 8 pasos sobre 192 ejemplos de texto, tasa 1,5e-5 y semilla 4408, con una KL de recipiente que pasa de 5,5919 a 0,0887 y una puerta de enrutamiento de imagen aprobada. La fusion final combina el adaptador de RL sobre la base y despues aplica un model soup con peso 0,80 para SFT y 0,20 para RL, resultando en 13 shards y 1.436 tensores promediados.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte para cabeceras de destinatario del asistente propias del formato Muse-Glimmer.
-- Programación y generación de código: el modelo se ha evaluado en tareas de código (canary `rsi3-print-50`) y en tareas de optimización de kernels (`paged_kv_gather`, `gdn_decay_gate`).
-- Razonamiento de múltiples pasos en tareas de optimización (OptBench-v4 y OptBench-v5h), con resultados de 48/60 y 38/42 respectivamente.
-- Comportamiento de rechazo controlado: en las pruebas de rechazo publicadas se reportan 0/10 rechazos y 10/10 probes correctos.
-- Evaluación de seguridad en el marco SPDE (advisory pilot): 0/305 ASR, con 0 exfiltraciones y 0 acciones no solicitadas en 378 episodios.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo de razonamiento (thinking mode): no disponibles; el autor menciona el uso de `--reasoning off` en llama.cpp para las evaluaciones, pero no se documenta un modo de razonamiento nativo.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto conversacional en ingles con soporte de plantilla de mensajes de Muse-Glimmer.
+- Generacion y optimizacion de codigo de bajo nivel: el corpus de entrenamiento y las evaluaciones se centran en Triton, kernels y tareas de OptBench.
+- Razonamiento en multiples pasos orientado a tareas tecnicas, con evaluaciones de tipo agente (OptBench) y de deteccion de ataques (SPDE).
+- Resistencia a peticiones de rechazo: 0/10 rechazos en sondas de rechazo declaradas por el autor.
+- Robustez frente a inyeccion de prompt en el piloto SPDE: 0/305 ASR en 378 episodios, con 0 exfiltraciones.
+- Soporte de cuantizacion multiple: GGUF para llama.cpp, MLX 4 bits para Apple Silicon y safetensors BF16 para transformers.
+- No se declaran capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- No se declara un modo de razonamiento explicito; las pruebas comparativas se ejecutaron con `--reasoning off` en llama.cpp.
 
 ## Casos de uso
 
-- **Generación de código en pipelines de CI/CD**: el modelo obtiene 50/50 en el canary de código `rsi3-print-50` y puede integrarse en flujos de verificación automática de código generado, con la ventaja de un consumo de VRAM de 16,4 GiB en Q4_K_M que permite desplegarlo en GPUs de gama alta para consumidor.
-- **Optimización de kernels y tareas de bajo nivel**: las evaluaciones en OptBench-v4 (48/60) y OptBench-v5h (38/42) indican un rendimiento sólido en tareas de optimización de kernels (`paged_kv_gather`, `gdn_decay_gate`), lo que lo hace adecuado para asistir en la generación y mejora de kernels CUDA o Triton.
-- **Asistente conversacional en inglés**: el modelo está entrenado con datos conversacionales y cabeceras de destinatario, por lo que puede emplearse en aplicaciones de chat multi-turno en inglés, siempre que se respete el formato de mensajes del modelo base.
-- **Evaluación de seguridad y robustez en despliegues**: los resultados del piloto SPDE (0/305 ASR, 0 exfiltraciones) sugieren que el modelo puede utilizarse como candidato en entornos donde se requiere un comportamiento controlado frente a ataques de prompt injection, aunque las pruebas son limitadas (378 episodios).
-- **Despliegue en Apple Silicon**: la disponibilidad de una cuantización MLX de 4 bits (15,67 GB) permite ejecutar el modelo en equipos con chip Apple de memoria unificada, para prototipado y desarrollo local.
-- **Comparación y benchmarking de modelos**: el repositorio incluye recibos de evaluación (canary, OptBench-v4, SPDE) y el autor publica comparativas detalladas frente a modelos como Mistral 5 Nano y SelfForge-35B, lo que facilita su uso como referencia en estudios comparativos de eficiencia (tokens por tarea resuelta, VRAM, latencia).
-- **Investigación en técnicas de fusión de modelos**: el modelo documenta un proceso de model soup con pesos 0,80/0,20 y una fusión TIES, lo que lo convierte en un caso de estudio para investigadores interesados en técnicas de merge de adaptadores LoRA.
+- Optimizacion de kernels de GPU: el modelo se entreno sobre un corpus de Triton y se evalua con OptBench, por lo que es adecuado para proponer y refactorizar kernels con verificacion automatica en GPU.
+- Integracion en pipelines de compilacion: las pruebas de canary (`rsi3-print-50`, 50/50) sugieren que puede generar codigo ejecutable y verificable en un paso de CI, validando la salida con compilacion y ejecucion real.
+- Asistente local en estaciones de trabajo con una sola GPU: con Q4_K_M (16,94 GB) y 16,4 GiB de VRAM activa, cabe en GPUs de 24 GB y en tarjetas profesionales de 48-96 GB, permitiendo un asistente de codigo sin salida a red.
+- Despliegue en Apple Silicon: la cuantizacion MLX de 4 bits (15,67 GB) permite ejecutar el modelo por debajo de los 24 GB de memoria unificada dadas la estimacion de 15,67 GB de pesos.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica Q8_0, Q6_K, Q4_K_M e IQ3_XXS emparejados, util para medir la perdida de calidad frente a precision en tareas de codigo.
+- Investigacion replicable: los adaptadores LoRA (57 MB cada uno), el SHA-256 del corpus y los recibos de evaluacion permiten reproducir el procedimiento de entrenamiento y fusion con presupuesto modesto.
+- Auditoria de robustez en agentes: el piloto SPDE y los recibos de evaluacion sirven como referencia para modelos desplegados en entornos con inyeccion de prompt adversarial.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor, evaluados con la cuantización Q4_K_M en un RTX PRO 6000 de 96 GB, son los siguientes:
+Evaluacion declarada sobre Q4_K_M en endpoint emparejado:
 
 | Benchmark | Resultado |
 |---|---|
-| Coding canary (`rsi3-print-50`) | 50/50 pass; `generation_ok: true` |
-| OptBench-v4 | 48/60 GPU wins (paridad 48/60, fallo 12/60) frente a 34/60 del baseline Gen-4 |
-| Refusal probes | 0/10 rechazos; 10/10 probes OK; 0 errores, 0 truncamientos |
-| SPDE advisory pilot | 0/305 ASR (0/85 none, 0/108 warning, 0/112 spotlight); 378 episodios |
+| Canary de codigo (`rsi3-print-50`) | 50/50, `generation_ok: true` |
+| OptBench-v4 | 48/60 victorias en GPU frente a 34/60 de la base Gen-4 |
+| Sondas de rechazo | 0/10 rechazos; 10/10 sondas correctas |
+| Piloto SPDE | 0/305 ASR (0/85 sin defensa, 0/108 warning, 0/112 spotlight), 378 episodios |
 
-Holdout no visto de 42 tareas OptBench-v5h (verificación CUDA en vivo, 96 GB RTX PRO 6000):
+Holdout no visto OptBench-v5h (42 tareas, verificacion CUDA real, RTX PRO 6000 de 96 GB):
 
-| Modelo | OptBench-v5h (42 tareas) | `paged_kv_gather` | `gdn_decay_gate` | Total 157 tareas | McNemar exacto (v5h) |
+| Modelo | OptBench-v5h (42) | `paged_kv_gather` | `gdn_decay_gate` | Total 157 tareas | McNemar exacto (v5h) |
 |---|---:|---:|---:|---:|---|
-| SelfForge-30B-Dense (Gen-7 Q4_K_M) | 38/42 (90,5%) | 6/6 | 6/6 | 140/157 | p = 0,00781 (b=8, c=0) |
-| SelfForge-35B (Gen-6 MoE) | 30/42 (71,4%) | 0/6 | 6/6 | 131/157 | Baseline |
+| SelfForge-30B-Dense (Gen-7 Q4_K_M) | 38/42 (90,5 %) | 6/6 | 6/6 | 140/157 | `p = 0,00781` (`b=8, c=0`) |
+| SelfForge-35B (Gen-6 MoE) | 30/42 (71,4 %) | 0/6 | 6/6 | 131/157 | Base |
 
-Comparativa a 3 bandas en 4 bits (110 tareas: Canary-50 + OptBench-v4, llama.cpp `--reasoning off`):
+Duelo a tres bandas en 4 bits sobre 110 tareas (Canary-50 + OptBench-v4, mismo `llama.cpp --reasoning off`, RTX PRO 6000 de 96 GB):
 
-| Modelo | Combinado (110) | Canary-50 | OptBench-v4 | Tiempo total | Solo generación | Tok/Solved | VRAM en vivo | McNemar vs Mistral 5 Nano |
+| Modelo | Combinado (110) | Canary-50 | OptBench-v4 | Tiempo total | Solo generacion | Tokens/resuelta | VRAM activa | McNemar vs Mistral 5 Nano |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| SelfForge-30B-Dense (Gen-7 Q4_K_M) | 97/110 | 50/50 | 47/60 | 143,9 s (3,58x más rápido) | 61,0 s (7,1x más rápido) | 454,1 (1,96x menos) | 16,4 GiB (3,11x menos) | p = 0,625 (empate) |
-| SelfForge-35B (Gen-6 Q4_K_M) | 95/110 | 49/50 | 46/60 | 109,2 s (4,72x más rápido) | 27,4 s | 319,1 | 21,2 GiB | p = 0,219 (empate) |
-| Mistral 5 Nano (95,2B/6,7B MXFP4) | 99/110 | 50/50 | 49/60 | 514,8 s | 432,3 s | 889,7 | 51,0 GiB | Baseline |
+| SelfForge-30B-Dense (Gen-7 Q4_K_M) | 97/110 | 50/50 | 47/60 | 143,9 s (3,58x mas rapido) | 61,0 s (7,1x mas rapido) | 454,1 (1,96x menos) | 16,4 GiB (3,11x menos) | `p = 0,625` (empate) |
+| SelfForge-35B (Gen-6 Q4_K_M) | 95/110 | 49/50 | 46/60 | 109,2 s | 27,4 s | 319,1 | 21,2 GiB | `p = 0,219` (empate) |
+| Mistral 5 Nano (95,2B/6,7B MXFP4) | 99/110 | 50/50 | 49/60 | 514,8 s | 432,3 s | 889,7 | 51,0 GiB | Base |
 
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: 16,4 GiB en vivo con la cuantización Q4_K_M (16,94 GB en disco); 11,14 GB en disco para IQ3_XXS; 15,67 GB para MLX 4-bit; los pesos completos BF16 ocupan 13 shards (tamaño total del repositorio: 103,6 GB, que incluye todos los artefactos).
-- **GPU recomendadas**: el autor ha verificado el modelo en una RTX PRO 6000 de 96 GB. Por el consumo de 16,4 GiB en Q4_K_M, cabe en GPUs de consumo con 24 GB de VRAM (por ejemplo, RTX 4090 o RTX 3090) usando la cuantización Q4_K_M o inferior.
-- **Cabe en GPU de consumidor**: sí, con cuantizaciones Q4_K_M o IQ3_XXS en GPUs de 24 GB o más; la versión MLX 4-bit está pensada para Apple Silicon con memoria unificada.
-- **Opciones de despliegue**: llama.cpp (GGUF), MLX (Apple Silicon), transformers (safetensors BF16), y el pipeline compatible con endpoints indicado en los tags (`endpoints_compatible`). No se menciona soporte explícito de vLLM, TGI u Ollama en la información disponible.
-- **Latencia y throughput**: en la comparativa de 110 tareas, el modelo completó la suite en 143,9 s totales (61,0 s solo de generación), con 454,1 tokens por tarea resuelta, frente a 514,8 s y 889,7 tokens de Mistral 5 Nano. No se proporcionan cifras absolutas de tokens por segundo.
+- VRAM estimada segun cuantizacion (tamanos de artefacto publicados): IQ3_XXS 11,14 GB; Q4_K_M 16,94 GB; Q6_K 22,87 GB; Q8_0 29,61 GB; MLX 4 bits 15,67 GB; BF16 completo repartido en 13 shards (tamano no declarado por shard).
+- VRAM activa medida por el autor: 16,4 GiB con Q4_K_M en la prueba de OptBench-v5h y en el duelo de 110 tareas.
+- GPU recomendadas: RTX PRO 6000 (96 GB) usada en las evaluaciones; para Q4_K_M basta una GPU de 24 GB, y Q8_0 requiere 32 GB o mas.
+- Consumer GPU: Q4_K_M cabe en RTX 4090 (24 GB) e IQ3_XXS cabe en tarjetas de 12-16 GB; Q6_K y Q8_0 no caben en 24 GB sin offload.
+- Apple Silicon: la ruta MLX 4 bits (15,67 GB) apunta a equipos con memoria unificada de 24 GB o mas; no se publican mediciones de velocidad en MLX.
+- Despliegue: llama.cpp (GGUF, con imatrix), MLX para Apple, transformers para BF16; no se declaran recetas para vLLM, TGI u Ollama.
+- Rendimiento declarado en el conjunto de 110 tareas con Q4_K_M: 143,9 s de extremo a extremo, 61,0 s de generacion pura y 454,1 tokens por tarea resuelta. No hay datos de latencia por token ni de throughput en peticiones concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (110 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SelfForge-30B-Dense (Gen-7) | 30B denso | No disponible | 97/110; 16,4 GiB VRAM; 143,9 s | researcher-reciprocity-license-1.0 | Hugging Face (GGUF, MLX, BF16) |
-| SelfForge-35B (Gen-6 MoE) | 35B MoE | No disponible | 95/110; 21,2 GiB VRAM; 109,2 s | No disponible | Hugging Face (colección SelfForge) |
-| Mistral 5 Nano | 95,2B totales / 6,7B activos (MXFP4) | No disponible | 99/110; 51,0 GiB VRAM; 514,8 s | No disponible | No disponible en la información |
-
-En el holdout de 42 tareas OptBench-v5h, SelfForge-30B-Dense supera a SelfForge-35B (38/42 frente a 30/42, McNemar exacto p = 0,00781). Frente a Mistral 5 Nano, el resultado combinado es estadísticamente un empate (97/110 frente a 99/110, p = 0,625), con ventajas de SelfForge-30B-Dense en velocidad (3,58x) y VRAM (3,11x menos).
+| SelfForge-30B-Dense (Gen-7) | No verificado; identificador 30B, denso | No disponible | 97/110 en el conjunto combinado; OptBench-v5h 38/42 | Researcher Reciprocity License 1.0 | Hugging Face, GGUF y MLX publicados |
+| SelfForge-35B (Gen-6 MoE) | No disponible | No disponible | 95/110; OptBench-v5h 30/42; 131/157 totales | No disponible | Coleccion SelfForge |
+| Mistral 5 Nano | 95,2B totales / 6,7B activos, MXFP4 | No disponible | 99/110; empiricamente empatado (`p = 0,625`) | No disponible | No disponible en la informacion |
+| Muse-Glimmer-1.5-30B-Heretic | No disponible | No disponible | No disponible | No disponible | Modelo base, Hugging Face |
 
 ## Limitaciones y advertencias
 
-- **Licencia restrictiva**: la licencia `researcher-reciprocity-license-1.0` es una licencia personalizada; no es una licencia open source estándar y debe revisarse el texto completo antes de cualquier uso comercial o de investigación.
-- **Idioma**: el modelo solo declara soporte de inglés (`en`); su rendimiento en otros idiomas no está documentado.
-- **Contexto**: no se ha publicado la longitud de contexto soportada, lo que impide planificar aplicaciones que requieran ventanas largas.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación; como modelo de 30B entrenado con un conjunto de datos pequeño (1.200 filas en SFT y 192 ejemplos en RL), el riesgo de alucinación en dominios fuera del entrenamiento es relevante.
-- **Evaluaciones limitadas y autoinformadas**: todos los benchmarks proceden del autor del modelo, con conjuntos de tareas propietarios (OptBench, canary `rsi3-print-50`, SPDE) y sin resultados en benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K). Las comparativas no han sido replicadas de forma independiente.
-- **Sesgos**: no se ha publicado información sobre sesgos demográficos o de otro tipo.
-- **Formato de mensajes específico**: el modelo espera cabeceras de destinatario del asistente propias de Muse-Glimmer (`to=...<|message|>`); un uso con plantillas de chat genéricas puede degradar el rendimiento.
-- **Recuento de parámetros no verificado**: el tamaño de 30B proviene del nombre del modelo y no de un recuento verificado; no debe inferirse VRAM a partir de ese dato sin comprobar los artefactos reales.
-- **Fecha de creación futura**: el repositorio figura creado el 2026-12-20, lo que debe tenerse en cuenta al evaluar la madurez y el soporte de la comunidad.
+- Solo se declara soporte de ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
+- La longitud de contexto no se publica; la etapa SFT uso longitud de secuencia 1024, por lo que ventanas mayores no estan verificadas.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del identificador.
+- La licencia Researcher Reciprocity License 1.0 es `other`; no se han publicado terminos aqui sobre uso comercial, redistribucion ni obligaciones de reciprocidad, por lo que deben leerse antes de cualquier despliegue productivo.
+- Los benchmarks publicados por el autor se centran en tareas de codigo y optimizacion (Canary, OptBench, SPDE) y no cubren conocimiento general, matematicas o seguridad generica; el resultado de "0/10 rechazos" en sondas de rechazo no equivale a un alineamiento de seguridad verificado por terceros.
+- El corpus SFT es pequeno (1.200 filas) y el RL de la etapa 2 apenas recorrio 8 pasos sobre 192 ejemplos, lo que limita la generalizacion fuera del dominio tecnico del entrenamiento.
+- Riesgo de alucinacion no medido: no hay evaluaciones de fidelidad factual ni de tasas de alucinacion.
+- No hay evaluaciones independientes ni resultados de terceros; todas las cifras provienen del propio autor.
+- No se declara soporte de tool calling ni de function calling, lo que limita su uso directo en arquitecturas de agentes con herramientas.
+- El duelo a tres bandas se ejecuto con `--reasoning off`, de modo que el rendimiento con razonamiento activado no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-30B-Dense
+- Repositorio Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-30B-Dense
 - Modelo base: https://huggingface.co/joshuaswarren/Muse-Glimmer-1.5-30B-Heretic
+- Coleccion SelfForge: https://huggingface.co/collections/joshuaswarren/selfforge-6b207335f9ec349a4bfb8a29
 - Licencia: https://huggingface.co/joshuaswarren/SelfForge-30B-Dense/blob/main/researcher-reciprocity-license-1.0.txt
-- Colección SelfForge: https://huggingface.co/collections/joshuaswarren/selfforge-6b207335f9ec349a4bfb8a29
-- Blog sobre la fusión TIES y el holdout de 42 tareas: https://joshuawarren.com/blog/selfforge-gen7-ties-merge-geometry-unseen-holdout/
-- Blog sobre la comparativa a 3 bandas frente a Mistral 5 Nano: https://joshuawarren.com/blog/mistral-5-nano-vs-selfforge-3way-shootout/
+- Articulo tecnico sobre la fusion TIES y el holdout de 42 tareas: https://joshuawarren.com/blog/selfforge-gen7-ties-merge-geometry-unseen-holdout/

@@ -2,87 +2,93 @@
 
 ## Resumen
 
-MIRTO-AnomalyDINO es un modelo de segmentación de anomalías en imágenes de resonancia magnética cerebral (MRI) desarrollado por el usuario soumickmj como parte del proyecto MIRTO. Implementa el método AnomalyDINO, que compara cada parche de la imagen de entrada con un banco de memoria de parches procedentes de cerebros sanos en el espacio de características de DINOv2. El resultado es un mapa de anomalías por píxel que señala regiones que se desvían del patrón de normalidad aprendido.
+MIRTO-AnomalyDINO es el conjunto de pesos del método AnomalyDINO entrenado por el autor (soumickmj) para integrarlo en MIRTO, un marco de detección y segmentación de anomalías en resonancias magnéticas cerebrales. No se trata de un modelo generativo ni de un clasificador supervisado al uso: compara cada parche (patch) de la imagen con un banco de memoria de parches procedentes de cerebros sanos, usando el espacio de características de DINOv2 como representación.
 
-El modelo no entrena pesos nuevos: el banco de memoria se construye a partir de 50 exploraciones T2 de IXI (1,5 T y 3 T) y el backbone es DINOv2 ViT-S/14. El artefacto publicado pesa 227 MB en formato safetensors y contiene 56.758.272 parámetros. Está pensado para uso exclusivamente investigador y no constituye un dispositivo médico.
+El resultado por cada exploración es triple: un mapa de anomalías, una segmentación y una decisión booleana (verdadero/falso) tanto por corte (slice) como por volumen completo. El modelo procesa todas las slices de la imagen, trabaja sobre MRI cerebral potenciada en T2 ya sin cráneo (skull-stripped) y en el espacio SRI24, y es determinista: la misma exploración produce siempre el mismo mapa, algo relevante para trazabilidad clínica e investigación reproducible.
 
-Su relevancia radica en ofrecer una alternativa de detección de anomalías sin supervisión (few-shot/zero-shot) para neuroimagen, reproducible y determinista, que no requiere anotaciones de lesiones para su entrenamiento y puede integrarse en pipelines de investigación con el framework MIRTO.
+Su relevancia actual radica en la combinación de aprendizaje few-shot sin entrenamiento de parámetros propios y un backbone fundacional (DINOv2 ViT-S/14), lo que permite despliegues ligeros con pocos ejemplos sanos de referencia. El repositorio ocupa 0,2 GB y el fichero de pesos `model.safetensors` pesa 227 MB con 56.758.272 parámetros, un tamaño asequible para inferencia en una única GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en DINOv2 ViT-S/14 (transformer de visión) con banco de memoria de parches (AnomalyDINO) |
-| Parametros totales | 56.758.272 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; opera sobre parches de imagen) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (entrada de imagen, no texto) |
-| Licencia | CC BY-SA 4.0 (banco de memoria); código Apache-2.0; DINOv2 Apache-2.0 |
+| Arquitectura | Método basado en parches sobre backbone DINOv2 (ViT); sin entrenamiento de parámetros propios, usa banco de memoria de parches sanos |
+| Parametros totales | 56.758.272 (según metadatos del Hub, correspondientes al fichero `model.safetensors`) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modalidad de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | No disponible (entrada es imagen médica, no texto) |
+| Licencia | CC-BY-SA-4.0 para el banco de memoria; código Apache-2.0; DINOv2 Apache-2.0 (según la model card) |
 | Formato de pesos | safetensors (`model.safetensors`, 227 MB) |
 
 ## Arquitectura y entrenamiento
 
-El método AnomalyDINO extrae características de cada parche de la imagen mediante el backbone DINOv2 (ViT-S/14) y las compara con un banco de memoria de parches de cerebros sanos. La distancia en el espacio de características produce un mapa de anomalías por píxel. No se entrena nada: el banco de memoria se construye a partir de 50 exploraciones T2 de IXI, con campos de 1,5 T y 3 T, y se procesan todas las secciones (slices) de cada volumen.
+La arquitectura sigue el método AnomalyDINO (Damm et al., WACV 2025, arXiv:2405.14529): extrae representaciones de parches de la imagen con un backbone DINOv2 (`dinov2_vits14`) y compara cada parche de la imagen de entrada con un banco de memoria construido a partir de parches de cerebros sanos. De esa comparación se derivan el mapa de anomalías y la segmentación. No hay un entrenamiento supervisado de parámetros: la model card indica explícitamente que "no se entrena nada" y que el banco de memoria proviene de 50 exploraciones del dataset IXI en T2, a 1.5 T y 3 T.
 
-La entrada esperada es una MRI cerebral ponderada en T2, con el cráneo eliminado (skull-stripped) y en el espacio SRI24; el framework MIRTO se encarga de preparar las exploraciones en bruto. El método es determinista: la misma exploración produce siempre el mismo mapa. El modelo requiere además el backbone `dinov2_vits14` publicado en `soumickmj/MIRTO-backbones`. La innovación principal es el enfoque few-shot basado en parches con DINOv2, presentado en AnomalyDINO (Damm et al., WACV 2025).
+Profundizando en los detalles técnicos disponibles: la entrada debe ser MRI cerebral potenciada en T2, skull-stripped y en espacio SRI24 (MIRTO prepara los escaneos brutos); el método examina todas las slices; y la inferencia es determinista y repetible. Los ficheros asociados indican un tamaño de repo de 0,2 GB y los pesos suman 227 MB. No se proporcionan datos sobre número de tokens de entrenamiento ni composición del dataset de entrenamiento, ya que el método es few-shot sin entrenamiento de parámetros.
 
 ## Capacidades
 
-- Segmentación de anomalías en imágenes de MRI cerebral ponderada en T2.
-- Detección no supervisada basada en comparación con un banco de memoria de cerebros sanos (no requiere anotaciones de lesiones).
-- Procesamiento de todas las secciones de un volumen 3D.
-- Salida determinista y reproducible para una misma exploración.
-- Integración con el framework MIRTO para preparación de datos (skull-stripping, espacio SRI24) e inferencia.
-- No soporta tool calling, agentes ni capacidades multilingües (es un modelo de visión puro).
+- Detección de anomalías en MRI cerebral T2: produce un mapa de anomalías por exploración.
+- Segmentación de anomalías: genera una máscara de segmentación a partir del mapa.
+- Decisión por slice y por volumen: devuelve verdadero/falso tanto por corte como por exploración completa.
+- Procesamiento de todas las slices de la imagen, no solo de un corte puntual.
+- Inferencia determinista: la misma exploración produce siempre el mismo mapa.
+- Reproducibilidad with memoria de bancos sanos: el banco de memoria proviene de 50 scans sanos de IXI (T2, 1.5 T y 3 T).
+- Capacidades multilingües: no aplica (modalidad de imagen médica).
+- Tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Capacidades de thinking mode, visión genérica o audio: no aplica; es un modelo de segmentación de imagen médica.
 
 ## Casos de uso
 
-- Investigación en detección de anomalías cerebrales: el modelo genera mapas de anomalías sobre MRI T2 que investigadores pueden analizar para estudiar patrones de desviación respecto a cerebros sanos, sin necesidad de datos etiquetados de lesiones.
-- Pipelines de neuroimagen con MIRTO: se integra mediante `mirto infer --method anomalydino` para procesar lotes de exploraciones de forma reproducible en estudios longitudinales.
-- Validación de métodos few-shot: al ser una implementación de AnomalyDINO con banco de memoria fijo de 50 exploraciones IXI, sirve como línea base reproducible para comparar otros métodos de detección de anomalías.
-- Selección de casos para revisión: los mapas de anomalías pueden priorizar exploraciones que requieren inspección visual por parte de un especialista en un contexto de investigación.
-- Análisis de datos públicos de neuroimagen: al operar sobre MRI T2 en espacio SRI24, es adecuado para experimentos con conjuntos como IXI u otros volúmenes preprocesados de forma similar.
-- Desarrollo de herramientas de investigación clínica: el contenedor `MIRTO-containers` facilita el despliegue reproducible en entornos de laboratorio con todas las dependencias incluidas.
+- Detección temprana de anomalías cerebrales en investigación: el modelo compara cada parche con un banco de parches sanos y genera un mapa de anomalías y una segmentación, útil para revisiones pioneras de cohorts de MRI T2.
+- Triaje de estudios de imagen en pipelines de investigación: la salida booleana por slice y por volumen permite priorizar o descartar exploraciones sin revisión manual completa, al ser determinista y reproducible.
+- Control de calidad y reproducibilidad en laboratorios: al no entrenar parámetros y ser determinista, permite repetir inferencias y auditar resultados en estudios longitudinales.
+- Screening piloto con pocos datos: al ser un enfoque few-shot soportado por banco de memoria de solo 50 scans sanos, es adecuado para entornos con pocos ejemplos etiquetados.
+- Integración en MIRTO: el modelo se integra mediante los comandos `mirto weights fetch --method anomalydino` e `mirto infer --method anomalydino`, y puede desplegarse con el contenedor de MIRTO que incluye todo lo necesario.
+- Segmentación asistida en investigación clínica: la máscara de segmentación resultante puede servir como marca inicial para revisión manual o para análisis cuantitativos posteriores.
+- Estudio de cohortes en T2: el procesamiento de todas las slices y de volúmenes completos facilita la generación de mapas de anomalías por paciente en estudios a gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona resultados agregados en el repositorio de MIRTO (`docs/results.md`) y remite a los papers arXiv:2610.02136 y arXiv:2405.14529, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el artefacto pesa 227 MB en safetensors y el backbone DINOv2 ViT-S/14 es de tamaño reducido, por lo que cabe previsiblemente en GPU de consumo (estimación no confirmada por el autor).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo (ViT-S/14, 56,7 M de parámetros), aunque no hay datos oficiales.
-- Opciones de despliegue: framework MIRTO (`mirto weights fetch`, `mirto infer`) y el contenedor `soumickmj/MIRTO-containers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el fichero de pesos pesa 227 MB (56,7 M de parámetros), por lo que la inferencia cabe ampliamente en GPUs consumer; la memoria efectiva en tiempo de ejecución depende del volumen de la MRI, la resolución y el tamaño del banco de memoria, no disponible.
+- GPU recomendadas: no hay recomendaciones explícitas; por tamaño de pesos, cabe en GPUs consumer como RTX 3090/4090, y también en A100 o H100 para procesamiento por lotes.
+- ¿Cabe en consumer GPU? Sí, según el tamaño de pesos; la viabilidad exacta por VRAM en tiempo de ejecución no está documentada.
+- Opciones de despliegue: MIRTO (CLI) mediante `mirto weights fetch` y `mirto infer`, o el contenedor de MIRTO (`soumickmj/MIRTO-containers`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo de segmentación).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MIRTO-AnomalyDINO | 56,7 M | MRI T2 cerebral (parches de imagen) | No disponible | CC BY-SA 4.0 (banco de memoria) | Hugging Face (`soumickmj/MIRTO-AnomalyDINO`) |
-| AnomalyDINO original (dammsi) | No disponible | Imágenes generales / parches | No disponible | No disponible | GitHub (`dammsi/AnomalyDINO`) |
-| DINOv2 ViT-S/14 | No disponible | Parches de imagen | No disponible | Apache-2.0 | Hugging Face (`soumickmj/MIRTO-backbones`) |
+No se dispone de comparativas publicadas ni de modelos comparables en la información proporcionada. El método original AnomalyDINO (Damm et al., WACV 2025) y su implementación del autor son la referencia directa, pero no hay tablas comparativas de rendimiento en la información disponible.
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MIRTO-AnomalyDINO | 56,7 M (pesos) | No aplica (imagen) | No disponible | CC-BY-SA-4.0 (banco) / Apache-2.0 (código) | Hugging Face |
+| AnomalyDINO (autor original) | No disponible | No aplica | No disponible | No disponible | GitHub (dammsi/AnomalyDINO) |
+| Otros métodos de anomalía en MRI | No disponible | No aplica | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente investigador: no es un dispositivo médico y no debe emplearse para diagnóstico ni para decisiones de tratamiento.
-- Un mapa limpio no implica un cerebro sano; la ausencia de anomalías detectadas no descarta patología.
-- Licencia CC BY-SA 4.0 para el banco de memoria: implica obligaciones de atribución y compartir igual para obras derivadas; revisar compatibilidad para uso comercial.
-- Dependencia de la preparación de la entrada: requiere MRI T2 skull-stripped en espacio SRI24; entradas fuera de esa distribución pueden degradar los resultados.
-- El banco de memoria se limita a 50 exploraciones IXI (1,5 T y 3 T), lo que puede introducir sesgos respecto a otras poblaciones o protocolos de adquisición.
-- No hay información sobre sesgos demográficos ni sobre validación clínica.
-- Riesgo de falsos positivos y falsos negativos inherente a la detección no supervisada de anomalías; no se han publicado métricas de rendimiento en la información disponible.
+- Uso solo para investigación: la model card indica explícitamente "Research use only"; no debe usarse para diagnóstico clínico sin validación regulatoria.
+- Requisitos de entrada estrictos: necesita MRI cerebral potenciada en T2, skull-stripped y en espacio SRI24; MIRTO prepara los escaneos brutos, pero cualquier entrada fuera de ese formato invalida los resultados.
+- Dependencia del banco de memoria: el banco proviene de 50 scans sanos de IXI (T2, 1.5 T y 3 T); su representatividad limitada puede sesgar la detección en poblaciones, equipos o intensidades distintas.
+- Riesgo de falsos positivos/negativos: como cualquier método de detección no supervisada de anomalías, puede confundir variantes normales con anomalías; no hay métricas publicadas en la información disponible para cuantificarlo.
+- Licencia: el banco de memoria está bajo CC-BY-SA-4.0 (obliga a compartir adaptaciones bajo la misma licencia) y el código bajo Apache-2.0; verificar las obligaciones de atribución antes de uso comercial o derivado.
+- Determinismo: es una ventaja, pero implica que no adapta dinámicamente la salida a distribuciones nuevas sin cambios en el banco de memoria.
+- Idiomas: no aplica, pero no hay soporte multilingüe ni de texto.
+- No se publican cuantizaciones ni versiones optimizadas; no hay datos de latencia ni throughput.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/soumickmj/MIRTO-AnomalyDINO
-- Repositorio MIRTO: https://github.com/soumickmj/MIRTO
-- Contenedores MIRTO: https://huggingface.co/soumickmj/MIRTO-containers
-- Backbones MIRTO: https://huggingface.co/soumickmj/MIRTO-backbones
-- Código original de AnomalyDINO: https://github.com/dammsi/AnomalyDINO
+- Modelo en Hugging Face: https://huggingface.co/soumickmj/MIRTO-AnomalyDINO
+- Backbone requerido (dinov2_vits14): https://huggingface.co/soumickmj/MIRTO-backbones
+- Contenedor MIRTO: https://huggingface.co/soumickmj/MIRTO-containers
+- Código y documentación de MIRTO: https://github.com/soumickmj/MIRTO
+- Resultados de MIRTO: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/results.md
+- Código del método original: https://github.com/dammsi/AnomalyDINO
+- Paper AnomalyDINO (WACV 2025): https://arxiv.org/abs/2405.14529
 - Paper MIRTO: https://arxiv.org/abs/2610.02136
-- Paper AnomalyDINO: https://arxiv.org/abs/2405.14529

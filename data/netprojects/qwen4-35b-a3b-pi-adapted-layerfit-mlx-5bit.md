@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-5bit es una cuantizacion de 5 bits en formato MLX del modelo Qwen4-35B-A3B (arquitectura MoE, 35B de parametros totales y 3B activos) con el adaptador pi de Harness Hub ya fusionado en los pesos. Lo publica NetProjects, empresa de cuantizacion, el 23 de diciembre de 2026, y esta pensado para ejecutarse en Apple Silicon mediante el runtime de oMLX. El adaptador pi ajusta el modelo base para operar como motor del agente de programacion pi en todos los niveles de esfuerzo de razonamiento (low, high y xhigh).
+Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-5bit es una cuantizacion de 5 bits en formato MLX del modelo Qwen4-35B-A3B con el adaptador "pi" de Harness Hub fusionado en los pesos. Lo publica NetProjects en Hugging Face para Apple Silicon, con pesos de 41,9 GB y sin necesidad de cargar un adaptador aparte. El adaptador pi entrena al modelo para actuar como motor del agente de programacion pi en todos los niveles de esfuerzo de razonamiento (`low`, `high`, `xhigh`).
 
-La relevancia de este build es que permite llevar un modelo MoE de 35B a un Mac con memoria unificada gracias a la receta LayerFit: las rutas siempre activas (atencion, atencion lineal, expertos compartidos, hyper-connections) se mantienen en 8 bits y los expertos enrutados en 5 bits, con una tabla n-gram de 12,8 GB en 4 bits que puede mapearse en memoria. Los pesos ocupan 41,9 GB y no requieren adaptador separado. El pipeline declarado es image-text-to-text, por lo que admite entrada de texto e imagen, tool calling y la cabeza MTP.
+El modelo resuelve el despliegue local en Mac de un MoE de 35B parametros totales y 3B activos pensado para tareas de agente: codigo, uso de herramientas y razonamiento multi-paso. Los pesos resultantes pesan 41,9 GB y admiten mapeo en memoria para la tabla n-gram de 15,4 GB. Incluye entrada de texto e imagen, tool calling y la cabeza MTP.
+
+Es relevante por tres motivos: LayerFit aplica precision variable por capa para reducir el coste de memoria sin degradar tanto como una cuantizacion uniforme; fusiona el adaptador pi, por lo que no hay que gestionar un LoRA aparte; y esta construido especificamente sobre el runtime Qwen4 de oMLX 0.8.5 para Macs con memoria limitada, con offload de expertos MoE y de MTP a SSD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atencion lineal, expertos compartidos y hyper-connections |
+| Arquitectura | MoE tipo qwen4_moe con atencion, atencion lineal, expertos enrutados, expertos compartidos, hyper-connections y cabeza MTP |
 | Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
 | Parametros activos | 3B (segun el nombre del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5 bits en expertos enrutados; 8 bits en rutas siempre activas; 4 bits en tabla n-gram de 12,8 GB |
+| Tipos de cuantizacion | 5 bits (LayerFit): expertos enrutados a 5 bits; expertos compartidos y hyper-connections a 8 bits; atencion y atencion lineal a 6-8 bits segun capa; tabla n-gram a 5 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, libreria mlx (MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors para MLX (libreria `mlx`) |
+
+Tamano del repositorio: 81,4 GB. Tamano de los pesos descritos en la model card: 41,9 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con atencion lineal, expertos compartidos y hyper-connections. Sobre el se aplico el adaptador pi de Harness Hub (revision `a611deb0`), que entrena las 40 proyecciones de atencion y se fusiono sobre los pesos BF16 de Qwen4 (revision `e45bb952`, con pesos MTP actualizados) mediante W + (alpha/r)·B·A en float32. Despues, NetProjects aplico su receta LayerFit de cuantizacion selectiva por sensibilidad, con los mismos ajustes que su build Qwen4 LayerFit MLX 5-bit. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La base es Qwen4-35B-A3B de Qwen, un transformer MoE con 35B parametros totales y 3B activos, al que se anaden mecanismos de atencion lineal, hyper-connections y una cabeza de prediccion multi-token (MTP). Sobre los pesos BF16 de Qwen4 (revision `e45bb952`, con los pesos MTP actualizados) se fusiono el adaptador pi de Harness Hub (revision `a611deb0`) mediante la formula W + (alpha/r)·B·A en float32 en las 40 proyecciones de atencion que entrena, sin cambiar los token ids.
 
-Segun Harness Hub, el adaptador pi mantiene la precision del modelo base dentro del margen de ruido en cada nivel de esfuerzo, con entre un 9 y un 11% menos de tokens de salida en Terminal-Bench 2.1 y entre un 19 y un 33% menos en SWE-bench Pro, ademas de menos llamadas a herramientas por intento resuelto. La fidelidad del build cuantizado respecto al BF16 fusionado se midio con los mismos token ids: 92,4% de acuerdo top-1 y KL media de 0,027 en texto y codigo (24 ventanas, 7.488 posiciones), y 93,8% de acuerdo top-1 y KL media de 0,043 en respuestas de chat (12 prompts, 451 posiciones).
+La cuantizacion aplicada es LayerFit, la receta propia de NetProjects: mas bits donde la sensibilidad medida es alta y menos donde es baja. Los caminos siempre activos (expertos compartidos y hyper-connections) se mantienen a 8 bits, atencion y atencion lineal a 6-8 bits por capa y los expertos enrutados a 5 bits. La tabla n-gram de 15,4 GB se guarda a 5 bits y se puede mapear en memoria. Segun Harness Hub, sobre el modelo sin cuantizar el adaptador mantiene la precision dentro del margen de ruido con 9-11% menos tokens de salida en Terminal-Bench 2.1 y 19-33% menos en SWE-bench Pro, con menos llamadas a herramientas por intento resuelto.
 
 ## Capacidades
 
-- Generacion de texto y codigo con modo de razonamiento configurable en tres niveles: low, high y xhigh.
-- Entrada de imagen (pipeline image-text-to-text).
-- Tool calling y function calling, con uso de resultados de herramientas verificado en el paquete publicado.
-- Operacion como agente de programacion multi-paso dentro del agente pi, con menor consumo de tokens y de llamadas a herramientas.
-- Salida estructurada mediante xgrammar (dependencia incluida en el entorno de ejecucion).
-- Cabeza MTP (multi-token prediction) incluida en los pesos.
+- Generacion de texto y de codigo con soporte de razonamiento ajustado a los niveles `low`, `high` y `xhigh`.
+- Entrada multimodal de imagen y texto (`image-text-to-text`).
+- Tool calling y function calling; la model card confirma una llamada estructurada y el uso del resultado.
+- Comportamiento de agente de programacion multi-paso, optimizado para el agente pi de Earendil.
+- Cabeza MTP (multi-token prediction), con pesos actualizados y soporte de offload en oMLX.
+- Soporte de structured output mediante xgrammar en el runner incluido.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de programacion en local en un Mac: el modelo ejecuta el bucle de pi (lectura de archivos, edicion, ejecucion de comandos) con tool calling y modo de razonamiento ajustable, sin depender de API externa.
-- Asistencia sobre capturas de pantalla: al aceptar imagen y texto, puede responder preguntas sobre interfaces, diagramas o errores de terminal mostrados en una captura.
-- Generacion de codigo con salida estructurada: xgrammar permite forzar JSON o esquemas concretos en pipelines donde la salida debe parsearse sin ambiguedad.
-- Revisión de codigo en flujos locales: con el adaptador pi afinado para SWE-bench Pro y Terminal-Bench, es adecuado para tareas de parcheo y resolucion de issues en repositorios medianos.
-- Automatizacion de tareas de terminal: el modelo puede planificar y ejecutar secuencias de comandos mediante tool calling, con el nivel xhigh para pasos que requieren razonamiento largo.
-- Prototipado de agentes en Apple Silicon: sirve como banco de pruebas para desarrolladores que quieran evaluar comportamiento agentico en MLX antes de pasar a despliegues en servidor.
-- Extraccion de informacion de documentos con imagen: combinando entrada visual y salida estructurada para convertir formularios o tablas escaneadas en JSON.
+- Agente de programacion local en Mac: ejecutar pi sobre oMLX con el adaptador ya fusionado, sin gestionar LoRA aparte, para tareas de edicion y resolucion de issues.
+- Automatizacion de repositorios en un portatil Apple Silicon: el MoE de 3B activos mantiene coste por token bajo mientras la memoria en disco se gestiona con el mapeo de la tabla n-gram.
+- Analisis de capturas de pantalla y diagramas: la entrada de imagen permite pasar errores de compilacion, UML o disenos de interfaz junto con la instruccion de codigo.
+- Pipelines de structured output con xgrammar para extraccion de JSON y llamadas a herramientas en aplicaciones de backend.
+- Asistente de refactorizacion con reduccion de tokens: segun Harness Hub, el adaptador reduce 9-33% los tokens de salida en benchmarks de agente con la misma precision, lo que ahorra tiempo de generacion.
+- Investigacion y educacion: evaluar cuantizacion LayerFit comparando la salida local contra el BF16 fusionado (92,4% de coincidencia top-1 en texto y codigo).
+- Despliegue en Macs con menos memoria: usando `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX, los expertos y la cabeza MTP se descargan a SSD.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por Harness Hub corresponden al modelo sin cuantizar bajo pi; NetProjects indica que no ha evaluado el build cuantizado en esos benchmarks.
+| Prueba | Posiciones | Coincidencia top-1 | KL media (top-64) |
+|---|---|---|---|
+| Texto y codigo (24 ventanas) | 7.488 | 92,4% | 0,027 |
+| Respuestas de chat (12 prompts) | 451 | 93,8% | 0,043 |
 
-| Benchmark | Resultado del adaptador pi (BF16) | Nota |
-|---|---|---|
-| Terminal-Bench 2.1 | Misma precision que el base dentro del ruido; 9-11% menos tokens de salida | Datos de Harness Hub |
-| SWE-bench Pro | Misma precision que el base dentro del ruido; 19-33% menos tokens de salida | Datos de Harness Hub |
-| Fidelidad frente a BF16 fusionado (texto y codigo) | 92,4% acuerdo top-1; KL media 0,027 | 24 ventanas, 7.488 posiciones |
-| Fidelidad frente a BF16 fusionado (chat) | 93,8% acuerdo top-1; KL media 0,043 | 12 prompts, 451 posiciones |
-
-No se han publicado resultados de benchmarks del build cuantizado en la informacion disponible.
+Estos datos comparan los pesos cuantizados con el modelo BF16 fusionado, usando los mismos token ids. El autor no ha hecho benchmarks de tareas sobre el build cuantizado. Los datos de ahorro de tokens del adaptador (9-11% en Terminal-Bench 2.1 y 19-33% en SWE-bench Pro) los aporta Harness Hub y corresponden al modelo sin cuantizar.
 
 ## Requisitos de hardware
 
-- Pesos de 41,9 GB en disco; el repositorio completo ocupa 81,4 GB. La tabla n-gram de 12,8 GB en 4 bits puede mapearse en memoria, lo que reduce la presion de RAM.
-- Plataforma objetivo: Apple Silicon con runtime MLX. No hay builds para CUDA en este repositorio (existe una variante GGUF para llama.cpp).
-- Memoria unificada estimada: al menos 48 GB para cargar los pesos sin offload; en Macs mas pequenos el autor indica que funcionan las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX.
-- Despliegue: oMLX 0.8.5 (Homebrew, tap `jundot/omlx/omlx`) o el runner offline `run_qwen4.py` incluido en el repositorio, con dependencias `transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0` y `torchvision==0.29.2`.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: los pesos son 41,9 GB, mas el margen del runtime (unificada en Apple Silicon).
+- Destinatario: Apple Silicon (series M, mac). No es un formato para GPU Nvidia; aqui "GPU recomendada" no aplica.
+- En Macs con menos memoria unificada que los pesos, los parametros `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX permiten descargar expertos MoE y la cabeza MTP a SSD.
+- Software: oMLX 0.8.5 (instalacion Homebrew `jundot/omlx/omlx`) con el runtime Qwen4; runner offline `run_qwen4.py`.
+- Dependencias de procesador del runner: `transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0`, `torchvision==0.29.2`.
+- Latencia y throughput: no disponibles; el autor no publica cifras.
+- Otras opciones de despliegue: el repositorio no esta preparado para vLLM, llama.cpp ni Ollama; hay builds GGUF del mismo modelo, pero con adaptador pi, en otro repo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Cuantizacion | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (pi-adapted LayerFit MLX 5-bit) | 35B totales / 3B activos | no disponible | 5 bits (8 bits rutas activas) | apache-2.0 | MLX, Apple Silicon |
-| netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit | 35B / 3B | no disponible | 4 bits | apache-2.0 | MLX, Apple Silicon |
-| netprojects/Qwen4-35B-A3B-pi-adapted-MLX-8bit | 35B / 3B | no disponible | 8 bits | apache-2.0 | MLX, Apple Silicon |
-| netprojects/Qwen4-35B-A3B-pi-adapted-GGUF | 35B / 3B | no disponible | GGUF (no especificada) | apache-2.0 | llama.cpp |
-| harness-hub/Qwen4-35B-A3B-pi-adapted | 35B / 3B | no disponible | BF16 | apache-2.0 | General |
-
-Las variantes 2.5-bit, 3-bit, 4-bit, 6-bit y 8-bit del mismo modelo permiten ajustar el equilibrio entre memoria y fidelidad; el autor recomienda el 5-bit como punto medio con 41,9 GB. No se dispone de datos de comparacion con modelos de otras familias en la informacion proporcionada.
+| Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-5bit (este) | 35B totales / 3B activos | 5 bits LayerFit, pesos 41,9 GB | MLX safetensors | Apache 2.0 | Con adaptador pi fusionado, runtime oMLX |
+| Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit | 35B / 3B | 4 bits LayerFit | MLX safetensors | Apache 2.0 | Mas compacto, misma familia y adaptador |
+| Qwen4-35B-A3B-pi-adapted-GGUF | 35B / 3B | GGUF | GGUF | Apache 2.0 | Para llama.cpp, con archivo de imagen |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | sin cuantizar | BF16 | Apache 2.0 | Sin adaptador de agente |
+| harness-hub/Qwen4-35B-A3B-pi-adapted | 35B / 3B | sin cuantizar | BF16 + adaptador | Apache 2.0 | Modelo base del que parte este build |
 
 ## Limitaciones y advertencias
 
-- La fidelidad del cuantizado respecto al BF16 es del 92-94% de acuerdo top-1, por lo que un 6-8% de las predicciones difieren del modelo original; en tareas sensibles conviene validar con el BF16 o el 8-bit.
-- Los benchmarks de Terminal-Bench 2.1 y SWE-bench Pro son del adaptador sin cuantizar; no hay medicion del build de 5 bits en esas tareas.
-- El recuento de parametros (35B/3B) procede del nombre del modelo y no ha sido verificado por Hugging Face.
-- No se dispone de informacion sobre idiomas soportados ni sobre sesgos conocidos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declara no estar afiliado a Alibaba Group, al equipo Qwen, a Harness Hub ni a Earendil; "LayerFit" es marca registrada de NetProjects.
-- El despliegue requiere el runtime de oMLX y versiones concretas de dependencias; no es un formato portable a vLLM o TGI en esta variante.
-- El modelo esta afinado para el agente pi; su comportamiento fuera de ese bucle de herramientas puede diferir del Qwen4 base.
+- Destinado a Apple Silicon con MLX; no se puede ejecutar en GPU Nvidia sin conversion.
+- El lector debe tener en cuenta que el recuento de parametros no esta verificado por el repo y que este no publica benchmarks de tareas sobre los pesos cuantizados, solo coincidencia top-1 y KL frente al BF16.
+- Riesgo de alucinacion no medido; como cualquier modelo de codigo y agente, requiere verificacion de la salida.
+- Idiomas soportados no declarados en la ficha.
+- La tabla n-gram de 15,4 GB y el offload a SSD implican que en Macs con poca memoria la latencia puede ser sensiblemente mayor; no hay cifras publicadas.
+- Requiere el runtime especifico Qwen4 de oMLX 0.8.5 y las dependencias exactas listadas; versiones distintas no estan soportadas por el autor.
+- Licencia Apache 2.0 compatible con uso comercial, pero el autor advierte que no tiene afiliacion con Alibaba, Qwen, Harness Hub ni Earendil.
+- Las builds alternativas (4 bits, GGUF, otros adaptadores) no son intercambiables: el adaptador pi esta fusionado y condiciona el comportamiento de agente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-5bit
-- Modelo base adaptado: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
-- Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Agente pi: https://github.com/earendil-works/pi
-- Receta LayerFit: https://github.com/internet-projects/layerfit
-- Build sin adaptador (LayerFit MLX 5-bit): https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit
+- Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-5bit
+- Modelo base con adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
+- Qwen4-35B-A3B base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio del agente pi: https://github.com/earendil-works/pi
+- Repositorio de LayerFit: https://github.com/internet-projects/layerfit
 - Guia de ejecucion de Qwen4: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
-- Variante 2.5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-2.5bit
-- Variante 3-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-3bit
-- Variante 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit
-- Variante 6-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-MLX-6bit
-- Variante 8-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-MLX-8bit
-- Variante GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
-- Adaptador OpenCode (LayerFit MLX 4-bit): https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit
-- Adaptador OpenCode (GGUF): https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF
-- Adaptador Hermes (LayerFit MLX 4-bit): https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit
-- Adaptador Hermes (GGUF): https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF
-- Sitio de NetProjects: https://netprojects.com
+- Builds alternativas:
+  - 2.5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-2.5bit
+  - 3-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-3bit
+  - 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit
+  - 6-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-MLX-6bit
+  - 8-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-MLX-8bit
+  - GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
+  - OpenCode 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit
+  - OpenCode GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF
+  - Hermes 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit
+  - Hermes GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF
+- Web de NetProjects: https://netprojects.com

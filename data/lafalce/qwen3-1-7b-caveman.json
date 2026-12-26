@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "lafalce/qwen3-1.7b-caveman",
+  "slug": "lafalce-qwen3-1-7b-caveman",
+  "author": "lafalce",
+  "url": "https://huggingface.co/lafalce/qwen3-1.7b-caveman",
+  "created_at": "2026-12-26T16:59:35.000Z",
+  "updated_at": "2026-12-26T17:07:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "transformers",
+    "lora",
+    "sft",
+    "qwen3",
+    "reasoning",
+    "chain-of-thought",
+    "efficient-reasoning",
+    "concise",
+    "caveman",
+    "math",
+    "conversational",
+    "text-generation",
+    "en",
+    "dataset:databricks/databricks-dolly-15k",
+    "dataset:sahil2801/CodeAlpaca-20k",
+    "dataset:openai/gsm8k",
+    "arxiv:2505.09388",
+    "arxiv:2106.09685",
+    "arxiv:2110.14168",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:adapter:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "model-index",
+    "co2_eq_emissions",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 69952204,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Math word problems, reasoning on",
+      "dataset": "GSM8K",
+      "metric": "Accuracy (%)",
+      "value": 87.9
+    },
+    {
+      "task": "Math word problems, reasoning on",
+      "dataset": "GSM8K",
+      "metric": "Mean output tokens per question",
+      "value": 650
+    },
+    {
+      "task": "Math word problems, reasoning off",
+      "dataset": "GSM8K",
+      "metric": "Accuracy (%)",
+      "value": 62.1
+    },
+    {
+      "task": "Math word problems, reasoning off",
+      "dataset": "GSM8K",
+      "metric": "Mean output tokens per question",
+      "value": 105
+    }
+  ],
+  "sources": []
+}

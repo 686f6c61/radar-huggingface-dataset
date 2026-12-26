@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "adityasoni17/Qwen3.5-4B-OpenSWE-Critic",
+  "slug": "adityasoni17-qwen3-5-4b-openswe-critic",
+  "author": "adityasoni17",
+  "url": "https://huggingface.co/adityasoni17/Qwen3.5-4B-OpenSWE-Critic",
+  "created_at": "2026-12-26T18:47:51.000Z",
+  "updated_at": "2026-12-26T18:50:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5_critic",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205753857,
+  "parameters_human": "4.21B",
+  "storage_bytes": 8424365128,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

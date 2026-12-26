@@ -2,107 +2,135 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Radiance-Omni es un paquete de cuantizacion y despliegue del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4 desarrollado por el equipo Qwen. El autor rkcth lo distribuye como archivos `.omni` v1.0 de un solo fichero, verificables y listos para usar con el motor de inferencia Radiance Omni, que a su vez se construye sobre el proyecto upstream StillDeadcode/radiance.
+Qwen4-35B-A3B-Radiance-Omni es una distribucion cuantizada y empaquetada del modelo MoE Qwen4-35B-A3B (35.000 millones de parametros totales con 3.000 millones activos), publicada por el usuario rkcth dentro del proyecto Radiance Omni v3.2.0. No es un modelo entrenado desde cero, sino un paquete de inferencia autocontenido en formato propietario `.omni` v1.0 que integra los pesos SuperQuant RCO-4.3 del modelo base, la variante multimodal DFlash2 (vision) y una capa de herramientas nativas en C++ (`omni_5`).
 
-El modelo resuelve el problema de desplegar un MoE de 35.000 millones de parametros con vision en hardware AMD (ROCm/RDNA4) con un formato empaquetado que incluye pesos cuantizados en Superquant RCO-4.3 (`IQ4.3R-RCO`, 4,30 bpw en expertos), un drafter de decodificacion especulativa DFlash2, perfiles de vectores de control HATS y valores por defecto de muestreo e inferencia. Es relevante porque combina cuantizacion mixta calibrada con Hessian, decodificacion especulativa y control de estilo por peticion en un unico contenedor autocontenido, con dos variantes de precision de PLE (BF16 y FP8) para ajustarse a distintos presupuestos de RAM.
+El problema que resuelve es el despliegue eficiente de un modelo multimodal de 35B en GPUs de consumo y en aceleradores AMD RDNA4 y NVIDIA Ada/Blackwell: reduce el repositorio a ficheros unicos de 41,64 GiB (FP8-PLE) o 60,71 GiB (BF16-PLE), aplica una KV cache asimetrica `i6-4r` de 3,79 KiB por token y tarjeta, y anade perfiles de generacion (auto, auto_uncensored, prose_en, prose_de) y actualizaciones delta de 7,37 MiB.
 
-El repositorio ocupa 44,7 GB e incluye dos ficheros `.omni` (60,72 GiB con PLE en BF16 y 41,64 GiB con PLE en FP8), ambos con licencia Apache-2.0 heredada del modelo base.
+Es relevante ahora porque demuestra cuantizacion agresiva con perdida de calidad medida (KLD True-BF16 de 0,000254 en AMD y 0,000280 en NVIDIA, con 6/6 aciertos en NIAH de 32K, 64K y 128K) y porque elimina procesos Python intermedios en las llamadas a herramientas, lo que permite despliegues con menor sobrecoste de latencia. El modelo se publico el 20 de diciembre de 2026 y se actualizo el 26 de diciembre de 2026; cuenta con 0 descargas y 0 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) sobre transformer, con torre de vision; cuantizacion trellis mixta calibrada con Hessian (Superquant RCO-4.3) |
-| Parametros totales | 35B (segun el identificador del modelo base Qwen4-35B-A3B) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun el identificador del modelo base) |
-| Longitud de contexto | 32K en las evaluaciones publicadas (contexto maximo del modelo base no disponible) |
-| Tipos de cuantizacion | Superquant RCO-4.3 (`IQ4.3R-RCO`): 4,30 bpw en expertos, tronco y `lm_head` en int8 rotado, torre de vision en BF16; PLE en BF16 o FP8 segun variante; cache KV en int8 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.omni` v1.0 / v3.0.0 (contenedor autocontenido de un solo fichero; no se indica si expone safetensors o GGUF internamente) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de vision; cuantizacion SuperQuant RCO-4.3; KV asimetrica `i6-4r`; decodificacion especulativa DFlash2 |
+| Parametros totales | 35.000 millones (35B), segun el nombre del modelo base Qwen/Qwen4-35B-A3B |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | No disponible de forma explicita; los benchmarks y pruebas NIAH cubren 16K, 32K, 64K y 128K; la KV cache soporta 1.048.744 tokens en 4,30 GiB por tarjeta |
+| Tipos de cuantizacion | SuperQuant RCO-4.3 con dos variantes de PLE (BF16-PLE y FP8-PLE); pesos en formato propietario `.omni` v1.0 con cuantizacion IQ4R-v4 / GPTQ / TRELLIS; KV cache `i6-4r` (asimetrica) |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas; incluye perfiles de prosa en ingles y aleman: `prose_en`, `prose_de`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.omni` v1.0 (bundle unico autocontenido de 41,64 GiB o 60,71 GiB) y `.omnipatch` (actualizador delta de 7,37 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE de 35.000 millones de parametros con aproximadamente 3.000 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. Esta distribucion incorpora una torre de vision (pipeline `image-text-to-text`), por lo que admite entradas de imagen y texto. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO sobre el modelo base.
+El modelo sigue la arquitectura MoE del base Qwen4-35B-A3B, con 35B de parametros totales y 3B activos por token, y anade la torre de vision de la variante RadixArk/Qwen4-35B-A3B-Dflash2. Sobre ese base, el autor aplica una capa de cuantizacion SuperQuant RCO-4.3 que comprime los pesos a formato `.omni` y sustituye la cache KV estandar por una variante asimetrica `i6-4r` que reduce el consumo a 3,79 KiB por token y tarjeta, un factor de 2,80x respecto a BF16.
 
-La aportacion tecnica de esta distribucion es el empaquetado y la cuantizacion: los pesos de los expertos se cuantizan a 4,30 bits por peso mediante trellis mixto calibrado con informacion de Hessian (`IQ4.3R-RCO`), el tronco y la cabeza de salida se mantienen en int8 rotado y la torre de vision en BF16. Cada fichero `.omni` incrusta ademas el drafter de difusion por bloques RadixArk/Qwen4-35B-A3B-Dflash2 para decodificacion especulativa, perfiles de vectores de control HATS v3.0.0 (`auto` y `auto_uncensored`), cache KV en int8 y valores de muestreo por defecto (T=0,6, top_p=0,95, top_k=20). La integridad del contenedor se verifica con `omni-cvec verify <fichero>.omni --full`.
+La innovacion tecnica principal es el *runtime* Radiance Omni v3.2.0: implementa las herramientas internas `omni_5` en C++ nativo (0 procesos proxy en Python y 38.416 KB de documentacion asociada), incorpora decodificacion especulativa DFlash2 con una tasa de aceptacion del 68,19 %, y anade una cache de prefijos de KV en GPU con un 75,36 % de aciertos. El paquete incluye cuatro perfiles de generacion por peticion (auto, auto_uncensored, prose_en, prose_de) y actualizaciones delta sin redescargar los 41-61 GiB completos. No se detalla en la informacion la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; estos datos pertenecen al modelo base y no se han publicado en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con perfiles de razonamiento, codigo, matematicas y formato activados automaticamente en el modo `auto`.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de vision en BF16.
-- Soporte de tool calling y function calling, evaluado con BFCL Tools (400 casos).
-- Razonamiento matematico y resolucion de problemas competitivos, evaluado con AIME 2024+2025.
-- Generacion de codigo, evaluada con BigCodeBench-Hard y LiveCodeBench v6.
-- Seguimiento de instrucciones con formato estricto, evaluado con IFEval Strict.
-- Decodificacion especulativa integrada mediante el drafter DFlash2, que reduce truncamientos a 16K y el total de tokens generados.
-- Control de estilo por peticion mediante vectores de control HATS: modo `auto` por defecto, modo `auto_uncensored` (proyeccion estatica de rechazo de rango 2, capas 8 a 33, escala 1,0) y modo sin guiado (`control_vector: false`).
-- Suite de herramientas de coprocesador offline opcional (`omni_math`, `omni_sym`, `omni_lua`, `omni_kb_search`, `omni_kb_get`) mediante `radiance-omni-proxy`.
+- Generacion de texto, razonamiento y matematicas: obtiene 88,33 % en AIME en la certificacion sealed-vault de 1.324 preguntas.
+- Codigo y seguimiento de instrucciones: 84,10 % estricto / 88,17 % laxo en IFEval.
+- Vision e imagen-a-texto: pipeline declarado `image-text-to-text`, con torre de vision integrada.
+- Llamada a herramientas (*tool calling*) nativa con `omni_5` en C++, sin procesos proxy en Python y sin descriptores de fichero filtrados (0 leaked FDs en las 3 pruebas).
+- Razonamiento multi-paso y uso como agente: soporta llamadas encadenadas a herramientas dentro del runtime.
+- Contexto largo verificado: 6/6 aciertos en pruebas NIAH de 32K, 64K y 128K.
+- Multilingue parcial: perfiles especificos de prosa en ingles y aleman, ademas del perfil por defecto.
+- Decodificacion especulativa DFlash2 activa por defecto, con 68,19 % de aceptacion.
+- Modos de generacion configurables por peticion (`auto`, `auto_uncensored`, `prose_en`, `prose_de`), con el objetivo de ajustar estilo y filtrado.
+- Ejecucion verificada en doble proveedor: AMD ROCm/RDNA4 y NVIDIA Blackwell sm_120.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 32K tokens de contexto en las pruebas publicadas, suficiente para historiales largos y documentos de soporte adjuntos, con tool calling para consultar sistemas internos.
-- Generacion de codigo en produccion: soporta tool calling y obtiene un 56,00% en LiveCodeBench v6 y un 29,05% en BigCodeBench-Hard, por lo que es adecuado para asistentes de codigo integrados en pipelines de CI/CD que necesitan ejecutar herramientas y razonar sobre repositorios.
-- Razonamiento matematico y analisis tecnico: con un 85,00% en AIME 2024+2025, sirve para tutoria de matematicas, verificacion de derivaciones y resolucion de problemas cuantitativos donde se requiere cadena de razonamiento.
-- Despliegue en estaciones de trabajo AMD: el contenedor Docker para ROCm/RDNA4 y la variante FP8 PLE (41,64 GiB, 32 GB+ de RAM) permiten ejecutar el modelo en GPUs Radeon AI PRO R9700 con 16 a 32 GB de VRAM y `tp: 1` o `tp: 2`.
-- Asistentes multimodales sobre documentos: al aceptar imagen y texto, puede extraer informacion de capturas, diagramas o formularios y responder preguntas sobre ellos en el mismo flujo conversacional.
-- Generacion creativa con control de estilo: el perfil `auto_uncensored` por peticion permite escenas de ficcion o contenido sensible sin reiniciar el servidor ni afectar a otras peticiones, util en plataformas de escritura creativa.
-- Evaluacion y benchmarking reproducible: el contenedor incluye verificacion de integridad y valores de muestreo fijados (T=0,6, seed=42), lo que facilita comparar resultados entre ejecuciones y hardware.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (hasta 128K verificados) y KV cache de 1.048.744 tokens en 4,30 GiB por tarjeta, lo que permite mantener sesiones extensas con historial completo y varias conversaciones concurrentes (hasta 8 en las pruebas de throughput).
+- Generacion de codigo en produccion con agentes: soporta tool calling nativo en C++ con 0 procesos proxy, de modo que puede integrarse en pipelines de CI/CD y en flujos de parcheo automatico sin capas intermedias de Python que anadan latencia.
+- Asistentes sobre documentos e imagenes: el pipeline `image-text-to-text` permite extraer y razonar sobre tablas, capturas y PDFs escaneados, combinando vision con llamadas a herramientas para consultar bases de datos o APIs internas.
+- Razonamiento matematico supervisado: con 88,33 % en AIME, es adecuado para tutoria de problemas de competicion y para verificacion de pasos con trazas intermedias.
+- Soporte a la investigacion en modelos MoE cuantizados: el repositorio incluye certificacion de calidad (1.324 preguntas, KLD True-BF16 de 0,000254-0,000280) y comparativa de velocidad, lo que permite reproducir experimentos de cuantizacion en RDNA4 y Blackwell.
+- Servidores de codigo o chat en hardware de gama alta de consumo: con la variante FP8-PLE (41,64 GiB) se despliega en configuraciones de 2x R9700 o en GPUs de 48 GB, y el perfil auto mantiene el comportamiento por defecto sin ajustes manuales.
+- Procesamiento por lotes con alta concurrencia: las metricas de 775,37 tok/s con concurrencia 4 y 984,36 tok/s con concurrencia 8 lo hacen apto para generacion masiva de resumenes o clasificacion de contenido.
+- Flujos editoriales en ingles y aleman: los perfiles `prose_en` y `prose_de` permiten seleccionar estilo de redaccion por peticion sin cargar un modelo distinto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en QualityBench v3.0.0 (N=1.324, T=0,6, seed=42, max_tokens=16384, 32K de contexto, 2x AMD Radeon AI PRO R9700 gfx1201, 2x tp=1, c=8/GPU, variante BF16 PLE):
+Datos publicados en la model card (certificacion Sealed-Vault QualityBench, N = 1.324):
 
-| Benchmark (N) | Stock (`off`) | Radiance Omni v3.0.0 | Ganancia relativa |
-|---|---:|---:|---:|
-| AIME 2024+2025 (60) | 83,33% (50/60) | 85,00% (51/60) | +2,00% |
-| BFCL Tools (400) | 91,25% (365/400) | 90,00% (360/400) | -1,37% |
-| IFEval Strict (541) | 84,47% (457/541) | 83,18% (450/541) | -1,53% |
-| BigCodeBench-Hard (148) | 25,68% (38/148) | 29,05% (43/148) | +13,12% |
-| LiveCodeBench v6 (175) | 49,14% (86/175) | 56,00% (98/175) | +13,96% |
-| Macro 5 suites (1.324) | 66,77% | 68,65% | +2,82% |
-| Micro 5 suites (1.324) | 75,23% (996/1.324) | 75,68% (1.002/1.324) | +0,60% |
-| Truncamientos a 16K | 76 | 12 | -84,21% |
-| Tokens totales generados | 3.090.070 | 2.222.310 | -28,08% |
-| Tiempo total (2x R9700) | 1.967 s | 1.602 s | -18,56% |
+| Benchmark | Resultado |
+|---|---|
+| Macro-5 | 68,80 % |
+| Micro-5 | 75,60 % (1.001/1.324) |
+| AIME | 88,33 % |
+| IFEval Strict | 84,10 % |
+| IFEval Loose | 88,17 % |
+| Truncamientos cliente 16K | 0 / 1.324 |
+| Respuestas vacias (`vis=0`) | 0 / 1.324 |
+| KLD True-BF16 (AMD RDNA4) | 0,000254 (1,0002x PPL) |
+| KLD True-BF16 (NVIDIA Blackwell sm_120) | 0,000280 (1,0004x PPL) |
+| NIAH 32K/64K/128K | 6 / 6 |
+| Pruebas `omni_5` nativas | 3 / 3, 0 leaked FDs |
 
-No se han publicado resultados de benchmarks del modelo base Qwen4-35B-A3B sin cuantizar en la informacion disponible.
+Rendimiento de inferencia (BetterBench 26.12.2.2, 2x R9700, TP=2, KV `i6-4r`, `checkpoint-interval=2048`):
+
+| Metrica | Valor |
+|---|---|
+| Throughput `c=1` | 358,30 tok/s (+3,19 %) |
+| Throughput `c=4` | 775,37 tok/s (+15,76 %) |
+| Throughput `c=8` | 984,36 tok/s (+10,36 %) |
+| Prefill 8K | 12.240 tok/s (+1,50 %) |
+| Prefill 64K | 12.114 tok/s (+2,81 %) |
+| Capacidad KV | 1.048.744 tokens en 4,30 GiB/tarjeta |
+| Consumo KV | 3,79 KiB/token/tarjeta (2,80x menor que BF16) |
+| Throughput sostenido del benchmark | 1.030,2 tok/s |
+| Aceptacion DFlash2 | 68,19 % |
+| Acierto cache de prefijos KV en GPU | 75,36 % |
+
+Comparativas internas declaradas: supera a Stock (66,78 % Macro-5, +2,02 pp) y a la version v3.1.0 Post-Fix Micro-5 (75,00 %, +8 aciertos), con empate exacto en AIME e IFEval Strict; frente a v3.1.0 70,46 % las diferencias no son significativas (McNemar exacto, p = 0,1957). No hay datos de MMLU ni HumanEval en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM recomendada: 16 a 32 GB o mas, con `tp: 1` o `tp: 2` segun la variante.
-- RAM del sistema: 64 GB o mas para la variante BF16 PLE (60,72 GiB); 32 GB o mas para la variante FP8 PLE (41,64 GiB).
-- GPU recomendadas: AMD Radeon AI PRO R9700 (gfx1201, RDNA4) con ROCm, que es el hardware usado en las evaluaciones publicadas. No se documentan requisitos para GPUs NVIDIA (A100, H100, RTX 4090) en la informacion disponible.
-- Cabe en GPU de consumo: no hay datos especificos para GPUs de consumo; el requisito minimo documentado es de 16 a 32 GB de VRAM en GPUs AMD RDNA4.
-- Opciones de despliegue: Radiance Omni (binario nativo `radiance --config radiance.yaml` o imagen Docker `ghcr.io/rkcth/radiance-omni:latest` con `--device /dev/kfd --device /dev/dri` para ROCm), mas el proxy opcional `radiance-omni-proxy` para la suite de herramientas offline. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no se publican cifras de latencia por token; si se documenta el tiempo total de la suite de evaluacion (1.602 s frente a 1.967 s en modo stock con 2x R9700) y una reduccion del 28,08% en tokens generados.
+- Variante FP8-PLE: fichero `.omni` de 41,64 GiB; necesita aproximadamente 44-48 GB de memoria de GPU o reparto en tensor paralelo de 2 tarjetas.
+- Variante BF16-PLE: fichero `.omni` de 60,71 GiB; requiere 64 GB o mas de VRAM o TP=2 en dos tarjetas de 32 GB o superior.
+- GPUs verificadas: AMD RDNA4 (Radeon R9700 en configuracion 2x, TP=2) y NVIDIA Blackwell sm_120; las etiquetas del repositorio declaran compatibilidad con AMD ROCm/RDNA4 y NVIDIA Ada/Blackwell.
+- GPU de consumo: no hay datos publicados de ejecucion en una RTX 4090 o similar; por tamano de pesos (41,64 GiB en FP8-PLE) no cabe en una tarjeta de 24 GB sin reparto.
+- KV cache: 3,79 KiB por token y tarjeta, con 4,30 GiB de presupuesto por tarjeta para 1.048.744 tokens.
+- Despliegue: runtime propio Radiance Omni v3.2.0 con instalador (`install.sh --native --version v3.2.0`) y binario C++ `omni_5`; actualizacion en caliente mediante `radiance-omni update --apply qwen4`.
+- Opciones de servidores compatibles (vLLM, llama.cpp, Ollama, TGI): no disponibles; el formato `.omni` requere el runtime Radiance Omni.
+- Latencia y throughput: 358,30 tok/s con concurrencia 1, 775,37 tok/s con concurrencia 4 y 984,36 tok/s con concurrencia 8 en 2x R9700; prefill de 12.240 tok/s a 8K y 12.114 tok/s a 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Radiance-Omni (esta ficha) | 35B totales, ~3B activos (MoE) | 32K en evaluaciones | Macro 68,65%, LiveCodeBench v6 56,00%, AIME 85,00% | Apache-2.0 | Hugging Face, formato `.omni` |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales, ~3B activos (MoE) | no disponible | no disponible sin cuantizar | Apache-2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (drafter especulativo) |
+| Qwen4-35B-A3B-Radiance-Omni (este) | 35B totales / 3B activos | Hasta 128K verificados | Macro-5 68,80 %; Micro-5 75,60 %; AIME 88,33 % | Apache 2.0 | Hugging Face, formado `.omni` + runtime Radiance Omni |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Referencia de calidad; la version "Stock" comparada en la ficha obtiene 66,78 % Macro-5 | No disponible en esta ficha | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos | No disponible | Variante con vision y DFlash2 usada como base | No disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de otros modelos de la misma categoria (mismo tamano MoE o misma tarea multimodal) en la informacion proporcionada para una comparativa cuantitativa.
+No se han publicado comparativas frente a alternativas de otros proveedores con el mismo tamano en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo base Qwen4-35B-A3B puede presentar sesgos heredados de sus datos de entrenamiento; no se documenta un analisis de sesgos en la informacion disponible.
-- Riesgo de alucinacion propio de los modelos generativos: los benchmarks muestran un 90,00% en BFCL Tools y un 83,18% en IFEval Strict, lo que implica que una fraccion no despreciable de respuestas con herramientas o formato estricto falla.
-- El modo `auto_uncensored` desactiva la proyeccion de rechazo en capas 8 a 33 para la peticion que lo solicita; su uso en produccion requiere controles de contenido propios, ya que el modelo puede generar material que en modo normal rechazaria.
-- El contexto documentado en las evaluaciones es de 32K tokens; no se especifica el contexto maximo del modelo base, por lo que no debe asumirse una ventana mayor.
-- Los idiomas soportados no estan documentados; no se puede garantizar calidad multilingue fuera del ingles y el chino sin evaluacion propia.
-- La licencia Apache-2.0 permite uso comercial, pero el contenedor depende de componentes de terceros (Radiance Omni, Radiance upstream, DFlash2) cuyas condiciones deben verificarse por separado.
-- El despliegue esta orientado a AMD ROCm/RDNA4; no hay soporte documentado para CUDA, lo que limita su uso en infraestructura NVIDIA.
-- La cuantizacion a 4,30 bpw en expertos y el tronco en int8 introducen perdida de precision frente al modelo base; no se publican metricas del modelo sin cuantizar para cuantificar esa perdida.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
+- Es una cuantizacion de terceros: la calidad depende del proceso SuperQuant RCO-4.3 y, aunque la KLD medida es baja (0,000254-0,000280), puede degradar tareas fuera de los benchmarks publicados.
+- El formato `.omni` v1.0 es propietario y solo lo carga el runtime Radiance Omni; no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y ata el despliegue al proyecto del autor.
+- La model card no declara lista de idiomas; el soporte multilingue esta documentado solo en forma de perfiles `prose_en` y `prose_de`, no como cobertura verificada de idiomas.
+- No hay datos de sesgos, datos de entrenamiento, composicion del dataset ni procesos de alineacion (RLHF/DPO) en la informacion disponible, lo que impide auditar el comportamiento etico del base.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones especificas de factualidad ni de tasas de alucinacion.
+- La variante `auto_uncensored` relaja el filtrado de contenido; su uso en produccion exige politicas de moderacion propias.
+- El repositorio pesa 219,8 GB y los ficheros individuales son de 41,64 y 60,71 GiB; el almacenamiento y la transferencia son considerables.
+- El modelo se publico hace seis dias y tiene 0 descargas y 0 likes; no existe validacion independiente de la comunidad.
+- El uso comercial esta amparado por Apache 2.0, pero la licencia del modelo base no se detalla en esta ficha y debe verificarse en Qwen/Qwen4-35B-A3B.
+- El repositorio declara la modelo como `image-text-to-text`, pero no se publican benchmarks de vision en la informacion disponible.
+- La ejecucion en GPU de consumo no esta verificada; no hay datos para tarjetas de 24 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-Omni
+- Modelo en Hugging Face: https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-Omni
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter especulativo: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Variante DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Repositorio Radiance Omni: https://github.com/rkcth/radiance-omni
-- Motor upstream Radiance: https://codeberg.org/StillDeadcode/radiance
+- Release v3.2.0: https://github.com/rkcth/radiance-omni/releases/tag/v3.2.0
+- Notas de version v3.2.0: https://github.com/rkcth/radiance-omni/blob/v3.2.0/docs/RELEASE_NOTES_v3.2.0.md
+- Proyecto upstream Radiance: https://codeberg.org/StillDeadcode/radiance
+- Fichero BF16-PLE: https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-Omni/resolve/main/qwen4-35b-a3b-superquant-rco43-bf16ple-df2-v4.omni
+- Fichero FP8-PLE: https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-Omni/resolve/main/qwen4-35b-a3b-superquant-rco43-df2-v4.omni
+- Parche BF16-PLE: https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-Omni/resolve/main/patches/qwen4-35b-a3b-superquant-rco43-bf16ple-df2-v3_to_v4.omnipatch
+- Parche FP8-PLE: https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-Omni/resolve/main/patches/qwen4-35b-a3b-superquant-rco43-df2-v3_to_v4.omnipatch

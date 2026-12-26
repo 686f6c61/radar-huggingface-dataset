@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Luminas Aether 4bit es un modelo experimental de la organizacion luminas-ai, presentado como un Transformer recurrente con arquitectura MoE (mixture of experts) de clase 9B y capacidades multimodales. Segun la model card, se construye a partir del modelo base OxCoder-9B, del que conserva el MLP original y el codificador de vision, y anade 4 expertos por capa con enrutamiento Top-2, 4 pasos de refinamiento mediante adaptadores recurrentes y un checkpoint base cuantizado en 4 bits NF4.
+Luminas Aether 4bit es una variante experimental publicada por luminas-ai el 23 de diciembre de 2026, construida sobre el modelo base OxCoder-9B. La propuesta combina una arquitectura Transformer con mezcla de expertos (MoE) y refinamiento recurrente, con cuantizacion en 4 bits NF4 y un codificador de vision conservado del modelo original, lo que da al conjunto una capacidad teoricamente multimodal de tipo image-text-to-text.
 
-La relevancia de esta publicacion es limitada y de caracter exploratorio: el propio autor advierte de forma explicita que los expertos y los adaptadores recurrentes son inicializaciones experimentales sin entrenar, y que la release no reclama especializacion de expertos ni mejoras en benchmarks. Se trata, por tanto, de una base estructural para experimentacion en arquitecturas hibridas MoE y recurrentes, no de un modelo listo para produccion.
+Pese al nombre y a las etiquetas de Hugging Face, el propio autor advierte de que los expertos, el enrutador y los adaptadores recurrentes son inicializaciones experimentales sin entrenar: no hay especializacion de expertos ni mejora de calidad demostrada. Con solo cincuenta descargas y cero likes desde su publicacion, se trata de una release de investigacion mas que de un modelo listo para produccion.
 
-El repositorio ocupa 8,1 GB y se distribuye en formato safetensors para la libreria transformers, pero requiere un cargador personalizado incluido en el propio repositorio (loader.py). No es compatible con GGUF ni con llama.cpp en su forma actual. La licencia no esta declarada en la informacion disponible, por lo que el uso comercial queda sin marco claro.
+Su interes ahora mismo es metodologico: ensena como anadir caps de MoE y pasos de refinamiento recurrente sobre un modelo de 9B existente con muy pocos parametros nuevos (unos 84 millones) sin tocar los pesos base, y muestra tambien los costes de interoperabilidad de esa eleccion, como la dependencia de un cargador propio frente a GGUF o llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con MoE (4 expertos por capa, Top-2) y adaptadores recurrentes (4 pasos de refinamiento); base OxCoder-9B |
-| Parametros totales | Clase 9B (valor exacto no disponible) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits NF4 (checkpoint base); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (repo de 8,1 GB), requiere cargador personalizado de Transformers |
+| Arquitectura | Transformer recurrente con mezcla de expertos (MoE top-2), 32 capas decodificadoras y 4 pasos de refinamiento recurrente |
+| Parametros totales | 9.494.224.144 (9,4942B logicos); parametros base 9.409.813.744; parametros MoE + recurrentes 84.410.400 |
+| Parametros activos | 9.460.669.712 (9,4607B) estimados por el autor segun enrutamiento top-2 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit NF4 en los pesos base; cuantizaciones GGUF o llama.cpp no soportadas |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (8,1 GB en el repositorio), compatible con transformers solo mediante el `loader.py` propio |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de OxCoder-9B y conserva tanto el MLP base original como el codificador de vision, lo que le da soporte multimodal. Sobre esa base se anaden 32 capas de decoder con 4 expertos por capa y enrutamiento Top-2, junto con 4 pasos de refinamiento mediante adaptadores recurrentes, una estructura que combina dispersion computacional tipo MoE con procesamiento iterativo de la representacion.
+El modelo parte de OxCoder-9B y anade, sobre los pesos base congelados a 4-bit NF4, cuatro expertos por capa con enrutamiento top-2 y cuatro pasos de refinamiento recurrente. El codificador de vision del modelo original se conserva sin cambios. Los parametros introducidos por esos mecanismos suman 84.410.400, algo menos del 1 % del total, por lo que el grueso de la capacidad efectiva sigue dependiendo de la base.
 
-El punto critico es que los expertos y los adaptadores recurrentes son inicializaciones experimentales sin entrenar. La model card lo indica de forma literal: esta release no reclama ni especializacion de los expertos ni mejora en benchmarks. No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion. La cuantizacion a 4 bits NF4 parece aplicada al checkpoint base para reducir el peso del repositorio a 8,1 GB, coherente con un modelo de clase 9B mas los expertos adicionales.
+No hay informacion disponible sobre corpus de entrenamiento, numero de tokens, fases de ajuste supervisado, RLHF o DPO. El autor declara explicitamente que expertos, enrutador y adaptadores recurrentes son inicializaciones experimentales sin entrenar, de modo que la especializacion por expertos y las mejoras de calidad no estan establecidas. El unico mecanismo especial destacable es la combinacion de refinamiento recurrente en cuatro pasos, que aumentaria el coste de inferencia sin beneficio acreditado en esta release.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades heredadas del modelo base OxCoder-9B, no cuantificadas en la informacion disponible.
-- Codigo: el nombre del modelo base (OxCoder) sugiere orientacion a codigo, aunque no se proporcionan evaluaciones que lo confirmen.
-- Multimodalidad: incluye un codificador de vision preservado del modelo base, por lo que admite entrada de imagen en el diseno.
-- Procesamiento recurrente: 4 pasos de refinamiento con adaptadores recurrentes (sin entrenar).
-- Tool calling y function calling: no disponible como capacidad documentada.
-- Agentes y razonamiento multi-paso: no disponible como capacidad documentada.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Modo de razonamiento extendido: no disponible.
+- Generacion de texto y continuacion autoregresiva mediante la interfaz de transformers, con el cargador personalizado incluido en el repositorio.
+- Entrada multimodal de tipo imagen-texto, heredada del codificador de vision del modelo base.
+- Razonamiento y codigo solo en la medida en que lo aporten los pesos de OxCoder-9B, ya que los nuevos modulos no estan entrenados.
+- Soporte de tool calling o function calling: no disponible en la documentacion.
+- Comportamiento de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles, sin lista de idiomas declarada.
+- No se documenta modo de pensamiento, audio ni otras modalidades adicionales.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas hibridas MoE y recurrentes: util como punto de partida para estudiar enrutamiento Top-2 con adaptadores recurrentes sobre una base solida, modificando el cargador y el entrenamiento de los expertos.
-- Prototipado de pipelines multimodales en laboratorio: al conservar el codificador de vision, permite experimentar con entradas de imagen dentro de un entorno de investigacion controlado.
-- Estudio comparativo de initializaciones de expertos: sirve como linea base para medir el efecto de distintas estrategias de inicializacion y entrenamiento de expertos antes de publicar checkpoints finales.
-- Pruebas de integracion de cargadores personalizados de Transformers: el modelo exige loader.py, por lo que puede emplearse para validar dicho flujo de carga en infraestructura interna.
-- Benchmarking de coste de cuantizacion NF4 en modelos MoE: permite medir el impacto de la cuantizacion a 4 bits sobre arquitecturas con expertos y adaptadores recurrentes.
-- Docencia y experimentacion en optimizacion de memoria: por su tamano y formato (8,1 GB en safetensors), encaja en entornos academicos para ensenar carga de modelos cuantizados en transformers.
-
-No se recomienda ningun caso de uso en produccion: la model card descarta explicitamente mejoras de rendimiento y no existe licencia declarada.
+- Investigacion sobre arquitecturas MoE sobre modelos densos: sirve como banco de pruebas para medir enrutamiento top-2 y refinamiento recurrente sobre una base fija, porque los modulos nuevos son pequenos y estan aislados de los pesos originales.
+- Experimentos de comparacion de cuantizacion: al estar los pesos base en NF4 y acompanarse de un `loader.py` propio, permite evaluar el impacto de la cuantizacion 4 bits en la calidad de generacion frente al modelo de referencia.
+- Prototipado de pipelines multimodales en transformers: la conservacion del codificador de vision permite probar flujos image-text-to-text con la API estandar, siempre que se use el cargador suministrado.
+- Estudio de la interoperabilidad del ecosistema: el caso sirve para documentar el coste en rendimiento y portabilidad de depender de un cargador propio, al no ser compatible con GGUF ni llama.cpp.
+- Reproduccion academica de evaluaciones: los parametros base, activos y de modulos auxiliares estan detallados, lo que facilita reproducir el montaje exacto en articulos o notas tecnicas.
+- Formacion de desarrolladores en despliegue con bitsandbytes: util como ejemplo de integracion de pesos 4-bit NF4 en entornos transformers con dependencias declaradas en `requirements.txt`.
+- Uso en produccion: no recomendado, dada la ausencia de licencia declarada, de datos de rendimiento y de entrenamiento completo de los modulos nuevos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card senala que esta release no reclama mejora de rendimiento ni especializacion de expertos.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, y tampoco se documenta latencia o throughput de los cuatro pasos de refinamiento recurrente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 8,1 GB en safetensors con cuantizacion NF4; no hay datos de VRAM en tiempo de ejecucion ni de parametros activos para estimarla con precision.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; con 8,1 GB de pesos el modelo podria caber en GPUs de 16 GB o superiores si el pico de memoria en runtime no supera ese umbral, pero no hay datos que lo confirmen.
-- Opciones de despliegue: requiere el cargador personalizado (loader.py) incluido en el repositorio; no es compatible con GGUF ni llama.cpp; vLLM, Ollama y TGI no estan documentados.
+- VRAM estimada para inferencia: el repositorio ocupa 8,1 GB, lo que apunta a una carga de pesos en torno a 8-9 GB en 4-bit NF4, mas la memoria de activaciones y cache KV; el dato exacto no esta publicado.
+- Longitud de contexto desconocida: no se puede estimar el consumo de cache KV ni planificar despliegues con sesiones largas.
+- GPU recomendadas: no disponibles en la documentacion. Por el tamano de pesos, encajaria de forma teorica en tarjetas de 12 GB o 16 GB y en RTX 4090 (24 GB) o A100/H100, pero el cargador propio puede anadir sobrecoste no publicado.
+- Cabe en GPU de consumo: probablemente en modelos de 12 GB o mas con cuantizacion 4-bit, sin confirmar por el autor.
+- Opciones de despliegue: solo el cargador `loader.py` incluido en el repositorio con las dependencias de `requirements.txt`. No es compatible con stock GGUF, llama.cpp, vLLM, Ollama ni TGI segun la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables identificados de forma fiable en la informacion disponible: se trata de una release experimental sin licencia, sin benchmarks y con un cargador propio.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Luminas Aether 4bit | Clase 9B (MoE + recurrentes) | No disponible | No publicado | No disponible | Hugging Face, cargador personalizado |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Luminas Aether 4bit | 9,49B totales / 9,46B activos estimados | no disponible | no disponible | no disponible | 50 descargas, cargador propio |
+| OxCoder-9B (base declarada) | ~9,41B base | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Alternativas MoE de ~7-9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada no permite identificar modelos comparables con datos verificables; las unicas referencias son el modelo base OxCoder-9B y las etiquetas de la propia ficha.
 
 ## Limitaciones y advertencias
 
-- Los expertos MoE y los adaptadores recurrentes estan sin entrenar; el modelo no ofrece especializacion ni mejoras sobre la base.
-- No apto para produccion: sin benchmarks, sin licencia declarada y con dependencia de un cargador no estandar.
-- Riesgo de alucinacion no evaluado en la informacion disponible.
-- Sesgos demograficos y linguisticos no documentados.
-- Idiomas soportados no declarados, por lo que no puede garantizarse cobertura multilingue.
-- Longitud de contexto no declarada; no sembrar cargas de trabajo con ventanas largas sin verificacion previa.
-- Sin compatibilidad con GGUF, llama.cpp u otros runtimes estandar, lo que limita el desplegable.
-- Restricciones de licencia para uso comercial: desconocidas; la ausencia de declaracion impide asumir permisos.
+- Expertos, enrutador y adaptadores recurrentes no han sido entrenados: no cabe esperar especializacion ni mejoras de calidad sobre la base.
+- Requiere un cargador personalizado (`loader.py`); no es cargable en stock en llama.cpp, GGUF, vLLM ni Ollama.
+- Licencia no disponible: no hay autorizacion explicita de uso comercial ni de redistribucion.
+- Idiomas y longitud de contexto no declarados: no se puede valorar cobertura linguistica ni sesgos por idioma.
+- Riesgo de alucinacion: no evaluado por el autor; en un modelo base de codigo con cuantizacion 4-bit y modulos sin entrenar es elevado.
+- Los cuatro pasos de refinamiento recurrente multiplican el coste de inferencia sin evidencia de ganancia.
+- El recuento de parametros activos es una estimacion del autor basada en top-2 y no una medicion verificada.
+- Proyecto recien publicado (23 de diciembre de 2026) con 50 descargas y cero likes: no hay trazabilidad, soporte ni validacion por terceros.
+- No usar en produccion sin una evaluacion propia previa y sin aclarar la licencia.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/luminas-ai/Luminas-Aether-4bit)
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/luminas-ai/Luminas-Aether-4bit
+- Papers, blogs, codigo adicional o demos: no disponibles en la informacion proporcionada.

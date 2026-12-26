@@ -2,74 +2,56 @@
 
 ## Resumen
 
-Utamastra-2.0-Base es un modelo de lenguaje causal de tipo decoder-only con 124.278.528 parametros, desarrollado por el usuario wrspatii y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo entrenado desde cero (from-scratch) sobre un corpus bilingue en ingles e indonesio que incluye ademas matematicas y codigo Python, lo que lo convierte en una propuesta poco habitual: un modelo pequeno, de autor individual, con arquitectura propia y entrenamiento completo registrado.
+Utamastra-2-base es un modelo de lenguaje causal de pesos abiertos desarrollado por WRSPATI (wrspatii), entrenado desde cero sobre un corpus bilingue en ingles e indonesio que incluye matematicas y codigo Python. Cuenta con 124.278.528 parametros (aproximadamente 124,28 millones) y emplea la arquitectura propietaria Kanasra-Ha v4 (`KanasraHaModel`), una variante de transformer con un mecanismo de desplazamiento de canales denominado `HaShift25Function` que mueve el 25% de las dimensiones ocultas a lo largo del eje de secuencia.
 
-La arquitectura, denominada Kanasra-Ha v4 (clase `KanasraHaModel`), es un transformer causal clasico con 14 capas, dimension oculta de 768, 12 cabezas de atencion, SwiGLU con dimension intermedia de 2048, RMSNorm y RoPE, al que se anade un mecanismo propietario llamado HaShift25Function que desplaza el 25% de las dimensiones ocultas a lo largo del eje de secuencia. El contexto maximo es de 1024 tokens y el vocabulario de 32.768 entradas mediante un tokenizador BPE propio.
+El modelo esta disenado como base preentrenada (no instruida) para generacion de texto, con una longitud de contexto de 1.024 tokens y un vocabulario de 32.768 entradas mediante un tokenizador BPE propio. Su relevancia radica en ser un ejercicio de entrenamiento completo desde cero con recursos modestos (dos NVIDIA Tesla T4) y licencia Apache 2.0, lo que lo hace util como referencia reproducible de pipeline de preentrenamiento y como punto de partida para fine-tuning en tareas bilingues ingles-indonesio.
 
-Su relevancia es mas experimental que competitiva: sirve como referencia reproducible de entrenamiento completo (datos, hiperparametros, hardware y curva de validacion documentados) y como base para fine-tuning en tareas bilingues ingles-indonesio. No es un modelo instructivo ni conversacional: es un checkpoint de pretraining puro.
+El checkpoint publicado corresponde al paso 13.500 de un plan de 28.600 pasos, tras haber procesado aproximadamente 884,7 millones de tokens de un corpus total de 1.879.668.225 tokens, por lo que se trata de un modelo parcialmente entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kanasra-Ha v4 (`KanasraHaModel`), transformer causal decoder-only con HaShift25Function |
+| Arquitectura | Kanasra-Ha v4 (`KanasraHaModel`), transformer causal con `HaShift25Function` |
 | Parametros totales | 124.278.528 (~124,28 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16; no se documentan variantes GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | Ingles (en) e indonesio (id) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
+| Idiomas soportados | ingles (en) e indonesio (id) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (~474,09 MB); repo total de 8,5 GB |
+| Formato de pesos | safetensors (~474,09 MB) |
 
-Especificaciones adicionales de arquitectura:
-
-| Parametro | Valor |
-|---|---|
-| Capas (`n_layers`) | 14 |
-| Dimension oculta (`d_model`) | 768 |
-| Cabezas de atencion (`n_heads`) | 12 |
-| Ratio de desplazamiento (`shift_ratio`) | 0,25 (HaShift25Function) |
-| FFN | SwiGLU, `ffn_dim` = 2048 |
-| Normalizacion | RMSNorm, `eps` = 1e-6 |
-| Embeddings posicionales | RoPE, `theta` = 10000,0 |
-| Tamano de vocabulario | 32.768 |
-| Tokenizador | BPE propio (`utamastra2_bpe_32k.json` / `tokenizer.json`) |
-| Weight tying | Activado (`lm_head.weight` y `tok_emb.weight` compartidos) |
-| Precision | float16 con AMP (mixed precision) |
-| Libreria | PyTorch, con `custom_code` |
+Especificaciones adicionales: 14 capas (`n_layers`), dimension oculta `d_model` de 768, 12 cabezas de atencion, FFN SwiGLU de dimension 2048, RMSNorm con `eps = 1e-6`, RoPE con `theta = 10000.0`, `shift_ratio` de 0,25, weight tying entre `lm_head.weight` y `tok_emb.weight`, tokenizador BPE propio (`utamastra2_bpe_32k.json` / `tokenizer.json`), precision float16 con AMP.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de transformer causal estandar (atencion por producto escalar escalado con `F.scaled_dot_product_attention(is_causal=True)`, RoPE para posiciones, RMSNorm y SwiGLU en la FFN) pero incorpora una innovacion propia: HaShift25Function, que desplaza el 25% de las dimensiones del estado oculto a lo largo del eje de secuencia. El autor no documenta en la informacion disponible el fundamento teorico ni los resultados ablativos de este mecanismo, por lo que debe considerarse una modificacion experimental sin validacion publicada frente a un transformer convencional.
+La arquitectura Kanasra-Ha v4 es un transformer causal que integra atencion de producto escalar escalada de PyTorch (`F.scaled_dot_product_attention(is_causal=True)`), RoPE para codificacion posicional, normalizacion RMSNorm y capas feed-forward SwiGLU. Su innovacion principal es `HaShift25Function`, un mecanismo de desplazamiento de canales que mueve el 25% de las dimensiones ocultas a lo largo del eje de secuencia, lo que introduce mezcla de informacion entre posiciones fuera de la atencion estandar.
 
-El entrenamiento se realizo desde cero sobre aproximadamente 1.879.668.225 tokens (unos 1,88 mil millones) procedentes del dataset `wrspatii/lila-1B`, almacenado en shards binarios `uint16` empaquetados y divididos 99,5% entrenamiento / 0,5% validacion por shard. La composicion del corpus es: `en_edu.bin` con 800 M de tokens (42% de peso de muestreo), `math.bin` con 500 M (26%), `edu_books.bin` con 300 M (16%), `id_wiki.bin` con 250.701.445 (14%) y `python_edu.bin` con 28.966.780 (2%). No se documenta el uso de RLHF, DPO ni ninguna fase de ajuste por preferencias: es exclusivamente un modelo de pretraining.
-
-La optimizacion empleo Fused AdamW con betas (0,9, 0,95), weight decay 0,1, gradient clipping 1,0, batch micro de 4 secuencias por GPU y acumulacion de gradientes de 8 pasos, lo que da 65.536 tokens efectivos por paso (4 x 8 x 2 GPU x 1024). El pico de learning rate fue 5e-4 con minimo de 5e-5, warmup de 600 pasos y decaimiento coseno sobre un plan de 28.600 pasos. El checkpoint publicado corresponde al paso 13.500, es decir, unos 884,7 M de tokens vistos, aproximadamente el 47% del plan previsto. El hardware fueron 2 GPU NVIDIA Tesla T4 de 14,56 GB cada una, con DDP mediante `torchrun --nproc_per_node=2`, a una velocidad media de unos 22.044 tokens por segundo.
+El preentrenamiento se realizo sobre shards binarios `uint16` empaquetados del dataset `wrspatii/lila-1B`, con un total de 1.879.668.225 tokens divididos en 99,5% entrenamiento y 0,5% validacion por shard. La composicion del corpus es: `en_edu.bin` con 800.000.000 tokens (42%), `math.bin` con 500.000.000 (26%), `edu_books.bin` con 300.000.000 (16%), `id_wiki.bin` con 250.701.445 (14%) y `python_edu.bin` con 28.966.780 (2%). La optimizacion uso Fused AdamW con betas (0,9; 0,95), weight decay 0,1, gradient clipping 1,0, batch micro de 4 secuencias por GPU, acumulacion de gradientes de 8 pasos, 65.536 tokens efectivos por paso, learning rate pico de 5e-4 con minimo de 5e-5, warmup de 600 pasos y decaimiento coseno en un plan de 28.600 pasos. El entrenamiento se ejecuto en 2x NVIDIA Tesla T4 (14,56 GB de VRAM cada una) con PyTorch DDP, a una velocidad media de ~22.044 tokens/s. El checkpoint guardado en el paso 13.500 equivale a ~884,7 millones de tokens vistos. No se menciona RLHF, DPO ni fine-tuning de instrucciones.
 
 ## Capacidades
 
-- Modelado de lenguaje causal autoregresivo en ingles e indonesio.
-- Generacion de texto libre con decodificacion configurable (el autor reporta muestras con temperature=0,7, top_p=0,9, repetition_penalty=1,1 y max_new_tokens=90).
-- Capacidad esperable en matematicas y codigo Python, dado el peso del corpus (26% matematicas, 2% Python), aunque sin evaluaciones especificas publicadas.
-- No dispone de modo de razonamiento explicito ni etiquetas think: es un modelo base, no un modelo razonador.
-- No documenta soporte de tool calling ni function calling.
-- No documenta soporte para agentes ni razonamiento multi-paso.
-- No es un modelo multimodal: sin vision ni audio.
-- No es un modelo instructivo: no ha recibido ajuste por instrucciones, por lo que no cabe esperar comportamiento de asistente sin fine-tuning adicional.
+- Generacion de texto autoregresiva en ingles e indonesio, con enfasis en contenido educativo, matematicas y codigo Python por la composicion del corpus.
+- Modelado de lenguaje causal puro: no se ha aplicado ajuste de instrucciones ni de conversacion, segun indica la propia model card.
+- Capacidad de continuacion y completado de texto y codigo, util como base para fine-tuning.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (thinking mode), vision, audio ni otras modalidades.
+- Capacidad multilingue limitada a los dos idiomas del corpus (en, id).
 
 ## Casos de uso
 
-- Fine-tuning para generacion de texto en indonesio: el modelo parte de un corpus con 250,7 M de tokens en `id_wiki.bin`, por lo que es una base razonable para ajustar tareas de redaccion o resumen en indonesio con datos propios, algo poco cubierto por modelos pequenos de codigo abierto.
-- Generacion de codigo Python tras ajuste supervisado: el 2% del corpus es Python educativo, suficiente para que el modelo adquiera sintaxis y estructuras basicas, y sirve como punto de partida para fine-tuning en completado de codigo dentro de un editor.
-- Investigacion reproducible sobre arquitecturas: al documentarse hiperparametros, hardware, curva de validacion paso a paso y composicion del dataset, el modelo es util como caso de estudio para comparar HaShift25Function frente a un transformer estandar con el mismo presupuesto de computo.
-- Prototipado de modelos de lenguaje en hardware modesto: con 124 M de parametros y pesos en float16 de unos 474 MB, permite ejecutar inferencia en una unica GPU de consumo o incluso en CPU para pruebas de concepto.
-- Generacion de texto en entornos con requisitos de licencia permisiva: Apache 2.0 permite uso comercial sin restricciones de atribucion mas alla del aviso de licencia, lo que lo hace apto para productos derivados.
-- Experimentos academicos de escalado de datos: la curva de validacion registrada cada 500 pasos permite estudiar la relacion entre tokens vistos y perplejidad (de 183,10 en el paso 500 a 17,79 en el paso 13.500) sin tener que entrenar desde cero.
-- Base para modelos de dominio matematico: el 26% del corpus son datos de matematicas, por lo que tras ajuste supervisado puede servir para tareas de resolucion de problemas numericos sencillos en ingles.
+- Fine-tuning para asistencia en indonesio: el modelo parte de un corpus con 250.701.445 tokens de `id_wiki.bin`, por lo que puede ajustarse para tareas de generacion y resumen en indonesio con un coste de adaptacion bajo.
+- Generacion y autocompletado de codigo Python: el 2% del corpus (`python_edu.bin`, 28.966.780 tokens) aporta base para completar fragmentos y funciones, integrable en editores o scripts de asistencia.
+- Resolucion de problemas matematicos basicos: el 26% del corpus (`math.bin`, 500.000.000 tokens) lo hace adecuado como base para fine-tuning en aritmetica y problemas escolares.
+- Experimentacion academica en arquitecturas: al ser un modelo de 124,28 M con una arquitectura propietaria documentada (`HaShift25Function`), sirve para reproducir y comparar el efecto del desplazamiento de canales frente a transformers estandar.
+- Generacion de material educativo: el 42% de `en_edu.bin` y el 16% de `edu_books.bin` permiten usarlo como base para completar texto didactico en ingles.
+- Prototipado de pipelines de preentrenamiento: la model card detalla hiperparametros, hardware (2x T4) y curva de perdida, lo que lo convierte en referencia para disenar entrenamientos desde cero con presupuesto reducido.
+- Inferencia local de bajo coste: con ~474,09 MB en safetensors float16 y 124,28 M de parametros, cabe en GPU de consumo y en CPU, adecuado para pruebas de concepto sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente reporta perdida de validacion y perplejidad durante el pretraining:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo registra perdida de validacion y perplejidad durante el preentrenamiento:
 
 | Checkpoint | Tokens vistos | Validation loss | Perplejidad |
 |---|---:|---:|---:|
@@ -85,47 +67,47 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 | Step 9.000 | 589,8 M | 3,0151 | 20,39 |
 | Step 10.000 | 655,4 M | 3,0731 | 21,61 |
 | Step 11.000 | 720,9 M | 2,8878 | 17,95 |
-| Step 12.000 | 786,4 M | 3,0568 | 21,26 |
-| Step 13.000 | 852,0 M | 2,9287 | 18,70 |
-| Final (Step 13.500) | 884,7 M | 2,8784 | 17,79 |
 
-El propio autor advierte que estas metricas reflejan rendimiento de modelado de lenguaje durante el pretraining y no deben interpretarse como evidencia de capacidad de seguir instrucciones ni de mantener conversaciones.
+La model card advierte explicitamente de que estas metricas reflejan el rendimiento de modelado de lenguaje durante el preentrenamiento y no deben interpretarse como evidencia de capacidad de seguir instrucciones o de conversacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,5 GB en float16 para los pesos (474,09 MB), mas la memoria de activaciones y la cache KV, que con 1024 tokens de contexto y 14 capas es reducida. En la practica, menos de 1 GB en float16 y del orden de 0,3 GB si se convierte a int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el entrenamiento se realizo con 2x NVIDIA Tesla T4 de 14,56 GB, lo que indica que el modelo cabe holgadamente en GPU de centro de datos modestas (T4, L4, A10) y en GPU de consumo.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con memoria compartida; tambien es viable en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: al estar en PyTorch con `custom_code`, requiere cargar el codigo remoto del repositorio (`trust_remote_code=True`) en `transformers`. No hay pesos GGUF publicados, por lo que llama.cpp u Ollama exigirian conversion previa. vLLM y TGI no estan verificados con esta arquitectura propietaria.
-- Latencia y throughput estimados: no disponibles. El autor solo reporta velocidad de entrenamiento (unos 22.044 tokens por segundo con 2x T4 en DDP), no metricas de inferencia.
+- VRAM estimada para inferencia: en float16, los pesos ocupan ~474,09 MB; con cache KV para 1.024 tokens y overhead de activaciones, la inferencia cabe en torno a 1-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el propio entrenamiento se realizo en 2x NVIDIA Tesla T4 de 14,56 GB, y para inferencia basta una T4, una RTX 3060 o superior.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y similares, asi como en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: al ser un modelo con `custom_code` (`KanasraHaModel`) y tokenizador propio, requiere cargar el codigo remoto del repositorio; es compatible con PyTorch y transformers con `trust_remote_code=True`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible para inferencia; solo se conoce la velocidad de entrenamiento (~22.044 tokens/s en 2x T4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---:|---:|---|---|---|
-| Utamastra-2.0-Base | 124,28 M | 1024 | en, id | Apache 2.0 | Arquitectura propietaria Kanasra-Ha v4, pretraining puro |
-| GPT-2 (124M) | 124 M | 1024 | en | MIT | Referencia clasica de mismo tamano, solo ingles, ampliamente soportado |
-| GPT-Neo (125M) | 125 M | 2048 | en | MIT | Contexto mayor, ecosistema de despliegue maduro |
-| Pythia-160M | 162 M | 2048 | en | Apache 2.0 | Suite con checkpoints intermedios y evaluacion publicada |
+No se dispone de datos de benchmarks que permitan una comparativa de rendimiento con alternativas. A continuacion se comparan solo atributos estructurales con modelos de tamano y categoria similares:
 
-La comparativa es aproximada: no se dispone de evaluaciones estandar de Utamastra-2.0-Base frente a estos modelos, por lo que la comparacion se limita a parametros, contexto, idiomas y licencia. Su ventaja diferencial es el soporte bilingue ingles-indonesio y la documentacion exhaustiva del entrenamiento; su desventaja es un contexto de 1024 tokens, inferior al de GPT-Neo y Pythia, y la ausencia de benchmarks publicados.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---:|---:|---|---|---|
+| Utamastra-2-base | 124,28 M | 1.024 | Apache 2.0 | safetensors | Arquitectura Kanasra-Ha v4, bilingue en/id, preentrenado desde cero |
+| GPT-2 (124 M) | 124 M | 1.024 | MIT | safetensors / PyTorch | Transformer estandar, solo ingles, ampliamente soportado |
+| GPT-Neo (125 M) | 125 M | 2.048 | MIT | safetensors / PyTorch | Transformer estandar, solo ingles |
+| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | safetensors | Entrenado sobre corpus web amplio, soporte en llama.cpp y transformers |
+
+La comparativa de rendimiento entre estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no responde a ordenes ni mantiene rol de asistente; cualquier uso conversacional requiere fine-tuning previo.
-- Checkpoint incompleto: el modelo publicado corresponde al paso 13.500 de un plan de 28.600 pasos, con unos 884,7 M de tokens vistos frente a los 1,88 mil millones disponibles. La curva de perplejidad aun no ha convergido.
-- Contexto limitado a 1024 tokens, insuficiente para documentos largos, RAG con muchos fragmentos o conversaciones extensas.
-- Cobertura de idiomas restringida a ingles e indonesio; el rendimiento en castellano no esta documentado y previsiblemente sera pobre.
-- Riesgo de alucinacion alto por tamano y por el estado temprano del entrenamiento; no debe usarse en produccion para tareas factuales sin verificacion.
-- Sesgos desconocidos: el autor no publica analisis de sesgos ni de toxicidad, y el corpus incluye datos educativos y de Wikipedia sin filtrado documentado.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero exige incluir el aviso de licencia y el texto de atribucion; al ser `custom_code`, conviene revisar el codigo del repositorio antes de desplegarlo en produccion.
-- Dependencia de codigo remoto: la carga exige `trust_remote_code=True`, lo que implica ejecutar codigo del autor en el entorno local.
-- Arquitectura experimental sin validacion externa: HaShift25Function no cuenta con ablaciones publicadas que demuestren ventaja frente a un transformer convencional.
-- Repositorio de 8,5 GB para un modelo de 474 MB: el peso del repo indica artefactos adicionales (checkpoints, shards del dataset o ficheros de entrenamiento) que conviene inspeccionar antes de descargar.
+- Modelo base sin ajuste de instrucciones: no debe esperarse comportamiento conversacional ni seguimiento de ordenes; la model card lo advierte de forma explicita.
+- Checkpoint parcial: el peso publicado corresponde al paso 13.500 de 28.600 planificados (~884,7 M de tokens vistos de 1.879.668.225), por lo que el entrenamiento no esta completado.
+- Contexto corto: 1.024 tokens limita tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- Cobertura idiomatica restringida: solo ingles e indonesio; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera pobre.
+- Riesgo de alucinacion: al ser un modelo de 124,28 M preentrenado sobre corpus educativo y wiki, la generacion de hechos puede ser imprecisa; no hay evaluaciones de factualidad publicadas.
+- Sesgos: no se documentan analisis de sesgos; el corpus `id_wiki.bin` y `en_edu.bin` puede arrastrar sesgos de sus fuentes.
+- Dependencia de codigo remoto: requiere `trust_remote_code=True` para cargar `KanasraHaModel`, lo que implica ejecutar codigo del autor del repositorio.
+- Soporte de herramientas limitado: no hay evidencia de integracion en vLLM, llama.cpp, Ollama o TGI, lo que complica el despliegue en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye sin garantias y sin documentacion de evaluaciones de seguridad.
+- Repositorio con pocas descargas (39) y 0 likes en el momento de la consulta: ecosistema y soporte comunitario muy reducidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wrspatii/utamastra-2-base
-- Dataset de entrenamiento: https://huggingface.co/datasets/wrspatii/lila-1B
-- Tokenizador y pesos: incluidos en el repositorio del modelo (`tokenizer.json`, `utamastra2_bpe_32k.json`, ficheros `.safetensors`)
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada
+- Perfil del autor en Hugging Face: https://hf.co/wrspatii
+- Sitio web del autor: https://wrspati.ai.id
+- Dataset de preentrenamiento: https://huggingface.co/datasets/wrspatii/lila-1B
+- Logo del autor (repositorio GitHub): https://raw.githubusercontent.com/wrspatii/wrspatii/refs/heads/main/wrspati.svg

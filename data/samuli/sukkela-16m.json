@@ -5,7 +5,7 @@
   "author": "samuli",
   "url": "https://huggingface.co/samuli/sukkela-16M",
   "created_at": "2026-11-22T17:21:02.000Z",
-  "updated_at": "2026-12-19T12:46:22.000Z",
+  "updated_at": "2026-12-26T12:57:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -25,6 +25,7 @@
     "finnish",
     "fi",
     "en",
+    "arxiv:2612.40504",
     "license:mit",
     "model-index",
     "region:us"
@@ -34,8 +35,8 @@
   "trending_score": 0,
   "parameters": 16384000,
   "parameters_human": "16.4M",
-  "storage_bytes": 163840352,
-  "storage_human": "164 MB",
+  "storage_bytes": 245760528,
+  "storage_human": "246 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -54,43 +55,43 @@
       "task": null,
       "dataset": "Belebele fi (question → passage)",
       "metric": "nDCG@10",
-      "value": 0.867
+      "value": 0.866
     },
     {
       "task": null,
       "dataset": "Belebele en→fi (English question → Finnish passage)",
       "metric": "nDCG@10",
-      "value": 0.782
+      "value": 0.786
     },
     {
       "task": null,
       "dataset": "Belebele fi→en (Finnish question → English passage)",
       "metric": "nDCG@10",
-      "value": 0.788
+      "value": 0.798
     },
     {
       "task": null,
       "dataset": "WebFAQ fi",
       "metric": "nDCG@10",
-      "value": 0.624
+      "value": 0.639
     },
     {
       "task": null,
       "dataset": "MIRACL fi (reduced corpus)",
       "metric": "nDCG@10",
-      "value": 0.495
+      "value": 0.486
     },
     {
       "task": null,
       "dataset": "FSLDR fi (dev queries, 10k distractors)",
       "metric": "nDCG@10",
-      "value": 0.393
+      "value": 0.409
     },
     {
       "task": null,
       "dataset": "sukkela-questions (natural)",
       "metric": "nDCG@10",
-      "value": 0.774
+      "value": 0.784
     },
     {
       "task": null,
@@ -102,7 +103,7 @@
       "task": null,
       "dataset": "finna-keywords",
       "metric": "nDCG@10",
-      "value": 0.192
+      "value": 0.196
     }
   ],
   "sources": []

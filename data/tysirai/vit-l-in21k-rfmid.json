@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": 28700,
   "parameters_human": "28700",
@@ -41,6 +41,307 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_mean",
+      "value": 88.01
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_dr",
+      "value": 95.34
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_armd",
+      "value": 94.48
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_mh",
+      "value": 97.65
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_dn",
+      "value": 81.17
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_mya",
+      "value": 99.65
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_brvo",
+      "value": 95.55
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_tsln",
+      "value": 95.57
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_erm",
+      "value": 74.71
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_ls",
+      "value": 94.49
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_ms",
+      "value": 86.62
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_csr",
+      "value": 91.72
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_odc",
+      "value": 83.07
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_crvo",
+      "value": 94.38
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_tv",
+      "value": 69.59
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_ah",
+      "value": 99.46
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_odp",
+      "value": 82.31
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_ode",
+      "value": 90.94
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_st",
+      "value": 59.56
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_aion",
+      "value": 88.29
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_pt",
+      "value": 76.1
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_rt",
+      "value": 90.71
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_rs",
+      "value": 96.92
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_crs",
+      "value": 89.09
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_edn",
+      "value": 97.21
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_rpec",
+      "value": 85.5
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_mhl",
+      "value": 90.95
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_rp",
+      "value": 98.98
+    },
+    {
+      "task": null,
+      "dataset": "RFMiD",
+      "metric": "auroc_other",
+      "value": 64.26
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_ah, average",
+      "value": 99.46
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_aion, average",
+      "value": 88.29
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_armd, average",
+      "value": 94.48
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_brvo, average",
+      "value": 95.55
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_crs, average",
+      "value": 89.09
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_crvo, average",
+      "value": 94.38
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_csr, average",
+      "value": 91.72
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_dn, average",
+      "value": 81.17
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_dr, average",
+      "value": 95.34
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_edn, average",
+      "value": 97.21
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_erm, average",
+      "value": 74.71
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_ls, average",
+      "value": 94.49
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_mean, average",
+      "value": 88.01
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_mh, average",
+      "value": 97.65
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_mhl, average",
+      "value": 90.95
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_ms, average",
+      "value": 86.62
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_mya, average",
+      "value": 99.65
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_odc, average",
+      "value": 83.07
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_ode, average",
+      "value": 90.94
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_odp, average",
+      "value": 82.31
+    },
+    {
+      "task": null,
+      "dataset": "retina/rfmid@v1 average",
+      "metric": "auroc_other, average",
+      "value": 64.26
+    }
+  ],
   "sources": []
 }

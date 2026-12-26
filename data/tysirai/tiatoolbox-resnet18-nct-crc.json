@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/TIAToolbox-ResNet18-NCT-CRC",
   "created_at": "2026-12-19T10:35:27.000Z",
-  "updated_at": "2026-12-21T07:44:14.000Z",
+  "updated_at": "2026-12-26T13:51:40.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,16 +13,14 @@
   "languages": [],
   "tags": [
     "tysirai",
-    "safetensors",
-    "hosted",
+    "rebuild",
     "medical/classification/multiclass",
     "dataset:NCT-CRC-HE-100K-NONORM",
     "license:cc-by-4.0",
-    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 425,
+  "downloads_30d": 440,
   "trending_score": 0,
   "parameters": 11190729,
   "parameters_human": "11.2M",
@@ -30,9 +28,7 @@
   "storage_human": "46 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
@@ -41,43 +37,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "CRC-VAL-HE-7K",
-      "metric": "balanced_accuracy",
-      "value": 76.8
-    },
-    {
-      "task": null,
-      "dataset": "CRC-VAL-HE-7K",
-      "metric": "accuracy",
-      "value": 77.79
-    },
-    {
-      "task": null,
-      "dataset": "CRC-VAL-HE-7K",
-      "metric": "f1_macro",
-      "value": 70.98
-    },
-    {
-      "task": null,
-      "dataset": "histo/crc@v1 average",
-      "metric": "accuracy, average",
-      "value": 77.79
-    },
-    {
-      "task": null,
-      "dataset": "histo/crc@v1 average",
-      "metric": "balanced_accuracy, average",
-      "value": 76.8
-    },
-    {
-      "task": null,
-      "dataset": "histo/crc@v1 average",
-      "metric": "f1_macro, average",
-      "value": 70.98
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

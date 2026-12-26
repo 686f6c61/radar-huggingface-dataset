@@ -2,99 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic GGUF es una version cuantizada en formato GGUF del modelo multimodal Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic, producida por el usuario ggufvault a partir del modelo base publicado por xtools-at. El modelo combina la familia Qwen3.5 con tres fusiones (merges) entrenadas sobre trazas de razonamiento de modelos tipo Claude, orientadas a razonamiento, generacion de codigo y comportamiento agentico. El modelo base deriva a su vez de la fusion Qwen3.5-9B-Claude-3xMerge y ha sido modificado con tecnicas de "abliteration" (descrita como heretic) para reducir los rechazos en las respuestas.
+Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic-GGUF es un repositorio de cuantizaciones GGUF publicado por el usuario ggufvault el 20 de diciembre de 2026, a partir del modelo base xtools-at/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic. Todo apunta a un merge de tres variantes ajustadas sobre Qwen3.5-9B, con los sufijos "UNCENSORED" y "heretic" que suelen indicar la eliminación o reducción de los mecanismos de rechazo (abliteration) del modelo original. El repositorio tiene 2.203 descargas y un tamaño de 22,6 GB.
 
-Este repositorio contiene los pesos cuantizados en K-Quants estaticos (Q8_0, Q6_K, Q5_K_M y Q4_K_M), generados con llama.cpp, junto con los ficheros mmproj necesarios para el procesamiento de vision. La cuantizacion permite ejecutar un modelo de aproximadamente 9.200 millones de parametros en GPUs de consumo y en CPU, usando entornos como Ollama, llama.cpp, LM Studio, Jan u Open WebUI. El repositorio tiene un tamano total de 22,6 GB y acumula 1.887 descargas desde su creacion el 20 de diciembre de 2026.
+Los metadatos del Hub declaran 9.197.093.888 parámetros en los pesos completos, pipeline de image-text-to-text, biblioteca transformers y licencia Apache 2.0. La model card del repositorio es mínima: solo contiene la licencia y una línea de fecha de actualización, por lo que no hay información sobre datos de entrenamiento, ajustes realizados ni evaluación.
 
-La relevancia de esta publicacion radica en que facilita el despliegue local de un modelo multimodal con soporte de razonamiento y tool calling, bajo licencia Apache 2.0, sin dependencia de APIs externas. Ahora bien, las modificaciones para eliminar rechazos implican un riesgo evidente de que el modelo utilice filtros de seguridad relajados, por lo que su uso en produccion debe evaluarse con cautela.
+Su relevancia ahora mismo es la de cualquier cuantización GGUF de un merge de 9B: permite ejecutar un modelo de ese tamaño en hardware de consumo (tarjetas de 8-12 GB con cuantizaciones de 4-6 bits) mediante llama.cpp, Ollama o runtimes compatibles, con un contexto largo si se respeta la arquitectura Qwen3.5. La advertencia principal es que el contenido de la ficha se basa en metadatos del Hub y no en una documentación técnica del autor, que es inexistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con vision) |
-| Parametros totales | 9.197.093.888 segun los metadatos del Hub; la model card indica 9,41B |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes iMatrix en repositorio separado |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con ficheros mmproj para vision |
+| Arquitectura | Transformer denso basado en Qwen3.5-9B (inferida del nombre del modelo base; no documentada en la model card) |
+| Parametros totales | 9.197.093.888 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF; los niveles concretos (Q4_K_M, Q5_K_M, Q8_0, etc.) no están listados en la información disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 22,6 GB); el modelo base declara biblioteca transformers |
+| Pipeline | image-text-to-text |
+| Modelo base | xtools-at/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic |
+| Descargas / likes | 2.203 / 0 |
+| Fecha de creación / actualización | 2026-12-20 / 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que acepta entradas de texto e imagen (pipeline image-text-to-text). El modelo base, xtools-at/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic, procede de una fusion triple (3xMerge) de la familia Qwen3.5-9B con modelos entrenados sobre trazas de razonamiento y codigo de modelos tipo Claude. Entre los conjuntos de datos declarados figuran armand0e/claude-fable-5-claude-code, lambda/hermes-agent-reasoning-traces, Jackrong/Claude-opus-4.7-TraceInversion-5000x y Jackrong/Claude-opus-4.6-TraceInversion-9000x.
+No hay documentación técnica en la model card. Por el nombre del artefacto y de su modelo base se deduce que se trata de un merge de tres modelos ajustados sobre Qwen3.5-9B (un modelo denso de aproximadamente 9,2 mil millones de parámetros), con el epiteto "UNCENSORED-heretic" que indica que alguna de las ramas fue sometida a abliteración o a un ajuste deliberado para eliminar las negativas aprendidas. El merge suele hacerse con métodos como SLERP, ties o dare-ties, pero la información proporcionada no especifica cuál se utilizó.
 
-Sobre esa fusion se aplica una modificacion de tipo abliteration orientada a eliminar rechazos, cuyos hiperparametros se documentan en la model card: start_layer_index 16, end_layer_index 23, preserve_good_behavior_weight 0,6496, steer_bad_behavior_weight 0,0006, overcorrect_relative_weight 0,9719 y neighbor_count 14. La propia model card indica que los rechazos bajan de 99/100 en el modelo original a 1/100 en esta variante, con una divergencia KL de 0,0205 respecto al original. La cuantizacion GGUF se realizo con llama.cpp usando el corpus de calibracion denominado bartowski_v6 (mezcla de chat, tool calling, CoT y codigo: Bartowski calibration_datav5, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca). No se detalla el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
+No se publican datos sobre tokens de entrenamiento, composición del dataset, si hubo RLHF o DPO, ni innovaciones técnicas (decodificación especulativa, atención lineal, mezcla de expertos, etc.). Tampoco hay detalle sobre si el ajuste de chat emplea etiquetas think al estilo de la familia Qwen3; el repositorio no lo indica. Cualquier afirmación sobre el procedimiento de entrenamiento quedaría fuera de lo constatado.
 
 ## Capacidades
 
-- Generacion de texto multiturno con plantilla ChatML compatible con modo de razonamiento ("thinking-ready").
-- Razonamiento de tipo chain-of-thought, con etiquetas think segun la model card.
-- Generacion de codigo y asistencia de programacion.
-- Capacidades agenticas y tool calling / function calling, con formato JSON de herramientas documentado en la model card.
-- Capacidades multimodales de vision: entrada image-text-to-text con tokens de imagen (vision_start, image_pad, vision_end) y soporte de ficheros mmproj.
-- Soporte declarado de razonamiento multietapa y trazas de agente.
-- Compatibilidad con endpoints y entornos de inferencia locales (llama.cpp, Ollama, LM Studio, Jan, Open WebUI).
-- Capacidades multilingues: no disponible (no se declaran idiomas soportados).
+- Generación de texto conversacional, según el tag "conversational" del repositorio.
+- Procesamiento de imagen y texto, según el pipeline declarado "image-text-to-text"; convenientemente, el repositorio GGUF no incluye el proyector (mmproj), por lo que en la práctica la multimodalidad solo estaría activa si se dispone de él por separado.
+- La referencia al modelo base Qwen3.5 sugiere capacidades de razonamiento y código propias de esa familia, pero no están verificadas en esta información.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (la lista de idiomas no se proporciona).
+- Modo de razonamiento explícito con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede generar y revisar codigo en entornos de desarrollo sin conexion, usando el formato de tool calling para invocar funciones del proyecto; la licencia Apache 2.0 permite integrarlo en herramientas internas.
-- Agente automatizado con function calling: sirve para construir agentes que llaman APIs o ejecutan acciones paso a paso, gracias a la plantilla de herramientas documentada y al entrenamiento con trazas de razonamiento agentico.
-- Analisis de imagenes con texto: al ser un modelo image-text-to-text con soporte mmproj, puede describir capturas, extraer texto de imagenes o responder preguntas sobre documentos graficos en un flujo local.
-- Prototipado de asistentes conversacionales sin filtros restrictivos: para investigacion sobre comportamiento de modelos, evaluacion de seguridad o experimentacion con prompts red team, donde interesa observar respuestas sin rechazos.
-- Razonamiento matematico asistido: entrenado sobre gsm8k y trazas de razonamiento, puede resolver problemas de varios pasos utilizados en entornos educativos o de validacion de pipelines.
-- Procesamiento de documentacion tecnica en local: permite resumir y consultar documentacion extensa en equipos sin acceso a la nube, desplegando el GGUF con Ollama o llama.cpp.
-- Evaluacion comparativa de cuantizaciones: este repositorio permite medir el impacto de Q4_K_M, Q5_K_M y Q6_K frente al modelo base en calidad de codigo y razonamiento, ya que incluye el mismo modelo en varios niveles de cuantizacion.
+- Despliegue local de un chat de 9B en tarjetas de consumo: el formato GGUF permite usar llama.cpp, Ollama o LM Studio con cuantizaciones de 4 a 6 bits, lo que encaja en GPU de 8-12 GB y en CPU con memoria suficiente.
+- Experimentación en investigación sobre alineación y abliteración: este artefacto sirve para comparar el comportamiento de un merge "uncensored" frente al Qwen3.5-9B original en pruebas de seguridad y adherencia a políticas, siempre en un entorno aislado.
+- Generación de texto en entornos con red restringida: al estar empaquetado en GGUF y bajo Apache 2.0, puede distribuirse y ejecutarse offline en estaciones de trabajo sin depender de un servicio en la nube.
+- Prototipado rápido de asistentes conversacionales: con los endpoints compatibles (tag "endpoints_compatible") puede servirse mediante un runtime que exponga la API de OpenAI y conectarse a un front-end de chat.
+- Evaluación comparativa de merges comunitarios: útil como baseline para medir el efecto de fusionar tres variantes frente a una sola, usando las mismas cuantizaciones y el mismo motor.
+- Integración en pipelines de transformación de texto (resumen, reescritura, clasificación) en lotes, con coste fijo y sin depender de API externas.
+- Clasificación o descripción de imágenes si se añade el proyector multimodal correspondiente al modelo base y el runtime lo soporta (por ejemplo, llama.cpp con mmproj); no obstante, la funcionalidad no está garantizada por el artefacto publicado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente metricas del proceso de modificacion del modelo base:
-
-| Metrica | Este modelo | Modelo original (Qwen3.5-9B-Claude-3xMerge) |
-|---|---|---|
-| Rechazos | 1/100 | 99/100 |
-| Divergencia KL | 0,0205 | 0 (por definicion) |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion. Como referencia orientativa para 9,2B parametros: Q8_0 aproximadamente 9-10 GB, Q6_K unos 7-8 GB, Q5_K_M unos 6-7 GB y Q4_K_M unos 5-6 GB (estimacion orientativa, no publicada por el autor).
-- GPU recomendadas: no disponible en la informacion.
-- Cabe en GPU de consumo: con Q4_K_M y Q5_K_M deberia ser viable en GPU de 8-12 GB (estimacion orientativa, no confirmada por el autor).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. Para vision es necesaria la carga del fichero mmproj correspondiente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 9,2 mil millones de parámetros, en Q4_K_M se sitúa alrededor de 5-6 GB de pesos más overhead de contexto; en Q5_K_M, 6,5-7,5 GB; en Q8_0, aproximadamente 9,5-10 GB. El repo completo, sin cuantizar, ocupa 22,6 GB, lo que apunta a pesos en fp16/bf16.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 4080 (16 GB) para cuantizaciones bajas con contexto largo; A100/H100 solo si se necesita throughput alto con batching o contexto muy extenso; L4 o RTX A4000 (16-24 GB) son adecuadas para inferencia de un solo usuario.
+- GPU de consumo: cabe en RTX 4060 Ti de 16 GB y en RTX 3060 de 12 GB en Q4_K_M o Q5_K_M; en tarjetas de 8 GB solo con cuantizaciones más agresivas (Q3/Q2) y contexto reducido, con degradación de calidad.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama (importando el GGUF), LM Studio, koboldcpp; vLLM con backend GGUF no se recomienda para este formato, y transformers con el modelo base requiere el repositorio original en safetensors.
+- Latencia y throughput: no disponibles; sin valores publicados para este repositorio.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel de ficha:
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic GGUF (este) | 9,2B (metadatos Hub) / 9,41B (model card) | no disponible | apache-2.0 | GGUF en Hugging Face |
-| xtools-at/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic (base) | 9,41B | no disponible | apache-2.0 | pesos originales en Hugging Face |
-| xtools-at/Qwen3.5-9B-Claude-3xMerge | no disponible | no disponible | apache-2.0 | pesos originales en Hugging Face |
+| Qwen3.5-9B original (referencia de la familia) | ~9B | No disponible | Apache 2.0 (según la información del repositorio) | Disponible en Hugging Face vía la familia Qwen |
+| xtools-at/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic (base sin cuantizar) | 9.197.093.888 | No disponible | Apache 2.0 | Disponible en Hugging Face |
+| Este repositorio (GGUF) | 9.197.093.888 | No disponible | Apache 2.0 | Disponible en Hugging Face |
+
+No se dispone de datos de benchmarks ni de información suficiente para comparar el rendimiento numérico de estas variantes; la única diferencia documentada es el formato de pesos (GGUF frente a los pesos completos del modelo base) y la procedencia comunitaria del merge.
 
 ## Limitaciones y advertencias
 
-- El modelo incorpora una modificacion de tipo abliteration para reducir rechazos (los rechazos pasan de 99/100 a 1/100 segun la model card), lo que implica filtros de seguridad relajados y riesgo alto de respuestas inapropiadas o perjudiciales.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como modelo de 9B, cabe esperar errores en tareas de conocimiento denso.
-- No se declaran idiomas soportados ni longitud de contexto, por lo que su idoneidad multilingue o para contextos largos no puede verificarse con los datos disponibles.
-- La divergencia KL de 0,0205 respecto al modelo original indica cambios no triviales en la distribucion de salida derivados de la modificacion.
-- La model card embebe una identidad personalizada en la plantilla de chat ("You are Qwythos, a model created by Empero AI"), lo que puede afectar a la consistencia de respuestas identitarias.
-- Aunque la licencia es Apache 2.0, los datos de entrenamiento subyacentes (trazas de modelos tipo Claude) no vienen detallados, por lo que conviene revisar implicaciones de uso antes de explotacion comercial.
-- Para uso en produccion se recomienda validar el comportamiento con pruebas propias, dado que no hay benchmarks publicados y la cuantizacion K-Quant puede degradar ligeramente la calidad.
-- El repositorio pesa 22,6 GB, lo que requiere planificar el almacenamiento local antes de la descarga.
+- El sufijo "UNCENSORED-heretic" indica que se ha reducido o eliminado el rechazo aprendido; el modelo puede generar contenido que los modelos alineados rechazan, incluido material sensible o potencialmente dañino. No debe usarse en productos expuestos al público sin filtros adicionales.
+- Riesgo de alucinación: no hay ninguna evaluación publicada que lo cuantifique; al ser un merge sin entrenamiento posterior documentado, conviene tratarlo como un modelo de calidad incierta.
+- La tarjeta del autor no documenta datos de entrenamiento, ajuste, cuantizaciones ni idioma, por lo que cualquier decisión en producción debe apoyarse en pruebas propias.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la procedencia de las ramas fusionadas, el cumplimiento de las licencias de los modelos originales ni sobre posibles sesgos heredados.
+- La pipeline declarada es image-text-to-text, pero el repositorio solo contiene pesos GGUF del LLM; sin el proyector multimodal, la capacidad de visión no está disponible por defecto.
+- No hay información sobre el contexto efectivo, y las cuantizaciones bajas (Q3/Q2) pueden degradar notablemente la coherencia y la utilidad del merge, que ya parte de una configuración experimental.
+- Cero likes y una tarjeta actualizada únicamente con fines de mantenimiento sugieren que el repositorio no cuenta con revisión comunitaria ni con una cadena de validación.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic-GGUF
 - Modelo base: https://huggingface.co/xtools-at/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic
-- Linea original: https://huggingface.co/xtools-at/Qwen3.5-9B-Claude-3xMerge
-- Variantes iMatrix (iQuants): https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-3xMerge-UNCENSORED-heretic-i1-GGUF
-- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset armand0e/claude-fable-5-claude-code: https://huggingface.co/datasets/armand0e/claude-fable-5-claude-code
-- Dataset lambda/hermes-agent-reasoning-traces: https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces
-- Dataset Jackrong/Claude-opus-4.7-TraceInversion-5000x: https://huggingface.co/datasets/Jackrong/Claude-opus-4.7-TraceInversion-5000x
-- Dataset Jackrong/Claude-opus-4.6-TraceInversion-9000x: https://huggingface.co/datasets/Jackrong/Claude-opus-4.6-TraceInversion-9000x

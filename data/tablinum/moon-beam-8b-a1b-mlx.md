@@ -2,120 +2,112 @@
 
 ## Resumen
 
-Moon-Beam-8B-A1B-MLX es la conversión al formato MLX del modelo Moon-Beam-8B-A1B, un modelo de mezcla de expertos (MoE) desarrollado por Tablinum. Con 8.000 millones de parámetros totales y aproximadamente 1.000 millones activos por token, está diseñado específicamente para trabajar con recuperación de conocimiento: el modelo fue afinado para responder a partir de pasajes recuperados de una biblioteca de conocimiento propietaria denominada *engram*, servida mediante la herramienta terrabeam. Parte del modelo base Ling-3.0-tiny de inclusionAI y se ha ajustado con QLoRA en pasajes recuperados, problemas matemáticos, llamadas a herramientas y conversaciones multiturno.
+Moon-Beam 1 (8B-A1B) es un modelo de lenguaje de mezcla de expertos (MoE) desarrollado por tablinum, distribuido en formato MLX mixed-bit para Macs con Apple silicon. Combina 8.000 millones de parametros totales con aproximadamente 1.000 millones de parametros activos por token, lo que permite ejecutarlo en un unico archivo de 4,92 GB con decodificacion eficiente en hardware de consumo.
 
-La relevancia de esta versión MLX es que permite ejecutar el modelo en Apple Silicon de forma nativa, con una cuantización mixta de 4 bits en los expertos y 8 bits en la atención y pesos compartidos, lo que reduce el peso a 4,6 GB. El modelo soporta modo de razonamiento (*thinking*), llamadas a herramientas y una ventana de contexto de 131.072 tokens, lo que lo hace apto para tareas de agente con recuperación documental y memoria de conversaciones anteriores.
+El modelo esta entrenado especificamente para responder a partir de pasajes recuperados de una biblioteca consultable, un enfoque que el autor denomina "engram" y que se integra mediante la herramienta terrabeam. Con la biblioteca abierta, Moon-Beam 1 respondio correctamente 601 de 1.000 preguntas de SimpleQA, frente a 30 con la biblioteca cerrada, lo que ilustra el diseno del modelo como un sistema aumentado por recuperacion mas que como un modelo puramente parametrico.
 
-Esta ficha describe la variante MLX de 4 bits; los pesos BF16, GGUF y MLX de 8 bits se distribuyen en repositorios separados del mismo autor.
+La relevancia actual radica en su ventana de contexto de 131.072 tokens combinada con soporte de modo de pensamiento (thinking), tool calling y cuantizacion mixta de 4 bits para expertos y 8 bits para el resto, pensada para despliegue local en Apple silicon con mlx-lm. La licencia MIT facilita su uso comercial y modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre Ling-3.0-tiny (tag `bailing_hybrid`), con atención y pesos compartidos en 8 bits |
-| Parametros totales | 7.893.392.800 (≈8B) |
-| Parametros activos | ≈1B por token |
+| Arquitectura | Mixture of Experts (MoE) con arquitectura bailing_hybrid; expertos cuantizados a 4 bits y resto a 8 bits (mixed-bit) |
+| Parametros totales | 8.000 millones (8B) |
+| Parametros activos | Aproximadamente 1.000 millones (A1B) por token |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | 4 bits en expertos, 8 bits en atención y pesos compartidos (mezcla "beam"); existen variantes MLX 8 bits, GGUF y BF16 en repositorios separados |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | MLX mixed-bit (expertos 4 bits, resto 8 bits); existe tambien version MLX 8-bit y versiones GGUF (Q8_0, Q6_K, Q4_K_M) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors con `custom_code`, librería mlx; repo de 4,9 GB |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-Moon-Beam es un transformer con arquitectura de mezcla de expertos, construido sobre Ling-3.0-tiny de inclusionAI. El modelo reparte 8B de parámetros entre expertos, activando aproximadamente 1B por token. La ventana de contexto alcanza los 131.072 tokens. La conversión MLX aplica una cuantización mixta: expertos en 4 bits y atención junto con pesos compartidos en 8 bits, con un acuerdo top-1 del 96,75 % respecto a BF16 en chat, código y matemáticas, y del 90,92 % en WikiText (KLD 0,0115 y 0,0444 respectivamente). La conversión se realizó con mlx-lm 0.32.
+Moon-Beam 1 emplea una arquitectura de mezcla de expertos etiquetada como `bailing_hybrid`, con 8.000 millones de parametros totales y alrededor de 1.000 millones activos por token. La build MLX mixed-bit almacena los expertos en 4 bits y el resto de los componentes en 8 bits, lo que reduce el peso del archivo a 4,92 GB. El modelo soporta una ventana de contexto de 131.072 tokens y dispone de modo de pensamiento activado por defecto, desactivable mediante parametros de plantilla de chat (`enable_thinking: false`).
 
-El ajuste se hizo con QLoRA (ronda 1b) sobre pasajes recuperados, problemas matemáticos, llamadas a herramientas y conversaciones multiturno. Una segunda ronda de entrenamiento no superó a la ronda 1b en las pruebas de validación retenidas, por lo que la versión publicada es la 1b. El modelo está entrenado para consumir pasajes de la biblioteca *engram* en un formato concreto, servida por la herramienta terrabeam, e incorpora razonamiento persistente entre turnos y memoria de conversaciones anteriores.
+El entrenamiento esta orientado a la generacion aumentada por recuperacion: el modelo fue entrenado para responder a partir de pasajes que una biblioteca consultable le proporciona. Esta biblioteca se sirve mediante la herramienta `terrabeam`, que se interpone como proxy delante del servidor MLX y busca pasajes relevantes para cada peticion. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo *thinking* activable.
-- Razonamiento matemático: 95,5 % en 400 preguntas de GSM8K con thinking activo (protocolo de la model card).
-- Respuesta basada en recuperación: entrenado para responder a partir de pasajes recuperados de la biblioteca engram.
-- Llamada a herramientas: soporta `search_library` para que el propio modelo formule consultas de búsqueda y las repita tantas veces como necesite.
-- Comportamiento de agente en conversaciones multiturno: evaluado en tau2-bench en dominios de aerolínea, retail y telecom.
-- Memoria de conversaciones anteriores: las notas de chats previos se emparejan por palabras distintivas (nombres, lugares) y se muestran junto a los pasajes de la biblioteca.
-- Persistencia del razonamiento entre turnos: la puntuación en tau2 airline depende de conservar el razonamiento previo (0,711 conservado frente a 0,045 descartado).
-- Capacidades multilingües: solo inglés declarado.
+- Generacion de texto en ingles con modo de razonamiento (thinking) activado por defecto.
+- Soporte de tool calling y function calling.
+- Capacidad de responder a partir de pasajes recuperados de una biblioteca externa (enfoque engram con terrabeam).
+- Ventana de contexto de 131.072 tokens para conversaciones y documentos largos.
+- Capacidades de razonamiento matematico (el ejemplo de la model card incluye una multiplicacion: "What is 17 * 23?").
+- Ajuste de pensamiento por peticion via `chat_template_kwargs` en el servidor.
+- Compatibilidad con servidor estilo OpenAI en `http://127.0.0.1:8000/v1` mediante `mlx_lm.server`.
+- Memoria a largo plazo configurable en terrabeam (`--memory long-term`).
 
 ## Casos de uso
 
-- Agente de soporte al cliente con base de conocimiento: el modelo puede atender conversaciones multiturno apoyándose en la recuperación de pasajes de una biblioteca documental y en la memoria de interacciones previas; los resultados en tau2-bench (0,71 en airline, 0,80 en retail, 0,62 en telecom) lo sitúan como opción realista para este escenario.
-- Asistente de atención al cliente con memoria a largo plazo: las notas de conversaciones anteriores se recuperan por palabras distintivas, lo que permite retomar el contexto de un cliente entre sesiones sin repetir información.
-- Resolución de problemas matemáticos con verificación: el modo thinking y el 95,5 % en GSM8K lo hacen adecuado para tareas de cálculo paso a paso en entornos educativos o de validación.
-- Preguntas de dos pasos sobre documentación interna: con la herramienta de búsqueda, el modelo formula consultas encadenadas; la tasa de acierto en preguntas de dos pasos subió del 9,1 % al 63,6 % con terrabeam 0,3.
-- Despliegue local en Apple Silicon para prototipado: la variante MLX de 4,6 GB se ejecuta con `mlx_lm.server` y expone una API compatible con OpenAI, lo que facilita integrarla en herramientas de desarrollo en Mac.
-- Extracción de hechos de tablas y documentos estructurados: en EngramBench respondió correctamente 436 de 503 preguntas con thinking activo y pasajes de la propia tabla de cada pregunta.
-- Asistente de investigación con recuperación aumentada: la comparación cerrado frente a recuperado muestra incrementos de 3,0 % a 60,1 % en SimpleQA y de 12,1 % a 86,5 % en EngramBench, lo que lo hace útil en flujos RAG con corpus controlado.
+- Preguntas de conocimiento factual con recuperacion: el modelo puede responder preguntas tipo SimpleQA obteniendo pasajes de la biblioteca terrabeam; con la biblioteca abierta respondio correctamente 601 de 1.000 preguntas, frente a 30 sin ella.
+- Asistencia local en Mac con Apple silicon: al ejecutarse como un archivo de 4,92 GB con mlx-lm, permite desplegar un asistente conversacional sin dependencias de nube, apropiado para desarrolladores que trabajan en local con privacidad de datos.
+- Agentes con tool calling: el soporte de function calling permite integrar el modelo en flujos de recuperacion de informacion, consulta de bases de datos o ejecucion de acciones encadenadas.
+- Procesamiento de documentos largos: la ventana de 131.072 tokens permite introducir manuales, articulos o historiales extensos junto con pasajes recuperados.
+- Razonamiento con modo thinking controlable: aplicaciones que requieren mayor profundidad de razonamiento pueden mantener el pensamiento activado, mientras que las que priorizan latencia lo desactivan por peticion.
+- Q&A sobre tablas de datos estructurados: el benchmark EngramBench (503 preguntas sobre las propias tablas de la biblioteca) paso de 12,1% a 86,5% con la biblioteca activa, un escenario aplicable a consultas sobre catalogos o registros internos.
+- Evaluacion y pruebas de sistemas RAG: el modelo sirve como banco de pruebas para medir el impacto de la recuperacion, con script de evaluacion disponible en el dataset `tablinum/tablinum-3`.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (protocolo de la model card: temperatura 1,0, top_p 0,95, top_k 20, hasta 32K tokens nuevos, ventana completa de 131K):
-
-| Benchmark | Configuración | Resultado |
+| Prueba | Sin biblioteca | Con biblioteca |
 |---|---|---|
-| GSM8K (400 preguntas) | Thinking activo | 95,5 % correctas |
-| EngramBench (503 preguntas) | Thinking activo, pasajes de la tabla de cada pregunta | 436/503 (86,5 %) |
-| EngramBench (503) | Thinking activo, cerrado → recuperado | 12,1 % → 86,5 % |
-| EngramBench (503) | Thinking desactivado, cerrado → recuperado | 8,5 % → 87,9 % |
-| SimpleQA (1000) | Thinking activo, cerrado → recuperado | 3,0 % → 60,1 % |
-| SimpleQA (1000) | Thinking desactivado, cerrado → recuperado | 3,0 % → 58,1 % |
-| AA-Omniscience dev (200) | Thinking activo, cerrado → recuperado | 10,5 % → 28,0 % |
-| AA-Omniscience dev (200) | Thinking desactivado, cerrado → recuperado | 7,5 % → 27,0 % |
-| tau2-bench airline | Agente de soporte | 0,71 de recompensa media |
-| tau2-bench retail | Agente de soporte | 0,80 de recompensa media |
-| tau2-bench telecom | Agente de soporte | 0,62 de recompensa media |
+| SimpleQA (1.000 preguntas) | 30 correctas | 601 correctas |
+| EngramBench (503 preguntas) | 12,1% | 86,5% |
+| AA-Omniscience (200 preguntas dificiles) | 10,5% | 28,0% |
 
-Evaluación del arnés terrabeam sobre 154 tareas retenidas de biblioteca:
+Fidelidad de la build respecto a los pesos BF16 completos (coincidencia de siguiente token):
 
-| Tipo de tarea | terrabeam 0.2 | terrabeam 0.3 |
-|---|---:|---:|
-| Hechos (108 tareas) | 59,7 % | 91,7 % |
-| Preguntas de dos pasos (22) | 9,1 % | 63,6 % |
-| Memoria de chats anteriores (24) | 64,6 % | 89,6 % |
-| Todas las tareas (correctas / incorrectas) | 53,2 % / 14,6 % | 83,4 % / 12,0 % |
+| Build | Tamano | Chat, codigo y matematicas | WikiText |
+|---|---|---|---|
+| MLX 8-bit | 8,87 GB | 99,20% | 97,40% |
+| Q8_0 | no disponible | 99,18% | 97,20% |
+| Q6_K | no disponible | 98,92% | 96,74% |
+| Q4_K_M | no disponible | 97,65% | 92,74% |
+| MLX mixed-bit (esta build) | 4,92 GB | 96,75% | 90,92% |
 
-Calidad de la cuantización MLX: acuerdo top-1 con BF16 del 96,75 % en chat, código y matemáticas, y del 90,92 % en WikiText (KLD 0,0115 / 0,0444).
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- Peso del repositorio MLX de 4 bits: 4,9 GB en disco; el autor indica 4,6 GB para los pesos cuantizados.
-- VRAM/unified memory estimada para inferencia: en torno a 5-6 GB para el modelo más overhead de contexto; con ventana completa de 131K tokens la memoria de caché KV crece de forma significativa.
-- Diseñado para Apple Silicon (MLX); requiere `mlx-lm>=0.32`.
-- En GPUs NVIDIA no se distribuye una variante MLX utilizable; para esos entornos hay que recurrir a las variantes GGUF o BF16 del mismo autor.
-- Cabe en GPUs de consumo con suficiente memoria unificada o VRAM: Mac con Apple Silicon de gama alta, y en el ecosistema NVIDIA cabría en tarjetas con 8 GB o más usando las variantes GGUF.
-- Opciones de despliegue: `mlx_lm.generate` y `mlx_lm.server` (API estilo OpenAI) en Apple Silicon; llama.cpp/Ollama mediante la variante GGUF; terrabeam como proxy delante del servidor para inyectar pasajes y activar la herramienta de biblioteca.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Requiere un Mac con Apple silicon (GPU unificada; MLX no funciona en CUDA).
+- VRAM/memoria unificada: el archivo pesa 4,92 GB; se necesita memoria adicional para el contexto de hasta 131.072 tokens y la biblioteca opcional de 6,6 GB por defecto (33,6 GB adicionales si se usa el pack de Wikipedia).
+- Cabe en Macs de consumo con Apple silicon (por ejemplo, modelos con 16 GB o mas de memoria unificada), en funcion del contexto configurado y de si se activa la biblioteca.
+- Despliegue con `mlx-lm>=0.32` (`mlx_lm.generate` y `mlx_lm.server`), con proxy opcional terrabeam.
+- Opciones alternativas de despliegue: build GGUF para llama.cpp/Ollama en Mac.
+- Parametros de muestreo recomendados: `--temp 1.0 --top-p 0.95 --top-k 20 --max-tokens 32768`; sin ellos mlx-lm usa decodificacion greedy, que puede entrar en bucles de repeticion, y se detiene a los 100 tokens en `generate` o 512 en `server`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Moon-Beam-8B-A1B-MLX | 8B totales, ≈1B activos | 131.072 | MIT | Hugging Face (MLX, GGUF, BF16, MLX 8 bits) | Especializado en recuperación con engram/terrabeam |
-| Ling-3.0-tiny (inclusionAI) | No disponible en la información | No disponible | No disponible | No disponible | Modelo base del que parte Moon-Beam; el autor indica 59,2 % en SimpleQA con los mismos pasajes |
-| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| Moon-Beam 8B-A1B (MLX mixed-bit) | 8B | ~1B | 131.072 | MIT | Hugging Face, MLX, GGUF |
+| Moon-Beam 8B-A1B (pesos completos BF16) | 8B | ~1B | 131.072 | MIT | Hugging Face |
+| Moon-Beam 8B-A1B MLX 8-bit | 8B | ~1B | 131.072 | MIT | Hugging Face (8,87 GB) |
+| Moon-Beam 8B-A1B GGUF | 8B | ~1B | 131.072 | MIT | Hugging Face (Q8_0, Q6_K, Q4_K_M) |
 
-No se han publicado en la información disponible comparativas directas con otros modelos de la misma categoría más allá del modelo base Ling-3.0-tiny.
+No se han proporcionado en la informacion comparativas con modelos de terceros de la misma categoria; las alternativas listadas son builds del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo se declara inglés; no hay soporte multilingüe verificado.
-- Dependencia de recuperación: el modelo está entrenado para responder a partir de pasajes de la biblioteca engram en un formato concreto; sin terrabeam o un arnés equivalente, el rendimiento en conocimiento factual cae drásticamente (SimpleQA del 60,1 % al 3,0 % en modo cerrado).
-- Riesgo de alucinación: en modo cerrado los resultados en SimpleQA y AA-Omniscience son muy bajos, lo que indica propensión a errores factuales sin contexto recuperado.
-- Dependencia del arnés: la puntuación en tau2 airline cae de 0,711 a 0,045 si se descarta el razonamiento previo entre turnos, por lo que el sistema de servicio condiciona fuertemente el resultado.
-- La ronda 2 de entrenamiento no superó a la ronda 1b en las pruebas de validación; el modelo publicado es la ronda 1b.
-- Sesgos conocidos: no se documentan en la información disponible.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento y del modelo base Ling-3.0-tiny, no detalladas en la información proporcionada.
-- La cuantización MLX de 4 bits introduce una pérdida de fidelidad medible (90,92 % de acuerdo top-1 en WikiText), relevante en tareas que dependan de matices finos.
-- La ventana de 131K tokens exige memoria considerable para la caché KV en producción.
+- El modelo solo soporta ingles; no se garantiza rendimiento en castellano u otros idiomas.
+- Fuerte dependencia de la biblioteca: sin recuperacion, el rendimiento en SimpleQA cae a 30 de 1.000, lo que indica un riesgo alto de respuestas incorrectas o inexistentes en conocimiento parametrico.
+- La build mixed-bit coincide con el BF16 en un 96,75% de tokens en chat, codigo y matematicas, y en un 90,92% en WikiText; puede degradar tareas que requieran fidelidad maxima, para lo cual existe la build MLX 8-bit o los pesos completos.
+- Requiere parametros de muestreo especificos; con decodificacion greedy puede entrar en bucles de repeticion y los limites de tokens por defecto de mlx-lm cortan las respuestas.
+- El modo de pensamiento esta activado por defecto y aumenta el consumo de tokens; debe desactivarse explicitamente si no se desea.
+- La licencia MIT permite uso comercial y modificacion, pero no se incluye en la informacion ninguna garantia adicional del autor sobre calidad o seguridad en produccion.
+- La biblioteca por defecto pesa 6,6 GB y el pack de Wikipedia 33,6 GB; sin ellos el modelo pierde la mayor parte de su ventaja en conocimiento factual.
+- El uso de `terrameam` como proxy anade un componente externo al despliegue que debe mantenerse actualizado (0.7.5 en diciembre de 2026 segun la model card).
 
 ## Enlaces
 
-- Modelo en Hugging Face (MLX 4 bits): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX
-- Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
-- Variante MLX 8 bits: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX-8bit
-- Variante GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Notas de modelo y evaluación: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/README.md
-- Decisión de la ronda 2: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/round2_gate_decision.txt
-- terrabeam (repositorio): https://github.com/chadstthomas-svg/terrabeam
-- terrabeam 0.3.0 (release): https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.3.0
+- Hugging Face (esta build): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX
+- Build GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Pesos completos: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Build MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-MLX-8bit
+- Dataset de la biblioteca: https://huggingface.co/datasets/tablinum/tablinum-3
+- Script de evaluacion: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
+- Resultados evaluados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
+- Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Release terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5

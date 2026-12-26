@@ -1,96 +1,93 @@
 # hypermnesic/Qwen2.5-1.5B-TS2
 
 ## Resumen
+Qwen2.5-1.5B-TS2 es una variante reducida del modelo Qwen2.5-1.5B de Alibaba, publicada por el usuario hypermnesic en Hugging Face bajo licencia Apache 2.0. Aplica una técnica propia denominada Toposynthesis (TS2) que elimina físicamente el 30% de las unidades MLP de cada capa (se conservan 6.272 de 8.960 por capa en las 28 capas del transformer), generando un checkpoint safetensors independiente de 2,4 GB en el repositorio.
 
-`hypermnesic/Qwen2.5-1.5B-TS2` es una variante derivada del modelo `Qwen/Qwen2.5-1.5B` publicada por el usuario hypermnesic en Hugging Face. Segun la model card, se trata de una obra derivada con pesos modificados respecto al modelo base, identificada con la variante "TS²" (el significado exacto de las siglas no se detalla en la informacion disponible). El repositorio ocupa 2,4 GB y contiene pesos en formato safetensors.
+El modelo está orientado a inferencia local y despliegue compacto, con soporte declarado para francés e inglés y compatible con cuantización posterior a INT8, INT4 y GGUF. Frente a la poda por magnitud, el autor reporta una pérdida de validación mucho menor (NLL de 3,7671 frente a 11,2635), aunque el modelo resultante rinde claramente por debajo del Qwen2.5-1.5B original en evaluaciones zero-shot.
 
-El modelo conserva la arquitectura Qwen2 y el numero de parametros del original (1.196.897.792 parametros, aproximadamente 1,2 mil millones), por lo que hereda las caracteristicas generales de la familia Qwen2.5-1.5B: transformer decoder-only con soporte de contexto largo, generacion de texto, codigo y capacidades multilingues. La model card reporta metricas de evaluacion sobre un conjunto de validacion inedito, incluyendo NLL por token (3,7671), divergencia KL respecto al modelo base (0,6407) y un throughput medido de 3481,9 tokens/s en una NVIDIA GeForce RTX 5080.
-
-Su relevancia es limitada pero concreta: se trata de un experimento de modificacion de pesos sobre un modelo pequeno y ampliamente desplegable, con licencia Apache 2.0 declarada en la model card. No cuenta con descargas ni likes en el momento de la consulta, lo que indica que es un artefacto de investigacion o prueba personal mas que un modelo con adopcion en produccion.
+Su relevancia es limitada pero interesante como caso de estudio de una cuarta vía de reducción de modelos junto a poda, cuantización y destilado. El repositorio acumula 59 descargas y 0 likes desde su creación el 23 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, segun los tags del Hub) |
-| Parametros totales | 1.196.897.792 (aprox. 1,2 B) |
+| Arquitectura | Transformer Qwen2 (28 capas, MLP reducida al 70%) |
+| Parametros totales | 1.196.897.792 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B soporta hasta 32.768 tokens, pero no se confirma para esta variante) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos se distribuyen en safetensors; no se listan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache License 2.0 (segun la model card; el campo de licencia del Hub figura como no disponible) |
-| Formato de pesos | safetensors (2282,9 MB de pesos; 2293,8 MB en disco) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Compatible con INT8, INT4 y GGUF (post-hoc) |
+| Idiomas soportados | Francés e inglés (según la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen2.5-1.5B y aplica Toposynthesis, una técnica que elimina físicamente el 30% de las unidades MLP en cada una de las 28 capas, manteniendo 6.272 de las 8.960 unidades originales. No se reorganiza el modelo en un formato disperso: se exporta un checkpoint denso standalone de 2.293,8 MB en disco y unos 2,30 GB de VRAM asignada en BF16 para 512 tokens de prompt y 128 generados.
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento de esta variante. Por los tags del Hub (`qwen2`, `safetensors`) y por el identificador del modelo base (`Qwen/Qwen2.5-1.5B`), se infiere que mantiene la arquitectura Qwen2: un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm y embeddings rotatorios (RoPE). El numero de parametros coincide con el del modelo base, lo que sugiere que la modificacion de pesos no altera la topologia de la red, sino los valores de los parametros.
-
-La model card indica explicitamente que "les poids sont modifies" y que se trata de una obra derivada. No se especifica la tecnica empleada para modificar los pesos (fine-tuning, merging, pruning, destilacion u otra). Las unicas metricas de entrenamiento o evaluacion reportadas son la NLL media por token (3,7671) sobre un conjunto de validacion inedito, la divergencia KL respecto al modelo base (0,6407) y la "part d'unites actives" (70,0 %), un dato cuya definicion no se aclara en la informacion disponible. No hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni uso de RLHF o DPO.
+No se informa de entrenamiento adicional, ajuste fino tras la reducción ni proceso de RLHF o DPO. La model card indica que el checkpoint deriva de Qwen/Qwen2.5-1.5B (licencia Apache 2.0) con pesos modificados y que la extensión del método a otras arquitecturas es objeto de trabajo interno. No se detallan datos de entrenamiento ni tokens procesados.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en el idioma y contexto que herede del modelo base Qwen2.5-1.5B (no confirmado explicitamente para esta variante).
-- Razonamiento, generacion de codigo y matematicas: capacidades esperables por herencia del base Qwen2.5-1.5B, aunque no verificadas en la model card.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: no confirmadas; el modelo base Qwen2.5 es multilingue, pero esta variante no documenta idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
-- La model card no documenta ninguna capacidad adicional especifica de esta variante.
+- Generación de texto conversacional en francés e inglés.
+- Razonamiento básico, con rendimiento inferior al modelo base en tareas zero-shot (arc_challenge, hellaswag, winogrande).
+- Compatible con la librería transformers y con text-generation-inference / endpoints compatibles.
+- Soporte de cuantización posterior con INT8, INT4 y GGUF para reducir huella de memoria.
+- Tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multimodales, visión o audio: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Evaluacion de tecnicas de modificacion de pesos: el modelo sirve como caso de estudio para comparar una variante con pesos alterados frente al Qwen2.5-1.5B original, usando la NLL y la KL reportadas como referencia de fidelidad al base.
-- Experimentos academicos de interpretabilidad: al ser una obra derivada con divergencia KL medida respecto al base (0,6407), puede emplearse para estudiar como cambios en los pesos afectan al comportamiento del modelo en tareas controladas.
-- Prototipado en entornos con recursos limitados: con 1,2 B de parametros y 2,3 GB de pesos en fp16/bf16, cabe en GPUs de consumo y permite pruebas rapidas de generacion de texto en local.
-- Generacion de texto en aplicaciones de bajo coste: si el comportamiento heredado del base se mantiene, puede usarse para tareas de resumen, clasificacion o redaccion en entornos donde no se requiere un modelo grande.
-- Base para cuantizacion y despliegue en CPU: al estar en safetensors, puede convertirse a GGUF y ejecutarse con llama.cpp u Ollama en equipos sin GPU, aunque no se publican cuantizaciones listas.
-- Referencia en pipelines de evaluacion de modelos derivados: puede integrarse en un banco de pruebas que mida NLL, KL y throughput frente al modelo base para validar variantes antes de adoptarlas.
+- Inferencia local en equipos con poca VRAM: el checkpoint en BF16 consume unos 2,30 GB de VRAM, por lo que puede ejecutarse en GPU consumer de gama media y combinarse con INT8 o GGUF para bajar aún más el consumo.
+- Evaluación de técnicas de reducción de modelos: sirve como referencia reproducible para comparar Toposynthesis frente a poda por magnitud, usando la tabla de NLL publicada por el autor.
+- Prototipado de chatbots en francés e inglés: la model card declara soporte para ambos idiomas y el checkpoint mantiene el pipeline de text-generation de Qwen2.
+- Investigación sobre degradación de capacidades tras eliminación estructural de unidades MLP: los benchmarks zero-shot permiten medir el coste en precisión (por ejemplo, hellaswag baja de 0,625 a 0,485).
+- Integración en pipelines de Hugging Face con text-generation-inference o endpoints compatibles bajo las etiquetas declaradas.
+- Docencia y experimentación en aula con modelos pequeños que caben en ordenadores personales y permiten repetir el proceso de exportación y cuantización.
+- Comparativas de eficiencia entre checkpoint reducido y cuantizado: el modelo está pensado para combinarse con INT8/INT4/GGUF, lo que facilita estudios de coste-calidad.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas internas de evaluacion sobre un conjunto de validacion inedito, no benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+Pérdida de validación a igual presupuesto (30% de unidades MLP eliminadas, conjunto de retención):
 
-| Metrica | Valor |
-|---|---|
-| NLL (media por token) | 3,7671 |
-| KL respecto al modelo base | 0,6407 |
-| Tamano en disco | 2293,8 MB |
-| Peso de safetensors | 2282,9 MB |
-| Throughput (RTX 5080) | 3481,9 tokens/s |
-| Parte de unidades activas | 70,0 % |
+| Variante | NLL referencia completa | NLL poda por magnitud | NLL TS2 | Tamaño exportado | VRAM asignada pico |
+|---|---:|---:|---:|---:|---:|
+| Qwen2.5-1.5B-TS2 | 3,0790 | 11,2635 | 3,7671 | 2.293,8 MB | 2,30 GB |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Evaluación zero-shot con lm-eval (BF16, límite 200 por tarea, sin ajuste posterior):
+
+| Tarea (0-shot, n=200) | Métrica | Qwen/Qwen2.5-1.5B | Qwen2.5-1.5B-TS2 |
+|---|---:|---:|---:|
+| arc_challenge | acc_norm | 0,430 (±0,0351) | 0,315 (±0,0329) |
+| hellaswag | acc_norm | 0,625 (±0,0343) | 0,485 (±0,0354) |
+| winogrande | acc | 0,650 (±0,0338) | 0,555 (±0,0352) |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 2,4-2,6 GB en fp16/bf16 (los pesos safetensors ocupan 2282,9 MB); en cuantizacion de 8 bits rondaria 1,3-1,5 GB y en 4 bits alrededor de 0,8-1,0 GB, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; el autor reporta mediciones en una NVIDIA GeForce RTX 5080 con 3481,9 tokens/s. Tambien es viable en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para 1,2 B de parametros.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM (GTX 1650 4 GB en adelante, con cuantizacion).
-- Opciones de despliegue: al estar en safetensors, es compatible con vLLM, TGI y Transformers; para llama.cpp u Ollama seria necesario convertir los pesos a GGUF, conversion no publicada por el autor.
-- Latencia y throughput estimados: 3481,9 tokens/s medidos por el autor en RTX 5080; no se reportan latencias ni throughput en otras GPU.
+- VRAM estimada en BF16: 2,30 GB asignada de pico para 512 tokens de prompt y 128 de generación, según la model card.
+- Con cuantización INT8, INT4 o GGUF el consumo estimado baja a la mitad o menos, aunque el autor no publica cifras concretas.
+- GPU recomendadas: no disponible; por tamaño cabe en cualquier GPU consumer con al menos 3 GB de VRAM libre en BF16 (por ejemplo, RTX 3060, RTX 4060 o superiores).
+- Opciones de despliegue: transformers, text-generation-inference y endpoints compatibles; GGUF implica uso de llama.cpp u Ollama, aunque no figura confirmado en la ficha del Hub.
+- Latencia y throughput: no disponibles.
+- Tamaño del repositorio: 2,4 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hypermnesic/Qwen2.5-1.5B-TS2 | 1,2 B | No disponible | NLL 3,7671; KL 0,6407; 3481,9 tok/s (RTX 5080) | Apache 2.0 (segun model card) | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-1.5B (base) | 1,2 B | Hasta 32.768 tokens (segun documentacion de Qwen) | Benchmarks publicados por Qwen (no reproducidos aqui) | Apache 2.0 | Hugging Face, ampliamente descargado |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,2 B | Hasta 32.768 tokens (segun documentacion de Qwen) | Benchmarks publicados por Qwen | Apache 2.0 | Hugging Face, ampliamente descargado |
-| Llama 3.2 1B Instruct | 1,2 B | 128.000 tokens (segun documentacion de Meta) | Benchmarks publicados por Meta | Llama 3.2 Community License | Hugging Face |
+| Qwen2.5-1.5B (base) | ~1,5 B | no disponible aquí | arc_challenge 0,430; hellaswag 0,625; winogrande 0,650 | Apache 2.0 | Hub (Qwen) |
+| Qwen2.5-1.5B-TS2 | 1.196.897.792 | no disponible | arc_challenge 0,315; hellaswag 0,485; winogrande 0,555 | Apache 2.0 | Hub (hypermnesic) |
+| Poda por magnitud del mismo presupuesto | no disponible | no disponible | NLL 11,2635 (frente a 3,7671 de TS2) | no disponible | no disponible como checkpoint |
 
-La comparativa directa mas relevante es con el Qwen2.5-1.5B original, del que esta variante deriva. La KL de 0,6407 indica una divergencia moderada respecto al base, pero sin benchmarks estandar no es posible afirmar si la variante mejora o degrada tareas concretas.
+No se dispone de otros modelos comparables publicados con la misma técnica en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; al ser una modificacion de pesos sin documentacion, el comportamiento puede desviarse del modelo base de forma no caracterizada.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo de 1,2 B, el riesgo es inherentemente mayor que en modelos de mayor tamano.
-- Limitaciones de contexto e idioma: no confirmadas para esta variante; no se especifica que ventana de contexto ni que idiomas soporta tras la modificacion de pesos.
-- Restricciones de licencia: la model card declara Apache 2.0, pero el campo de licencia del Hub figura como no disponible; conviene verificar el archivo LICENSE del repositorio antes de uso comercial.
-- Caveat para produccion: el modelo tiene 0 descargas y 0 likes, no cuenta con benchmarks estandar ni documentacion de entrenamiento, y la definicion de "part d'unites actives" (70,0 %) no se aclara. No es recomendable como base de produccion sin una evaluacion propia.
-- La fecha de creacion del repositorio (2026-12-23) y la ausencia de pipeline declarado sugieren un artefacto experimental sin mantenimiento documentado.
+- Pérdida significativa de precisión en tareas de razonamiento: entre 10 y 16 puntos de caída en arc_challenge, hellaswag y winogrande respecto al base.
+- La reducción del 30% de unidades MLP es fija y no reversible en el checkpoint exportado.
+- No se documentan datos de entrenamiento adicionales ni ajuste posterior, por lo que las capacidades conversacionales heredan las del base sin mejora.
+- Riesgo de alucinación propio de un modelo de 1.5 B reducido, potencialmente mayor que el del base al perder unidades representacionales.
+- Idiomas declarados francés e inglés; el comportamiento en otros idiomas (incluido español) no está documentado.
+- Licencia Apache 2.0, lo que permite uso comercial con atribución, pero el autor indica que los pesos están modificados y no se ofrecen garantías.
+- Modelo con 0 likes y 59 descargas; no hay evidencia de uso en producción.
+- La model card cita pruebas con seed=0, use_kernels=False y batch_size=16 en cuda:0; no se han reproducido de forma independiente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/hypermnesic/Qwen2.5-1.5B-TS2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Sitio del autor: https://hypermnesic.ai

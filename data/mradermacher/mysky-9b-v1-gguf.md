@@ -2,49 +2,51 @@
 
 ## Resumen
 
-MySky-9B-v1-GGUF es la version cuantizada en formato GGUF del modelo MySky-9B-v1, publicada por el usuario mradermacher a partir del repositorio original syding9/MySky-9B-v1. Se trata de una conversion estatica generada con herramientas de cuantizacion para GGUF, pensada para su uso en motores de inferencia locales como llama.cpp u Ollama. El nombre del modelo sugiere un tamano de 9.000 millones de parametros, aunque el recuento de parametros no esta verificado en la informacion disponible.
+MySky-9B-v1 es un modelo de lenguaje y visión de tipo merged (fusión de pesos) orientado a tareas de uso de ordenador, agentes GUI y operación de escritorio, con soporte declarado de interacción full-duplex. El modelo original fue publicado por el usuario syding9 en Hugging Face, mientras que la versión aquí documentada es una cuantización estática en formato GGUF realizada por mradermacher a partir de dicho modelo base.
 
-La relevancia de esta publicacion radica en que ofrece una coleccion amplia de niveles de cuantizacion (desde Q2_K hasta Q8_0, incluyendo variantes IQ4_XS y x-f16), lo que permite desplegar el modelo en hardware con distintas restricciones de memoria. El repositorio ocupa 1,5 GB, dato coherente con una cuantizacion de baja precision, aunque no se especifica que archivo corresponde a cada nivel.
+El modelo cuenta con 8.953.803.264 parámetros (aproximadamente 8,95 mil millones), lo que sitúa su escala en la categoría de 9B. Su relevancia actual radica en que combina etiquetas de visión-lenguaje y de agente de escritorio en un formato GGUF cuantizado, lo que facilita su despliegue local con herramientas como llama.cpp u Ollama sin necesidad de GPUs de datacenter.
 
-No se dispone de informacion sobre la arquitectura interna, los datos de entrenamiento, los idiomas soportados ni la licencia del modelo original en la informacion proporcionada.
+La información pública disponible es limitada: la model card del repositorio GGUF solo documenta el proceso de cuantización, los tipos de cuantización generados y el modelo base, sin detallar arquitectura interna, datos de entrenamiento, contexto máximo ni licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 9B, sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (etiquetada como vision-language-model y merged; arquitectura concreta no especificada) |
+| Parametros totales | 8.953.803.264 (aprox. 8,95B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; proyector multimodal mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (convertido desde safetensors/HF) |
+| Formato de pesos | GGUF (transformers como libreria declarada) |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado informacion sobre la arquitectura del modelo original MySky-9B-v1 (tipo de transformer, atencion, posible mezcla de expertos, etc.), ni sobre el volumen o composicion de los datos de entrenamiento, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo. Las etiquetas del repositorio lo clasifican como `vision-language-model`, `merged`, `full-duplex`, `computer-use`, `gui-agent` y `desktop-agent`, lo que indica que se trata de un modelo multimodal de vision y lenguaje obtenido mediante fusión de pesos (merge), orientado a la interaccion con interfaces graficas.
 
-La unica informacion tecnica disponible corresponde al proceso de conversion: se trata de una cuantizacion estatica (quantize_version 2, output_tensor_quantised 1) realizada con convert_type hf, es decir, a partir de pesos en formato Hugging Face. Se han generado doce variantes de cuantizacion, desde x-f16 (sin perdida apreciable) hasta Q2_K (maxima compresion). No se indica si se ha omitido el proyector multimodal (skip_mmproj), lo que deja abierta la posibilidad de que el modelo original tenga capacidades de vision.
+Respecto al entrenamiento, no se han publicado datos sobre volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La unica informacion disponible proviene de la model card de la cuantizacion, que indica que los archivos GGUF derivan de `syding9/MySky-9B-v1` mediante cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se han generado cuantizaciones con imatrix o ponderadas por el autor de la cuantizacion en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto: no disponible informacion especifica sobre el modelo original.
-- Razonamiento, codigo y matematicas: no disponible.
+- Generacion de texto conversacional en ingles (etiqueta `conversational`).
+- Comprension de imagen y texto al tratarse de un modelo de vision-lenguaje, con proyector multimodal separado (mmproj) en los archivos GGUF.
+- Uso de ordenador y agentes GUI: etiquetas `computer-use`, `gui-agent` y `desktop-agent`.
+- Interaccion full-duplex segun las etiquetas del modelo.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Uso en inferencia local: la disponibilidad de multiples cuantizaciones GGUF permite ejecutar el modelo en CPU y GPU con llama.cpp, Ollama y motores compatibles.
+- Capacidades de razonamiento multi-paso o modo thinking: no disponible.
+- Soporte multilingue mas alla del ingles: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: las cuantizaciones Q4_K_M o Q4_K_S permiten ejecutar un modelo de tamano 9B en GPUs consumer con 8-12 GB de VRAM o en CPU con RAM suficiente, usando llama.cpp u Ollama.
-- Prototipado rapido de aplicaciones de texto: al cargar una cuantizacion Q5_K_M o Q6_K se obtiene una calidad cercana al modelo original con un consumo de memoria moderado, adecuado para pruebas de prompts y evaluacion cualitativa.
-- Despliegue en entornos con memoria limitada: las variantes Q2_K y Q3_K permiten ejecutar el modelo en dispositivos con 4-6 GB de memoria, a costa de una mayor degradacion de calidad.
-- Integracion en pipelines de generacion de texto por lotes: mediante llama.cpp en modo servidor o bindings de Python, el modelo puede procesar grandes volumenes de texto sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce niveles, lo que facilita medir el impacto de la cuantizacion en la calidad de las respuestas para un mismo modelo base.
-- Uso educativo y de investigacion: permite estudiar el comportamiento de modelos 9B cuantizados en tareas de generacion de texto sin requerir infraestructura de GPU de datacenter.
+- Automatizacion de tareas de escritorio: el modelo puede actuar como agente GUI para interpretar capturas de pantalla y decidir acciones sobre ventanas y controles, gracias a sus etiquetas de gui-agent y desktop-agent y al soporte multimodal con proyector mmproj.
+- Asistentes de operacion de interfaz en entornos controlados: uso en pruebas de regresion de UI donde un agente debe leer el estado visual de la pantalla y responder en ingles de forma conversacional.
+- Despliegue local en estaciones de trabajo: al estar disponible en GGUF con cuantizaciones desde 4,0 GB (Q2_K) hasta 9,6 GB (Q8_0), puede ejecutarse en equipos con GPU de consumo o incluso solo CPU mediante llama.cpp u Ollama.
+- Prototipado de agentes de vision-lenguaje: el par de archivos mmproj-Q8_0 (0,7 GB) y mmproj-f16 (1,0 GB) permite integrar la parte multimodal en pipelines de llama.cpp para experimentar con entrada de imagenes.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el impacto de la precision (de Q2_K a f16) en tareas de agente visual sobre el mismo modelo base.
+- Integracion en entornos con requisitos de memoria ajustados: las variantes Q4_K_S (5,5 GB) y Q4_K_M (5,8 GB), marcadas como "fast, recommended", son aptas para inferencia en GPUs de 8 GB de VRAM.
+- Servicio de chat conversacional en ingles con entrada de imagen: la etiqueta conversational y el formato GGUF permiten montar un endpoint sencillo con llama.cpp server o herramientas compatibles.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa para un modelo de 9B en GGUF, Q4_K_M suele requerir en torno a 5-6 GB de VRAM, Q8_0 en torno a 9-10 GB y x-f16 en torno a 18 GB; estos valores son estimaciones generales y no proceden de la informacion proporcionada.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100 en funcion de la cuantizacion, pero no hay datos confirmados.
-- Cabe en GPU consumer: probablemente si en cuantizaciones Q4 y Q5 con GPUs de 8-12 GB, segun estimaciones generales no verificadas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF (por ejemplo, llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
+- VRAM estimada para inferencia (solo pesos, sin contar overhead de contexto): aproximadamente 4,0 GB con Q2_K; 5,5-5,8 GB con Q4_K_S/Q4_K_M; 7,5 GB con Q6_K; 9,6 GB con Q8_0; 18,0 GB con f16. En modelos multimodales hay que sumar el proyector: 0,7 GB (mmproj-Q8_0) o 1,0 GB (mmproj-f16).
+- GPU recomendadas: no hay recomendaciones publicadas por el autor. Por tamano, las cuantizaciones Q4_K_S y Q4_K_M encajan en GPUs de consumo de 8 GB (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 3070) con margen limitado para contexto; Q6_K y Q8_0 requieren 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090); f16 requiere 24 GB o mas (RTX 4090, A5000) o GPUs de datacenter como A100/H100.
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4 y Q5; Q8_0 cabe en GPUs de 12-16 GB y f16 en 24 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo, con soporte de mmproj para la parte multimodal), Ollama y otros runners compatibles con GGUF. Los repositorios declaran `library_name: transformers` y la etiqueta `endpoints_compatible`, aunque la version GGUF esta pensada para motores GGUF.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa. El modelo original MySky-9B-v1 no tiene datos publicos de arquitectura, licencia ni rendimiento en la informacion proporcionada, y no se conocen modelos comparables confirmados.
+No se dispone de datos de rendimiento del modelo ni de informacion suficiente sobre alternativas equivalentes en la misma categoria (modelos 9B multimodales orientados a agentes GUI) en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MySky-9B-v1-GGUF | no disponible (nombre sugiere 9B) | no disponible | no disponible | GGUF | 12 cuantizaciones, repo de 1,5 GB |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MySky-9B-v1 (GGUF, mradermacher) | 8,95B | no disponible | no disponible | GGUF | Cuantizacion estatica de syding9/MySky-9B-v1 |
+| syding9/MySky-9B-v1 (base) | 8,95B | no disponible | no disponible | no disponible | Modelo original del que deriva esta cuantizacion |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; al tratarse de un modelo de lenguaje generativo, el riesgo existe pero no se ha caracterizado.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada, por lo que no se puede asumir uso comercial permitido; es necesario consultar el repositorio original syding9/MySky-9B-v1.
-- El recuento de parametros no esta verificado; el tamano de 9B se infiere unicamente del nombre.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
-- No se especifica si el proyector multimodal fue omitido en la conversion, por lo que no se puede confirmar si el modelo conserva capacidades de vision.
-- El pipeline no esta declarado, lo que impide confirmar la tarea para la que fue entrenado el modelo original.
+- La model card de la cuantizacion no documenta sesgos conocidos, por lo que no hay informacion al respecto.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un modelo de 9B orientado a agentes visuales, conviene validar sus acciones antes de ejecutarlas en entornos reales.
+- Limitacion de idioma: el modelo esta etiquetado unicamente para ingles (`en`), sin soporte multilingue declarado.
+- Longitud de contexto: no disponible, lo que impide planificar tareas que requieran ventanas largas.
+- Licencia: no disponible en el repositorio GGUF ni en los metadatos proporcionados; no puede confirmarse el uso comercial sin consultar el modelo base `syding9/MySky-9B-v1`.
+- Cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M) pueden degradar significativamente la calidad; la propia model card marca Q3_K_M como "lower quality" y f16 como "overkill". Se recomienda Q4_K_S o Q4_K_M para uso general.
+- No hay cuantizaciones imatrix/ponderadas disponibles por parte de mradermacher en el momento de la publicacion.
+- El proceso de merge (`merged`) puede introducir degradaciones no documentadas respecto a los modelos originales fusionados.
+- El tamano del repositorio (83,5 GB) incluye todas las variantes; descargar solo los archivos necesarios.
+- Para la parte multimodal es imprescindible descargar tambien el archivo mmproj correspondiente; sin el, el modelo solo funcionara como modelo de texto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/MySky-9B-v1-GGUF
-- Modelo original: https://huggingface.co/syding9/MySky-9B-v1
+- Modelo base: https://huggingface.co/syding9/MySky-9B-v1
+- Pagina de descargas y vista general de cuantizaciones: https://hf.tst.eu/model#MySky-9B-v1-GGUF
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

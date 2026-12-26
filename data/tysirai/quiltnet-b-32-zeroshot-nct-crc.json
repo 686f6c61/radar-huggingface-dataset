@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC",
   "created_at": "2026-12-19T10:36:16.000Z",
-  "updated_at": "2026-12-21T07:44:19.000Z",
+  "updated_at": "2026-12-26T13:51:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,28 +13,24 @@
   "languages": [],
   "tags": [
     "tysirai",
-    "safetensors",
-    "hosted",
+    "rebuild",
     "medical/classification/multiclass",
     "foundation",
     "dataset:Quilt-1M",
     "arxiv:2306.11207",
     "license:mit",
-    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 424,
+  "downloads_30d": 440,
   "trending_score": 0,
   "parameters": 87853824,
   "parameters_human": "87.9M",
-  "storage_bytes": 352647324,
+  "storage_bytes": 352665936,
   "storage_human": "353 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
@@ -43,43 +39,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "CRC-VAL-HE-7K",
-      "metric": "balanced_accuracy",
-      "value": 50.74
-    },
-    {
-      "task": null,
-      "dataset": "CRC-VAL-HE-7K",
-      "metric": "accuracy",
-      "value": 52.53
-    },
-    {
-      "task": null,
-      "dataset": "CRC-VAL-HE-7K",
-      "metric": "f1_macro",
-      "value": 46.28
-    },
-    {
-      "task": null,
-      "dataset": "histo/crc@v1 average",
-      "metric": "accuracy, average",
-      "value": 52.53
-    },
-    {
-      "task": null,
-      "dataset": "histo/crc@v1 average",
-      "metric": "balanced_accuracy, average",
-      "value": 50.74
-    },
-    {
-      "task": null,
-      "dataset": "histo/crc@v1 average",
-      "metric": "f1_macro, average",
-      "value": 46.28
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -2,62 +2,54 @@
 
 ## Resumen
 
-CoreNLP es un conjunto de herramientas de procesamiento de lenguaje natural (PLN) desarrollado por el Stanford NLP Group y publicado en Hugging Face bajo el identificador `stanfordnlp/CoreNLP`. No se trata de un modelo generativo ni de una red neuronal única, sino de una suite completa implementada en Java que produce anotaciones lingüísticas sobre texto: límites de tokens y de frases, etiquetado morfosintáctico (POS), reconocimiento de entidades nombradas, normalización de valores numéricos y temporales, análisis de dependencias y de constituyentes, correferencia, análisis de sentimiento, atribución de citas y extracción de relaciones.
+CoreNLP es el repositorio de modelos del conjunto de herramientas CoreNLP de Stanford NLP Group, una librería escrita en Java para el procesamiento del lenguaje natural sobre textos en inglés. No se trata de un modelo generativo ni de una red neuronal única, sino de un paquete que agrupa anotadores y modelos estadísticos y basados en redes neuronales para tokenización, segmentación de frases, etiquetado morfosintáctico (POS), reconocimiento de entidades nombradas, normalización de valores numéricos y temporales, análisis de dependencias y constituyentes, correferencia, análisis de sentimiento, atribución de citas y extracción de relaciones.
 
-Su relevancia actual no reside en competir con los grandes modelos de lenguaje, sino en ofrecer una cadena de anotación clásica, determinista y auditable, que sigue siendo la referencia en investigación lingüística, humanidades digitales y pipelines de PLN donde se necesita estructura explícita en lugar de texto generado. El repositorio aloja los artefactos y modelos asociados al proyecto, con un tamaño de 17,3 GB, y se actualiza de forma periódica mediante un script automático (`hugging_corenlp.py`) del repositorio `stanfordnlp/huggingface-models`.
+El repositorio, alojado bajo el identificador `stanfordnlp/CoreNLP`, ocupa 17,8 GB e incluye pesos y recursos lingüísticos (gazetteers, modelos de percepción, modelos neuronales, embeddings auxiliares) que se cargan desde Java o desde los servicios y wrappers oficiales. Su relevancia actual radica en que sigue siendo una referencia consolidada para pipelines de anotación lingüística deterministas y ampliamente documentados en entornos académicos y de investigación, con una arquitectura modular que permite activar únicamente los anotadores necesarios.
 
-La ficha de Hugging Face no documenta parámetros, contexto ni cuantizaciones, ya que estos conceptos no aplican a una suite de herramientas de este tipo. La licencia es GPL-2.0 y el único idioma declarado es el inglés.
+La model card no proporciona datos sobre arquitectura concreta por anotador, número de parámetros ni longitud de contexto, por lo que esos campos se marcan como no disponibles. La licencia es GPL-2.0, lo que condiciona el uso comercial derivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible como modelo único: suite de componentes de PLN en Java (anotadores estadísticos y neuronales por tarea) |
+| Arquitectura | No disponible (conjunto de anotadores y modelos estadisticos y neuronales independientes por tarea) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (procesamiento por documento/oración, según el anotador) |
-| Tipos de cuantizacion | No aplica / no disponible |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | GPL-2.0 |
-| Formato de pesos | No disponible (repositorio de artefactos y modelos Java; 17,3 GB) |
-| Desarrollador | Stanford NLP Group (`stanfordnlp`) |
-| Tarea principal | Anotacion linguistica multinivel (tokenizacion, POS, NER, parseo, correferencia, sentimiento, relaciones) |
-| Lenguaje de implementacion | Java |
-| Fecha de creacion | 2022-03-02 |
-| Ultima actualizacion | 2026-09-27 |
-| Tamano del repositorio | 17,3 GB |
-| Descargas | 0 |
-| Likes | 42 |
+| Formato de pesos | No disponible (repositorio de modelos y recursos Java; tamano del repo 17,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe una arquitectura concreta de red neuronal ni detalla el proceso de entrenamiento. CoreNLP se presenta en su model card como una solucion integral de PLN en Java capaz de derivar anotaciones linguisticas de texto, lo que implica una cadena de anotadores independientes (tokenizacion y segmentacion de frases, etiquetado POS, entidades nombradas, valores numericos y temporales, parseo de dependencias y constituyentes, correferencia, sentimiento, atribucion de citas y relaciones) en lugar de un unico modelo con pesos unificados.
+CoreNLP no es un transformer ni un modelo generativo. Es un pipeline de anotación lingüística en Java compuesto por múltiples componentes: tokenizador, divisor de frases, etiquetador POS, reconocedor de entidades nombradas, normalizador de valores numéricos y temporales (timex), analizador de dependencias, analizador de constituyentes, resolvedor de correferencia, clasificador de sentimiento, atribuidor de citas y extractor de relaciones. Cada componente puede estar implementado con modelos estadísticos clásicos (perceptrón, CRF, modelos basados en reglas y gazetteers) o con modelos neuronales entrenados específicamente para su tarea.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas mas alla de la propia cobertura funcional de la suite. Cualquier detalle adicional sobre los modelos subyacentes de cada anotador debe consultarse en la documentacion oficial del proyecto.
+La model card no detalla el volumen de datos de entrenamiento, la composición de los corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO; en este tipo de herramientas dichas técnicas no son de aplicación, ya que no se trata de un modelo generativo. Tampoco se documentan innovaciones técnicas específicas más allá de la modularidad de los anotadores y la posibilidad de ejecutar el pipeline de forma secuencial o distribuida.
 
 ## Capacidades
 
-- Anotacion linguistica multinivel sobre texto en ingles: limites de tokens y de frases, etiquetado de partes de la oracion (POS), entidades nombradas, valores numericos y temporales.
-- Analisis sintactico: parseo de dependencias y parseo de constituyentes.
-- Resolucion de correferencia entre menciones de una misma entidad a lo largo de un documento.
-- Analisis de sentimiento a nivel de texto u oracion.
-- Atribucion de citas (identificar quien dice que en un texto).
-- Extraccion de relaciones entre entidades.
-- Integracion como biblioteca Java y como parte de pipelines de PLN existentes.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica; no es un modelo generativo.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del repositorio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Tokenización y segmentación de frases en texto en inglés.
+- Etiquetado de partes de la oración (POS tagging).
+- Reconocimiento de entidades nombradas (personas, organizaciones, localizaciones, etc.).
+- Normalización de valores numéricos y expresiones temporales (timex).
+- Análisis sintáctico de dependencias y de constituyentes.
+- Resolución de correferencia.
+- Análisis de sentimiento a nivel de frase y de documento.
+- Atribución de citas (quote attribution).
+- Extracción de relaciones entre entidades.
+- Soporte de pipeline configurable en Java y acceso vía servidores y wrappers oficiales.
+- No dispone de tool calling, modo agente, razonamiento multi-paso generativo ni capacidades multimodales, al no ser un modelo generativo.
 
 ## Casos de uso
 
-- Analisis de sentimiento en resenas de producto o de servicios: la suite permite clasificar la polaridad de cada texto y combinarla con la segmentacion de frases para obtener sentimiento a nivel de oracion, util en paneles de voz del cliente.
-- Extraccion de entidades en documentacion legal o contractual: el reconocimiento de entidades nombradas y la normalizacion de valores numericos y temporales permiten localizar partes, fechas y cuantias de forma estructurada para su posterior indexacion.
-- Preprocesado para pipelines de aprendizaje automatico: la tokenizacion, el POS tagging y el lematizado (via analisis morfosintactico) sirven como etapa previa a modelos de clasificacion o de recuperacion de informacion entrenados con caracteristicas linguisticas.
-- Analisis de relaciones en informes financieros: la extraccion de relaciones entre entidades facilita construir grafos de quien hace que con quien en comunicados y memorias anuales.
-- Atribucion de citas en prensa y medios: permite identificar que declaraciones corresponden a cada interlocutor en una noticia, util para seguimiento de fuentes y verificacion.
-- Analisis de sintaxis en investigacion linguistica y humanidades digitales: el parseo de dependencias y de constituyentes ofrece anotaciones reproducibles sobre corpus de gran tamano para estudios diacronicos o estilisticos.
-- Resolucion de correferencia para resumen y seguimiento de entidades: permite agrupar todas las menciones de una entidad en un documento largo, lo que mejora tareas de resumen extractivo y de construccion de perfiles.
+- Anotación lingüística para investigación en PLN: el pipeline permite generar corpus anotados con POS, dependencias, constituyentes y correferencia de forma reproducible, lo que facilita experimentos comparables en estudios académicos.
+- Extracción de entidades y relaciones en corpus documentales: útil para construir grafos de conocimiento a partir de textos en inglés, aprovechando los anotadores de NER y de relaciones incluidos.
+- Análisis de sentimiento en reseñas y redes sociales: el clasificador de sentimiento permite procesar grandes volúmenes de texto en inglés y agregar polaridad por documento o por frase.
+- Normalización temporal en documentos financieros o clínicos: el anotador de timex convierte expresiones como "el próximo trimestre" en rangos normalizados, lo que simplifica tareas de extracción estructurada.
+- Análisis sintáctico para sistemas de extracción de información: las dependencias y los constituyentes sirven como base para reglas y modelos posteriores en pipelines de IE.
+- Procesamiento por lotes en entornos Java empresariales: al estar implementado en Java y distribuirse como librería, se integra sin fricción en aplicaciones JVM existentes que necesiten anotación lingüística local.
+- Resolución de correferencia en resúmenes y seguimiento de entidades: permite enlazar menciones de una misma entidad a lo largo de un documento, útil en tareas de resumen y de control de calidad documental.
 
 ## Benchmarks y rendimiento
 
@@ -65,37 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al no ser un modelo con pesos cuantizables, no aplica el calculo habitual por parametros y bits.
-- GPU recomendadas: no disponible. Los componentes que puedan requerir aceleracion deben consultarse en la documentacion oficial del proyecto.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: integracion como biblioteca Java en una aplicacion o servicio propio; consultar la documentacion oficial para otras formas de ejecucion (linea de comandos, servidor y distribuciones asociadas).
+- VRAM estimada para inferencia: no disponible. Al no ser un modelo generativo con pesos cuantizables, el consumo depende del anotador activado y del tamaño de los modelos cargados en memoria (JVM).
+- GPU recomendadas: no disponible. Muchos anotadores de CoreNLP funcionan en CPU; los modelos neuronales pueden aprovechar GPU, pero la model card no especifica requisitos.
+- Cabe en consumer GPU: no disponible de forma explícita; el pipeline base puede ejecutarse en CPU en equipos de consumo, aunque el repositorio completo ocupa 17,8 GB en disco.
+- Opciones de despliegue: ejecución directa en Java mediante la librería CoreNLP, servidores HTTP de CoreNLP y wrappers oficiales; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de pesos estándar.
 - Latencia y throughput estimados: no disponible.
-- Nota operativa: el repositorio ocupa 17,3 GB, por lo que conviene planificar el espacio en disco y, si se despliega sobre JVM, dimensionar la memoria del proceso en consecuencia.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Idiomas | Licencia | Parametros | Contexto | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CoreNLP | Suite de PLN en Java | en | GPL-2.0 | No disponible | No disponible | Hugging Face y GitHub de Stanford NLP |
-| spaCy | Biblioteca de PLN en Python | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
-| NLTK | Biblioteca de PLN en Python | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
-| Stanza | Suite de PLN (Stanford NLP) | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/CoreNLP | Pipeline de anotacion linguistica en Java | Ingles | GPL-2.0 | Hugging Face y GitHub |
+| spaCy | Libreria de PLN con modelos neuronales | Multiples | MIT (libreria) | GitHub y PyPI |
+| Stanza | Pipeline neuronal de Stanford NLP | Multiples | Apache 2.0 (libreria) | GitHub y PyPI |
+| NLTK | Libreria educativa de PLN | Multiples | Apache 2.0 | GitHub y PyPI |
 
-Nota: los datos de las alternativas no estan incluidos en la informacion proporcionada; se listan unicamente como categorias comparables de la misma tarea (anotacion linguistica), sin cifras verificadas.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; su salida son anotaciones estructuradas.
-- Cobertura idiomatica limitada al ingles segun los metadatos; el rendimiento en otros idiomas no esta documentado.
-- Sesgos conocidos: no disponible en la informacion proporcionada. Al ser anotadores estadisticos, los sesgos dependerian de los corpus de entrenamiento, que no se detallan.
-- Riesgo de alucinacion: no aplica en el sentido generativo; si existen errores de etiquetado que pueden propagarse a aplicaciones posteriores.
-- Longitud de contexto no documentada: conviene validar el comportamiento con documentos muy largos antes de llevarlo a produccion.
-- Licencia GPL-2.0: es una licencia copyleft, por lo que su integracion en productos propietarios puede exigir revision legal y condicionar la distribucion del software derivado.
-- Los metadatos indican 0 descargas y 42 likes, lo que no debe interpretarse como un indicador de calidad: el proyecto se distribuye principalmente por otras vias.
-- No hay resultados de benchmarks publicados en la informacion disponible, por lo que no es posible comparar su precision de forma objetiva con las alternativas.
+- Solo soporta inglés (`en`); no está entrenado para otros idiomas.
+- La licencia GPL-2.0 impone obligaciones de copyleft que pueden restringir su uso en productos comerciales propietarios; conviene revisar el cumplimiento legal antes de integrarlo en producción.
+- Al tratarse de modelos estadísticos y neuronales específicos por tarea, puede producir errores sistemáticos en textos con dominio muy especializado, jerga o ruido.
+- La model card no documenta sesgos conocidos ni evaluaciones de robustez; no se dispone de información sobre alucinación en el sentido de modelos generativos, pero sí sobre posibles errores de anotación.
+- No hay datos públicos en la información disponible sobre longitud máxima de documento recomendada ni sobre rendimiento en textos muy largos.
+- El repositorio ocupa 17,8 GB, lo que puede ser un coste relevante en entornos con almacenamiento limitado.
+- La actualización del repositorio se realiza automáticamente mediante `hugging_corenlp.py`; conviene verificar la versión del pipeline antes de fijar dependencias en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/CoreNLP
-- Sitio web oficial: https://stanfordnlp.github.io/CoreNLP
+- Web oficial: https://stanfordnlp.github.io/CoreNLP
 - Repositorio GitHub: https://github.com/stanfordnlp/CoreNLP
+- Repositorio de preparación de modelos: https://github.com/stanfordnlp/huggingface-models

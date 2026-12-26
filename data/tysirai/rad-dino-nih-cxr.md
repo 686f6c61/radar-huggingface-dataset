@@ -1,109 +1,85 @@
 # tysirai/RAD-DINO-NIH-CXR
 
 ## Resumen
+RAD-DINO-NIH-CXR v3 es un modelo de clasificación multilabel de radiografías de tórax publicado por TysirAI sobre el encoder RAD-DINO de Microsoft. Clasifica cada imagen en los 14 hallazgos del conjunto NIH ChestX-ray14 mediante una cabeza lineal ajustada sobre características congeladas del encoder. No es un modelo nuevo de extremo a extremo: es una reconstrucción reproducible (categoría "rebuild") de un encoder médico preentrenado sin etiquetas con DINOv2 y de un cabezal de regresión logística por hallazgo.
 
-RAD-DINO-NIH-CXR v2 es un clasificador multilabel de radiografias de torax publicado por TysirAI sobre el codificador RAD-DINO de Microsoft. El modelo recibe una imagen (radiografia frontal) y devuelve logits y probabilidades para 14 hallazgos del dataset NIH ChestX-ray14 (atelectasia, cardiomegalia, efusion, infiltracion, masa, nodulo, neumonia, neumotorax, consolidacion, edema, enfisema, fibrosis, engrosamiento pleural y hernia). La arquitectura es un ViT con 86.591.246 parametros, con el codificador congelado y una cabeza lineal (una regresion logistica por hallazgo) entrenada sobre el split oficial de train_val (86.524 imagenes).
+La relevancia práctica está en que proporciona una interfaz simple (imagen de entrada, logits y probabilidades de salida) para prototipos de clasificación torácica, con una métrica publicada de AUROC medio de 0,809 en el split de test oficial de NIH ChestX-ray14. El encoder subyacente fue preentrenado con 882.775 radiografías de tórax procedentes de MIMIC-CXR, CheXpert, NIH ChestX-ray14, PadChest y BRAX.
 
-El modelo es relevante porque demuestra una receta reproducible de ajuste lineal sobre un codificador medical foundation model preentrenado con DINOv2 sin etiquetas, alcanzando un AUROC medio de 80,91 en el split de test oficial de NIH14. Esta distribuido como modelo "hosted" mediante la libreria `tysirai`, con pesos en safetensors y un repositorio de 0,3 GB, lo que facilita la evaluacion comparativa en un tablero publico de CXR.
-
-No obstante, hay una advertencia critica de fuga de datos: el codificador base se preentreno sobre las 112.120 imagenes de NIH ChestX-ray14, incluido el split de test oficial, por lo que las metricas declaradas no representan el rendimiento de un modelo que nunca haya visto esas imagenes.
+El modelo se distribuye bajo licencia MIT para los pesos, pero el encoder original de Microsoft está declarado solo para fines de investigación, por lo que no es apto para uso clínico. El repositorio ocupa 0,3 GB y la librería de carga es propia de TysirAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (RAD-DINO, preentrenado con DINOv2) con cabeza lineal multilabel |
-| Parametros totales | 86.591.246 |
+| Arquitectura | Encoder de imágenes tipo ViT (RAD-DINO, preentrenado con DINOv2) con cabeza lineal de clasificación multilabel (una regresión logística por hallazgo) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precision original) |
-| Idiomas soportados | no disponible (entrada de imagen, sin salida textual) |
-| Licencia | MIT (pesos); Apache-2.0 (codigo); datos de entrenamiento bajo NIH Clinical Center terms |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrada de imagen; etiquetas de hallazgos en inglés) |
+| Licencia | MIT para los pesos; código Apache-2.0; datos de entrenamiento bajo NIH Clinical Center terms; encoder RAD-DINO solo para investigación |
+| Formato de pesos | safetensors (model.safetensors original de RAD-DINO y head.safetensors con los tensores del cabezal) |
 
 ## Arquitectura y entrenamiento
+El bloque encoder es RAD-DINO, un Vision Transformer entrenado con el objetivo auto-supervisado DINOv2 sobre 882.775 radiografías de tórax de MIMIC-CXR, CheXpert, NIH ChestX-ray14 (incluido su split de test oficial), PadChest y BRAX. Sobre ese encoder congelado se ajusta una cabeza de clasificación multilabel compuesta por una regresión logística de scikit-learn por cada uno de los 14 hallazgos de NIH ChestX-ray14, con estandarización de características plegada en el cabezal y regularización C = 0,0003. El entrenamiento del cabezal usa el split oficial train_val (86.524 imágenes) y el valor de C se selecciona por AUROC medio sobre el 10 % de los pacientes de ese split.
 
-El modelo reutiliza el codificador RAD-DINO de Microsoft (Perez-Garcia et al., *Exploring scalable medical image encoders beyond text supervision*, Nature Machine Intelligence, 2025), un ViT preentrenado sin etiquetas con el objetivo DINOv2 sobre 882.775 radiografias de torax procedentes de MIMIC-CXR, CheXpert, NIH ChestX-ray14 (las 112.120 imagenes, incluido el test oficial), PadChest y BRAX. Sobre ese codificador congelado, TysirAI anade una cabeza lineal de clasificacion multilabel: una regresion logistica de scikit-learn por cada uno de los 14 hallazgos, entrenada sobre caracteristicas estandarizadas (la estandarizacion se pliega dentro de la cabeza), con C = 0,0003 seleccionado por AUROC medio sobre el 10 % de los pacientes de train_val.
-
-El ajuste se realizo sobre el split oficial train_val de NIH ChestX-ray14 (86.524 imagenes) siguiendo la receta `probe/1` documentada en `src/tysirai/packs/cxr/recipes/rad-dino-nih14-v1.yaml`. La interfaz expone `images` como entrada y dos salidas: `multilabel:logits` de forma `Tensor(B, K)` y `multilabel:probs` (opcional). No se reporta RLHF, DPO ni ajuste del codificador: el encoder permanece congelado.
+La versión v3 no es un reentrenamiento: elimina la copia local de los pesos del encoder y descarga en la primera carga el model.safetensors original de microsoft/rad-dino (mismo SHA-256), manteniendo en head.safetensors solo los tensores que no están en el archivo original. Requiere una versión de TysirAI posterior a la v0.1.6. El protocolo de evaluación es cxr/nih14@v1, con un AUROC medio de 0,809 (intervalo del 95 %: 0,805 a 0,813) en el test oficial.
 
 ## Capacidades
-
-- Clasificacion multilabel de radiografias de torax en 14 hallazgos de NIH ChestX-ray14.
-- Salida de logits y probabilidades por clase (`multilabel:logits`, `multilabel:probs`).
-- Inferencia por lotes (forma `Tensor(B, K)`).
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni capacidades conversacionales.
-- No soporta tool calling, function calling ni agentes.
-- No tiene capacidades multilingues (la entrada es exclusivamente imagen).
-- No dispone de modo thinking, vision general fuera de radiografia de torax, audio ni otras modalidades.
+- Clasificación multilabel de 14 hallazgos torácicos de NIH ChestX-ray14 a partir de una radiografía de tórax en formato de imagen.
+- Salida de logits (Tensor B x K) y probabilidades opcionales por clase (Tensor B x K).
+- Procesamiento por lotes (dimensión B en la salida).
+- Inferencia con el encoder congelado, por lo que el coste de cómputo se concentra en una pasada de encoder más una multiplicación lineal.
+- Interfaz programática mediante el paquete tysirai (carga con hf://tysirai/RAD-DINO-NIH-CXR@v3).
+- No dispone de generación de texto, tool calling, agentes, capacidades multimodales adicionales ni modo de razonamiento.
 
 ## Casos de uso
-
-- Triaje automatizado en radiologia: el modelo puntua las 14 patologias de una radiografia frontal y permite priorizar estudios con alta probabilidad de neumotorax (AUROC 88,04) o cardiomegalia (87,77) en una cola de lectura.
-- Etiquetado asistido de datasets: al devolver probabilidades por hallazgo, sirve para preanotar grandes volumenes de radiografias antes de revision humana, acelerando la construccion de conjuntos de entrenamiento.
-- Investigacion comparativa de encoders medicos: al estar integrado en el tablero TysirAI CXR (protocolo `cxr/nih14@v1`), permite contrastar recetas de probing lineal sobre RAD-DINO frente a otros codificadores.
-- Deteccion de hallazgos de baja prevalencia: clases como hernia (AUROC 91,5) o enfisema (85,96) pueden usarse como filtro preliminar en estudios retrospectivos de cohortes.
-- Control de calidad de pipelines de imagen medica: el modelo puede ejecutarse sobre lotes de radiografias para detectar estudios con patrones anomalos antes de entrar en un flujo de analisis.
-- Docencia y validacion de modelos: su receta reproducible (encoder congelado + regresion logistica) sirve como referencia didactica para entender el impacto de la fuga de datos en benchmarks medicos.
-- Auditoria de sesgo y calibracion: las probabilidades por clase permiten analizar curvas ROC y calibrar umbrales por hallazgo en entornos de investigacion.
+- Triaje experimental de estudios de tórax: exponer un lote de radiografías al modelo y ordenar los estudios por probabilidad de hallazgos como derrame pleural o cardiomegalia para priorizar revisión en un flujo de investigación.
+- Etiquetado asistido de conjuntos internos: usar las probabilidades de las 14 etiquetas como preanotación y revisión humana posterior en un pipeline de curación de datos.
+- Prototipado de sistemas de cribado académico: integrar el modelo en notebooks o scripts de investigación que comparan estrategias de clasificación sobre NIH ChestX-ray14 con una línea base reproducible de AUROC 0,809.
+- Evaluación de encoders médicos: emplear el cabezal congelado como sonda lineal para medir la calidad de representaciones RAD-DINO en nuevos conjuntos, sustituyendo el cabezal por un clasificador propio.
+- Extracción de características para búsqueda de casos similares: ejecutar el encoder sobre una base de imágenes y usar los embeddings resultantes para recuperar estudios parecidos en un sistema de análisis retrospectivo.
+- Validación de pipelines de despliegue: servir el modelo con la librería tysirai sobre una GPU de gama media para medir latencia y throughput por imagen antes de decidir si se escala a un servicio interno.
+- Docencia y reproducción científica: replicar los resultados del artículo de Perez-Garcia et al. (Nature Machine Intelligence, 2025) sobre datos públicos y contrastar la reproducibilidad de las métricas publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test oficial de NIH ChestX-ray14 (`tysirai/NIH-ChestXray14-Cls@v1`, protocolo `cxr/nih14@v1`), run `76e9f0913ad7ecda`, tablero TysirAI CXR 2026.2. No verificados (`verified: false`).
+| Conjunto / protocolo | Metrica | Valor | Intervalo 95 % |
+|---|---|---|---|
+| NIH ChestX-ray14 test oficial (cxr/nih14@v1) | AUROC medio de los 14 hallazgos | 0,809 | 0,805 a 0,813 |
 
-| Hallazgo | AUROC |
-|---|---|
-| Atelectasis | 76,54 |
-| Cardiomegaly | 87,77 |
-| Effusion | 80,86 |
-| Infiltration | 69,96 |
-| Mass | 82,85 |
-| Nodule | 75,82 |
-| Pneumonia | 71,41 |
-| Pneumothorax | 88,04 |
-| Consolidation | 73,99 |
-| Edema | 84,98 |
-| Emphysema | 85,96 |
-| Fibrosis | 84,33 |
-| Pleural thickening | 78,66 |
-| Hernia | 91,50 |
-| **Media (14 hallazgos)** | **80,91** (IC 95 %: 80,5-81,3) |
+No se han publicado resultados desglosados por hallazgo ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repositorio ocupa 0,3 GB, por lo que los pesos en safetensors caben en cualquier GPU con al menos 1-2 GB de VRAM libre; el consumo real depende del tamano de lote y de la resolucion de entrada, no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano de modelo (86,6 M de parametros) es viable en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, asi como en A100/H100 para lotes grandes.
-- Cabe en GPU de consumo: si, dado el tamano del repositorio (0,3 GB); no se especifican requisitos minimos oficiales.
-- Opciones de despliegue: la model card solo documenta la libreria `tysirai` (`tysirai.load("hf://tysirai/RAD-DINO-NIH-CXR@v2")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a LLM y no aplican a este clasificador de vision).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma desglosada; el repo ocupa 0,3 GB, por lo que el peso de los pesos del encoder y del cabezal es reducido y cabe con holgura en tarjetas de consumo de 8 GB.
+- GPU recomendadas: no especificadas por el autor; por tamaño de artefacto, cualquier GPU con al menos 8 GB es suficiente para inferencia por lotes moderados, incluyendo RTX 3060, RTX 3080, RTX 4070, RTX 4090, A100 y H100.
+- Compatibilidad con GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más, dado el tamaño del repositorio (0,3 GB).
+- Opciones de despliegue: librería tysirai (versión posterior a v0.1.6) con carga desde Hugging Face; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI porque es un encoder de imagen.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Requiere descarga en la primera carga del model.safetensors desde microsoft/rad-dino en Hugging Face, más head.safetensors del propio repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto / entrada | AUROC medio (NIH14) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/RAD-DINO-NIH-CXR v2 | 86,6 M | Clasificacion multilabel CXR (14 hallazgos) | no aplica | MIT (pesos) | Hugging Face, via libreria `tysirai` |
-| microsoft/rad-dino | no disponible en la informacion | Codificador de imagen medica (embedding) | no aplica | solo investigacion (segun README) | Hugging Face |
-| Otros clasificadores NIH14 | no disponible | Clasificacion multilabel CXR | no aplica | no disponible | no disponible |
-
-Nota: la comparativa con alternativas concretas no esta disponible en la informacion proporcionada; el unico modelo comparable documentado es el codificador base `microsoft/rad-dino`, del que este modelo deriva.
+| tysirai/RAD-DINO-NIH-CXR v3 | Clasificador multilabel sobre RAD-DINO congelado | Imagen de radiografía de tórax | 0,809 | MIT (pesos), encoder solo investigación | Hugging Face |
+| microsoft/rad-dino | Encoder auto-supervisado sin cabezal | Imagen de radiografía de tórax | no disponible | Research only | Hugging Face |
+| Otros clasificadores NIH14 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Fuga de datos en el benchmark: el codificador RAD-DINO se preentreno con las 112.120 imagenes de NIH ChestX-ray14, incluido el split de test oficial. Las metricas de la tabla no corresponden a un modelo que nunca haya visto las imagenes de evaluacion.
-- Uso clinico prohibido: la model card indica que RAD-DINO se comparte solo con fines de investigacion y no es apto para uso clinico.
-- Licencia de datos: los datos de entrenamiento estan sujetos a los NIH Clinical Center terms, distintos de la licencia MIT de los pesos.
-- Sesgos: no se documentan analisis de sesgo por subpoblacion (edad, sexo, etnia) en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en la clasificacion; no se reportan metricas de calibracion ni umbrales recomendados.
-- Limitaciones de dominio: el modelo esta disenado para radiografias de torax frontales de los datasets citados; su comportamiento fuera de ese dominio no esta documentado.
-- Idiomas: no disponible; la entrada es imagen y la salida son probabilidades, sin texto.
-- Caveat de produccion: el modelo se distribuye como "hosted" mediante la libreria `tysirai`, por lo que la inferencia depende de esa dependencia externa y no de un formato estandar como ONNX o TorchScript.
-- Metricas no verificadas: los resultados del model-index figuran con `verified: false`.
+- Contaminación del test: el encoder se preentrenó sobre las 112.120 imágenes de NIH ChestX-ray14, incluido el split de test oficial, por lo que el AUROC de 0,809 no equivale al de un modelo que nunca vio esas imágenes.
+- No apto para uso clínico: la model card indica explícitamente que RAD-DINO se comparte solo para fines de investigación.
+- Licencia del encoder restringida a investigación aunque los pesos del cabezal sean MIT; la licencia de los datos de entrenamiento es NIH Clinical Center terms.
+- Modelo limitado a las 14 etiquetas de NIH ChestX-ray14; no cubre otros hallazgos ni otras modalidades.
+- Sesgos desconocidos: no se documentan análisis de sesgo por subgrupo demográfico ni por origen del estudio.
+- Riesgo de alucinación y falsos positivos en clasificación: las probabilidades deben interpretarse con umbrales validados externamente; no se ofrecen umbrales recomendados.
+- Idiomas: no se reporta información; las etiquetas están en inglés.
+- Dependencia de la librería tysirai: la versión v3 necesita una release posterior a v0.1.6; versiones antiguas solo cargan v2.
+- Requiere conexión a Hugging Face en la primera carga para descargar model.safetensors desde microsoft/rad-dino.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/tysirai/RAD-DINO-NIH-CXR
-- Dataset de evaluacion: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
-- Tablero de resultados: https://huggingface.co/datasets/tysirai/Chest-X-ray-Leaderboard-results/tree/2026.2
-- Codificador base RAD-DINO: https://huggingface.co/microsoft/rad-dino
-- Pesos originales de RAD-DINO: https://huggingface.co/microsoft/rad-dino/resolve/110cbc18d5133582e320b43d53bf5c44e410c936/model.safetensors
-- Paper: Perez-Garcia et al., *Exploring scalable medical image encoders beyond text supervision*, Nature Machine Intelligence, 2025, doi:10.1038/s42256-024-00965-w
+- Repositorio en Hugging Face: https://huggingface.co/tysirai/RAD-DINO-NIH-CXR
+- Encoder original: https://huggingface.co/microsoft/rad-dino
+- Pesos originales: https://huggingface.co/microsoft/rad-dino/resolve/110cbc18d5133582e320b43d53bf5c44e410c936/model.safetensors
+- Articulo: Perez-Garcia et al., Exploring scalable medical image encoders beyond text supervision, Nature Machine Intelligence, 2025, doi:10.1038/s42256-024-00965-w (https://doi.org/10.1038/s42256-024-00965-w)
+- Dataset de clasificacion: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls

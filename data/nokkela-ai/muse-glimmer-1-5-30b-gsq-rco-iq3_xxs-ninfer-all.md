@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B es un modelo denso de 30.000 millones de parámetros desarrollado por Meta que procesa texto, imágenes y vídeo. Esta ficha corresponde a una conversión de cuantización publicada por nokkela-ai para el runtime NInfer-all, derivada del GGUF GSQ-RCO IQ3_XXS de ISTA-DASLab, que a su vez parte del modelo base de Meta. La cuantización emplea precisión mixta con 13 formatos ggml elegidos matriz por matriz y un promedio de 3,00 bits por peso.
+Muse Glimmer 1.5 30B GSQ-RCO IQ3_XXS NInfer-all es una conversión al formato NInfer v4 (runtime propietario de inferencia) de una cuantización mixta de Muse Glimmer 1.5 30B, un modelo denso de 30 mil millones de parámetros desarrollado por Meta que procesa texto, imágenes y vídeo. La cuantización de origen es GSQ-RCO IQ3_XXS, publicada por ISTA-DASLab, con una media de 3,00 bits por peso repartidos en 13 formatos ggml elegidos matriz a matriz, y sobre ella WaveCut y nokkela-ai generan el artefacto NInfer, que empaqueta en un único fichero los pesos de texto, la torre de visión de Meta y el borrador especulativo DFlash2.
 
-El artefacto empaqueta en un único archivo los pesos de texto cuantizados, la torre de visión de Meta y el drafter DFlash2 (decodificación especulativa). Con 15,13 GiB de pesos, el modelo cabe en una GPU de 16 GB en Linux, lo que lo hace relevante para despliegues de visión y lenguaje de contexto largo en hardware de consumo. El repositorio ocupa 16,2 GB y el pipeline declarado es image-text-to-text.
+El modelo resuelve el problema de ejecutar un modelo multimodal de 30B en hardware de consumo: el fichero NInfer v4 ocupa 15,13 GiB y requiere 12,4 GiB de VRAM para los pesos (más 2,5 GiB de memoria host para la tabla de tokens), lo que permite ventanas de 131.072 tokens con imágenes en tarjetas de 16 GB. En una RTX 4090 con prompt de 4.096 tokens alcanza 91,2 tok/s en decodificación y 193,1 tok/s con borradores especulativos; en una RTX 5090 llega a 134,3 y 273,6 tok/s respectivamente.
 
-La licencia es Apache 2.0 y la región declarada es la Unión Europea. No se dispone de datos sobre idiomas soportados ni de resultados de benchmarks propios de esta conversión.
+Su relevancia radica en que combina despliegue multimodal de largo contexto en GPU consumer con decodificación especulativa activada por defecto y compatibilidad con GPUs no Blackwell (RTX 3090, 4090, Tesla V100), donde el artefacto NVFP4 equivalente es entre un 34% y un 37% más lento en prefill. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto, imagen y vídeo) con torre de visión y drafter DFlash2 |
-| Parámetros totales | 30B (modelo base) |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (según la comparativa de la model card) |
-| Tipos de cuantización | IQ3_XXS con precisión mixta GSQ-RCO: 13 formatos ggml, 3,00 bits por peso de media |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso multimodal (texto + visión/vídeo), con borrador especulativo DFlash2 |
+| Parametros totales | 30B (modelo base Muse Glimmer 1.5 30B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 131.072 tokens (con imágenes, en 16 GB de VRAM) |
+| Tipos de cuantizacion | GSQ-RCO IQ3_XXS: 3,00 bits por peso de media, 13 formatos ggml elegidos matriz a matriz |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NInfer v4 (.ninfer, 15,13 GiB); origen GGUF (IQ3_XXS) |
+| Formato de pesos | NInfer v4 (`.ninfer`), 15,13 GiB en un único fichero; origen en formato GGUF; artefacto alternativo en NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B parámetros con capacidades multimodales: lee texto, imágenes y vídeo. La conversión de nokkela-ai no altera la arquitectura, sino que aplica una cuantización de precisión mixta (GSQ-RCO) sobre el GGUF IQ3_XXS de ISTA-DASLab, seleccionando formato por matriz entre 13 variantes ggml. El paquete integra además la torre de visión de Meta (procedente de su release NVFP4) y el drafter DFlash2 para decodificación especulativa.
+El modelo base es Muse Glimmer 1.5 30B, un transformer denso de 30.000 millones de parámetros de Meta con torre de visión integrada, capaz de recibir texto, imágenes y vídeo y generar texto. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; esa información no está en los materiales consultados.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card sí menciona que ISTA-DASLab evaluó el GGUF de origen en llama.cpp con esfuerzo de razonamiento `xhigh`, y que el modelo base incluye un modo de razonamiento configurable.
+Sobre el modelo original, ISTA-DASLab produjo una cuantización GSQ-RCO IQ3_XXS en GGUF que asigna formato a cada matriz de forma individual (13 formatos ggml distintos) para reducir a 3,00 bits por peso con pérdida acotada. WaveCut convirtió después ese artefacto a NInfer v4, integrando en el mismo fichero la torre de visión de la release NVFP4 de Meta y el borrador DFlash2, que habilita decodificación especulativa. La conversión está pensada para el runtime NInfer-all 2026-12-22.1 o posterior, con builds para Linux y Windows y una imagen Docker en `ghcr.io/iamwavecut/ninfer-all`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de esfuerzo configurable (la evaluación de referencia usó `xhigh`).
-- Comprensión de imágenes y vídeo (pipeline image-text-to-text).
-- Razonamiento matemático y de código de alto nivel (ver benchmarks).
-- Decodificación especulativa mediante el drafter DFlash2 incluido en el paquete.
-- Contexto largo de hasta 131.072 tokens, con soporte de imágenes dentro de ese contexto.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Generación de texto y razonamiento conversacional en un modelo denso de 30B.
+- Comprensión de imágenes y vídeo (`pipeline_tag: image-text-to-text`), con torre de visión de Meta incluida en el fichero NInfer.
+- Contexto largo de hasta 131.072 tokens con entradas de imagen, lo que permite procesar documentos extensos o secuencias de múltiples fotogramas.
+- Decodificación especulativa mediante el borrador DFlash2, activada por defecto para una única petición.
+- Peticiones paralelas con ventana de contexto compartida en tarjetas de 24 GB (según la comparativa frente a NVFP4).
+- Capacidades de agentes, tool calling o function calling: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal en GPU de consumo: con 12,4 GiB de pesos en VRAM (más 2,5 GiB de memoria host para la tabla de tokens), el modelo cabe en una tarjeta de 16 GB y puede atender consultas sobre imágenes y texto en un equipo local.
-- Análisis de documentos largos con imágenes: la ventana de 131.072 tokens permite procesar informes extensos con figuras o capturas incrustadas en una sola pasada.
-- Razonamiento matemático y científico asistido: los resultados de AIME25 (98,96) y GPQA-Diamond (90,40) lo hacen adecuado para resolución de problemas complejos con verificación posterior.
-- Generación y revisión de código: LiveCodeBench v6 de 91,62 sugiere buen rendimiento en tareas de programación competitiva y análisis de código.
-- Procesamiento de vídeo para extracción de información: el pipeline image-text-to-text con soporte de vídeo permite describir o resumir clips en flujos locales.
-- Despliegue en estaciones de trabajo con RTX 3090, 4090 o Tesla V100: la model card indica ventajas de velocidad de prompt del 34-37% frente al artefacto NVFP4 en estas tarjetas.
-- Servicio con múltiples peticiones en 24 GB: en una tarjeta de 24 GB el artefacto deja margen para más contexto y peticiones en paralelo que la variante NVFP4.
+- Asistente multimodal en estación de trabajo con GPU de 16 GB: el fichero NInfer de 15,13 GiB con torre de visión incluida permite ejecutar un modelo 30B que lee imagen y texto localmente, sin subir datos a la nube, en tarjetas como RTX 4090 o RTX 5080.
+- Análisis de documentos extensos con imágenes: la ventana de 131.072 tokens en 16 GB de VRAM permite cargar informes, contratos con tablas escaneadas o papers con figuras en un único prompt sin troceado.
+- Revisión de vídeo en pipelines de inspección: el modelo acepta secuencias de vídeo junto con texto y admite prompts de decenas de miles de tokens, útil para resumir o clasificar grabaciones de cámaras o material de archivo.
+- Atención al cliente con contexto largo en GPU de consumo: 85,7 tok/s de decodificación con prompt de 64.000 tokens en RTX 4090 y decodificación especulativa a 172,3 tok/s aplicable a diálogos multi-turno con historial extenso.
+- Servidores con 24 GB y varias peticiones simultáneas: según la comparativa, este artefacto es preferible al NVFP4 para más contexto y más solicitudes paralelas en 24 GB, apto para despliegues pequeños con varias sesiones interleavadas.
+- Despliegue sobre hardware no Blackwell en entornos de investigación: en RTX 3090 y 4090 el prefill es un 34–37% más rápido que NVFP4, y el artefacto también funciona en Tesla V100, lo que permite reutilizar GPUs de centro de datos antiguas.
+- Prototipado de agents sobre texto con decodificación especulativa: 193,1 tok/s con borradores en RTX 4090 reducen la latencia percibida en bucles de razonamiento multi-paso largos sobre el mismo contexto.
 
 ## Benchmarks y rendimiento
 
-Resultados del GGUF de origen medidos por ISTA-DASLab en llama.cpp con esfuerzo de razonamiento `xhigh`:
-
-| Benchmark | Este GGUF (IQ3_XXS) | Base BF16 |
+| Metrica | Este artefacto (IQ3_XXS) | NVFP4 |
 |---|---|---|
-| AIME25 | 98,96 | 100,00 |
-| GPQA-Diamond | 90,40 | 90,74 |
-| LiveCodeBench v6 | 91,62 | no disponible |
+| NLL media sobre 2.309 tokens de WikiText (menor es mejor) | 1,9545 | 1,7407 |
+| RTX 4090, prompt de 4.096 tokens: primer token / decode / decode con borradores | 1,3 s / 91,2 tok/s / 193,1 tok/s | 1,7 s / 68,1 tok/s / 173,4 tok/s |
+| RTX 4090, prompt de 64.000 tokens: prefill / decode / decode con borradores | 20,8 s / 85,7 tok/s / 172,3 tok/s | 28,6 s / 64,9 tok/s / 185,3 tok/s |
+| RTX 5090, prompt de 4.096 tokens: primer token / decode / decode con borradores | 0,95 s / 134,3 tok/s / 273,6 tok/s | 0,42 s / 117,2 tok/s / 280,7 tok/s |
+| RTX 5090, prompt de 64.000 tokens: prefill / decode / decode con borradores | 16,0 s / 123,2 tok/s / 241,9 tok/s | 8,1 s / 108,8 tok/s / 265,7 tok/s |
+| VRAM de pesos con torre y borrador | 12,4 GiB | 17,8 GiB |
+| Fichero | 15,13 GiB | 17,98 GiB |
+| Tarjeta mínima para 131.072 tokens con imágenes | 16 GB | 24 GB |
 
-Rendimiento de inferencia comparado con el artefacto NVFP4 de la misma familia (datos de la model card):
-
-| Escenario | Este artefacto (IQ3_XXS) | NVFP4 |
-|---|---|---|
-| RTX 4090, prompt 4.096 tokens (primer token / decode / con drafts) | 1,3 s / 91,2 tok/s / 193,1 tok/s | 1,7 s / 68,1 tok/s / 173,4 tok/s |
-| RTX 4090, prompt 64.000 tokens | 20,8 s / 85,7 tok/s / 172,3 tok/s | 28,6 s / 64,9 tok/s / 185,3 tok/s |
-| RTX 5090, prompt 4.096 tokens | 0,95 s / 134,3 tok/s / 273,6 tok/s | 0,42 s / 117,2 tok/s / 280,7 tok/s |
-| RTX 5090, prompt 64.000 tokens | 16,0 s / 123,2 tok/s / 241,9 tok/s | 8,1 s / 108,8 tok/s / 265,7 tok/s |
-| NLL medio en 2.309 tokens de WikiText (menor es mejor) | 1,9545 | 1,7407 |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: 12,4 GiB (incluye torre de visión y drafter), más 2,5 GiB de memoria host para la tabla de tokens.
-- Tarjeta mínima para 131.072 tokens con imágenes: 16 GB en Linux.
-- GPU recomendadas por la model card: RTX 3090, RTX 4090, RTX 5090, Tesla V100, A100, RTX PRO 6000.
-- Cabe en GPU de consumo: sí, desde 16 GB (RTX 4090, RTX 5090 y similares).
-- Runtime: exclusivamente NInfer-all 2026-12-22.1 o posterior (Linux o Windows, o imagen Docker `ghcr.io/iamwavecut/ninfer-all`). No es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Throughput medido: hasta 193,1 tok/s con drafts en RTX 4090 (prompt de 4.096 tokens) y 273,6 tok/s en RTX 5090.
+- VRAM de pesos: 12,4 GiB (texto + torre de visión + borrador DFlash2), más 2,5 GiB de memoria host para la tabla de tokens.
+- Tarjeta mínima: 16 GB para 131.072 tokens con imágenes; 24 GB recomendable para más contexto y peticiones paralelas.
+- Cabe en GPU consumer: sí, al menos en RTX 4090 (24 GB) y en tarjetas de 16 GB según el autor.
+- GPU recomendadas: RTX 4090, RTX 5090, RTX 3090 y Tesla V100 (el NVFP4 de referencia está orientado a Blackwell).
+- Opciones de despliegue: exclusivamente NInfer-all 2026-12-22.1 o posterior (binarios Linux/Windows o imagen Docker `ghcr.io/iamwavecut/ninfer-all`); no se menciona compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: RTX 4090, 1,3 s hasta el primer token con prompt de 4.096 tokens, 91,2 tok/s de decode y 193,1 tok/s con borradores; RTX 5090, 0,95 s, 134,3 tok/s y 273,6 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Cuantización | VRAM de pesos | Licencia |
 |---|---|---|---|---|---|
-| Este artefacto (Muse Glimmer 1.5 30B IQ3_XXS NInfer-all) | 30B denso | 131.072 | 3,00 bits medios, 13 formatos ggml | Apache 2.0 | NInfer-all |
-| Muse Glimmer 1.5 30B NVFP4 NInfer-all | 30B denso | 131.072 | NVFP4 (4 bits) | Apache 2.0 | NInfer-all |
-| Muse Glimmer 1.5 30B GSQ-RCO GGUF (ISTA-DASLab) | 30B denso | no disponible | IQ3_XXS GGUF | Apache 2.0 | llama.cpp |
-| Muse Glimmer 1.5 30B Uncensored NVFP4 NInfer-all | 30B denso | 131.072 | NVFP4 | Apache 2.0 | NInfer-all |
+| Muse Glimmer 1.5 30B GSQ-RCO IQ3_XXS NInfer-all (este) | 30B denso | 131.072 | IQ3_XXS, 3,00 bits/peso | 12,4 GiB | Apache 2.0 |
+| Muse Glimmer 1.5 30B NVFP4 NInfer-all | 30B denso | no disponible | NVFP4, 4 bits | 17,8 GiB | Apache 2.0 |
+| Muse Glimmer 1.5 30B GSQ-RCO GGUF (ISTA-DASLab) | 30B denso | 131.072 | IQ3_XXS GGUF | no disponible | Apache 2.0 |
+| Muse Glimmer 1.5 30B original (Meta) | 30B denso | no disponible | sin cuantizar | no disponible | no disponible |
 
-Frente al NVFP4, este artefacto ocupa menos VRAM (12,4 GiB frente a 17,8 GiB), permite 16 GB como tarjeta mínima y es más rápido en prompts en RTX 3090/4090 y V100, pero tiene peor NLL (1,9545 frente a 1,7407) y prompts más lentos en Blackwell.
+Frente al artefacto NVFP4, este consume 5,4 GiB menos de VRAM de pesos, cabe en 16 GB para contexto completo con imágenes y es más rápido en prefill en tarjetas no Blackwell, a cambio de una perplejidad peor (NLL 1,9545 frente a 1,7407 en WikiText).
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva del runtime NInfer-all: no funciona en llama.cpp, vLLM, Ollama ni TGI, lo que limita la portabilidad.
-- Pérdida de calidad frente a BF16 y NVFP4: el NLL en WikiText es 1,9545 frente a 1,7407 del NVFP4 y los benchmarks caen ligeramente respecto al base BF16 (AIME25 98,96 frente a 100,00).
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible; el modelo base de Meta incluye rechazos por defecto (existe una variante "Uncensored").
-- Idiomas soportados: no disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el runtime NInfer-all y el proyecto dependen de financiación externa según el autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión reciente y poco validada por la comunidad.
-- El contexto de 131.072 tokens con imágenes requiere al menos 16 GB de VRAM.
+- Solo se ejecuta en el runtime NInfer-all 2026-12-22.1 o posterior; no es un fichero GGUF estándar y no funciona en llama.cpp, Ollama, vLLM ni TGI.
+- La cuantización de 3,00 bits por peso degrada la calidad predictiva de texto plano respecto a NVFP4: NLL de 1,9545 frente a 1,7407 sobre 2.309 tokens de WikiText.
+- En Blackwell (RTX 5090) el prefill es notablemente más lento que NVFP4: 0,95 s frente a 0,42 s en prompts de 4.096 tokens y 16,0 s frente a 8,1 s en prompts de 64.000 tokens.
+- Idiomas soportados no documentados; no consta evaluación multilingüe del autor ni de la cuantización.
+- No consta información sobre sesgos, alucinación, ni sobre capacidades de tool calling o agentes; deben validarse en pruebas propias antes de producción.
+- El artefacto proviene de una cadena de conversiones (Meta → ISTA-DASLab → WaveCut → nokkela-ai) sin benchmarks públicos de calidad más allá de la NLL de WikiText; existe riesgo de divergencia respecto al modelo original.
+- La licencia Apache 2.0 permite uso comercial, pero el software de inferencia (NInfer-all) es de terceros y el autor solicita patrocinio para mantener su infraestructura; el soporte y la continuidad del proyecto no están garantizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nokkela-ai/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS-NInfer-all
-- GGUF de origen (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Modelo base (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Release NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Asistente NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- Pesos NInfer v4: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS-NInfer-all/blob/main/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS-ninferall-v4.ninfer
-- Runtime NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-22.1
-- Guía de configuración: https://iamwavecut.github.io/ninfer-all/docs/muse-glimmer.html#gsq-rco-iq3_xxs
-- Artefacto NVFP4 comparable: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-NVFP4-NInfer-all
-- Artefacto Uncensored: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-Uncensored-NVFP4-NInfer-all
-- Contacto del autor: https://selit.ski/#contact
+- Hugging Face (esta conversión): https://huggingface.co/nokkela-ai/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS-NInfer-all
+- Hugging Face (artefacto original de WaveCut): https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS-NInfer-all
+- Hugging Face (cuantización GGUF de ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Hugging Face (modelo base de Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Hugging Face (release NVFP4 de Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Hugging Face (asistente NVFP4 de Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Hugging Face (alternativa NVFP4 en NInfer): https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-NVFP4-NInfer-all
+- Repositorio de NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Versión 2026-12-22.1: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-22.1
+- Guía de configuración para Muse Glimmer: https://iamwavecut.github.io/ninfer-all/docs/muse-glimmer.html#gsq-rco-iq3_xxs
+- Contacto del autor de NInfer-all (patrocinio): https://selit.ski/#contact
+- Papers referenciados en los tags (no verificados): arXiv 2604.18556 y arXiv 2605.00649

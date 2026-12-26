@@ -2,48 +2,59 @@
 
 ## Resumen
 
-PicoFaces es un generador de caras sinteticas de 64x64 pixeles en color desarrollado por el usuario utkucoban. Su rasgo diferencial es el tamano extremadamente reducido del modelo: 9.040 parametros almacenados en 9.551 bytes, lo que lo convierte en un ejercicio de minima expresion para generacion incondicional de imagenes. No es un transformer ni una GAN, sino una combinacion de eigenfaces para la fase de boceto y un automata celular neuronal (neural cellular automaton, NCA) para el crecimiento hasta la resolucion final.
+PicoFaces es una familia de generadores de caras sinteticas de tamano extremadamente reducido, desarrollada por el usuario utkucoban y publicada en Hugging Face con licencia Apache-2.0. El objetivo del proyecto es demostrar que es posible generar retratos de personas inexistentes con modelos de apenas unos kilobytes, ejecutables directamente en el navegador mediante WebGPU. Los tres modelos de la familia son PicoFaces v1 (9,5 KB, 64x64), PicoFaces v2 (100 KB, 128x128) y PicoFaces v2-L (1 MB, 128x128).
 
-El modelo se entrena sobre FFHQ y genera rostros de personas inexistentes sin condicionamiento de entrada. Su relevancia actual es mas conceptual que practica: demuestra que es posible sintetizar caras reconocibles con menos de 10 KB de pesos, empleando solo NumPy para la inferencia y sin necesidad de GPU. Es un objeto de estudio interesante para investigacion en modelos ultrapequenos, automatas celulares y compresion extrema de redes generativas.
+La relevancia del proyecto es fundamentalmente experimental y de investigacion: se encuentra en la interseccion de la generacion incondicional de imagenes, la cuantizacion agresiva, las redes de automatas celulares neuronales y los navegadores como plataformas de inferencia. Frente a los modelos de difusion de cientos de millones de parametros, PicoFaces propone una alternativa de despliegue edge de huella practicamente nula.
+
+No es un modelo de lenguaje: no procesa texto ni idiomas, y su pipeline es `unconditional-image-generation`. Por tanto, los apartados de capacidades linguisticas o tool calling no aplican y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: mezcla lineal de eigenfaces + neural cellular automaton (NCA) |
-| Parametros totales | 9.040 (3.200 en eigenfaces y escalas, 5.840 en la red de crecimiento) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica, modelo de imagen) |
-| Tipos de cuantizacion | int8 con escala fp16 por fila |
-| Idiomas soportados | no disponible (no aplica, generacion de imagen) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repo ocupa 0.0 GB; la model card menciona almacenamiento int8 con escala fp16 por fila) |
+| Arquitectura | v1: automata celular neuronal (NCA) + eigenfaces; v2 y v2-L: StyleGAN compacto cuantizado |
+| Parametros totales | v1: 9.040 parametros int8 (red 57 -> 80 -> 15); v2 y v2-L: no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagenes) |
+| Tipos de cuantizacion | int8 (v1); cuantizado en precision no especificada (v2 y v2-L) |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Binarios propietarios (`.bin`): `picofaces.bin`, `picofaces-v2.bin`, `picofaces-v2-L.bin` |
+
+Tamano de los ficheros de pesos:
+
+| Modelo | Fichero | Tamano | Resolucion | Arquitectura |
+|---|---|---|---|---|
+| PicoFaces v1 | `picofaces.bin` | 9.551 bytes | 64x64 | Automata celular neuronal + eigenfaces |
+| PicoFaces v2 | `picofaces-v2.bin` | 99.642 bytes | 128x128 | StyleGAN compacto cuantizado |
+| PicoFaces v2-L | `picofaces-v2-L.bin` | 994.466 bytes | 128x128 | StyleGAN compacto cuantizado de mayor tamano |
 
 ## Arquitectura y entrenamiento
 
-La generacion se divide en dos fases. En la fase de boceto, un codigo aleatorio de 32 numeros combina 32 eigenfaces en una cara de 8x8 pixeles. Cada eigenface es simetrica o antisimetrica respecto al eje vertical, de modo que solo se almacena su mitad izquierda, lo que reduce el coste de almacenamiento. En la fase de crecimiento, un automata celular neuronal expande el boceto hasta 64x64. Cada pixel actua como una celula con 3 canales de color y 12 canales ocultos; en cada paso, la celula lee su vecindad 3x3 (valores y gradientes de Sobel de sus propios canales y del boceto), su posicion y el tamano actual de la rejilla. Una red de 57 -> 80 -> 15 neuronas produce la actualizacion.
+PicoFaces v1 sigue un proceso de dos etapas. Primero, un codigo aleatorio de 32 numeros mezcla 32 eigenfaces para producir un boceto de cara en 8x8; cada eigenface es simetrico o antisimetrico respecto al eje de simetria, por lo que solo se almacena su mitad izquierda. Segundo, un automata celular neuronal hace crecer el boceto hasta 64x64 atravesando cuatro escalas (8 -> 16 -> 32 -> 64) con una unica red 57 -> 80 -> 15, que suma 9.040 parametros almacenados en int8.
 
-El crecimiento dura 12 pasos y la rejilla duplica su tamano en cuatro ocasiones: 8 -> 16 -> 32 -> 64. Tras cada paso, el color medio de cada bloque se ajusta ligeramente hacia el boceto original para mantener la coherencia global. Una unica red de crecimiento opera en todos los tamanos. Los datos de entrenamiento proceden de FFHQ; no se especifica en la informacion disponible el numero de imagenes, el numero de pasos de entrenamiento ni si hubo tecnicas de refinamiento como RLHF o DPO (no aplicables en generacion incondicional de imagen). El codigo de entrenamiento esta publicado en la carpeta `training` del repositorio.
+Los modelos pertenecen a la familia de generacion incondicional de imagenes: las secciones de la model card relativas a especificaciones de entrenamiento (numero de tokens), composicion detallada del dataset o refuerzo de estilo de NLP no existen en este artefacto por su naturaleza. En su lugar, el autor indica que los tres modelos se entrenaron con retratos FFHQ curados de frente, filtrados por pose de cabeza, gafas, caras cubiertas, caras adicionales y ninos pequenos, y con fondos desenfocados. Estan disponibles los rangos de mezcla del generador de semillas (`python picofaces.py 16 0` genera 16 caras con semilla 0). No se han documentado metodos de `RLHF` ni `DPO` (no aplican) ni resultados de calidad(FID) en la informacion disponible.
+
+El codigo de entrenamiento de PicoFaces v1 esta publicado en la carpeta `Training/` del repositorio; el de v2 y v2-L iba a liberarse conforme a la nota del autor, aunque no consta fecha definitiva en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion incondicional de caras sinteticas de 64x64 pixeles en color.
-- Sintesis de rostros de personas inexistentes a partir de una semilla numerica.
-- Inferencia en CPU con NumPy puro, sin dependencias de GPU ni frameworks de deep learning.
-- Reproducibilidad determinista mediante semilla (`seed`).
-- Generacion por lotes (`n` caras por llamada).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no aplica).
-- No dispone de modo thinking, vision de entrada ni audio.
+- Generacion incondicional de caras sinteticas de personas que no existen, sin condicionamiento por texto ni por imagen; la generacion se controla unicamente por semilla o codigo latente.
+- Tres niveles de fidelidad y coste: 64x64 (v1), 128x128 (v2) y 128x128 con mayor tamano (v2-L).
+- Inferencia en navegador mediante WebGPU, orientada a demos y uso en cliente sin backend.
+- Automata celular neuronal para "hacer crecer" la imagen por escalas (8 -> 16 -> 32 -> 64), un mecanismo distinto de la generacion iterativa de los modelos de difusion.
+- Modelo v1 completamente reconstruible a partir de eigenfaces y un codigo latente de 32 numeros, lo que permite generacion practicamente determinista.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, vision de entrada, audio ni ninguna capacidad de lenguaje natural: no procede en este tipo de modelo.
 
 ## Casos de uso
 
-- Investigacion en modelos ultrapequenos: sirve como referencia para estudiar los limites de compresion de redes generativas, con 9.040 parametros en menos de 10 KB.
-- Educacion y divulgacion: permite explicar en un cuaderno o en una demo de navegador como funcionan los automatas celulares neuronales y las eigenfaces sin requerir infraestructura de GPU.
-- Generacion de avatares placeholder en entornos con recursos minimos: al ejecutarse en CPU con NumPy, puede integrarse en scripts ligeros que necesiten caras anonimas para pruebas o maquetas.
-- Prototipado de pipelines de datos sinteticos: util para generar rapidamente un conjunto pequeno de caras de baja resolucion en tareas de aumento de datos o validacion de codigo de vision.
-- Demostraciones web sin backend pesado: el codigo de inferencia cabe en un archivo `picofaces.py` y puede portarse a JavaScript o WebAssembly para ejecutarse en el navegador.
-- Benchmarking de tecnicas de entrenamiento: al publicarse el codigo de entrenamiento, sirve para comparar variantes de NCA, funciones de perdida o esquemas de cuantizacion en un modelo de coste trivial.
-- Pruebas de robustez y sesgo en generacion facial: su baja resolucion y simplicidad lo hacen adecuado para analizar sesgos heredados de FFHQ en un entorno controlado y de bajo coste.
+- Demo interactiva en navegador: la inferencia con WebGPU y pesos de 9,5 KB a 1 MB permite generar caras directamente en la pestana del navegador sin backend ni descarga de modelos pesados, ideal para portfolios, charlas y posts tecnicos.
+- Prototipado de avatares sin datos personales: al generar siempre caras ficticias a partir de un codigo latente, puede usarse para poblar interfaces de pruebas con imagenes que no corresponden a personas reales.
+- Datos sinteticos para pruebas de pipelines de vision por computador: personas que no existen pueden servir como material de test de detectores de cara, clasificadores de genero o experimentos de privacidad.
+- Educacion en generacion de imagenes: la arquitectura v1 es inspeccionable (eigenfaces + red 57 -> 80 -> 15) y sirve para explicar en aula conceptos de latentes, automatas celulares neuronales y cuantizacion int8.
+- Investigacion en modelos extremadamente pequenos: la familia sirve como linea base para estudios de compresion, generacion en edge y comparativas de coste/calidad.
+- Integracion en entornos muy restringidos: el fichero de 9,5 KB cabe en firmware, dispositivos IoT o entornos con cuotas estrictas de almacenamiento, donde otros modelos de generacion son inviables.
+- Generacion de datasets para experimentos de anonimizacion o privacidad por diseno: los modelos estan entrenados en FFHQ curado y producen identidades inexistentes, lo que evita exponer caras reales en demostraciones publicas.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +62,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; el modelo ocupa 9.551 bytes y la inferencia se ejecuta en CPU con NumPy.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU moderna.
-- Cabe en GPU consumer: si, en cualquiera, aunque no es necesario.
-- Opciones de despliegue: script Python con NumPy y Pillow (`pip install numpy pillow`); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen de este tipo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano de la red (57 -> 80 -> 15) y las 12 iteraciones sobre rejillas de hasta 64x64, se espera una ejecucion del orden de milisegundos a decimas de segundo en CPU, pero no se aporta una cifra oficial.
+- VRAM estimada: practicamente nula. Con 9,5 KB (v1), 100 KB (v2) y 1 MB (v2-L) los pesos caben en cualquier cache o memoria compartida, incluso en navegador.
+- GPU recomendadas: no se requiere GPU dedicada; WebGPU funciona en GPU integradas y en moviles compatibles. Para escritorio, cualquier GPU con soporte WebGPU es suficiente.
+- Cabe en consumer GPU y tambien en Cliente sin GPU: la variante v1 esta pensada explicitamente para ejecutarse en el navegador; el cuello de botella, si lo hay, es la activacion de WebGPU, no la memoria.
+- Opciones de despliegue: inferencia en navegador con WebGPU (Space `utkucoban/PicoFaces`), script Python del propio repositorio (`picofaces.py`) y, para v1, los ficheros de entrenamiento en `Training/`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; no aplican o no estan documentados.
+- Latencia y throughput estimados: no disponibles. Al usar NCA con crecimiento por escalas y StyleGAN compacto cuantizado, cabe esperar tiempos de decenas de milisegundos en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PicoFaces | 9.040 | 64x64, generacion incondicional | sin benchmarks publicados | apache-2.0 | Hugging Face, codigo de inferencia y entrenamiento |
-| StyleGAN2 (FFHQ) | decenas de millones | 1024x1024, condicionable | FID publicado en su paper | licencia propia (NVIDIA) | disponible |
-| DDPM / diffusion para caras | cientos de millones | 64x64 a 256x256 | FID publicado en su paper | variable segun implementacion | disponible |
-| Eigenfaces clasico (PCA) | ~3.200 | baja resolucion, reconstruccion | no aplica como generador | dominio publico / variable | disponible |
+| PicoFaces v1 | NCA + eigenfaces, incondicional | 9.040 int8 | 64x64 | Apache-2.0 | Repo HF y Space |
+| PicoFaces v2 / v2-L | StyleGAN compacto cuantizado | No disponible | 128x128 | Apache-2.0 | Repo HF y Space |
+| StyleGAN2 / StyleGAN3 clasicos | GAN de caras | Decenas de millones (no disponible en esta fuente) | 1024x1024 (tipico) | Distintas segun repositorio (no disponible) | No disponible |
+| Modelos de difusion de caras (p.ej. variantes de Latent Diffusion) | Difusion | Cientos de millones (no disponible en esta fuente) | 512-1024 (tipico) | Variadas | No disponible |
 
-La comparativa con StyleGAN2 y modelos de difusion no es directa en calidad visual: PicoFaces opera en un regimen de parametros tres o cuatro ordenes de magnitud inferior. Frente a las eigenfaces clasicas, anade la fase de crecimiento NCA que permite pasar de 8x8 a 64x64 con coherencia local. No se dispone de datos cuantitativos de FID ni de comparativas oficiales en la informacion proporcionada.
+La comparativa se limita a señalar la diferencia de orden de magnitud en parametros y resolucion; no se dispone de datos numericos de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resolucion muy baja (64x64), insuficiente para la mayoria de aplicaciones de produccion que requieran rostros detallados.
-- Generacion incondicional: no acepta prompts, atributos ni imagenes de referencia.
-- Sesgos heredados de FFHQ (distribucion demografica del dataset), no cuantificados en la model card.
-- Riesgo de alucinacion visual: al ser un generador, puede producir artefactos o caras poco realistas; no hay evaluacion publicada de fidelidad.
-- La model card no documenta el numero de imagenes de entrenamiento, la duracion del entrenamiento ni metricas de calidad.
-- El repositorio ocupa 0.0 GB segun Hugging Face, lo que sugiere que los pesos pueden no estar subidos en formato estandar; conviene verificar la disponibilidad real de los archivos antes de integrarlo.
-- La licencia apache-2.0 permite uso comercial, pero el entrenamiento sobre FFHQ puede arrastrar restricciones derivadas de las condiciones de uso del dataset original; conviene revisarlas antes de un despliegue comercial.
-- No apta para identificacion biomedica ni para generar imagenes que puedan confundirse con personas reales sin las salvaguardas correspondientes.
+- Sesgos conocidos: el dataset procede de FFHQ curado y filtrado; la distribucion demografica y de estilo fotografico del modelo hereda la del dataset de origen. No se documentan analisis de sesgo.
+- Riesgo de alucinacion: en generacion de imagenes el riesgo equivalente es la produccion de artefactos faciales (asimetrias, ojos anormales, texturas irreales), especialmente con 9,5 KB de pesos y resolucion 64x64; no se han publicado metricas de calidad (FID, etc.).
+- Limitaciones de contexto o idioma: el modelo no procesa texto ni idiomas; no admite prompts. El unico control es el codigo latente o la semilla.
+- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial y modificacion, pero hay que respetar la atribucion y el aviso de licencia; el training set FFHQ tiene su propia licencia que conviene revisar antes de reentrenar.
+- Caveats para produccion: el proyecto tiene 0 descargas en el momento de la consulta, la documentacion esta incompleta (falta liberacion de codigo de entrenamiento de v2 y v2-L y faltan metricas), y el despliegue depende de WebGPU, no disponible en todos los navegadores o dispositivos. Para produccion seria recomendable validar calidad y sesgos antes de usarlo.
+- Separacion por edad: la model card indica filtrado de ninos pequenos en los datos; el autor deja claro el uso de caras de personas inexistentes, pero la responsabilidad de uso queda del lado del integrador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/utkucoban/PicoFaces
-- Codigo de inferencia: `picofaces.py` incluido en el repositorio de Hugging Face
-- Codigo de entrenamiento: carpeta `training` del repositorio de Hugging Face
-- Demo web: mencionada en la model card como demo que aplica filtros de visualizacion y selecciona la cara mas simetrica de 8; no se proporciona URL en la informacion disponible
-- Paper, blog o repositorio adicional: no disponible
+- Space de demo: https://huggingface.co/spaces/utkucoban/PicoFaces
+- Ficheros de pesos: `picofaces.bin`, `picofaces-v2.bin`, `picofaces-v2-L.bin` en el repositorio
+- Script Python de inferencia y generacion: `picofaces.py`
+- Codigo de entrenamiento de v1: carpeta `Training/`
+- Dataset de origen (FFHQ): https://github.com/NVlabs/ffhq-dataset

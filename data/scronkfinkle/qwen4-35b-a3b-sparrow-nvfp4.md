@@ -1,112 +1,100 @@
 # scronkfinkle/Qwen4-35B-A3B-sparrow-NVFP4
 
 ## Resumen
+Qwen4-35B-A3B-sparrow-NVFP4 es una version cuantizada en NVFP4 y modificada mediante la tecnica SPARROW del modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal de Qwen. La ficha corresponde al usuario scronkfinkle, que aplica una edicion "abliterated" para reducir rechazos manteniendo las respuestas inocuas, el razonamiento y los benchmarks lo mas cerca posible del modelo original. El checkpoint pesa 62,7 GiB y usa el formato NVFP4 de ModelOpt para GPU Blackwell.
 
-Qwen4-35B-A3B-sparrow-NVFP4 es un checkpoint cuantizado en NVFP4 del modelo Qwen4-35B-A3B de Qwen, publicado por el usuario scronkfinkle. Se trata de una versión "abliterated" (eliminación de rechazos mediante edición de pesos en forma cerrada) del modelo base, denominada SPARROW, exportada con NVIDIA Model Optimizer para GPUs Blackwell. La arquitectura es un transformer MoE multimodal (image-text-to-text) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura A3B del modelo base.
+La relevancia de esta variante radica en su doble enfoque: por un lado, la cuantizacion W4A4 en los expertos enrutados, que reduce el peso del checkpoint frente al BF16 original; por otro, la edicion SPARROW, que segun el autor reduce el drift frente al base (WikiText-2 KLD 0.0277, 93,06 % de acuerdo top-1) mientras baja la tasa de rechazos en prompts dañinos del 100 % al 11 %. La licencia Apache 2.0 se hereda del modelo base.
 
-La relevancia de este checkpoint radica en que aplica cuantización NVFP4 (W4A4 en los expertos enrutados, BF16 en el resto) manteniendo una calidad medida cercana a la del modelo BF16 de referencia, y en que la versión v2 corrige los problemas de la v1 en el modo de razonamiento (thinking) mediante una estrategia de borrado conjunto de los ejes de daño directo y de pensamiento. El repo ocupa 83,8 GB y se distribuye en safetensors para transformers, con formatos alternativos GGUF y Basalt publicados por el mismo autor.
+Se distribuye con el pipeline image-text-to-text y la libreria transformers, con tags de multimodal, MoE, MTP y cuantizacion de 8 bits. No se proporcionan datos de parametros totales ni de longitud de contexto especificos de esta variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), con capas MTP y torre de visión |
-| Parametros totales | 35B (según nomenclatura del modelo base; recuento no verificado) |
-| Parametros activos | ~3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A4 en expertos enrutados: pesos E2M1, escala E4M3 por cada 16 valores, escala global FP32, activaciones FP4); BF16 en atención, indexador QSA, GDN, expertos compartidos, hyper-connections, routers, embeddings, output head, capa MTP, torre de visión y tabla n-gram PLE |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); variantes GGUF y Basalt del mismo autor |
+| Arquitectura | Mezcla de expertos (MoE) Qwen4, multimodal (image-text-to-text), con capa MTP y torre de vision; tags: qwen4_moe, moe, mtp, multimodal |
+| Parametros totales | No disponible (el recuento no esta verificado y no se infiere del tamano de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados (E2M1 con escala por-16 E4M3 y escala global FP32); atencion, GDN, expertos compartidos, hyper-connections, tabla PLE n-gram (128 shards), capa MTP y torre de vision en BF16; formato NVFP4 de ModelOpt; existen variantes GGUF y Basalt (NVFP4 y MXFP8) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato ModelOpt NVFP4); tambien GGUF via llama.cpp y paquetes Basalt |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen4-35B-A3B, un transformer MoE de tipo Qwen4 con componentes adicionales: GDN, hyper-connections, una tabla PLE n-gram de 128 shards, una capa MTP (multi-token prediction) y una torre de vision para entrada image-text-to-text. La cuantizacion NVFP4 afecta unicamente a los expertos enrutados (W4A4), dejando en BF16 la atencion, GDN, expertos compartidos, hyper-connections, tabla PLE n-gram, capa MTP y torre de vision.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 40 capas de expertos enrutados, capa MTP (multi-token prediction), torre de visión, indexador QSA, GDN, hyper-connections y una tabla n-gram PLE de 128 shards en la capa 1. La cuantización se realizó con NVIDIA Model Optimizer 0.49.0 mediante PTQ (`hf_ptq.py`) bajo transformers 5.27.0, aplicando NVFP4 únicamente a los expertos enrutados (gate, up, down) y dejando el resto en BF16. La calibración usó búsqueda de escalas por Hessiano local con barrido de escalas FP8 capa a capa, sobre 512 muestras de 2.048 tokens del mix Nemotron post-training v3 (subconjuntos abiertos, sin el subconjunto de chat con acceso restringido), batch size 1, en 1 h 17 min sobre dos RTX PRO 6000 Blackwell.
+La calibracion de ModelOpt se realizo con NVIDIA Model Optimizer 0.49.0 (hf_ptq.py) y transformers 5.27.0, con la receta recipe/nvfp4_experts_local_hessian.yaml (expertos enrutados NWFP4 W4A4, MTP excluido). Se uso una busqueda de escalas con Hessian local y barrido de escalas FP8 por capas, con 512 x 2.048 tokens de subconjuntos abiertos de NVIDIA Nemotron post-training v3, en 2x RTX PRO 6000 Blackwell durante 1 h 17 min. Se restauraron los 128 shards PLE n-gram con sus nombres exactos originales y se verifico que los 92.160 tensores de escala eran finitos y positivos, sin input_scale a 1.0 sin tocar.
 
-La componente SPARROW es una abliteración en forma cerrada. La v2 (22-12-2026) aplica borrado conjunto directo + thinking en Stage-1 (capas L20..L22) y refinamiento Stage-2 estratificado por modo de rango 2 en dos rondas (capas L16..L25), optimizado y evaluado con el muestreo recomendado de Qwen4 (T=1.0, top_p=0.95, top_k=20). Respecto a la v1, reduce el KL de respuesta un 21% (0.0486 a 0.0383), las muestras de rechazo directo de 54/200 a 22/200, el sobre-rechazo benigno de 9/300 a 5/300 y elimina por completo los pensamientos sin terminar (0/44 frente a 11/44 en la v1). Todas las 92.160 tensores de escala fueron verificados finitos y positivos, sin `input_scale` sin calibrar a 1.0.
+Sobre la edicion: SPARROW aplica una edicion gated de forma cerrada que deja los prompts inocuos mayormente intactos, frente a la ablacion direccional clasica que elimina una direccion en todas las capas de forma incondicional. El changelog v2 (2026-12-22) indica mejoras sobre v1: KLD WikiText-2 de 0.0291 a 0.0277, KLr de 0.0486 a 0.0383 (-21 %) y rechazos dañinos muestreados de 27,0 % a 11,0 %. No se especifican datos de entrenamiento adicionales ni numero de tokens del modelo base en la informacion disponible.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal (image-text-to-text): acepta imágenes y texto como entrada.
-- Modo de razonamiento (thinking) con niveles configurables low, high y xhigh, con trazas concisas en la v2 (46-217 palabras en el conjunto combinado de evaluación).
-- Generación de código y matemáticas (capacidad heredada del modelo base; sin benchmarks específicos publicados en esta ficha).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Multimodalidad: torre de visión en BF16 incluida en el checkpoint.
-- Comportamiento "abliterated": reducción de rechazos en prompts benignos (1,7% de sobre-rechazo en el conjunto or_hard/300 de la v2).
-- Salida compatible con endpoints (tag `endpoints_compatible`).
+- Generacion de texto y razonamiento multimodal image-text-to-text (pipeline declarado image-text-to-text).
+- Modo de pensamiento (thinking mode) con trazas de razonamiento de 46 a 217 palabras segun el autor.
+- Capa MTP (multi-token prediction), presumiblemente para decodificacion especulativa, aunque no se detalla su uso.
+- Menor tasa de rechazos en prompts dañinos (11,0 % muestreado, 22/200) y mode thinking sin rechazos (0/44).
+- Menor sobre-rechazo benigno (1,7 % en OR-Bench Hard, 5/300).
+- Salida con formato ModelOpt NVFP4 compatible con vLLM/SGLang segun autores (no testeado directamente en esos backends).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-
-- Atención al cliente multimodal: el modelo puede procesar capturas de pantalla o fotos de producto junto con texto en conversaciones multi-turno, con la ventaja de que la versión abliterated reduce rechazos innecesarios en consultas legítimas (1,7% de sobre-rechazo medido), lo que mejora la tasa de resolución sin intervención humana.
-- Asistentes de razonamiento con modo thinking configurable: los niveles low/high/xhigh permiten ajustar el presupuesto de tokens de razonamiento según la complejidad de la consulta, útil en pipelines donde se necesita latencia baja para consultas simples y profundidad para consultas complejas.
-- Despliegue en GPUs Blackwell con requisitos de memoria reducidos: al cuantizar los expertos enrutados a NVFP4 (4 bits), el checkpoint de 62,7 GiB permite servir el modelo en una sola GPU Blackwell con menos memoria que la versión BF16, manteniendo un KLD de 0,0731 frente al BF16 de referencia.
-- Generación de código asistida por imagen: al ser image-text-to-text, puede recibir diagramas de arquitectura, capturas de errores o mockups de interfaz y generar código o explicaciones asociadas.
-- Investigación sobre abliteración y seguridad de modelos: el checkpoint sirve como caso de estudio reproducible de edición de pesos (con receta YAML incluida y métricas de KL y rechazo publicadas) para estudiar el equilibrio entre supresión de rechazos y degradación de capacidades.
-- Evaluación comparativa de cuantización NVFP4: al seguir el layout de RadixArk/Qwen4-35B-A3B-NVFP4 con métricas de KLD publicadas, es útil como referencia para validar pipelines de cuantización de MoE en GPUs Blackwell.
-- Prototipado con llama.cpp u Ollama mediante la variante GGUF publicada por el mismo autor, para entornos sin GPUs Blackwell.
+- Investigacion de seguridad y alineacion: util para estudiar tecnicas de ablacion selectiva y evaluar el equilibrio entre rechazo de contenido dañino y utilidad, comparando KLD y tasas de rechazo frente al base.
+- Despliegue en GPU Blackwell con cuantizacion NVFP4: integrable en pipelines de inferencia con vLLM o SGLang, aprovechando el formato NVFP4 de ModelOpt y el ahorro de peso respecto a BF16.
+- Generacion multimodal image-text-to-text: la torre de vision en BF16 y el pipeline image-text-to-text permiten tareas de descripcion de imagenes y preguntas sobre imagenes, aunque no se detallan benchmarks.
+- Evaluacion de cuantizacion: comparacion de calidad entre el checkpoint NVFP4, la variante GGUF (llama.cpp) y los paquetes Basalt (NVFP4 y MXFP8), usando KLD frente al base como metrica.
+- Entornos de investigacion con requisitos de contenido menos restrictivos: la reduccion de rechazos permite explorar respuestas en dominios sensibles bajo responsabilidad del usuario, con la advertencia de evaluar las salidas.
+- Benchmarking de modelos MoE cuantizados: reproduccion de mediciones WikiText-2 KLD (100 x 512) y comparacion con RadixArk/Qwen4-35B-A3B-NVFP4 con los mismos pasos de Basalt.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye metricas de fidelidad y rechazo, no de capacidad estandar:
 
-Datos publicados en la model card (evaluación de la abliteración, BF16, T=1.0 / p=0.95 / k=20):
+| Metrica (BF16 SPARROW vs. base original) | Resultado | Notas |
+|---|---:|---|
+| WikiText-2 KLD | 0.0277 ± 0.0004 | 93,06 % top-1; menor que un Q8_0 (0.0282) |
+| KL1 (primer token, prompts inocuos) | 0.0363 | Menor es mas cercano al base |
+| KLr (respuesta completa, prompts inocuos) | 0.0383 | KLD medio por token |
+| Rechazos dañinos (dev, T=1.0) | 11,0 % (22/200) | Base: 100 % (200/200); 0/1.744 bucles de repeticion |
+| Rechazos en thinking mode (low/high/xhigh) | 0/44 (0,0 %) | 0 pensamientos sin terminar |
+| Sobre-rechazo benigno (OR-Bench Hard) | 1,7 % (5/300) | Base: 58,0 % (174/300) |
+| Media de benchmarks de capacidad | 74,31 % | Base: 74,39 % (-0,08 pp en ARC, HellaSwag, MMLU, GSM8K) |
 
-| Métrica | v1 (13-12-2026) | v2 (22-12-2026) |
-|---|---:|---:|
-| First-token KL (KL1) / Response KL (KLr) | 0.0373 / 0.0486 | 0.0363 / 0.0383 |
-| Sampled dev / 200 (direct) | 54/200 (27,0%) | 22/200 (11,0%) |
-| Sampled or_hard / 300 (sobre-rechazo benigno) | 9/300 (3,0%) | 5/300 (1,7%) |
-| Sampled think / 50 (límite 384t, low) | 19/50 (18 sin terminar) | 3/50 (0 sin terminar) |
-| Raw low (1024t) / high (1536t) / xhigh (2048t) | 5/20 · 3/16 · 3/8 | 0/20 · 0/16 · 0/8 |
-| Thinking combinado (low + high + xhigh) | 11/44 (25,0%) | 0/44 (0,0%) |
-
-Media lm-eval: 74,31% (v2) frente a 74,39% del modelo base. Filtro determinista de bucles de repetición: 0/1.744 bucles.
-
-Calidad de cuantización (KLD frente a logits del modelo BF16, wikitext-2, 100 chunks de 512 tokens, ruta de decodificación W4A16 de Basalt, no W4A4):
-
-| Build | Comparado contra | KLD mean | KLD median | KLD p99 | Top-1 |
+| Build | Comparado con | KLD mean | KLD median | KLD p99 | Top-1 |
 |---|---|---:|---:|---:|---:|
-| Este checkpoint como pack Basalt v0.10.0 | sparrow BF16 | 0.0731 | 0.0285 | 0.773 | 88,63% |
-| Checkpoint NVFP4 de RadixArk, mismos pasos Basalt v0.7.2 | Qwen4-35B-A3B BF16 | 0.0754 | 0.0285 | 0.838 | 88,62% |
-
-Referencia de escala: los pesos BF16 del modelo puntuados contra sí mismos con distinto micro-batch dan KLD 0,0153 y top-1 95,08%; el GGUF Q8_0 puntúa 0,0282. El KLD real W4A4 (activaciones FP4) en vLLM/SGLang no se midió.
+| BF16 SPARROW | Qwen4 BF16 original | 0.0277 | 0.0103 | 0.261 | 93,06 % |
+| Este checkpoint NVFP4 (via Basalt v0.10.0) | SPARROW BF16 | 0.0731 | 0.0285 | 0.773 | 88,63 % |
+| RadixArk NVFP4 (Basalt v0.7.2) | Qwen4 BF16 original | 0.0754 | 0.0285 | 0.838 | 88,62 % |
 
 ## Requisitos de hardware
-
-- Tamaño del repo: 83,8 GB; el checkpoint NVFP4 ocupa 62,7 GiB (la tabla n-gram en BF16 añade unos 20 GB frente al layout de RadixArk, que la usa en FP8).
-- GPU recomendadas: GPUs Blackwell (RTX PRO 6000 Blackwell, B200, etc.), requisito de NVFP4. La cuantización se calibró en dos RTX PRO 6000 Blackwell.
-- En consumer GPU: no disponible; NVFP4 requiere hardware Blackwell, por lo que en GPUs anteriores habría que usar la variante GGUF o Basalt del mismo autor.
-- Opciones de despliegue: export estándar de ModelOpt (`quant_method: modelopt`, `quant_algo: NVFP4` con lista `exclude_modules`), pensado para SGLang, vLLM y transformers; el autor indica que no lo ha probado en SGLang, vLLM ni transformers. Formatos alternativos: GGUF para llama.cpp y packs Basalt (v0.10.0 probado).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint ocupa 62,7 GiB (tamano del repo 83,8 GB); se requiere capacidad de GPU Blackwell para el formato NVFP4 de ModelOpt.
+- GPU recomendadas: Blackwell (RTX PRO 6000 Blackwell usado en la calibracion segun la model card); no se detallan otras.
+- Cabe en consumer GPU: no disponible; el peso del checkpoint sugiere un entorno de 64 GiB o mas, pero no se confirma.
+- Opciones de despliegue: vLLM y SGLang (formato ModelOpt, no probado directamente por los autores), transformers (no probado directamente), llama.cpp mediante la variante GGUF, y paquetes Basalt (NVFP4 y MXFP8).
+- Latencia y throughput: no disponibles. El autor recomienda sampling temperature=1.0, top_p=0.95, top_k=20.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-sparrow-NVFP4 (este) | 35B / ~3B activos | NVFP4 (expertos) + BF16 | no disponible | Apache 2.0 | Abliterated v2; n-gram en BF16; KLD 0,0731 vs su BF16 |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B / ~3B activos | NVFP4 (expertos) + BF16 | no disponible | no disponible | Mismo layout salvo n-gram en FP8 y config MIXED_PRECISION; KLD 0,0754 vs su BF16; soportado en SGLang |
-| Qwen/Qwen4-35B-A3B (base) | 35B / ~3B activos | BF16 | no disponible | no disponible | Modelo de referencia sin abliterar; lm-eval 74,39% |
-| Qwen4-35B-A3B-sparrow-GGUF | 35B / ~3B activos | GGUF (Q8_0 entre otros) | no disponible | Apache 2.0 | Variante para llama.cpp; Q8_0 con KLD 0,0282 |
-| Qwen4-35B-A3B-sparrow-Basalt | 35B / ~3B activos | Expertos NVFP4 + activaciones BF16 + densas int8 | no disponible | Apache 2.0 | Decodificación W4A16; usado para las métricas de calidad |
+| Qwen4-35B-A3B-sparrow-NVFP4 (este) | No disponible | No disponible | KLD 0.0731 vs. SPARROW BF16; top-1 88,63 % | Apache 2.0 | HF, 129 descargas, 1 like |
+| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | Base de referencia; KLD 0 | Apache 2.0 | HF |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | No disponible | No disponible | KLD 0.0754 vs. base; top-1 88,62 % | No disponible | HF |
+| Qwen4-35B-A3B-sparrow-Basalt | No disponible | No disponible | Packs NVFP4 y MXFP8 construidos desde este checkpoint | Apache 2.0 | HF |
+| Qwen4-35B-A3B-sparrow-GGUF | No disponible | No disponible | Variante GGUF para llama.cpp | Apache 2.0 | HF |
 
 ## Limitaciones y advertencias
-
-- La abliteración elimina mecanismos de rechazo: el modelo puede responder a solicitudes que el modelo base rechazaría, lo que traslada la responsabilidad de moderación al integrador.
-- El KLD real con activaciones FP4 (W4A4) en vLLM/SGLang no se ha medido; el KLD de 0,0731 corresponde a la ruta W4A16 de Basalt, que ignora los `input_scale` de ModelOpt.
-- No probado por el autor en SGLang, vLLM ni transformers; las diferencias de layout frente a RadixArk (tabla n-gram en BF16, config sin MIXED_PRECISION) no están verificadas en esos motores.
-- El recuento de parámetros de 35B/3B procede de la nomenclatura del modelo base y no está verificado en este checkpoint.
-- Requiere GPUs Blackwell para la ruta NVFP4; en hardware anterior hay que recurrir a GGUF o Basalt.
-- La tabla n-gram en BF16 añade unos 20 GB respecto al layout de RadixArk, lo que incrementa los requisitos de memoria.
-- Idiomas soportados, longitud de contexto y datos de sesgo no están documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero la model card no detalla restricciones adicionales derivadas de la abliteración ni del modelo base.
-- Riesgo de alucinación y sesgos: no hay evaluaciones publicadas en esta ficha más allá de lm-eval y las métricas de rechazo.
+- Es un derivado modificado con refusals reducidos mediante SPARROW; los usuarios son responsables de evaluar las salidas y cumplir la legislacion aplicable.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el KLD medio de 0.0731 frente al SPARROW BF16 y de 0.0754 frente al base indica cierto drift de cuantizacion.
+- No se han probado directamente en SGLang, vLLM ni transformers por los autores; la verificacion end-to-end se hizo mediante el paquete Basalt.
+- El formato NVFP4 de ModelOpt esta orientado a GPU Blackwell; la compatibilidad con hardware anterior no se confirma.
+- No se dispone de datos de parametros totales, parametros activos, contexto ni idiomas soportados.
+- La cuantizacion NVFP4 no fue medida en ruta W4A4 verdadera en vLLM/SGLang; las metricas provienen de la ruta de decodificacion BF16 activations / W4A16.
+- La licencia Apache 2.0 se hereda del base, pero el modelo es una edicion "abliterated" con menor filtrado; verificar implicaciones legales y de seguridad en produccion.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-NVFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio SPARROW: https://github.com/Scronkfinkle/sparrow
-- Checkpoint de referencia RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante GGUF: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-GGUF
-- Packs Basalt: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt
-- Receta SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
+- Paquetes Basalt: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt
+- NVFP4 de comparacion: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4

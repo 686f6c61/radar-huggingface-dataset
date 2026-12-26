@@ -1,108 +1,108 @@
 # rkcth/NemoChonk-Nano-95B-A7B-Radiance-Omni
 
 ## Resumen
-NemoChonk-Nano-95B-A7B-Radiance-Omni es un paquete cuantizado en un único archivo (formato `.omni` v1.0/v3.1.0) del modelo multimodal `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicado por el usuario `rkcth` para el motor de inferencia Radiance Omni v3.1.0 (derivado de `StillDeadcode/radiance`). El modelo base es un transformer MoE de Mistral con 95.000 millones de parámetros totales y 7.000 millones activos, con torre de visión y capacidad image-text-to-text.
+NemoChonk-Nano-95B-A7B-Radiance-Omni es un paquete de pesos cuantizados en formato `.omni` v1.0 ("Radiance Omni") del modelo multimodal NemoChonk-Nano-95B-A7B, construido sobre `mistralai/NemoChonk-Nano-95B-A7B-Preview` con el drafter DFlash2 de `tlwu` y vision Pixtral. Lo publica el usuario rkcth en Hugging Face y se integra en el runtime Radiance Omni v3.2.0, orientado a inferencia de bajo consumo de VRAM con decodificacion especulativa.
 
-La aportación del paquete es de ingeniería de despliegue más que de entrenamiento: cuantización IQ8R-RTN con capas lineales rotadas por Hadamard (W8A8), MoE MXFP4 de 512 expertos, caché KV nativa en FP8, decodificación especulativa mediante un drafter MTP acoplado (`d=3`) y perfiles HATS embebidos (enrutado CAST de 4 dominios en la capa 15 y proyección opcional de rechazo para el modo `auto_uncensored`). El resultado es un único archivo de 55,16 GiB que cabe en configuraciones de 2×32 GB, 1×96 GB, 1×32 GB + 64 GB de RAM e incluso 1×16 GB + 64 GB de RAM mediante colocación `expert_tiered`.
+El modelo es un transformer Mixture-of-Experts (MoE) con 95B parametros totales y 7B activos, tarea image-text-to-text, y cuantizacion IQ8R con KV cache en FP8. Su interes inmediato es que reduce el tamano del `.omni` en 1,01 GiB respecto a la version v3.1.1 (MTP-3), amplia la capacidad de KV en TP=2 FP8 un 29,18 % (hasta 965 872 tokens) y acelera la generacion en todos los niveles de hardware, con hasta 674,68 tok/s en `c=8`.
 
-Es relevante porque demuestra inferencia práctica de un MoE multimodal de 95B en GPUs de consumo y de gama profesional AMD ROCm y NVIDIA Blackwell, con cifras de rendimiento verificadas por el autor (677 tok/s en batch con TP=2; 47,3 tok/s en 16 GB + RAM).
+No hay documentacion publicada sobre la longitud de contexto nativa, los idiomas soportados ni la arquitectura interna mas alla de las etiquetas del repo, por lo que esos campos se marcan como "no disponible".
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con torre de visión y drafter MTP acoplado (`d=3`) |
-| Parametros totales | 95B (según denominación del modelo base) |
-| Parametros activos | 7B (MoE de 512 expertos) |
-| Longitud de contexto | Hasta 131.072 tokens (128K) en perfiles de 2×32 GB y 96 GB; 32.768 en perfil 32 GB+RAM; 16.384 en perfil 16 GB+RAM |
-| Tipos de cuantizacion | IQ8R-RTN (W8A8 con rotación Hadamard) para capas lineales; MXFP4 para expertos MoE; caché KV FP8 nativa |
-| Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight` (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | Contenedor único `.omni` v1.0 (55,16 GiB, 59.232.604.736 bytes); repo de 59,2 GB |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con vision Pixtral; decodificacion especulativa DFlash2 (`d=3`, `block=4`, cabezal `u2`) |
+| Parametros totales | 95B |
+| Parametros activos | 7B |
+| Longitud de contexto | no disponible (cap. verificada de KV en `TP=2 fp8`: 965 872 tokens) |
+| Tipos de cuantizacion | IQ8R para pesos, FP8 para KV cache; bundle `.omni` v1.0 de 54,15 GiB |
+| Idiomas soportados | no disponible (incluye perfiles `prose_en` y `prose_de`) |
+| Licencia | `mistral-5-ecosystem-open-weight` (licencia "other") |
+| Formato de pesos | `.omni` v1.0 (fichero unico autocontenido, 58 147 722 048 B) |
+| Pipeline | image-text-to-text |
+| Libreria / runtime | Radiance Omni v3.2.0 |
+| Tamano del repo | 176,6 GB |
+| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` y `tlwu/NemoChonk-Nano-95B-A7B-DFlash2` |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con mezcla de expertos (MoE) de 512 expertos y 7B parámetros activos, con capacidad de visión (pipeline `image-text-to-text`). Este repositorio no entrena el modelo: empaqueta una cuantización del checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview` realizada por `StillDeadcode` (`mistral-5-nano-iq8r-rtn`), con capas lineales W8A8 rotadas mediante Hadamard y expertos en MXFP4.
+Arquitectura Mixture-of-Experts de 95B parametros totales con 7B activos, con encoder de vision Pixtral para entrada imagen-texto. El paquete anade un drafter denso DFlash2 causal de `tlwu` (`d=3`, bloque 4, cabezal `u2`) residente en VRAM, que sustituye al esquema MTP-3 de captura serial. Ademas incorpora "GDP 3-Copy Anchor" y cuatro perfiles HATS seleccionables por peticion mediante el campo `"control_vector"`: `auto` (por defecto), `auto_uncensored`, `prose_en` y `prose_de`.
 
-Sobre esa base se añaden componentes de inferencia: un drafter MTP acoplado de profundidad 3 para decodificación especulativa, caché KV en FP8 nativa (con un 100,00 % de acuerdo top-1 entre 1K, 32K y 64K, 18/18 en RULER hasta 128K y una reducción del 92,3 % en el derrame de expertos a memoria host), perfiles HATS v3.1.0 embebidos con enrutado CAST de 4 dominios en la capa 15 (100 % de validación cruzada) y un modo opcional `auto_uncensored` basado en proyección de rechazo de rango 1 en las capas B12..B28 / L21..51. El perfil por defecto usa etiquetas think con `think_exit` y `reserve_output_tokens=3072`, y muestreo oficial de Mistral 5 Nano (T=1.0, top_p=1.0, min_p=0.005). No se dispone de datos sobre volumen de tokens, composición del dataset ni si hubo RLHF o DPO.
+No hay informacion publicada en la ficha sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO. El ajuste de rendimiento descrito corresponde al procedimiento de cuantizacion IQ8R con empaquetado `.omni` v1.0 y al drafter DFlash2, no a un entrenamiento propio del autor del bundle. El paquete esta verificado por SHA-256 (`1d1930fa5e44e1202587da8638f1f7538aeb4658c3b641f67261eeb49d23c0ea`).
 
 ## Capacidades
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento mediante etiquetas think y salida reservada de 3072 tokens.
-- Razonamiento matemático de competición (96,67 % en AIME según el autor).
-- Generación de código (79,43 % en LiveCodeBench v6).
-- Cumplimiento de instrucciones estricto (93,72 % en IFEval Strict; 95,38 % en modo Loose).
-- Comprensión de imágenes y texto (pipeline `image-text-to-text`, torre de visión incluida en el paquete).
-- Decodificación especulativa nativa mediante drafter MTP acoplado, con verificación de tokens.
-- Enrutado de dominio interno (CAST de 4 dominios) con guiado suave hacia `coding_math` y sin guiado en prosa.
-- Modo opcional `auto_uncensored` por petición, con proyección de rechazo quirúrgica.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal (entrada imagen y texto, salida de texto).
+- Razonamiento matematico: 96,67 % AIME segun QualityBench.
+- Seguimiento de instrucciones: 93,72 % IFEval.
+- Generacion de codigo: 79,43 % LCB6 (LiveCodeBench 6).
+- Contratos de tool calling: 100/100 correctos, sin fugas de tokenizador Tekken.
+- Uso de `control_vector` por peticion con cuatro perfiles HATS (`auto`, `auto_uncensored`, `prose_en`, `prose_de`).
+- Decodificacion especulativa DFlash2 para acelerar la generacion en hardware con memoria en niveles (tiered).
+- Soporte de KV cache en FP8 con alta capacidad de contexto en configuraciones `TP=2`.
+- Compatibilidad anunciada con GPU AMD (ROCm, RDNA4) y NVIDIA (Ada, Blackwell).
 
 ## Casos de uso
-- Razonamiento matemático y competiciones: el modelo alcanza un 96,67 % en AIME según el autor, por lo que es adecuado para resolución de problemas de nivel olímpico con cadenas de razonamiento largas y salida reservada de 3072 tokens.
-- Generación de código en entornos con GPU limitada: con 79,43 % en LiveCodeBench v6 y colocación `expert_tiered` en 16 GB de VRAM más RAM, permite servir asistencia de código en estaciones de trabajo modestas.
-- Asistentes de instrucciones con formato estricto: el 93,72 % en IFEval Strict lo hace apto para pipelines que exigen salida conforme a esquemas y plantillas, con guiado de prosa desactivado para no degradar el cumplimiento.
-- Análisis de documentos con imagen y texto: la torre de visión y el contexto de hasta 128K permiten procesar capturas, diagramas o páginas escaneadas junto con texto largo en un solo pase.
-- Despliegue en clúster de dos GPUs de consumo: con TP=2 y 28,3 GiB por tarjeta, el perfil `2x32gb-tp2` sirve 677 tok/s en batch (1.324 peticiones en 65,7 minutos), útil para evaluación masiva o generación offline.
-- Servicio interactivo en una sola GPU de 32 GB: el perfil `32gb-tiered` ofrece 79–110 tok/s con concurrencia 1 y 197 tok/s con concurrencia 4 sobre PCIe 4.0 x16, suficiente para chat interactivo con expertos en RAM.
-- Prototipado en GPU de 16 GB: el perfil `16gb-tiered` sostiene 47,3 tok/s con 10,4 GiB de pesos en VRAM y unos 60 GiB en RAM, válido para demos y pruebas de integración.
-- Evaluación comparativa de cuantizaciones: el contenedor incluye verificación de integridad (`omni-cvec verify --full`) y perfiles de muestreo fijados, lo que facilita reproducir resultados frente al modelo sin cuantizar.
+- Atencion al cliente automatizada: con hasta 965 872 tokens de KV en `TP=2 fp8`, permite sesiones multi-turno muy largas o incorporar historial completo e imagenes de producto; los perfiles `prose_en` y `prose_de` ajustan el registro por idioma.
+- Generacion de codigo asistida en editorial: los 79,43 % en LCB6 y los 100/100 contratos de tool calling permiten integraciones con pipelines CI/CD donde el modelo invoca herramientas de formateo, linter y ejecucion de tests.
+- Analisis de documentos con imagenes: la pipeline `image-text-to-text` (vision Pixtral) sirve para extraer campos de facturas, capturas o diagramas en flujos documentales automatizados.
+- Agentes multi-paso con presupuesto de VRAM ajustado: el MoE A7B activa solo 7B parametros por token, por lo que cabe en GPUs de 16-32 GB con memoria en niveles y mantiene `48-112 tok/s` segun el nivel reportado.
+- Despliegue en estaciones con GPU AMD: los tags del repo cubren ROCm y RDNA4, lo que permite ejecutar el modelo en hardware Radeon (p. ej. R9700 en `TP=2`) con 231,93 tok/s en `c=1`.
+- Servicio de alto rendimiento con batching: en `TP=2 fp8` y `c=8` se alcanzan 674,68 tok/s, y con `c=4` 520,99 tok/s, adecuado para endpoints con concurrencia moderada.
+- Inferencia sobre problemas matematicos: el 96,67 % en AIME lo hace apto para asistentes tecnicos o tutores con evaluacion de razonamiento simbolico.
+- Perfiles tematicos en generacion creativa: el perfil `prose_en` mejora la prosa en un 14,6 % en `c=1` segun la ficha, util para tareas editoriales en ingles y aleman.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor (QualityBench y BetterBench 26.12.2.2, hardware `2× R9700`, `TP=2`, `fp8` KV):
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| AIME | 96,67 % | Según el autor |
-| IFEval Strict | 93,72 % | 95,38 % en modo Loose |
-| LiveCodeBench v6 | 79,43 % | Según el autor |
-| Media de 5 benchmarks | 77,79 % | Según el autor |
-| Total Pass Rate | 82,85 % (1.097/1.324) | +29 resoluciones netas, p = 0,0093 |
-| RULER | 18/18 hasta 128K | Con caché KV FP8 |
-| Acuerdo top-1 de caché KV FP8 | 100,00 % | Entre 1K, 32K y 64K |
+| Metrica | Resultado |
+|---|---|
+| QualityBench promedio | 77,79 % |
+| AIME | 96,67 % |
+| IFEval | 93,72 % |
+| LiveCodeBench 6 (LCB6) | 79,43 % |
+| Contratos de tool calling | 100/100 (0 fugas Tekken) |
+| BetterBench `c=1` | 231,93 tok/s (+6,99 % vs Stock 216,78) |
+| BetterBench `c=4` | 520,99 tok/s (+4,23 %) |
+| BetterBench `c=8` | 674,68 tok/s (+3,09 %) |
+| Tier 1× 32 GB (tiered) | 112,51 tok/s (+5,8 % vs 106,34) |
+| Tier 1× 16 GB (tiered) | 48,77 tok/s (+6,9 % vs 45,64) |
+| Ganancia `c=1` prosa | +14,6 % |
+| Ganancia contexto largo 22,5K | +11,8 % |
 
-Rendimiento de inferencia declarado por el autor:
-
-| Configuración | Tokens/s | Notas |
-|---|---|---|
-| 2×32 GB, TP=2 | 677 (batch) | 1.324 peticiones en 65,7 min, 1,78× más rápido que el modelo de referencia |
-| 1×32 GB + 64 GB RAM | 79–110 (c=1) / 197 (c=4) | Colocación `expert_tiered`, PCIe 4.0 x16 |
-| 1×16 GB + 64 GB RAM | 47,3 | Decodificación verificada en motor |
-
-No se han publicado resultados de benchmarks independientes en la información disponible; todas las cifras proceden de la model card del autor.
+No se han publicado resultados de comparacion frente a modelos de referencia (MMLU, GSM8K, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM para inferencia: 28,3 GiB por tarjeta en TP=2; residencia completa en 96 GB; 30,8 GiB de VRAM más 42,5 GiB de RAM en el perfil de 32 GB; 10,4 GiB de pesos más 310 MiB de caché KV y unos 60 GiB de RAM en el perfil de 16 GB.
-- GPU recomendadas: 2× Radeon R9700 o 2× RTX 5090 (32 GB cada una); RTX PRO 6000 de 96 GB; RTX 5070 Ti, RTX 5060 Ti o RX 9070 para el perfil de 16 GB.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB y 32 GB con al menos 64 GB de RAM del sistema y colocación `expert_tiered`.
-- Opciones de despliegue: Radiance Omni v3.1.0 mediante imágenes Docker `ghcr.io/rkcth/radiance-omni:v3.1.0` (AMD ROCm) y `ghcr.io/rkcth/radiance-omni:blackwell-v3.1.0` (NVIDIA Blackwell). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 677 tok/s en batch con TP=2; 79–110 tok/s con concurrencia 1 y 197 tok/s con concurrencia 4 en 32 GB + RAM; 47,3 tok/s en 16 GB + RAM. No se proporcionan latencias por petición.
+- VRAM segun el bundle `.omni` v1.0: 54,15 GiB en disco (58 147 722 048 bytes); con memoria en niveles (tiered) se ha medido ejecucion en niveles de 16 GB y 32 GB.
+- GPUs recomendadas: `2× AMD Radeon R9700` en `TP=2` con KV FP8 (231,93 tok/s en `c=1`); se anuncia compatibilidad con NVIDIA Ada y Blackwell, tambien con AMD ROCm/RDNA4.
+- Cabe en GPU de consumo con memoria en niveles: configuracion de 16 GB alcanza 48,77 tok/s y la de 32 GB 112,51 tok/s.
+- Opciones de despliegue: runtime Radiance Omni v3.2.0 (`install.sh --native --version v3.2.0` y `radiance-omni run nemochonk`). En la informacion disponible no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: `c=1` 231,93 tok/s, `c=4` 520,99 tok/s y `c=8` 674,68 tok/s en `2× R9700`, `TP=2 fp8`; no se reportan latencias p50/p99.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Radiance-Omni (este) | 95B totales / 7B activos | no disponible (KV FP8 `TP=2`: 965 872 tok) | 77,79 % QualityBench; 231,93-674,68 tok/s | `mistral-5-ecosystem-open-weight` | Hugging Face, runtime Radiance Omni |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95B / 7B activos | no disponible | base de referencia de la que deriva | no disponible | Hugging Face |
+| `tlwu/NemoChonk-Nano-95B-A7B-DFlash2` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Radiance Omni v3.1.1 MTP-3 (version anterior del mismo) | 95B / 7B activos | 747 680 tok KV FP8 `TP=2` | `c=1` Stock 216,78 tok/s | `mistral-5-ecosystem-open-weight` | sustituida por v3.2.0 |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Radiance-Omni (este) | 95B totales / 7B activos | Hasta 128K | `mistral-5-ecosystem-open-weight` | Contenedor `.omni` en Hugging Face, 0 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | No disponible | Modelo base en Hugging Face |
-| StillDeadcode/mistral-5-nano-iq8r-rtn | 95B totales / 7B activos | No disponible | No disponible | Pesos cuantizados IQ8R-RTN en Hugging Face |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos | No disponible | No disponible | Variante sin censura en Hugging Face |
-
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación de rendimiento cuantitativa.
+No se han encontrado comparativas frente a modelos de terceros de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Las cifras de benchmarks y rendimiento proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validación de la comunidad.
-- La licencia `mistral-5-ecosystem-open-weight` (etiquetada como `other`) impone condiciones que no se detallan en la información disponible; es necesario revisar el texto completo antes de cualquier uso comercial.
-- El modo `auto_uncensored` modifica el comportamiento de rechazo del modelo; su uso en producción puede implicar riesgos de cumplimiento normativo y de seguridad.
-- El perfil `auto` incluye enrutado CAST y guiado de dominio hacia `coding_math`, lo que puede sesgar el comportamiento en tareas fuera de esos dominios.
-- Los idiomas soportados no están documentados, por lo que no se garantiza un rendimiento multilingüe.
-- El despliegue depende de un motor específico (Radiance Omni v3.1.0) y de un formato propietario `.omni`; no hay conversión documentada a GGUF ni compatibilidad con otros runners.
-- En los perfiles `expert_tiered`, el rendimiento depende del ancho de banda de PCIe y de la cantidad de RAM del sistema; el perfil de 16 GB reduce el contexto a 16.384 tokens y la concurrencia a 2.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- El paquete incluye un drafter MTP y perfiles de muestreo fijados; cambiar esos parámetros invalida las cifras de rendimiento declaradas.
+- Licencia `mistral-5-ecosystem-open-weight` (etiquetada como "other"): es necesario revisar sus terminos antes de cualquier uso comercial; no es una licencia Apache/MIT.
+- El paquete depende del runtime propietario Radiance Omni v3.2.0 y su instalacion via script `curl | sh`; no se documentan alternativas de ejecucion con vLLM, llama.cpp o TGI.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta, y creado tres dias antes (23-12-2026): no hay validacion independiente de terceros.
+- Los resultados de QualityBench y BetterBench provienen del propio autor; no hay evaluacion externa ni reproducibilidad documentada.
+- El uso de memoria en niveles con 16-32 GB implica lecturas frequentas desde RAM o disco, lo que puede degradar el throughput y complicar la capacidad de contexto efectiva.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada sobre evaluacion de sesgos, toxicidad o alucinacion del modelo base.
+- Idiomas soportados explicitamente no disponibles; solo se ofrecen perfiles de prosa para ingles y aleman, de modo que el uso en castellano queda sin garantia de calidad.
+- La capacidad de contexto nativa no esta documentada: los 965 872 tokens corresponden a un limite de KV cache medido, no a una longitud de contexto entrenada.
+- Algunos perfiles de texto (`auto_uncensored`) relajan los filtros de generacion, lo que puede no ser adecuado en entornos regulados.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/rkcth/NemoChonk-Nano-95B-A7B-Radiance-Omni
+- Hugging Face del modelo: https://huggingface.co/rkcth/NemoChonk-Nano-95B-A7B-Radiance-Omni
+- Fichero `.omni` v2: https://huggingface.co/rkcth/NemoChonk-Nano-95B-A7B-Radiance-Omni/resolve/main/nemochonk-nano-95b-a7b-iq8r-df2-v2.omni
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pesos cuantizados: https://huggingface.co/StillDeadcode/mistral-5-nano-iq8r-rtn
-- Variante sin censura: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Repositorio Radiance Omni: https://github.com/rkcth/radiance-omni
-- Repositorio upstream Radiance: https://codeberg.org/StillDeadcode/radiance
+- Drafter DFlash2: https://huggingface.co/tlwu/NemoChonk-Nano-95B-A7B-DFlash2
+- Repositorio Radiance Omni (release v3.2.0): https://github.com/rkcth/radiance-omni/releases/tag/v3.2.0
+- Notas de la version v3.2.0: https://github.com/rkcth/radiance-omni/blob/v3.2.0/docs/RELEASE_NOTES_v3.2.0.md
+- Upstream Radiance: https://codeberg.org/StillDeadcode/radiance
+- Repositorio de keptn42: https://huggingface.co/keptn42/radiance-ktq

@@ -5,15 +5,16 @@
   "author": "stfkdr",
   "url": "https://huggingface.co/stfkdr/Nexa-1-Nano",
   "created_at": "2026-12-24T19:24:12.000Z",
-  "updated_at": "2026-12-24T20:07:03.000Z",
+  "updated_at": "2026-12-26T00:12:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "litert-lm",
   "languages": [
     "fr"
   ],
   "tags": [
+    "litert-lm",
     "gguf",
     "french",
     "burkina-faso",
@@ -29,12 +30,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 186,
+  "downloads_30d": 861,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
-  "storage_bytes": 2708808672,
-  "storage_human": "2.7 GB",
+  "storage_bytes": 5421712448,
+  "storage_human": "5.4 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3.5-4B",
   "formats": [

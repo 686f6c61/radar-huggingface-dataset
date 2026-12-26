@@ -2,89 +2,104 @@
 
 ## Resumen
 
-DINOv2-ViT-L-IDRiD-DR es un clasificador multiclase de retinopatía diabética construido sobre el encoder de visión DINOv2 ViT-Large (timm/vit_large_patch14_dinov2.lvd142m) y una cabeza lineal de regresión logística. Lo publica el usuario tysirai dentro de su framework TysirAI, con la tarea `medical/classification/multiclass` y licencia Apache-2.0.
+DINOv2-ViT-L-IDRiD-DR es un clasificador multiclase para la gradacion de retinopatia diabetica (escala 0 a 4) sobre el dataset IDRiD, publicado por TysirAI el 23 de diciembre de 2026. No es un modelo entrenado de extremo a extremo, sino un clasificador lineal (regresion logistica de scikit-learn con C = 0,01) montado sobre el encoder congelado DINOv2 ViT-L/14 de timm, con el escalado de caracteristicas integrado en la cabeza. La cabeza devuelve logits, probabilidades y etiqueta por imagen.
 
-El modelo resuelve la clasificación del grado de retinopatía diabética (0 a 4) del dataset IDRiD a partir de imágenes de fondo de ojo. El encoder DINOv2 se mantiene congelado y no se aloja en el repositorio: el grafo lo carga desde la fuente original de timm verificando el SHA-256, mientras que el repositorio solo contiene la cabeza lineal entrenada sobre las 413 imágenes del split oficial de entrenamiento de IDRiD.
+La pieza se distribuye como modelo "hosted" en el formato del framework tysirai: el repositorio solo contiene la cabeza lineal, mientras que los pesos del encoder se cargan en tiempo de ejecucion desde `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1ca`, con comprobacion de SHA-256. Es relevante porque documenta un protocolo reproducible de evaluacion sobre el split oficial de test de IDRiD, con intervalo de confianza y una comparativa agregada en la que se reportan exactamente las mismas metricas que en la evaluacion individual.
 
-Es relevante como ejemplo de reutilización eficiente de un backbone de visión auto-supervisado (preentrenado con LVD-142M) para una tarea médica de nicho con muy pocos datos etiquetados, aunque su rendimiento es modesto (quadratic kappa 0,592) y está restringido a uso de investigación.
+El rendimiento declarado es modesto: kappa cuadratica de 0,592 (intervalo del 95 %: 0,436 a 0,725), exactitud del 53,4 %, exactitud balanceada del 39,7 % y F1 macro del 39,7 %. Sirve como referencia base para clasificadores de retinopatia diabetica con caracteristicas DINOv2 congeladas, no como modelo de diagnostico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-Large (DINOv2, patch 14) congelado + cabeza lineal de regresión logística |
-| Parametros totales | no disponible (el repo solo contiene la cabeza lineal; el encoder se carga externamente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: no públicos, CC-BY-4.0 (IDRiD) |
-| Formato de pesos | safetensors (cabeza lineal); encoder externo en safetensors desde timm |
+| Arquitectura | ViT-L/14 (DINOv2, encoder congelado) + cabeza lineal de regresion logistica multiclase (5 clases) con estandarizacion integrada |
+| Parametros totales | No disponible en la informacion proporcionada (el aviso de HF indica que el recuento de parametros no esta verificado y no debe inferirse el tamano a partir de el) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de imagenes) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (clasificacion de imagenes); no disponibles en la metadata |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: no publicos, IDRiD bajo CC-BY-4.0 |
+| Formato de pesos | safetensors (solo la cabeza lineal en el repositorio; el encoder se descarga de `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1ca` con verificacion SHA-256) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un Vision Transformer ViT-Large con patch size 14, preentrenado de forma auto-supervisada por Meta con DINOv2 sobre LVD-142M (142 millones de imágenes naturales), y una cabeza de clasificación lineal. El encoder se mantiene congelado y se carga desde `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1ca`, verificando el SHA-256 de sus pesos; el repositorio únicamente aloja la cabeza.
+El modelo reutiliza sin cambios el encoder DINOv2 ViT-L/14 (variante `lvd142m`) preentrenado sin supervisión sobre LVD-142M, imagenes naturales, segun Oquab et al., "DINOv2: Learning Robust Visual Features without Supervision" (TMLR 2024). Sobre ese encoder congelado se ajusta una regresion logistica de scikit-learn (C = 0,01) sobre caracteristicas estandarizadas, donde la estandarizacion se pliega dentro de la cabeza para que la inferencia sea una unica operacion lineal. La receta de entrenamiento es `probe/1` (`retina/recipes/dinov2-vitl-idrid-dr-v1.yaml`).
 
-La cabeza es una regresión logística de scikit-learn sobre características estandarizadas (la estandarización está plegada dentro de la cabeza), con `C = 0.01`, ajustada sobre las 413 imágenes del split oficial de entrenamiento de IDRiD. El valor de `C` se eligió maximizando quadratic kappa sobre 41 de esas imágenes (semilla 0), ya que el split oficial no dispone de partición de validación. No se ha realizado fine-tuning del encoder ni entrenamiento con RLHF/DPO; se trata de una sonda lineal (recipe `probe/1`) sobre características congeladas.
+El ajuste usa las 413 imagenes del split oficial de entrenamiento de IDRiD, y el hiperparametro C se selecciona por kappa cuadratica sobre 41 de esas imagenes (semilla 0), dado que el split oficial no incluye particion de validacion. No se emplean tecnicas de RLHF ni DPO, al ser un modelo de clasificacion de imagenes. El modelo expone tres salidas: `cls:logits` (Tensor(B, C)), `cls:probs` (opcional) y `cls:label` (int64, opcional). La fidelidad de la exportacion se verifica con el conjunto `fidelity`, con tolerancias de atol 0,01 y rtol 0 para logits y atol 0,001 y rtol 0 para probabilidades.
 
 ## Capacidades
 
-- Clasificación multiclase de imágenes de fondo de ojo en 5 grados de retinopatía diabética (0 a 4).
-- Salida de logits (`cls:logits`), probabilidades opcionales (`cls:probs`) y etiqueta opcional (`cls:label`).
-- Entrada por lote: tensor `images` de tipo imagen, salida `Tensor(B, C)`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de razonamiento ni etiquetas think.
-- Capacidad limitada a la tarea de clasificación visual para la que fue entrenado.
+- Clasificacion multiclase de imagenes de retina en 5 grados de retinopatia diabetica (0 a 4) a partir de caracteristicas DINOv2 congeladas.
+- Salida de logits por clase, probabilidades opcionales y etiqueta predicha.
+- Entrada por lotes (dimensión B en los tensores de salida) para procesar imagenes en bloque.
+- Extraccion de caracteristicas implicita a traves del encoder DINOv2 ViT-L/14, aunque el modelo empaquetado expone solo la cabeza de clasificacion.
+- Carga declarativa desde Hugging Face mediante el cargador `tysirai.load("hf://tysirai/DINOv2-ViT-L-IDRiD-DR@v1")`.
+- Sin soporte de tool calling, agentes, generacion de texto, razonamiento multi-paso ni capacidades multilingues propiamente dichas.
+- No dispone de modo de razonamiento ni etiquetas think, por ser un modelo de vision.
 
 ## Casos de uso
 
-- Triaje de retinopatía diabética en investigación: el modelo clasifica imágenes de fondo de ojo en grados 0-4, útil como línea base en estudios comparativos de cribado automatizado.
-- Prototipado de pipelines de visión médica: al ser una sonda lineal sobre DINOv2 congelado, sirve para validar rápidamente la viabilidad de un clasificador antes de invertir en fine-tuning completo.
-- Evaluación de características auto-supervisadas: permite medir cuánta información de una tarea médica concreta está ya contenida en las representaciones DINOv2 sin reentrenar el encoder.
-- Benchmark de referencia en datasets de retina: el quadratic kappa de 0,592 sobre el split de test de IDRiD (protocolo `retina/idrid-dr@v1`) sirve como punto de comparación frente a modelos especializados.
-- Integración en entornos de investigación con el framework TysirAI: la API `tysirai.load("hf://tysirai/DINOv2-ViT-L-IDRiD-DR@v1")` facilita la carga y la ejecución por lotes en notebooks y scripts.
-- Análisis exploratorio de grados de severidad: las probabilidades por clase (`cls:probs`) permiten estudiar la incertidumbre del modelo en casos límite entre grados adyacentes.
+- Triaje automatizado de retinografias en investigacion clinica: clasificar imagenes de fondo de ojo en los cinco grados de IDRiD para priorizar revision por un oftalmologo; kappa cuadratica de 0,592 lo hace adecuado solo como referencia y no como cribado autonomo.
+- Linea base en estudios comparativos: sirve como modelo de control en trabajos que evalúen clasificadores propios sobre el protocolo `retina/idrid-dr@v1`, dado que la evaluacion individual y la media agregada coinciden exactamente y el split es reproducible.
+- Evaluacion reproducible con encoder congelado: analizar el impacto de distintas cabezas lineales o de estrategias de extraccion de caracteristicas sin reentrenar el encoder.
+- Protocolo de verificacion de artefactos: el modelo ilustra la carga de pesos externos con verificacion SHA-256, util para pipelines que auditan procedencia de modelos en entornos regulados.
+- Demostracion de exploracion de caracteristicas DINOv2 en imagenes medicas: cuantificar cuanta senal de gradacion captura un encoder preentrenado en imagenes naturales sin ajuste fino.
+- Integracion en pipelines de investigacion con el framework tysirai: probar interfaces de entrada/salida (`images` -> `cls:logits`, `cls:probs`, `cls:label`) en un entorno de experimentacion antes de escalar a clasificadores mas complejos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split de test de IDRiD (protocolo `retina/idrid-dr@v1`):
+Resultados declarados por el autor (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Quadratic kappa | 0,592 (IC 95 %: 0,436 a 0,725) |
-| Accuracy | 0,534 |
-| Balanced accuracy | 0,397 |
-| Macro F1 | 0,397 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| IDRiD (split test, `tysirai/IDRiD-Cls` v1) | quadratic_kappa | 0,59 (precisado en la model card: 0,592; IC 95 % 0,436-0,725) |
+| IDRiD (split test) | accuracy | 53,4 |
+| IDRiD (split test) | balanced_accuracy | 39,69 |
+| IDRiD (split test) | f1_macro | 39,66 |
+| `retina/idrid-dr@v1 average` (leaderboard 2026.1) | accuracy, average | 53,4 |
+| `retina/idrid-dr@v1 average` | balanced_accuracy, average | 39,69 |
+| `retina/idrid-dr@v1 average` | f1_macro, average | 39,66 |
+| `retina/idrid-dr@v1 average` | quadratic_kappa, average | 0,59 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No hay datos de MMLU, HumanEval, GSM8K ni de otros benchmarks de texto, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el encoder ViT-Large (DINOv2) es el componente dominante y su tamaño de pesos no se detalla en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante el framework TysirAI (`tysirai.load`); el encoder se descarga desde `timm/vit_large_patch14_dinov2.lvd142m`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de visión).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 0,0 GB porque los pesos del encoder no estan alojados en el modelo; el aviso de la ficha de Hugging Face advierte de que no debe inferirse el tamano de pesos ni la VRAM a partir del recuento de parametros.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabida en GPU de consumo: no disponible; el encoder de referencia ViT-L/14 suele requerir recursos de GPU dedicada, pero no hay cifras oficiales en la informacion facilitada.
+- Opciones de despliegue: el modelo esta pensado para el cargador del framework tysirai (`tysirai.load("hf://...")`), con descarga del encoder desde `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1ca`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un clasificador de vision.
+- Latencia y throughput: no disponibles.
+- Fidelidad de la exportacion: tolerancias de atol 0,01 y rtol 0 para `cls:logits`; atol 0,001 y rtol 0 para `cls:probs` sobre el conjunto `fidelity`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia arquitectónica, el backbone empleado es `timm/vit_large_patch14_dinov2.lvd142m` (DINOv2 ViT-L, Apache-2.0), pero no se han aportado métricas de otras sondas o clasificadores de retinopatía diabética para comparar.
+No disponible: la informacion proporcionada no incluye modelos comparables de clasificacion de retinopatia diabetica ni resultados de otros modelos sobre el mismo protocolo `retina/idrid-dr@v1`.
+
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tysirai/DINOv2-ViT-L-IDRiD-DR | ViT-L/14 DINOv2 + cabeza lineal | No disponible | No aplica | Kappa 0,59; acc 53,4 % | Apache-2.0 (pesos y codigo); datos IDRiD CC-BY-4.0 | Hugging Face (head) + timm (encoder) |
+| Alternativa comparable | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación; el propio autor indica que no es apto para diagnóstico.
-- Rendimiento moderado: quadratic kappa 0,592, accuracy 0,534 y balanced accuracy 0,397 sobre IDRiD test; el desequilibrio entre clases penaliza notablemente las métricas balanceadas.
-- Entrenado con solo 413 imágenes del split oficial de IDRiD, sin partición de validación propia (la selección de `C` se hizo sobre 41 imágenes), lo que aumenta el riesgo de sobreajuste y de estimaciones optimistas.
-- El encoder está congelado: no se ha adaptado a las particularidades de las imágenes de fondo de ojo, lo que limita el techo de rendimiento.
-- Riesgo de alucinación/clasificación errónea en grados intermedios o imágenes de baja calidad, dado el bajo balanced accuracy.
-- Restricciones de licencia: pesos y código bajo Apache-2.0, pero los datos de entrenamiento (IDRiD) son CC-BY-4.0 y no públicos; cualquier uso debe respetar las condiciones de IDRiD.
-- Dependencia de pesos externos: el repositorio no aloja el encoder; la inferencia requiere descargar `model.safetensors` desde timm en el commit `4741e1ca` y verificar su SHA-256.
-- Sin información sobre sesgos demográficos, variabilidad entre equipos de captura ni robustez frente a dominios distintos al de IDRiD.
+- Uso exclusivamente de investigacion; la model card indica explicitamente "research use only; not for diagnosis".
+- Rendimiento modesto: exactitud balanceada del 39,7 % y F1 macro del 39,7 % implican un desequilibrio acentuado entre clases en un problema de cinco grados; el kappa cuadratica de 0,592 tiene un intervalo de confianza amplio (0,436-0,725).
+- Riesgo de sobreajuste en la seleccion de hiperparametros: el parametro C se elige sobre 41 imagenes del propio conjunto de entrenamiento porque el split oficial no tiene validacion.
+- La cabeza lineal se ajusta sobre 413 imagenes, una muestra reducida para cinco clases con probable solapamiento visual.
+- Restriccion de licencia: el modelo y el codigo son Apache-2.0, pero los datos de entrenamiento (IDRiD) son CC-BY-4.0 y no publicos; cualquier uso que reutilice datos debe cumplir su licencia.
+- Dependencia de pesos externos: la reproducibilidad exige fijar el commit `4741e1ca` de `timm/vit_large_patch14_dinov2.lvd142m` y verificar el SHA-256; un cambio en ese repositorio romperia la carga.
+- No existe soporte de idioma, texto ni interaccion conversacional; la ficha de Hugging Face no declara idiomas.
+- No se han publicado datos de sesgos, robustez frente a cambios de dominio (distintos equipos de retinografia) ni comportamiento ante imagenes fuera de distribucion.
+- El pipeline de Hugging Face aparece como "no disponible", por lo que no puede usarse directamente con las abstracciones estandar de transformers.
+- Descargas y popularidad muy bajas (68 descargas, 0 likes) en el momento de la consulta, lo que limita la evidencia de uso en la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-IDRiD-DR
-- Encoder original (timm): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
-- Paper DINOv2 (Oquab et al., TMLR 2024): no disponible como URL directa en la información proporcionada
-- Código original DINOv2: https://github.com/facebookresearch/dinov2
-- Pesos del encoder (commit fijado): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
+- Modelo en Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-IDRiD-DR
+- Encoder de referencia: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
+- Dataset de resultados del leaderboard: https://huggingface.co/datasets/tysirai/Retina-IDRiD-DR-Leaderboard-results/tree/2026.1
+- Dataset de entrenamiento: tysirai/IDRiD-Cls (v1), referenciado en la model card
+- Paper DINOv2: Oquab et al., "DINOv2: Learning Robust Visual Features without Supervision", TMLR 2024
+- Codigo original de DINOv2: https://github.com/facebookresearch/dinov2
+- Receta de entrenamiento citada: `src/tysirai/packs/retina/recipes/dinov2-vitl-idrid-dr-v1.yaml` (no enlazada en la informacion disponible)

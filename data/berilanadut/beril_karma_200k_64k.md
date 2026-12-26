@@ -2,94 +2,101 @@
 
 ## Resumen
 
-`beril_karma_200k_64k` es un tokenizer Byte-Level BPE entrenado específicamente sobre textos en turco, publicado por el usuario berilanadut en Hugging Face. No es un modelo de lenguaje: el repositorio contiene únicamente los ficheros del tokenizer y metadatos de entrenamiento, sin pesos de red neuronal. Su propósito es servir como pieza de tokenización para futuros modelos en turco o para evaluar la eficiencia de tokenización en ese idioma.
+beril_karma_200k_64k es un tokenizer Byte-Level BPE entrenado sobre textos en turco, publicado por el usuario berilanadut en Hugging Face. No se trata de un modelo de lenguaje: el repositorio contiene únicamente los ficheros del tokenizer y sus metadatos de entrenamiento, sin pesos de red neuronal. Su funcion es convertir texto turco en secuencias de tokens para alimentar modelos posteriores.
 
-El tokenizer se entrenó con 200.000 documentos procedentes de cuatro fuentes: FineWeb-2 (configuración `tur_Latn`), Wikipedia en turco, un corpus temporal de noticias (`p0uy4/thd-temporal`) y reseñas de películas (`asparius/Turkish-Movie-Review`). El vocabulario objetivo es de 64.000 tokens, con una frecuencia mínima de fusión BPE de 2. La evaluación reportada sobre un conjunto de test de 2.000 documentos de FineWeb-2 arroja una fertility de 1,5238 tokens por palabra y 5,02 caracteres por token.
+El tokenizer se entreno con 200.000 documentos procedentes de cuatro fuentes: FineWeb-2 (100.000, configuracion `tur_Latn`), Wikipedia en turco (60.000), el corpus de noticias temporales `p0uy4/thd-temporal` (35.000) y resenas de peliculas `asparius/Turkish-Movie-Review` (5.000). El tamano objetivo de vocabulario es de 64.000 tokens y la frecuencia minima de fusion BPE es 2.
 
-Es relevante porque los tokenizers genéricos multilingües suelen fragmentar el turco de forma ineficiente, y esta ficha documenta una alternativa entrenada exclusivamente en ese idioma con métricas publicadas de eficiencia de compresión.
+Su relevancia es practica: sirve como pieza base para proyectos de modelado de lenguaje en turco donde se busque un vocabulario de 64K ajustado al dominio y con una fertilidad declarada de 1,5238 tokens por palabra. Su publicacion es muy reciente (23 de diciembre de 2026) y no registra descargas ni valoraciones en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Tokenizer Byte-Level BPE (no es un modelo de lenguaje) |
-| Parametros totales | no disponible (sin pesos de modelo) |
-| Parametros activos | no disponible |
+| Parametros totales | no disponible (no aplica: componente tokenizador) |
+| Parametros activos | no disponible (no aplica) |
 | Longitud de contexto | no disponible (no aplica a un tokenizer) |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | turco (`tr`) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | no disponible |
-| Formato de pesos | ficheros de tokenizer de `transformers` (vocabulario y merges); no hay safetensors ni GGUF |
-| Tamano de vocabulario | 64.000 tokens objetivo |
-| Frecuencia minima de merge BPE | 2 |
-| Documentos de entrenamiento | 200.000 |
-| Libreria | `transformers` |
+| Formato de pesos | Ficheros de tokenizer para la libreria `transformers` (vocabulario y merges de BPE); no hay pesos |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un tokenizer Byte-Level BPE, es decir, un esquema de segmentación subword que parte de bytes y aplica fusiones aprendidas por frecuencia. No hay arquitectura de red neuronal, capas, atención ni parámetros entrenables en el sentido habitual: el artefacto resultante es un vocabulario más una lista ordenada de merges.
+El componente es un tokenizer Byte-Level BPE entrenado desde cero sobre el corpus indicado. Se usaron 200.000 documentos y un vocabulario objetivo de 64.000 tokens, con un umbral de frecuencia minima de fusion de 2. Durante el entrenamiento se excluyeron coincidencias exactas (tras normalizar espacios en blanco) con el conjunto de test, para reducir fugas de datos.
 
-El corpus de entrenamiento combina 100.000 documentos de `HuggingFaceFW/fineweb-2` (configuración `tur_Latn`, split `train`, columna `text`), 60.000 de `wikimedia/wikipedia` (configuración `20231101.tr`), 35.000 de `p0uy4/thd-temporal` (split `finetune`, columna `news`) y 5.000 de `asparius/Turkish-Movie-Review`. Durante el entrenamiento se descartaron coincidencias exactas con el texto de test tras normalizar espacios en blanco, lo que evita contaminación directa en la evaluación. La evaluación se realizó sobre 2.000 documentos reservados de FineWeb-2 con 770.088 palabras separadas por espacios, obteniendo fertility 1,5238, 1.524 tokens por cada 1.000 palabras y 5,02 caracteres por token. El autor advierte que esta evaluación procede solo de FineWeb-2 y no representa por sí sola el rendimiento en otros tipos de texto, y que no se midió la presencia de copias cercanas.
+La evaluacion se realizo sobre un conjunto de test de 2.000 documentos y 770.088 palabras separadas por espacios, reservado en el primer experimento con FineWeb-2. Las metricas declaradas son fertilidad 1,5238 tokens por palabra, 1.524 tokens por cada 1.000 palabras y 5,02 caracteres por token. El autor advierte que este test procede de FineWeb-2 y no representa por si solo el comportamiento en otros generos textuales; tampoco se midio por separado la presencia de copias cercanas.
 
 ## Capacidades
 
-- Tokenización y detokenización de texto en turco con esquema Byte-Level BPE.
-- Segmentación subword con vocabulario de 64.000 tokens, orientada a reducir el número de tokens por palabra en turco.
-- Integración directa con `transformers` mediante `AutoTokenizer.from_pretrained`.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del repositorio).
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de pensamiento: al no contener pesos de modelo, ninguna de esas capacidades aplica.
-- No se documenta soporte multilingüe más allá del turco; el entrenamiento se limita a corpus en turco.
+- Tokenizacion y detokenizacion de texto en turco mediante Byte-Level BPE.
+- Compatibilidad con la clase `AutoTokenizer` de la libreria `transformers`, con llamadas estandar `tokenize` y `encode` (con o sin tokens especiales).
+- Cobertura de vocabulario basada en generos mezclados: texto web, enciclopedico, noticias y resenas.
+- No genera texto, no razona y no ejecuta codigo: no incorpora pesos de modelo.
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible (no aplica).
+- Capacidades multilingues: restringidas al idioma declarado (turco).
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje en turco: usar este tokenizer como componente de tokenización en un pipeline de preentrenamiento o fine-tuning, aprovechando su fertility de 1,5238 tokens por palabra para reducir la longitud efectiva de las secuencias y el coste de cómputo.
-- Análisis de eficiencia de tokenización: comparar este tokenizer frente a alternativas multilingües (por ejemplo, tokenizers de modelos generalistas) midiendo tokens por palabra y caracteres por token sobre corpus propios en turco.
-- Procesamiento de noticias en turco: el corpus incluye 35.000 documentos de noticias, por lo que el vocabulario cubre terminología periodística; útil en pipelines de indexación, resumen o clasificación de noticias.
-- Análisis de reseñas de películas: los 5.000 documentos de reseñas aportan vocabulario coloquial y de opinión, adecuado para tareas de análisis de sentimiento o extracción de opiniones en turco.
-- Sistemas de búsqueda y recuperación: tokenizar consultas y documentos en turco con un vocabulario específico del idioma para construir índices invertidos o representaciones dispersas.
-- Investigación sobre tokenizers: el autor publica 18 tokenizers comparados y los notebooks de entrenamiento, lo que permite reproducir experimentos y estudiar el efecto del tamaño de vocabulario y la composición del corpus en la eficiencia de tokenización.
-- Preprocesamiento en pipelines de NLP en producción: sustituir tokenizers genéricos por uno especializado en turco para reducir el número de tokens enviados a un modelo posterior y, con ello, latencia y coste por petición.
+- Preprocesado de corpus turcos para preentrenar o ajustar modelos de lenguaje: el tokenizer con 64.000 tokens y fertilidad 1,5238 reduce el numero de tokens respecto a vocabularios mas pequenos y puede integrarse en pipelines de tokenizacion offline con `AutoTokenizer`.
+- Modelos especializados en noticias en turco: al incluir 35.000 documentos del corpus de noticias `p0uy4/thd-temporal`, el vocabulario cubre terminologia periodistica frecuente.
+- Analisis de opinion y resenas: la presencia de 5.000 documentos de resenas de peliculas aporta vocabulario adecuado para clasificadores de sentimiento en turco.
+- Tareas de recuperacion de informacion y busqueda semantica en turco: tokenizar consultas y documentos con un vocabulario ajustado mejora la consistencia entre consulta e indice en motores de vectorizacion.
+- Limpieza y analisis de Wikipedia en turco: los 60.000 documentos de Wikipedia ajustan el vocabulario a entidades, nombres propios y construcciones enciclopedicas.
+- Experimentacion comparativa de tokenizers: el repositorio asociado documenta comparativas entre 18 tokenizers, lo que permite usar este modelo como variante de referencia en estudios de fertilidad y coste por token.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks de modelos de lenguaje; el repositorio no contiene pesos. Las unicas metricas disponibles corresponden a la evaluacion del tokenizer:
+
 | Metrica | Valor |
 |---|---|
-| Fertility (token/palabra) | 1,5238 |
+| Fertilidad (tokens por palabra) | 1,5238 |
 | Tokens por 1.000 palabras | 1.524 |
 | Caracteres por token | 5,02 |
-| Conjunto de evaluacion | 2.000 documentos de FineWeb-2, 770.088 palabras separadas por espacios |
+| Documentos de test | 2.000 |
+| Palabras de test | 770.088 |
 
-No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el repositorio no contiene un modelo de lenguaje. Tampoco se publican métricas comparativas frente a otros tokenizers en la información proporcionada, aunque el autor enlaza un repositorio con la comparación de 18 tokenizers.
+No hay comparacion numerica publicada frente a otros tokenizers en el contenido disponible, aunque se referencia un repositorio con comparativas de 18 tokenizers cuyos resultados no se detallan aqui.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica como modelo de lenguaje; el tokenizer es un artefacto de CPU que ocupa del orden de unos pocos megabytes en memoria (vocabulario de 64.000 tokens más merges).
-- GPU recomendadas: no aplica; la tokenización se ejecuta en CPU.
-- Cabe en cualquier equipo, incluidos portátiles sin GPU y entornos contenedorizados de recursos mínimos.
-- Opciones de despliegue: carga mediante `transformers` (`AutoTokenizer`); puede servirse a través de endpoints compatibles con la librería. No aplica vLLM, llama.cpp, Ollama ni TGI, que requieren pesos de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del volumen de texto y de la implementación de tokenización empleada.
+- VRAM para inferencia: no aplica; el tokenizador es una pieza de CPU sin pesos de red neuronal.
+- GPU recomendadas: no aplica. El proceso de tokenizacion es ligero y se ejecuta en CPU en cualquier equipo.
+- Consumo en GPU consumer: no aplica.
+- Opciones de despliegue: carga directa con `transformers.AutoTokenizer`; los ficheros del tokenizer tambien suelen poder consumirse con librerias equivalentes de tokenizacion (por ejemplo, `tokenizers` de Hugging Face), no documentado en la model card.
+- Latencia y throughput: no disponible de forma medida; dependen del hardware y del texto, con coste despreciable frente a la inferencia de un modelo de lenguaje.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la información proporcionada. El autor enlaza un repositorio con resultados de 18 tokenizers en turco, pero los valores concretos de esas alternativas no están incluidos en la información disponible. Como referencia estructural, la comparación relevante sería frente a tokenizers multilingües de modelos generalistas (vocabularios de 128.000 o 256.000 tokens) y frente a otros tokenizers específicos de turco, atendiendo a vocabulario, fertility y composición del corpus; no obstante, no se dispone de cifras para completar la tabla.
+| Criterio | beril_karma_200k_64k | Tokenizers BPE de turco de uso comun | Otros tokenizers de 18 experimentos del autor |
+|---|---|---|---|
+| Tipo | Byte-Level BPE, 64K objetivo | no disponible | no disponible |
+| Idiomas | Turco | no disponible | no disponible |
+| Licencia | no disponible | no disponible | no disponible |
+| Descargas | 0 | no disponible | no disponible |
+| Evaluacion publicada | Fertilidad 1,5238; 5,02 caracteres/token | no disponible | no disponible |
+
+No dispongo de datos verificados de tokenizers comparables concretos en la informacion proporcionada, por lo que la comparativa se limita a senalar la ausencia de cifras de homologueables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni realiza tareas de razonamiento; cualquier uso que requiera predicciones necesita un modelo adicional.
-- La evaluación se limita a 2.000 documentos de FineWeb-2; el propio autor advierte que no representa el rendimiento en otros dominios (noticias, reseñas, Wikipedia) y que no se midió la presencia de copias cercanas en el conjunto de test.
-- El entrenamiento se restringe al turco; el comportamiento con texto en otros idiomas, con código o con mezclas de idiomas no está documentado.
-- La licencia no está especificada en la información disponible, por lo que el uso comercial no puede darse por permitido sin consultar al autor.
-- El repositorio no incluye pesos de modelo, por lo que no hay garantías de calidad asociadas a un modelo entrenado con este tokenizer.
-- El vocabulario objetivo de 64.000 tokens es relativamente grande para un solo idioma; conviene verificar en el caso de uso concreto si el ahorro en tokens compensa el tamaño de la matriz de embeddings del modelo que lo utilice.
-- No se documentan sesgos del vocabulario ni cobertura de dominios especializados (jurídico, médico, técnico) más allá de los corpus citados.
+- No contiene pesos: no puede usarse para tareas de generacion, clasificacion ni razonamiento por si solo.
+- La licencia no esta indicada, por lo que el uso comercial queda sin garantia legal hasta que el autor la defina.
+- La evaluacion procede unicamente de documentos de FineWeb-2; no cubre noticias, resenas u otros generos del corpus de entrenamiento.
+- La fertilidad de 1,5238 tokens por palabra implicaria mayor coste por token que tokenizers con vocabularios mas grandes; se desconoce el punto de equilibrio coste-calidad en modelos completos.
+- Se excluyeron coincidencias exactas con el test, pero no se han medido copias cercanas ni contaminacion semantica.
+- El idioma esta restringido al turco; el comportamiento en otros idiomas o en codigo no esta documentado y puede ser ineficiente.
+- El repositorio no incluye notas sobre sesgos del corpus fuente ni sobre distribucion de dominios, mas alla de los recuentos de documentos.
+- Fiabilidad de uso en produccion: al ser una publicacion nueva sin descargas ni validacion externa, conviene verificar el vocabulario y los merges antes de integrarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/berilanadut/beril_karma_200k_64k
-- Notebook de entrenamiento del tokenizer: https://huggingface.co/berilanadut/turkce-bpe-tokenizer-deneyleri/blob/main/notebooks/11_beril_karma_200k_64k_128k_final.ipynb
-- Comparativa de 18 tokenizers y todos los notebooks: https://huggingface.co/berilanadut/turkce-bpe-tokenizer-deneyleri
-- Metadatos de la experiencia: `metadata.json` (en el repositorio del tokenizer)
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset thd-temporal: https://huggingface.co/datasets/p0uy4/thd-temporal
-- Dataset Turkish-Movie-Review: https://huggingface.co/datasets/asparius/Turkish-Movie-Review
+- Repositorio del tokenizer: https://huggingface.co/berilanadut/beril_karma_200k_64k
+- Notebook final de experimentos (Karma 200K y comparativa de 18 tokenizers): https://huggingface.co/berilanadut/turkce-bpe-tokenizer-deneyleri/blob/main/notebooks/11_beril_karma_200k_64k_128k_final.ipynb
+- Repositorio con los resultados comparativos: https://huggingface.co/berilanadut/turkce-bpe-tokenizer-deneyleri
+- Metadatos de entrenamiento: `metadata.json` (en el propio repositorio)
+- Dataset HuggingFaceFW/fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset p0uy4/thd-temporal: https://huggingface.co/datasets/p0uy4/thd-temporal
+- Dataset asparius/Turkish-Movie-Review: https://huggingface.co/datasets/asparius/Turkish-Movie-Review

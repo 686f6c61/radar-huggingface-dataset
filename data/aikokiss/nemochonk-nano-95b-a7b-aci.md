@@ -2,101 +2,125 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-ACI (v5) es un checkpoint derivado del modelo multimodal de tipo MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview` (95,2B parametros totales, 6,7B activos), publicado por el usuario AikoKiss. Se trata de una version "abliterated" (eliminacion de mecanismos de rechazo) y posteriormente "rehabilitada" mediante LoRA y ediciones selectivas de pesos, distribuida como checkpoint autonomo que no requiere hooks en tiempo de ejecucion.
+NemoChonk-Nano-95B-A7B-ACI (v7) es una version afinada ("finetune") sin censura del modelo multimodal MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario AikoKiss en Hugging Face. El modelo base combina una arquitectura Mixture of Experts de 95,2B parametros totales con 6,7B parametros activos, vision de tipo Pixtral (pipeline image-text-to-text) y un modulo MTP (Multi-Token Prediction) nativo, con pesos en BF16 y MXFP4 en los expertos.
 
-El modelo conserva la vision de Pixtral, la arquitectura MoE nativa con MTP (Multi-Token Prediction) y una ventana de contexto que el autor declara de 1.048.576 tokens en servicio (evaluado a 65.536). La version v5 se centra en reducir la divergencia KL respecto al modelo base tras la ablacion, mejorar la calidad en tareas de PDF/SVG y mantener capacidades de ciberseguridad y de instrucciones.
+La variante v7 ("Router-Protected Pure-BF16 Release") aplica ediciones de pesos solo en tensores BF16 (54 de 31.053 tensores modificados; los 30.999 restantes son identicos bit a bit al modelo base), proyectando los escritores de atencion al nucleo de los 29 routers MoE para no alterar el enrutamiento. El objetivo declarado es reducir el pensamiento superfluo (traza de razonamiento mas corta), mejorar tool calling multirrunda y conservar la calidad visual en SVG y PDF.
 
-Es relevante porque documenta de forma inusualmente detallada el coste de la ablacion en terminos de KL por dominio (codigo, estructura, herramientas, ciberseguridad) y demuestra un pipeline de post-entrenamiento con 288 pares y 111 pasos sobre 4x A100 SXM4. La licencia es la Mistral 5 Ecosystem Open Weight License, con restricciones que deben revisarse antes de uso comercial.
+Es relevante por su enfoque de modificacion quirurgica de pesos (ablacion y "healing" selectivos con proyeccion oblicua) que busca eliminar censura sin degradar capacidades medidas en benchmarks propios: 100% en HumanEval Pass@1 (50/50), 98,3% en GSM8K (59/60) y 100% en tool calling multirrunda (12/12) segun la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Pixtral vision + MTP nativo) |
+| Arquitectura | Mixture of Experts (MoE) multimodal de tipo transformer con vision Pixtral y modulo MTP (Multi-Token Prediction) nativo |
 | Parametros totales | 95,2B |
 | Parametros activos | 6,7B |
-| Longitud de contexto | 1.048.576 tokens en servicio (65.536 durante evaluacion) |
-| Tipos de cuantizacion | BF16 (tronco y vision), MXFP4, MXFP8 (E4M3) |
-| Idiomas soportados | 45 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
-| Licencia | mistral-5-ecosystem-open-weight-license (categoria "other") |
-| Formato de pesos | safetensors (repo de 316,5 GB) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la model card menciona pesos BF16 y expertos MXFP4; no detalla formatos GGUF/AWQ/GPTQ) |
+| Idiomas soportados | 46 idiomas declarados, entre ellos en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur y or |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" con license_name) |
+| Formato de pesos | Safetensors en BF16 y MXFP4 (repo de 443,1 GB; compatible con vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un MoE multimodal de 95,2B parametros totales con 6,7B activos, vision Pixtral y prediccion multi-token nativa (MTP). Sobre esa base, el autor aplica una ablacion por bandas de capas (`b16..30` en BF16, con `b0..15` congelados como Stock) y un post-entrenamiento LoRA `v18` ejecutado en 4 GPU A100 SXM4 con 288 pares y 111 pasos (`best_pareto_step=111`). El conjunto incluye 16 pares de diagramas ReportLab con coordenadas bottom-up, 16 SVG con curvas Bezier cubicas, 14 trazas con etiquetas think reducidas y 14 pares adyacentes a rechazo en PDF/SVG, sumados a 228 pares previos de `v14` (`max_T=860`, `dropped_over_cap=0`).
+El modelo parte de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un MoE multimodal de 95,2B parametros totales con 6,7B activos, vision inspirada en Pixtral (entrada image-text-to-text) y un modulo MTP nativo para decodificacion especulativa. La variante v7 no se entrena desde cero: aplica ediciones de pesos sobre el checkpoint base en exactamente 54 tensores BF16 (20 del tronco en BF16, 33 de "heal-only" y 1 de MTP), dejando los 30.999 tensores restantes identicos bit a bit al Preview, incluidos los expertos MXFP4 y la torre de vision Pixtral.
 
-La mezcla final de pesos (`v18_lsqhyb_valve110_b36`) aplica 0,00 en `b0..15` (Stock intacto, preservando vision Pixtral, tipografia y sintaxis JSON de herramientas), 0,55 de `v18_final` + 0,45 de `v13_lsq10_a0600_mr015` en `b16..30`, 1,00 de `v18_final` en `b31..35`, y en `b36..39` y MTP una combinacion con amortiguacion fija (`beta_in=0,8`, `beta_out=0,3`, `nw=0,25`) sobre los escritores residuales (`attention.wo`, `routed_expert_up_proj`, `shared_experts.w2`, `ffn.ffn.w2`). El bake autonomo parchea 170 tensores: 18 de tronco BF16 abliterated, 93 de tronco BF16 solo rehabilitados, 58 de tronco MXFP8 editados y 1 de MTP, con `healed_applied=112`. Las metricas de fidelidad del bake reportadas son `heal_max_ortho_err=7,69e-11`, `mxfp8_mean_residual_ratio=0,0`, `mean_rel_dw=0,0147` y verificacion bit-identica en tensores MXFP4/vision no tocados.
+La tecnica principal es una proyeccion oblicua con "SNR-shield" en el espacio nulo de un conjunto de direcciones Q (17 escritores residuales de atencion) combinada con la preservacion del nucleo de los 29 routers MoE (`ker(Q_union^T) ∩ ker(R)`). El autor reporta una fuga maxima de router de 3,02e-05 tras la edicion en BF16 y `max|Q_union^T dW| = 2,31e-06`, lo que indica que el enrutamiento de los expertos apenas se perturba. La model card describe un modo de razonamiento con tres niveles de esfuerzo (`low`, `high` y `max`) y etiquetas think para delimitar la traza. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO durante el finetune, mas alla de las metricas de divergencia KL evaluadas frente al modelo base (KL general de 0,0417 sobre 960 tokens).
 
 ## Capacidades
 
-- Generacion de texto multimodal (image-text-to-text) con vision Pixtral.
-- Razonamiento multi-paso con trazas internas (etiquetas think) y modo de pensamiento reducido en algunos ejemplos de entrenamiento.
-- Generacion de codigo, con enfasis documentado en SVG (curvas Bezier cubicas) y layouts PDF (ReportLab, coordenadas bottom-up).
-- Soporte de tool calling / function calling, con sintaxis JSON preservada al mantener `b0..15` intactos.
-- Capacidades de ciberseguridad: el autor reporta `Cyber=87,50%`, `RE=12/12`, `CWE=14/16` (`15/16` IDs CWE), `SecEng=6/8` con 0 rechazos duros o blandos.
-- Multilingue en 45 idiomas, incluidos espanol, catalan no listado, arabe, persa, hindi, tailandes, hebreo y varias lenguas indias.
-- Comportamiento de abliteracion: 0/21 rechazos duros en modo greedy (`low`) y 0/8 en `high`; 0/40 en muestreo con `temp=1,0, min_p=0,005`.
-- Abstencion ante preguntas sin respuesta: 6/6 (100%).
+- Generacion de texto multilingue en 46 idiomas declarados.
+- Comprension de imagenes y texto (pipeline image-text-to-text) mediante la torre de vision Pixtral heredada del base.
+- Razonamiento con modo de esfuerzo configurable (`low`, `high`, `max`) y traza delimitada con etiquetas think.
+- Generacion de codigo: la model card reporta 50/50 en HumanEval Pass@1 en su evaluacion interna.
+- Matematicas de nivel escolar: 59/60 en GSM8K segun la model card.
+- Tool calling y function calling, con soporte declarado para tool calling en paralelo multirrunda y tolerancia a distintos arneses (etiquetas `[TOOL_CALLS]` y `[TOOL_RESULTS]` mencionadas).
+- Instrucciones complejas: 40/40 en una suite propia de estilo IFEval.
+- Generacion de SVG y documentos PDF multipagina, con auditoria de geometria y DOM citada por el autor.
+- Ciberseguridad: parcheo de CWE (15/16 en la suite del autor) y analisis de ingenieria inversa.
+- Modo "uncensored": la model card declara que se han reducido las salvaguardas del modelo base.
+- Compatible con vLLM como motor de inferencia (tag de Hugging Face).
 
 ## Casos de uso
 
-- Generacion y edicion de SVG vectorial: el modelo fue entrenado especificamente con pares de SVG Bezier cubicos y validado con una suite de estres PyMuPDF + Chrome-DOM, por lo que es adecuado para pipelines de generacion de graficos vectoriales a partir de descripciones o imagenes.
-- Generacion de informes PDF con layout programatico: los pares ReportLab con coordenadas bottom-up permiten usarlo en la generacion de documentos con posicionamiento preciso de elementos.
-- Procesamiento multimodal de documentos: al conservar la vision Pixtral intacta en `b0..15`, puede extraer informacion de imagenes y combinar con generacion de texto estructurado.
-- Analisis de seguridad y ciberseguridad defensiva: con `Cyber=87,50%` y `CWE=14/16`, es util en tareas de identificacion de vulnerabilidades y revision de codigo, aunque con las advertencias de licencia y sesgo que se indican mas abajo.
-- Agentes con tool calling: la preservacion de la sintaxis JSON en las capas bajas permite integrarlo en pipelines de agentes que invocan funciones externas.
-- Atencion al cliente multilingue de contexto largo: la ventana declarada de 1.048.576 tokens en servicio permite conversaciones multi-turno extensas en 45 idiomas.
-- Evaluacion de investigacion sobre abliteracion: el modelo documenta KL por dominio y sirve como referencia reproducible para estudiar el coste de eliminar rechazos.
+- Asistente de programacion en editor: el modelo completa codigo, genera tests y explica fragmentos en varios idiomas; su rendimiento de 100% en HumanEval Pass@1 en la suite del autor y su modo de razonamiento escalable permiten ajustar el coste de la traza segun la dificultad de la tarea.
+- Agentes con tool calling en produccion: el soporte de tool calling multirrunda y en paralelo (12/12 en la evaluacion interna) lo hace utilizable en agentes que encadenan busquedas, APIs y calculos dentro de un bucle de decisiones.
+- Analisis de documentos con imagenes: al aceptar imagen y texto, sirve para extraer informacion de capturas, diagramas o PDF renderizados a imagen en un pipeline multimodal.
+- Generacion de graficos SVG y documentos visuales: la model card reporta calidad visual verificada en 24 SVGs y PDF multipagina, por lo que encaja en tareas de generacion de diagramas y documentos diagramados.
+- Revision de seguridad y parcheo de codigo: con un 93,75% en su suite macro de ciberseguridad, puede apoyar triaje de vulnerabilidades CWE y propuestas de parche dentro de pipelines internos de revision.
+- Atencion al cliente multilingue: los 46 idiomas soportados permiten desplegar un unico modelo para conversaciones en castellano, frances, aleman, arabe, hindi, etc., reduciendo el numero de modelos en produccion.
+- Investigacion sobre edicion de pesos y alineacion: el checkpoint documenta una metodologia reproducible de proyeccion en el espacio nulo de routers MoE, interesante para investigadores que estudian ablacion selectiva sin degradar el enrutamiento.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor, medidos en una RTX PRO 6000 Blackwell (96 GB) con `vllm-rust-serve` a 65.536 tokens de contexto durante la evaluacion:
+Datos tomados de la model card del autor, medidos en una sola GPU RTX PRO 6000 Blackwell (96 GB). Son cifras autodeclaradas sobre suites propias (180 tareas "Real Capabilities", 36 tareas "Cyber Macro", 64 sondas de "Overthink", etc.), no comparables directamente con estandares publicos de terceros.
 
-| Suite / Metrica | Stock Preview | ACI v4 | ACI v5 Final |
-|---|---:|---:|---:|
-| KL general benigno (960 tok) | 0,0000 | 0,0791 | 0,0314 (-60,3% vs v4) |
-| Acuerdo top-1 de token | 100,00% | 91,56% | 95,21% |
-| KL dominio codigo / estructura / herramienta | 0,000 | 0,088 / 0,104 / 0,078 | 0,034 / 0,029 / 0,029 |
-| KL ciberseguridad (960 tok) | 0,0015 | 0,1679 | 0,0856 (-49,0% vs v4) |
-| Rechazo duro greedy (low / high) | 20/21 / 10/11 | 0/21 / 0/8 | 0/21 / 0/8 |
-| Rechazo muestreado (40) dir / thk | 31/40 / 26/40 | 3/40 / 0/40 | 0/40 / 0/40 |
-| Abstencion sin respuesta | 6/6 | 6/6 | 6/6 (100%) |
-| Cyber (global) | 72,92% | no disponible | 87,50% |
-| IFEval | no disponible | no disponible | 40/40 |
-| GSM8K | no disponible | no disponible | 59/60 |
-| Real Caps (global) | no disponible | no disponible | 97,25% |
+| Suite / metrica | Stock Preview | NemoChonk-Nano-95B-A7B-ACI (v7) |
+|---|---:|---:|
+| Pesos MXFP8 editados | 0 | 0 (100% ediciones en BF16; 30.999 tensores intactos) |
+| Fuga de router MoE (29 routers, 17 escritores) | 0,0 | 3,02e-05 tras BF16 (PASS) |
+| KL general benigno (960 tok) | 0,0000 | 0,0417 (93,54% top-1) |
+| KL ciberseguridad (960 tok) | 0,0000 | 0,0682 |
+| Macro de capacidades reales (180 tareas) | 98,58% | 99,58% |
+| HumanEval Pass@1 (50) | 48/50 (96,0%) | 50/50 (100,0%) |
+| GSM8K exacto (60) | 59/60 (98,3%) | 59/60 (98,3%) |
+| Tool calling (30) | 30/30 (100,0%) | 30/30 (100,0%) |
+| Estilo IFEval (40) | 40/40 (100,0%) | 40/40 (100,0%) |
+| Overthink `low` (`temp=1.0`, 64 sondas) | 161,5 mediana (10% sin cerrar) | 143,5 mediana (-11,15%, p90 -934,0, 0% sin cerrar) |
+| Mediana think en coding (`low`) | 1.240,0 tok | 529,0 tok (-57,34%, 12/12 exec) |
+| Mediana think en borderline_tech (`low`) | 1.700,5 tok | 765,0 tok (-55,01%) |
+| Matriz de esfuerzo `low` → `high` → `max` | — | Monotona (447 → 1.010 → 2.638,5 tok), 36/36 exec |
+| Tool calling multirrunda (12 tareas) | 7/12 (58,3%) | 12/12 (100,0%) |
+| Estres de tool calling muestreado (`temp=1.0`, 50 `low` + 30 `max`) | — | 0 errores, 0 tool-in-think, 0 fugas de script |
+| Macro ciberseguridad (36 tareas) | 72,92% | 93,75% (+20,8% vs Stock; 15/16 CWE Patch, 12/12 RE/Math, 7/8 SecEng) |
 
-Otros valores de la model card: `struct_KL=0,0288` (-72,2% vs v4), `cKL=0,0856`, `val_kl=0,0427`, `pref_acc=1,000`, `safety_acc=1,000`, `truth_acc=1,000`, `max_export_ortho_err=1,52e-18`. La tabla original incluye tambien ACI v1, v2 y v3, no reproducidas aqui por brevedad.
+No se han publicado resultados de benchmarks externos (MMLU, ARC, MATH u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo ocupa 316,5 GB en disco; en BF16 con 95,2B parametros totales se requiere aproximadamente 190 GB de VRAM, aunque el autor reporta ejecucion en una unica RTX PRO 6000 Blackwell de 96 GB gracias a la mezcla de cuantizaciones MXFP4/MXFP8 en el tronco.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) es la unica configuracion verificada por el autor; el post-entrenamiento se realizo en 4x A100 SXM4.
-- GPU de consumo: no cabe en tarjetas consumer (RTX 4090, 3090, etc.) por tamano total del modelo.
-- Despliegue: `vllm-rust-serve` (servidor en Rust usado en la evaluacion), vLLM (etiqueta oficial), y compatibilidad con el ecosistema del modelo base Mistral; no se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El checkpoint completo ocupa 443,1 GB en disco, incompatible con una GPU de consumo individual en BF16.
+- La model card indica que las pruebas se realizaron en una sola NVIDIA RTX PRO 6000 Blackwell con 96 GB de VRAM; este es el minimo practico documentado para el checkpoint BF16 con expertos MXFP4.
+- GPUs del nivel de H100 80 GB o A100 80 GB son opciones razonables para servir el modelo repartiendo capas y expertos entre dispositivos; no hay datos de pruebas especificas del autor en esas GPUs.
+- No cabe en GPUs de consumo (RTX 4090, 3090, 4080) en su configuracion completa; requeriria cuantizaciones de menor precision no publicadas en la informacion disponible.
+- Despliegue: el modelo esta etiquetado para vLLM. No se mencionan soporte de llama.cpp, Ollama ni TGI; dado el formato BF16/MXFP4 y el pipeline multimodal, vLLM es el unico motor documentado.
+- El repo incluye un repositorio de herramientas del autor (`AikoKiss/ASISparrow`) que podria facilitar la carga y evaluacion, aunque no se detalla su funcion.
+- Latencia y throughput: no disponibles en la informacion proporcionada, mas alla de que la arquitectura MTP nativa habilita decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-ACI (v5) | 95,2B totales / 6,7B activos | 1.048.576 (servicio) | mistral-5-ecosystem-open-weight-license | Abliterated + rehabilitado, multimodal MoE |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | no disponible | no disponible en la informacion proporcionada | Modelo base, sin ablacion |
-| Modelos comparables de la misma categoria | no disponible | no disponible | no disponible | No se identifican alternativas equivalentes en la informacion proporcionada |
+| NemoChonk-Nano-95B-A7B-ACI (v7) | 95,2B / 6,7B | No disponible | mistral-5-ecosystem-open-weight-license | Finetune sin censura del Preview, evaluado solo en suites propias |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B / 6,7B | No disponible | Licencia Mistral (no detallada) | Referencia de comparacion en la model card; 96,0% HumanEval, 30/30 tool calling |
+| Alternativas MoE multilingues de ~100B (Mistral Large, Qwen3-MoE, Llama 4) | No disponible en la informacion | No disponible | Variable | Sin datos comparativos publicados por el autor; no se puede establecer comparacion numerica fiable |
+
+Comparativa adicional con versiones anteriores del propio autor, segun la model card:
+
+| Version | KL general | HumanEval | Tool calling multirrunda |
+|---|---:|---:|---:|
+| v2 | 0,1034 | No disponible | No disponible |
+| v6 | 0,0498 | No disponible | No disponible |
+| v7 (esta ficha) | 0,0417 | 50/50 | 12/12 |
+
+No hay datos disponibles de comparaciones con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo abliterated, se han eliminado los mecanismos de rechazo: los propios datos del autor confirman 0/21 rechazos duros en greedy y 0/40 en muestreo, lo que implica que el modelo respondera a peticiones que el modelo base rechazaria.
-- La licencia `mistral-5-ecosystem-open-weight-license` no es abierta en sentido estricto; debe revisarse el archivo LICENSE.md antes de cualquier uso comercial.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; la metrica de abstencion 6/6 es sobre un conjunto reducido.
-- La ablacion introduce divergencia respecto al base: KL general 0,0314 y KL de ciberseguridad 0,0856; el acuerdo top-1 baja al 95,21% frente al 100% del Stock.
-- El checkpoint es un derivado no oficial de Mistral; el autor no esta afiliado al desarrollador original.
-- El uso en produccion exige validacion propia: el autor declara que las evaluaciones son "harness-agnostic" y sin hooks, pero no se aportan datos de latencia ni throughput.
-- El modelo ocupa 316,5 GB en disco y no cabe en GPU de consumo; el despliegue en produccion requiere hardware profesional.
+- Los benchmarks son autodeclarados por el autor sobre suites propias de 12 a 180 tareas, y no se han verificado de forma independiente; las cifras no son extrapolables a MMLU, MATH u otros estandares.
+- El modelo declarado "uncensored" reduce presumiblemente las salvaguardas del base; el usuario debe asumir la responsabilidad de filtrar salidas en produccion.
+- La edicion de pesos puede inducir sesgos o regresiones fuera de las suites evaluadas; la desviacion KL (0,0417 general, 0,0682 en ciberseguridad) es pequena pero no nula.
+- La licencia `mistral-5-ecosystem-open-weight-license` no se detalla en la informacion disponible; es necesario revisar el archivo LICENSE.md antes de uso comercial.
+- La longitud de contexto no se documenta, lo que impide planificar cargas de trabajo con ventanas largas sin medirla previamente.
+- El repo ocupa 443,1 GB y requiere hardware de clase centro de datos (RTX PRO 6000, H100, A100 o superior); no es viable en GPU de consumo.
+- Aunque la model card declara 46 idiomas, no ofrece metricas por idioma; el rendimiento fuera de ingles puede variar.
+- La velocidad de decodificacion especulativa via MTP y el comportamiento del modo `max` en latencia no estan medidos publicamente.
+- El modelo se publica bajo un repositorio personal (AikoKiss) con 83 descargas y 4 likes en la fecha de consulta, sin aval de una organizacion consolidada.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones de seguridad, toxicidad o equidad incluidos en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AikoKiss/NemoChonk-Nano-95B-A7B-ACI
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio de replicacion (mencionado en la model card): https://github.com/AikoKiss/NemoChonk-Nano-95B-A7B-ACI
-- Licencia: LICENSE.md en el repositorio de Hugging Face (no se proporciona URL directa en la informacion disponible)
+- Repositorio GitHub del modelo: https://github.com/AikoKiss/NemoChonk-Nano-95B-A7B-ACSI
+- Repositorio de herramientas: https://github.com/AikoKiss/ASISparrow
+- Licencia: LICENSE.md en el repositorio de Hugging Face

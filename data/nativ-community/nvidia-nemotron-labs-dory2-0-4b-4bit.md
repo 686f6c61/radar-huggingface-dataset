@@ -2,93 +2,101 @@
 
 ## Resumen
 
-NVIDIA Nemotron Labs Dory 2.0 4B es un modelo de generacion de texto en ingles desarrollado por NVIDIA, aqui distribuido como conversion cuantizada a 4 bits para Apple Silicon mediante la libreria MLX. La ficha corresponde a la variante publicada por la comunidad nativ-community, derivada del checkpoint original en BF16 de NVIDIA. El modelo esta orientado a razonamiento, generacion de codigo y respuesta a preguntas.
+NVIDIA-Nemotron-Labs-Dory2.0-4B-4bit es una conversion a formato MLX en 4 bits del modelo NVIDIA Nemotron Labs Dory 2.0 4B en BF16, publicada por la comunidad nativ-community. Se distribuye como un repositorio de safetensors cuantizados con cuantizacion afin de 4 bits (tamano de grupo 64) y un total de 2.906 GB en ficheros de pesos, pensada para ejecutar generacion de texto en ingles sobre silicio de Apple mediante la libreria MLX y MLX-VLM.
 
-Su rasgo diferencial es la arquitectura Gated DeltaProduct, un diseno recurrente con atencion de grupo de consultas (grouped-query attention) y activacion ReLU al cuadrado. El modelo permite ejecutar las mismas 24 capas compartidas entre una y cuatro veces por token, de modo que reducir el numero de bucles disminuye el coste computacional (el valor por defecto es cuatro). Con 4.120 millones de parametros y un contexto declarado por NVIDIA de hasta 262.144 tokens, resulta relevante para despliegues locales en Mac con memoria unificada.
+El modelo original emplea una arquitectura hibrida poco convencional: Gated DeltaProduct (un mecanismo de estado recurrente), atencion grouped-query y activaciones squared ReLU, con 24 capas compartidas que pueden recorrerse entre una y cuatro veces por token. Esa recurrencia configurable permite cambiar el coste computacional por token sin cambiar los pesos: menos bucles reducen el calculo y el valor por defecto es cuatro. NVIDIA especifica una longitud de contexto de hasta 262.144 tokens.
 
-Esta variante aplica cuantizacion affine de 4 bits con grupo de 64 a las matrices principales, lo que reduce el peso del repositorio a 2,906 GB y facilita la inferencia en equipos de consumo con Apple Silicon.
+La relevancia practica de esta publicacion es doble: por un lado, ofrece una via para ejecutar un modelo de 4.12 mil millones de parametros en Macs con Apple silicon sin GPU dedicada; por otro, documenta un port experimental a MLX-VLM con soporte nativo de Dory 2.0, incluyendo advertencias explicitas sobre que comprobaciones se han hecho y cuales no (no se ha evaluado la precision en contexto largo ni el rendimiento en benchmarks).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gated DeltaProduct con grouped-query attention y ReLU al cuadrado; 24 capas compartidas ejecutables de 1 a 4 veces por token |
-| Parametros totales | 4.120 millones (4,12 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | Hasta 262.144 tokens segun NVIDIA (las comprobaciones locales usaron prompts cortos) |
-| Tipos de cuantizacion | 4-bit affine, group size 64 (weight-only) |
+| Arquitectura | Gated DeltaProduct, atencion grouped-query y squared ReLU; 24 capas compartidas con 1 a 4 bucles recurrentes por token |
+| Parametros totales | 4,12 mil millones |
+| Parametros activos | No aplica (sin arquitectura MoE) |
+| Longitud de contexto | Hasta 262.144 tokens segun NVIDIA; las comprobaciones locales del autor usaron prompts cortos |
+| Tipos de cuantizacion | 4 bits afin, tamano de grupo 64 (weight-only) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | openmdw-1.1 (modelo original); implementacion MLX bajo licencia MIT |
-| Formato de pesos | safetensors (MLX), 2,906 GB en archivos de pesos |
+| Licencia | OpenMDW 1.1 (modelo original); implementacion MLX bajo licencia MIT |
+| Formato de pesos | Safetensors (MLX); repositorio de 2,9 GB |
+
+Detalles adicionales de cuantizacion: las embeddings de tokens, la cabeza de lenguaje, las proyecciones de atencion y las matrices feed-forward usan cuantizacion weight-only. Se mantienen en BF16 original el controlador de bucles y adaptadores, la actualizacion de estado, el decaimiento GDPR y las proyecciones de compuerta (`a_proj`, `b_proj`, `z_proj`), las convoluciones, los sesgos y los pesos de normalizacion.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea Gated DeltaProduct como mecanismo recurrente, combinado con grouped-query attention y activacion ReLU al cuadrado. La innovacion principal es el control de bucles: las mismas 24 capas compartidas pueden aplicarse entre una y cuatro veces por token, lo que permite intercambiar calidad por velocidad sin cambiar los pesos. En esta conversion, el controlador de bucles, los adaptadores, la actualizacion de estado, las proyecciones de decaimiento GDP y de puerta (`a_proj`, `b_proj`, `z_proj`), las convoluciones, los sesgos y los pesos de normalizacion se mantienen en BF16 original, mientras que los embeddings de tokens, la cabeza de lenguaje, las proyecciones de atencion y las matrices feed-forward usan cuantizacion weight-only de 4 bits.
+La arquitectura combina un mecanismo de estado recurrente (Gated DeltaProduct) con atencion grouped-query y activaciones squared ReLU. Un rasgo distintivo es que un mismo bloque de 24 capas puede ejecutarse de una a cuatro veces por token; el controlador de bucles decide cuantas pasadas aplicar, de modo que el coste de inferencia es ajustable en tiempo de ejecucion sin recargar pesos. En la implementacion MLX cada bucle mantiene estados de atencion y recurrentes separados.
 
-La conversion se realizo directamente desde el checkpoint BF16 de NVIDIA con MLX-VLM y la implementacion Dory incluida en el repositorio. El export paso comprobaciones de carga estricta, inferencia con prompt completo y con cache para uno a cuatro bucles, ademas de prompts cortos de geografia y aritmetica en modo greedy con uno y cuatro bucles. No se han evaluado la precision en contexto largo ni el rendimiento en benchmarks. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+No se dispone en la informacion proporcionada de detalles sobre el corpus de entrenamiento (numero de tokens, composicion del dataset) ni sobre etapas de alineacion como RLHF o DPO. Tampoco se documenta si se aplico decodificacion especulativa en el modelo original; la implementacion MLX indica explicitamente que no soporta el "last-loop KV sharing" ni la decodificacion autoespeculativa. El tokenizer y el modelo base fueron desarrollados por NVIDIA; la conversion MLX la firma nativ-community a partir del checkpoint BF16 de NVIDIA en la revision `d6a003a`.
 
 ## Capacidades
 
 - Generacion de texto en ingles, razonamiento y respuesta a preguntas.
-- Generacion de codigo, segun la model card.
-- Modo de razonamiento opcional mediante etiquetas think: se activa con `enable_thinking=True` y un limite de tokens mayor; se desactiva con `enable_thinking=False`.
-- Ajuste del coste computacional mediante el numero de bucles recurrentes (`model.config.n_recurrent_loops`, de 1 a 4).
-- Inferencia con cache de prompt y soporte de prompts con plantilla de chat (`apply_chat_template`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Vision o audio: no disponible; la model card menciona `mlx-vlm` y un procesador de imagen opcional, pero el modelo empaquetado es de texto.
+- Generacion y asistencia de codigo.
+- Modo de razonamiento opcional controlado por el parametro `enable_thinking` de la plantilla de chat (se recomienda subir el limite de tokens cuando se activa).
+- Aritmetica basica y tareas de conocimiento geografico; el autor indica haber probado prompts cortos de geografia y aritmetica en modo greedy con uno y cuatro bucles.
+- Control del compute por token mediante `model.config.n_recurrent_loops` (1 a 4), con la advertencia de vaciar la cache al cambiar el numero de bucles.
+- No se menciona soporte de tool calling ni function calling.
+- No se menciona soporte de vision, audio ni capacidad multimodal, pese a la dependencia de MLX-VLM.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: el modelo genera codigo en ingles y puede ejecutarse en Apple Silicon con 2,9 GB de pesos en 4 bits, lo que permite integrarlo en editores o scripts de desarrollo sin depender de la nube.
-- Razonamiento con control de coste: ajustando `n_recurrent_loops` a 1 se obtiene una pasada mas rapida para tareas simples, y con 4 bucles y `enable_thinking=True` se activa el modo de razonamiento para problemas mas complejos.
-- Respuesta a preguntas sobre documentos largos: el contexto declarado de hasta 262.144 tokens permite procesar manuales o bases de conocimiento extensas, aunque la precision en contexto largo no ha sido evaluada en esta conversion.
-- Chat conversacional en local: la plantilla de chat y el pipeline de text-generation permiten construir un asistente multi-turno privado en equipos de consumo.
-- Prototipado de investigacion en arquitecturas recurrentes: el control de bucles por token convierte al modelo en una plataforma para estudiar el equilibrio entre profundidad efectiva y latencia.
-- Evaluacion de cuantizacion 4-bit en Apple Silicon: al mantener en BF16 las proyecciones de estado y puerta, sirve para medir el impacto de la cuantizacion weight-only en tareas de aritmetica y geografia con prompts cortos.
-- Generacion de texto en pipelines offline: para entornos sin GPU dedicada, la conversion MLX ofrece una alternativa ejecutable en memoria unificada.
+- Inferencia local en Mac: ejecutar generacion de texto en ingles con un modelo de 4,12 mil millones de parametros en Apple silicon usando MLX y MLX-VLM, con 4 bits de peso y 2,9 GB de ficheros, sin necesidad de GPU dedicada.
+- Razonamiento con presupuesto de computo ajustable: activar cuatro bucles y `enable_thinking=True` para tareas de razonamiento, o reducir a un bucle para respuestas rapidas de baja exigencia.
+- Asistencia de programacion offline: completado y explicacion de codigo dentro de editores locales en Mac, aprovechando que la libreria MLX no requiere telemetria ni servidor externo.
+- Evaluacion comparativa de cuantizacion: usar esta conversion como punto de referencia frente al checkpoint BF16 de NVIDIA para medir la perdida de precision introducida por la cuantizacion weight-only de 4 bits con grupo 64.
+- Incubacion de prototipos de agentes en entorno de desarrollo: al soportar chat multi-turno con plantilla de chat y un flag de thinking, sirve para prototipar pipelines conversacionales antes de llevar la carga a produccion en otro formato.
+- Pruebas de contexto largo (con reservas): permite experimentar con ventanas de contexto de cientos de miles de tokens en Mac, aunque el autor advierte que la precision en contexto largo no ha sido evaluada y solo se validaron prompts cortos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se evaluaron la precision en contexto largo ni el rendimiento en benchmarks; las unicas comprobaciones fueron de carga estricta, inferencia con y sin cache para uno a cuatro bucles, y prompts cortos de geografia y aritmetica en modo greedy.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el rendimiento en benchmarks y la precision en contexto largo no fueron evaluados durante la conversion; solo consta la superacion de comprobaciones funcionales de carga estricta, inferencia con prompt completo y con cache, en uno a cuatro bucles, y prompts cortos de geografia y aritmetica en modo greedy.
+
+| Benchmark | Dory 2.0 4B 4-bit (MLX) |
+|---|---|
+| MMLU | No disponible |
+| HumanEval | No disponible |
+| GSM8K | No disponible |
+| Resto de pruebas | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los archivos de pesos ocupan 2,906 GB; con overhead de ejecucion y cache de contexto, se recomienda al menos 6-8 GB de memoria unificada, aunque no hay cifras oficiales publicadas.
-- GPU recomendadas: Apple Silicon con soporte MLX (series M); no se proporcionan requisitos para GPU NVIDIA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; no hay datos para GPUs NVIDIA de consumo.
-- Opciones de despliegue: MLX-VLM 0.8.6 con MLX 0.33.0 y transformers 5.27.1; requiere `trust_remote_code=True` para importar `dory2.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card solo indica que reducir el numero de bucles reduce la computacion.
+- VRAM/unificada estimada: el repositorio ocupa 2,9 GB en pesos safetensors de 4 bits; a eso se anaden las claves BF16 no cuantizadas, la cache KV y los estados recurrentes, que crecen con el numero de bucles activos y con la longitud de la secuencia.
+- GPU recomendadas: Apple silicon con memoria unificada, que es el unico objetivo que documenta la model card. No se indican requisitos para GPU de NVIDIA (A100, H100, RTX 4090) porque la conversion es especifica de MLX.
+- Cabe en consumer: si, en Macs con memoria unificada, con margen previsible segun la longitud del prompt y el numero de bucles; no se han publicado mediciones concretas de consumo.
+- Opciones de despliegue: MLX-VLM (build especifico con soporte nativo de Dory 2.0, enlace en la model card), junto con `mlx==0.33.0` y `transformers==5.27.1`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numerica. El autor indica que reducir `n_recurrent_loops` a 1 hace la pasada mas rapida, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones oficiales en la informacion proporcionada. La unica referencia directa es el checkpoint original en BF16 de NVIDIA (`nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`), del que esta variante es una conversion cuantizada a 4 bits para MLX.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA Nemotron Labs Dory 2.0 4B (BF16) | 4,12 mil millones | Hasta 262.144 tokens | Gated DeltaProduct, GQA, squared ReLU | OpenMDW 1.1 | Hugging Face (nvidia) |
+| Este modelo (MLX, 4 bits) | 4,12 mil millones | Igual que el base; solo validado en prompts cortos | Misma arquitectura, cuantizada | OpenMDW 1.1 + MIT para el port MLX | Hugging Face (nativ-community) |
+| Otros modelos de 4B en MLX de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Formato | Licencia |
-|---|---|---|---|---|
-| nativ-community/NVIDIA-Nemotron-Labs-Dory2.0-4B-4bit | 4,12 B | Hasta 262.144 tokens | MLX 4-bit affine (safetensors) | openmdw-1.1 / MIT (implementacion) |
-| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4,12 B | Hasta 262.144 tokens | BF16 | openmdw-1.1 |
+No se dispone en la informacion proporcionada de otros modelos comparables de la misma categoria con los que contrastar rendimiento; la unica comparacion directa documentada es frente al checkpoint BF16 del que deriva.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni benchmarks.
-- La precision en contexto largo (hasta 262.144 tokens) no ha sido evaluada en esta conversion; las pruebas locales usaron prompts cortos.
-- La cuantizacion 4-bit weight-only puede degradar la calidad frente al checkpoint BF16 original; no hay mediciones comparativas.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo incluido en el repositorio (`dory2.py`); conviene revisarlo antes de habilitarlo.
-- MLX-VLM 0.8.6 puede registrar el aviso `Model type dory2 not supported` al comprobar un procesador de imagen opcional; el modelo de texto se carga igualmente.
-- Esta implementacion mantiene estados de atencion y recurrentes separados por cada bucle; no estan disponibles el intercambio de KV del ultimo bucle ni la decodificacion autoespeculativa.
-- Al cambiar el numero de bucles hay que usar una cache nueva.
-- Restricciones de licencia: el modelo original se distribuye bajo OpenMDW 1.1, que debe revisarse para uso comercial; la implementacion MLX es MIT.
-- El recuento de parametros del repositorio no esta verificado; no deben inferirse tamano de pesos ni VRAM a partir de el.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria.
+- Solo ingles: la model card declara el idioma `en`; no hay cobertura multilingue documentada.
+- No se ha evaluado la precision en contexto largo, pese a que la ventana nominal alcanza los 262.144 tokens; asumir ese tamanio en produccion sin evaluacion previa es arriesgado.
+- No se ha evaluado el rendimiento en benchmarks, por lo que no hay garantia de calidad numerica frente al modelo BF16.
+- La cuantizacion es weight-only en 4 bits con grupo 64, las proyecciones de estado y normalizacion permanecen en BF16: hay un riesgo plausible de degradacion y de mayor consumo de memoria del que sugiere el tamanio del repositorio, aunque no cuantificado.
+- Limitaciones funcionales del port MLX: no soporta "last-loop KV sharing" ni decodificacion autoespeculativa; el estado se mantiene por separado para cada bucle.
+- Requiere una build concreta de MLX-VLM con soporte nativo de Dory 2.0 (PR de Neywa-Labs) y versiones fijadas de `mlx` y `transformers`; sin ellas la carga falla.
+- Es un artefacto de comunidad (nativ-community, 175 descargas, 0 likes, creado en diciembre de 2026) sobre un modelo de laboratorio de NVIDIA; la superficie de soporte y mantenimiento es reducida.
+- La licencia no es estandar: el modelo se distribuye bajo OpenMDW 1.1 y la implementacion MLX bajo MIT. Antes de uso comercial hay que revisar ambos terminos y no asumir permisos mas amplios.
+- El modo de razonamiento (`enable_thinking`) exige aumentar el limite de tokens; con el limite por defecto el modelo puede truncarse en tareas complejas.
+- La model card no describe sesgos conocidos ni riesgo de alucinacion, datos que no estan disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nativ-community/NVIDIA-Nemotron-Labs-Dory2.0-4B-4bit
+- Repositorio Hugging Face: https://huggingface.co/nativ-community/NVIDIA-Nemotron-Labs-Dory2.0-4B-4bit
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Revision del checkpoint base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/d6a003a0790b0bf3b9b03a3b3f9e452b4b50d5be
-- Demo en Nativ: https://runnativ.ai/
-- Licencia del modelo (OpenMDW 1.1): LICENSE en el repositorio
-- Licencia de la implementacion MLX (MIT): LICENSE-MLX en el repositorio
+- Revision del checkpoint base usado para la conversion: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/d6a003a0790b0bf3b9b03a3b3f9e452b4b50d5be
+- PR de MLX-VLM con soporte nativo de Dory 2.0: https://github.com/Neywa-Labs/mlx-vlm/pull/3042
+- Sitio del proyecto Nativ: https://runnativ.ai/
+- Licencia del modelo original (OpenMDW 1.1): https://huggingface.co/nativ-community/NVIDIA-Nemotron-Labs-Dory2.0-4B-4bit/blob/main/LICENSE
+- Licencia MIT de la implementacion MLX: https://huggingface.co/nativ-community/NVIDIA-Nemotron-Labs-Dory2.0-4B-4bit/blob/main/LICENSE-MLX

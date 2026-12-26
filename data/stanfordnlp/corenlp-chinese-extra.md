@@ -1,103 +1,75 @@
 # stanfordnlp/corenlp-chinese-extra
 
 ## Resumen
+`stanfordnlp/corenlp-chinese-extra` es un paquete de modelos del proyecto CoreNLP de Stanford NLP Group, con identificador de idioma chino (`zh`) y la etiqueta `chinese-extra`. CoreNLP es un conjunto de herramientas de procesamiento del lenguaje natural escrito en Java para anotar texto: segmentación de tokens y frases, etiquetado de partes de la oración, reconocimiento de entidades nombradas, valores numéricos y temporales, análisis de dependencias y constituyentes, correferencia, sentimiento, atribución de citas y relaciones.
 
-`stanfordnlp/corenlp-chinese-extra` es un paquete de modelos de CoreNLP para chino publicado por el Stanford NLP Group en Hugging Face. No es un modelo generativo ni un transformer entrenado de forma monolítica: CoreNLP es una suite de herramientas de PLN escrita en Java que produce anotaciones lingüísticas sobre texto (segmentación de palabras y frases, etiquetado gramatical, entidades nombradas, valores numéricos y temporales, análisis de dependencias y constituyentes, correferencia, análisis de sentimiento, atribución de citas y relaciones). Este repositorio concreto contiene la variante "extra" del paquete de modelos chinos, es decir, componentes adicionales que se suman a los modelos base del mismo idioma.
+El repositorio tiene un tamaño de 1.2 GB, licencia GPL-2.0 y el único idioma declarado es `zh`. Fue creado el 27 de septiembre de 2026 y actualizado el 26 de diciembre de 2026. Las tarjetas y repositorios de esta colección se preparan automáticamente con `hugging_corenlp.py` desde el repositorio `stanfordnlp/huggingface-models`, por lo que la información disponible sobre entrenamiento, arquitectura interna y rendimiento es escasa.
 
-El repositorio ocupa 0,6 GB y declara el idioma chino (zh) con licencia GPL-2.0. La model card es automática, generada por el script `hugging_corenlp.py` del repositorio `stanfordnlp/huggingface-models`, y no documenta ni la composición interna del paquete ni los datos de entrenamiento, los números de parámetros o métricas de evaluación.
-
-Su relevancia práctica es la de un componente de infraestructura: para equipos que ya operan pipelines de PLN en Java sobre corpus en chino y necesitan anotaciones lingüísticas completas (no generación de texto), este repositorio ofrece los ficheros de modelo adicionales en un formato directamente consumible por CoreNLP. El contraste con la ausencia de benchmarks publicados y con una licencia copyleft fuerte son los dos factores que condicionan su adopción.
+Su relevancia práctica no está en ser un modelo generativo, sino en ofrecer anotaciones linguísticas clásicas y deterministas para textos en chino dentro del ecosistema CoreNLP. Resulta útil para pipelines de extracción de información, análisis sintáctico o procesamiento de documentos en Java, siempre que se asuma la licencia GPL-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Suite de componentes de PLN en Java con modulos basados en reglas, aprendizaje automatico probabilistico y aprendizaje profundo (segun la descripcion de CoreNLP); no es un unico transformer |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (CoreNLP procesa documentos completos dividiendolos en frases; no se documenta un limite de contexto) |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos cuantizados) |
-| Idiomas soportados | chino (zh) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | chino (`zh`) |
 | Licencia | GPL-2.0 |
-| Formato de pesos | no disponible; el repositorio contiene ficheros de modelo de CoreNLP (0,6 GB), no safetensors ni GGUF |
-| Tamano del repositorio | 0,6 GB |
-| Descargas / likes en Hugging Face | 0 / 0 |
-| Fecha de creacion | 2026-09-27 |
-| Ultima actualizacion | 2026-09-27 |
+| Formato de pesos | no disponible (repo de modelo CoreNLP; no se especifican pesos en safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+No se dispone de información sobre la arquitectura interna del modelo, el número de parámetros, los datos de entrenamiento ni si se empleó RLHF, DPO u otra técnica de ajuste. La ficha del autor describe únicamente el marco funcional de CoreNLP: anotaciones linguísticas en Java, incluyendo límites de tokens y frases, partes de la oración, entidades nombradas, valores numéricos y temporales, análisis de dependencias y constituyentes, correferencia, sentimiento, atribución de citas y relaciones.
 
-El repositorio no describe ninguna arquitectura de red neuronal concreta. La documentacion de CoreNLP indica que la suite combina componentes basados en reglas, aprendizaje automatico probabilistico y aprendizaje profundo, y que el motor es compatible con modelos de distintos idiomas, distribuidos en paquetes separados (entre ellos chino y espanol). Los ficheros de este repositorio son los modelos del paquete "extra" para chino, que se cargan desde la propia libreria Java de CoreNLP.
-
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni sobre innovaciones tecnicas especificas de este paquete. Tampoco se documenta que componentes exactos incluye la variante "extra" frente a la variante base: la model card se limita a enlazar la web y el repositorio de CoreNLP. Cualquier afirmacion sobre el contenido interno de los ficheros seria una suposicion no verificada con la informacion disponible.
+El repositorio contiene 1.2 GB de datos asociados a `chinese-extra`, pero no se detalla cómo se dividen los componentes, qué modelos concretos incluye ni su procedencia. La documentación remite a la web y al repositorio de CoreNLP para obtener más detalle técnico, que no se encuentra en la información proporcionada.
 
 ## Capacidades
-
-Las capacidades que se enumeran a continuacion corresponden a las que la model card atribuye a CoreNLP como suite; la disponibilidad efectiva de cada anotador para chino y, en particular, en el paquete "extra", no esta documentada en la informacion disponible.
-
-- Segmentacion en tokens y deteccion de limites de frase.
-- Etiquetado de categorias gramaticales (POS tagging).
-- Reconocimiento de entidades nombradas (NER).
-- Normalizacion de valores numericos y temporales.
-- Analisis sintactico de dependencias y de constituyentes.
-- Resolucion de correferencia.
-- Analisis de sentimiento.
-- Atribucion de citas (quote attribution).
-- Extraccion de relaciones.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni capacidades multimodales.
-- No se documenta soporte de tool calling, function calling ni comportamiento agente.
-- Multilingue: no; el paquete cubre unicamente chino.
+- Anotación linguística en chino mediante CoreNLP.
+- Segmentación de tokens y límites de frase.
+- Etiquetado de partes de la oración.
+- Reconocimiento de entidades nombradas.
+- Detección de valores numéricos y temporales.
+- Análisis sintáctico de dependencias y constituyentes.
+- Resolución de correferencia.
+- Análisis de sentimiento y atribución de citas.
+- Extracción de relaciones.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, visión, audio o modo de pensamiento.
 
 ## Casos de uso
-
-- Preprocesado de corpus en chino para motores de busqueda y sistemas de recuperacion de informacion: la segmentacion de palabras y el etiquetado POS permiten indexar terminos en lugar de caracteres, lo que mejora la precision en chino, un idioma sin separadores de palabra explicitos.
-- Extraccion de entidades en documentos empresariales chinos (contratos, informes, correspondencia): el componente NER y la normalizacion de valores numericos y temporales permiten poblar bases de datos estructuradas a partir de texto libre.
-- Analisis de sentimiento sobre resenas y redes sociales en chino: util para monitorizacion de marca y analisis de opinion, siempre que se valide la calidad del anotador sobre el dominio concreto.
-- Construccion de grafos de conocimiento: la combinacion de NER, relaciones y correferencia facilita resolver menciones de una misma entidad a lo largo de un documento antes de volcarlas a un grafo.
-- Investigacion linguistica y anotacion de corpus academicos: los analisis de dependencias y constituyentes sirven como anotacion de referencia para estudios sintacticos sobre chino.
-- Integracion en aplicaciones Java empresariales existentes: al ser una libreria Java con modelos distribuidos como ficheros, se puede desplegar como servidor HTTP de CoreNLP dentro de la misma infraestructura JVM, sin introducir un stack de inferencia de GPU.
-- Pipeline de resumen extractivo o atribucion de declaraciones en prensa: la atribucion de citas permite vincular afirmaciones con su emisor dentro de un articulo.
+- Extracción de entidades y relaciones en documentos en chino: CoreNLP permite obtener entidades nombradas, relaciones y citas de forma conjunta, lo que simplifica la construcción de pipelines de información estructurada en Java.
+- Análisis sintáctico de corpus en chino: el paquete can provide dependencias y constituyentes junto con pos tags, útil para tareas de investigación linguística o corpus annotation.
+- Segmentación y limpieza de texto chino: el modelo proporciona tokenización y límites de frase para preprocesar textos antes de otras etapas de un pipeline.
+- Procesamiento de contratos o textos legales: la detección de valores numéricos, temporales y relaciones ayuda a localizar fechas, cantidades y partes implicadas en documentos largos.
+- Análisis de sentimiento en reseñas o comentarios en chino: CoreNLP incorpora anotaciones de sentimiento, aplicables a la clasificación aproximada de polaridad en textos.
+- Resolución de correferencia en artículos y noticias: la capacidad de correferencia permite enlazar menciones a una misma entidad en un documento.
+- Integración en aplicaciones Java existentes: al ser parte del ecosistema CoreNLP, se puede invocar desde Java o mediante los servicios de CoreNLP; la información disponible no detalla la API concreta ni requisitos de ejecución.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia: no aplica; CoreNLP se ejecuta en CPU y no se documenta soporte de aceleracion por GPU para estos modelos.
-- GPU recomendadas: no aplica / no disponible.
-- Ejecucion en GPU de consumo: no aplica; el requisito es memoria RAM de la JVM, no VRAM. El tamano del repositorio es de 0,6 GB, pero el consumo de heap depende de los anotadores cargados, dato no disponible en la informacion proporcionada.
-- Opciones de despliegue: servidor de CoreNLP (Java) y clientes que lo consumen, como el cliente CoreNLP de Stanza. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no se distribuyen pesos en safetensors ni GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio pertenece a CoreNLP, por lo que el despliegue esperado es mediante el marco CoreNLP, pero no se detallan opciones como vLLM, llama.cpp, Ollama o TGI y no hay indicación de que sean aplicables.
+- Latencia y throughput: no disponibles.
+- El tamaño del repositorio es de 1.2 GB, dato relevante para almacenamiento, pero no permite estimar memoria de inferencia.
 
 ## Comparativa con modelos similares
-
-La informacion proporcionada solo cubre el ecosistema de CoreNLP, por lo que la comparacion se limita a lo que se puede verificar.
-
-| Modelo | Tipo | Idioma | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/corenlp-chinese-extra | Paquete de modelos CoreNLP (Java), componentes de PLN | zh | GPL-2.0 | Ficheros de modelo CoreNLP (0,6 GB) | Hugging Face |
-| stanfordnlp/corenlp-chinese | Paquete base de modelos CoreNLP para chino | zh | no disponible en la informacion proporcionada | Ficheros de modelo CoreNLP (existe la revision v4.5.9) | Hugging Face |
-| stanfordnlp/CoreNLP (repositorio principal) | Suite Java de herramientas de PLN | multilingue con paquetes por idioma | no disponible en la informacion proporcionada | Codigo fuente Java + modelos descargables | GitHub |
-| Alternativas de PLN en chino (Stanza, HanLP, jieba, LTP) | no disponible | no disponible | no disponible | no disponible | No se han encontrado datos comparables en la busqueda web realizada |
+No se dispone de información suficiente en la documentación proporcionada para comparar este paquete con alternativas concretas en parámetros, contexto, rendimiento, licencia y disponibilidad. Por tanto, la comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- Licencia GPL-2.0: es una licencia copyleft fuerte. Integrar estos ficheros de modelo en un producto propietario puede obligar a liberar el codigo derivado; conviene revision legal antes de cualquier uso comercial.
-- La model card es autogenerada y no documenta el contenido exacto del paquete "extra" ni su diferencia respecto al paquete base, lo que dificulta evaluar que anotadores esta recibiendo realmente el usuario.
-- No hay benchmarks publicados en la informacion disponible, por lo que no se puede estimar la calidad de las anotaciones en chino ni compararla con alternativas.
-- El repositorio tiene 0 descargas y 0 likes, senal de que no ha sido validado por la comunidad.
-- Cubre unicamente chino; no sirve para otros idiomas.
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni flujos de agente.
-- Los componentes estadisticos y de aprendizaje profundo de PLN pueden degradarse en dominios alejados de sus datos de entrenamiento (texto informal, jerga, dominios tecnicos) y no hay informacion sobre dichos datos de entrenamiento.
-- La resolucion de correferencia y la extraccion de relaciones son tareas propensas a errores que se propagan aguas abajo en pipelines de extraccion de informacion.
-- No se dispone de informacion sobre sesgos especificos, comportamiento multilingue mixto (texto chino con latinismos) ni sobre la robustez frente a texto ruidoso.
+- La documentación es mínima y generada automáticamente; no hay papeles, número de parámetros, contexto ni benchmarks.
+- El único idioma declarado es chino (`zh`), por lo que no se garantiza soporte para otros idiomas.
+- Licencia GPL-2.0: el uso comercial o la redistribución requiere cumplir las obligaciones copyleft de la GPL, lo que puede afectar a productos derivados.
+- Al tratarse de un paquete de anotación linguística, puede haber errores en segmentación, entidades, correferencia o sentimiento; no es un modelo generativo y no debe esperarse razonamiento general.
+- No se especifica el formato de pesos ni los requisitos de ejecución; la integración vendrá condicionada por CoreNLP.
+- No se ha verificado disponibilidad de descargas ni uso por terceros: la cifra de descargas es 0 y likes 0 à la hora de consulta.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/corenlp-chinese-extra
-- Paquete base para chino: https://huggingface.co/stanfordnlp/corenlp-chinese
-- Revision v4.5.9 del paquete base: https://huggingface.co/stanfordnlp/corenlp-chinese/tree/v4.5.9
-- Repositorio CoreNLP en GitHub: https://github.com/stanfordnlp/CoreNLP
-- Web oficial de CoreNLP: https://stanfordnlp.github.io/CoreNLP/
-- Pagina del Stanford NLP Group sobre software CoreNLP: http://www-nlp.stanford.edu/software/corenlp.html
+- Hugging Face: https://huggingface.co/stanfordnlp/corenlp-chinese-extra
+- Web de CoreNLP: https://stanfordnlp.github.io/CoreNLP
+- Repositorio GitHub de CoreNLP: https://github.com/stanfordnlp/CoreNLP
+- Repositorio de preparación de modelos: `stanfordnlp/huggingface-models` (citado en la model card, sin URL directa en la información proporcionada).

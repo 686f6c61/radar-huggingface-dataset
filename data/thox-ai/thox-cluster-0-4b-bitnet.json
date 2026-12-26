@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fine-tuned Models for Thox-ai/ThoxEdge-0.5B - Hugging Face",
-      "url": "https://huggingface.co/models?other=base_model%3Afinetune%3AThox-ai%2FThoxEdge-0.5B",
-      "snippet": "Sort: Trending. Active filters: Thox-ai/ThoxEdge-0.5B. Clear all. Thox-ai/thox-cluster-0.4b-bitnet. Text Generation • 0.4B • Updated Oct 31 • 2."
-    }
-  ]
+  "sources": []
 }

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-MIRTO-IterMask3D es un modelo de segmentacion de anomalias cerebrales en resonancia magnetica (RM) 3D, publicado por el usuario soumickmj dentro del proyecto MIRTO. Implementa el metodo IterMask3D, una red neuronal 3D que reconstruye el cerebro a partir de ruido de forma iterativa: en cada paso rellena lo que puede reconstruir y la diferencia acumulada entre la reconstruccion y la imagen original se interpreta como mapa de anomalia. El modelo esta entrenado especificamente para el pipeline MIRTO y no por los autores originales del metodo.
+MIRTO-IterMask3D es el conjunto de pesos del metodo IterMask3D entrenado por el autor soumickmj para el marco MIRTO, orientado a la deteccion y segmentacion no supervisada de anomalias en resonancia magnetica cerebral 3D. El modelo recibe volumenes de RM cerebral ponderada en T2, sin craneo y en espacio SRI24, y devuelve como salida un mapa de anomalia, una segmentacion y una prediccion booleana por corte y por volumen. La aproximacion se basa en rellenar el cerebro a partir de ruido y medir, de forma iterativa, que regiones no consigue reconstruir correctamente, lo que constituye la senal de anomalia.
 
-La entrada es una RM cerebral ponderada en T2, con el craneo eliminado (skull-stripped) y normalizada en el espacio SRI24; MIRTO se encarga de preparar las exploraciones en bruto. El entrenamiento se realizo sobre el dataset IXI (T2, resonancias de 1,5 T del centro Guys y de 3 T del centro Hammersmith). Los pesos ocupan aproximadamente 36 MB en un unico fichero `model.safetensors` y el modelo tiene alrededor de 8,9 millones de parametros.
+Es relevante porque propone una alternativa no supervisada a la segmentacion de lesiones, que normalmente requiere anotaciones densas dificiles de obtener en neuroimagen, y lo hace con un modelo 3D pequeno (unos 8,9 millones de parametros) que puede ejecutarse en equipos modestos. Los pesos fueron entrenados sobre IXI, en T2 a 1,5 T y 3 T, y estan integrados en la herramienta MIRTO, que prepara los escaneos y ejecuta la inferencia.
 
-Su relevancia radica en que ofrece una implementacion reproducible de deteccion no supervisada de anomalias en neuroimagen 3D, con inferencia determinista gracias al sembrado del ruido, y empaquetada junto a contenedores y utilidades de linea de comandos del proyecto MIRTO. Es un modelo estrictamente de investigacion, no un dispositivo medico.
+Se trata de un modelo estrictamente de investigacion, no de uso clinico, con licencia CC BY-SA 4.0 en los pesos y MIT en el codigo asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal 3D de reconstruccion iterativa con refinamiento de mascara en tiempo de inferencia (IterMask3D) |
+| Arquitectura | red neuronal 3D de segmentacion basada en el metodo IterMask3D, con refinamiento iterativo de mascaras en tiempo de prueba; tipo exacto de capas no disponible |
 | Parametros totales | 8.906.050 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | cc-by-sa-4.0 (pesos); codigo del proyecto MIRTO bajo MIT |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; trabaja sobre volumenes 3D completos en espacio SRI24 |
+| Tipos de cuantizacion | no disponible; pesos en safetensors de precision no especificada |
+| Idiomas soportados | no disponible; no aplica (entrada de imagen 3D) |
+| Licencia | CC BY-SA 4.0 para los pesos; MIT para el codigo |
 | Formato de pesos | safetensors (`model.safetensors`, 36 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el metodo IterMask3D descrito en Liang et al. (Medical Image Analysis 2025, arXiv:2504.04911; y arXiv:2610.02136 para el trabajo MIRTO). Se trata de una red 3D que parte de ruido y reconstruye progresivamente el volumen cerebral mediante iteraciones sucesivas con refinamiento de mascara en tiempo de inferencia. El mapa de anomalia se obtiene a partir de lo que la red no consigue reconstruir correctamente, lo que permite detectar y segmentar anomalias sin necesidad de etiquetas supervisadas de lesion.
+El modelo implementa IterMask3D, un metodo de deteccion y segmentacion no supervisada de anomalias en RM cerebral 3D mediante refinamiento iterativo de mascaras en tiempo de prueba. El principio de funcionamiento es reconstructivo: la red rellena el cerebro a partir de ruido de forma iterativa y la region que no se reconstruye correctamente se interpreta como anomalia. La salida comprende un mapa de anomalia, una segmentacion y predicciones booleanas por corte y por volumen.
 
-El entrenamiento se realizo sobre exploraciones T2 del dataset IXI, procedentes de dos centros con intensidades de campo distintas (1,5 T en Guys y 3 T en Hammersmith), lo que introduce variabilidad de dominio en los datos. El ruido de entrada esta sembrado, de modo que la misma exploracion produce el mismo mapa en el mismo tipo de dispositivo, aunque los resultados pueden diferir entre CPU y GPU. En el estudio original los mapas se normalizaban dividiendo por el valor maximo de toda la ejecucion de test; en esta version, al procesar una sola exploracion, se emplea ese valor como constante.
+Segun la model card, estos pesos fueron entrenados por el autor del repositorio, no por los autores originales del metodo (Liang et al., arXiv:2504.04911). El entrenamiento se realizo sobre el conjunto IXI, con imagenes T2 de cerebro a 1,5 T (Guys) y 3 T (Hammersmith), en espacio SRI24 y con el craneo eliminado. El ruido empleado en la reconstruccion es de semilla fija, por lo que el mismo escaneo produce el mismo mapa en el mismo tipo de dispositivo, aunque CPU y GPU pueden diferir. En el estudio original, los mapas se normalizaban dividiendo por el valor maximo de toda la ejecucion de test; al no existir esa ejecucion en inferencia aislada, aqui se usa un valor constante.
 
 ## Capacidades
 
-- Segmentacion de anomalias cerebrales en RM 3D ponderada en T2, con el craneo eliminado y en espacio SRI24.
-- Deteccion no supervisada de anomalias: no requiere etiquetas de lesion durante el entrenamiento.
-- Reconstruccion iterativa 3D con refinamiento de mascara en tiempo de inferencia.
-- Inferencia reproducible gracias al sembrado del ruido (con posibles diferencias entre CPU y GPU).
-- Procesamiento de volumen cerebral completo ("looks at the whole brain").
-- Integracion con el pipeline MIRTO mediante CLI (`mirto weights fetch`, `mirto infer`) y contenedores.
-- No dispone de soporte de tool calling, agentes, generacion de texto ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Segmentacion y deteccion no supervisada de anomalias en RM cerebral 3D.
+- Generacion de un mapa de anomalia por vóxel para cada escaneo.
+- Produccion de una segmentacion binaria de la anomalia.
+- Clasificacion booleana de anomalia por corte (verdadero o falso) y por volumen.
+- Refinamiento iterativo de mascaras en tiempo de prueba.
+- Inferencia reproducible mediante semilla de ruido fija.
+- Integracion con el CLI de MIRTO para preparacion de imagenes y ejecucion de inferencia.
+- No dispone de capacidades de texto, vision general, tool calling ni agentes.
 
 ## Casos de uso
 
-- Investigacion en deteccion no supervisada de anomalias en neuroimagen: el modelo permite generar mapas de anomalia sobre cohortes de RM T2 sin necesidad de anotaciones de lesion, facilitando estudios comparativos con otros metodos del estado del arte.
-- Validacion de pipelines de preprocesado: al exigir entradas skull-stripped en espacio SRI24, sirve como prueba de extremo a extremo del pipeline MIRTO de preparacion de exploraciones en bruto.
-- Reproducibilidad de experimentos: el sembrado del ruido permite repetir exactamente la misma inferencia sobre una exploracion, lo que resulta util para auditar resultados en estudios academicos.
-- Evaluacion comparativa de metodos de anomaly segmentation: los mapas generados pueden compararse con los de otros metodos implementados en MIRTO bajo las mismas condiciones de entrada.
-- Docencia y formacion en neuroimagen computacional: el modelo y su contenedor asociado permiten demostrar el funcionamiento de la reconstruccion iterativa 3D en entornos controlados.
-- Prototipado de herramientas de apoyo a la investigacion clinica: puede integrarse en flujos exploratorios de analisis de cohortes, siempre con fines de investigacion y sin uso diagnostico.
+- Investigacion en neuroimagen: evaluacion de metodos no supervisados de deteccion de lesiones en estudios comparativos sobre RM T2, gracias a que el modelo no needs anotaciones durante el entrenamiento.
+- Analisis exploratorio de cohorts de RM cerebral: seleccion de escaneos candidatos a revision mediante la prediccion booleana por volumen.
+- Priorizacion de lecturas en investigacion clinica: el modelo ordena cortes por anomalia y focaliza la revision sobre las regiones anómalas.
+- Desarrollos de pipelines de imagen medica: integracion via CLI de MIRTO en flujos de procesamiento de NIfTI (`.nii.gz`) en espacio SRI24.
+- Investigacion de metodos reconstrucivos: comparacion de mapas de anomalia obtenidos con distintas semillas o dispositivos.
+- Educacion y prototipado: uso en entornos academicos con recursos limitados, dado que el modelo tiene 8,9 millones de parametros y un unico archivo de 36 MB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la documentacion de resultados del repositorio MIRTO ([docs/results.md](https://github.com/soumickmj/MIRTO/blob/HEAD/docs/results.md)) y a los articulos arXiv:2610.02136 y arXiv:2504.04911, pero las metricas no se detallan en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 8,9 millones de parametros y pesos de 36 MB, el modelo es muy ligero, pero el consumo depende del tamano del volumen 3D de entrada y de las iteraciones.
-- GPU recomendadas: no disponible; al tratarse de un modelo de ~9 M de parametros, cualquier GPU con memoria suficiente para el volumen 3D deberia ser viable.
-- Cabe en GPU de consumo: previsiblemente si, aunque no se especifican modelos concretos en la informacion disponible.
-- Opciones de despliegue: CLI de MIRTO (`mirto infer --method itermask3d`) y contenedor publicado en `soumickmj/MIRTO-containers`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; con 8,9 millones de parametros y pesos de 36 MB, la inferencia de un volumen 3D completo debe caber holgadamente en GPUs consumer, aunque el consumo depende del tamano del volumen de entrada.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El modelo puede ejecutarse en CPU y GPU, con resultados potencialmente distintos entre dispositivos.
+- GPU consumer: es previsible que quepa en GPUs con 4-8 GB de VRAM, dado el tamano de los pesos, aunque no hay mediciones publicadas.
+- Opciones de despliegue: CLI de MIRTO (`mirto weights fetch`, `mirto upstream fetch`, `mirto infer`) y contenedor en [soumickmj/MIRTO-containers](https://huggingface.co/soumickmj/MIRTO-containers).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MIRTO-IterMask3D | 8.906.050 | RM cerebral 3D T2, anomalia no supervisada | CC BY-SA 4.0 (pesos), MIT (codigo) | Hugging Face y GitHub (MIRTO) |
+| IterMask3D original (Liang et al.) | no disponible | RM cerebral 3D, anomalia no supervisada | no disponible | codigo en github.com/ZiyunLiang/IterMask3D |
+| Otras tecnicas de deteccion no supervisada de anomalias en RM | no disponible | RM cerebral | variable | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MIRTO-IterMask3D | 8.906.050 | no aplica | no disponible | cc-by-sa-4.0 | Hugging Face |
-| Alternativas de anomaly segmentation 3D | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo solo para investigacion: no es un dispositivo medico y no debe usarse para diagnostico ni para decisiones de tratamiento. Un mapa limpio no implica un cerebro sano.
-- Entrada restringida: solo acepta RM T2 con el craneo eliminado y en espacio SRI24; las exploraciones en bruto deben pasar por el preprocesado de MIRTO.
-- Dominio de entrenamiento limitado: entrenado unicamente con IXI T2 a 1,5 T y 3 T; el rendimiento fuera de esa distribucion (otras secuencias, campos o equipos) no esta caracterizado en la informacion disponible.
-- Normalizacion dependiente del contexto: en el estudio los mapas se normalizaban por el maximo de toda la ejecucion de test; aqui se usa un valor constante, lo que puede afectar la comparabilidad con los resultados publicados.
-- Reproducibilidad parcial: la misma exploracion da el mismo mapa en el mismo tipo de dispositivo, pero CPU y GPU pueden diferir.
-- Licencia CC BY-SA 4.0 en los pesos: impone atribucion y compartir igual, lo que condiciona su uso en productos derivados.
-- Riesgo de falsos negativos y positivos no cuantificado en la informacion disponible; no se publican metricas de sensibilidad o especificidad.
-- Sin soporte multilingue ni de texto: no es aplicable a tareas de lenguaje.
+- Uso exclusivamente de investigacion; no es un producto medico ni debe emplearse para diagnostico clinico.
+- Entrenado solo con IXI T2 a 1,5 T y 3 T, craneo eliminado y en espacio SRI24; otras modalidades, secuencias o preprocesados pueden degradar el rendimiento.
+- La reproducibilidad esta garantizada por semilla, pero los resultados en CPU y GPU pueden diferir.
+- La normalizacion de los mapas de anomalia utiliza una constante tomada del estudio original, lo que puede afectar a la interpretacion de los valores absolutos.
+- Riesgo de falsos positivos y falsos negativos no cuantificado en la informacion disponible.
+- Los pesos estan bajo CC BY-SA 4.0, lo que impone obligaciones de atribucion y compartir-igual; revisar compatibilidad para usos derivados.
+- No se especifican sesgos demograficos del conjunto IXI ni la composicion demografica de los datos de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/soumickmj/MIRTO-IterMask3D
-- Contenedor MIRTO: https://huggingface.co/soumickmj/MIRTO-containers
-- Codigo y documentacion de MIRTO: https://github.com/soumickmj/MIRTO
-- Codigo de los autores de IterMask3D: https://github.com/ZiyunLiang/IterMask3D
-- Paper MIRTO: https://arxiv.org/abs/2610.02136
-- Paper IterMask3D: https://arxiv.org/abs/2504.04911
+- Modelo en Hugging Face: https://huggingface.co/soumickmj/MIRTO-IterMask3D
+- Repositorio MIRTO: https://github.com/soumickmj/MIRTO
+- Resultados MIRTO: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/results.md
+- Contenedores MIRTO: https://huggingface.co/soumickmj/MIRTO-containers
+- Codigo original IterMask3D: https://github.com/ZiyunLiang/IterMask3D
+- Articulo IterMask3D: https://arxiv.org/abs/2504.04911
+- Articulo MIRTO: https://arxiv.org/abs/2610.02136

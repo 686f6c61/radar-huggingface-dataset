@@ -2,49 +2,50 @@
 
 ## Resumen
 
-El Vietnamese CCCD 4-Corner Detector es un modelo de visión por computador desarrollado por el usuario chieneg que detecta los cuatro vértices de una tarjeta de identidad ciudadana vietnamita (CCCD, Căn cước công dân) y clasifica si se trata de la cara frontal (`cccd_front`) o trasera (`cccd_back`). Su propósito es alimentar un pipeline de OCR documental: localizar la tarjeta en la imagen, corregir la perspectiva mediante una transformación homográfica y entregar una imagen rectificada con la proporción estándar ID-1 (85,60 x 53,98 mm) antes de ejecutar el reconocimiento de texto.
+El modelo `chieneg/vietnamese-cccd-4corner-detector` es un detector de puntos clave (keypoint detection) desarrollado por el usuario chieneg, orientado específicamente a la localización de las cuatro esquinas y a la clasificación de anverso y reverso de las tarjetas de identidad ciudadana vietnamita (CCCD, Căn cước công dân). Su propósito es servir como paso previo a un pipeline de OCR: detecta las esquinas de la tarjeta deformada por la perspectiva y permite aplicar una transformación de perspectiva (`perspective transform`) para rectificar la imagen antes del reconocimiento de texto.
 
-El modelo se basa en la arquitectura YOLO11n-pose de Ultralytics, exportada a ONNX (opset 17, entrada estática de 640 x 640), con un tamaño de fichero de aproximadamente 10,5 MB. La salida es un tensor `(1, 18, 8400)` que combina caja delimitadora, puntuaciones de clase y cuatro keypoints con confianza individual, ordenados en sentido horario desde la esquina superior izquierda. Está publicado bajo licencia Apache 2.0 y orientado a despliegues ligeros en CPU o entornos con recursos limitados.
+Se trata de un modelo compacto (en torno a 10,5 MB en formato ONNX) derivado de la arquitectura `YOLO11n-pose` de Ultralytics, exportado a ONNX `opset 17` con entrada fija de 640x640 píxeles. La salida combina caja delimitadora, dos puntuaciones de clase (`cccd_front` / `cccd_back`) y ocho coordenadas de los cuatro vértices en orden horario. Por su tamaño reducido y su nature de modelo específico de documento, está pensado para ejecutarse en CPU o en hardware modesto dentro de aplicaciones móviles, web o servicios de digitalización.
 
-Su relevancia radica en que resuelve un paso crítico y habitualmente frágil de los pipelines de digitalización de documentos de identidad: la detección robusta de esquinas bajo rotaciones, fondos variables y encuadres arbitrarios, con un modelo de apenas 10 MB que puede ejecutarse con ONNX Runtime sin GPU dedicada.
+Es relevante ahora porque la digitalización automatizada de documentos de identidad en contextos de alta demanda (verificación KYC, banca, administración) necesita modelos ligeros, rápidos y especializados que funcionen en dispositivos con pocos recursos. El modelo se publica con licencia Apache 2.0, aunque la arquitectura subyacente de Ultralytics tiene restricciones propias (AGPL-3.0 o licencia Enterprise) que conviene verificar para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n-pose (Ultralytics), exportado a ONNX (opset 17, `dynamic=False`) |
+| Arquitectura | YOLO11n-pose (Ultralytics), exportado a ONNX opset 17, `dynamic=False` |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 640 x 640) |
-| Tipos de cuantizacion | no disponible (el repositorio solo distribuye `model.onnx` en precisión no especificada) |
-| Idiomas soportados | no disponible (modelo de visión; el dominio de aplicación es la tarjeta CCCD vietnamita) |
-| Licencia | Apache 2.0 (con advertencia sobre la licencia AGPL-3.0 / Enterprise de Ultralytics para la arquitectura base) |
-| Formato de pesos | ONNX (`model.onnx`, ~10,5 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX sin cuantizar; el tamaño es ~10,5 MB) |
+| Idiomas soportados | no disponible (modelo de vision; el dominio es la tarjeta CCCD vietnamita) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (`model.onnx`, opset 17), mas `config.json` e `inference.py` en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea YOLO11n-pose, una variante de la familia YOLO11 de Ultralytics diseñada para estimación de pose y detección de keypoints. La red procesa una imagen RGB de 640 x 640 en formato letterbox (padding de color 114, normalización a [0, 1], layout NCHW) y produce un único tensor de salida `output0` de forma `(1, 18, 8400)`. Las primeras cuatro componentes corresponden a la caja delimitadora (`cx, cy, w, h`), las dos siguientes a las puntuaciones de clase (`cccd_front`, `cccd_back`) y las doce restantes a los cuatro keypoints de esquina, cada uno con coordenadas `(x, y)` y un valor de confianza, ordenados en sentido horario como `[top-left, top-right, bottom-right, bottom-left]`.
+El modelo es un detector de puntos clave basado en `YOLO11n-pose` de Ultralytics. La entrada se procesa en formato `(1, 3, 640, 640)` NCHW, RGB, con normalización `[0, 1]` y redimensionado `letterbox` con relleno de valor 114. La salida es un tensor `output0` de forma `(1, 18, 8400)` donde las posiciones `0..3` corresponden a la caja delimitadora (`cx, cy, w, h`), las posiciones `4..5` a las puntuaciones de las clases `cccd_front` y `cccd_back`, y las posiciones `6..17` a cuatro puntos clave (esquina superior izquierda, superior derecha, inferior derecha e inferior izquierda), cada uno con `(x, y, confianza)`.
 
-No se han publicado detalles sobre el número de tokens, la composición del dataset ni si se aplicó algún tipo de ajuste fino por refuerzo. La model card indica que el entrenamiento se realizó sobre datos simulados y recopilados internamente, específicamente para tarjetas CCCD vietnamitas con proporción estándar ID-1. La exportación a ONNX con `dynamic=False` implica una entrada fija de 640 x 640, lo que simplifica el despliegue y reduce la sobrecarga de inferencia.
+No se documenta en la información disponible el número de parámetros, el volumen de datos de entrenamiento ni el uso de técnicas de alineación como RLHF o DPO (no aplicables a un modelo de visión). La model card indica que el entrenamiento se realizó con datos simulados y recopilados internamente, específicamente para la tarjeta CCCD vietnamita con proporción ID-1 (`85,60 x 53,98 mm`). No se publican detalles sobre composición del dataset, aumentos de datos ni esquema de pérdidas.
 
 ## Capacidades
 
-- Detección de los cuatro vértices de una tarjeta CCCD vietnamita en imágenes RGB.
-- Clasificación binaria de la cara de la tarjeta: `cccd_front` o `cccd_back`.
-- Salida de keypoints con confianza individual por esquina, lo que permite filtrar detecciones de baja calidad.
-- Integración directa con transformaciones de perspectiva (`cv2.getPerspectiveTransform` + `cv2.warpPerspective`) para rectificar la tarjeta a la proporción ID-1.
-- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni agentes; es un modelo puramente perceptivo de keypoint detection.
+- Detección de las cuatro esquinas de una tarjeta CCCD en imágenes con perspectiva y rotación moderada.
+- Clasificación de cara del documento: anverso (`cccd_front`) y reverso (`cccd_back`).
+- Estimación de confianza por esquina (`x, y, confianza`) y por clase, lo que permite filtrar detecciones débiles.
+- Salida directamente compatible con `cv2.getPerspectiveTransform` y `cv2.warpPerspective` para rectificación a proporción ID-1.
+- Preprocesado estandarizado (letterbox, normalización) documentado para inferencia con ONNX Runtime.
+- Ejecución en CPU mediante `onnxruntime` con `CPUExecutionProvider`; no requiere GPU.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión generalista, tool calling ni agentes.
 
 ## Casos de uso
 
-- Digitalización de tarjetas CCCD en aplicaciones de verificación de identidad (KYC): el modelo localiza las cuatro esquinas y clasifica la cara, permitiendo rectificar la imagen antes de pasarla a un motor de OCR que extraiga número, nombre y fecha de nacimiento.
-- Escaneo móvil de documentos: en una app de cámara, se ejecuta el detector sobre cada fotograma o sobre la captura final para corregir la perspectiva y recortar la tarjeta con la proporción ID-1, mejorando la tasa de acierto del OCR posterior.
-- Procesamiento por lotes de archivos de identidad en back office: un pipeline en Python con ONNX Runtime puede procesar miles de imágenes en CPU, detectar esquinas, rectificar y almacenar la versión normalizada para auditoría.
-- Integración en flujos de onboarding bancario o de telecomunicaciones: el modelo actúa como paso previo al OCR y reduce los rechazos por imágenes inclinadas o con encuadres deficientes.
-- Herramientas de escaneo documental de código abierto: al ser un ONNX ligero de ~10,5 MB, puede incrustarse en aplicaciones de escritorio o servidores sin GPU para añadir soporte específico de CCCD vietnamita.
-- Validación de calidad de captura en tiempo real: la confianza por esquina y la puntuación de clase permiten descartar imágenes en las que algún vértice esté ocluido o la tarjeta no sea reconocible, solicitando al usuario una nueva captura.
-- Preprocesado para modelos de OCR multilingües: la imagen rectificada a 1280 x 807 (proporción ID-1) sirve como entrada canónica para motores de OCR como PaddleOCR o Tesseract, reduciendo la variabilidad geométrica.
+- Digitalización de tarjetas de identidad en aplicaciones KYC: el modelo detecta las esquinas de la tarjeta y la clasifica como anverso o reverso; a partir de los puntos se rectifica la imagen y se pasa al motor de OCR para extraer datos personales y del número de identidad.
+- Escaneo desde móvil en aplicaciones de banca o administración pública: la imagen capturada por la cámara del usuario puede presentar inclinación y perspectiva; el modelo permite obtener una versión plana y normalizada antes de procesarla.
+- Pipeline previo a OCR en producción: integrado como primer nodo de un servicio de extracción documental, la salida `corners` se usa para aplicar `warpPerspective` a `1280 x 807` (proporción ID-1), reduciendo los errores de reconocimiento que provocan imágenes deformadas.
+- Automatización de archivos documentales en organismos con valija física: fotografiar lotes de tarjetas CCCD sobre una superficie y rectificar cada una para almacenarlas normalizadas.
+- Verificación de calidad de imagen en formularios: el modelo puede rechazar imágenes en las que no se detectan las cuatro esquinas con confianza suficiente, evitando procesar capturas inválidas.
+- Sistemas de escaneo embebidos en dispositivos de bajo consumo: al ser un modelo ONNX de ~10,5 MB y ejecutarse en CPU, puede desplegarse en Raspberry Pi o portátiles sin GPU como paso de un flujo de digitalización local.
+- Clasificación anverso/reverso en procesos de doble cara: al devolver la clase `cccd_front` o `cccd_back`, un flujo puede pedir automáticamente la cara complementaria si el usuario solo ha subido una.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del fichero (~10,5 MB) y la arquitectura YOLO11n-pose, el modelo es apto para ejecución en CPU y en GPU de gama baja.
-- GPU recomendadas: no disponible; el modelo está exportado a ONNX y la model card utiliza `CPUExecutionProvider` en el ejemplo de inferencia, lo que sugiere que el despliegue previsto es en CPU.
-- Compatibilidad con GPU de consumo: no se especifica, pero por tamaño y arquitectura es razonable esperar que quepa en cualquier GPU de consumo moderna; no hay datos confirmados en la información proporcionada.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con la posibilidad de usar proveedores como `CUDAExecutionProvider` o `TensorrtExecutionProvider` si se dispone de GPU; también es compatible con cualquier runtime que soporte ONNX (por ejemplo, OpenVINO o DirectML).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo ONNX pesa aproximadamente 10,5 MB y funciona en CPU; en GPU el consumo de memoria es muy bajo (inferior a 1 GB en la mayoría de configuraciones), aunque no se proporcionan cifras exactas.
+- GPU recomendadas: no disponibles en la documentación; por tamaño y naturaleza del modelo, puede ejecutarse en cualquier GPU con soporte CUDA mediante el proveedor `CUDAExecutionProvider` de ONNX Runtime, así como en GPUs integradas.
+- ¿Cabe en GPU de consumo? Sí; el modelo está pensado para entornos CPU y puede ejecutarse en portátiles, móviles y dispositivos embebidos.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider` o `CUDAExecutionProvider`), integración en servidores con Python y `onnxruntime`, uso dentro de aplicaciones con OpenCV; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un detector de visión).
+- Latencia y throughput: no disponibles; la documentación no incluye mediciones. Dado el tamaño del modelo (~10,5 MB) y la entrada fija de 640x640, se espera baja latencia en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño / parámetros | Entrada | Licencia | Notas |
 |---|---|---|---|---|---|
-| chieneg/vietnamese-cccd-4corner-detector | YOLO11n-pose ONNX, detector de esquinas + clasificador frontal/trasero | Imagen 640 x 640 | Tensor (1, 18, 8400) | Apache 2.0 (con caveat Ultralytics) | Hugging Face |
-| Detectores de documentos genéricos (por ejemplo, basados en YOLO o segmentación) | Detección de bordes de documento | Variable | Máscara o caja | Variable | No disponible en la información proporcionada |
-| Motores de OCR con detección de esquinas integrada | Pipeline completo | Imagen | Texto + geometría | Variable | No disponible en la información proporcionada |
+| `chieneg/vietnamese-cccd-4corner-detector` | Detector de 4 esquinas + clasificación frontal/trasera para CCCD vietnamita | ~10,5 MB ONNX; parámetros no disponibles | 640x640 fija | apache-2.0 (con caveat Ultralytics) | Específico de tarjeta CCCD; no disponible información de alternativas equivalentes |
+| Modelos YOLO-pose genéricos de Ultralytics | Detección de puntos clave general | Disponible en varias escalas (n, s, m, l, x) | Configurable | AGPL-3.0 / Enterprise | No están especializados en esquinas de tarjeta CCCD |
+| Detectores de esquinas de documentos genéricos (p. ej. docTR, docTR-style) | Detección de bordes y esquinas documentales | No disponible en esta búsqueda | No disponible | Diversas | No disponibles en la información proporcionada |
 
-No se dispone de datos comparativos de rendimiento con alternativas concretas en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para establecer comparativas cuantitativas con alternativas específicas en tareas de detección de esquinas de CCCD vietnamita.
 
 ## Limitaciones y advertencias
 
-- La precisión puede degradarse si una de las cuatro esquinas está completamente ocluida (por un dedo u otro objeto) o si el fondo tiene un color similar al borde de la tarjeta.
-- El modelo está entrenado específicamente para tarjetas CCCD vietnamitas con proporción ID-1 (85,60 x 53,98 mm) sobre datos simulados y recopilados internamente; no se garantiza su funcionamiento en otros documentos como facturas, CMND antiguos o páginas A4.
-- La arquitectura base es Ultralytics YOLO11n-pose, por lo que conviene revisar los términos de licencia de Ultralytics (AGPL-3.0 / Enterprise) antes de un despliegue comercial, más allá de la licencia Apache 2.0 del repositorio.
-- No se han publicado métricas de precisión, recall, mAP ni curvas de error en la información disponible, lo que impide evaluar su rendimiento cuantitativo.
-- El modelo no realiza OCR ni extracción de texto: solo localiza esquinas y clasifica la cara de la tarjeta.
-- No se especifica el tipo de cuantización ni la precisión numérica del fichero ONNX, lo que puede afectar a la reproducibilidad de resultados entre entornos.
-- No se han documentado sesgos ni comportamientos diferenciales por condiciones de iluminación, etnia o tipo de fondo más allá de las limitaciones generales indicadas.
+- Precisión reducida si alguna de las cuatro esquinas está total o parcialmente oculta (dedo, objeto) o si el fondo comparte color con el borde de la tarjeta.
+- Entrenado exclusivamente para tarjetas CCCD vietnamitas con proporción ID-1 (`85,60 x 53,98 mm`) y sobre datos simulados e internos; no se garantiza su funcionamiento en otros documentos como facturas, CMND antiguo o páginas A4.
+- La arquitectura base es `YOLO11n-pose` de Ultralytics; aunque el modelo se publica con Apache 2.0, deben revisarse las condiciones de Ultralytics (AGPL-3.0 o licencia Enterprise) antes de un despliegue comercial.
+- No se dispone de métricas públicas de precisión, recall, latencia ni de rendimiento en benchmarks; cualquier uso en producción debe validarse con datos propios.
+- Posible sesgo hacia las condiciones de captura del dataset de entrenamiento (ángulos, iluminación, resolución); no se documenta el rango de condiciones cubiertas.
+- El modelo es un componente de visión; no genera texto ni interpreta el contenido del documento. La calidad del resultado final depende del OCR posterior.
+- No hay información sobre idiomas soportados, aunque el dominio de aplicación está orientado a documentos en vietnamita.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chieneg/vietnamese-cccd-4corner-detector
-- Repositorio del modelo (incluye `config.json`, `inference.py` y `assets/demo_result.jpg`): https://huggingface.co/chieneg/vietnamese-cccd-4corner-detector/tree/main
-- Documentación de Ultralytics YOLO11: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- Repositorio referenciado en la model card para descarga de pesos: `chieneg/vietnamese-ocr-cccd` (tal como aparece en el fragmento de `hf_hub_download` de la model card)
+- Script de inferencia incluido en el repositorio: `inference.py`
+- Configuración del modelo incluida en el repositorio: `config.json`
+- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos en línea.

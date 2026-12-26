@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Neurobrix/Qwen3.8-27B-nbx es un ajuste fino (finetune) del modelo base Qwen/Qwen3.8-27B publicado por el autor Neurobrix en Hugging Face. Se distribuye como un repositorio gated (acceso restringido, requiere aceptar condiciones) bajo licencia Apache 2.0 y con el pipeline de text-generation. El repositorio ocupa 164,4 GB, un tamano coherente con pesos de un modelo de 27.000 millones de parametros en precision alta (bf16/fp32) junto con artefactos adicionales.
+Neurobrix/Qwen3.8-27B-nbx es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B publicado por la organizacion Neurobrix en Hugging Face. Se distribuye dentro del ecosistema propio "Neurobrix" y esta etiquetado con las palabras clave nbx, triton, local-inference y text-generation, lo que apunta a un modelo orientado a inferencia local sobre kernels Triton y a un formato de empaquetado especifico del proyecto.
 
-La particularidad del proyecto es su enfoque en inferencia local optimizada: las etiquetas incluyen "nbx", "triton" y "local-inference", lo que indica kernels Triton propios y una libreria de inferencia llamada neurobrix en lugar de los formatos y runtimes habituales del ecosistema (transformers, GGUF, vLLM). El modelo se orienta a usuarios que ejecutan LLMs en sus propias GPU con una pila de inferencia alternativa.
+El modelo tiene aproximadamente 27.000 millones de parametros (27B), se distribuye bajo licencia Apache-2.0 y requiere acceso restringido (gated) en Hugging Face, es decir, el usuario debe aceptar las condiciones del repositorio antes de descargarlo. El repositorio ocupa 164,4 GB, un tamano coherente con pesos en precision alta (por ejemplo, bf16/fp16) y posiblemente con copias adicionales en formato propio del proyecto.
 
-El interes ahora es doble: por un lado, la aparicion de un ajuste sobre la generacion Qwen3.8 con un runtime propio que apuesta por Triton; por otro, la escasez de informacion publica, ya que la model card no detalla datos de entrenamiento, idiomas, cuantizaciones ni benchmarks. El modelo lleva 693 descargas y 0 likes en el momento de la consulta, con la ultima actualizacion el 23 de diciembre de 2026.
+Su relevancia ahora es doble: por un lado, ofrece una alternativa afinada sobre una base Qwen3.8 con foco declarado en inferencia local; por otro, la escasa documentacion publica (sin ficha tecnica detallada, sin datos de benchmarks y con la etiqueta de idiomas sin informar) obliga a evaluarlo con cautela antes de llevarlo a produccion. La ultima actualizacion del repositorio es del 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base Qwen/Qwen3.8-27B; la model card no la detalla) |
-| Parametros totales | 27.000 millones (segun la nomenclatura del ID del modelo) |
+| Arquitectura | Transformer (derivada del modelo base Qwen/Qwen3.8-27B); detalles de atencion y capas no disponibles |
+| Parametros totales | Aproximadamente 27B (segun el nombre del modelo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repositorio de 164,4 GB; no se documentan formatos cuantizados) |
+| Tipos de cuantizacion | no disponibles (el repositorio se publica en formato neurobrix; no se documentan versiones GGUF, AWQ o GPTQ) |
 | Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio gestionado por la libreria neurobrix; no se confirma safetensors ni GGUF) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Formato propio de la libreria neurobrix (tag nbx); no se indica si incluye safetensors, GGUF u otros formatos |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura en la informacion proporcionada. El modelo es un finetune de Qwen/Qwen3.8-27B, por lo que su estructura base corresponde a la de la familia Qwen3.8 de 27B parametros, pero la ficha oficial no especifica el tipo de transformer, si usa atencion lineal, MoE, SSM ni el numero de capas o cabezas.
+El modelo es un fine-tune del Qwen/Qwen3.8-27B, segun los metadatos de la model card (base_model:Qwen/Qwen3.8-27B y base_model:finetune:Qwen/Qwen3.8-27B). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni sobre si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documenta si la base Qwen3.8 emplea atencion con ventana deslizante, atencion lineal, decodificacion especulativa ni mezcla de expertos (MoE); los datos publicados no permiten confirmarlo.
 
-Respecto al entrenamiento, no disponible: no se han publicado el numero de tokens de ajuste, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF, DPO o RLVR. La unica informacion tecnica distintiva es el enfoque en kernels Triton para inferencia local, sugerido por los tags "triton", "local-inference" y "nbx", y por la libreria neurobrix con la que se carga el modelo.
+La peculiaridad tecnica declarada es el ecosistema "nbx": el modelo se distribuye con la libreria neurobrix y se asocia a kernels Triton y a inferencia local. Esto sugiere que el empaquetado incluye optimizaciones de ejecucion propias (posiblemente fusion de operadores o kernels escritos en Triton) en lugar de un repo estandar de pesos safetensors consumible por vLLM, TGI o llama.cpp sin adaptacion. No hay informacion publica sobre el procedimiento de cuantizacion ni sobre el pipeline de exportacion.
 
 ## Capacidades
 
-- Generacion de texto en formato autoregresivo (pipeline text-generation).
-- Ajuste especializado para ejecucion local con la libreria neurobrix y kernels Triton.
-- Razonamiento y codigo: no disponible (no se documentan capacidades especificas en la informacion proporcionada).
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo think, vision, audio): no disponibles.
+- Generacion de texto en ingles y otros idiomas: la etiqueta text-generation y la base Qwen apuntan a un modelo de lenguaje generalista, aunque los idiomas oficialmente soportados no estan documentados.
+- Razonamiento y codigo: heredados presumiblemente del modelo base Qwen3.8-27B, aunque no hay documentacion que lo acredite con ejemplos o benchmarks.
+- Tool calling y function calling: no disponible (no se documenta soporte).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
+- Capacidades multilingues: no disponibles (campo de idiomas vacio en los metadatos).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; no se mencionan en la informacion proporcionada.
+- Inferencia local con kernels Triton: es la capacidad diferencial declarada mediante los tags triton y local-inference y la libreria neurobrix.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo: desplegar el modelo en una GPU unica con la libreria neurobrix y kernels Triton, dirigido a desarrolladores que quieren evitar dependencias de runtimes en la nube.
-- Prototipado de aplicaciones de texto generativo: usar el endpoint de text-generation del repositorio para experimentar con generacion de texto sin infraestructura externa.
-- Investigacion sobre kernels de atencion y operadores Triton: el modelo sirve como banco de pruebas para medir el rendimiento de los kernels propios frente a implementaciones estandar.
-- Generacion de codigo asistida en IDE local: siempre que se valide primero la capacidad de codigo del finetune, ya que no esta documentada.
-- Procesamiento por lotes en servidores propios con acceso gated: utiles en entornos con requisitos de privacidad donde enviar datos a APIs externas no es viable.
-- Comparativa de calidad frente al Qwen/Qwen3.8-27B original: evaluar si el finetune mejora tareas concretas antes de adoptarlo en un pipeline, ya que el coste de almacenamiento es alto (164,4 GB).
-
-Advertencia: todos estos casos presuponen que el usuario acepte las condiciones de acceso restringido del repositorio y disponga de infraestructura GPU suficiente.
+- Evaluacion comparativa de fine-tunes en investigacion: el modelo permite estudiar el efecto de un ajuste especifico de Neurobrix sobre Qwen3.8-27B frente a la base original, con el mismo presupuesto de parametros, antes de decidir si se adopta.
+- Pruebas de despliegue con el stack neurobrix: sirve para validar el ecosistema nbx (libreria, kernels Triton, formato de pesos) en un entorno controlado con 27B de parametros, comprobando rendimiento y compatibilidad antes de usar otros modelos dentro del mismo stack.
+- Prototipos de generacion de texto en local: en estaciones de trabajo con una o varias GPU de alta capacidad, se puede ejecutar como modelo de chat o de completado para pruebas internas de calidad linguistica.
+- Investigacion sobre inferencia Triton: el modelo es util como carga de trabajo realista para medir el rendimiento de kernels Triton en un transformer de ~27B frente a backends convencionales como vLLM o llama.cpp.
+- Pipeline de generacion de contenido en un entorno aislado: para tareas internas de redaccion o resumen en un entorno sin acceso a API en la nube, asumiendo que la licencia Apache-2.0 permite uso comercial una vez aceptado el acceso restringido.
+- Entrenamiento y ajuste posterior: al ser Apache-2.0 y estar en formato de fine-tune, puede servir de punto de partida para ajustes adicionales de la comunidad o del equipo que lo adopte, siempre que se disponga del hardware para mover los 164,4 GB del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La ficha de Hugging Face no incluye MMLU, HumanEval, GSM8K ni ninguna otra evaluacion, ni metricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo de 27B en bf16 requiere aproximadamente 54 GB de pesos mas memoria de activaciones y KV cache; en 4 bits la cifra baja a unos 14-16 GB, pero no se distribuyen pesos cuantizados en el repositorio.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria esperar A100/H100 (80 GB) para precision completa; en consumer GPU solo con cuantizacion de 4 bits y no documentada.
-- Cabe en consumer GPU: no disponible; depende de si los kernels del repositorio admiten cuantizacion, algo que no se detalla.
-- Opciones de despliegue: libreria neurobrix (libreria declarada por el repositorio). No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible como dato oficial. Una estimacion puramente aritmetica para un modelo de ~27B en bf16/fp16 ronda los 54 GB de pesos, mas la memoria de la cache KV; en cuantizacion de 8 bits se situaria alrededor de 27 GB y en 4 bits, alrededor de 14-16 GB, pero estos valores no estan confirmados por el autor y dependen de la longitud de contexto.
+- GPU recomendadas: no indicadas por el autor. Por tamano, serian necesarias GPU con al menos 80 GB de memoria (A100 80GB, H100) para precision completa, o hacer uso de paralelismo tensor en varias GPU.
+- Ejecucion en GPU de consumo: no confirmable con los datos disponibles; el tag local-inference no especifica el hardware objetivo. Con 27B de parametros, solo cabe en tarjetas de consumo si se aplica cuantizacion agresiva, y no se documenta que el formato nbx la soporte.
+- Opciones de despliegue: la libreria oficial indicada en Hugging Face es neurobrix. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
-- Almacenamiento: el repositorio ocupa 164,4 GB, por lo que se necesita espacio en disco equivalente antes de descargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Neurobrix/Qwen3.8-27B-nbx | 27B | no disponible | no disponible | Apache 2.0 | Gated, 693 descargas |
-| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible | no disponible | no disponible en esta ficha | Publico en Hugging Face |
-| Alternativas de 27B equivalentes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Neurobrix/Qwen3.8-27B-nbx | ~27B | no disponible | Apache-2.0 | Gated en Hugging Face, formato nbx | Fine-tune con stack neurobrix/Triton |
+| Qwen/Qwen3.8-27B (base) | ~27B | no disponible en la informacion | Licencia de Qwen (no disponible en los datos) | Repositorio de Qwen | Modelo base del que deriva |
+| Otros fine-tunes de Qwen 27B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar |
 
-La comparativa se limita al modelo base declarado; no se dispone en la informacion proporcionada de otros modelos con datos cuantificados para comparar rendimiento, licencia y disponibilidad.
+No se dispone de informacion suficiente para comparar rendimiento numerico con modelos alternativos de la misma categoria, ya que no hay benchmarks ni especificaciones de contexto publicadas para este modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un finetune, hereda los sesgos del modelo base Qwen/Qwen3.8-27B, que no se documentan.
-- Riesgo de alucinacion: no evaluado; no hay datos de benchmarks ni de tasas de error.
-- Limitaciones de contexto o idioma: no disponible; ni la longitud de contexto ni los idiomas soportados estan documentados.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero el acceso al repositorio es gated y requiere aceptar las condiciones de Hugging Face.
-- Compatibilidad: el modelo depende de la libreria neurobrix, poco extendida; si no se puede instalar, no hay garantia de que los pesos sean cargables en transformers, vLLM u otros runtimes.
-- Tamano del repositorio: 164,4 GB obligan a aprovisionar almacenamiento y ancho de banda antes de la descarga.
-- Madurez: 0 likes y 693 descargas indican un proyecto reciente y poco validado por la comunidad; en produccion conviene verificar la carga y el rendimiento reales con una evaluacion propia.
+- Acceso restringido: el repositorio esta gated, por lo que es necesario aceptar las condiciones en Hugging Face y autenticarse con un token para descargar los pesos.
+- Documentacion ausente: no se publican idiomas, contexto, metodo de cuantizacion ni compatibilidad con backends estandar; la evaluacion queda condicionada a pruebas propias.
+- Ecosistema propietario de facto: la libreria neurobrix y el formato nbx implican dependencia de una herramienta especifica; migrar a vLLM, llama.cpp u otros motores puede requerir conversion no documentada.
+- Riesgo de alucinacion: al ser un modelo de lenguaje de ~27B sin benchmarks publicados, no hay evidencia que acote su tasa de alucinacion; es necesario evaluarlo en tareas criticas.
+- Sesgos: no hay informacion sobre sesgos conocidos; se heredan los del modelo base y los del dataset de ajuste, no documentado.
+- Idiomas: el campo de idiomas no esta informado, asi que no se garantiza soporte de castellano ni de otros idiomas distintos del ingles.
+- Licencia: Apache-2.0, permisiva para uso comercial, pero debe verificarse que la combinacion con la licencia del modelo base Qwen3.8-27B no anada restricciones adicionales.
+- Sesgo de seleccion en si: la ausencia de likes y la escasa documentacion sugieren un proyecto reciente o poco validado por la comunidad; no se recomienda en produccion sin una evaluacion interna.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/Qwen3.8-27B-nbx
+- Hugging Face (acceso restringido): https://huggingface.co/Neurobrix/Qwen3.8-27B-nbx
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Organizacion Neurobrix: https://huggingface.co/Neurobrix
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

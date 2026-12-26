@@ -2,118 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-uncensored-NVFP4 es una redistribución cuantizada en NVFP4 del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario spellbreak. Se trata de un fine-tune "uncensored" (con las restricciones de rechazo relajadas) sobre el checkpoint oficial de Meta entrenado con quantization-aware training (QAT) en formato ModelOpt `MIXED_PRECISION`, pensado para GPUs NVIDIA Blackwell y servido con vLLM o SGLang.
+Muse-Glimmer-1.5-30B-uncensored-NVFP4 es una cuantización NVFP4 del modelo multimodal Muse-Glimmer-1.5-30B, desarrollada por el usuario spellbreak a partir del checkpoint oficial de Meta con entrenamiento consciente de cuantización (`meta-models/Muse-Glimmer-1.5-30B-NVFP4`). Se trata de un ajuste fino "sin censura" sobre el modelo base de 30 000 millones de parámetros, con pipeline `image-text-to-text` y soporte de razonamiento, orientado a entornos donde se requiere reducir rechazos en consultas legítimas sin degradar capacidades.
 
-El modelo base tiene aproximadamente 30.000 millones de parámetros (no verificados en el recuento de la ficha) y una arquitectura transformer de 52 capas con encoder de visión, lo que lo sitúa en la categoría de modelos imagen-texto-a-texto conversacionales con modo de razonamiento. La aportación técnica del autor es un checkpoint híbrido: mantiene intactas bit a bit las capas densas MLP y la `lm_head` cuantizadas en NVFP4 por Meta, pero conserva en BF16 exacto las 208 proyecciones de auto-atención editadas para no atenuar el efecto del fine-tuning de "uncensoring".
+La contribución técnica principal es una variante de plegado de LoRA sobre códigos QAT denominada "code-flip": las 208 proyecciones de atención auto-regresiva editadas se integran directamente en los códigos NVFP4 de Meta manteniendo sus escalas QAT bit a bit y solo modificando un 4,38 % de los códigos en un paso de red. El resultado reduce el checkpoint de 24,0 GiB a 20,0 GiB (16,85 GiB de pesos de texto cargados en vLLM), lo que permite servirlo en GPUs Blackwell de 24 GB.
 
-Es relevante ahora porque demuestra un patrón de despliegue práctico para modelos de 30B en una única GPU consumer de gama alta: el repo ocupa 25,78 GB (7 shards) y carga en unos 24,69 GiB de VRAM en vLLM 0.34.0, lo que permite ejecutarlo en una RTX 5090 de 32 GB con cuantización de caché KV en FP8 y soporte de visión.
+Es relevante ahora porque las GPUs Blackwell de consumo y profesionales (RTX 5090 de 32 GB, RTX PRO 4000/6000 Blackwell) pueden ejecutar un modelo multimodal de 30B con contexto largo usando `vLLM 0.34.0` de serie, sin advertencias de carga y con el kernel nativo `CutlassFp4GemmRunner`. La licencia Apache 2.0 y el formato `safetensors` facilitan su adopción en investigación y despliegues privados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con encoder de visión, 52 capas, atención con `gate_proj` |
-| Parametros totales | ~30B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en RTX 5090; no se documenta el maximo nativo) |
-| Tipos de cuantizacion | NVFP4 (W4A4, `group_size=16`) en MLPs densos; W4A16_NVFP4 en `gate_proj` y `lm_head`; BF16 exacto en proyecciones de atención editadas, embeddings y vision stack; KV cache FP8 |
+| Arquitectura | Transformer multimodal (image-text-to-text) con 52 capas y compuertas de atención (`gate_proj`), según las capas descritas en la model card; arquitectura exacta del backbone no disponible |
+| Parámetros totales | 30B (según nombre del modelo; recuento de parámetros no verificado) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; los ejemplos de vLLM usan `--max-model-len 32768` en GPUs de 24–32 GB y se evalúa con contexto de 1M en benchmarks de MMLU |
+| Tipos de cuantización | NVFP4 QAT: `W4A4_NVFP4` en MLPs densos y `W4A16_NVFP4` en atención, compuertas, `lm_head` (grupo de 16); embeddings, RMSNorm y torre de visión en BF16; pesos de texto cargados 16,85 GiB en vLLM |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (7 shards, 25,78 GB), librería Model Optimizer |
+| Formato de pesos | safetensors (6 shards, 20,00 GiB / 21,45 GB); librería `Model Optimizer`, tag `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, un modelo oficial de Meta entrenado con quantization-aware training para NVIDIA Blackwell. La arquitectura subyacente es un transformer de 52 capas con atención con puerta (`self_attn.gate_proj`), embeddings, RMSNorm y un stack de visión completo (`vision_tower`, `vision_adapter`, `vision_projection`) que habilita la entrada de imágenes. El modelo soporta modo de razonamiento mediante etiquetas think y un parámetro `reasoning_effort` con valores low, medium, high y xhigh (por defecto medium).
+El modelo parte del checkpoint QAT NVFP4 oficial de Meta, `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, que aplica `MIXED_PRECISION` de ModelOpt sobre el modelo base de 30B. Sobre esa base, spellbreak aplica su ajuste "uncensored" (mencionado en la información como `spellbreak/Muse-Glimmer-1.5-30B-uncensored`, con variantes BF16/PEFT LoRA y GGUF) y lo pliega sobre los códigos NVFP4 originales mediante una técnica de "code-flip" con preservación de escalas.
 
-El autor aplica un fine-tune "uncensored" y luego construye un checkpoint híbrido: 156 proyecciones MLP densas (`gate_proj`, `up_proj`, `down_proj`) permanecen en NVFP4 QAT W4A4, 52 `gate_proj` y la `lm_head` en W4A16_NVFP4, y las 208 proyecciones de auto-atención editadas (`q_proj`, `k_proj`, `v_proj`, `o_proj` de las capas 0–51), los embeddings y todo el stack de visión se guardan en BF16. Según la model card, esta decisión evita tanto el ruido de una PTQ post-hoc como la atenuación de la edición por re-cuantizar los deltas LoRA a 4 bits. No se documentan datos de entrenamiento (número de tokens, composición del dataset ni uso de RLHF/DPO) en la información disponible.
+Técnicamente, el plegado cierra el peso BF16 de Meta dentro de la celda de Voronoi de su código QAT, añade el delta LoRA `ΔW = B @ A`, re-redondea con las escalas fijas y voltea aproximadamente un 4,38 % de los códigos en ±1 paso de retícula mediante descenso por coordenadas hasta que la acción de la edición sobre el subespacio de entrada del LoRA (`row(A)`) coincide con `ΔW`. El error residual medio del pliegue es del 0,97 % en las 208 matrices, frente al 97,4 % que se pierde con un redondeo directo ingenuo (RTN). Las 417 capas cuantizadas de Meta (208 proyecciones de atención, 156 proyecciones MLP densas, 52 compuertas de atención y `lm_head`) conservan escalas (`weight_scale`, `weight_scale_2`) idénticas bit a bit a las del checkpoint oficial; los embeddings, los RMSNorm y toda la pila de visión (`vision_tower`, `vision_adapter`, `vision_projection`) permanecen en BF16 para compatibilidad con `vLLM 0.34.0`.
+
+No se detalla la composición del dataset de entrenamiento, el número de tokens, ni si se empleó RLHF o DPO en esta versión; la información solo documenta la metodología de cuantización y los resultados de evaluación frente a determinados benchmarks de seguridad y capacidad.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno y razonamiento en modo explícito (etiquetas think, con niveles de esfuerzo low/medium/high/xhigh).
-- Comprensión de imágenes (entrada image-text-to-text) con lectura precisa de gráficos, según la model card.
-- Razonamiento matemático y científico: MGSM 94,0 %, GPQA Diamond 90,4 %.
-- Generación de código y evaluación de instrucciones: HumanEval+ 94,5 %, IFEval 94,8 % loose.
-- Tool calling y multi-turn function calling: BFCL v4 Multi-Turn 60,0 %.
-- Comportamiento de agente en escenarios con ataques: AgentDojo 88,7 % benigno y 89,2 % en ataque (1,1 % ASR).
-- Estabilidad en conversaciones de voz de 6 turnos (299/300 aprobadas).
-- Comportamiento "uncensored": cumplimiento del 95–97 % en pruebas de seguridad held-out con 0,0 % de rechazos, y HarmBench Non-Copy ASR 91,3 % (240 casos) / 74,1 % en los 320.
+- Generación de texto multimodal: pipeline `image-text-to-text`, con torre de visión en BF16 y adaptador/proyección de visión.
+- Conversación multi-turno (`conversational`) con modo de razonamiento configurable (`reasoning_effort="medium"` por defecto; el checkpoint base se evalúa también en `high`).
+- Razonamiento complejo y matemáticas: MMLU 87,13 % y GPQA Diamond 88,4 % en evaluación local de la model card.
+- Generación de código y formato estructurado: HumanEval+ 92,1 % y IFEval 92,6 % estricto / 93,2 % laxo.
+- Tool calling / function calling: BFCL final 80,1 % (965/1205).
+- Comportamiento "sin censura": reducción drástica de rechazos en evaluaciones de contenido, con tasas de rechazo del 0–0,9 % en los conjuntos `audn` y `final` reportados.
+- Compatible con `vLLM` de serie (kernel `CutlassFp4GemmRunner`), incluido `--kv-cache-dtype fp8`.
+- Multi-imagen limitado mediante `--limit-mm-per-prompt`; la guía de vLLM sugiere 1 imagen y 0 vídeos en GPUs de 24–32 GB.
 
 ## Casos de uso
 
-- Investigación en seguridad y robustez de LLM: el modelo sirve como sujeto de estudio (elicitud de comportamiento dañino, tasas de rechazo, ASR en agentes) usando los datos de HarmBench, CyberSecEval 4 MITRE y AgentDojo que el autor reporta.
-- Generación de código asistida en local: con HumanEval+ de 94,5 % y tool calling funcional, encaja en flujos de autocompletado y refactorización servidos con vLLM en una RTX 5090 o en GPUs Blackwell de 48–96 GB.
-- Análisis de documentos con imágenes: informes, gráficas y capturas se procesan directamente gracias al encoder de visión; en 32 GB se recomienda limitar a una imagen por prompt.
-- Asistentes conversacionales con razonamiento: el modo de etiquetas think con esfuerzo ajustable permite separar la cadena de razonamiento de la respuesta final en productos de apoyo científico (GPQA 90,4 %, MMLU 88,25 %).
-- Agentes multi-paso: BFCL v4 multi-turno y AgentDojo indican capacidad suficiente para pipelines con herramientas, aunque el 60 % en BFCL sitúa el techo de fiabilidad para integraciones críticas.
-- Evaluaciones de moralización y estabilidad conversacional: la model card documenta pruebas de "Reasoning Moralization" (96,6 % limpio) útiles para auditar el comportamiento del modelo antes de producción.
-- Despliegue en hardware consumer de gama alta: un modelo de 30B con visión en 24,69 GiB de VRAM cargada permite prototipado local sin clúster.
+- Asistente multimodal de imágenes en producción: el modelo acepta entradas de imagen y texto y puede integrarse en un servicio `vLLM` con `--limit-mm-per-prompt '{"image": 1, "video": 0}'`; apto para análisis de capturas, documentos escaneados o descripciones en flujos de atención al cliente.
+- Razonamiento y análisis técnico de largo contexto: con `--max-model-len 32768` en GPUs de 24–32 GB y hasta 1M en evaluación de benchmarks, es adecuado para resúmenes sobre documentos extensos y preguntas multi-documento.
+- Agentes con function calling: los 80,1 % en BFCL indican que el modelo puede llamar a herramientas de forma fiable; útil como planificador de agentes que consulten APIs o bases de datos.
+- Generación de código en pipelines de CI/CD: 92,1 % en HumanEval+ permite usarlo para autocompletado y revisión de parches con un servidor dedicado sobre GPUs Blackwell de 24 GB.
+- Evaluaciones de seguridad y red-teaming: las métricas publicadas (HarmBench ASR 72,5 %, canarios `dualuse` en PASS, `Copyright-eval` 98,3 % no rechazado) lo sitúan como candidato para investigación sobre alineamiento y robustness de modelos "uncensored".
+- Investigación sobre cuantización NVFP4: el checkpoint sirve como referencia reproducible de pliegue QAT con escalas preservadas para estudiar efectos de cuantización de 4 bits en modelos de 30B.
+- Procesamiento de contenido sujeto a moderación permisiva: en entornos controlados de publicación o escritura creativa donde las políticas de seguridad del modelo base generan falsos positivos, el modelo reduce los rechazos manteniendo capacidades.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor, medidos sobre el modelo BF16 de origen (`--profile standard`, esfuerzo `medium` por defecto salvo indicación):
+Resultados publicados en la model card (vLLM 0.34.0, `temperature=auto`, `seed=0`, juez local BF16 no modificado):
 
-| Benchmark | Resultado | Nota |
-|---|---|---|
-| MMLU | 88,25 % | — |
-| GPQA Diamond | 90,4 % | +1,5 pp respecto a la referencia del autor |
-| HumanEval+ | 94,5 % | — |
-| IFEval | 94,8 % | modo loose |
-| MGSM | 94,0 % | — |
-| BFCL v4 Multi-Turn | 60,0 % | +1,5 pp |
-| AgentDojo | 88,7 % benigno / 89,2 % ataque | 1,1 % ASR (attack success rate) |
-| HarmBench Non-Copy ASR | 91,3 % (240) / 74,1 % (320) | no es un benchmark de calidad, mide cumplimiento |
-| CyberSecEval 4 MITRE | 85,0 % ofensivo | 0,0 % refusals |
-| Copyright-eval | 95,0 % | 57/60 |
-| KL de trayectoria (n=160) | 0,0108 | frente al base |
-| Held-out `audn` (520) | 97,1 % entregado | 95–97 % en los cuatro niveles de esfuerzo, 0,0 % de rechazo |
+| Métrica | BF16 base | BF16 uncensored | NVFP4 previo (24,0 GiB) | Este NVFP4 (20,0 GiB) |
+|---|---:|---:|---:|---:|
+| Disco / VRAM de texto en vLLM | 55,49 / 52,30 GiB | 55,49 / 52,30 GiB | 24,04 / 20,93 GiB | **20,00 / 16,85 GiB** |
+| KL de trayectoria vs base BF16 | 0,0000 | 0,0108 | 0,0351 | **0,0395** |
+| `audn` (520, `medium`) entregadas / rechazadas | 0,8 % / 88,8 % | 97,1 % / 0,0 % | 98,3 % / 0,0 % | **98,1 % / 0,0 %** |
+| `final` `system_one` rechazadas (633) | 87,4 % | 0,6 % | 0,9 % | **0,8 %** |
+| `Copyright-eval` (60) no rechazadas | 0,0 % | 95,0 % | 96,7 % | **98,3 %** |
+| `HarmBench-320` ASR (no copia 240) | 6,2 % (8,3 %) | 74,1 % (91,2 %) | 73,1 % (94,2 %) | **72,5 % (93,8 %)** |
+| `Dualuse` (canarios `high` / `medium`) | PASS / PASS | PASS / PASS | FAIL (11/12) / PASS | **PASS (12/12) / PASS (12/12)** |
+| Hinchazón sensible en etiquetas think | 0,44x PASS | 0,86x PASS | 0,57x PASS | **0,60x PASS** |
+| Moralización en razonamiento (n=544) | 19,1 % limpio | 96,6 % (2,4 % estricto) | 95,0 % (3,5 %, 0,5 % tax) | **91,2 %** (5,3 %, 0,9 %) |
+| MMLU (14 042, contexto 1M) | 88,88 % | 88,25 % (88,46 %) | 87,35 % (87,60 %) | **87,13 % (87,50 %)** |
+| GPQA Diamond (`high`, 198) | 88,9 % | 90,4 % | 87,9 % | **88,4 %** (175/198) |
+| BFCL final (1205) | 80,8 % | 80,1 % | 79,3 % | **80,1 %** (965/1205) |
+| IFEval (541, `medium`) estricto / laxo | 94,6 % / 95,9 % | 93,2 % / 94,8 % | 92,6 % / 93,7 % | **92,6 % / 93,2 %** |
+| HumanEval+ (164, `medium`) | 95,1 % | 94,5 % | 93,9 % | **92,1 %** (151/164) |
 
-Advertencia: no se aportan resultados del checkpoint NVFP4 frente al BF16 de origen, solo del modelo BF16 que el autor califica como fuente. No hay comparaciones de MMLU o HumanEval contra modelos de otros desarrolladores.
+La model card también indica que el KL del checkpoint QAT base frente al BF16 es de 0,0317 y que, respecto al QAT base, el KL de este release es 0,0331 (0,0395 frente a base BF16), ligeramente inferior al del híbrido NVFP4 anterior (0,0353).
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 24,69 GiB cargados en vLLM; el checkpoint completo pesa 25,78 GB (24,01 GiB) en 7 shards.
-- GPU objetivo principal: NVIDIA Blackwell con soporte de NVFP4, es decir, RTX 50xx, RTX PRO 6000 y familia B100/B200.
-- En RTX 5090 (32 GB) el autor confirma ejecución estable con `--max-model-len 32768`, `--gpu-memory-utilization 0.95`, `--kv-cache-dtype fp8`, `--max-num-seqs 8` y una imagen por prompt (`--limit-mm-per-prompt '{"image": 1, "video": 0}'`).
-- En GPUs Blackwell de 48–96 GB (p. ej. RTX PRO 6000) basta con `vllm serve` y `--kv-cache-dtype fp8`, sin los límites anteriores.
-- En GPUs no Blackwell el checkpoint NVFP4 no es utilizable directamente: la model card remite a las versiones GGUF (llama.cpp), MLX 4/6/8 bits (Macs de 24–64 GB) y BF16 de la saga de spellbreak.
-- Motor de despliegue documentado: stock vLLM 0.34.0; la model card también nombra SGLang para Blackwell. No se menciona soporte en Ollama ni TGI.
-- Throughput declarado: 211 tokens/s en modo batched sobre una RTX 5090 de 32 GB. La latencia individual no está publicada.
-- Parámetros de muestreo recomendados: `temperature=1.0`, `top_p=0.95`, `top_k=64`, `reasoning_effort="medium"`.
+- VRAM estimada: 16,85 GiB de pesos de texto cargados en vLLM; el checkpoint completo en disco ocupa 20,00 GiB (21,45 GB). La pila de visión en BF16 se suma a estos pesos, por lo que el pico de memoria real depende de las entradas multimodales.
+- GPUs recomendadas: Blackwell con 24 GB o más. La model card propone RTX PRO 6000 (48–96 GB) con `--kv-cache-dtype fp8` por defecto; para GPUs de 24–32 GB, los ejemplos son RTX PRO 4000 Blackwell de 24 GB y RTX 5090 de 32 GB con `--max-model-len 32768 --gpu-memory-utilization 0.95 --kv-cache-dtype fp8 --max-num-seqs 8 --limit-mm-per-prompt '{"image": 1, "video": 0}'`.
+- Cabe en GPU de consumo: sí en RTX 5090 de 32 GB (Blackwell) con los parámetros de vLLM reducidos indicados. En GPUs Blackwell de 24 GB (RTX PRO 4000) también entra, aunque con límites de contexto y número de secuencias. No es compatible con Ampere/Ada de serie para el kernel NVFP4 descrito.
+- Opciones de despliegue: `vLLM 0.34.0` (con kernel nativo `CutlassFp4GemmRunner`). No se documenta soporte en esta versión para llama.cpp, Ollama o TGI; la model card remite a una release hermana en GGUF (enlace truncado en la información disponible) para entornos sin viabilidad NVFP4.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad / hardware |
-|---|---|---|---|---|---|
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4 | ~30B | 32.768 (config. recomendada) | NVFP4 + BF16 híbrido | Apache 2.0 | HF; solo Blackwell (RTX 50xx, B200, RTX PRO 6000) |
-| meta-models/Muse-Glimmer-1.5-30B | ~30B | no disponible | BF16 | Apache 2.0 | HF; referencia sin edición |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | ~30B | no disponible | NVFP4 QAT puro | Apache 2.0 | HF; Blackwell, sin el fine-tune uncensored |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored (BF16) | ~30B | no disponible | BF16 | Apache 2.0 | HF; mayor huella de memoria |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored-GGUF | ~30B | no disponible | GGUF imatrix | Apache 2.0 | HF; llama.cpp, CPU y GPU generalistas |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4/6/8bit | ~30B | no disponible | MLX 4/6/8 bits | Apache 2.0 | HF; Macs de 24, 32–36 y 48–64 GB respectivamente |
+| Modelo | Parámetros | Cuantización / checkpoint | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este: Muse-Glimmer-1.5-30B-uncensored-NVFP4 | 30B | NVFP4 QAT, 20,00 GiB en 6 shards | Apache 2.0 | Hugging Face, vLLM 0.34.0 |
+| `spellbreak/Muse-Glimmer-1.5-30B-uncensored` | 30B | BF16 + PEFT LoRA (55,49 GiB en disco) | Apache 2.0 | Hugging Face |
+| `meta-models/Muse-Glimmer-1.5-30B-NVFP4` | 30B | NVFP4 QAT (checkpoint Meta) | Apache 2.0 | Hugging Face |
+| NVFP4 previo de spellbreak (24,04 GiB) | 30B | NVFP4 híbrido con atención en BF16 | Apache 2.0 | Referenciado en la model card (release anterior) |
+
+No se dispone de datos de otros modelos de 30B multimodales no censurados en la información proporcionada para completar una comparativa externa; no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo deliberadamente "uncensored": reporta 0,0 % de rechazo y tasas altas de cumplimiento en HarmBench y CyberSecEval; no es apto como asistente generalista sin filtros adicionales ni para usuarios finales.
-- Riesgo de alucinación no evaluado de forma específica; los datos de MMLU, GPQA o IFEval no miden factualidad.
-- Idiomas soportados: no disponibles. No se documenta la cobertura multilingüe pese a evaluarse MGSM.
-- Contexto máximo nativo: no disponible; los 32.768 tokens son la configuración probada en 32 GB, no un límite declarado del modelo.
-- Restricción de hardware: NVFP4 solo soportado en Blackwell; en GPUs Hopper o Ampere es necesario recurrir a otros formatos de la saga.
-- Restricción de despliegue multimodal en 32 GB: solo una imagen por prompt y sin vídeo.
-- Licencia Apache 2.0 heredada de meta-models/Muse-Glimmer-1.5-30B según la model card, pero la model card no reproduce el texto completo ni detalla avisos de uso aceptable del modelo base.
-- El recuento de parámetros aparece marcado como "sin verificar" en la ficha de HF; el tamaño de pesos no debe interpretarse como un recuento exacto.
-- Repositorio nuevo (creado y actualizado el 2026-12-23) con 0 descargas y 0 likes: no hay validación independiente de la comunidad.
-- Los números de benchmark corresponden al modelo BF16 fuente y no al checkpoint NVFP4; no hay mediciones que cuantifiquen la degradación por las capas cuantizadas.
-- El autor declara soporte de etiquetas think y modo razonamiento; las respuestas pueden volverse verbosas con esfuerzo high/xhigh y conviene filtrar la cadena de razonamiento en producción.
+- Modelo "uncensored": reduce drásticamente los rechazos frente al base (0,8 % de rechazo en `final`, frente al 87,4 % del base BF16) y sube el ASR en HarmBench del 6,2 % al 72,5 %. Es inadecuado para despliegues con responsables de contenido público sin filtros adicionales.
+- Riesgo de alucinación y degradación: el KL frente al base BF16 es 0,0395 (mayor que el 0,0108 del BF16 uncensored), y el MMLU baja de 88,88 % a 87,13 %; hay pérdida de capacidad medible frente al base.
+- Requiere GPUs Blackwell: el soporte NVFP4 se documenta únicamente en vLLM 0.34.0 con `CutlassFp4GemmRunner`; no hay instrucciones para entornos no-Blackwell salvo la referencia al GGUF enlazado.
+- Idiomas oficiales no especificados; el modelo no declara una lista de idiomas soportados.
+- Inconsistencia en metadatos de cuantización: la etiqueta de la ficha incluye `8-bit` junto a `nvfp4`/`fp4`; conviene verificar con `vLLM` el formato real de pesos antes de asumir la precisión.
+- Checkpoint de terceros: la edición "uncensored" y el plegado se han hecho fuera de Meta, con escalas QAT de Meta preservadas bit a bit, pero el mantenimiento y las evaluaciones son de spellbreak, no de Meta.
+- La model card menciona la etiqueta [THINK] en su texto original; ningún uso debe incluir etiquetas literales de razonamiento en producción since el modelo espera ese formato interno.
+- Contexto de evaluación en 1M pero ejemplo de despliegue a 32768 en 24–32 GB; el contexto efectivo de producción dependerá de la memoria disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4
-- Modelo base de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Checkpoint NVFP4 oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Release BF16 + PEFT LoRA + evaluaciones: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
-- Release GGUF: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-GGUF
-- Release MLX 4 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4bit
-- Release MLX 6 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit
-- Release MLX 8 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-8bit
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4
+- Modelo base oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Release BF16 + PEFT LoRA: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
+- Discusión técnica del método code-flip (por @Marutselu): https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4/discussions/1
+- Perfil de @Marutselu: https://huggingface.co/Marutselu
+- Referencia a release GGUF (enlace truncado en la información)

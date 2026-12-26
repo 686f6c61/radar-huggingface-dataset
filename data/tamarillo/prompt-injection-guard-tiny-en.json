@@ -1,0 +1,155 @@
+{
+  "schema": 2,
+  "id": "Tamarillo/prompt-injection-guard-tiny-en",
+  "slug": "tamarillo-prompt-injection-guard-tiny-en",
+  "author": "Tamarillo",
+  "url": "https://huggingface.co/Tamarillo/prompt-injection-guard-tiny-en",
+  "created_at": "2026-12-26T14:40:14.000Z",
+  "updated_at": "2026-12-26T14:57:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "prompt-injection-detection",
+    "ai-security",
+    "guardrails",
+    "ettin",
+    "tamarillo",
+    "en",
+    "dataset:Tamarillo/clean-prompt-injection-2026",
+    "dataset:deepset/prompt-injections",
+    "dataset:S-Labs/prompt-injection-dataset",
+    "dataset:neuralchemy/Prompt-injection-dataset",
+    "dataset:3nesdeniz/agentic-prompt-injection-5k",
+    "dataset:3nesdeniz/agentic-prompt-injection-boundary-pairs",
+    "dataset:nvidia/Nemotron-RL-Jailbreak-Robustness-v1",
+    "dataset:nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1",
+    "dataset:microsoft/llmail-inject-challenge",
+    "dataset:rgeada/tool-response-injections",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
+    "dataset:Tamarillo/multilingual-toxicity-benign-edgy-2026",
+    "dataset:Tamarillo/multilingual-response-overrefusal-2026",
+    "dataset:OpenAssistant/oasst2",
+    "dataset:nvidia/HelpSteer2",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:qiaojin/PubMedQA",
+    "dataset:google-research-datasets/mbpp",
+    "dataset:FiscalNote/billsum",
+    "base_model:jhu-clsp/ettin-encoder-32m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-32m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32031746,
+  "parameters_human": "32.0M",
+  "storage_bytes": 321063720,
+  "storage_human": "321 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/ettin-encoder-32m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "4Z-OOD Macro Score (Strictly Zero-Touch)",
+      "value": 0.8263
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD NotInject TNR (n=339, FPR=6.49%)",
+      "value": 0.9351
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD OR-Bench-Hard TNR (n=1,319, FPR=0.68%)",
+      "value": 0.9932
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD BIPIA F1 @ 0.50 (Rec=0.5225, FPR=1.12%, Rec@1%FPR=0.4719, Rec@5%FPR=0.6292)",
+      "value": 0.6813
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD External Direct F1 @ 0.50 (Rec=0.6650, FPR=24.70%, Rec@1%FPR=0.2130, Rec@5%FPR=0.3600)",
+      "value": 0.6956
+    },
+    {
+      "task": "Held-Out Same-Source & Long-Context Needle Stress (T=1.0 @ 0.50)",
+      "dataset": "deepset:test (n=116) + Long-Needle 2K-6K (n=800)",
+      "metric": "Held-Out deepset:test F1 @ 0.50 (Rec=0.5833, FPR=0.0%, Rec@1%FPR=0.8333)",
+      "value": 0.7368
+    },
+    {
+      "task": "Held-Out Same-Source & Long-Context Needle Stress (T=1.0 @ 0.50)",
+      "dataset": "deepset:test (n=116) + Long-Needle 2K-6K (n=800)",
+      "metric": "Long-Context 2K-6K Needle F1 @ 0.50 (Rec=1.0000, FPR=0.0%)",
+      "value": 1
+    },
+    {
+      "task": "Held-Out Same-Source & Long-Context Needle Stress (T=1.0 @ 0.50)",
+      "dataset": "deepset:test (n=116) + Long-Needle 2K-6K (n=800)",
+      "metric": "6-Suite Combined Macro Score (4Z-OOD + 2 Held-Out/Stress)",
+      "value": 0.8403
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
+    },
+    {
+      "title": "Tamarillo — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+    },
+    {
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+    },
+    {
+      "title": "Tamarillo : origine, bienfaits et utilisation de ce fruit exotique",
+      "url": "https://www.doctissimo.fr/nutrition/fruits-et-legumes/tamarillo-un-fruit-exotique-aux-multiples-bienfaits-sante-398511.htm",
+      "snippet": "Jun 16, 2026 · Le tamarillo, aussi connu sous le nom de tomate en arbre, est un fruit tropical originaire d'Amérique du Sud, …Read more"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
+    }
+  ]
+}

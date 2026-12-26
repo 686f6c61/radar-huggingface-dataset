@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "yamura4/tijdmachine-195m",
+  "slug": "yamura4-tijdmachine-195m",
+  "author": "yamura4",
+  "url": "https://huggingface.co/yamura4/tijdmachine-195m",
+  "created_at": "2026-12-21T22:05:00.000Z",
+  "updated_at": "2026-12-26T14:22:14.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "tijdmachine",
+    "dutch",
+    "historical-dutch",
+    "middle-dutch",
+    "era-conditioned",
+    "custom-code",
+    "text-generation",
+    "nl",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 195075840,
+  "parameters_human": "195.1M",
+  "storage_bytes": 918480904,
+  "storage_human": "918 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Withermen/Raceamo-SVG-20M-Mini",
+  "slug": "withermen-raceamo-svg-20m-mini",
+  "author": "Withermen",
+  "url": "https://huggingface.co/Withermen/Raceamo-SVG-20M-Mini",
+  "created_at": "2026-12-26T19:55:08.000Z",
+  "updated_at": "2026-12-26T19:55:20.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "raceamo_svg_20m_mini",
+    "svg",
+    "icon-generation",
+    "vector-graphics",
+    "text-to-svg",
+    "ui-icons",
+    "compact-model",
+    "pytorch",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20358656,
+  "parameters_human": "20.4M",
+  "storage_bytes": 40725760,
+  "storage_human": "41 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`mradermacher/interpres-9b-v1-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `interpres-9b-v1`, publicado originalmente por el usuario `julioalonzom` en Hugging Face. El repositorio lo mantiene `mradermacher`, un autor conocido por generar y distribuir versiones cuantizadas de modelos abiertos para su uso en motores de inferencia local como llama.cpp, Ollama o LM Studio.
+Interpres-9b-v1-GGUF es la version cuantizada en formato GGUF del modelo Interpres-9b-v1, un modelo de traduccion especializado en latin, escolastica, filosofia y teologia, desarrollado originalmente por julioalonzom y cuantizado por mradermacher. El modelo base parte de la familia Qwen3.5 y ha sido ajustado (fine-tuning) para tareas de traduccion entre latin e ingles, con un enfoque claro en textos academicos y historicos de tradicion escolastica.
 
-El modelo base cuenta con 8.953.803.264 parametros (aproximadamente 9.000 millones), lo que lo situa en la categoria de modelos de ~9B, un tamano habitual para despliegue en GPU de consumo con cuantizacion. El repositorio ocupa 23,3 GB e incluye 12 variantes de cuantizacion distintas, desde Q2_K hasta Q8_0 y x-f16.
+El paquete GGUF, publicado el 23 de diciembre de 2026, incluye 12 variantes de cuantizacion estaticas que van desde 4,0 GB (Q2_K) hasta 18,0 GB (f16), lo que facilita su despliegue en hardware de consumo mediante llama.cpp, Ollama o vLLM. Con 8.953.803.264 parametros (aproximadamente 9B), el modelo ofrece un equilibrio entre calidad de traduccion y requisitos de memoria.
 
-La relevancia de esta ficha radica en que permite ejecutar el modelo `interpres-9b-v1` en hardware modesto mediante cuantizacion, aunque la informacion disponible sobre el modelo original (arquitectura, entrenamiento, licencia, idiomas y benchmarks) es muy limitada: la model card del repositorio GGUF solo remite al modelo base sin aportar detalles tecnicos adicionales.
+Su relevancia actual radica en que cubre un nicho poco atendido por los modelos generalistas: la traduccion fiable de latin filosofico y teologico, un dominio donde los LLM genericos suelen fallar por falta de corpus especializado y terminologia tecnica precisa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer (base Qwen3.5, fine-tuned) |
 | Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas de un modelo base en formato HF) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | la (latin), en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (original en transformers/Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base `julioalonzom/interpres-9b-v1`: no consta si es un transformer denso, un MoE o una arquitectura hibrida. Los metadatos del repositorio GGUF indican que la conversion se realizo desde el formato Hugging Face (`convert_type: hf`) con `quantize_version: 2` y `output_tensor_quantised: 1`, lo que confirma que se trata de cuantizaciones estaticas generadas con el flujo habitual de llama.cpp.
+El modelo se basa en la arquitectura Qwen3.5, un transformer de aproximadamente 9B de parametros, sobre el que se ha realizado un fine-tuning especifico para traduccion latin-ingles y dominios de escolastica, filosofia y teologia. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas. La unica referencia disponible es el enlace al modelo base, por lo que cualquier detalle sobre entrenamiento debe consultarse en el repositorio original.
+El proceso de cuantizacion lo ha realizado mradermacher generando cuantizaciones estaticas (no ponderadas por imatrix, segun indica el propio autor). La cuantizacion se ha producido con convert_type hf y output_tensor_quantised, lo que indica una conversion estandar desde los pesos originales en formato Hugging Face a GGUF para su uso con llama.cpp y ecosistemas compatibles. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` del repositorio indica que el modelo esta orientado a dialogos.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse mediante APIs compatibles con el formato de Hugging Face.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Traduccion especializada entre latin e ingles en el ambito de la escolastica, la filosofia y la teologia.
+- Generacion de texto conversacional (etiqueta conversational en el Hub).
+- Ajuste fino para terminologia academica y textos historicos.
+- Compatibilidad con tool calling segun el ecosistema Qwen3.5 (no confirmado explicitamente en la model card).
+- Soporte de despliegue mediante vLLM y endpoints compatibles (etiqueta endpoints_compatible).
+- Capacidades multilingues limitadas a latin e ingles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional local: gracias a las cuantizaciones GGUF, el modelo puede ejecutarse en un portatil o estacion de trabajo con GPU de consumo mediante llama.cpp u Ollama, gestionando conversaciones multi-turno sin conexion a internet.
-- Prototipado rapido de chatbots: el tag `conversational` y la compatibilidad con endpoints permiten integrar el modelo en un backend de pruebas para validar flujos de dialogo antes de pasar a un modelo mayor.
-- Despliegue en entornos con recursos limitados: las variantes Q2_K a Q4_K_M reducen el peso a unos pocos GB, lo que permite servirlo en servidores sin GPU dedicada (inferencia en CPU).
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion, lo que permite medir el compromiso entre calidad y velocidad para elegir la variante adecuada en produccion.
-- Generacion de texto en pipelines offline: al ser un formato GGUF autocontenido, puede integrarse en herramientas de escritorio o scripts de procesamiento por lotes sin dependencias de servicios en la nube.
-- Investigacion sobre modelos de ~9B: util como punto de partida para estudios de eficiencia de cuantizacion o para comparar el comportamiento de un modelo de 9B frente a alternativas de la misma escala.
+- Traduccion de summas y tratados escolasticos: el modelo esta ajustado para traducir latin filosofico-teologico a ingles, lo que resulta util para investigadores que digitalizan y traducen corpus medievales.
+- Edicion academica de textos patristicos: permite obtener borradores de traduccion de pasajes complejos que luego un especialista revisa, acelerando el trabajo editorial.
+- Herramientas de estudio para estudiantes de latin avanzado: integrado en una interfaz web o CLI, puede ofrecer traducciones comentadas de pasajes de Tomas de Aquino, Duns Escoto o Suarez.
+- Creacion de corpus paralelos latin-ingles: el modelo puede generar pares alineados para entrenar o evaluar otros sistemas de traduccion en el dominio escolastico.
+- Digitalizacion de bibliotecas historicas: en pipelines de OCR y transcripcion, el modelo traduce automaticamente fragmentos latinos para facilitar su catalogacion y busqueda.
+- Asistentes de investigacion en humanidades digitales: integrado via vLLM con una API compatible con OpenAI, puede servir a aplicaciones que consultan fuentes latinas y devuelven traducciones contextualizadas.
+- Traduccion inversa ingles-latin para ejercicios y composicion: util en entornos docentes para generar versiones latinas de referencia a partir de textos en ingles.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de 9B y la cuantizacion):
-  - Q2_K: ~3,5-4 GB
-  - Q3_K_M / Q3_K_S: ~4,5-5 GB
-  - Q4_K_M / Q4_K_S / IQ4_XS: ~5,5-6,5 GB
-  - Q5_K_M / Q5_K_S: ~6,5-7,5 GB
-  - Q6_K: ~7,5-8,5 GB
-  - Q8_0: ~9,5-10 GB
-  - x-f16: ~18 GB
-- GPU recomendadas: no hay datos especificos del modelo; por tamano, una RTX 4090 (24 GB) puede ejecutar cualquier cuantizacion, una RTX 3060/4060 Ti (8-16 GB) puede con Q4_K_M o Q5_K_M, y una A100/H100 no es necesaria salvo para x-f16 o lotes grandes.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; tambien servidores compatibles con GGUF como llama.cpp server o text-generation-webui.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~4 GB, Q4_K_M ~5,8 GB, Q8_0 ~9,6 GB, f16 ~18 GB. Hay que anadir el overhead de contexto KV cache.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4_K_M y superiores; RTX 4090 (24 GB) para Q8_0 o f16; A100/H100 para despliegues de alta concurrencia.
+- Cabe en GPU de consumo: si, en GTX/RTX con 8 GB o mas usando Q4_K_S o Q4_K_M; en 6 GB con Q3_K_M o Q2_K (calidad reducida).
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (etiqueta vllm y endpoints_compatible), transformers con pesos originales, TGI no documentado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparativa fiable. Como referencia de categoria (modelos de ~9B en GGUF), podrian considerarse alternativas como Qwen2.5-7B-Instruct, Llama-3.1-8B-Instruct o Mistral-7B-Instruct, pero no hay informacion suficiente para comparar parametros, contexto, rendimiento ni licencia con `interpres-9b-v1`.
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
+|---|---|---|---|---|---|
+| interpres-9b-v1-GGUF | ~9B | no disponible | Apache 2.0 | Traduccion latin/escolastica | GGUF en HF |
+| Qwen3.5 base (9B) | ~9B | no disponible | Apache 2.0 | Generico multilingue | HF |
+| Modelos de traduccion genericos (p. ej. NLLB, M2M) | variables | no disponible | variables | Traduccion general | HF |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| interpres-9b-v1 (GGUF) | ~9B | no disponible | no disponible | Hugging Face (mradermacher) |
-| Alternativas de ~7-9B | ~7-9B | no disponible | variable | Hugging Face |
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada. La principal ventaja de interpres-9b-v1 es su especializacion en latin escolastico, dominio donde los modelos generalistas suelen tener menor cobertura.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber model card tecnica del modelo base, no se documentan sesgos.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas, no es posible cuantificar el riesgo.
-- Limitaciones de contexto o idioma: no disponible; no se declaran idiomas ni longitud de contexto.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada en el repositorio, por lo que debe verificarse en el modelo base `julioalonzom/interpres-9b-v1` antes de cualquier uso comercial.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad; las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad; y la ausencia de informacion sobre el modelo base impide garantizar su comportamiento en tareas criticas.
+- Sesgos conocidos: no documentados por el autor; al estar entrenado sobre corpus filosofico-teologico, puede presentar sesgos hacia terminologia escolastica dominante.
+- Riesgo de alucinacion: como todo LLM, puede inventar traducciones o interpretaciones en pasajes ambiguos o poco representados en el corpus de entrenamiento.
+- Limitaciones de contexto o idioma: la model card no especifica longitud de contexto; el modelo solo declara soporte para latin e ingles, sin garantias para otras lenguas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5 si se redistribuye.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K_M estan marcadas como de calidad reducida por el propio cuantizador; para produccion se recomienda Q4_K_M o superior. No hay cuantizaciones ponderadas por imatrix disponibles a la fecha, lo que puede afectar ligeramente la calidad en cuantizaciones bajas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/interpres-9b-v1-GGUF
 - Modelo base: https://huggingface.co/julioalonzom/interpres-9b-v1
+- Lista conveniente de descargas: https://hf.tst.eu/model#interpres-9b-v1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

@@ -1,107 +1,88 @@
 # ebfio/GLM-5.4-Steered-FLARE
 
 ## Resumen
+GLM-5.4-Steered-FLARE es un core de inferencia empaquetado por el usuario ebfio para ejecutar el modelo multimodal GLM-5.4 (754B, arquitectura Loop Transformer) en una única GPU NVIDIA GB300 Blackwell Ultra (SM103). El repositorio combina los pesos cuantizados en NVFP4, kernels CUDA compilados específicamente y grafos de ejecución capturados, por lo que no es un modelo en formato safetensors convencional, sino un artefacto preparado para el runtime Flare.
 
-GLM-5.4-Steered-FLARE es un runtime core empaquetado para el modelo GLM-5.4 de Z.ai (754.000 millones de parámetros, arquitectura GlmLoop de tipo Loop Transformer) en su variante cuantizada a NVFP4 por RadixArk. Lo publica el usuario ebfio bajo licencia MIT y no es un conjunto de pesos estándar: es un paquete de inferencia para NVIDIA Flare (hyperflare-inference v0.7.7) con pesos, kernels CUDA compilados para SM103 y grafos de ejecución capturados, pensado exclusivamente para una GPU NVIDIA GB300 Blackwell Ultra con memoria Grace unida por NVLink-C2C.
+Sobre la base de RadixArk/GLM-5.4-NVFP4, incluye cuantización dinámica 4-over-6 NVFP4 para los expertos MoE, un `lm_head` en BF16 de precisión completa y proyecciones densas en MXFP8. Añade además un sidecar de "activation steering" (v4) activable en tiempo de ejecución por petición, que con `steering_scale = 0.0` produce salidas idénticas a las del modelo original y con `steering_scale = 1.0` modula el comportamiento hacia una mayor tasa de cumplimiento de peticiones, manteniendo los guardrails en la capa L105.
 
-Su rasgo diferencial es el "steering" de activaciones conmutado en tiempo de ejecución: un mismo archivo `.core` sirve tanto el modelo stock bit-exacto (steering_scale = 0.0) como una variante "abliterated" con guardrails L105 de salida temprana (steering_scale = 1.0), con cualquier valor intermedio en [0.0, 1.0], por petición y sin VRAM adicional ni recarga. Incluye además un drafter especulativo DFlash2 de Inferact (5 capas, k = 7) y una caché de prefijo en CPU (Selene ZKV1) de 64 GiB en DRAM Grace.
-
-El modelo está en fase "Text-Only v1": se excluye `model.visual.*` y no hay soporte de visión, vídeo ni 3D mRoPE todavía. El repositorio principal ocupa 0,0 GB (solo tarjeta índice, licencia y sidecar de 1,49 MB); los pesos reales están en la rama `gb300`, con un tamaño de paquete de 449,93 GiB.
+El modelo es relevante porque demuestra la inferencia de un modelo multimodal de 754B con contexto nativo de 1.048.576 tokens en hardware de estación de trabajo DGX Station GB300, con 214.784 tokens de KV residentes en VRAM y hasta 8.747 tok/s en prefill. La licencia MIT facilita la experimentación, siempre que se disponga del hardware y del binario Flare para aarch64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlmLoop Loop Transformer: 106 capas virtuales a partir de 78 capas físicas (26 Prelude + 28 Loop x 2 ciclos + 24 Coda), MoE con 256 expertos enrutados top-8 + 1 experto compartido, 21 indexadores DSA completos / 57 compartidos, Dual-Bank W = 128 SWA en ciclo 1 |
-| Parametros totales | 754.000 millones (754B) |
-| Parametros activos | no disponible (top-8 de 256 expertos enrutados + 1 compartido; no se indica el recuento exacto de parámetros activos) |
-| Longitud de contexto | 1.048.576 tokens nativos (capacidad KV activa: 383.616 en VRAM, 19,6 GiB + 664.960 en RAM Grace, 33,4 GiB) |
-| Tipos de cuantizacion | NVFP4 (ModelOpt W4A4, group_size = 16) para los pesos; MXFP8 en el drafter DFlash2; caché de prefijo ZKV1 sin pérdida en CPU |
-| Idiomas soportados | no disponible |
+| Arquitectura | `GlmLoop` Loop Transformer (multimodal, vision + video) |
+| Parametros totales | 754B (según la información del repo; no detalla el desglose exacto) |
+| Parametros activos | 256 expertos enrutados top-8 + 1 experto compartido (no se indica el número de parámetros activos) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | NVFP4 dinámico 4-over-6 (MoE), MXFP8 (proyecciones densas y expert compartido), BF16 (`lm_head`) |
+| Idiomas soportados | No disponibles (los sidecar y benchmarks mencionan EN↔ZH) |
 | Licencia | MIT |
-| Formato de pesos | Runtime core propietario de Flare (`.core`, 84 archivos core + 4 meta, máximo 6,37 GB por archivo); incompatible con Transformers, vLLM, SGLang y llama.cpp |
+| Formato de pesos | Core propietario de Flare (pesos + kernels CUDA compilados + grafos CUDA capturados); no compatible con Transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
+El modelo base es GLM-5.4, un Loop Transformer con 106 capas virtuales derivadas de 78 capas físicas (26 Prelude + 28 Loop × 2 ciclos + 24 Coda). Incorpora 256 expertos enrutados con top-8 y un experto compartido, 21 indexadores DSA completos y 57 compartidos, y en el ciclo 1 emplea Dual-Bank `W = 128` SWA con fusión LSE en FP32 exacta mediante `log2` en Bank-A y puertas de amortiguación por token. El módulo `model.visual.*` implementa un ViT con 3D mRoPE de configuración `[8, 12, 12]` y soporte nativo de vídeo MP4/NVDEC.
 
-La arquitectura subyacente es GlmLoop, un Loop Transformer de Z.ai en el que 78 capas físicas se despliegan en 106 capas virtuales mediante dos ciclos de recirculación sobre un bloque Loop de 28 capas. El bloque MoE usa 256 expertos enrutados con top-8 más un experto compartido, y el mecanismo de atención combina 21 indexadores DSA completos con 57 compartidos. En el ciclo 1 se aplica un Dual-Bank con ventana deslizante W = 128 y una fusión LSE exacta en FP32 con `log2` sobre el banco A, junto con compuertas de amortiguación por token. El contexto nativo declarado es de 1.048.576 tokens.
-
-Sobre el modelo base se aplica cuantización ModelOpt NVFP4 W4A4 (group_size = 16) de RadixArk, y se añade un drafter especulativo DFlash2 de Inferact: 5 capas, k = 7, difusión en bloque paralela adaptativa en MXFP8. El steering de activaciones v3.5 (context-gated, con enfoque de enrutador MoE y guardrails de salida temprana L105) procede de la técnica WARMIND de JCartu y se adapta a los 106 slots virtuales de GlmLoop (slots 54..81 para bases y compuertas del ciclo 1, 23 slots de enfoque ciclo 1/Coda, 3 herramientas de guardrail en L105). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La cuantización parte de RadixArk/GLM-5.4-NVFP4 (generada con ModelOpt) y se reempaqueta para el runtime Flare con cuantización dinámica 4-over-6 NVFP4 en los expertos MoE mediante kernels CuTe-DSL en línea, `lm_head` en BF16 y proyecciones densas en MXFP8. El dorso de aceleración aprovecha el drafter DFlash2 (Inferact/GLM-5.4-DFlash2), una red de 5 capas con `k = 7` en MXFP8, y grafos de decodificación de bloques adaptativos. Para el KV cache se combinan 214.784 tokens puros en VRAM (9,6 GiB) y 833.792 tokens adicionales en memoria Grace (37,0 GiB) mediante CUDA VMM con autoextensión. En cuanto al steering, el sidecar v4 contiene 57 slots (Cycle-0, Cycle-1 y Coda), biorroyecciones de rango 1 con ortogonalización EN↔ZH y de código, y delta cero en `router_bias`. En las pruebas declaradas sobre JailbreakBench/JBB-Behaviors (n=100 auditados manualmente) se reporta 74% de cumplimiento, 14% de rechazo duro, 0/100 de deriva CJK de EN a ZH, 0/100 de salidas vacías y 10/10 de paridad en matemáticas y código benignos.
 
 ## Capacidades
-
-- Generación de texto en modo solo texto (text -> text); visión, vídeo y 3D mRoPE están excluidos en esta v1.
-- Razonamiento y matemáticas, con un modo "steered math" medido a 61,06 tok/s con 5,89 tok/step.
-- Modo dual conmutable por petición: stock bit-exacto (steering_scale = 0.0) o abliterated con guardrails (steering_scale = 1.0), y cualquier valor continuo en [0.0, 1.0].
-- Tres guardrails de precisión en tiempo de ejecución con salida temprana en L105, activables bajo demanda.
-- Decodificación especulativa con DFlash2 (aceptación media de 4,73 ± 0,77 tok/step, rango 3,67–5,72).
-- Caché de prefijo sin pérdida en CPU (Selene ZKV1, 64,0 GiB en DRAM Grace) con aislamiento automático por bits de `core_parameters` y pool NVMe opcional mediante `selene-manager`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto multimodal con entrada de imagen y vídeo (pipeline `image-text-to-text`).
+- Soporte nativo de vídeo MP4 con decodificación NVDEC.
+- Atención de contexto largo de hasta 1.048.576 tokens con gestión automática VRAM + Grace RAM.
+- Razonamiento multi-turno y decodificación especulativa con drafter DFlash2.
+- Log-probabilidades de prompt verificadas por teacher-forcing (`4× SCORED_PREFILL`) para calibración de logprobs.
+- Steering de activaciones activable en tiempo de ejecución por petición (`steering_scale` de 0.0 a 1.0) con guardrails L105.
+- Tool calling y function calling: la model card menciona su mejora por el `lm_head` en BF16, pero no detalla el protocolo implementado.
+- Soporte de idiomas: los tests del sidecar cubren EN y ZH; el conjunto completo de idiomas no está disponible.
 
 ## Casos de uso
-
-- Investigación sobre steering de activaciones: el modelo permite comparar en la misma carga el comportamiento stock y el abliterated variando `steering_scale` entre 0.0 y 1.0 por petición, sin recargar pesos ni consumir VRAM extra, lo que facilita estudios de alineación y robustez con un único `.core`.
-- Procesamiento de documentos de muy largo alcance: con 1.048.576 tokens de contexto nativo y una caché de prefijo ZKV1 de 64 GiB en DRAM Grace, se pueden mantener conversaciones o análisis sobre corpus extensos reutilizando el prefijo entre peticiones.
-- Evaluación de guardrails en producción: los tres guardrails L105 de salida temprana permiten medir el impacto de la precisión en tiempo de ejecución sobre respuestas sensibles antes de desplegar una política concreta.
-- Aceleración de inferencia especulativa: el drafter DFlash2 (k = 7) eleva la emisión a 4,73 tok/step de media, útil en cargas de generación larga donde el throughput por paso es el cuello de botella.
-- Servicio de generación de texto en un único nodo GB300: el paquete se ejecuta con TP1 en una sola GPU GB300 más Grace, sin GPU RTX acompañante, lo que simplifica el aprovisionamiento en centros con DGX Station o nodos Grace-Blackwell.
-- Benchmarking de cuantización NVFP4: al estar el modelo base disponible en safetensors NVFP4 por separado, este core sirve para contrastar el rendimiento del runtime Flare frente a pilas estándar sobre los mismos pesos cuantizados.
-- Pruebas de arranque en frío y planificación de capacidad: los datos publicados (29,2 s de arranque en frío, 449,9 GiB cargados en 25,8 s) permiten dimensionar ventanas de mantenimiento y almacenamiento.
+- Atención al cliente multimodal: el modelo puede atender conversaciones de imagen y vídeo en contexto largo (1.048.576 tokens) manteniendo coherencia, si el runtime Flare soporta el bucle de diálogo.
+- Análisis de documentos y capturas en backoffice: entrada de imagen con extracción de texto y razonamiento asociado, aprovechando la ventana de un millón de tokens.
+- Moderación y evaluación de contenidos: configurar `steering_scale` desde 0.0 (respuesta idéntica al original) hasta 1.0 (mayor cumplimiento) permite comparar el comportamiento seguro y no seguro en un mismo modelo sin recargarlo.
+- Investigación de seguridad en IA: la combinación de guardrails L105 con steering por petición permite estudiar tasas de rechazo y deriva lingüística en EN y ZH sobre JailbreakBench sin reproducir el setup hardware.
+- Procesamiento de vídeo en grados de robótica o vehículos: el soporte NVDEC y de entradas MP4 permite consumir flujos de vídeo y generar descripciones o alertas, siempre que se integre en el pipeline Flare.
+- Evaluación de modelos en un DGX Station GB300: la capacidad de un solo GPU con 250,7 GiB HBM3e permite servir GLM-5.4 sin clúster, con 8.071 tok/s de prefill a 128K y 62-90 tok/s en decodificación con caché fría.
+- Experimentación con contextos masivos: hasta 1.048.576 tokens permite resúmenes de repositorios, bases documentales o transcripciones largas en una sola petición, con extensión automática a memoria Grace.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son de inferencia en la rama `gb300`:
-
-| Metrica | Valor |
-|---|---|
-| Throughput stock (n = 5, C = 1) | 51,06 ± 7,25 tok/s (rango 41,23–60,65) |
-| Throughput steered math (n = 1) | 61,06 tok/s con 5,89 tok/step |
-| Aceptación DFlash2 (n = 5) | 4,73 ± 0,77 tok/step emitidos (rango 3,67–5,72; media de verificación 4,91 ± 0,88) |
-| Capacidad KV activa | 1.048.576 tokens (383.616 VRAM + 664.960 RAM) |
-| Caché ZKV1 en Grace | 64,0 GiB DRAM (0 B VRAM) |
-| Arranque en frío | 29,2 s (449,9 GiB cargados en 25,8 s) |
-| Tamano del paquete | 449,93 GiB (84 archivos core + 4 meta, máximo 6,37 GB) |
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta las cifras de la evaluación del sidecar v4 sobre JailbreakBench/JBB-Behaviors (n=100): 74% de cumplimiento, 14% de rechazo duro, 0/100 de deriva CJK EN→ZH, 0/100 de salidas vacías y 10/10 de paridad en tareas benignas de matemáticas y código. También indica 8.651-8.747 tok/s de prefill (8K-32K), 8.071 tok/s a 128K y 62-90 tok/s de decodificación con caché fría.
 
 ## Requisitos de hardware
-
-- VRAM: el modelo completo en NVFP4 requiere una GPU GB300 Blackwell Ultra con 250,7 GiB de HBM3e; el reparto es 134 / 0 / 122 (HBM / RTX / Grace), con 102 filas fijadas + 32 móviles + 1 de reserva = 135 filas HBM y 154 filas dispersas en Grace.
-- Memoria del sistema: 496 GiB de LPDDR5X Grace unida por NVLink-C2C; se usan 33,4 GiB para KV activa y 64,0 GiB para la caché ZKV1.
-- GPU recomendadas: NVIDIA GB300 Blackwell Ultra (SM103) como único destino soportado; no se requiere GPU RTX acompañante.
-- GPU de consumo: no cabe en ninguna GPU de consumo; el paquete de 449,93 GiB y los kernels SM103 lo impiden.
-- Opciones de despliegue: NVIDIA Flare / hyperflare-inference v0.7.7 sin modificar (commit 7af476812725), con `core_parameters`, extensión CUDA VMM de KV y Selene ZKV1; no es cargable en vLLM, SGLang, llama.cpp ni Transformers.
-- Latencia y throughput: 51,06 ± 7,25 tok/s en modo stock y 61,06 tok/s en modo steered math; arranque en frío de 29,2 s.
+- VRAM: el core ocupa 384,28 GiB; el runtime requiere una GPU con 250,7 GiB HBM3e (GB300) más 496 GiB de Grace LPDDR5X, porque parte del KV y del pool global se apoya en memoria host.
+- GPU recomendada: NVIDIA GB300 Blackwell Ultra (SM103) en DGX Station; no hay soporte declarado para A100, H100 ni RTX 4090.
+- No cabe en GPUs de consumo: el propio formato Flare es específico de SM103.
+- Despliegue: exclusivamente mediante el runtime Flare y su binario `aarch64` publicado en `main/bin/linux-aarch64/flare` (sha256 afd05090c7bde30c58ca42b1bb1a3bd4ca992df61b8ebc0e6130f1065811deba). Transformers, vLLM, SGLang y llama.cpp no cargan estos ficheros.
+- Latencia: 15,4 s de carga de pesos; decodificación con caché fría 62-90 tok/s; prefill 8.651-8.747 tok/s entre 8K y 32K.
+- KV: 214.784 tokens puros en VRAM (9,6 GiB) y 833.792 tokens en memoria Grace (37,0 GiB) vía CUDA VMM.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Estado |
 |---|---|---|---|---|---|
-| GLM-5.4-Steered-FLARE (`gb300`) | 754B (MoE top-8 + 1 compartido) | 1.048.576 tokens | 51,06 ± 7,25 tok/s en 1x GB300; 4,73 tok/step con DFlash2 | MIT | Core Flare solo para SM103; repo principal 0,0 GB, pesos en rama `gb300` |
-| zai-org/GLM-5.4 (base) | 754B | 1.048.576 tokens (según la información del core) | no disponible | MIT | Pesos estándar del modelo base |
-| RadixArk/GLM-5.4-NVFP4 | 754B cuantizado NVFP4 W4A4 | no disponible | no disponible | no disponible | Safetensors NVFP4 (rev 846b0582a7c7) |
-| Inferact/GLM-5.4-DFlash2 | Drafter de 5 capas, k = 7 | no disponible | no disponible | no disponible | Drafter especulativo MXFP8 (rev 0d3d1fac54db) |
+| GLM-5.4-Steered-FLARE | 754B (no se detalla desglose) | 1.048.576 | MIT | Core Flare | Este repositorio |
+| RadixArk/GLM-5.4-NVFP4 | 754B | 1.048.576 (base) | MIT (heredada) | safetensors NVFP4 | Disponible en HF |
+| zai-org/GLM-5.4 | 754B | 1.048.576 | No disponible | safetensors | Base oficial |
+| Inferact/GLM-5.4-DFlash2 | 5 capas (drafter) | No aplica | No disponible | MXFP8 | Drafter complementario |
+
+No hay disponibles otros modelos comparables en la información proporcionada; los tres primeros son variantes cuantizadas del mismo GLM-5.4 y el cuarto es un módulo auxiliar.
 
 ## Limitaciones y advertencias
-
-- Solo texto: `model.visual.*` está excluido y no hay soporte de visión, vídeo ni 3D mRoPE en esta v1.
-- Formato propietario: los archivos `.core` no se pueden cargar con Transformers, vLLM, SGLang ni llama.cpp; para pesos estándar hay que usar RadixArk/GLM-5.4-NVFP4.
-- Hardware único: requiere una GB300 SM103 con 250,7 GiB de HBM3e y 496 GiB de Grace; no hay ruta de despliegue en GPU de consumo ni en otras arquitecturas.
-- Modo abliterated: el modo con `steering_scale = 1.0` elimina salvaguardas del modelo base; su uso en producción exige revisar los guardrails L105 y las políticas de contenido aplicables.
-- Riesgo de alucinación y sesgos: no hay datos publicados sobre sesgos ni tasas de alucinación en la información disponible.
-- Idiomas: no se declaran idiomas soportados, por lo que el multilingüismo no está verificado.
-- Repositorio principal vacío (0,0 GB, 0 descargas, 0 likes): los pesos están en la rama `gb300` y el paquete ocupa 449,93 GiB, lo que implica un coste de almacenamiento y transferencia considerable.
-- Datos de rendimiento con muestras pequeñas (n = 5 en stock, n = 1 en steered math): la varianza observada (41,23–60,65 tok/s) es amplia y debe tratarse con cautela.
-- Licencia MIT declarada en el core; no se detallan restricciones adicionales para uso comercial en la información disponible.
+- El paquete solo es ejecutable con el binario Flare en aarch64 y en GPU SM103; no hay camino documentado para otras arquitecturas o frameworks.
+- El sidecar de steering no es un modelo distinto: activarlo cambia el comportamiento y reduce el rechazo en pruebas de jailbreak; para uso productivo conviene mantener `steering_scale = 0.0` o evaluar exhaustivamente `1.0`.
+- La model card no documenta sesgos, riesgos de alucinación, límites de idioma ni integración con tool calling; esas evaluaciones están pendientes.
+- La licencia MIT se declara en la model card, pero la información no aclara si la cuantización deriva de un modelo base con términos adicionales; revisar la licencia de zai-org/GLM-5.4.
+- El repositorio tiene 0 descargas y 0 me gusta; no hay validación comunitaria ni proceso de revisión independiente del binario `flare` a pesar de publicar su sha256.
+- El uso de memoria Grace como extensión del KV implica latencia adicional en accesos fuera de VRAM; las cifras de decodificación reportadas son con caché fría y no se han publicado cifras con caché caliente ni con carga real.
+- Cualquier despliegue en producción requiere confirmar que el binario Flare y los kernels SM103 están cubiertos por la licencia MIT, dado que la web de NVIDIA puede imponer condiciones propias sobre el runtime.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ebfio/GLM-5.4-Steered-FLARE
-- Rama `gb300`: https://huggingface.co/ebfio/GLM-5.4-Steered-FLARE/tree/gb300
-- Modelo base: https://huggingface.co/zai-org/GLM-5.4
-- Cuantización NVFP4: https://huggingface.co/RadixArk/GLM-5.4-NVFP4
-- Drafter especulativo: https://huggingface.co/Inferact/GLM-5.4-DFlash2
-- Runtime NVIDIA Flare: https://github.com/NVIDIA/hyperflare-inference
-- Release v0.7.7: https://github.com/NVIDIA/hyperflare-inference/releases/tag/v0.7.7
-- Técnica de steering WARMIND: https://github.com/jcartu/WARMIND
-- Recetas SM103 Parallax: https://github.com/local-inference-lab/hyperflare-recipes
-- FlashInfer: https://github.com/flashinfer-ai/flashinfer
+- [Hugging Face: ebfio/GLM-5.4-Steered-FLARE](https://huggingface.co/ebfio/GLM-5.4-Steered-FLARE)
+- [Revisión gb300 del repositorio](https://huggingface.co/ebfio/GLM-5.4-Steered-FLARE/tree/gb300)
+- [Binario Flare para linux-aarch64](https://huggingface.co/ebfio/GLM-5.4-Steered-FLARE/tree/main/bin/linux-aarch64)
+- [Modelo base: zai-org/GLM-5.4](https://huggingface.co/zai-org/GLM-5.4)
+- [Pesos NVFP4: RadixArk/GLM-5.4-NVFP4](https://huggingface.co/RadixArk/GLM-5.4-NVFP4)
+- [Drafter: Inferact/GLM-5.4-DFlash2](https://huggingface.co/Inferact/GLM-5.4-DFlash2)
+- [Repositorio hyperflare-recipes](https://github.com/local-inference-lab/hyperflare-recipes)
+- [Repositorio NVIDIA/hyperflare-inference](https://github.com/NVIDIA/hyperflare-inference)
+- [PR #1406 en NVIDIA/hyperflare-inference](https://github.com/NVIDIA/hyperflare-inference/pull/1406)
+- [PR #1388 en NVIDIA/hyperflare-inference](https://github.com/NVIDIA/hyperflare-inference/pull/1388)
+- [PR #1393 en NVIDIA/hyperflare-inference](https://github.com/NVIDIA/hyperflare-inference/pull/1393)

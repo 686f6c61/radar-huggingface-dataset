@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "EchoLabs33/zamba2-1.2b-hxq",
+  "slug": "echolabs33-zamba2-1-2b-hxq",
+  "author": "EchoLabs33",
+  "url": "https://huggingface.co/EchoLabs33/zamba2-1.2b-hxq",
+  "created_at": "2026-03-28T22:05:03.000Z",
+  "updated_at": "2026-12-26T19:01:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "zamba2",
+    "text-generation",
+    "mamba",
+    "hybrid",
+    "compressed",
+    "hxq",
+    "helix-substrate",
+    "vector-quantization",
+    "helixcode",
+    "en",
+    "base_model:Zyphra/Zamba2-1.2B",
+    "base_model:quantized:Zyphra/Zamba2-1.2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": 1215169152,
+  "parameters_human": "1.22B",
+  "storage_bytes": 1415555032,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "Zyphra/Zamba2-1.2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag",
+      "metric": "Accuracy (norm)",
+      "value": 0.7112
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Easy",
+      "metric": "Accuracy (norm)",
+      "value": 0.7445
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge",
+      "metric": "Accuracy (norm)",
+      "value": 0.4821
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "WikiText-2",
+      "metric": "Perplexity",
+      "value": 5.617
+    }
+  ],
+  "sources": []
+}

@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-JQK es un repositorio de pesos publicado en Hugging Face por el usuario eaddario bajo licencia Apache 2.0. Por el nombre del repositorio se deduce que se trata de una variante de un modelo de unos 30.000 millones de parametros, presumiblemente cuantizada en formato JQK, aunque la model card no aporta ninguna confirmacion tecnica al respecto. El identificador del autor no corresponde a un laboratorio conocido, por lo que no hay evidencia de que exista un informe tecnico, un paper o un proceso de evaluacion publico asociado.
+Muse-Glimmer-1.5-30B-JQK es una cuantización experimental en formato GGUF del modelo meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario eaddario. El modelo base cuenta con 30 000 millones de parámetros (27 854 794 240 según los metadatos del Hub) y está orientado a flujos agenticos y tareas de programación, con soporte nativo de entradas de imagen y vídeo y una ventana de contexto superior a 1 000 000 de tokens.
 
-La relevancia actual del repositorio es muy limitada: la model card se reduce a una linea de metadatos de licencia, no declara idiomas soportados, no describe arquitectura ni datos de entrenamiento, y el repositorio registra cero descargas y cero likes en el momento de la consulta. Cualquier evaluacion seria del modelo exige consultar la ficha del modelo base del que deriva, dato que no se proporciona.
+La cuantización emplea una metodología propia denominada "degrade-one Delta-KL", que mide la distorsión en divergencia de Kullback-Leibler tensor por tensor para asignar un presupuesto global de bits por peso (bpw) o de tamaño de archivo. Además, introduce dos tipos de cuantización propuestos y todavía no integrados en la rama principal de llama.cpp: IQ_NL (PR #27322) y JQ_K (PR #30715).
 
-Esta ficha documenta, por tanto, unicamente lo verificable en la informacion disponible y marca como "no disponible" todo aquello que el autor no ha publicado.
+El interés de esta publicación es técnico y experimental: permite obtener pesos GGUF ajustados a un presupuesto de VRAM arbitrario, pero requiere un fork específico del runtime y no dispone todavía de validación pública de calidad comparable a cuantizaciones de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un transformer de ~30B, sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 30B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo "JQK" sugiere una cuantizacion propietaria o derivada, sin documentar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los repositorios con sufijo de cuantizacion suelen usar GGUF o safetensors, sin confirmar) |
+| Arquitectura | No disponible en la información proporcionada (modelo base descrito como causal language model con encoder de percepción dedicado; se hereda la arquitectura Muse Glimmer 1.0) |
+| Parametros totales | 27 854 794 240 (según metadatos del Hub; el nombre comercial indica 30B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Más de 1 000 000 de tokens (según la model card del modelo base) |
+| Tipos de cuantizacion | GGUF con tipos propuestos IQ_NL y JQ_K; sonda de medición delta-KL con q2_K (o q4_0 si la longitud de fila no es múltiplo de 256) |
+| Idiomas soportados | Inglés (tag `language: en` en la model card; el campo de idiomas del Hub aparece como no disponible) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (cuantizado a partir de F16 convertido desde safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura. El nombre del repositorio indica un modelo de 30.000 millones de parametros y el sufijo "JQK" apunta a una version cuantizada de un modelo previo, pero no se especifica la familia arquitectonica (transformer denso, MoE o hibrido), ni el numero de capas, cabezas de atencion o dimension de embedding.
+No se dispone de detalles técnicos directos del modelo base más allá de la descripción del autor original: un modelo de lenguaje causal de 30 000 millones de parámetros con un encoder de percepción dedicado, construido sobre la arquitectura Muse Glimmer 1.0. La model card cita entrenamiento con contexto extendido, destilación con conciencia de cuantización y decodificación especulativa para acelerar la inferencia local. No se indica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. No consta ninguna innovacion tecnica documentada (decodificacion especulativa, atencion lineal, ventana deslizante, etc.). Se desconoce igualmente si el modelo base fue entrenado por el autor del repositorio o por un tercero.
+El repositorio publica una cuantización, no un entrenamiento. El proceso declarado por el autor de la cuantización es: conversión de safetensors a GGUF en F16, estimación de perplejidad base sobre wikitext-2-raw-v1 con guardado de logits, recolección de una imatrix con `llama-imatrix --dkl-probe` (que mide, tensor a tensor, la distorsión KL respecto al modelo sin cuantizar), y asignación de presupuesto mediante `--target-bpw` o `--target-size`. Todo el proceso se apoya en un fork de llama.cpp y en el dataset de calibración eaddario/imatrix-calibration.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, aunque es la capacidad esperable en un modelo de lenguaje de esta categoria.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas aparece vacio.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Razonamiento orientado a tareas agenticas y multiturno, con trazas de razonamiento y secuencias de llamadas a herramientas más concisas según la documentación del modelo base.
+- Programación y tareas de codificación multietapa.
+- Soporte multimodal nativo de imagen y vídeo en el modelo base (la model card de la cuantización no detalla cómo se preserva el encoder de percepción tras la cuantización).
+- Manejo de contexto largo, superior a 1 000 000 de tokens según el autor original.
+- No se documenta explícitamente soporte de function calling en esta publicación; debe verificarse en el modelo base.
 
 ## Casos de uso
 
-- Evaluacion de cuantizaciones: el repositorio puede servir para comparar la calidad de una cuantizacion "JQK" frente al modelo base en tareas de generacion de texto, siempre que se localice primero la ficha del modelo original.
-- Despliegue en local para pruebas de concepto: si el formato de pesos resulta ser GGUF, podria cargarse en llama.cpp u Ollama en una estacion de trabajo con GPU consumer, aunque no hay confirmacion del formato.
-- Investigacion sobre tecnicas de compresion: util como punto de partida para medir degradacion de perplejidad tras cuantizar un modelo de ~30B, comparando con cuantizaciones estandar (Q4_K_M, Q5_K_M, Q8_0).
-- Prototipado de pipelines de inferencia: integrable en vLLM o TGI si los pesos estan en safetensors y la arquitectura es compatible, algo que requiere verificacion previa.
-- Fine-tuning experimental: la licencia Apache 2.0 permite adaptar los pesos, aunque sin documentacion de arquitectura el proceso requiere inspeccionar los ficheros del repositorio.
-- Docencia y formacion: como ejemplo de repositorio mal documentado, resulta ilustrativo de por que una model card completa es imprescindible para la reproducibilidad.
+- Asistentes de programación en local: el presupuesto de bits por peso ajustable permite encajar la cuantización en la VRAM exacta disponible de una estación de trabajo, manteniendo el contexto largo para repositorios completos.
+- Flujos agenticos de múltiples pasos en escritorio: el modelo base está diseñado para secuencias de tool calls concisas, lo que reduce el coste por tarea en entornos de hardware de consumo.
+- Análisis de documentos extensos: con más de 1 000 000 de tokens de contexto, la cuantización sirve para resumir o consultar corpus largos en una sola pasada.
+- Investigación en cuantización: el repositorio es útil para reproducir la metodología delta-KL, comparar IQ_NL/JQ_K frente a tipos estándar y medir KL y perplejidad bajo un presupuesto de archivo dado.
+- Despliegue en hardware heterogéneo: al aceptar `--target-size`, se puede generar una variante distinta para cada perfil de VRAM (portátil, sobremesa, servidor pequeño) sin reentrenar.
+- Evaluación de pipelines multimodales: si el encoder de percepción se preserva, resulta apto para prototipos de comprensión de imagen y vídeo en local, aunque esta capacidad debe validarse empíricamente en la variante cuantizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor describe en la model card que el pipeline de evaluación incluye perplejidad, divergencia KL, ARC (Easy y Challenge), GPQA-Diamond, HellaSwag, MMLU-Redux, TruthfulQA y WinoGrande, pero no incluye cifras en el texto facilitado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia general para un modelo denso de 30B, cabria esperar del orden de 60-65 GB en FP16, 30-35 GB en cuantizacion de 8 bits y 18-22 GB en cuantizacion de 4 bits, pero estos valores son estimaciones genericas y no estan confirmados para este repositorio.
-- GPU recomendadas: no disponible. Para un 30B en FP16 harian falta A100 80GB o H100; en cuantizacion de 4 bits podria caber en una RTX 4090 de 24 GB o en una RTX 3090, sin confirmacion.
-- Cabe en GPU consumer: no confirmado; depende del formato y del nivel de cuantizacion reales.
-- Opciones de despliegue: no disponible. Segun el formato de pesos podria usarse llama.cpp, Ollama, vLLM o TGI, pero el repositorio no lo especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en cifras concretas. Con 27 854 794 240 parámetros, una cuantización a 4 bpw ocuparía aproximadamente entre 14 y 16 GB de pesos, y a 8 bpw en torno a 28 GB; el tamaño exacto debe consultarse en la variante concreta dentro del repositorio (273,6 GB en total, que agrupa varias cuantizaciones).
+- GPU recomendadas: no especificadas por el autor. Por tamaño de pesos, una cuantización baja en bpw es apta para GPU de consumo con 16 GB o más (por ejemplo RTX 4080/4090, RTX 3090); las variantes de mayor bpw requieren A6000, A100 o H100.
+- GPU de consumo: previsiblemente sí para las variantes de menor bpw, pero el dato no está confirmado en la información disponible.
+- Opciones de despliegue: exclusivamente mediante el fork de llama.cpp referenciado por el autor, porque los tipos IQ_NL y JQ_K no están en la rama principal. No hay soporte anunciado en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El modelo base menciona decodificación especulativa para acelerar la inferencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-JQK (eaddario) | ~30B (segun nombre) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-32B | 32,8B | 128K | Apache 2.0 | Hugging Face, ampliamente usado |
-| Gemma 2 27B | 27,2B | 8K | Gemma Terms of Use | Hugging Face |
-| Mistral Small 3 (24B) | 24B | 32K | Apache 2.0 | Hugging Face |
+| eaddario/Muse-Glimmer-1.5-30B-JQK | 27,85 B (metadatos) | Más de 1 M tokens (según modelo base) | Apache-2.0 | GGUF experimental, solo con fork de llama.cpp |
+| meta-models/Muse-Glimmer-1.5-30B | 27,85 B (metadatos) | Más de 1 M tokens | Apache-2.0 | Modelo base original |
+| Cuantizaciones de referencia (Bartowski, Unsloth, ISTA DAS Lab) | No disponible | No disponible | Depende del modelo base | No se especifican variantes para este modelo base |
 
-La comparativa se ofrece solo como referencia de categoria (modelos densos de 24-33B con licencia permisiva). No hay datos de rendimiento del modelo de eaddario que permitan una comparacion cuantitativa, y su nivel de documentacion y adopcion es muy inferior al de las alternativas citadas.
+No se dispone de datos de rendimiento de ninguna de las alternativas para este modelo concreto.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo contiene la linea de licencia, sin descripcion, arquitectura, idiomas ni instrucciones de uso.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Origen del modelo base desconocido: no se indica de que modelo deriva ni si la cuantizacion "JQK" ha sido evaluada.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni informes de seguridad no puede estimarse.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles; el campo de idiomas esta vacio.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero al no haber documentacion sobre el modelo base conviene verificar que la licencia del original sea compatible y que el autor tuviera derecho a redistribuir los pesos.
-- Para produccion: no se recomienda su uso sin antes localizar el modelo base, verificar la integridad de los ficheros de pesos y ejecutar evaluaciones propias.
+- El propio autor marca los archivos como experimentales y requiere leer la advertencia antes de usarlos.
+- Los tipos de cuantización IQ_NL y JQ_K solo son generables y utilizables con el fork de llama.cpp indicado en el repositorio; no funcionan en versiones estándar del runtime.
+- El idioma declarado es únicamente inglés; el comportamiento en castellano no está verificado.
+- La conversión de BF16 a F16 puede introducir clipping por desbordamiento o subnormales a cero en pesos pequeños; el autor declara validar el clipping antes de convertir, pero subraya que las diferencias en perplejidad y KL dependen del modelo.
+- No hay resultados de benchmarks públicos en la información disponible para esta cuantización, por lo que la degradación de calidad respecto al modelo base no es cuantificable desde los datos dados.
+- Riesgo de alucinación y sesgos: no documentados específicamente para esta cuantización; el modelo está optimizado para uso agentico y de código, por lo que conviene validar las salidas en producción.
+- Licencia Apache-2.0, permisiva para uso comercial, siempre que se cumplan las condiciones de atribución.
+- El repositorio ocupa 273,6 GB, lo que implica descargar múltiples variantes o usar filtros por archivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/eaddario/Muse-Glimmer-1.5-30B-JQK
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/eaddario/Muse-Glimmer-1.5-30B-JQK
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Dataset de calibración de imatrix: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- Paper de referencia (arXiv 2311.12022): https://arxiv.org/abs/2311.12022
+- Pull request IQ_NL en llama.cpp (PR #27322): no disponible como URL directa en la información proporcionada
+- Pull request JQ_K en llama.cpp (PR #30715): no disponible como URL directa en la información proporcionada
+- Fork de llama.cpp y README con detalles de implementación: mencionados en la model card, sin URL directa en la información proporcionada

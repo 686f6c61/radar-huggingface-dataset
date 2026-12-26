@@ -2,49 +2,58 @@
 
 ## Resumen
 
-`88AgentS/ai-security-demo-clean` es un modelo de tipo clasificador, en formato safetensors, publicado por el usuario 88AgentS bajo licencia Apache 2.0. Segun la model card, se trata de un clasificador ligero concebido como demostracion del escaneo de seguridad de modelos de Prisma AIRS: el propio autor lo presenta como un modelo "limpio" que supera todas las comprobaciones de seguridad y aparece marcado como APPROVED tras un escaneo automatizado el 21 de diciembre de 2026.
+`88AgentS/ai-security-demo-clean` es un clasificador ligero publicado por el usuario 88AgentS cuyo proposito declarado es servir de demostracion del escaneo de seguridad de modelos de Prisma AIRS. La model card indica que el modelo supera todas las comprobaciones de seguridad, con una tabla de aprobacion fechada el 25 de diciembre de 2026 y un flujo de validacion ejecutado mediante GitHub Actions. No se documenta ninguna tarea de clasificacion concreta, dominio de datos ni corpus de entrenamiento.
 
-El modelo tiene un tamano de pesos completo de 74.442 parametros segun los metadatos del Hub, lo que lo situa en la categoria de clasificadores minimos, y el repositorio ocupa 0.0 GB. No se documenta arquitectura interna, tarea concreta de clasificacion, idiomas ni datos de entrenamiento, por lo que su interes practico es fundamentalmente como ejemplo de flujo de aprobacion de seguridad en pipelines CI/CD (GitHub Actions) mas que como modelo de uso general.
+El repositorio ocupa 0.0 GB y los metadatos del Hub registran 74.442 parametros de pesos completos, lo que lo situa en la categoria de modelo minimo orientado a pruebas de infraestructura mas que a produccion. Se distribuye en formato safetensors bajo licencia Apache 2.0 y con la etiqueta `airs-approved`. No cuenta con likes, tiene 327 descargas y no declara idiomas soportados ni pipeline asignado.
 
-Su relevancia actual es acotada: sirve para ilustrar como se integra una puerta de seguridad automatizada (AIRS Model Security Gate) antes del despliegue de artefactos en el Hub, y como referencia de lo que un modelo "aprobado" significa en ese contexto.
+Su relevancia es operativa: sirve como referencia de un artefacto que pasa las reglas de una politica de seguridad de modelos en un pipeline de integracion continua. Para evaluar capacidad predictiva, contexto o rendimiento, la informacion disponible es insuficiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como classifier) |
-| Parametros totales | 74.442 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (etiquetado como `classifier`; no se detalla si es transformer, MLP u otra) |
+| Parametros totales | 74.442 (metadatos de pesos completos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline declarado | no disponible |
+| Tamano del repositorio | 0.0 GB |
+| Etiquetas | safetensors, classifier, airs-approved, region:us |
+| Descargas / likes | 327 / 0 |
+| Fechas | creado 2026-06-04, actualizado 2026-12-25 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en la documentacion disponible. La unica indicacion es la etiqueta `classifier` en los metadatos del Hub, que sugiere un modelo de clasificacion, pero no se especifica si es un transformer, una red densa, un modelo lineal o cualquier otra variante. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+La informacion disponible no describe la arquitectura interna: el modelo aparece etiquetado como `classifier`, pero no se especifica si se trata de un transformer, una red densa o una cabeza de clasificacion sobre un encoder preentrenado. Tampoco se detalla el numero de capas, dimensiones de embedding, funcion de activacion ni hiperparametros de inferencia.
 
-La unica informacion tecnica relevante es de proceso, no de arquitectura: el modelo fue escaneado por Prisma AIRS Model Security el 2026-12-21 a las 17:24 UTC mediante un pipeline de GitHub Actions denominado "AIRS Model Security Gate", y paso todas las reglas de seguridad aplicadas, lo que le otorga el estado APPROVED. No se documenta ninguna innovacion tecnica adicional.
+No hay datos sobre el entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplico RLHF, DPO o ajuste supervisado. La unica innovacion tecnica documentada es externa al modelo en si: su inclusion en un flujo de escaneo automatizado de seguridad de Prisma AIRS ejecutado con GitHub Actions, con resultado APPROVED y fecha de escaneo 2026-12-25 15:21 UTC. El escaneo indica que cumple las reglas de la politica, pero no aporta informacion sobre calidad, precision o sesgos.
 
 ## Capacidades
 
-- Clasificacion: el modelo esta etiquetado como `classifier`, pero no se especifica la tarea concreta (sentimiento, toxicidad, spam, etc.).
-- Generacion de texto: no disponible; no hay indicios de que sea un modelo generativo.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Clasificacion: el unico uso declarado es el de clasificador generico, sin especificar clases, dominio ni esquema de etiquetas.
+- Generacion de texto: no disponible; no hay evidencia de que el modelo sea generativo.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Vision y audio: no disponible.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Multilingue: no disponible; los idiomas no estan declarados.
+- Modo thinking: no disponible.
+- Idoneidad como artefacto de validacion: el proposito explicito es demostrar que un modelo supera el escaneo de seguridad de Prisma AIRS en un gate de CI.
 
 ## Casos de uso
 
-- Demostracion de escaneo de seguridad en CI/CD: el modelo puede usarse como artefacto de ejemplo en un pipeline de GitHub Actions para verificar que la puerta "AIRS Model Security Gate" aprueba correctamente un modelo limpio antes de su despliegue.
-- Pruebas de integracion de Prisma AIRS: util como caso positivo de referencia al validar que la plataforma de seguridad clasifica como APPROVED un modelo sin hallazgos.
-- Formacion interna en seguridad de modelos: sirve para explicar a equipos de plataforma el flujo completo de subida, escaneo y aprobacion de un artefacto en el Hub.
-- Validacion de metadatos del Hub: al ser un repositorio minimo (0.0 GB, 74.442 parametros), permite probar herramientas de inspeccion de metadatos, tags y licencias sin coste de descarga.
-- Pruebas de carga de repositorios pequenos: util para verificar procesos de sincronizacion, cache o espejos del Hub con un artefacto de tamano despreciable.
-- Referencia de licencia Apache 2.0: ejemplo de modelo con licencia permisiva para comprobar flujos de cumplimiento y atribucion en herramientas de governance.
+- Validacion de la cadena de escaneo de modelos: usar este repositorio como caso positivo de prueba en el gate de GitHub Actions para verificar que un modelo marcado como APPROVED atraviesa correctamente el pipeline de seguridad antes de desplegarse.
+- Pruebas de humo de un registry interno: subir el modelo a un registro privado para comprobar que los flujos de descarga, verificacion de safetensors y asignacion de metadatos funcionan con un artefacto de 0.0 GB.
+- Ejercicio de integracion con la API de Hugging Face: utilizar el ID `88AgentS/ai-security-demo-clean` en scripts de descarga y carga para validar autenticacion, cache y rutas de almacenamiento.
+- Demostracion de gobierno de modelos ante equipos de seguridad: la model card incluye una tabla de aprobacion con estado, herramienta, fecha y politica, util como ejemplo documentado de trazabilidad en una revision interna.
+- Tests de politica de licencias: comprobar que un clasificador con licencia Apache 2.0 supera las reglas de cumplimiento que bloquean licencias no comerciales o restringidas.
+- Benchmarking de infraestructura de inferencia: medir tiempos de carga y ocupacion de memoria con un modelo de 74.442 parametros para calibrar el coste fijo de arranque en un servicio de clasificacion.
+- No se recomienda su uso en tareas de clasificacion reales: no hay informacion sobre clases, datos de entrenamiento ni metricas que permitan justificar una aplicacion productiva.
 
 ## Benchmarks y rendimiento
 
@@ -52,26 +61,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB en pesos (74.442 parametros en safetensors); cabe en CPU sin GPU.
-- GPU recomendadas: no se requiere GPU; cualquier CPU es suficiente.
-- Cabe en consumer GPU: si, en cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: no se documenta un runtime especifico; al ser un clasificador en safetensors, seria necesario cargarlo con una libreria compatible (por ejemplo, transformers u otra acorde a la arquitectura, no disponible). No consta soporte declarado de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; por el tamano, serian practicamente instantaneos en CPU.
+- VRAM estimada: no disponible de forma oficial. Con 74.442 parametros en safetensors y un repo de 0.0 GB, la huella de pesos es del orden de kilobytes, por lo que la memoria dominante sera la del runtime y los tensores de entrada, no los pesos.
+- GPU recomendadas: no disponible; por el tamano, no se requiere una GPU dedicada y cabe en cualquier acelerador, incluido hardware integrado.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo e incluso en CPU; no requiere VRAM apreciable.
+- Opciones de despliegue: no disponible en la model card. Al distribuirse en safetensors, es compatible con cargadores que lean ese formato; no se ha publicado version GGUF para llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparacion.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 88AgentS/ai-security-demo-clean | 74.442 | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelos comparables de clasificacion ligera | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de modelos comparables identificados en la informacion proporcionada. Cualquier comparacion con clasificadores de proposito general (encoders de cientos de millones de parametros, por ejemplo) no estaria justificada con los datos disponibles, dado que este artefacto no declara tarea ni datos de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- La model card no describe la tarea de clasificacion ni las clases de salida, por lo que el modelo no es directamente utilizable sin informacion adicional del autor.
-- No se documentan datos de entrenamiento, sesgos conocidos ni riesgos de alucinacion; al ser un clasificador, el riesgo principal seria de clasificacion erronea, no de generacion.
-- No se declaran idiomas soportados, por lo que no puede asumirse cobertura multilingue.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se presenta como una demostracion de seguridad y no como un componente listo para produccion.
-- El estado APPROVED refleja el resultado de un escaneo de seguridad automatizado en una fecha concreta (2026-12-21); no constituye una garantia de calidad funcional ni de ausencia de sesgos.
-- El repositorio tiene un tamano de 0.0 GB y solo 330 descargas, lo que sugiere un uso muy limitado y escasa validacion por parte de la comunidad.
+- Modelo de demostracion: la model card lo describe como un modelo ligero para demostrar el escaneo de Prisma AIRS, no como un clasificador entrenado para una tarea concreta.
+- Sin datos de entrenamiento ni evaluacion: no hay informacion sobre datos, clases, metricas ni validacion, por lo que no es posible estimar su precision ni su riesgo de error.
+- Sesgos: no evaluables con la informacion disponible; al no conocer el dataset, no se puede descartar ni confirmar sesgo alguno.
+- Alucinacion: no aplica en sentido generativo si se confirma que es un clasificador, pero tampoco hay evidencia de calibracion de probabilidades.
+- Contexto e idioma: no declarados; no se puede asumir soporte multilingue ni una longitud de secuencia minima.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y provision de la licencia; no se identifican clausulas adicionales en la model card.
+- Etiqueta `airs-approved`: refleja el resultado de un escaneo de seguridad sobre el artefacto en una fecha determinada; no es una garantia de calidad funcional del modelo ni sustituye una evaluacion propia.
+- Caveat para produccion: no debe desplegarse en produccion para tareas de clasificacion reales sin una evaluacion independiente sobre datos propios.
+- El escaneo documentado es automatizado y de una sola fecha; no hay informacion sobre reescaneos periodicos ni sobre la politica de la que derivan las reglas aplicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/88AgentS/ai-security-demo-clean
-- Prisma AIRS (referencia citada en la model card): https://www.paloaltonetworks.com/sase/ai-security
+- Modelo en Hugging Face: https://huggingface.co/88AgentS/ai-security-demo-clean
+- Prisma AIRS (Palo Alto Networks): https://www.paloaltonetworks.com/sase/ai-security

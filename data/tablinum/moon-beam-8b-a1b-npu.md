@@ -2,109 +2,100 @@
 
 ## Resumen
 
-Moon-Beam-8B-A1B-NPU es una distribucion cuantizada en formato GGUF del modelo Moon-Beam-8B-A1B, publicada por el usuario tablinum, orientada especificamente a la ejecucion sobre la NPU Qualcomm Hexagon presente en los SoC Snapdragon X. El modelo base es una mezcla de expertos (MoE) de 8B parametros totales y aproximadamente 1B activos por token, construida a partir de Ling-3.0-tiny de inclusionAI y complementada con una biblioteca de conocimiento recuperable denominada "engram". El ajuste del modelo base se realizo con QLoRA sobre pasajes recuperados, problemas matematicos, llamadas a herramientas y conversaciones multi-turno.
+Moon-Beam 1 8B-A1B Hexagon NPU es una variante del modelo tablinum/Moon-Beam-8B-A1B empaquetada en un unico archivo GGUF de 4,71 GB para ejecutarse en la NPU Qualcomm Hexagon de portatiles con Snapdragon X bajo Windows 11. El modelo es un transformer de tipo mezcla de expertos (MoE) con 8B parametros totales y aproximadamente 1B activos por token, pensado para responder a partir de pasajes recuperados de una biblioteca consultable.
 
-Esta variante concreta no aporta pesos nuevos: es una conversion limpia de Q8_0 a Q4_0 (con tensores de salida y embeddings en Q8_0) del GGUF Q8_0 original, empaquetada como un unico fichero de 4,71 GB. Su interes radica en que el kernel nativo `q4_0_tiled` de Hexagon HTP (v73+) permite ejecutar directamente un MoE con atencion lineal y MLA sobre la NPU del portatil, sin necesidad de modo TESTSIGNING en Windows, mediante los binarios firmados que distribuye Qualcomm GenieX.
+Lo desarrolla tablinum y se distribuye con licencia MIT. Su relevancia actual radica en que desbloquea inferencia local en NPU con un ahorro energetico sustancial: en modo balanced la NPU procesa 3,7 veces mas tokens que la CPU con el mismo presupuesto de bateria, lo que abre la puerta a asistentes locales de bajo consumo en portatiles ARM.
 
-El modelo declara una ventana de contexto de 131.072 tokens, capacidades de razonamiento con modo thinking, tool calling y un enfoque marcadamente orientado a eficiencia energetica en dispositivos. La licencia es MIT y el idioma declarado es unicamente el ingles.
+El modelo soporta inglatera como unico idioma declarado, thinking mode activado por defecto y tool calling. Requiere el runner GenieX de Qualcomm para el acceso a NPU; en cualquier otro equipo el autor remite a una build GGUF aparte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo `bailingmoe3`, con atencion lineal y MLA (multi-head latent attention) |
-| Parametros totales | 7.893.392.800 (~8B) |
-| Parametros activos | ~1B por token |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q4_0 (fichero publicado, 4,71 GB); Q8_0 disponible en el repo base |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Mezcla de expertos (MoE), transformer |
+| Parametros totales | 8B (7.893.392.800 pesos en metadatos) |
+| Parametros activos | Aproximadamente 1B por token |
+| Longitud de contexto | 4096 tokens (segun el comando de ejemplo `--nctx 4096`) |
+| Tipos de cuantizacion | Q4_0 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero `Moon-Beam-8B-A1B-Q4_0.gguf`, 4.705.469.280 bytes) |
+| Formato de pesos | GGUF (build optimizada para NPU Hexagon) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de mezcla de expertos derivada de Ling-3.0-tiny, con aproximadamente 8B parametros totales y alrededor de 1B activos por token. La model card menciona explicitamente los componentes `MUL_MAT_ID` para el enrutado MoE, atencion lineal y MLA, lo que reduce el coste computacional por token y hace viable la inferencia en hardware de bajo consumo. El entrenamiento del modelo base se realizo mediante QLoRA (la model card cita Unsloth como parte del ecosistema de herramientas) sobre un conjunto compuesto por pasajes recuperados, problemas matematicos, llamadas a herramientas y conversaciones multi-turno. La model card indica que una segunda ronda de entrenamiento no supero a los pesos de la ronda 1b en las puertas de validacion held-out, por lo que la version publicada corresponde a la ronda 1b.
+Moon-Beam 1 emplea una arquitectura de mezcla de expertos con 8B parametros totales y circa 1B activos por token, disenada para responder a partir de pasajes recuperados que una biblioteca consultable le entrega en cada solicitud. Incorpora un modo de razonamiento (etiquetas think) activado por defecto y soporte de tool calling.
 
-La aportacion tecnica de esta variante NPU es la cadena de conversion: se parte del GGUF Q8_0, se aplica una cuantizacion Q4_0 con `--output-tensor-type Q8_0` y `--token-embedding-type Q8_0`, y el resultado coincide al 99,18% con el BF16 mezclado. El fichero resultante encaja con los kernels HVX `q4_0_tiled` y `q8_0_tiled` de Hexagon HTP v73+. A diferencia de las NPU AMD XDNA 2 (FastFlowLM), que usan ficheros `.q4nx` propietarios limitados a formas densas/Qwen/Llama y no soportan `bailingmoe3`, la NPU Hexagon ejecuta GGUFs estandar Q4_0/Q8_0 directamente, incluyendo este MoE con atencion lineal y MLA. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion completa del dataset.
+El entrenamiento incluye objetivos especificos de respuesta sobre pasajes recuperados: el autor reporta que con la biblioteca abierta el modelo respondio 601 de 1000 preguntas SimpleQA, frente a 30 con la biblioteca cerrada. No se publican en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset; la model card etiqueta como "unsloth" el proceso, lo que sugiere que se empleo la libreria de Unsloth, pero no se detalla el procedimiento. Existe una biblioteca asociada (dataset tablinum-3) y una herramienta de recuperacion denominada terrabeam que inyecta pasajes en las peticiones. La build NPU esta derivada del modelo base tablinum/Moon-Beam-8B-A1B mediante cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte de contexto largo (hasta 131.072 tokens).
-- Razonamiento matematico: la model card reporta 95,5% en 400 preguntas de GSM8K con modo thinking activado.
-- Modo thinking con etiquetas think, activable o desactivable; las mediciones de velocidad se realizaron con thinking desactivado.
-- Tool calling / function calling, citado como parte del entrenamiento (tool calls) y de las capacidades del modelo.
-- Razonamiento multi-paso y uso como agente conversacional (evaluado en tau2-bench como agente de soporte).
-- Recuperacion sobre conocimiento estructurado mediante la biblioteca "engram" (evaluado en EngramBench).
-- Capacidad multilingue limitada: el unico idioma declarado es el ingles.
-- Ejecucion en NPU Qualcomm Hexagon mediante GenieX / `ggml-hexagon`, con binarios HTP firmados por Microsoft para Windows ARM64.
+- Generacion de texto conversacional en ingles.
+- Razonamiento con modo pensamiento activable o desactivable (`enable_thinking` o `--think=false`).
+- Tool calling y function calling.
+- Respuesta aumentada con recuperacion (RAG) when se dispone de la herramienta biblioteca; fue entrenado especificamente para este flujo.
+- Ejecucion en NPU Qualcomm Hexagon via GenieX, con modos de potencia configurables.
+- Endpoint compatible con API de estilo OpenAI (`http://127.0.0.1:18181/v1`).
+- No se declaran capacidades de vision, audio ni multilingues: el idioma soportado es unicamente ingles.
 
 ## Casos de uso
 
-- Asistente de soporte al cliente en ingles: el modelo fue evaluado como agente en tau2-bench (recompensa media 0,71 en airline, 0,80 en retail, 0,62 en telecom), por lo que encaja en flujos de atencion multi-turno con politicas y herramientas definidas.
-- Razonamiento matematico y resolucion de problemas: con modo thinking alcanza 95,5% en GSM8K, adecuado para tutoria o verificacion de calculos en aplicaciones educativas.
-- Consulta sobre documentacion estructurada: el componente engram y EngramBench (86,5% de acierto sobre 503 preguntas con pasajes de la propia tabla) lo hacen util para Q&A sobre tablas y bases de conocimiento internas.
-- Agente local con tool calling en portatiles Snapdragon X: al ejecutarse en la NPU Hexagon con 4,71 GB de pesos, permite desplegar un agente de codigo/chat en un equipo de 16 GB de RAM sin GPU dedicada.
-- Procesamiento de contexto largo en dispositivo: la ventana de 131.072 tokens permite resumir o analizar documentos extensos localmente, aunque las mediciones de rendimiento se hicieron con 4.096 tokens de contexto.
-- Inferencia con presupuesto energetico ajustado: segun la model card, en modo NPU balanced se alcanzan 589M tokens/ano con 30 Wh/dia frente a 158M en CPU (3,74x), lo que lo hace adecuado para asistentes siempre disponibles en movilidad.
-- Prototipado de pipelines RAG en ingles: la mezcla 9:1 de entrada/salida usada en las mediciones (2.700 tokens de entrada y 300 de salida por turno) refleja un uso tipico de recuperacion aumentada.
+- Asistente local en portatil Snapdragon X: ejecucion en NPU con GenieX y modo balanced durante trabajo sin enchufe; apropiado porque el autor estima 589 millones de tokens al ano frente a 158 millones en CPU con el mismo consumo de bateria.
+- Busqueda de respuestas factuales con biblioteca: uso de terrabeam como proxy delante de GenieX para inyectar pasajes y mejorar la precision en preguntas de conocimiento, dado que SimpleQA pasa de 30 a 601 aciertos con la biblioteca abierta.
+- Automatizacion de cliente con tool calling: conexion desde Open WebUI, Cline o Claude Code a un endpoint compatible OpenAI para conversaciones asistidas con llamadas a funciones.
+- Prototipado de agentes local para desarrolladores: el modelo puede encadenar pensamiento y herramienta en entornos con baja conectividad, evitando costes de API.
+- Escenarios de sensibilidad de datos: al ejecutarse localmente en el dispositivo, los datos no salen del portatil, lo que encaja en contextos donde no se permite enviar prompts a la nube.
+- Generacion asistida en editores: integracion con Continue para autocompletado y edicion local en ARM, usando el endpoint local.
+- Evaluacion de eficiencia energetica: comparar CPU frente a NPU con un mismo modelo MoE y presupuesto de bateria, util para estudios de inferencia sostenible.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (protocolo de evaluacion con temperatura 1.0, top_p 0.95, top_k 20, hasta 32K tokens nuevos y ventana completa de 131K):
-
-| Benchmark | Resultado |
+| Metrica | Resultado |
 |---|---|
-| GSM8K (400 preguntas, thinking on) | 95,5% |
-| EngramBench (503 preguntas, thinking on) | 86,5% (436/503) |
-| tau2-bench airline (recompensa media) | 0,71 |
-| tau2-bench retail (recompensa media) | 0,80 |
-| tau2-bench telecom (recompensa media) | 0,62 |
+| SimpleQA (biblioteca abierta) | 601 de 1000 |
+| SimpleQA (biblioteca cerrada) | 30 de 1000 |
+| Throughput NPU balanced vs CPU | 3,74x (589M vs 158M tokens/ano con 30 Wh/dia) |
+| Throughput NPU burst vs CPU | 2,60x (410M vs 158M tokens/ano) |
+| Energia para 589M tokens | 7,50 kWh en NPU balanced frente a 28,03 kWh en CPU (-73,2%) |
 
-Rendimiento de inferencia medido en Snapdragon X (X1-26-100, NPU Hexagon de 45 TOPS, 16 GB LPDDR5x, Windows 11 ARM64), con `Moon-Beam-8B-A1B-Q4_0.gguf`, contexto 4.096, `max_tokens=64`, temperatura 0.0 y thinking desactivado:
-
-| Prompt | Prefill CPU | Prefill NPU | Decode CPU | Decode NPU | TTFT CPU | TTFT NPU | CPU host sin NPU | CPU host con NPU |
-|---|---|---|---|---|---|---|---|---|
-| Corto (~135 tok) | 255,7 tok/s | 199,7 tok/s | 46,6 tok/s | 27,0 tok/s | 592 ms | 696 ms | 98,9% | 21,5% |
-| Medio (~644 tok) | 360,1 tok/s | 321,2 tok/s | 42,4 tok/s | 26,6 tok/s | 1.778 ms | 2.002 ms | 99,6% | 21,5% |
-| Largo (~1.796 tok) | 332,4 tok/s | 335,3 tok/s | 36,1 tok/s | 26,5 tok/s | 5.402 ms | 5.353 ms | 99,6% | 21,1% |
-
-La model card tambien reporta tasas de 222,8/56,1 tok/s a 31,81/24,07 W en CPU y 290,2/27,8 tok/s a 10,39/9,36 W en NPU burst, y 276,9/25,1 tok/s a 5,96/6,65 W en NPU balanced. No se han publicado resultados de benchmarks frente a modelos de referencia de la misma categoria en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el fichero Q4_0 ocupa 4,71 GB; se necesita ademas memoria para el contexto KV. En el equipo de referencia (16 GB LPDDR5x) funciona con contexto de 4.096 tokens; para contextos cercanos a 131K el consumo de KV crece de forma significativa.
-- GPU recomendadas: no se documentan; el fichero esta pensado para CPU y NPU Hexagon. En GPU convencional puede ejecutarse mediante llama.cpp con soporte GGUF, aunque no se aportan cifras.
-- NPU objetivo: Qualcomm Hexagon HTP v73+ (Snapdragon X, 45 TOPS en el equipo medido), a traves de `ggml-hexagon` y los binarios firmados de GenieX para Windows ARM64.
-- Cabe en hardware de consumo: si, en portatiles Snapdragon X con 16 GB de RAM; no se confirma en otras plataformas.
-- Opciones de despliegue: `llama-server` en CPU, `ggml-hexagon` / HTP0 en NPU, y GenieX en Windows on Snapdragon. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: en NPU, decode estable en torno a 26,5-27,0 tok/s y prefill de hasta 335,3 tok/s con prompts largos; en CPU, decode de 36,1-46,6 tok/s y prefill de 255,7-360,1 tok/s. La NPU reduce la carga del CPU host del ~99% al ~21%.
+- Requiere un portatil con Snapdragon X y Windows 11 para ejecutar esta build en NPU via GenieX.
+- Tamano del archivo: 4,71 GB (Q4_0), aproximadamente 4,7 GB de repositorio.
+- Para el flujo RAG con terrabeam, la biblioteca por defecto descarga 6,6 GB adicionales.
+- En cualquier otro equipo el autor indica usar la build GGUF generica: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- No se detalla VRAM ni GPU recomendada para esta build; el despliegue es en NPU integrada, no en GPU dedicada.
+- Despliegue: `geniex pull` y `geniex serve`, con modos `power_saver`, `balanced`, `high_performance`, `sustained_high_performance` y `burst`.
+- Parametros de muestreo recomendados: temperature 1.0, top-p 0.95, top-k 20.
+- Throughput relativo conocido: NPU balanced 3,74x frente a CPU; NPU burst 2,60x. No se publican cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio autor cita la relacion con Ling-3.0-tiny (modelo base del que deriva) y con el GGUF Q8_0 de la misma familia:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad / ejecucion |
+|---|---|---|---|---|
+| Moon-Beam-8B-A1B-NPU | 8B (≈1B activos) | 4096 | MIT | GGUF para NPU Qualcomm Hexagon (GenieX) |
+| Moon-Beam-8B-A1B-GGUF | 8B (≈1B activos) | No disponible | MIT | GGUF generico para CPU/GPU |
+| Moon-Beam-8B-A1B (pesos completos) | 8B (≈1B activos) | No disponible | MIT | Safetensors/hub, sin build NPU |
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Moon-Beam-8B-A1B-NPU (Q4_0) | ~8B totales / ~1B activos | 131.072 | GGUF Q4_0 | MIT | Optimizado para Hexagon NPU |
-| Moon-Beam-8B-A1B-GGUF (Q8_0) | ~8B totales / ~1B activos | 131.072 | GGUF Q8_0 | MIT | Mayor precision, mayor tamano |
-| Ling-3.0-tiny | no disponible | no disponible | no disponible | no disponible | Base de la que deriva Moon-Beam |
+No se han aportado datos de otros modelos comparables de otros autores en la informacion disponible; la comparativa se limita a las tres variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo se declara ingles; no hay garantia de calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion: es un modelo de ~1B parametros activos; los resultados en tau2-bench (0,62 en telecom) sugieren margen de error relevante en tareas de agente complejas.
-- Contexto: aunque se declaran 131.072 tokens, las mediciones de rendimiento se hicieron con 4.096 tokens; el rendimiento y la calidad en contextos muy largos no estan verificados en la informacion disponible.
-- Plataforma: la optimizacion NPU esta ligada a Hexagon HTP v73+ y a binarios firmados de GenieX para Windows ARM64; fuera de ese ecosistema se pierde la ventaja de eficiencia.
-- Cuantizacion: Q4_0 introduce perdida de precision respecto a Q8_0/BF16 (99,18% de coincidencia con BF16 mezclado); para tareas sensibles conviene usar el Q8_0.
-- Licencia MIT: permite uso comercial, pero el modelo base y los componentes de terceros (Ling-3.0-tiny, GenieX, Unsloth) pueden tener sus propias condiciones que deben revisarse.
-- Madurez: 314 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (25 de noviembre de 2026) sin validacion comunitaria amplia.
-- La model card incluye afirmaciones de ahorro energetico y economico basadas en supuestos propios del autor (30 Wh/dia, 250 dias laborables, tarifas de 0,17 $/kWh) que no han sido verificados de forma independiente.
+- Solo soporta ingles; no se declara capacitacion multilingue.
+- El modelo ha sido entrenado para responder con pasajes de una biblioteca; sin ella la precision en SimpleQA cae drasticamente (30/1000), por lo que el uso fuera del flujo RAG puede degradar mucho la calidad y aumentar alucinaciones.
+- La build NPU solo funciona en portatiles Snapdragon X con Windows 11 y GenieX; no es portable a otras plataformas.
+- El contexto de ejemplo es de 4096 tokens; no se documenta una ventana mayor, lo que limita conversaciones largas y documentos extensos.
+- El proyecto depende de herrramientas de terceros (GenieX, terrabeam, puente para Unsloth Studio) con versiones muy recientes (v0.7.5 de terrabeam el 25-12-2026) que pueden cambiar.
+- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero no se explicitan terminos sobre el dataset de la biblioteca (tablinum-3) que podrian afectar a la redistribucion de datos.
+- No hay reflejo en la informacion de auditorias de sesgo ni de seguridad; los sesgos del modelo base no se documentan.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
-- GGUF base Q8_0: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Notas de modelo y evaluacion: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/README.md
-- Decision de la ronda 2: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/round2_gate_decision.txt
-- Repositorio del puente Qualcomm NPU: https://github.com/chadstthomas-svg/unsloth-qualcomm-npu-bridge
-- Pull request upstream de Unsloth: https://github.com/unslothai/unsloth/pull/19316
+- Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Build GGUF generica: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Biblioteca (dataset): https://huggingface.co/datasets/tablinum/tablinum-3
+- Puente NPU para Unsloth Studio: https://github.com/chadstthomas-svg/unsloth-qualcomm-npu-bridge
+- terrabeam (retrieval/proxy): https://github.com/chadstthomas-svg/terrabeam
+- Version de terrabeam citada: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5

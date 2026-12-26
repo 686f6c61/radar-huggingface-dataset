@@ -2,98 +2,120 @@
 
 ## Resumen
 
-DimBench drawing-to-CAD es un adaptador LoRA sobre el modelo de vision-lenguaje Qwen3-VL-4B (en su variante afinada `deep1024/dimbench-rfq-qwen3-vl-4b-grpo`) que convierte planos de fabricacion mecanica en codigo Python ejecutable con CadQuery. El objetivo es cerrar la brecha entre leer un plano tecnico y generar el programa parametrizado que construye la pieza solida correspondiente, una tarea que el modelo base resuelve practicamente a cero. El adaptador se entrena con 1.496 planos sinteticos y sus programas CadQuery asociados, y se evalua sobre 60 planos de test generados por el mismo generador con semillas distintas.
+DimBench drawing-to-CAD (Qwen3-VL-4B, LoRA) es un adaptador LoRA de investigación publicado por el usuario deep1024 que convierte planos de mecanizado en programas de CadQuery. Se monta sobre el modelo base `deep1024/dimbench-rfq-qwen3-vl-4b-grpo`, un vision-language model de 4.000 millones de parámetros derivado de la familia Qwen3-VL, capacitado para leer planos pero con un rendimiento prácticamente nulo en la generación de código CAD. El adaptador corrige esa carencia y le enseña a escribir el programa que construye la pieza descrita.
 
-Se trata de un modelo de investigacion temprano, con resultados modestos: acierta la pieza exacta en 13 de 60 casos (21,7%), aunque produce codigo que compila y construye un solido en el 97% de los casos. La mejora respecto al modelo base (0 de 60 exactos) demuestra que el enfoque de ajuste fino con LoRA sobre un VLM de 4B es viable para esta tarea, aunque las limitaciones de lectura de cotas y la dependencia del generador sintetico lo alejan todavia de un uso en produccion.
+La versión 3, publicada el 24 de diciembre de 2026, reconoce ocho tipos de pieza (bloque fresado, eje torneado, placa ranurada, brida, casquillo, escuadra en L, bloque escalonado y cubo pequeño) y acierta exactamente 235 de 360 planos sintéticos nuevos (65 %). El modelo no está listo para planos reales: en el único plano real probado (un cubo de polea) la construcción falla en la posición de cuatro taladros.
 
-La relevancia actual radica en el creciente interes por automatizar el paso de plano a modelo CAD en flujos de fabricacion, donde los VLM de codigo abierto de 4B parametros permiten experimentar con hardware asequible.
+Su relevancia radica en que aborda una tarea poco cubierta —visión a código CAD ejecutable— con un modelo de 4B que cabe en GPUs de consumo, y en que publica una evaluación preregistrada con preguntas, planos y umbrales de aprobado fijados antes del entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=16, alpha=32) sobre Qwen3-VL-4B (transformer vision-lenguaje) |
-| Parametros totales | No disponible (adaptador LoRA sobre un modelo base de 4B) |
+| Arquitectura | Vision-language transformer (Qwen3-VL) con adaptador LoRA (PEFT) |
+| Parametros totales | 4B en el modelo base; tamaño del adaptador no disponible (repo de 0,1 GB) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (entrenado y evaluado en fp16) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible; el autor evalúa en fp16 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el modelo base en formato no especificado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las proyecciones de atencion del modelo de lenguaje de Qwen3-VL-4B mediante LoRA con rango 16 y alpha 32. El ajuste es de tipo supervisado (SFT) sobre pares imagen-codigo: 1.496 planos sinteticos con sus programas CadQuery, generados con el mismo generador que el conjunto de test pero con semillas aleatorias distintas. No se uso ninguna pieza del test en entrenamiento.
+El modelo es un adaptador LoRA sobre `deep1024/dimbench-rfq-qwen3-vl-4b-grpo`, un Qwen3-VL de 4B de parámetros ajustado previamente con GRPO para lectura de planos. El adaptador añade la capacidad de generar código CadQuery a partir de la imagen del plano. La inferencia se realiza cargando el base con `AutoModelForImageTextToText` en fp16 y montando el adaptador con `PeftModel`.
 
-El entrenamiento duro 187 pasos con lotes de 8 planos, tasa de aprendizaje 1e-4 con decaimiento coseno, en fp16, durante 41 minutos en una NVIDIA A100. Estaba planificado para 272 pasos y se detuvo antes. El modelo base (`deep1024/dimbench-rfq-qwen3-vl-4b-grpo`) fue entrenado previamente para leer planos, pero puntua cerca de cero al escribir programas CAD, lo que motiva este segundo ajuste especifico.
+El entrenamiento se apoya en planos sintéticos de 1400 px de ancho, siempre con dos vistas de la misma imagen (la original y una rotación de 90 grados para leer el texto lateral). La evaluación de la versión 3 es preregistrada: las preguntas, los planos de test y los umbrales de aprobado se fijaron antes del entrenamiento. Además de la métrica "exactamente correcto" (material erróneo inferior al 0,01 % de la pieza), se reporta una métrica de detalle (100 % para la pieza correcta, 0 % para el sólido en bruto). Se evaluó también una estrategia de ocho intentos seleccionando la primera respuesta cuyas líneas caen sobre el plano (219 de 320 frente a 202; p = 0,0076), que mejora bloques, ejes y cinco tipos nuevos pero empeora los bloques escalonados (17 de 40 frente a 20 de 40). Versiones anteriores tenían un error de vista superior espejada en bloques; la versión 3 se entrenó con hojas corregidas y obtiene 23 de 43 en bloques de primer diedro y 20 de 37 en tercer diedro.
 
 ## Capacidades
 
-- Generacion de codigo Python con la libreria CadQuery a partir de una imagen de plano tecnico.
-- Interpretacion de planos de mecanizado sinteticos: bloques fresados (taladros, un bolsillo, chaflanes o radios en esquinas) y ejes torneados (escalones, una ranura, un taladro transversal).
-- Generacion de codigo que compila y construye un solido en el 97% de los casos de test.
-- Capacidad de lectura de cotas numericas en la imagen, con precision desigual segun la orientacion del texto.
-- No dispone de tool calling ni de modo de razonamiento explicito documentado.
-- Capacidad multilingue no documentada; solo se declara ingles.
+- Generación de código Python de CadQuery a partir de imágenes de planos de mecanizado, con la pieza almacenada en la variable `result`.
+- Comprensión de vistas normalizadas (primer y tercer diedro) y lectura de texto lateral mediante la segunda imagen rotada 90 grados.
+- Conversión de unidades: trabaja en milímetros y multiplica por 25,4 si el plano está en pulgadas.
+- Convenciones de orientación definidas en el prompt: bloques, placas y escuadras con longitud en X, anchura en Y y altura en Z; ejes y casquillos con eje en X y extremo izquierdo en X = 0; bridas, cubos y collares con eje en Z y base en Z = 0.
+- Reconocimiento de taladros roscados con el diámetro de broca.
+- Cobertura de ocho tipos de pieza: bloque fresado, eje torneado, placa ranurada, brida, casquillo, escuadra en L, bloque escalonado y cubo pequeño.
+- Capacidad fuera de distribución limitada: 0 aciertos exactos en 40 planos de tipo U-bracket no visto durante el entrenamiento.
+- No se reportan capacidades de tool calling, agentes, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Prototipado rapido de piezas mecanicas: a partir de un plano sintetico o digitalizado se obtiene un programa CadQuery que el ingeniero puede revisar y ejecutar para generar el modelo 3D, acelerando la iteracion en fases de diseno conceptual.
-- Generacion de codigo CAD para automatizacion de catalogos: el modelo puede producir scripts parametrizados de piezas estandar (bloques con taladros, ejes escalonados) que luego se integran en pipelines de generacion de bibliotecas de componentes.
-- Asistencia en entornos educativos de diseno mecanico: como generador de borradores de codigo CadQuery que el estudiante compara con el plano y corrige, aprovechando que el modelo produce codigo valido en la mayoria de casos.
-- Investigacion en vision-lenguaje aplicada a documentacion tecnica: sirve como punto de partida (baseline) para experimentar con tecnicas de SFT, RLHF o decodificacion especulativa sobre tareas de plano a CAD.
-- Extraccion de dimensiones y generacion de codigo en pipelines de verificacion: el modelo puede proponer un programa que se ejecuta en sandbox y se compara geometricamente con el plano, usando la comparacion como filtro automatico de calidad.
-- Generacion de datos sinteticos de entrenamiento: los programas CadQuery producidos pueden servir como semilla para aumentar un dataset de pares plano-codigo en tareas de fabricacion.
+- Prototipado de programas CAD a partir de planos sintéticos de mecanizado: el modelo genera un script CadQuery ejecutable que el ingeniero revisa antes de lanzarlo, útil como primer borrador en entornos de diseño paramétrico.
+- Generación de catálogos de piezas estándar: para los ocho tipos entrenados (bridas, casquillos, ejes, escuadras) se pueden procesar lotes de planos y obtener programas con precisión del 65 % global y del 97,6 % en ejes torneados.
+- Automatización de pipelines de fabricación a medida: los scripts generados pueden alimentar un sistema de CAM o un validador geometrico para comprobar volúmenes y taladros antes de enviar a máquina.
+- Extracción de parámetros dimensionales de planos: un modelo que lee cotas y escribe código puede servir para poblar tablas de características (longitud, anchura, diámetros, posiciones de taladros) en un sistema PLM o de gestión de repuestos.
+- Investigación en visión-lenguaje aplicada a ingeniería: el modelo y su protocolo de evaluación preregistrado sirven como referencia para medir avances en la tarea drawing-to-CAD con modelos pequeños (base de 4B).
+- Asistencia en educación o formación técnica: el modelo puede generar ejemplos de código CadQuery a partir de planos de ejercicios, siempre con revisión humana antes de ejecutar.
+- Validación de pipelines de evaluación geométrica: su métrica de detalle (pieza correcta frente a sólido en bruto) y su umbral de material erróneo (0,01 %) son reutilizables para evaluar otros modelos en tareas de reconstrucción CAD.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 60 planos sinteticos de test (40 bloques fresados y 20 ejes torneados), una respuesta greedy por plano, hasta 640 tokens nuevos, en fp16. Cada programa se ejecuto y su solido se comparo con el verdadero.
+Datos del autor en planos sintéticos nuevos, respuesta greedy única, en fp16. "Exactamente correcto": material erróneo (extra o faltante) inferior al 0,01 % de la pieza.
 
-| Metrica | Este modelo | Modelo base (RFQ GRPO) | Qwen3-VL-4B sin entrenar |
-|---|---|---|---|
-| El programa construye un solido | 97% | 13% | 20% |
-| Tamano global correcto | 55% | 2% | 2% |
-| Detalle | 37,4% | 0,5% | 0,5% |
-| Exactamente correcto | 13 de 60 | 0 de 60 | 0 de 60 |
+| Tipo de pieza | Planos | v3 exactamente correctos | v3 detalle | v2 exactamente correctos |
+|---|---|---|---|---|
+| Bloque fresado | 80 | 43 | 71,4 % | 37 |
+| Eje torneado | 40 | 34 | 97,6 % | 32 |
+| Placa ranurada | 40 | 19 | 63,7 % | 0 |
+| Brida | 40 | 29 | 92,7 % | 0 |
+| Casquillo | 40 | 29 | 85,6 % | 0 |
+| Escuadra en L | 40 | 28 | 92,3 % | 0 |
+| Bloque escalonado | 40 | 20 | 86,6 % | 0 |
+| Cubo pequeño | 40 | 33 | 91,8 % | 0 |
+| Todos los tipos entrenados | 360 | 235 (65 %; IC 95 %: 60–70) | — | 69 |
+| U-bracket (no entrenado) | 40 | 0 | 53,7 % | 0 |
 
-El detalle se define como 100% para la pieza correcta y 0% para su stock plano (bloque o cilindro sin caracteristicas). El intervalo de confianza al 95% para el 37,4% de detalle es 27% a 49%.
+Otras mediciones reportadas:
 
-- Los ejes torneados son mucho mas faciles que los bloques: 70,1% de detalle y 9 de 20 exactos, frente a 21,0% y 4 de 40 en bloques.
-- La comparativa no es completamente justa: los otros dos modelos escriben programas mas largos y el limite de longitud corto 32 y 42 de sus 60 respuestas respectivamente. Sobre las respuestas que terminaron puntuan 1,1% y 1,8%.
-- Un metodo mas simple supera el 0,5% sin este entrenamiento: cuando el modelo base solo lista las medidas y un codigo fijo construye la pieza, alcanza 11,6% en los mismos 60 planos (medido en otra GPU, una T4).
+| Prueba | Resultado |
+|---|---|
+| Ocho intentos con selección sin clave (bloques, ejes y cinco tipos nuevos) | 219 de 320 exactamente correctos frente a 202 en primera respuesta (p = 0,0076) |
+| Ocho intentos en bloques escalonados | 17 de 40 frente a 20 de 40 en primera respuesta |
+| Bloques en primer diedro | 23 de 43 exactamente correctos |
+| Bloques en tercer diedro | 20 de 37 exactamente correctos |
+| Plano real (cubo de polea) | Disco correcto, cuatro taladros en posición errónea |
+| Planos antiguos (v2 sobre bloques y ejes) | 74 de 120 |
+
+No hay resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-VL-4B en fp16 requiere aproximadamente 8-10 GB de VRAM; el adaptador LoRA anade una cantidad despreciable de parametros.
-- GPU recomendadas: NVIDIA A100 (usada en entrenamiento), H100, o GPUs consumer de gama alta como RTX 4090 (24 GB) para inferencia en fp16.
-- Cabe en GPU consumer: si, en tarjetas con al menos 10-12 GB de VRAM (RTX 3080, 3090, 4080, 4090) en fp16; con cuantizacion del modelo base (no documentada para este adaptador) podria caber en GPUs de 8 GB.
-- Opciones de despliegue: transformers con PEFT (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador concreto.
-- Latencia y throughput: no disponibles. El entrenamiento completo duro 41 minutos en una A100 para 187 pasos con lotes de 8.
+- VRAM estimada: no disponible en la información proporcionada. Como referencia de orden de magnitud, un modelo de 4B en fp16 ocupa aproximadamente 8 GB, pero no se ha verificado en esta ficha.
+- GPU recomendadas: no disponibles. El modelo estaba pensado para ejecutarse en GPU de consumo por su tamaño de 4B según el autor, sin lista concreta de modelos.
+- Capacidad en GPU consumer: no se indica específicamente; el tamaño de 4B sugiere que cabe en tarjetas de 8–16 GB, pero no hay datos confirmados.
+- Opciones de despliegue: `transformers` + `peft` (carga del base con `AutoModelForImageTextToText` y el adaptador con `PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (exacto en 60 planos) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Drawing-to-CAD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DimBench drawing-to-CAD (este) | LoRA sobre 4B | No disponible | 13 de 60 | Apache 2.0 | Hugging Face |
-| deep1024/dimbench-rfq-qwen3-vl-4b-grpo | 4B | No disponible | 0 de 60 | No disponible | Hugging Face |
-| Qwen3-VL-4B sin entrenar | 4B | No disponible | 0 de 60 | No disponible | Hugging Face |
+| dimbench-drawing-to-cad-qwen3-vl-4b-lora (v3) | 4B (base) + LoRA | No disponible | 65 % exacto en 360 planos sintéticos; 0 % en tipo no entrenado | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| deep1024/dimbench-rfq-qwen3-vl-4b-grpo (base) | 4B | No disponible | ~0 (el autor lo describe como cercano a cero en escritura de CAD) | No disponible | Hugging Face |
+| v2 del mismo adaptador | 4B | No disponible | 69 de 360 en tipos entrenados | Apache 2.0 | Carpeta `v2` del repo |
+| Otras alternativas de image-to-CAD | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparativas con otros modelos especializados en plano a CAD en la informacion proporcionada.
+No se han identificado en la información disponible modelos comparables de la misma categoría (visión a código CAD) aparte de las versiones previas del mismo trabajo.
 
 ## Limitaciones y advertencias
 
-- Solo dos tipos de pieza: bloques fresados (taladros, un bolsillo, chaflanes o radios en esquinas) y ejes torneados (escalones, una ranura, un taladro transversal).
-- Mismo generador para entrenamiento y test: las puntuaciones no dicen nada sobre planos reales, escaneos u otros estilos de dibujo.
-- Evaluacion limitada: 60 planos de test, una sola ejecucion de entrenamiento y una sola semilla.
-- Errores de lectura de cotas: el texto impreso en vertical parece ser una causa importante. En los 40 bloques, la longitud (normalmente impresa en horizontal) fue correcta 39 veces, pero el ancho y la altura (normalmente en vertical) solo 31 y 30 veces.
-- Posiciones de taladros: punto debil adicional, con todas las posiciones correctas en solo 11 de 40 bloques.
-- Riesgo de generar codigo incorrecto o inseguro: la model card recomienda leer el codigo antes de ejecutarlo y hacerlo en un sandbox.
-- No fabricar piezas a partir de su salida sin verificar contra el plano.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el modelo base tiene licencia no disponible en la informacion proporcionada.
-- Solo soporta ingles.
+- No está listo para planos reales: en el único plano real probado (cubo de polea) coloca mal cuatro taladros, y el tipo "cubo pequeño" se modeló sobre ese mismo plano, por lo que un acierto no demostraría robustez real.
+- Está entrenado y evaluado sobre planos sintéticos de 1400 px de ancho; el rendimiento en planos escaneados, con ruido o resolución distinta es desconocido.
+- Cobertura limitada a ocho tipos de pieza; en el tipo no visto (U-bracket) no consigue ningún acierto exacto (0 de 40), solo un 53,7 % de detalle.
+- La métrica de detalle puede ser engañosa: un 0 % de detalle no implica pieza inútil, y un detalle alto no garantiza dimensiones correctas.
+- Requiere usar exactamente la pregunta y las dos vistas (original y rotada 90 grados) empleadas en entrenamiento; variaciones del prompt pueden degradar el resultado.
+- Sesgos conocidos no reportados en la información disponible; el idioma de entrenamiento es solo inglés, por lo que planos con texto en otros idiomas no están cubiertos.
+- Licencia Apache 2.0 del adaptador, pero la licencia del modelo base no se detalla en la información disponible; hay que verificarla antes de uso comercial.
+- La salida es código Python ejecutable: debe revisarse antes de ejecutarlo y correrse en un sandbox. El demo online no ejecuta el programa como código.
+- Riesgo de alucinación en cotas y en posición de características; el uso en producción exige validación geométrica automática además de revisión humana.
+- El adaptador tiene 69 descargas y 0 likes a fecha de la ficha: es un modelo de investigación, no maduro.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/deep1024/dimbench-drawing-to-cad-qwen3-vl-4b-lora
+- Repositorio del modelo: https://huggingface.co/deep1024/dimbench-drawing-to-cad-qwen3-vl-4b-lora
 - Modelo base: https://huggingface.co/deep1024/dimbench-rfq-qwen3-vl-4b-grpo
-- CadQuery (repositorio): https://github.com/CadQuery/cadquery
+- Repositorio de código y evaluación: https://github.com/Deepesh1024/DimBench-RL
+- Resultados y planos de la versión 3: https://github.com/Deepesh1024/DimBench-RL/tree/main/drawing_to_cad/version3
+- Preregistro de la versión 3: https://github.com/Deepesh1024/DimBench-RL/blob/main/drawing_to_cad/version3/PREREG.md
+- Demo online: https://deep1024-dimbench-rl-demo.hf.space/?tab=3d
+- CadQuery (dependencia): https://github.com/CadQuery/cadquery

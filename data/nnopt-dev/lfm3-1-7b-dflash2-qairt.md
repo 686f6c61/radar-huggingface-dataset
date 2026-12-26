@@ -2,111 +2,104 @@
 
 ## Resumen
 
-LFM3-1.7B-DFlash2-QAIRT es un paquete de despliegue de inferencia en dispositivo publicado por nnopt-dev que compila los modelos LiquidAI/LFM3-1.7B y su borrador especulativo LiquidAI/LFM3-1.7B-DFlash2 para la NPU Hexagon HTP v81 (Snapdragon 8 Elite Gen 5, SM8850) mediante Qualcomm QAIRT 2.50.0.260828. El problema que resuelve es llevar la decodificacion especulativa a la NPU de un telefono Android sin depender de llama.cpp, LiteRT ni ONNX Runtime, usando grafos QNN precompilados y un runner propio en C++.
+LFM3-1.7B-DFlash2-QAIRT es un paquete de despliegue publicado por nnopt-dev que compila LFM3-1.7B de Liquid AI junto con su drafter especulativo DFlash2 a binarios de contexto QNN de Qualcomm (QAIRT 2.50.0.260828), para ejecutar inferencia en la NPU Hexagon HTP v81 del Snapdragon 8 Elite Gen 5 (SM8850). El repositorio no contiene pesos en formato estándar (safetensors o GGUF), sino grafos compilados para Android 16, con un runner propio en C++ que evita llama.cpp, LiteRT y ONNX Runtime.
 
-El repositorio contiene los pesos ya compilados (embed.bin, chunk0-3.bin, head.bin, drafter.bin y dsel.bin, 4,89 GB en fp16) y el codigo fuente del runner. Segun las mediciones del autor en un Samsung Galaxy S26+, la decodificacion pasa de unos 12 tokens/s en modo directo a 81,1 tokens/s con el borrador DFlash2, con la misma salida token a token.
+El objetivo es acelerar la decodificación en el propio dispositivo mediante decodificación especulativa: el drafter DFlash2 propone 15 tokens por ciclo que LFM3-1.7B verifica en una sola pasada, manteniendo la salida idéntica token a token a la decodificación normal. En la variante `sm8850-npu-int8-int4` se alcanzan unos 150 tokens/s típicos (147 en comparación directa en el mismo teléfono, 112 sostenidos durante 10 minutos) y hasta ~240 tokens/s en textos que el drafter predice bien, frente a unos 22 tokens/s sin drafter.
 
-Su relevancia es practica: demuestra que la decodificacion especulativa con verificacion en una sola pasada del modelo principal es viable en NPU movil, con 731 MB de memoria pico y 692 ms hasta el primer token, dentro de una ventana de contexto limitada a 1.024 tokens.
+Su relevancia es doble: demuestra que la decodificación especulativa se puede portar a NPU concretas sin degradar el resultado, y ofrece una referencia verificada (con informe `report.html`) para integrar modelos de 1,7 B en dispositivos Android, cuando la mayoría del ecosistema open source se distribuye en GGUF para GPU o CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base LFM3-1.7B de Liquid AI; el repositorio solo especifica el port: 24 capas, embedding, norm final, lm_head, top-k y argmax ejecutados en NPU) |
-| Parametros totales | 1,7 mil millones (segun nombre del modelo base) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 1.024 tokens, prompt mas respuesta |
-| Tipos de cuantizacion | fp16 (pesos y activaciones); no se ofrecen otras precisiones en este repo |
-| Idiomas soportados | No disponible (la model card no lista idiomas) |
-| Licencia | lfm1.0 (etiqueta `other`, license_name lfm1.0) |
-| Formato de pesos | Grafos QNN context binary en fp16 (embed.bin, chunk0-3.bin, head.bin, drafter.bin, dsel.bin); no safetensors ni GGUF |
-
-Datos adicionales del despliegue: runtime Qualcomm QAIRT 2.50.0.260828 con backend QNN HTP, runner propio en C++, decodificacion greedy, 15 tokens redactados por ciclo en la decodificacion especulativa y opcion `--no-draft` para decodificacion directa.
+| Arquitectura | Liquid AI LFM3-1.7B (modelo base) más drafter especulativo DFlash2; compilado a 24 capas en grafos QNN para NPU Hexagon HTP v81. Arquitectura interna del modelo base no disponible en la información proporcionada |
+| Parametros totales | 1,7 mil millones (modelo principal; parámetros del drafter DFlash2 no disponibles) |
+| Parametros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | Hasta 1.024 tokens (prompt y respuesta juntos) en este despliegue; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | `sm8850-npu-int8-int4`: solo pesos, int8 bloque-64 en capas generales, int4 bloque-64 en pesos FFN w1/w3, int4 bloque-64 en lm_head, int8 bloque-64 en el drafter, activaciones y caché KV en fp16. `sm8850-npu-fp16`: fp16 completo |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (identificador `other` en la model card, con enlace a LICENSE en el repositorio); port QAIRT obra de nnopt |
+| Formato de pesos | Binarios de contexto QNN (grafos compilados); 9 binarios / 2,49 GB en int8-int4 y 8 binarios / 4,89 GB en fp16. Repo total: 6,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no describe la arquitectura interna del modelo base ni su proceso de entrenamiento. Lo que si documenta es la arquitectura de ejecucion: los dos modelos (LFM3-1.7B y el borrador DFlash2) se ejecutan integramente en la NPU Hexagon HTP v81, incluyendo embedding, las 24 capas, la normalizacion final, lm_head, top-k y argmax, el borrador y su selector de candidatos, con el fallback a CPU desactivado. La CPU solo tokeniza, ejecuta el bucle de decodificacion, copia filas de cache entre buffers de grafo y escribe ficheros.
+El repositorio parte de dos modelos de Liquid AI: LFM3-1.7B (generador principal) y LFM3-1.7B-DFlash2 (drafter). El trabajo de nnopt (jobs NN-8B1055 para el port fp16 y NN-3DAE35 para la optimización) es un port a Qualcomm QAIRT 2.50.0.260828 con backend QNN HTP que ejecuta en NPU la embebida, las 24 capas, la normalización final, el lm_head, top-k y argmax, el drafter y su selector de candidatos; la CPU solo tokeniza, ejecuta el bucle de decodificación, copia filas de caché entre buffers de grafos y escribe archivos. El fallback a CPU está desactivado.
 
-La innovacion tecnica destacable es la combinacion de decodificacion especulativa con un borrador (DFlash2) que redacta 15 tokens por ciclo y se verifican en una unica pasada del modelo principal, todo dentro de grafos QNN. El autor indica que la salida con borrador coincide token a token con la decodificacion directa en todas las pruebas. La verificacion del port se hizo contra el codigo de referencia del modelo en entradas ocultas: 98,8% de coincidencia en el siguiente token (umbral minimo 98,0%), 97,3% de solapamiento en top-10 y los 17 casos de la comprobacion completa ejecutados. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+La decodificación es voraz (greedy) y usa decodificación especulativa con el drafter DFlash2: 15 tokens propuestos por ciclo, verificados en una sola pasada del modelo principal (`--no-draft` desactiva el drafter). Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada. Tampoco se detalla la arquitectura interna del transformer de LFM3 más allá de los 24 capas indicados. El port int8-int4 obtiene un 86,8 % de acuerdo en el siguiente token con la referencia del modelo (umbral exigido de al menos el 80,0 %) y un 98,8 % en fp16 (umbral del 98,0 %).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo greedy, con decodificacion especulativa o directa seleccionable.
-- Ejecucion completamente en NPU movil para un modelo de 1,7 mil millones de parametros, con hasta 1.024 tokens de contexto combinando prompt y respuesta.
-- Razonamiento basico y respuestas a preguntas de conocimiento general: el ejemplo publicado resuelve una pregunta sobre C. elegans.
-- Generacion de codigo: la tabla de rendimiento incluye un prompt de inicio de funcion Python (`def fibonacci(n):`) con 62,1 tokens/s.
-- Decodificacion especulativa con borrador DFlash2: 15 tokens candidatos por ciclo verificados en una sola pasada.
-- Salida calidad-identica respecto a la decodificacion directa, segun las mediciones del port.
-- Tokenizador del modelo base (tokenizer.json descargado desde LiquidAI/LFM3-1.7B).
-- No disponible: tool calling, function calling, uso como agente, razonamiento multi-paso, capacidades multilingues declaradas, vision, audio o modo de pensamiento. La model card no menciona ninguna de estas capacidades.
+- Generación de texto a partir de texto, modalidad única text-to-text.
+- Decodificación especulativa integrada en la NPU con DFlash2 (15 tokens por ciclo), con salida idéntica token a token a la decodificación sin drafter.
+- Ejecución completamente en NPU (Hexagon HTP v81) sin fallback a CPU, lo que reduce consumo y latencia en Android.
+- Dos perfiles de precisión: int8/int4 (aproximadamente 150 tokens/s típicos con drafter, 22 sin drafter, 385 ms hasta el primer token, 0,89 s de carga, 513 MB de pico) y fp16 (81,1 tokens/s con drafter, unos 12 sin drafter, 692 ms hasta primer token, 2,76 s de carga, 731 MB de pico).
+- Control de decodificación mediante el runner C++ propio de nnopt (`build.sh`, `deploy.sh`, flag `--no-draft`).
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking. El modelo base se describe en los tags como `text-generation`.
 
 ## Casos de uso
 
-- Asistentes de texto sin conexion en telefono: el modelo se ejecuta integramente en la NPU Hexagon con 731 MB de memoria pico, por lo que un asistente local de generacion de texto funciona sin red y sin cargar la GPU del dispositivo.
-- Autocompletado de codigo en el movil: con 62,1 tokens/s en prompts de tipo funcion Python y 96 tokens nuevos, el modelo es adecuado para completar funciones y fragmentos de codigo en editores moviles.
-- Respuestas a preguntas cortas en aplicaciones de campo: con 692 ms hasta el primer token y 27-32 tokens/s en respuestas de 256 tokens, encaja en interfaces conversacionales de una pregunta y respuesta breve.
-- Demostracion de decodificacion especulativa en hardware movil: el repositorio incluye los grafos del borrador DFlash2 y el runner con `--no-draft`, lo que permite comparar directamente decodificacion directa frente a especulativa en el mismo dispositivo.
-- Integracion en pipelines de distribucion Android mediante adb: los scripts `fetch.sh`, `build.sh` y `deploy.sh` automatizan la copia del runner, las librerias QNN, el tokenizador y los grafos (4,9 GB) a `/data/local/tmp`, util para pruebas de aceptacion en dispositivo.
-- Generacion de texto embebida con presupuesto de memoria ajustado: 731 MB de pico y sin fallback a CPU permiten integrar generacion de texto en dispositivos con 5 GB libres de almacenamiento.
-- Evaluacion de portabilidad NPU: el informe `report.html` y la comparacion contra el codigo de referencia sirven como plantilla para validar otros puertos QAIRT de modelos Liquid.
+- Asistentes conversacionales embebidos en Android: el perfil int8-int4 permite generar aproximadamente 150 tokens/s en un Galaxy S26+ con 513 MB de memoria pico y 385 ms hasta primer token, suficiente para respuestas breves con latencia percibida baja, dentro del límite de 1.024 tokens de contexto conjunto.
+- Autocompletado y resúmenes de campo cortos en aplicaciones móviles: con 0,89 s de carga y hasta ~240 tokens/s en texto predecible por el drafter, el modelo es adecuado para tareas como resumir un título, redactar una línea de búsqueda o normalizar entradas de formulario.
+- Prototipos de IA en el dispositivo para evaluación de hardware: el repositorio incluye un runner y scripts reproducibles (`fetch.sh`, `build.sh`, `deploy.sh`), útil para comparar int8-int4 frente a fp16 en el mismo dispositivo con las métricas ya medidas (acuerdo del 86,8 % y del 98,8 %).
+- Clasificación y etiquetado ligero de texto en local: respuestas cortas con decodificación voraz y verificación token a token, adecuadas para tareas donde la consistencia de salida importa y el input cabe en 1.024 tokens.
+- Funciones de privacidad por diseño: al ejecutarse íntegramente en NPU con runtime QAIRT y sin servicios en la nube, el modelo puede procesar texto sensible de usuario (notas, mensajes) sin salir del dispositivo.
+- Investigación sobre decodificación especulativa en NPU: los resultados publicados (147 frente a 84,1 tokens/s en comparación directa frente a fp16, 112 sostenidos durante 10 minutos) sirven como referencia base para estudiar el impacto del drafter en HTP v81.
+- Integración en pipelines de CI/CD para dispositivos Android: el proceso de compilación y despliegue (`bash fetch.sh && INPUTS_DIR=$PWD/inputs bash build.sh && bash deploy.sh /data/local/tmp/lfm3`) permite automatizar la validación del modelo en hardware real.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en un Samsung Galaxy S26+ (Snapdragon 8 Elite Gen 5, Android 16, QAIRT 2.50.0.260828, NPU Hexagon HTP v81, fp16):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son los medidos por nnopt en un Samsung Galaxy S26+ (Android 16, Snapdragon 8 Elite Gen 5):
 
-| Prompt | Decodificacion directa | Con borrador DFlash2 |
+| Metrica | int8-int4 | fp16 |
 |---|---|---|
-| Inicio de funcion Python (`def fibonacci(n):`), 96 tokens nuevos | 11,4 tokens/s | 62,1 tokens/s |
-| "Explain how a heat pump works.", 96 tokens nuevos | 11,6 tokens/s | 31,5 tokens/s |
-| "What is C. elegans?", 96 tokens nuevos | 12,5 tokens/s | 32,4 tokens/s |
-| "What is C. elegans?", 256 tokens nuevos | 12,3 tokens/s | 27,1 tokens/s |
+| Decodificacion con drafter | ~150 tokens/s tipicos (147 en comparacion directa, 112 sostenidos 10 min), hasta ~240 en texto bien predicho | 81,1 tokens/s |
+| Decodificacion sin drafter | ~22 tokens/s | ~12 tokens/s |
+| Acuerdo con el siguiente token respecto al original | 86,8 % (umbral >= 80,0 %) | 98,8 % (umbral >= 98,0 %) |
+| Solapamiento top-10 | 82,1 % | No disponible |
+| Tiempo hasta el primer token | 385 ms | 692 ms |
+| Tiempo de carga | 0,89 s | 2,76 s |
+| Memoria pico | 513 MB | 731 MB |
 
-Metricas agregadas verificadas:
-
-| Metrica | Valor |
-|---|---|
-| Decodificacion con borrador (prompt de 128 tokens, 128 tokens nuevos, 3 ejecuciones) | 81,1 tokens/s (80,9 / 81,4 / 81,1) |
-| Decodificacion directa | aproximadamente 12 tokens/s |
-| Prefill | 153 tokens/s |
-| Tiempo hasta el primer token | 692 ms |
-| Tiempo de carga | 2,76 s |
-| Memoria pico | 731 MB |
-| Coincidencia de siguiente token frente a referencia | 98,8% (umbral 98,0%) |
-| Solapamiento top-10 | 97,3% |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparativas con modelos similares.
+En una pregunta libre ("What is C. elegans?"), el rendimiento baja a 47,9 tokens/s con drafter y 22,5 sin él. En todos los casos evaluados, la salida con drafter es idéntica a la decodificación sin drafter, incluidos 5 prompts adicionales de 128 tokens.
 
 ## Requisitos de hardware
 
-- Dispositivo: telefono con Snapdragon SM8850 (Galaxy S26, S26+ o S26 Ultra con Snapdragon); probado en un Galaxy S26+, Android 16. Se requiere adb y aproximadamente 5 GB libres en `/data` (los grafos ocupan 4,9 GB).
-- Host de compilacion: Linux x86-64 o macOS arm64; hacen falta NDK r27d y QAIRT 2.50.0.260828 (2,6 GB descargados en `.deps/` por `build.sh`).
-- Memoria en dispositivo: 731 MB de pico durante la inferencia, con fp16 en pesos y activaciones.
-- VRAM: no aplica; el port es exclusivo de NPU Qualcomm, no de GPU. Para GPU existe el paquete hermano LFM3-1.7B-DFlash2-OpenCL.
-- Cabe en GPU de consumo: no disponible para este repositorio, al no estar orientado a GPU.
-- Opciones de despliegue: exclusivamente el runner C++ propio de nnopt con backend QNN HTP y context binaries; la model card indica explicitamente que no usa llama.cpp, LiteRT ni ONNX Runtime.
-- Latencia y throughput: 692 ms hasta el primer token, 153 tokens/s en prefill, 2,76 s de carga, 81,1 tokens/s en decodificacion con borrador y unos 12 tokens/s en directo.
+- Hardware objetivo único: smartphone Samsung Galaxy S26+ con Snapdragon 8 Elite Gen 5 (SM8850) y NPU Hexagon HTP v81, bajo Android 16.
+- Memoria pico: 513 MB en int8-int4 y 731 MB en fp16; almacenamiento: 2,49 GB (9 binarios) y 4,89 GB (8 binarios) respectivamente.
+- No se indica compatibilidad con otras GPU, NPU ni con GPU de consumo como RTX 4090. El repositorio hermano para GPU es LFM3-1.7B-DFlash2-OpenCL (nnopt-dev).
+- Opciones de despliegue: exclusivamente el runtime QAIRT 2.50.0.260828 con backend QNN HTP y el runner C++ propio de nnopt; no se soportan vLLM, llama.cpp, Ollama, TGI, LiteRT ni ONNX Runtime.
+- Latencia y throughput: 385 ms hasta primer token y ~150 tokens/s típicos en int8-int4; 692 ms y 81,1 tokens/s en fp16 (medidos en el dispositivo de referencia).
 
 ## Comparativa con modelos similares
 
-No disponible: la model card no incluye comparativas con otros modelos. El unico termino de comparacion documentado es la variante GPU del mismo port (nnopt-dev/LFM3-1.7B-DFlash2-OpenCL), y la comparacion interna entre decodificacion directa y decodificacion especulativa (aproximadamente 12 frente a 81,1 tokens/s en una prueba de 128 tokens).
+| Modelo | Parametros | Contexto | Precision | Throughput | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LFM3-1.7B-DFlash2-QAIRT int8-int4 (este) | 1,7 B | 1.024 tokens | int8/int4 + fp16 activaciones | ~150 tokens/s con drafter | lfm1.0 | HF (nnopt-dev), NPU SM8850 |
+| LFM3-1.7B-DFlash2-QAIRT fp16 | 1,7 B | 1.024 tokens | fp16 | 81,1 tokens/s con drafter | lfm1.0 | HF (nnopt-dev), NPU SM8850 |
+| LFM3-1.7B-DFlash2-OpenCL | No disponible | No disponible | No disponible | No disponible | No disponible | HF (nnopt-dev), GPU |
+| LiquidAI/LFM3-1.7B (base) | 1,7 B | No disponible en la información | No disponible | No disponible | No disponible en la información | HF (LiquidAI) |
+
+No hay datos suficientes para comparar rendimiento con modelos de otros proveedores; la comparativa se limita a las variantes del mismo modelo publicadas por nnopt y a los modelos base de Liquid AI.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy reducida: 1.024 tokens sumando prompt y respuesta, lo que descarta conversaciones largas, documentos extensos y la mayoria de tareas de resumen o recuperacion.
-- Decodificacion solo en modo greedy: no se documenta muestreo, temperatura ni top-p, por lo que la diversidad de respuestas es nula.
-- Exclusivo de hardware: requiere NPU Hexagon HTP v81 en Snapdragon SM8850; no funciona en otros SoC, en GPU ni en CPU de escritorio con este repositorio.
-- Requiere compilacion local con NDK r27d y QAIRT 2.50.0.260828 (2,6 GB) antes de desplegar; no es un paquete listo para usar sin pasos de build.
-- Dependencia de adb y de 5 GB libres en `/data` en el dispositivo.
-- Riesgo de alucinacion: en el ejemplo publicado sobre C. elegans el modelo produce afirmaciones imprecisas (menciona "238 cells" frente a las 959 celulas somaticas del organismo). El ejemplo muestra tambien razonamiento interno con etiquetas think antes de la respuesta.
-- Sin datos declarados de sesgos, idiomas soportados ni evaluaciones de seguridad en la informacion disponible.
-- Restricciones de licencia: el modelo base se distribuye bajo lfm1.0 (etiqueta `other`), con condiciones de uso comercial que deben consultarse en `LICENSE` antes de cualquier despliegue productivo.
-- La verificacion publicada del port es frente al codigo de referencia del modelo, no contra benchmarks estandar de calidad.
+- El despliegue está restringido al Snapdragon 8 Elite Gen 5 (SM8850) con Hexagon v81 y runtime QAIRT 2.50.0.260828; no funciona en otros SoC ni con backends de uso común (llama.cpp, LiteRT, ONNX Runtime, vLLM).
+- Contexto máximo de 1.024 tokens suma de prompt y respuesta, muy inferior al de modelos generalistas; inadmisible para documentos o conversaciones largas.
+- Decodificación voraz únicamente: sin sampling ni control de temperatura, lo que limita la variedad de las respuestas.
+- El perfil int8-int4 reduce el acuerdo de siguiente token al 86,8 % (frente a 98,8 % en fp16); aunque la salida con drafter coincide con la decodificación sin drafter, la calidad absoluta respecto al modelo original es menor en el perfil cuantizado.
+- El rendimiento del drafter depende del tipo de texto: 150 tokens/s típicos frente a 47,9 tokens/s en respuestas de forma libre como la pregunta de ejemplo, y hasta ~240 tokens/s en texto predecible. El throughput sostenido cae a 112 tokens/s en ejecución de 10 minutos.
+- No hay información sobre sesgos, alucinaciones o cobertura de idiomas del modelo base en la información proporcionada.
+- Licencia lfm1.0 (identificador `other`): deben revisarse las condiciones de uso comercial y redistribución en el archivo LICENSE antes de emplearlo en producción. El port QAIRT es obra de nnopt; los modelos originales pertenecen a Liquid AI.
+- El fallback a CPU está desactivado: cualquier operación que no se ejecute en la NPU no tiene respaldo.
+- El repositorio no incluye pesos en safetensors ni GGUF, lo que impide reutilizarlo fuera del runtime QNN.
+- El número de descargas (76) y de likes (0) sugiere un proyecto muy reciente (creado el 23 de diciembre de 2026) y escasamente validado por terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nnopt-dev/LFM3-1.7B-DFlash2-QAIRT
-- Carpeta de despliegue (grafos y runner): https://huggingface.co/nnopt-dev/LFM3-1.7B-DFlash2-QAIRT/tree/main/sm8850-npu-fp16
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Borrador especulativo: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2
+- Repositorio en Hugging Face: https://huggingface.co/nnopt-dev/LFM3-1.7B-DFlash2-QAIRT
 - Variante para GPU (OpenCL): https://huggingface.co/nnopt-dev/LFM3-1.7B-DFlash2-OpenCL
-- Sitio del autor del port: https://nnopt.dev
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Drafter DFlash2: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2
+- Sitio del autor: https://nnopt.dev
+- Carpeta int8-int4: https://huggingface.co/nnopt-dev/LFM3-1.7B-DFlash2-QAIRT/tree/main/sm8850-npu-int8-int4
+- Carpeta fp16: https://huggingface.co/nnopt-dev/LFM3-1.7B-DFlash2-QAIRT/tree/main/sm8850-npu-fp16

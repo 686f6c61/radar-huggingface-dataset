@@ -2,53 +2,53 @@
 
 ## Resumen
 
-BOE-SHEL-ministral-07-merged-v2 es un modelo de generacion de texto en castellano especializado en el ambito legal, desarrollado por el usuario jasonjimnz dentro de la linea de entrenamiento automatizado BOE-SHEL. Se trata de la tercera iteracion de una cadena de fine-tuning acumulativo sobre un modelo de la familia Ministral (Mistral), con 8.019.808.256 parametros y pesos completos resultantes de fusionar un LoRA sobre la iteracion anterior.
+BOE-SHEL-ministral-07-merged-v2 es un modelo de generacion de texto en castellano especializado en ambito legal, publicado por el usuario jasonjimnz en Hugging Face el 23 de diciembre de 2026. Se trata de un fine-tune mediante LoRA sobre la iteracion anterior de la misma cadena (BOE-SHEL-ministral-07-merged-v1), cuyos pesos resultantes se fusionaron con `merge_and_unload` para obtener un checkpoint completo en safetensors. El nombre indica que forma parte de la linea "ministral" (derivada de modelos de la familia Mistral) orientada a la tematica "07" del proyecto BOE-SHEL, un loop automatizado de entrenamiento que encadena iteraciones sobre el modelo fusionado previo.
 
-El modelo esta orientado a tareas de conversacion instructiva en dominio legal espanol (referencia al BOE, el Boletin Oficial del Estado), y se distribuye bajo licencia MIT en formato safetensors compatible con transformers y text-generation-inference. Su relevancia radica en ser un ejemplo de pipeline de fine-tuning LoRA encadenado y publicado de forma automatica, aunque carece todavia de evaluaciones publicadas.
+El repositorio ocupa 16,1 GB y declara 8.019.808.256 parametros de pesos completos en los metadatos del Hub, lo que situa al modelo en la clase de 8B de parametros, con formato denso (no MoE) segun la informacion disponible. No se declara longitud de contexto ni lista de idiomas en la model card. El modelo es relevante para desarrolladores e investigadores que trabajan en aplicaciones juridicas en castellano (consulta de normativa, elaboracion de borradores, extraccion de informacion de textos legales) y que buscan un checkpoint abierto con licencia MIT, aunque debe tenerse en cuenta que los datos de entrenamiento son privados y no hay evaluaciones registradas publicadas.
 
-El repositorio ocupa 16,1 GB, lo que corresponde a pesos en precision alta (probablemente bfloat16 o float16) para un modelo de ~8B parametros. No se dispone de informacion sobre longitud de contexto, idiomas oficialmente declarados ni datos de entrenamiento.
+La publicacion se realizo de forma automatica mediante el script `train/chain.py` del loop de entrenamiento BOE-SHEL, y el modelo cuenta por el momento con 75 descargas y 0 likes en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Mistral/Ministral) |
-| Parametros totales | 8.019.808.256 (~8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | no disponible (tag `es` sugiere castellano; no se declara lista oficial) |
+| Arquitectura | Transformer denso (familia Mistral/Ministral, inferida de los tags y del nombre; detalle no disponible en la model card) |
+| Parametros totales | 8.019.808.256 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card (al existir pesos safetensors completos, es convertible a GGUF/AWQ/GPTQ, pero no se documenta) |
+| Idiomas soportados | No disponible oficialmente (tag `es` sugiere foco en castellano) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Modelo base | jasonjimnz/BOE-SHEL-ministral-07-merged-v1 |
 | Libreria | transformers |
 | Pipeline | text-generation |
 | Tamano del repo | 16,1 GB |
+| Modelo base | jasonjimnz/BOE-SHEL-ministral-07-merged-v1 |
+| Checkpoint de entrenamiento | ckpt-ministral-07-it2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer decoder-only de la familia Mistral/Ministral, con 8.019.808.256 parametros totales. No se especifica en la informacion disponible el numero de capas, dimensiones ocultas, cabezas de atencion ni mecanismos concretos (GQA, sliding window attention, etc.), por lo que estos datos deben considerarse no disponibles.
+El modelo sigue la arquitectura de la familia Mistral (transformer decoder-only con atencion por ventana deslizante en las variantes Ministral), aunque la model card no documenta detalles internos como numero de capas, dimension oculta, cabezas de atencion o funcion de activacion. El proceso de entrenamiento consistio en un fine-tune LoRA ejecutado en "Nan dedicated GPUs" con datos en formato JSONL de tipo `messages`, seguido de una fusion de adaptadores con `merge_and_unload` de PEFT ejecutada en CPU para no consumir VRAM de la GPU GB10 reservada a inferencia con vLLM. El modelo resultante es un checkpoint de pesos completos (base + LoRA fusionados).
 
-El entrenamiento se realizo mediante fine-tuning LoRA sobre el checkpoint fusionado de la iteracion anterior (`BOE-SHEL-ministral-07-merged-v1`), en un esquema de cadena acumulativa donde cada iteracion parte del merge de la previa. El checkpoint LoRA se denomina `ckpt-ministral-07-it2` y se entreno en GPUs dedicadas "Nan" con datos en formato JSONL de mensajes (`messages`). Posteriormente se aplico `merge_and_unload` de PEFT en CPU para producir los safetensors completos. El dataset de entrenamiento es privado (sub-dataset generado del tema, almacenado en RustFS) y no se publica. No se reporta numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+Los datos de entrenamiento son privados: segun la model card proceden de un sub-dataset generado del tema y almacenado en RustFS, gestionado por el ledger `BOE-SHEL` del loop. Esta iteracion se entrena sobre el merged de la iteracion anterior (cadena acumulativa), lo que implica que cada version hereda los pesos de la previa. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT adicionales. El autor no ha registrado evaluaciones ("sin eval registrado todavia").
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instructivo (chat multi-turno).
-- Especializacion tematica en dominio legal espanol (referencia BOE), segun los tags `legal` y `boe-shel`.
-- Soporte de conversaciones en castellano (tag `es`).
-- Compatibilidad con text-generation-inference y endpoints compatibles.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- No se documentan capacidades multilingues mas alla del tag `es`.
+- Generacion de texto conversacional en formato instruccion (`instruct`), con plantilla de mensajes tipo chat.
+- Foco declarado en ambito legal en castellano (tags `legal` y `es`), orientado a tematicas relacionadas con el BOE y normativa espanola.
+- Capacidad de seguir instrucciones y mantener conversaciones multi-turno mediante el formato `messages` de JSONL.
+- Compatible con endpoints de text-generation-inference (`text-generation-inference`, `endpoints_compatible`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision o modo de pensamiento: no disponible / no documentado en la model card.
 
 ## Casos de uso
 
-- Consulta y resumen de normativa espanola: el modelo puede recibir fragmentos de textos legales o del BOE y generar resumenes o explicaciones en castellano, aprovechando su fine-tuning en dominio legal.
-- Asistencia en redaccion juridica: generacion de borradores de escritos, clausulas o notas interpretativas a partir de instrucciones en lenguaje natural, con un tono formal adecuado al dominio.
-- Chatbot de orientacion legal informativa: conversaciones multi-turno con usuarios que plantean dudas sobre normativa, siempre con la advertencia de que no sustituye asesoramiento profesional.
-- Clasificacion y extraccion de informacion en documentos legales: dado un texto normativo, pedirle que identifique articulos, plazos o sujetos afectados mediante prompts estructurados.
-- Generacion de preguntas y respuestas sobre legislacion para sistemas de formacion: creacion de pares pregunta-respuesta o material didactico a partir de textos legales.
-- Prototipado de pipelines RAG legales: integracion como generador final en un sistema de recuperacion aumentada sobre corpus del BOE, usando la ventana de contexto del modelo (longitud no documentada) para inyectar fragmentos recuperados.
-- Experimentacion en investigacion sobre fine-tuning encadenado: el modelo sirve como caso de estudio reproducible de merges LoRA acumulativos publicados automaticamente.
+- Consulta de normativa legal en castellano: el modelo puede responder preguntas sobre textos legales y normativa espanola gracias al fine-tune especifico en datos legales (BOE-SHEL), utilizando el formato conversacional `messages` para interacciones de tipo pregunta-respuesta.
+- Elaboracion de borradores de documentos juridicos: puede asistir en la redaccion de clausulas, notificaciones o resumenes a partir de instrucciones textuales, aprovechando el ajuste instruct en un dominio especializado.
+- Extraccion y resumen de informacion de textos legales largos: util para procesar documentos normativos y generar resumenes estructurados, siempre que la longitud del documento encaje en la ventana de contexto del modelo (no documentada, por lo que debe validarse).
+- Integracion en flujos de trabajo locales de despachos o administraciones: al ser un modelo de ~8B con licencia MIT, puede desplegarse en entornos privados con vLLM o llama.cpp sin dependencia de servicios externos.
+- Base para iteraciones posteriores del loop BOE-SHEL: el checkpoint sirve como punto de partida para nuevos fine-tunes LoRA en la cadena de entrenamiento, siendo el modelo un eslabon documentado (merged-v2) del pipeline.
+- Investigacion sobre fine-tune legal en castellano: util como referencia o punto de comparacion en estudios sobre adaptacion de modelos open weight a dominios juridicos, dado que la receta (LoRA + merge) esta documentada aunque los datos son privados.
+- Generacion asistida de respuestas para chatbots juridicos de primer nivel: el modelo puede gestionar conversaciones de tipo informativo, con la advertencia de que requiere supervision humana y validacion de fuentes.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16/float16: aproximadamente 16 GB solo para pesos, mas overhead de KV cache y activaciones (tipicamente 18-24 GB en funcion de la longitud de contexto).
-- VRAM estimada en cuantizacion 4-bit (si se generara GGUF/AWQ, no publicadas): aproximadamente 5-6 GB para pesos.
-- GPU recomendadas para precision completa: A100 40GB, H100, L40S o similares con al menos 24 GB.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en bfloat16 con contexto moderado; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) requeriria cuantizacion.
-- Opciones de despliegue: transformers (soporte nativo documentado), text-generation-inference (tag `text-generation-inference`), y potencialmente vLLM o llama.cpp si se generan cuantizaciones (no publicadas).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: alrededor de 16 GB para los 8.019.808.256 parametros de pesos, mas overhead de KV cache y buffers (tipicamente 18-22 GB segun longitud de contexto y batch).
+- En cuantizacion de 8 bits: aproximadamente 8-9 GB de pesos.
+- En cuantizacion de 4 bits: aproximadamente 4-5 GB de pesos, lo que permite ejecucion en GPU consumer de 8 GB o superiores.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegues de produccion en precision completa; L40S o RTX 4090 (24 GB) para FP16 con batch moderado; RTX 3090/4080 para cuantizacion 8 bits; RTX 3060/4060 Ti (12-16 GB) o superiores para cuantizacion 4 bits.
+- Cabe en GPU consumer en cuantizacion de 4 u 8 bits; en FP16 requiere 24 GB o mas.
+- Opciones de despliegue: vLLM (el autor menciona uso con vLLM en GB10), text-generation-inference (compatible por tag), transformers + AutoModelForCausalLM, llama.cpp/Ollama tras conversion a GGUF (no se proporcionan pesos GGUF en el repo, habria que convertirlos).
+- Latencia y throughput estimados: no disponibles; la model card no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Foco |
 |---|---|---|---|---|
-| BOE-SHEL-ministral-07-merged-v2 | ~8B | no disponible | MIT | Fine-tune legal espanol, sin evals publicados |
-| Mistral 7B Instruct | ~7,3B | 32K (segun version) | Apache 2.0 | Modelo generalista de referencia de la misma familia |
-| Ministral 8B | ~8B | no disponible | Licencia Mistral (uso comercial con condiciones) | Version oficial de Ministral |
-| Modelos legales espanoles open source (p. ej. variantes LEGAL-ES) | variable | variable | variable | Alternativas de dominio legal en castellano; datos no verificados en esta ficha |
+| BOE-SHEL-ministral-07-merged-v2 | ~8,0 B | No disponible | MIT | Legal en castellano (fine-tune) |
+| BOE-SHEL-ministral-07-merged-v1 | No disponible | No disponible | MIT (herencia) | Legal en castellano (iteracion previa) |
+| Ministral 8B (Mistral, base) | ~8 B | 128K (segun documentacion oficial de la familia Ministral) | Mistral Research / comercial segun version | Generalista |
+| Mistral 7B Instruct | ~7,3 B | 32K | Apache 2.0 | Generalista instruct |
 
-La comparativa se limita a modelos de la misma familia y tamano; no se dispone de datos de rendimiento del modelo evaluado para establecer comparaciones cuantitativas.
+Nota: los datos de contexto y licencia de la familia Ministral corresponden a la documentacion publica del fabricante y pueden variar entre versiones; el valor de contexto de BOE-SHEL no esta documentado en la model card. Rendimiento comparado: no disponible, al no haber benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluaciones publicadas: no hay evidencia cuantitativa de calidad, lo que impide validar su rendimiento frente a alternativas.
-- Dataset de entrenamiento privado y no documentado: no se conoce composicion, volumen ni posibles sesgos introducidos.
-- Riesgo de alucinacion en dominio legal: al ser un modelo de ~8B sin evals, puede generar referencias normativas, articulos o plazos inexactos; no debe usarse como fuente de verdad legal.
-- Longitud de contexto no documentada: limita el diseno de aplicaciones RAG o de analisis de documentos extensos.
-- Idiomas soportados no declarados oficialmente: aunque el tag `es` sugiere castellano, no hay garantia de cobertura multilingue.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo base original de Mistral puede tener condiciones propias que conviene revisar antes de produccion.
-- Modelo publicado automaticamente por un loop de entrenamiento: conviene auditar el linaje y los checkpoints antes de usarlo en entornos criticos.
-- Descargas y likes a cero en el momento de la consulta: no hay validacion comunitaria ni uso reportado.
+- Sesgos conocidos: no documentados; el fine-tune sobre datos legales privados puede introducir sesgos derivados del corpus no auditable.
+- Riesgo de alucinacion: alto en aplicaciones legales; no se han publicado evaluaciones de fidelidad ni citas verificables, por lo que el modelo puede generar referencias normativas inexactas. Requiere supervision humana en cualquier uso de caracter legal.
+- Contexto e idioma: la longitud de contexto no esta documentada; no se recomienda asumir ventanas superiores a las de la familia base. El foco declarado es castellano; rendimiento en otros idiomas no verificado.
+- Restricciones de licencia: la model card declara licencia MIT, lo que permite uso comercial, aunque la licencia de los pesos originales de la familia base debe verificarse antes de un despliegue comercial (el autor no documenta la licencia del modelo base original).
+- Datos de entrenamiento privados y no publicados: imposibilidad de auditoria del corpus, lo que dificulta conocer la cobertura y la fecha de corte normativa.
+- Sin evaluaciones: el uso en produccion debe ir precedido de una evaluacion propia; no hay benchmarks registrados.
+- Calidad del merge: la cadena acumulativa de merges (v1 -> v2) puede degradar capacidades generales por sobreajuste al dominio; conviene comparar con el modelo base en tareas generales.
+- Uso en produccion: fijar la version exacta del checkpoint (v2, ckpt-ministral-07-it2) y monitorizar cambios, dado que el loop de entrenamiento publica automaticamente nuevas iteraciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jasonjimnz/BOE-SHEL-ministral-07-merged-v2
-- Modelo base: https://huggingface.co/jasonjimnz/BOE-SHEL-ministral-07-merged-v1
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo base (iteracion previa): https://huggingface.co/jasonjimnz/BOE-SHEL-ministral-07-merged-v1
+- Repositorio del loop BOE-SHEL (`train/chain.py`): no disponible como enlace publico
+- Paper, blog o demo asociados: no disponibles

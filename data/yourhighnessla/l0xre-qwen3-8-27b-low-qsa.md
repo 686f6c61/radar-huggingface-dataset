@@ -1,101 +1,95 @@
 # YourHighnessLA/L0xRE-Qwen3.8-27B-Low-QSA
 
 ## Resumen
+L0xRE-Qwen3.8-27B-Low-QSA es una cuantización en formato GGUF de un modelo Qwen3.8 de 27B, publicada por el usuario YourHighnessLA dentro del proyecto L0xRE-NEXT (v0.2.0 RC1). El artefacto principal ocupa 11.553.493.024 bytes (~11,55 GB en disco) y se presenta como un "12 GB-tier dense QSA quant", pensado para encajar en tarjetas gráficas de 12 GB de VRAM. Incluye además un borrador especulativo Qwen3.8-27B-DFlash2 en Q4_K_M y un proyector de visión mmproj en Q8_0 que se carga bajo demanda.
 
-L0xRE-Qwen3.8-27B-Low-QSA es una cuantización GGUF de tipo denso QSA (quantized sparse attention, segun la nomenclatura del autor) del modelo Qwen3.8-27B, publicada por el usuario YourHighnessLA dentro del proyecto L0xRE-NEXT v0.2.0 RC1. El artefacto principal ocupa 11.553.493.024 bytes (unos 10,8 GiB) y esta pensado para encajar en el escalon de 12 GB de VRAM, con un cuerpo y cabeza de modelo que ocupan aproximadamente 8,38 GiB en GPU.
+El modelo resuelve el problema de ejecutar un modelo de 27B con contexto muy largo (la model card anuncia 256k de contexto) en hardware de consumo, mediante cuantización QSA y decodificación especulativa con el borrador DFlash2. La relevancia radica en que la ficha aporta cifras medidas: velocidad de prompt de 854,3 / 810,8 t/s (10K/90K) en una RTX 3060 de 12 GB, y decodificación de 61 t/s en ensayo y 107 t/s en código con el runtime L0xRE-NEXT v0.2.2, con un pico de memoria de 11.387 MiB para una entrada de 83.000 tokens.
 
-El paquete incluye tres ficheros GGUF: el modelo principal, un borrador Qwen3.8-27B-DFlash2-Q4_K_M para decodificacion especulativa con `n_max=7` y un proyector de vision `mmproj-Qwen3.8-27B-Q8_0` que se carga bajo demanda. La etiqueta de contexto indica 256k tokens y la licencia es Apache 2.0.
-
-Su relevancia practica es la de un modelo de 27B de parametros nominales ejecutable en GPU de consumo (el autor reporta 11.395 MiB de pico en una RTX 3060 de 12 GB), algo poco habitual en esa clase de tamano. No obstante, el repositorio tiene cero descargas y cero likes, no publica resultados de benchmarks estandar y depende de un runtime propietario del autor (L0xRE-NEXT), por lo que debe tratarse como un artefacto experimental.
+Los metadatos del Hub indican 6.514.593.296 parámetros en los pesos (una cifra que no coincide con el "27B" del nombre del modelo), un tamaño total de repositorio de 13,3 GB, licencia Apache 2.0 y 1.752 descargas en las primeras horas de vida. No se ofrecen datos de idiomas ni de pipeline.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con QSA (quantized sparse attention, segun el autor); modelo base Qwen3.8-27B |
-| Parametros totales | 6.514.593.296 (metadatos del Hub); el nombre del modelo indica 27B, discrepancia no aclarada por el autor |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | 256k tokens (segun tag `256k-context`) |
-| Tipos de cuantizacion | GGUF QSA de nivel 12 GB; borrador DFlash2 en Q4_K_M; proyector de vision en Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (3 ficheros) + SHA256SUMS |
+| Arquitectura | Transformer denso (según la model card, "dense QSA quant"); detalles internos no disponibles |
+| Parametros totales | El nombre del modelo indica 27B; los metadatos del Hub del archivo principal indican 6.514.593.296 parámetros. Dato discrepante, no disponible el desglose oficial |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256k context (tag del repositorio y nombre de la serie); las mediciones de la model card llegan a 83.000 y 89.000 tokens |
+| Tipos de cuantizacion | QSA (cuantización del cuerpo principal, tier de 12 GB); DFlash2 en Q4_K_M para el borrador especulativo; Q8_0 para el proyector de visión |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (body, borrador DFlash2 y mmproj de visión); SHA256SUMS incluido |
 
 ## Arquitectura y entrenamiento
+La model card describe el artefacto como una cuantización QSA de un modelo Qwen3.8-27B troncal, empaquetada para un runtime específico (L0xRE-NEXT v0.2.0 RC1 o superior, con recomendación de v0.2.2). El cuerpo y la cabeza del modelo ocupan unos 8,38 GiB en GPU y el archivo total mide 11.553.493.024 bytes. El despliegue se apoya en dos piezas auxiliares: un borrador Qwen3.8-27B-DFlash2-Q4_K_M.gguf de 1.143.006.816 bytes, que se usa para decodificación especulativa con `n_max=7`, y un mmproj-Qwen3.8-27B-Q8_0.gguf de 629.247.008 bytes para visión cargado bajo demanda.
 
-La model card describe el artefacto como una cuantizacion GGUF de Qwen3.8-27B con atencion dispersa cuantizada (QSA) y un esquema de decodificacion especulativa mediante un borrador DFlash2 en Q4_K_M con `n_max=7`. Se incluye ademas un proyector multimodal `mmproj-Qwen3.8-27B-Q8_0.gguf` que se carga bajo demanda, lo que implica soporte de vision en el modelo base. El cuerpo y la cabeza del modelo pesan unos 8,38 GiB en GPU y el fichero completo 11.553.493.024 bytes.
-
-No se publican datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF o DPO. Tampoco se detalla la innovacion QSA mas alla de la nomenclatura, ni se documenta la arquitectura interna del modelo base Qwen3.8-27B. El autor reporta metricas de rendimiento en una RTX 3060 de 12 GB a 212 W con los ajustes `HOT=64, SPLIT=1536, GROUPS=1`: 48,4 t/s de generacion y 89,7 t/s de prompt processing en ensayo/codigo con 16 semillas y temperatura 1.0, y 854,3 t/s de prefill a 10K y 810,8 t/s a 90K en `bench.sh`, con una caida del 5,5% a 90K frente a la version R7.
+No se publican en la información disponible detalles sobre el pipeline de entrenamiento del modelo base: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. Tampoco se describe la innovación técnica del esquema QSA más allá de su nombre y del tamaño objetivo de 12 GB. La model card sí documenta una incidencia abierta, T325, sobre retención de imágenes recientes en contexto multiturno en Qwen3.8.
 
 ## Capacidades
-
-- Generacion de texto conversacional (tag `conversational`, `endpoints_compatible`).
-- Razonamiento y generacion de codigo: el autor mide velocidad con tareas de ensayo y codigo.
-- Procesamiento de contexto largo: ventana declarada de 256k tokens, con benchmarks de prefill a 10K y 90K.
-- Vision: proyector `mmproj-Qwen3.8-27B-Q8_0.gguf` cargado bajo demanda.
-- Decodificacion especulativa integrada mediante el borrador DFlash2 (`n_max=7`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en un turno y multiturno (tag `conversational`).
+- Razonamiento de largo alcance con ventanas de contexto declaradas de 256k tokens; hay pruebas documentadas con entradas de hasta 83.000 y 89.000 tokens.
+- Generación de código: la model card reporta 107 t/s en decodificación con prompts de código frente a 61 t/s en ensayo, con temperatura 0,6.
+- Capacidades multimodales de imagen mediante el proyector mmproj Q8_0 cargado bajo demanda.
+- Decodificación especulativa con borrador dedicado (DFlash2, `n_max=7`), orientada a reducir latencia en hardware de consumo.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
-
-- Asistente conversacional local en GPU de consumo: con un pico de 11.395 MiB en una RTX 3060 de 12 GB, el modelo permite desplegar un asistente de 27B nominales en hardware de gama media sin depender de la nube, a 48,4 t/s de generacion.
-- Analisis de documentos largos: la ventana de 256k tokens y un prefill medido de 810,8 t/s a 90K permiten procesar contratos, informes o bases de codigo extensas en una sola pasada, con coste de prefill acotado.
-- Revision de codigo en pipelines de CI: el modelo puede insertarse como paso de revision estatica asistida sobre diffs y ficheros completos, aprovechando la ventana larga para dar contexto de repositorio.
-- Descripcion y analisis de imagenes en local: el proyector Q8_0 bajo demanda habilita tareas de vision (captioning, extraccion de datos de capturas) sin cargar el componente visual cuando no se necesita, ahorrando VRAM.
-- Generacion de texto de alta velocidad en servidor de un solo usuario: los 89,7 t/s de prompt processing y 48,4 t/s de generacion en ensayo/codigo lo hacen adecuado para asistentes interactivos de baja latencia en una unica GPU.
-- Prototipado de investigacion sobre cuantizacion y atencion dispersa: el artefacto sirve como banco de pruebas reproducible (SHA256SUMS, ficheros separados de borrador y proyector) para evaluar QSA y decodificacion especulativa frente a cuantizaciones GGUF convencionales.
-- Despliegue compatible con endpoints: la etiqueta `endpoints_compatible` sugiere integracion en servidores de inferencia con API compatible, util para entornos de desarrollo internos.
+- Asistente conversacional de contexto largo en estación de trabajo: con 256k tokens declarados y 11.387 MiB de pico para 83.000 tokens en una RTX 3060, permite mantener conversaciones sobre documentación extensa o repositorios completos sin trocear manualmente.
+- Análisis de código en local: la decodificación de 107 t/s en código con 5 a 12 semillas es suficiente para autocompletado y revisión interactiva en un equipo de desarrollo con GPU de consumo.
+- Atención al cliente automatizada: la ventana de 256k y el rendimiento de prompt de órdenes de 800 t/s (810,8 t/s en 90K) permiten cargar guiones, políticas y transcripciones largas antes de responder.
+- Búsqueda y resumen sobre corpus documental: con ingestión a 694 t/s en un prompt de 83.000 tokens, se puede reindexar o resumir documentación interna por lotes en una única GPU.
+- Asistente multimodal con imágenes bajo demanda: el proyector mmproj Q8_0 puede cargarse solo cuando la consulta incluye imagen, ahorrando memoria en el resto de peticiones; conviene verificar la incidencia T325 si el flujo implica imágenes recientes en varios turnos.
+- Prototipado e investigación con modelos grandes en presupuesto reducido: el empaquetado de 12 GB en GGUF con licencia Apache 2.0 permite iterar y publicar resultados sin depender de GPUs de centro de datos.
+- Inferencia de código en entornos con restricciones de memoria: el borrador especulativo y el runtime L0xRE-NEXT ofrecen una alternativa reproducible (checksums SHA256) frente a despliegues basados en llm-server estándar.
 
 ## Benchmarks y rendimiento
+Rendimiento medido publicado por el autor con el runtime L0xRE-NEXT (RTX 3060 12 GB, 212 W, temperatura 0,6, 5 a 12 semillas):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas publicadas son de velocidad de inferencia del autor:
+| Metrica | Valor |
+|---|---|
+| Velocidad de prompt (10K / 90K, v0.2.0) | 854,3 / 810,8 t/s |
+| Prompt de 83.000 tokens (v0.2.2) | 694 t/s (v0.2.1: 693 t/s) |
+| Decodificación ensayo (v0.2.2) | 61 t/s (v0.2.1: 50 t/s) |
+| Decodificación código (v0.2.2) | 107 t/s (v0.2.1: 96 t/s) |
+| Memoria máxima (MiB) | 11.387 |
+| Longitud del prompt largo | 89.000 tokens (83.000 tokens en la tabla de resumen) |
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Generacion (ensayo/codigo, 16 semillas, temp=1.0) | 48,4 t/s | RTX 3060 12 GB, 212 W, HOT=64, SPLIT=1536, GROUPS=1 |
-| Prompt processing (ensayo/codigo) | 89,7 t/s | mismo entorno |
-| Prefill real-text `bench.sh` 10K | 854,3 t/s | mismo entorno |
-| Prefill real-text `bench.sh` 90K | 810,8 t/s | mismo entorno (-5,5% frente a R7) |
-| VRAM pico | 11.395 MiB | mismo entorno |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la información disponible. Los valores de la tabla son de rendimiento, no de precisión.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 11.395 MiB de pico medidos en la configuracion del autor; cuerpo y cabeza del modelo ocupan unos 8,38 GiB en GPU, mas el proyector de vision cargado bajo demanda.
-- GPU recomendadas: RTX 3060 de 12 GB (medida por el autor); cualquier GPU con 12 GB o mas de VRAM deberia poder alojar el artefacto, aunque no hay mediciones publicadas en otras tarjetas.
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB como la RTX 3060; no hay datos para tarjetas de 8 GB.
-- Opciones de despliegue: requiere L0xRE-NEXT v0.2.0 RC1 o superior segun el autor; no se menciona compatibilidad con llama.cpp, Ollama, vLLM o TGI. La etiqueta `endpoints_compatible` sugiere soporte de API compatible, sin detalle.
-- Latencia y throughput: 48,4 t/s de generacion y 89,7 t/s de prompt processing en ensayo/codigo; 854,3 t/s y 810,8 t/s de prefill a 10K y 90K respectivamente, todo medido en RTX 3060 12 GB a 212 W.
-- Almacenamiento: 13,3 GB de tamano total del repositorio; el fichero principal son 11.553.493.024 bytes, el borrador DFlash2 1.143.006.816 bytes y el proyector de vision 629.247.008 bytes.
+- VRAM estimada: el cuerpo y la cabeza ocupan aproximadamente 8,38 GiB en GPU; el pico medido en ejecución real con un prompt de 83.000 tokens es de 11.387 MiB, dentro de una tarjeta de 12 GB.
+- GPU verificada: RTX 3060 de 12 GB (mediciones principales, 212 W). La model card menciona también RTX 4090 a 300 W en la metodología de referencia del runtime, aunque no publica cifras específicas para esa GPU en este modelo.
+- Cabe en GPU de consumo: sí, al menos en RTX 3060 de 12 GB; se desconoce el comportamiento exacto en GPUs de 8 GB porque el archivo total es de 13,3 GB y el tamaño del cuerpo es de ~8,38 GiB.
+- Opciones de despliegue: runtime L0xRE-NEXT v0.2.0 RC1 o superior (recomendado v0.2.2) con Linux. Otras opciones como vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible para este empaquetado específico.
+- Latencia y throughput: 694 t/s de prompt con 83.000 tokens, 61 t/s en ensayo y 107 t/s en código en RTX 3060 12 GB.
+- Requisitos de software: los tres GGUF (cuerpo, DFlash2 y mmproj) más SHA256SUMS; verificar digests antes de ejecutar.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L0xRE-Qwen3.8-27B-Low-QSA | 27B (según nombre); 6.514.593.296 pesos en metadatos | 256k desde tag, pruebas a 89k | 854/810 t/s prompt (10K/90K), 61/107 t/s decode en RTX 3060 | Apache 2.0 | Hugging Face (YourHighnessLA), 1.752 descargas |
+| Qwen3.8-27B base | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.8-27B-DFlash2-Q4_K_M | Borrador del modelo | No disponible | No disponible | No disponible | Incluido en el mismo repo |
+| Alternativas GGUF de 27B de terceros | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de los modelos base o de cuantizaciones alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| L0xRE-Qwen3.8-27B-Low-QSA | 6.514.593.296 (metadatos); 27B nominales | 256k | apache-2.0 | GGUF en Hugging Face, requiere L0xRE-NEXT |
-| Qwen3.8-27B (modelo base) | 27B nominales | no disponible | no disponible | no disponible en la informacion proporcionada |
-| Cuantizaciones GGUF convencionales de Qwen3.8-27B | 27B nominales | no disponible | no disponible | no disponible en la informacion proporcionada |
+La información disponible no permite ofrecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Caveat conocido declarado por el autor: issue abierto `T325` sobre retencion de contexto de imagen reciente en conversaciones multi-turno con Qwen3.8; la vision puede perder imagenes previas en turnos sucesivos.
-- Dependencia de runtime: el artefacto exige L0xRE-NEXT v0.2.0 RC1 o superior, un runtime no estandar; no se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI, lo que limita su portabilidad.
-- Discrepancia de parametros: los metadatos del Hub indican 6.514.593.296 parametros mientras el nombre del modelo indica 27B; el autor no aclara si se trata de parametros del fichero cuantizado o de una arquitectura distinta.
-- Sin benchmarks de calidad: no hay MMLU, HumanEval, GSM8K ni evaluaciones de alucinacion publicadas, por lo que la calidad del modelo no puede verificarse frente a alternativas.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion por terceros.
-- Idiomas no declarados: no se especifica que idiomas soporta el modelo, lo que impide garantizar calidad fuera del ingles o el chino sin pruebas propias.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como cualquier modelo generativo de esta clase, requiere verificacion de salidas en tareas factuales.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones del modelo base Qwen3.8-27B, no documentadas en la ficha.
-- Integridad de ficheros: el autor recomienda verificar los digests contra `SHA256SUMS` antes de usar los GGUF.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Discrepancia de tamaño: el nombre del modelo indica 27B pero los metadatos del Hub del archivo principal recogen 6.514.593.296 parámetros. Conviene validar el tamaño real antes de planificar despliegues.
+- Incidencia abierta T325: retención de imágenes recientes en contexto multiturno en Qwen3.8; afecta a flujos multimodales conversacionales.
+- Dependencia del runtime: la model card exige L0xRE-NEXT v0.2.0 RC1 o superior y recomienda v0.2.2; otras pilas de inferencia (llama.cpp, vLLM, Ollama) no están validadas en la información disponible.
+- Rendimiento medido en un solo modelo de GPU (RTX 3060 12 GB) con temperatura 0,6 y 5 a 12 semillas; no hay cifras para GPUs más grandes ni para cuantizaciones alternativas.
+- La ventana de 256k proviene del tag del repositorio y no de una especificación exhaustiva; las pruebas documentadas llegan a 89.000 tokens.
+- No se ha publicado evaluación de calidad ni de sesgos: riesgo de alucinación no caracterizado.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un reempaquetado de un modelo de tercero conviene revisar las condiciones del modelo base antes de producción.
+- Existen tres archivos GGUF en el repo sin un mecanismo de actualización documentado; es necesario verificar SHA256SUMS.
+- Rango de fechas muy reciente: la ficha tiene menos de dos días de vida y la información puede cambiar.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Qwen3.8-27B-Low-QSA
-- Artefactos referenciados en la model card (sin URL directa proporcionada): `L0xRE-Qwen3.8-27B-Low-QSA.gguf`, `Qwen3.8-27B-DFlash2-Q4_K_M.gguf`, `mmproj-Qwen3.8-27B-Q8_0.gguf`, `SHA256SUMS`
-- Proyecto L0xRE-NEXT v0.2.0 RC1: no disponible (sin enlace en la informacion proporcionada)
-- Paper, blog o demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Qwen3.8-27B-Low-QSA
+- Runtime L0xRE-NEXT v0.2.2: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2
+- Notas de versión y límites de L0xRE-NEXT v0.2.2: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2
+- Repositorio del runtime: https://github.com/seanyourhighness/L0xRE-Runtime

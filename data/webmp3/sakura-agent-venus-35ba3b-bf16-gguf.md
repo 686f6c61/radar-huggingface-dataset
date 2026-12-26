@@ -2,73 +2,92 @@
 
 ## Resumen
 
-Sakura-Agent-Venus-35BA3B-BF16-GGUF es una conversion comunitaria a formato GGUF en precision BF16 (sin cuantizacion) del modelo inclusionAI/Agent-Venus-35BA3B, publicada por el usuario webmp3 en Hugging Face. El modelo original, desarrollado por inclusionAI, es un modelo de tipo MoE con 35.000 millones de parametros totales y 3.000 millones de parametros activos, orientado a tareas de agentes y razonamiento multi-paso. La conversion esta pensada para su uso con motores de inferencia que consumen GGUF, como llama.cpp u Ollama.
+Sakura-Agent-Venus-35BA3B-BF16-GGUF es la conversion a GGUF en precision completa (BF16, sin cuantizar) del modelo Agent-Venus-35BA3B, un modelo de mezcla de expertos (MoE) desarrollado por el equipo Venus de Ant Group (inclusionAI) y afinado a partir de Qwen4-35B-A3B. El modelo esta orientado a tareas de agente: uso de herramientas, manejo de archivos, navegadores y aplicaciones de escritorio. La conversion la realiza el usuario de la comunidad webmp3 de forma independiente, no inclusionAI, leyendo los safetensors originales con el `convert_hf_to_gguf.py` oficial de llama.cpp.
 
-La ficha corresponde a un repositorio en construccion: la propia model card advierte de que el contenido puede estar incompleto y de que no debe usarse hasta que desaparezca el aviso. Por tanto, esta ficha documenta el estado del arte del repositorio en el momento de su creacion (23 de diciembre de 2026) y debe tratarse como una ficha de referencia preliminar.
+El interes de esta publicacion reside en que preserva los pesos sin perdida de cuantizacion, lo que la hace util para generar cuantizaciones propias (Q4, Q8, etc.) o para ejecutar el modelo en precision completa. El repositorio ocupa 112,8 GB repartidos en tres archivos: dos de pesos (el segundo incluye la cabeza de prediccion multi-token) y un tercero con la tabla de n-gramas por capa, que llama.cpp puede leer desde SSD en lugar de cargarla en memoria.
 
-La relevancia de esta publicacion radica en que facilita la ejecucion local del modelo base en entornos con soporte GGUF, manteniendo la precision BF16 del original, bajo licencia Apache 2.0 y con soporte declarado para ingles y chino.
+La arquitectura es Qwen4 MoE con 35B parametros totales y 3B activos, y una ventana de contexto declarada de hasta 1.048.576 tokens. El repositorio es solo texto: no incluye proyector de vision, aunque el modelo original si puede leer imagenes. La licencia es Apache 2.0, igual que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun el nombre del modelo; detalles de arquitectura no disponibles |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 sin cuantizar (unica variante en este repositorio) |
+| Arquitectura | Mezcla de expertos (MoE) de la familia Qwen4 (tag `qwen4_moe`) |
+| Parametros totales | 35B (56.376.690.560 parametros segun metadatos del Hub) |
+| Parametros activos | 3B (35B-A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens |
+| Tipos de cuantizacion | Este repositorio es BF16 sin cuantizar; no incluye variantes cuantizadas |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (BF16, tres archivos divisibles: 47,5 GB + 24,3 GB + 41,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base inclusionAI/Agent-Venus-35BA3B emplea una arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. No se dispone en la informacion proporcionada de detalles sobre el numero de expertos, la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF, DPO u otras tecnicas de alineacion.
+El modelo emplea una arquitectura de mezcla de expertos basada en Qwen4-35B-A3B. El checkpoint GGUF se compone de tres archivos: el primero y el segundo contienen los pesos del modelo (el segundo incluye una cabeza de prediccion multi-token), y el tercero contiene una tabla de n-gramas por capa, un componente adicional que llama.cpp puede leer directamente desde disco (versiones b12973 o posteriores), de modo que solo unos 72 GB de pesos deben residir en RAM y memoria grafica, mas el espacio del contexto. La conversion se realizo con el script `convert_hf_to_gguf.py` sin modificar de la revision `b580dc116e822c85138c7dfcfc396ec60645cb23` de llama.cpp, a partir del commit original `f24ab44072b4ab86b52c4c4ea2d2571aaf64b403`.
 
-Esta publicacion concreta no reentrena ni modifica el modelo: es una conversion independiente de los pesos del modelo base (commit f24ab44072b4ab86b52c4c4ea2d2571aaf64b403) al formato GGUF en BF16, realizada con un conversor cuyo commit es b580dc116e822c85138c7dfcfc396ec60645cb23. No es una publicacion oficial de inclusionAI.
+No se detallan en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas concretas de RLHF o DPO. La model card solo indica que Agent-Venus esta afinado a partir de Qwen4-35B-A3B y orientado a operar con herramientas, archivos, navegadores y aplicaciones de escritorio. Tampoco se documenta el mecanismo exacto de incluso de la cabeza de prediccion multi-token ni de la tabla de n-gramas.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Orientado a tareas de agentes y razonamiento multi-paso, segun la denominacion "Agent" del modelo base.
-- Capacidad de ejecucion local mediante motores compatibles con GGUF.
-- No se dispone de informacion sobre soporte de tool calling, function calling, vision, audio, modo de razonamiento extendido u otras capacidades especificas en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Uso de herramientas (tool-use) y llamada a funciones, segun los tags del repositorio.
+- Comportamiento de agente: operacion con herramientas, archivos, navegadores y aplicaciones de escritorio.
+- Contexto muy largo, de hasta 1.048.576 tokens, adecuado para tareas con muchos documentos o historial extenso.
+- Prediccion multi-token mediante la cabeza incluida en el segundo archivo.
+- Soporte de contexto extendido mediante tabla de n-gramas por capa (componente auxiliar del GGUF).
+- Entrada solo texto en este repositorio; el modelo original admite imagenes, pero aqui no hay proyector de vision.
+- Compatible con endpoints y con llama-server mediante `--jinja`.
 
 ## Casos de uso
 
-- Inferencia local de agentes: el formato GGUF permite ejecutar el modelo en entornos locales con llama.cpp u Ollama, aprovechando que solo se activan 3.000 millones de parametros por token para reducir los requisitos de computo.
-- Prototipado de flujos agenticos en estaciones de trabajo: util para desarrolladores que quieren evaluar el modelo base de inclusionAI sin depender de infraestructura en la nube, siempre que el repositorio complete su subida.
-- Despliegue en entornos con GPU de consumo: la naturaleza MoE (3B activos) facilita la ejecucion en tarjetas con menos VRAM que las requeridas por un modelo denso de 35B, aunque el peso total debe residir en memoria.
-- Evaluacion comparativa de cuantizaciones: al ser BF16 sin cuantizar, sirve como referencia de calidad frente a futuras cuantizaciones (Q8, Q6, Q4) del mismo modelo.
-- Atencion bilingue ingles-chino en aplicaciones internas: el soporte declarado de ambos idiomas permite usarlo en herramientas de procesamiento de texto en esos dos idiomas.
-- Investigacion sobre arquitecturas MoE: util para estudiar el comportamiento de un MoE de 35B/3B activos en tareas de razonamiento, una vez validada la integridad de los pesos.
+- Generacion de cuantizaciones propias: al estar en BF16 sin perdida, se puede usar como fuente para producir versiones Q4/Q5/Q8 con llama.cpp o tools de cuantizacion, sin partir de pesos ya degradados.
+- Ejecucion en precision completa en entornos con memoria amplia: alrededor de 72 GB de pesos residentes permiten servir el modelo con calidad de referencia en un servidor con GPU de gran capacidad.
+- Agente de automatizacion de escritorio: el modelo esta afinado para operar aplicaciones y archivos, por lo que encaja en asistentes que ejecutan acciones sobre el sistema mediante tool calling.
+- Navegacion web asistida: con tool use y contexto de hasta 1M tokens, puede mantener el historial de sesiones de navegacion y documentos consultados dentro de una misma ventana.
+- Procesado de repositorios y archivos grandes: la ventana de 1M tokens permite introducir arboles de directorios, ficheros completos o logs extensos para tareas de analisis o edicion asistida.
+- Atencion al cliente multilingue (en/zh): conversaciones multi-turno con historial largo para usuarios angloparlantes y sinofonos.
+- Evaluacion comparativa de calidad: al ser BF16, sirve como referencia contra la que medir la degradacion de cuantizaciones de Agent-Venus-35BA3B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card muestra una imagen con resultados de seguridad y capacidad publicados por inclusionAI para el modelo original, pero advierte explicitamente de que describen el modelo original y no se han medido sobre estos archivos GGUF. No hay datos de velocidad, latencia ni consumo de memoria medidos por el conversor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para BF16: aproximadamente 70 GB para los pesos completos (35.000 millones de parametros a 2 bytes por parametro), mas el overhead de contexto y del motor de inferencia.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para BF16 completo.
-- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090) en BF16; seria necesario cuantizar o usar offloading de capas a RAM/CPU.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores con soporte GGUF; vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput: no disponible.
+- VRAM/RAM: los pesos BF16 suman aproximadamente 72 GB si la tabla de n-gramas se lee desde SSD (llama.cpp b12973 o posterior). Hay que anadir el espacio del contexto, que crece con la longitud de la ventana solicitada.
+- Sin la lectura desde SSD de la tabla de n-gramas, la memoria necesaria se acerca a los 112,8 GB totales del repositorio.
+- GPU recomendadas: configuraciones con 80 GB o mas por dispositivo (H100, A100 80GB) para cargar los pesos; en practica, varias GPU para cubrir los 72 GB de pesos mas contexto.
+- GPU de consumo (RTX 4090, 24 GB): no cabe en precision completa; encaja solo si se generan cuantizaciones de menor precision a partir de este repositorio.
+- Despliegue: llama.cpp / llama-server con soporte reciente de Qwen4 MoE; no se documentan instrucciones para vLLM, Ollama o TGI en la informacion disponible.
+- Parametros de muestreo recomendados por el autor: `--temp 1.0 --top-p 0.95 --top-k 20` con `--jinja`.
+- Latencia y throughput: no disponibles; el autor indica que no ha medido el uso de memoria ni la velocidad.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo pertenece a la categoria de MoE de gran tamano con pocos parametros activos (35B totales / 3B activos), comparable en planteamiento a otros MoE de esa escala, pero no hay datos suficientes para una comparativa cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Sakura-Agent-Venus-35BA3B-BF16 (este repo) | 35B totales / 3B activos | 1.048.576 tokens | Apache 2.0 | GGUF BF16, 3 archivos | Repo comunitario; 518 descargas |
+| Agent-Venus-35BA3B (inclusionAI) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Modelo original; admite tambien imagenes |
+| Qwen4-35B-A3B (Qwen) | 35B totales / 3B activos | no disponible | no disponible | safetensors | Modelo base sobre el que se afino Agent-Venus |
+
+No hay en la informacion proporcionada datos de rendimiento comparado entre estos modelos ni de otros alternativas de la misma categoria. La diferencia principal documentada entre el modelo original y esta version es el formato y que aqui falta el proyector de vision.
 
 ## Limitaciones y advertencias
 
-- El repositorio esta marcado como "being filled": la model card indica explicitamente que no debe usarse hasta que desaparezca el aviso de contenido incompleto.
-- Es una conversion comunitaria, no oficial; no hay garantia de que los pesos GGUF coincidan bit a bit con el modelo original.
-- Solo se ofrece BF16 sin cuantizar, lo que limita su uso en hardware de consumo.
-- No hay informacion sobre sesgos, riesgo de alucinacion, longitud de contexto efectiva ni comportamiento en idiomas distintos del ingles y el chino.
-- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de las condiciones de la licencia, pero debe verificarse la licencia del modelo base inclusionAI/Agent-Venus-35BA3B (declarada tambien como apache-2.0 en esta ficha).
-- Antes de usar en produccion, conviene validar la integridad de los archivos GGUF y comparar salidas con el modelo base.
+- El conversor no ha ejecutado la generacion de texto con estos archivos ni ha medido su calidad; no hay garantia empirica de que la salida sea equivalente al original.
+- La comparacion byte a byte contra un run local y un GGUF de terceros solo se hizo con un modelo de referencia distinto (Qwen2.5-0.5B-Instruct) y con otra revision de llama.cpp, no con este modelo ni con esta revision del conversor.
+- Requiere una build reciente de llama.cpp con soporte de Qwen4 MoE; versiones antiguas no cargaran los archivos.
+- Los tres archivos GGUF son obligatorios y deben estar en la misma carpeta; cargar solo el primero sin los demas no es suficiente.
+- Sin vision: este repositorio no incluye proyector de imagenes, aunque el modelo original puede procesar imagenes.
+- La tabla de n-gramas puede inflar el uso de memoria si no se usa la lectura desde SSD de llama.cpp b12973 o posterior.
+- Idiomas: solo ingles y chino; no se declara soporte de castellano.
+- Riesgo de alucinacion y sesgos: no hay datos publicados en la informacion disponible; al ser un modelo de agente con tool calling, conviene validar acciones antes de ejecutarlas sobre sistemas reales.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es una conversion comunitaria no oficial de inclusionAI.
 
 ## Enlaces
 
-- Hugging Face (conversion GGUF): https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-BF16-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-BF16-GGUF
+- Modelo original: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- README en chino: README_zh.md (dentro del repositorio)
+- Hashes SHA-256 y revisiones del conversor: detalles tecnicos en la model card del repositorio

@@ -2,92 +2,102 @@
 
 ## Resumen
 
-`williamli0623/llf-metaworld-qwen-loras` es una coleccion de diez adaptadores LoRA (PEFT) entrenados sobre la familia Qwen3 para tareas de control y planificacion en el entorno Meta-World, en el marco del benchmark LLF-Bench. El repositorio lo publica el equipo CommE5069 Team 19 bajo el titulo "One Feedback Program, Three Uses: Action-Withholding Guidance, Distillation, and RL in Meta-World", y agrupa adaptadores obtenidos mediante destilacion supervisada (SFT) y aprendizaje por refuerzo online con GRPO.
+llf-metaworld-qwen-loras es un repositorio de adaptadores LoRA (PEFT) publicados por el usuario williamli0623 dentro del proyecto "One Feedback Program, Three Uses: Action-Withholding Guidance, Distillation, and RL in Meta-World" (CommE5069-Team19). No es un modelo base, sino diez adaptadores de rango 16 (alpha 32) que se aplican sobre tres modelos de la familia Qwen3: Qwen3.5-9B, Qwen3-14B y Qwen3.8-27B-FP8.
 
-El interes practico del repositorio es que demuestra un flujo completo de adaptacion de modelos de lenguaje a entornos de control robotico simulado: un programa de feedback calibrado con rollouts, destilacion desde profesores guionizados y modelos abiertos, y RL episodico con GRPO, todo empaquetado como adaptadores LoRA de rango 16 sobre modelos base de 9B, 14B y 27B parametros. Los adaptadores se extraen de salidas fusionadas en BF16 mediante SVD truncada con error estandar de 2,0e-5 a 2,1e-5, por debajo de una ULP de BF16.
+El contenido es en su totalidad para el entorno de control robotico Meta-World y la tarea de razonamiento con retroalimentacion LLF-Bench. Seis adaptadores provienen de etapa SFT (destilacion o demostraciones expertas por tarea) y cuatro de etapa RL con GRPO. El interes para desarrolladores e investigadores es que documenta un flujo completo de teaching con retroalimentacion programatica: destilacion supervisada, guiado con accion retenida y refuerzo, todo con verificacion bit a bit frente al modelo base.
 
-No es un modelo generativo de proposito general, sino un conjunto de pesos diferenciales para investigacion en agentes y RL; su utilidad esta ligada a los entornos Meta-World y al benchmark LLF-Bench, no a tareas abiertas de lenguaje.
+El repo ocupa 1.8 GB totales (920,7 MB de pesos LoRA declarados en la model card), con licencia Apache-2.0 y sin metricas de descargas ni likes. Es un artefacto de investigacion reciente (23 de diciembre de 2026), de interes acotado a quienes trabajan en agentes robotico-ambientales y reutilizacion de programas de retroalimentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre transformers Qwen3 (Qwen3.5-9B, Qwen3-14B, Qwen3.8-27B-FP8) |
-| Parametros totales | No disponible (adaptadores LoRA; el modelo base subyacente tiene 9B, 14B o 27B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (adaptadores en BF16; el base Qwen3.8-27B-FP8 se usa en FP8 con dequantizacion por bloques) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre transformers Qwen (modelos base de la serie Qwen3) |
+| Parametros totales | No aplica (adaptadores): rango 16, alpha 32; tamanos por adaptador de 74,0 MB a 200,4 MB |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el adaptador `mt3-q9b-grpo-s42-facts` se entreno con ctx 24576 |
+| Tipos de cuantizacion | Los adaptadores se exportan en BF16; el base `Qwen3.8-27B-FP8` usa FP8 con dequantizacion por bloques 128x128; no se indican cuantizaciones GGUF/INT4 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`) |
-
-Datos adicionales de los adaptadores: rango 16, alpha 32; 176 modulos objetivo en los adaptadores sobre Qwen3.5-9B, 280 en el de Qwen3-14B y 352 en el de Qwen3.8-27B-FP8. Tamano del repositorio: 0,9 GB.
+| Licencia | Apache-2.0 (los modelos base tienen su propia licencia; el repo gemma companion usa licencia Gemma) |
+| Formato de pesos | safetensors en formato PEFT; exportacion exacta desde `lora_state.pt` (BF16) para GRPO y SVD de rango 16 para SFT |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican sobre modelos de la familia Qwen3 (arquitectura transformer decoder-only con soporte multimodal en el caso de Qwen3.5-9B, cargado con `AutoModelForImageTextToText`). El entrenamiento se divide en dos usos del programa de feedback:
+Los adaptadores se aplican sobre modelos causales de la familia Qwen3 en tres tamanos: Qwen3.5-9B, Qwen3-14B y Qwen3.8-27B-FP8. La model card advierte que Qwen3.5-9B requiere `AutoModelForImageTextToText` en transformers 5.x. Todos los LoRA tienen rango 16 y alpha 32.
 
-- **SFT / destilacion sin texto (`sft/`, 6 adaptadores)**: destilacion de politicas desde un profesor guionizado de Meta-World, desde el profesor `Qwen3.8-27B-FP8` combinado con "Gen-1 facts", y desde un profesor "Original-8". Los conjuntos cubren 32 tareas con 640 episodios (o 395 episodios en el caso emparejado al subconjunto de 27B). Los adaptadores se extraen de salidas fusionadas en BF16 mediante SVD truncada exacta, con `err_std` de 2,0e-5 a 2,1e-5 y una relacion de salto en los valores singulares de 7,4x a 11,4x en r=16.
-- **RL episodico online con GRPO (`rl/`, 4 adaptadores)**: cuatro adaptadores sobre Meta-World MT3, con brazos `facts` (con shaping), `hn` (recompensa `r, hp, hn`) y `none`. Extraidos directamente de `lora_state.pt`.
-
-No se distribuyen checkpoints destilados desde APIs propietarias; solo modelos entrenados con el programa de feedback propio, expertos guionizados, profesores de pesos abiertos y GRPO online.
+El entrenamiento se organiza en dos bloques. Por un lado, seis adaptadores SFT: expertos por tarea con 315 demos (8 tareas, 21,0M tokens), expertos con 32 tareas y 555 demos (10,1M tokens), maestros por programa con 395, 640 o 640 demos (hasta 7,8M tokens), y un maestro destilado de Qwen3.8-27B + Gen-1 (395 demos, 19,7M tokens). Por otro, cuatro adaptadores GRPO (RL) sobre Meta-World MT3 con tres modalidades de retroalimentacion: `none` (sin guia), `facts` y `hn` (hard negative). Los checkpoints SFT se recuperaron mediante SVD de rango 16 lossless frente a su snapshot base exacto, con dequantizacion FP8 blockwise 128x128 para el modelo de 27B; todos los tensores no objetivo se verificaron identicos (`nz=0`). Los adaptadores GRPO se exportaron directamente desde `lora_state.pt`.
 
 ## Capacidades
 
-- Generacion de acciones y politicas para tareas de manipulacion en Meta-World (suite MT3 y 32 tareas).
-- Planificacion y razonamiento multi-paso en entornos simulados de control continuo.
-- Aprendizaje por refuerzo con GRPO sobre modelos base de la familia Qwen3.
-- Destilacion de politicas desde profesores guionizados o modelos mayores.
-- Integracion mediante PEFT sobre transformers (`PeftModel.from_pretrained`).
-- Soporte de tool calling, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y razonamiento sobre tareas de Meta-World (control de brazo robotico de 32 tareas).
+- Aprendizaje por refuerzo con GRPO para politicas de accion en tareas MT3, con y sin retroalimentacion.
+- Destilacion de maestros expertos (expertos por tarea y por programa) a modelos Qwen mas pequenos.
+- Uso de retroalimentacion programatica LLF-Bench como senal de aprendizaje.
+- Soporte de tool calling: no disponible explicitamente; hereda las capacidades del modelo base Qwen3, no documentadas en el repo.
+- Capacidades multilingues: no disponible.
+- Carga via PEFT (`PeftModel.from_pretrained`) con `subfolder` por adaptador.
 
 ## Casos de uso
 
-- Investigacion en RL para agentes: usar los adaptadores `rl/mt3-q9b-grpo-*` como punto de partida para reproducir experimentos de GRPO episodico en Meta-World MT3 y comparar brazos de recompensa (`facts`, `hn`, `none`).
-- Destilacion de politicas de control: emplear `sft/qwen3.5-9b-expert32-lora` como politica destilada de un experto guionizado para inicializar o evaluar agentes en las 32 tareas de Meta-World.
-- Estudio de tecnicas de extraccion de LoRA: los diagnosticos de SVD truncada (error estandar y relacion de salto de valores singulares) sirven como referencia metodologica para extraer adaptadores de modelos fusionados en BF16.
-- Comparativa de escalado de modelos base: los adaptadores sobre 9B, 14B y 27B permiten medir el efecto del tamano del modelo base en el rendimiento de la politica en Meta-World.
-- Benchmarking de LLF-Bench: evaluar como modelos de lenguaje de distintos tamanos resuelven tareas de feedback y control dentro del benchmark LLF-Bench.
-- Base para adaptacion a nuevos entornos: reutilizar la receta (feedback program, destilacion, GRPO) y los hiperparametros de LoRA (r=16, alpha=32, 176-352 modulos) para entrenar adaptadores en otros entornos de control.
+- Evaluacion de politicas GRPO en Meta-World: cargar `rl/mt3-q9b-grpo-s42-facts` sobre Qwen3.5-9B para reproducir la puntuacion 60/60 (AUC 98,5%) en la tarea MT3 con retroalimentacion `facts` a contexto 24576.
+- Comparativa de senales de feedback: usar los tres adaptadores `grpo-s42-none`, `facts` y `hn` para medir el impacto de la guia de retroalimentacion en el rendimiento de MT3 (22/60 frente a 60/60).
+- Distilacion de maestros: aplicar `sft/qwen3.5-9b-matched32` (433/540, 80,2%) para obtener una politica de tarea con rendimiento cercano al maestro de programa usando 640 demos.
+- Experimentos de expertos multi-tarea: reutilizar `sft/qwen3.5-9b-expert32` (390/540, 72,2%) en lugar de entrenar desde cero un modelo de 9B.
+- Investigacion sobre recuperacion de LoRA desde checkpoints fusionados: reproducir el metodo de SVD de rango 16 con metricas `cliff` 7,1x-10,3x y `max_abs` <= 9,77e-04 para integrarlo en pipelines propios de versionado de adaptadores.
+- Ensamble y evaluacion en `Qwen3.8-27B-FP8`: usar `sft/qwen3.8-27b-m32` (200,4 MB) para pruebas en GPU de 80 GB con memoria reducida.
+- Reproducibilidad de tareas de la competicion CommE5069-Team19: los 10 adaptadores permiten recomponer los puntos de la tabla de resultados del paper.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los diagnosticos de extraccion y los resumenes finales de evaluacion se almacenan en el `metadata.json` de cada subcarpeta, pero no se incluyen cifras en la informacion proporcionada.
+Resultados declarados en la model card (tareas contables sobre el total y AUC donde el autor lo indica). No se proporcionan tablas comparativas con modelos externos.
+
+| Adaptador | Base | Etapa | Puntuacion | AUC |
+|---|---|---|---|---|
+| `rl/mt3-q14b-grpo-s42-none` | Qwen3-14B | GRPO | 22/60 | 31,7% |
+| `rl/mt3-q9b-grpo-s42-facts` | Qwen3.5-9B | GRPO | 60/60 | 98,5% |
+| `rl/mt3-q9b-grpo-s42-hn` | Qwen3.5-9B | GRPO | 60/60 | 75,2% |
+| `rl/mt3-q9b-grpo-s42-none` | Qwen3.5-9B | GRPO | 20/60 | 52,9% |
+| `sft/qwen3.5-9b-expert32` | Qwen3.5-9B | SFT | 390/540 (72,2%) | no disponible |
+| `sft/qwen3.5-9b-m32-match27b` | Qwen3.5-9B | SFT | 356/540 (65,9%) | no disponible |
+| `sft/qwen3.5-9b-matched32` | Qwen3.5-9B | SFT | 433/540 (80,2%) | no disponible |
+| `sft/qwen3.5-9b-mt` | Qwen3.5-9B | SFT | 227/540 (42,0%) | no disponible |
+| `sft/qwen3.5-9b-teacher27b` | Qwen3.5-9B | SFT | 259/540 (48,0%) | no disponible |
+| `sft/qwen3.8-27b-m32` | Qwen3.8-27B-FP8 | SFT | consultar `adapter_metadata.json` | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia, el modelo base Qwen3.5-9B en BF16 requiere aproximadamente 18-20 GB de VRAM, Qwen3-14B en BF16 unos 28-30 GB y Qwen3.8-27B-FP8 en FP8 unos 27-30 GB; los adaptadores LoRA anaden una sobrecarga pequena.
-- GPU recomendadas: A100 (la model card menciona ejecuciones en Colab A100 para los runs de Qwen3-14B MT3 `facts` y `hn`), H100 o GPUs con al menos 24 GB para el base de 9B en cuantizacion.
-- GPU de consumo: el base de 9B puede caber en una RTX 4090 (24 GB) en BF16 con margen ajustado o en cuantizacion de 8 bits; los bases de 14B y 27B no caben en consumer GPU en BF16.
-- Despliegue: PEFT + transformers (`PeftModel.from_pretrained`), con `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM de los adaptadores: 74,0 MB (adaptadores con base Qwen3.5-9B) y 200,4 MB (base Qwen3.8-27B-FP8), en BF16.
+- La VRAM real la determina el modelo base: ~18-20 GB en BF16 para Qwen3-14B, ~18 GB en BF16 para Qwen3.5-9B, y ~27-30 GB para Qwen3.8-27B-FP8 (pesos FP8). Por adaptador solo se anade ~74-200 MB.
+- GPU recomendadas: A100 40/80 GB para los tres bases; H100 tambien valida segun el proyecto original (se menciona ejecucion en Google Colab A100 para los GRPO de Qwen3-14B MT3 `facts`/`hn`).
+- Consumo ciudadano: Qwen3.5-9B en BF16 necesita ~18 GB, cabe en RTX 4090 con cuantizacion en caso de aplicarse; los adaptadores LoRA se pueden fusionar sobre versiones cuantizadas del base solo si el tooling lo soporta (no documentado aqui).
+- Despliegue: `transformers` + `peft` es la via documentada; `AutoModelForCausalLM` (o `AutoModelForImageTextToText` para Qwen3.5-9B en transformers 5.x) junto con `PeftModel.from_pretrained` indicando `subfolder`. Soporte de vLLM, TGI, llama.cpp u Ollama no documentado; vLLM admite LoRA en general pero este repo no lo indica.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros base | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (MT3 / 540) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `williamli0623/llf-metaworld-qwen-loras` | 9B / 14B / 27B (LoRA) | No disponible | No disponible | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.5-9B | 9B | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-14B | 14B | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B-FP8 | 27B | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| llf-metaworld-qwen-loras | Adaptadores sobre Qwen3.5-9B, Qwen3-14B y Qwen3.8-27B-FP8 | No disponible (entreno hasta 24576) | 20-60/60 (GRPO), 227-433/540 (SFT) | Apache-2.0 | HF |
+| williamli0623/llf-metaworld-gemma4-e4b-loras | Adaptadores sobre Gemma-4-E4B-it | No disponible | No disponible | Gemma | HF |
+| Qwen3.5-9B base | ~9B | No disponible en este repo | No evaluado aqui | Licencia Qwen | HF |
+| Qwen3-14B base | ~14B | No disponible en este repo | 22/60 tras GRPO con adaptador | Licencia Qwen | HF |
 
-La comparativa con otros adaptadores LoRA de RL para Meta-World no esta disponible en la informacion proporcionada.
+No se han localizado en la informacion proporcionada otros adaptadores LoRA comparables de Meta-World sobre modelos Qwen; la referencia mas cercana es el repositorio companion de Gemma-4-E4B-it.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: los adaptadores estan entrenados para Meta-World y LLF-Bench; fuera de esos entornos su comportamiento no esta caracterizado.
-- Sin datos de evaluacion publicados en la informacion disponible: no hay cifras de rendimiento que permitan estimar la calidad de las politicas.
-- Modelo base requerido: cada adaptador necesita su modelo base exacto y la revision indicada (`c20223623576` para Qwen3.5-9B, `40c069824f42` para Qwen3-14B, `c3a462cc3d38` para Qwen3.8-27B-FP8); usar otra revision puede degradar el resultado.
-- Repositorio incompleto: los runs de Qwen3-14B MT3 `facts` y `hn` no estan incluidos en la subida.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser adaptadores de control, la generacion de texto libre no es su proposito.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los adaptadores derivan de modelos base Qwen3 con la misma licencia; se recomienda revisar los terminos de cada modelo base.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad en el momento de la consulta.
+- No es un modelo generalista: los adaptadores estan entrenados para Meta-World MT3 y LLF-Bench; no hay evidencia de generalizacion fuera de esos entornos.
+- Limites del export: los adaptadores SFT se reconstruyeron por SVD de rango 16 con un ruido de redondeo de `±0,5 ULP` introducido por checkpoints BF16; el error maximo observado es `9,77e-04`, pero los pesos no son identicos bit a bit a los originales.
+- Faltan checkpoints: los GRPO de Qwen3-14B MT3 `facts` y `hn` ejecutados en Colab A100 no estan en este export, y los checkpoints destilados de Claude Opus 5.5 y los probes cancelados de Qwen3-4B-Instruct-2507 se excluyeron explicitamente.
+- El adaptador `Qwen3.5-9B` requiere transformers 5.x y `AutoModelForImageTextToText`; en versiones anteriores puede fallar la carga.
+- Licencia Apache-2.0 del repo de adaptadores; el uso agregado puede estar condicionado por la licencia del modelo base (Qwen y, en el companion, Gemma), a revisar antes de produccion.
+- No se documentan sesgos, tasas de alucinacion, idiomas soportados ni comportamiento fuera de distribucion.
+- Repo con 0 descargas y 0 likes en el momento de la consulta; la model card es el unico material de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/williamli0623/llf-metaworld-qwen-loras
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
-- Modelo base Qwen3.8-27B-FP8: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- [Hugging Face: williamli0623/llf-metaworld-qwen-loras](https://huggingface.co/williamli0623/llf-metaworld-qwen-loras)
+- Archivo: se menciona `adapter_metadata.json` en el repositorio (resultado del adaptador `sft/qwen3.8-27b-m32`)
+- [Repositorio companion Gemma: williamli0623/llf-metaworld-gemma4-e4b-loras](https://huggingface.co/williamli0623/llf-metaworld-gemma4-e4b-loras)
+- Modelos base: [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B), [Qwen/Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B), [Qwen/Qwen3.8-27B-FP8](https://huggingface.co/Qwen/Qwen3.8-27B-FP8)
+- No se han proporcionado enlaces a paper arxiv, blog del autor ni repositorio GitHub; no disponibles.

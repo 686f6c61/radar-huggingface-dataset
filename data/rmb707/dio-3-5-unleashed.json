@@ -5,7 +5,7 @@
   "author": "rmb707",
   "url": "https://huggingface.co/rmb707/Dio-3.5-Unleashed",
   "created_at": "2026-12-25T03:11:38.000Z",
-  "updated_at": "2026-12-25T03:18:59.000Z",
+  "updated_at": "2026-12-25T08:14:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 625,
   "trending_score": 0,
   "parameters": 93499200,
   "parameters_human": "93.5M",

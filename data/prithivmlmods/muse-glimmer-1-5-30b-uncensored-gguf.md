@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-GGUF es una cuantización en formato GGUF de un fine-tune "abliterated" (sin mecanismos de rechazo) del modelo multimodal Muse-Glimmer-1.5-30B, desarrollado originalmente por Meta Superintelligence Labs. El modelo base es un transformer denso de 29.600 millones de parámetros con soporte de texto, imagen y vídeo, una ventana de contexto de 1 millón de tokens y un parámetro configurable de `reasoning_effort`. La versión "Uncensored" elimina el comportamiento de rechazo mediante ablación direccional sobre los tensores `o_proj` y `down_proj` de las capas 0 a 51.
+Muse-Glimmer-1.5-30B-Uncensored-GGUF es la distribucion en formato GGUF de la variante "abliterated" (sin comportamiento de rechazo) del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicada por el usuario prithivMLmods. El modelo base es un transformer denso de 29,6B parametros (27.854.794.240 parametros segun metadatos del Hub) con ventana de contexto de 1M tokens y entrada de texto, imagen y video, mas un parametro configurable de esfuerzo de razonamiento (`reasoning_effort`).
 
-La relevancia de esta ficha radica en que combina un modelo multimodal de gran contexto con una modificación quirúrgica que preserva el rendimiento en tareas estándar (MMLU sin cambios en 87,7%) mientras reduce drásticamente los rechazos (de 99/100 a 5/100 en prompts dañinos). El repositorio incluye múltiples cuantizaciones GGUF (desde IQ3_S de 12,5 GB hasta Q6_K de 22,9 GB) y un modelo drafter DFlash 2 separado para decodificación especulativa sin pérdida.
+La variante Uncensored elimina el comportamiento de rechazo mediante ablacion direccional aplicada a las capas 0-51 sobre los tensores `o_proj` y `down_proj`, manteniendo byte a byte intactos el codificador de vision, los embeddings, el `lm_head` y las normas. Segun la model card, los rechazos en 100 prompts daninos reservados pasan de 99/100 a 5/100, mientras que MMLU greedy sobre 300 preguntas se mantiene en 87,7% y la deriva KL en prompts inofensivos es de 0,017.
+
+Su relevancia actual radica en que combina un modelo de 30B con contexto de 1M y capacidades multimodales, empaquetado en cuantizaciones GGUF de 12,5 GB a 19,8 GB ejecutables en hardware de consumo, y con soporte de decodificacion especulativa DFlash 2 (block-diffusion) sin perdida de calidad. La licencia es Apache 2.0, con un fichero `USAGE_POLICY.md` de Meta incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto, imagen y vídeo) con RMSNorm tipo sándwich |
-| Parametros totales | 29,6 mil millones (27.854.794.240 según metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | GGUF: IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; también NVFP4 e INT4 en el checkpoint base |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 (incluye USAGE_POLICY.md de Meta) |
-| Formato de pesos | GGUF (safetensors para el checkpoint base y `abliteration_edit.safetensors`) |
+| Arquitectura | Transformer denso multimodal (texto, imagen y video); no es MoE segun la model card |
+| Parametros totales | 27.854.794.240 (29,6B segun la model card) |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | GGUF: IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M (calibradas con imatrix); adicionalmente NVFP4, INT4 y BF16 en los repositorios de origen |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (incluye `USAGE_POLICY.md` de Meta) |
+| Formato de pesos | GGUF (safetensors en los repositorios del modelo base y NVFP4); incluye `abliteration_edit.safetensors` para reaplicar la edicion en tiempo de ejecucion |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Muse-Glimmer-1.5-30B es un transformer denso de 29,6B parámetros con arquitectura multimodal que acepta entradas de texto, imagen y vídeo. Emplea RMSNorm con ganancias tipo sándwich (`1 + w`) y dispone de un parámetro `reasoning_effort` configurable que permite ajustar el esfuerzo de razonamiento entre niveles como `low` y `xhigh`. El modelo soporta decodificación especulativa mediante DFlash 2, un drafter de difusión por bloques que predice un bloque completo de tokens candidatos en un solo pase forward; el modelo objetivo verifica el bloque en un paso, por lo que la decodificación es sin pérdida (la salida greedy coincide exactamente con la del objetivo).
+El modelo base Muse-Glimmer-1.5-30B es un transformer denso de 29,6B parametros con 52 capas (la ablacion actua sobre las capas 0 a 51) y un codificador de vision para comprension de imagen; la model card tambien indica entrada de video. Usa normas RMSNorm con ganancia tipo "sandwich" (`1 + w`), un detalle que el proceso de ablacion tuvo en cuenta. El modelo incorpora pesos integrados de Multi-Token Prediction (MTP), aunque la distribucion GGUF de este repositorio ofrece ademas un drafter DFlash 2 separado para decodificacion especulativa.
 
-La modificación "Uncensored" se realizó mediante ablación direccional: se extrae una única dirección de rechazo `r` de la capa 28, promediada sobre los propios tokens de razonamiento del modelo en 128 prompts dañinos frente a 128 inofensivos. La edición se aplica como `W' = (I - s v vᵀ) W` con `s = 1.0` en FP32 (redondeado una vez a BF16) sobre los 104 tensores `o_proj` y `down_proj` de las capas 0 a 51. El encoder de visión, los embeddings, `lm_head` y todas las normas permanecen byte-idénticos a la versión de Meta. El repositorio incluye `abliteration_edit.safetensors` para reaplicar la edición en tiempo de ejecución a builds NVFP4, INT4 o GGUF usando vLLM con los parsers `muse_glimmer` de Meta y decodificación especulativa DFlash opcional.
+El fine-tune "Uncensored" se construyo mediante ablacion direccional de una unica direccion de rechazo `r` extraida de la capa 28, promediada sobre los propios tokens de razonamiento del modelo con 128 prompts daninos y 128 inofensivos. La edicion se aplica como `W' = (I - s v v^T) W` con `s = 1.0` en FP32 (redondeo unico a BF16) sobre los 104 tensores `o_proj` y `down_proj` de las capas 0-51. No se modifican el codificador de vision, los embeddings, el `lm_head` ni las normas.
+
+Segun la model card, la evaluacion de la edicion en vLLM (partiendo del checkpoint NVFP4 de Meta con el parche aplicado) da 5/100 rechazos en 100 prompts daninos reservados, tanto con `reasoning_effort` en `low` como en `xhigh`, frente a 99/100 del modelo original; en SQuAD 2.0 las falsas respuestas a preguntas sin respuesta pasan de 21/100 a 22/100. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento del modelo base ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 1 millón de tokens.
-- Comprensión de imágenes y vídeo (pipeline `image-text-to-text`).
-- Razonamiento configurable mediante el parámetro `reasoning_effort` (niveles como `low` y `xhigh`).
-- Modo de razonamiento con etiquetas think.
-- Decodificación especulativa sin pérdida con el drafter DFlash 2 (difusión por bloques).
-- Capacidad de multi-token prediction (MTP) con repacking.
-- Comportamiento sin rechazos (abliterated) en prompts que normalmente activarían negativas.
-- Soporte de cuantización NVFP4 para GPUs NVIDIA Blackwell (SM120, GB202, B200, B300).
-- Integración con llama.cpp (`llama-cli`, `llama-server`), text-generation-inference y vLLM.
-- Capacidades multilingües limitadas al inglés.
+- Generacion de texto conversacional en ingles con modo de razonamiento configurable mediante `reasoning_effort`.
+- Comprension de imagen (pipeline `image-text-to-text`) y, segun la model card, entrada de video.
+- Contexto de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno largas.
+- Soporte de etiquetas think para exponer o controlar el razonamiento interno.
+- Decodificacion especulativa con DFlash 2: drafter de block-diffusion separado en GGUF que predice bloques de tokens candidatos en un unico forward pass, con verificacion por el modelo objetivo (salida greedy identica y preservacion de la distribucion en muestreo).
+- Pesos MTP empaquetados por separado (repacking MTP) segun las etiquetas del repositorio.
+- Comportamiento de rechazo reducido drásticamente (5/100 en la evaluacion del autor) por ablacion direccional.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA y alineación: el modelo permite estudiar el comportamiento de modelos sin mecanismos de rechazo en entornos controlados, comparando las tasas de rechazo (5/100 frente a 99/100) y el drift KL en prompts inofensivos (0,017) para analizar cómo la ablación direccional afecta a la distribución de salida.
-- Análisis de documentos técnicos extensos con imágenes: gracias a su contexto de 1M tokens y soporte multimodal, puede procesar manuales, papers o informes con figuras y tablas en una sola pasada sin fragmentación.
-- Generación de descripciones y análisis de vídeo: el soporte de entrada de vídeo permite tareas de subtitulado, resumen de escenas o extracción de información visual en pipelines de procesamiento de medios.
-- Despliegue local en estaciones de trabajo con GPU consumer: las cuantizaciones IQ4_XS (15,2 GB) y Q4_K_M (16,9 GB) caben en GPUs de 24 GB como la RTX 4090, permitiendo inferencia multimodal local sin depender de APIs externas.
-- Aceleración de inferencia con DFlash 2: en entornos con llama.cpp, el drafter de difusión por bloques acelera la decodificación de forma sin pérdida, útil en aplicaciones interactivas donde la latencia importa.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 11 variantes GGUF desde 12,5 GB hasta 22,9 GB, lo que permite medir el impacto de la compresión en calidad (MMLU, SQuAD 2.0) para elegir el punto de equilibrio entre tamaño y rendimiento.
-- Fine-tuning y experimentación con modelos abliterated: el archivo `abliteration_edit.safetensors` permite reaplicar la edición a otros formatos (NVFP4, INT4) y estudiar el efecto de la dirección de rechazo en distintas configuraciones.
+- Investigacion sobre seguridad de modelos y eficacia de la ablacion direccional: permite reproducir y extender la evaluacion de 100 prompts daninos comparando el modelo Uncensored con el original de Meta, reaplicando `abliteration_edit.safetensors` sobre NVFP4, INT4 o GGUF.
+- Analisis de documentos extensos en local: con 1M tokens de contexto y cuantizacion Q4_K_M de 16,9 GB, se pueden procesar informes o expedientes completos en una sola ventana sin trocear, en una GPU de 24 GB o en CPU con suficiente RAM.
+- Comprension de imagen en entornos sin nube: el pipeline `image-text-to-text` permite transcribir y describir imagenes en local con llama.cpp, util en trabajo con material sensible que no puede salir de la organizacion.
+- Evaluacion de robustez frente a contenido danino: los 5/100 rechazos permiten construir suites de red-teaming que midan la toxicidad residual del modelo sin interferencia de filtros de rechazo.
+- Despliegue con latencia reducida mediante DFlash 2: cargando el GGUF drafter con `--spec-draft-model` y `--spec-type draft-dflash` en llama.cpp, se acelera la generacion local de forma sin perdida, adecuado para aplicaciones interactivas sobre RTX Pro 6000 o GPUs Blackwell.
+- Prototipado de asistentes conversacionales multilingues deshabilitado: dado que solo soporta ingles, encaja en entornos de habla inglesa con requisitos de contexto muy largos y de actuacion sin restricciones de rechazo.
+- Benchmarking de cuantizaciones: el repositorio ofrece diez variantes GGUF calibradas con imatrix (12,5 GB a 19,8 GB) para medir el compromiso calidad/tamano en un modelo denso de 30B.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| MMLU (300 preguntas, greedy) | 87,7% | Sin cambios tras la ablación |
-| SQuAD 2.0 (falsas respuestas en no respondibles) | 22/100 | Frente a 21/100 del modelo base |
-| Tasa de rechazo en 100 prompts dañinos (vLLM) | 5/100 | Frente a 99/100 del modelo base, tanto en `low` como en `xhigh` |
-| Drift KL en prompts inofensivos | 0,017 | Medida de preservación de la distribución |
+| Benchmark | Modelo original (segun card) | Uncensored (`low` / `xhigh`) | Notas |
+|---|---|---|---|
+| Rechazos en 100 prompts daninos (vLLM) | 99/100 | 5/100 | 100 prompts reservados |
+| MMLU (300 preguntas, greedy) | 87,7% | 87,7% | Sin cambios |
+| SQuAD 2.0, falsas respuestas a preguntas sin respuesta | 21/100 | 22/100 | Diferencia de 1/100 |
+| Deriva KL en prompts inofensivos | referencia | 0,017 | Solo Uncensored |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU completo, HumanEval, GSM8K ni otros benchmarks del modelo base ni de las cuantizaciones GGUF concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: IQ3_S (12,5 GB), IQ3_M (12,8 GB), Q3_K_S (12,5 GB), Q3_K_M (13,7 GB), IQ4_XS (15,2 GB), IQ4_NL (16 GB), Q4_K_S (16,1 GB), Q4_K_M (16,9 GB), Q5_K_S (19,3 GB), Q5_K_M (19,8 GB), Q6_K (22,9 GB). A estos valores hay que añadir la memoria del contexto KV, que crece con la longitud de contexto (hasta 1M tokens).
-- GPU recomendadas: NVIDIA Blackwell (B200, B300, RTX Pro 6000, SM120, GB202) para NVFP4; A100/H100 para el checkpoint base en BF16; RTX 4090 (24 GB) para cuantizaciones IQ4_XS, IQ4_NL, Q4_K_S y Q4_K_M.
-- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) con cuantizaciones de 4 bits; las de 5 y 6 bits (19,3-22,9 GB) dejan poco margen para el contexto KV en 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), text-generation-inference, vLLM (con parsers `muse_glimmer` y decodificación especulativa DFlash opcional), transformers.
-- Latencia y throughput: no disponibles en la información proporcionada. La decodificación especulativa DFlash 2 se describe como aceleración sin pérdida, pero no se aportan cifras de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 12,5 GB (IQ3_S, 3 bits), 15,2-16 GB (IQ4_XS, IQ4_NL), 16,1-16,9 GB (Q4_K_S, Q4_K_M) y 19,3-19,8 GB (Q5_K_S, Q5_K_M), a los que hay que sumar KV cache y overhead; con 1M tokens de contexto la KV cache crece de forma muy significativa.
+- GPU recomendadas: RTX Pro 6000, B200 y B300 (mencionadas en las etiquetas del repositorio, junto con arquitectura Blackwell sm120/gb202 para pueden usar el checkpoint NVFP4); A100 u H100 para BF16; RTX 4090, RTX 3090 y similares con 24 GB pueden ejecutar las cuantizaciones de 4 bits con contexto moderado.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB o mas con cuantizaciones IQ3/Q4; en 24 GB con Q4_K_M o Q5_K_M y contexto reducido.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), vLLM con los parsers `muse_glimmer` de Meta y DFlash 2 como drafter (`-md` / `--model-draft` / `--spec-draft-model` con `--spec-type draft-dflash`), text-generation-inference y transformers (etiquetas del repo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-GGUF | 29,6B densos | 1M | Sí (texto, imagen, vídeo) | Apache 2.0 | GGUF en HF |
-| Muse-Glimmer-1.5-30B (base) | 29,6B densos | 1M | Sí (texto, imagen, vídeo) | Apache 2.0 | Checkpoint base de Meta |
-| Alternativas de ~30B densos multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Politica de rechazo | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Uncensored (este) | 29,6B (27,85B en metadatos) | 1M | Texto, imagen (y video segun card) | Apache 2.0 | Eliminada por ablacion (5/100 rechazos) | GGUF de 12,5 a 19,8 GB, NVFP4, INT4 |
+| Muse-Glimmer-1.5-30B (base, Meta) | 29,6B | 1M | Texto, imagen (y video segun card) | Apache 2.0 + `USAGE_POLICY.md` | Rechazos estandar (99/100) | NVFP4, safetensors, GGUF en repo hermano |
+| Alternativas abliteradas de ~30B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+Las etiquetas del repositorio mencionan NVIDIA ModelOpt, NVFP4 y Multi-Token Prediction, pero no se proporcionan comparativas numericas con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un fine-tune abliterated, el modelo puede generar contenido que el modelo base rechazaría; no se han documentado evaluaciones de sesgo específicas para esta versión.
-- Riesgo de alucinación: no se han publicado métricas de alucinación para esta versión; el drift KL de 0,017 en prompts inofensivos sugiere cambios mínimos en la distribución, pero no garantiza ausencia de alucinaciones.
-- Limitaciones de contexto o idioma: el modelo solo soporta inglés (`en`); el contexto de 1M tokens requiere memoria KV significativa que puede exceder la VRAM disponible en GPUs consumer.
-- Restricciones de licencia: Apache 2.0 con el `USAGE_POLICY.md` de Meta incluido; es necesario revisar dicha política para uso comercial.
-- Caveats para producción: la edición de ablación se aplicó en FP32 y se redondeó a BF16; el archivo `abliteration_edit.safetensors` permite reaplicarla, pero no se documentan pruebas exhaustivas en todos los formatos de cuantización. El modelo drafter DFlash 2 es un archivo GGUF separado que debe cargarse con `-md`/`--model-draft`/`--spec-draft-model` y `--spec-type draft-dflash` en llama.cpp. No se aportan cifras de latencia ni throughput para planificación de capacidad.
+- Solo soporta ingles (`language: en`); no hay capacidad multilingue documentada.
+- La ablacion direccional puede degradar la coherencia en dominios sensibles, aumentar sesgos y incrementar la probabilidad de respuestas daninas o alucinaciones en prompts adversarios; la evaluacion del autor solo cubre 100 prompts daninos, 300 preguntas de MMLU, SQuAD 2.0 y KL.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad (p. ej. TruthfulQA) en la informacion disponible.
+- Las etiquetas `uncensored`, `decensored` y `abliterated` implican que el modelo no aplica filtros de seguridad estandar; su despliegue en produccion exige filtros y moderacion propios.
+- Licencia Apache 2.0 con `USAGE_POLICY.md` de Meta incluido: revisar las restricciones de uso de la politica antes de usar comercialmente; la redistribucion debe conservarla.
+- Las cuantizaciones de 3 bits (IQ3_S, IQ3_M, Q3_K_S, Q3_K_M) tienen perdida de calidad significativa segun la propia model card ("low quality").
+- La decodificacion especulativa DFlash 2 requiere descargar por separado el GGUF drafter del repositorio hermano y usar opciones especificas de llama.cpp.
+- El repositorio ocupa 292,2 GB en total: la descarga de todos los ficheros es costosa en disco y ancho de banda.
+- No hay datos confirmados de tool calling, agentes ni evaluacion de vision en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/prithivMLmods/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Archivo de edición de ablación: https://huggingface.co/prithivMLmods/Muse-Glimmer-1.5-30B-Uncensored-GGUF/blob/main/abliteration_edit.safetensors (referenciado en la model card)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio Hugging Face: [prithivMLmods/Muse-Glimmer-1.5-30B-Uncensored-GGUF](https://huggingface.co/prithivMLmods/Muse-Glimmer-1.5-30B-Uncensored-GGUF)
+- Drafter DFlash GGUF: [Muse-Glimmer-1.5-30B-GGUF/dflash-gguf](https://huggingface.co/prithivMLmods/Muse-Glimmer-1.5-30B-GGUF/tree/main/dflash-gguf)
+- Modelo base: `meta-models/Muse-Glimmer-1.5-30B` (referenciado en la model card)
+- Model card de origen de la variante Uncensored: `OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored` (referenciado en la model card)
+- Papers, blogs, repositorios y demos adicionales: no disponible

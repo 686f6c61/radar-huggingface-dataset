@@ -2,92 +2,104 @@
 
 ## Resumen
 
-Llama-Nova-1B-Chat, conocido internamente como Nova, es un modelo de lenguaje de 0,97 mil millones de parametros entrenado desde cero por un unico desarrollador (Anindya) utilizando TPUs y GPUs gratuitas de Kaggle. Su objetivo es cubrir tareas de generacion de codigo y conversacion en ingles con un tamano lo bastante reducido como para ejecutarse en un portatil. La arquitectura sigue el diseno de un transformer estilo Llama (20 capas, anchura 2.048, 16 cabezas de atencion y ventana de contexto de 4.096 tokens), con embeddings atados, SwiGLU y RoPE.
+Llama-Nova-1B-Chat (Nova) es un modelo de lenguaje pequeño de 0,97 mil millones de parámetros desarrollado por Anindya, un único desarrollador, y entrenado desde cero en TPUs v5e-8 y GPUs gratuitas de Kaggle. Está orientado a generación de código (principalmente Python) y conversación en inglés, con una ventana de contexto de 4.096 tokens. La denominación incluye "Llama" porque parte de sus datos de entrenamiento conversacional fueron generados por modelos Llama 3.1, cuya licencia exige ese prefijo; el modelo no contiene pesos de Meta Llama.
 
-Es relevante ahora por dos motivos: primero, demuestra que es posible completar el ciclo de preentrenamiento, ajuste conversacional y evaluacion con recursos comunitarios y un presupuesto practicamente nulo; segundo, publica de forma transparente resultados propios y una lista explicita de fallos conocidos, algo poco habitual en modelos pequenos de nueva creacion. No obstante, sus metricas de codigo y matematicas son modestas (18,3 % en HumanEval, 10,8 % en GSM8K) y debe tratarse como un proyecto didactico antes que como un modelo de produccion.
+El modelo se presenta explícitamente como un proyecto de aprendizaje y no como una alternativa de producción a modelos de 7B o superiores. Su relevancia reside en la transparencia del proceso completo: tokenizador propio (BPE byte-level de 32.768 tokens), pipeline de datos, entrenador en JAX, destilación desde Qwen y DeepSeek, ajuste fino y pruebas de honestidad, todo documentado en un repositorio público. Con 34 mil millones de tokens de preentrenamiento y resultados muy modestos en HumanEval (18,3%) y GSM8K (10,8%), es útil como referencia metodológica y como banco de pruebas para arquitecturas Llama a escala reducida.
+
+La licencia Apache 2.0 de los pesos, junto a su tamaño de 1,9 GB en safetensors, lo hacen ejecutable en CPU y GPUs de consumo, aunque solo con fines experimentales y con verificación manual de las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estilo Llama (20 capas, anchura 2.048, 16 cabezas de atencion, 4 cabezas KV, SwiGLU, RoPE, embeddings atados) |
-| Parametros totales | 968.968.192 (aproximadamente 0,97 B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer estilo Llama: 20 capas, anchura 2.048, 16 cabezas de atención (4 de clave/valor), SwiGLU, RoPE, embeddings atados |
+| Parametros totales | 968.968.192 (0,97 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors en float32/bf16; no se documentan variantes GGUF u otras) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | no se especifican cuantizaciones publicadas; pesos en safetensors compatibles con transformers (dtype="auto") |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers; repositorio de 1,9 GB) |
+| Formato de pesos | safetensors (repo de 1,9 GB) |
+
+Otros datos: pipeline `text-generation`, librería `transformers` (>= 4.56), tokenizador BPE byte-level propio de 32.768 tokens. Requiere `accelerate` y `torch`. Descargas en el Hub: 95; likes: 7 (a 26 de diciembre de 2026).
 
 ## Arquitectura y entrenamiento
 
-Nova es un transformer denso de 20 capas con anchura 2.048, 16 cabezas de atencion y 4 cabezas clave/valor, activacion SwiGLU, codificacion posicional RoPE y embeddings atados. Emplea un tokenizador byte-level BPE propio de 32.768 tokens, entrenado especificamente para el modelo. El preentrenamiento se ejecuto durante 65.000 pasos, aproximadamente 34.000 millones de tokens, con JAX sobre una TPU v5e-8 de Kaggle.
+La arquitectura es un transformer decodificador de estilo Llama con 20 capas, dimensión de modelo 2.048, 16 cabezas de atención con agrupación de claves/valores (4 KV heads), activación SwiGLU, embeddings rotatorios (RoPE) y embeddings de entrada/salida atados. El contexto máximo es de 4.096 tokens y el tokenizador es un BPE byte-level de 32.768 tokens entrenado específicamente para el modelo.
 
-Los datos de preentrenamiento (29.000 millones de tokens) combinan codigo de 15 lenguajes bajo licencias permisivas (Stack-Edu, 13,5 B), paginas web filtradas (FineWeb-Edu, 11,0 B), libros de texto sinteticos (Cosmopedia v2, 3,0 B) y paginas de matematicas (FineMath, 1,5 B). El ajuste conversacional se realizo en 7.419 pasos mas una ronda breve de honestidad de 165 pasos. Las fuentes de chat incluyen subconjuntos de SmolTalk (Smol-Magpie-Ultra escrito por Llama 3.1 405B, conversaciones cotidianas generadas por Llama 3.1 70B y Self-OSS-Instruct de StarCoder2 15B), muestras de OpenCodeInstruct y de opc-sft-stage2, unos 81.000 pares de codigo y chat generados por Qwen3.5-9B (con verificacion ejecutando cada respuesta de codigo), y unos 21.600 soluciones matematicas de DeepSeek-R1-Distill-Qwen-1.5B filtradas por correccion. No se documenta el uso de RLHF ni de DPO; el ajuste se basa en SFT mas la ronda de honestidad. Tambien se eliminaron partes de los conjuntos de datos atribuidas a modelos de OpenAI y se filtraron correos, IPs publicas y claves.
+El preentrenamiento se realizó con JAX en un Kaggle TPU v5e-8 durante 65.000 pasos, unos 34 mil millones de tokens. La composición del corpus (29 mil millones de tokens) es: código en 15 lenguajes bajo licencias permisivas de Stack-Edu (13,5B), páginas web de FineWeb-Edu (11,0B), libros de texto sintéticos de Cosmopedia v2 (3,0B) y páginas matemáticas de FineMath (1,5B). El ajuste para chat constó de 7.419 pasos más una ronda de honestidad de 165 pasos. Los datos de chat provienen de partes de SmolTalk (Smol-Magpie-Ultra de Llama 3.1 405B, conversaciones cotidianas de Llama 3.1 70B, Self-OSS-Instruct de StarCoder2 15B), muestras de OpenCodeInstruct y opc-sft-stage2, unas 81.000 respuestas de código y chat generadas por Qwen3.5-9B (cada respuesta de código ejecutada y verificada contra pruebas) y unas 21.600 soluciones matemáticas de DeepSeek-R1-Distill-Qwen-1.5B para preguntas GSM8K y problemas de mathematics_dataset (solo respuestas correctas). Se excluyeron partes generadas por OpenAI y se aplicó limpieza automática de correos, IP públicas y claves. No se menciona RLHF ni DPO; la alineación se hizo mediante SFT y la ronda de honestidad, combinada con destilación selectiva.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en ingles, con soporte de plantilla de chat via `apply_chat_template`.
-- Generacion de codigo, especialmente funciones cortas de Python; el modelo ha visto ejemplos de 15 lenguajes, aunque solo Python fue evaluado formalmente.
-- Resolucion de problemas aritmeticos sencillos y algunos problemas de matematica de primaria.
-- Comportamiento de rechazo de peticiones daninas en la mayoria de los casos y reconocimiento de sus propias limitaciones, aunque de forma fragil.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio documentados.
-- No soporta agentes, razonamiento multi-paso estructurado ni memoria entre sesiones.
-- Capacidad multilingue limitada al ingles unicamente.
+- Generación de texto y conversación en inglés, con recomendaciones de decodificación codiciosa para código y temperatura 0,7 con top-p 0,9 para chat; no requiere system prompt.
+- Generación de código Python, especialmente funciones cortas; el preentrenamiento cubre 15 lenguajes, aunque solo Python fue evaluado.
+- Matemáticas elementales de nivel escolar (GSM8K), con resultados muy limitados.
+- Autoconciencia de limitaciones en un conjunto de prueba propio de honestidad (43 de 45) y corrección al evaluar afirmaciones verdaderas y falsas (22 de 28).
+- Rechazo de peticiones dañinas en la mayoría de casos, aunque fácil de eludir.
+- No soporta tool calling, function calling, uso de agentes ni razonamiento multi-paso estructurado.
+- No tiene visión, audio, acceso a internet ni memoria entre conversaciones.
+- Capacidades multilingües: únicamente inglés.
 
 ## Casos de uso
 
-- Asistente de codigo en local para funciones cortas de Python: el modelo puede resolver tareas como comprobar palindromos o implementar algoritmos basicos con 1,9 GB de pesos, lo que permite ejecutarlo en un portatil sin GPU dedicada.
-- Prototipado educativo de chatbots: su tamano reducido y su tokenizador propio lo hacen util para ensenar el ciclo completo de entrenamiento, inferencia y evaluacion en un curso de IA.
-- Generacion de plantillas de prueba y ejercicios de programacion: con 16 a 18 % en HumanEval produce fragmentos que pueden servir como base para ejercicios que el estudiante debe revisar y completar.
-- Experimentos de investigacion sobre honestidad y calibracion: el modelo publica pruebas propias de rechazo de peticiones daninas y de evaluacion de afirmaciones verdaderas frente a falsas, lo que permite reproducir metodologias de evaluacion en modelos muy pequenos.
-- Base para ajuste fino de dominio en ingles: al ser Apache 2.0 y estar escrito en transformers, se puede hacer SFT sobre un corpus reducido de un sector concreto con recursos modestos.
-- Demos interactivas en entornos sin red y con requisitos de privacidad: al ejecutarse en CPU y no requerir conexion a internet, encaja en entornos aislados donde no se pueden usar APIs externas.
-- Tareas de texto de baja exigencia (resumenes breves, reformulacion de frases) siempre que se acepte una tasa de error alta y se supervise la salida.
+- Aprendizaje y experimentación con LLM desde cero: el repositorio documenta tokenizador, pipeline y entrenador en JAX, por lo que sirve como referencia educativa para replicar un ciclo completo de entrenamiento.
+- Generación de funciones Python cortas en cuadernos o scripts personales: con decodificación codiciosa y 4.096 tokens de contexto es adecuado para utilidades de una sola función, siempre con pruebas unitarias propias.
+- Prototipado de chatbots educativos en inglés: el modelo cabe en un portátil y puede ejecutarse en CPU, útil para demostrar interfaces conversacionales sin coste de infraestructura.
+- Pruebas de honestidad y seguridad en investigación: el modelo incluye una ronda específica de entrenamiento en honestidad y admite evaluaciones propias de rechazo de peticiones dañinas, lo que permite estudiar el efecto de datos sintéticos en la calibración.
+- Evaluación de cuantización y despliegue local: con 0,97B parámetros y pesos en safetensors es un banco de pruebas para medir comportamientos de transformers, vLLM o llama.cpp en hardware de consumo.
+- Educación en análisis de datos: como modelo destilado con muestras verificadas de código educativo de opc-sft-stage2, se puede emplear para generar resúmenes de fragmentos de código sencillos en demonstraciones docentes.
+- Generación de ejercicios matemáticos básicos con verificación posterior: dado su bajo rendimiento en GSM8K, solo es viable si cada solución se valida con un comprobador automatizado externo.
 
 ## Benchmarks y rendimiento
 
+Resultados publicados por el autor, una respuesta por pregunta en decodificación codiciosa y float32:
+
 | Prueba | Resultado |
 |---|---|
-| HumanEval (Python) | 18,3 % (30 de 164) |
-| MBPP, conjunto de prueba saneado (Python) | 34,2 % (88 de 257) |
-| GSM8K (matematicas de primaria) | 10,8 % (142 de 1.319) |
-| Prueba propia de honestidad: reconoce lo que no sabe, rechaza peticiones daninas y ayuda en las inofensivas | 43 de 45 |
-| Prueba propia de honestidad: distingue versiones verdaderas y falsas de una misma afirmacion | 22 de 28 |
+| HumanEval (Python) | 18,3% (30 de 164) |
+| MBPP, conjunto de prueba saneado (Python) | 34,2% (88 de 257) |
+| GSM8K (matemáticas escolares) | 10,8% (142 de 1.319) |
+| Prueba propia de honestidad (declara límites, rechaza daños, ayuda en peticiones inocuas) | 43 de 45 |
+| Prueba propia de honestidad (juzga correctamente la versión verdadera y falsa de la misma afirmación) | 22 de 28 |
 
-Los datos proceden del programa de evaluacion del propio autor, con decodificacion voraz en float32 y una unica respuesta por pregunta. Las dos pruebas de honestidad fueron disenadas en el mismo estilo que los ejemplos de entrenamiento, por lo que se espera un rendimiento menor con preguntas formuladas de otra manera. No se han publicado comparaciones con otros modelos en la informacion disponible.
+El autor advierte de que las cifras provienen de su propio programa de evaluación, por lo que las diferencias pequeñas frente a resultados publicados de otros modelos tienen poca significación; además, la eliminación de HumanEval y MBPP del entrenamiento se hizo por coincidencia de líneas, sin garantía perfecta, y el texto matemático web no se filtró frente a GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 3,9 GB; en bfloat16 o float16: aproximadamente 1,9 GB (coincide con el tamano del repositorio).
-- Cabe en GPU de consumo: si, en cualquier tarjeta con 4 GB o mas de VRAM en float16, como RTX 3050, RTX 3060, RTX 4060 o RTX 4090. Tambien en CPU, aunque lentamente.
-- GPU de datacenter recomendadas: no son necesarias; en A100 o H100 la latencia sera muy baja pero no se documentan mediciones.
-- Opciones de despliegue: transformers (requiere `transformers>=4.56`, `accelerate` y `torch`), text-generation-inference y endpoints compatibles segun las etiquetas del repositorio. No se documentan versiones GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; el autor solo indica que en CPU funciona lentamente.
+- Tamaño de pesos: 1,9 GB en safetensors (float32 completo según la ficha), ejecutable en CPU aunque lentamente.
+- VRAM estimada: alrededor de 4-6 GB para inferencia en precisión completa con caché de contexto de 4.096 tokens; menor si se aplica cuantización externa.
+- GPU recomendadas: cualquiera con 8 GB o más (RTX 3060, RTX 4060, RTX 4090, A100, H100); el modelo no necesita hardware de centro de datos.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 6-8 GB de VRAM.
+- Despliegue: transformers (>= 4.56) con accelerate y torch; el Hub lo marca como compatible con text-generation-inference y endpoints; no se documenta soporte en el repositorio para vLLM, llama.cpp u Ollama, aunque el formato safetensors permite conversiones externas.
+- Latencia y throughput: no disponibles en la documentación; el autor solo indica que en CPU funciona "despacio".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento documentado |
-|---|---|---|---|---|---|
-| Llama-Nova-1B-Chat | 0,97 B | 4.096 | Apache 2.0 | Hugging Face, transformers | HumanEval 18,3 %; MBPP 34,2 %; GSM8K 10,8 % |
-| SmolLM2-135M / 360M (Hugging Face) | 0,135 B / 0,36 B | Hasta 8.192 en algunos tamanos | Apache 2.0 | Hugging Face | No disponible en la informacion proporcionada |
-| Qwen2.5-0.5B (Alibaba) | 0,5 B | 32.768 | Apache 2.0 | Hugging Face | No disponible en la informacion proporcionada |
-| Llama 3.2-1B (Meta) | 1,2 B | 131.072 | Licencia comunitaria Llama 3.2 | Hugging Face | No disponible en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Llama-Nova-1B-Chat | 0,97 B | 4.096 | Apache 2.0 | Hugging Face y GitHub |
+| SmolLM2-135M | 135 M | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 0,5 B | no disponible | Apache 2.0 | Hugging Face |
+| Llama 3.2-1B-Instruct | 1,2 B | no disponible | Llama 3.2 Community | Hugging Face |
 
-Nota: los modelos comparables se listan por categoria y tamano; no se dispone de datos propios de sus benchmarks para una comparacion cuantitativa justa. Nova se distingue por su ventana corta (4.096 tokens), el entrenamiento desde cero por un unico autor y la publicacion de pruebas de honestidad propias.
+No se ofrecen comparaciones de benchmark frente a estos modelos en la información disponible; las cifras del autor no son directamente comparables por provenir de su propio programa de evaluación.
 
 ## Limitaciones y advertencias
 
-- Hechos y explicaciones: confunde conceptos conocidos (RAM con almacenamiento, notacion Big O, planetas) e inventa detalles. En una revision de 30 respuestas de chat evaluada por otro modelo de IA, 10 fueron buenas, 10 aceptables y 10 erroneas.
-- Matematicas: falla mas alla de sumas cortas, con un 10,8 % en GSM8K.
-- Codigo: rinde mejor en funciones breves de Python; aunque ha visto 15 lenguajes, solo Python fue medido. Las copias de HumanEval y MBPP se eliminaron del entrenamiento por coincidencia de lineas, un filtro imperfecto.
-- Deriva factual: tras una pregunta directa a veces anade "You said ..." aunque el usuario no lo haya dicho.
-- Seguridad: rechaza la mayoria de peticiones daninas, pero es facil sortear los filtros; no debe usarse como mecanismo de seguridad.
-- Conocimiento: sin acceso a internet, sin memoria entre conversaciones y sin conocimiento de eventos recientes; el modelo solo funciona en ingles.
-- Sesgos: como todo modelo entrenado con texto web puede repetir sesgos y estereotipos.
-- Licencia: los pesos son Apache 2.0, pero deben respetarse las condiciones de los datos y modelos procedentes (SmolLM, Stack-Edu, SmolTalk, OpenCodeInstruct, Qwen, DeepSeek, Llama 3.1). Parte de los datos de chat fue escrita por modelos Llama 3.1, y la licencia de Llama 3.1 exige que los modelos derivados lleven "Llama" al inicio del nombre; aunque Nova se presenta como proyecto propio y sin pesos de Llama, conviene revisar esa obligacion si se entrena un modelo sobre sus salidas.
-- Uso prohibido: no debe emplearse en decisiones medicas, legales, financieras o de seguridad, ni en productos sin verificaciones propias.
+- Alucinación elevada: mezcla hechos conocidos (RAM y almacenamiento, Big O, planetas) e inventa detalles; en una revisión de 30 respuestas de chat por otro modelo de IA, 10 fueron buenas, 10 aceptables y 10 erróneas.
+- Matemáticas limitadas a sumas cortas; GSM8K de 10,8%.
+- Código: mejor en funciones Python cortas; los 15 lenguajes del preentrenamiento salvo Python no han sido evaluados.
+- Comportamiento extraño documentado: tras una pregunta sencilla a veces añade "You said ..., and that is right" aunque no se haya dicho nada.
+- Seguridad: rechaza la mayoría de peticiones dañinas pero es fácil eludirlo; no debe usarse como filtro ni sistema de seguridad.
+- Solo inglés, sin acceso a internet, sin memoria entre conversaciones y sin conocimiento de eventos recientes.
+- Sesgos: al estar entrenado con texto web puede repetir sesgos y estereotipos.
+- Licencia: los pesos son Apache 2.0, pero deben respetarse los términos de los datasets y modelos citados; si se entrena otro modelo sobre Nova o sus respuestas, debe comprobarse si aplica la regla de nombrado de la licencia de Llama 3.1.
+- No usar en decisiones médicas, legales, financieras o de seguridad, ni en producto sin verificaciones propias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Anindya121/Llama-Nova-1B-Chat
+- Modelo en Hugging Face: https://huggingface.co/Anindya121/Llama-Nova-1B-Chat
+- Repositorio del proyecto: https://github.com/Rover1218/nova-1b
+- Cuaderno de prueba en Colab: https://colab.research.google.com/github/Rover1218/nova-1b/blob/main/notebooks/try-nova.ipynb
+- Cuaderno de inspección en Colab: https://colab.research.google.com/github/Rover1218/nova-1b/blob/main/notebooks/look-inside-nova.ipynb
+- Datasets citados: HuggingFaceTB/smollm-corpus, HuggingFaceTB/stack-edu, HuggingFaceTB/finemath, HuggingFaceTB/smoltalk, nvidia/OpenCodeInstruct, OpenCoder-LLM/opc-sft-stage2, openai/gsm8k (en el Hub de Hugging Face).

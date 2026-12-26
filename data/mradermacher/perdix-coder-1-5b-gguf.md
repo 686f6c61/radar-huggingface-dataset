@@ -2,83 +2,95 @@
 
 ## Resumen
 
-Perdix-Coder-1.5B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Perdix-Coder-1.5B, generadas por el usuario mradermacher a partir del repositorio original de prismdata. Se trata, por tanto, de un artefacto de distribucion derivado: el modelo base es un modelo de codigo de 1.500 millones de parametros publicado por prismdata, y esta ficha corresponde a las conversiones estaticas a GGUF pensadas para su ejecucion en llama.cpp, Ollama y herramientas compatibles.
+Perdix-Coder-1.5B-GGUF es la colección de cuantizaciones en formato GGUF del modelo Perdix-Coder-1.5B, publicada por el cuantizador mradermacher el 23 de diciembre de 2026. El modelo original lo desarrolla prismdata y está orientado a tareas de programación y conversación multilingüe, con 1.593.427.968 parámetros según los metadatos del Hub. La familia se etiqueta como glm y usa la licencia glm-edge.
 
-La relevancia de esta publicacion radica en el formato y el tamano: al ser un modelo de 1.5B cuantizado a Q4_K_M o inferiores, puede ejecutarse en CPU y en GPUs de consumo con muy poca memoria, lo que facilita su uso en entornos locales de generacion de codigo. La informacion disponible sobre el modelo base es muy limitada (no constan arquitectura detallada, licencia, idiomas ni datos de entrenamiento en la model card proporcionada).
+La relevancia de esta publicación radica en que permite ejecutar un modelo de 1,5B parámetros en hardware modesto mediante llama.cpp u Ollama, con cuantizaciones desde Q2_K (0,7 GB) hasta f16 (3,3 GB). El repo ocupa 14,3 GB en total porque reúne todos los ficheros de cuantización, no porque cada uno sea grande. Es una opción práctica para entornos con VRAM limitada o CPU.
 
-No se dispone de datos sobre el pipeline, la licencia, los idiomas soportados ni resultados de evaluacion, por lo que las secciones siguientes reflejan unicamente lo que puede inferirse de los metadatos y de la lista de cuantizaciones publicada.
+No obstante, la model card disponible es únicamente la del cuantizador y no incluye información sobre arquitectura interna, contexto, datos de entrenamiento ni benchmarks, por lo que varios campos de esta ficha quedan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer de codigo, no confirmado en la informacion) |
-| Parametros totales | 1.5B (segun el nombre del modelo) |
+| Arquitectura | no disponible |
+| Parametros totales | 1.593.427.968 (según metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ko, en, de, ja, zh, fr, es, ru, pt, it, ar, vi |
+| Licencia | glm-edge (licencia "other" en el Hub, con license_link a LICENSE) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Perdix-Coder-1.5B en la documentacion disponible. El nombre indica un modelo orientado a codigo con 1.5B de parametros, pero no se especifica si es un transformer denso, si emplea atencion lineal, ni detalles sobre la composicion del dataset de entrenamiento, el numero de tokens vistos o si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de información sobre la arquitectura del modelo base Perdix-Coder-1.5B en la documentación proporcionada. El tag "glm" sugiere que pertenece a la familia GLM, pero no se especifica si es un transformer denso, MoE híbrido u otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas destacables.
 
-Lo unico documentado en la model card de esta publicacion es el proceso de conversion: se han generado cuantizaciones estaticas a partir del repositorio original prismdata/Perdix-Coder-1.5B con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica una conversion desde pesos en formato Hugging Face a GGUF con cuantizacion por tensor.
+Lo único documentado en la model card del cuantizador es el proceso de cuantización estática aplicado por mradermacher sobre el checkpoint original en safetensors de prismdata/Perdix-Coder-1.5B, con conversión de tipo "hf" y cuantizaciones generadas en formato GGUF. Se indica que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicación.
 
 ## Capacidades
 
-- Generacion de texto y codigo: por su naturaleza de modelo coder de 1.5B, se orienta a tareas de autocompletado y generacion de codigo, aunque no hay documentacion que detalle el alcance.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto conversacional (etiqueta "conversational" en el Hub).
+- Programación y generación de código, según el nombre del modelo ("Coder").
+- Capacidades multilingües: 12 idiomas listados en la model card (coreano, inglés, alemán, japonés, chino, francés, español, ruso, portugués, italiano, árabe y vietnamita).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-- Ejecucion local en CPU y GPU de consumo gracias a las cuantizaciones GGUF publicadas.
+- Capacidad de visión o audio: no disponible.
+- Modo de razonamiento explícito (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Autocompletado de codigo en el editor: el modelo puede integrarse mediante un servidor local compatible con la API de llama.cpp u Ollama para sugerir lineas o funciones en el IDE, con una huella de memoria muy reducida gracias a las cuantizaciones Q4_K_M y Q3_K_M.
-- Generacion de codigo en entornos sin GPU: al disponer de cuantizaciones Q2_K y Q3_K_S, puede ejecutarse en CPU en portatiles y estaciones de trabajo modestas, lo que permite prototipar asistentes de codigo sin infraestructura dedicada.
-- Documentacion y explicacion de fragmentos de codigo: el modelo puede recibir un bloque de codigo y generar comentarios o resumenes, una tarea adecuada para un modelo pequeno de codigo en contextos de revision automatica.
-- Pruebas de pipelines de cuantizacion: este repositorio sirve como referencia para validar el proceso de conversion HF a GGUF y comparar la calidad entre cuantizaciones (x-f16 frente a Q4_K_M, Q2_K, etc.) en un modelo de 1.5B.
-- Integracion en herramientas de desarrollo con Ollama: al ser GGUF, puede cargarse directamente en Ollama para crear asistentes locales de codigo con comandos simples, sin necesidad de servidores GPU.
-- Evaluacion comparativa de modelos pequenos: util como baseline en experimentos academicos o internos sobre modelos de codigo de 1.5B en entornos con recursos limitados.
-- Generacion de tests unitarios o snippets en scripts de CI: su baja latencia en cuantizaciones bajas permite invocarlo en tareas batch de generacion de codigo auxiliar, siempre que se valide la calidad de salida.
+- Autocompletado y asistencia de código en el IDE: con 1,5B parámetros y cuantizaciones de 1,0-1,4 GB, el modelo puede ejecutarse localmente en portátiles para sugerencias de código en tiempo real sin enviar datos a la nube.
+- Generación de código en pipelines de integración: la versión Q8_0 (1,8 GB) puede invocarse desde scripts mediante llama.cpp como servicio interno para tareas de generación de tests, documentación o migración de fragmentos.
+- Procesamiento por lotes en CPU: la cuantización Q4_K_M (1,1 GB) permite procesar grandes volúmenes de texto en servidores sin GPU, útil para tareas offline como reformateo de código o resúmenes.
+- Chat conversacional embebido en aplicaciones de escritorio: el tamaño reducido permite integrar un asistente multilingüe en aplicaciones de escritorio (12 idiomas soportados) sin dependencia de APIs externas.
+- Filtrado y clasificación de código en repositorios: con Docker o vLLM en un único contenedor, se puede usar el modelo para etiquetar código por lenguaje o propósito antes de indexarlo.
+- Prototipado de agentes locales: las cuantizaciones IQ4_XS o Q4_K_S (1,0 GB cada una) permiten experimentar con flujos conversacionales en entornos aislados o de desarrollo donde no se desea llamar a servicios externos.
+- Investigación sobre cuantización: el repositorio incluye todos los niveles de cuantización, desde Q2_K hasta f16, lo que permite medir degradación de calidad como material de estudio para experimentos de cuantización en modelos GLM pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en Q4_K_M (1.5B parametros a ~4 bits), alrededor de 0.6-0.8 GB en Q2_K/Q3_K_S, y en torno a 3 GB en x-f16 (1.5B a 16 bits). Estimaciones basadas en el tamano del modelo, no en mediciones publicadas.
-- GPU recomendadas: cualquier GPU con 2-4 GB de VRAM es suficiente para las cuantizaciones bajas; RTX 3060, RTX 4060, GTX 1650 o incluso iGPU pueden ejecutar Q4_K_M. Para x-f16 se recomienda al menos 4 GB.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas, y en CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son compatibles directamente con GGUF en la mayoria de configuraciones.
-- Latencia y throughput estimados: no disponible (no hay mediciones publicadas; en un modelo de 1.5B cuantizado a Q4_K_M en CPU moderna se esperan decenas de tokens por segundo, pero es una estimacion no verificada).
+- VRAM estimada para inferencia según cuantización:
+  - Q2_K (0,7 GB): ~1 GB de VRAM con overhead de runtime.
+  - Q4_K_M (1,1 GB): ~1,5 GB de VRAM.
+  - Q6_K (1,4 GB): ~1,8 GB de VRAM.
+  - Q8_0 (1,8 GB): ~2,2 GB de VRAM.
+  - f16 (3,3 GB): ~3,8 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090, según el presupuesto). En GPUs de datacenter (A100, H100) sería sobredimensionada; se usaría por consolidación de servicios, no por necesidad.
+- Cabe holgadamente en GPU consumer, incluso en tarjetas de gama baja (4 GB) con cuantizaciones Q4 o Q5.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (importando el GGUF), y motores compatibles con GGUF como KoboldCpp o LM Studio. vLLM y TGI normalmente consumen safetensors y no esta publicación GGUF, aunque podrían usarse con el modelo base original.
+- Latencia y throughput estimados: no disponibles. En 1,5B parámetros conviene medirlos en el hardware objetivo antes de producción.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Perdix-Coder-1.5B-GGUF | 1.5B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base prismdata/Perdix-Coder-1.5B | 1.5B | no disponible | no disponible | safetensors (presumible, no confirmado) | Hugging Face (prismdata) |
-| Alternativas de codigo de ~1.5B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Perdix-Coder-1.5B-GGUF | 1,59B | no disponible | glm-edge | GGUF en HF (mradermacher) |
+| Perdix-Coder-1.5B (base) | 1,59B | no disponible | glm-edge | safetensors en prismdata |
+| Otros coder 1,5B (p. ej. familia Qwen-Coder 1.5B, SmolLM2) | ~1,5B | 32k típicos | Apache 2.0 / otras | GGUF y safetensors |
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas concretas de la misma categoria; no se han documentado resultados de rendimiento ni caracteristicas del modelo base.
+No se dispone de suficiente información pública sobre Perdix-Coder para compararlo en rendimiento numérico con modelos equivalentes. La comparativa se limita a parámetros y formato; el resto de filas requeriría benchmarks no publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre sesgos del modelo base.
-- Riesgo de alucinacion: no evaluado; como modelo de codigo pequeno, es esperable que genere APIs o funciones inexistentes, pero no hay datos que lo confirmen.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en la informacion disponible, por lo que debe consultarse el repositorio original prismdata/Perdix-Coder-1.5B antes de cualquier uso en produccion o comercial.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye model card tecnica detallada; se recomienda validar la calidad de las cuantizaciones bajas (Q2_K, Q3_K_S) antes de usarlas, ya que la perdida de precision en modelos pequenos puede degradar notablemente el codigo generado.
-- El proceso de cuantizacion es estatico y generado automaticamente; no consta que se hayan publicado evaluaciones de perplejidad por cuantizacion.
+- Licencia glm-edge: no es una licencia permisiva estándar (Apache 2.0 o MIT). Antes de uso comercial conviene leer el enlace LICENSE del repo y verificar restricciones específicas de la familia GLM.
+- Sesgos conocidos: no disponibles; no hay documentación publicada en la model card.
+- Riesgo de alucinación: al no haber benchmarks ni documentación sobre entrenamiento, no se puede caracterizar el nivel de fiabilidad en código, matemáticas o hechos.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada. Aunque se listan 12 idiomas, el rendimiento relativo entre ellos no está evaluado; los modelos pequeños suelen degradar en idiomas peor representados en entrenamiento.
+- Producción: el modelo está cuantizado en GGUF, lo que introduce pérdida de calidad adicional (especialmente en Q2_K y Q3_K_S, que el propio autor marca como "lower quality" en algunos casos). Para producción se recomienda Q5_K_M o superior y validar con datos propios.
+- El repo ocupa 14,3 GB porque contiene todos los quant files; para descargar un único cuantizado hay que ir al enlace directo del fichero.
+- No se indica que el modelo soporte tool calling ni razonamiento multi-paso, por lo que no debe asumirse un comportamiento de agente sin validación empírica.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Perdix-Coder-1.5B-GGUF
+- Hugging Face (repo GGUF): https://huggingface.co/mradermacher/Perdix-Coder-1.5B-GGUF
 - Modelo base: https://huggingface.co/prismdata/Perdix-Coder-1.5B
+- Página de vista general de cuantizaciones: https://hf.tst.eu/model#Perdix-Coder-1.5B-GGUF
+- FAQ del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Gráfica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa del cuantizador: https://www.nethype.de/

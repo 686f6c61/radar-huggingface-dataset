@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Midnight-12k es un modelo de embedding para patología computacional desarrollado por TysirAI, que empaqueta como modelo "hosted" el encoder de la familia Midnight de Kaiko AI (paper de Karasikov et al., arXiv:2504.05186). Su tarea es convertir parches de imágenes histopatológicas teñidas con H&E en vectores de 3072 dimensiones (el class token de la última capa concatenado con la media de los patch tokens), pensados para alimentar clasificadores lineales o pipelines de análisis de tejido.
+Midnight-12k es un modelo de tipo encoder para la extracción de embeddings en patología digital, especializado en imágenes de histopatología (parches H&E). Lo publica TysirAI como "rebuild" verificado del modelo Midnight original de kaiko-ai, vinculado al artículo de Karasikov et al. (arXiv:2504.05186) sobre entrenamiento de modelos fundacionales en patología con órdenes de magnitud menos datos.
 
-El modelo deriva de los pesos originales de `kaiko-ai/midnight` (commit `adc6b156`) y fue entrenado sobre aproximadamente 12.000 imágenes de portaobjetos completos (WSI) FFPE del dataset TCGA, un volumen de datos muy inferior al habitual en modelos fundacionales de patología, lo que constituye la principal aportación del trabajo citado. Con 1.136.480.768 parámetros y un repositorio de 4,5 GB en formato safetensors, la ficha se publica bajo licencia MIT para los pesos y Apache-2.0 para el código.
+El modelo transforma un lote de imágenes de parches H&E en un vector de características de 3072 dimensiones (concatenación del token de clase de la última capa con la media de sus tokens de parche), pensado para alimentar un clasificador lineal (linear probe) en tareas de clasificación y análisis histopatológico. La versión v2 elimina la réplica de pesos del repositorio: en la primera carga descarga el archivo `model.safetensors` original desde Hugging Face y garantiza el mismo SHA-256.
 
-Su relevancia radica en ofrecer una alternativa reproducible y verificada (fidelidad declarada de 3,8e-06 frente al modelo original) para tareas de extracción de características en histopatología, un dominio donde los modelos fundacionales suelen requerir recursos de entrenamiento muy elevados.
+Es relevante por su enfoque de eficiencia de datos: entrenado sobre aproximadamente 12.000 imágenes de portaobjetos completas (whole slide images) FFPE del dataset TCGA, frente a los cientos de miles de diapositivas habituales en modelos fundacionales de patología. El repositorio ocupa 4,5 GB y la librería de carga es `tysirai`, no estándar en el ecosistema habitual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de visión tipo transformer (no se detalla la variante exacta en la información disponible) |
-| Parametros totales | 1.136.480.768 |
+| Arquitectura | Encoder de patología (fundacional; detalles de backbone no disponibles en la información proporcionada) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado y el repo indica 4,5 GB; no se infiere tamaño) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de embedding de imágenes; entrada de parches de 224x224 píxeles) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | MIT (pesos); Apache-2.0 (código); datos de entrenamiento: desconocida |
-| Formato de pesos | safetensors |
-| Dimension de salida | 3072 (class token + media de patch tokens, concatenados) |
-| Tarea | medical/histopathology/embedding |
-| Entrada | Parches H&E redimensionados (bilineal) y recortados al centro a 224, normalizados con media y desviación 0,5 |
+| Longitud de contexto | No aplica: entrada de imágenes con resize bilineal y center crop a 224×224 |
+| Tipos de cuantizacion | No disponible (pesos safetensors en fecha; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (modelo de visión; no se documentan idiomas) |
+| Licencia | MIT (pesos); Apache-2.0 (código); datos de entrenamiento: desconocido |
+| Formato de pesos | safetensors (descarga del `model.safetensors` original de kaiko-ai/midnight, commit adc6b156) |
 
 ## Arquitectura y entrenamiento
 
-Midnight-12k es un encoder de visión que procesa parches de imagen histopatológica y devuelve un vector de características de 3072 valores. La salida se construye concatenando el class token de la última capa con la media de los patch tokens, que es la receta de embedding descrita en el README del modelo original `kaiko-ai/midnight`. El preprocesado de entrada replica el del modelo de referencia: redimensionado bilineal, recorte central a 224 píxeles y normalización con media y desviación estándar de 0,5.
+Midnight-12k es un encoder convolucional o transformer de patología (el backbone específico no se detalla en la model card) que produce dos tipos de embeddings: el token de clase de la última capa y la media de los tokens de parche, concatenados en un vector de 3072 valores, siguiendo la especificación del README de kaiko-ai/midnight. El preprocesado es fijo: parches H&E con redimensionado bilineal y recorte central a 224×224, normalización con media y desviación típica de 0,5.
 
-El entrenamiento se realizó sobre aproximadamente 12.000 imágenes de portaobjetos completos FFPE procedentes de TCGA, según el paper de Karasikov et al. (arXiv:2504.05186), cuyo título indica explícitamente el entrenamiento de modelos fundacionales de patología con órdenes de magnitud menos datos. No se dispone de información sobre el número de tokens o parches vistos, la composición detallada del dataset, ni sobre si se aplicaron etapas de ajuste supervisado o preferencias. La fidelidad declarada frente al modelo original es de 3,8e-06 sobre el conjunto de fidelidad, con tolerancia `atol=0.001` y `rtol=0` para la salida `features`.
+El entrenamiento se realizó sobre aproximadamente 12.000 imágenes de portaobjetos completas (whole slide images) FFPE del dataset TCGA, según el artículo de Karasikov et al. (arXiv:2504.05186). No se documentan en la información disponible el número total de tokens/imágenes de entrenamiento, la composición detallada del dataset ni el uso de técnicas de alineamiento (RLHF/DPO) —que en un encoder de visión no resultan de aplicación estándar. La fidelidad del rebuild está verificada: las características coinciden con el modelo original `kaiko-ai/midnight` (transformers AutoModel, commit adc6b156) dentro de 3,8e-06 en el conjunto de fidelidad; las tolerancias declaradas son atol 0,001 y rtol 0.
 
 ## Capacidades
 
-- Extracción de características de parches histopatológicos H&E: produce un vector de 3072 dimensiones por parche.
-- Generación de embeddings listos para clasificación con un linear probe (receta `probe/1`), que añade un clasificador sobre las características.
-- Procesamiento por lotes: la interfaz declara una salida `Tensor(B, F)`, con dimensión de lote B y F=3072.
-- Integración como modelo "hosted" mediante la librería `tysirai` (`tysirai.load("hf://tysirai/Midnight-12k@v1")`).
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión general fuera de histopatología, audio ni modo de razonamiento explícito.
+- Extracción de embeddings de imágenes de histopatología (parches H&E): entrada `images` de tipo imagen, salida `features` de forma `Tensor(B, F)` con 3072 dimensiones por muestra.
+- Representación de nivel de parche orientada a clasificación, recuperación y clustering mediante linear probe (receta `probe/1`).
+- Encoder de solo inferencia: no genera texto ni responde a instrucciones; su salida es un vector denso.
+- Compatibilidad verificada con la interfaz `tysirai.load("hf://tysirai/Midnight-12k@v2")` y equivalencia numérica con el modelo original de kaiko-ai.
+- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingüismo.
+- No se documentan capacidades multimodales más allá de la entrada de imagen única; sin soporte de audio ni vídeo.
 
 ## Casos de uso
 
-- Clasificación de subtipos tumorales a partir de WSI: dividir cada portaobjetos en parches, extraer embeddings de 3072 dimensiones con Midnight-12k y entrenar un clasificador lineal (linear probe) sobre ellos para distinguir tipos de cáncer del conjunto TCGA.
-- Detección de regiones de interés en patología digital: usar la similitud entre embeddings de parches para agrupar tejido morfológicamente homogéneo y localizar áreas tumorales frente a estroma o tejido sano.
-- Búsqueda por similitud de casos histológicos: indexar los embeddings de una colección de biopsias y recuperar los parches o portaobjetos más parecidos a una consulta, útil para revisión de casos análogos.
-- Control de calidad y agrupamiento no supervisado: aplicar clustering sobre los embeddings para detectar artefactos de tinción, tejido mal procesado o lotes anómalos antes de análisis posteriores.
-- Construcción de features para modelos predictivos de supervivencia o respuesta a tratamiento: alimentar modelos de regresión o clasificación clínica con los vectores agregados por portaobjetos.
-- Evaluación comparativa de pipelines de patología computacional: al replicar fielmente el encoder original (fidelidad 3,8e-06), sirve como referencia para validar implementaciones propias de extracción de características.
-- Prototipado rápido en investigación médica: la licencia MIT de los pesos y la interfaz simple de la librería `tysirai` facilitan experimentos académicos sin necesidad de reproducir el entrenamiento.
+- Clasificación de subtipos tumorales en TCGA: el modelo produce embeddings de 3072 dimensiones que alimentan un linear probe para discriminar tipos de tumor en parches H&E; es adecuado porque el modelo está entrenado precisamente con datos TCGA FFPE y su representación está pensada para ese protocolo.
+- Búsqueda de casos similares (retrieval) en archivos de patología: los vectores permiten indexar parches y recuperar morfologías cercanas por distancia coseno o producto escalar, útil para recuperar casos histológicamente parecidos en registros hospitalarios.
+- Control de calidad de portaobjetos: agrupando embeddings por clústeres se detectan artefactos, regiones fuera de foco o tejido no representativo antes de la revisión por patólogos.
+- Análisis de estudios de cohorte multicéntricos: al estar entrenado con TCGA y seguir la normalización fija del modelo original, los embeddings permiten comparar parches entre centros aplicando el mismo preprocesado (224×224, bilineal, center crop).
+- Extracción de características para modelos de pronóstico (supervivencia): los embeddings pueden usarse como entrada de modelos de supervivencia o de predicción de biomarcadores con un conjunto de anotaciones relativamente pequeño.
+- Soporte a pipelines de investigación reproducible: la versión v2 mantiene el mismo SHA-256 que los pesos originales, lo que facilita auditorías de reproducibilidad en estudios publicados.
+- Despliegue en entornos con pocos datos etiquetados: al ser un encoder fundacional entrenado con ~12.000 WSI, permite entrenar clasificadores con menos datos que los modelos que requieren cientos de miles de diapositivas.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +52,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1.136 millones de parámetros en safetensors (precisión no especificada, probablemente fp32 o fp16), se estiman entre 4,5 GB (fp32) y 2,3 GB (fp16) solo para los pesos, más el coste de activaciones por lote de parches de 224x224.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cabría en GPUs de consumo como RTX 3090, RTX 4090 o RTX A5000 en fp16, y en GPUs de datacenter como A100 o H100 para lotes grandes.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más en fp16, aunque no se confirma en la documentación.
-- Opciones de despliegue: la interfaz documentada es la librería `tysirai` con carga desde el Hub (`tysirai.load("hf://tysirai/Midnight-12k@v1")`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de visión.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El recuento de parámetros no está verificado y la model card no permite inferir tamaño de pesos ni VRAM; el repositorio ocupa 4,5 GB, pero parte es lógica de carga y no un único archivo de pesos (en v2 los pesos se descargan del repositorio original en la primera carga).
+- GPU recomendadas: no disponible. Al ser un encoder de visión con entradas de 224×224, la inferencia por lotes suele ser viable en GPU de gama media si el backbone no supera unos cientos de millones de parámetros, pero no hay datos del autor para confirmarlo.
+- Dispositivo consumer: no disponible con los datos proporcionados.
+- Opciones de despliegue: librería `tysirai` (requiere una release posterior a v0.1.6 para v2; releases anteriores cargan v1). Compatible conceptualmente con `transformers` AutoModel si se usan los pesos de `kaiko-ai/midnight` (commit adc6b156), según la model card. No se documentan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un encoder de visión sin generación de texto).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Midnight-12k | 1.136.480.768 | Parches 224x224, salida 3072 | Embedding histopatológico | MIT (pesos), Apache-2.0 (código) | Hugging Face (tysirai) |
-| kaiko-ai/midnight | No disponible en la información | Parches 224x224, salida 3072 | Embedding histopatológico | No disponible en la información | Hugging Face (kaiko-ai) |
-| Otros modelos fundacionales de patología | No disponible | No disponible | Embedding histopatológico | No disponible | No disponible |
+| tysirai/Midnight-12k | Encoder de patología (rebuild) | No disponible | Imagen 224×224, salida 3072 dims | MIT (pesos), Apache-2.0 (código) | Hugging Face (35 descargas, 0 likes en fecha) |
+| kaiko-ai/midnight (original) | Encoder de patología | No disponible | Imagen 224×224 | No verificada aquí | Hugging Face, commit adc6b156 |
+| Otros encoders/ modelos fundacionales de patología (p. ej. basados en vision transformers entrenados en WSI) | Encoders de patología | Varía | Varía | Varía | No disponible en la información proporcionada |
 
-El modelo comparativo directo es `kaiko-ai/midnight`, del que Midnight-12k deriva: comparte arquitectura, preprocesado y salida de 3072 dimensiones, y la ficha declara una fidelidad de 3,8e-06 frente a él. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+Datos de rendimiento comparativo: no disponibles. Se recomienda consultar el artículo arXiv:2504.05186 para cifras comparativas frente a modelos fundacionales de patología habitualmente usados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el entrenamiento se limita a TCGA, lo que puede introducir sesgos de dominio (tipos de tejido, tinciones y protocolos de escaneo representados en ese dataset).
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir clasificaciones erróneas si el linear probe se entrena con pocos datos o con distribuciones distintas a las de TCGA.
-- Limitaciones de contexto o idioma: el modelo no procesa texto; no se declaran idiomas. La entrada está restringida a parches H&E de 224x224 con el preprocesado específico descrito.
-- Restricciones de licencia: pesos bajo MIT y código bajo Apache-2.0, lo que permite uso comercial; sin embargo, la licencia de los datos de entrenamiento (TCGA) figura como "unknown", por lo que conviene revisar las condiciones de uso de TCGA antes de aplicaciones comerciales.
-- Caveats para producción: el modelo es un encoder sin cabeza de clasificación; requiere un linear probe o un pipeline posterior. La ficha declara fidelidad solo frente al modelo original en un conjunto de fidelidad concreto, no en datos clínicos externos. No se han publicado benchmarks ni evaluaciones clínicas en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria nula.
+- Sesgos: el entrenamiento se limita a ~12.000 WSI TCGA FFPE; la generalización a tinción no-FFPE, a otros escáneres o a distribuciones demográficas distintas a la de TCGA no está documentada.
+- La información disponible no indica un conjunto de tests propios del autor ni métricas de rendimiento; no hay evidencia publicada de desempeño para tareas concretas.
+- Dependencia de la interfaz `tysirai`: el modelo se carga con esa librería y requiere una release posterior a v0.1.6 para v2; v2 descarga los pesos originales de kaiko-ai/midnight en la primera ejecución (de ahí el SHA-256 idéntico), lo que implica disponibilidad de red y autorización para acceder a ese repositorio.
+- Licencia: pesos MIT y código Apache-2.0, pero la licencia de los datos de entrenamiento (TCGA) figura como "unknown" en la model card; conviene revisar los términos de TCGA antes de uso comercial o redistribución.
+- Sin soporte documentado de cuantización: no hay versiones GGUF/4-bit ni recetas de despliegue ligeras para entornos sin GPU.
+- Al ser un encoder, no resuelve tareas de razonamiento textual, generación ni tool calling: no debe presentarse como un modelo generalista.
+- Riesgo de uso clínico: se trata de un modelo de investigación para embeddings; no se documenta validación regulatoria, ni calibración probabilística por defecto (requiere linear probe adicional), ni garantías de robustez clínica.
+- La model card no documenta idiomas; cualquier uso multilingüe en texto (metadatos, informes) queda fuera del alcance del modelo.
+- La equivalencia numérica está verificada solo en el conjunto de fidelidad declarado (atol 0,001, rtol 0), no en condiciones de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/Midnight-12k
+- Modelo en Hugging Face: https://huggingface.co/tysirai/Midnight-12k
 - Modelo original: https://huggingface.co/kaiko-ai/midnight
 - Pesos originales: https://huggingface.co/kaiko-ai/midnight/resolve/adc6b15679c981cce6f9b018bbad09d16eeeda9f/model.safetensors
-- Paper: https://arxiv.org/abs/2504.05186
+- Artículo: https://arxiv.org/abs/2504.05186 (Karasikov et al., Training state-of-the-art pathology foundation models with orders of magnitude less data)

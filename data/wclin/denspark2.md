@@ -2,103 +2,113 @@
 
 ## Resumen
 
-DenSpark2 es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario wclin en Hugging Face, distribuido como un único archivo GGUF de cuantización Q4_K_M. Se trata de un fine-tuning del modelo base Qwen4-35B-A3B (en su versión cuantizada de Unsloth) al que se han fusionado cuatro adaptadores LoRA: reparación de chino tradicional, refuerzo de llamadas a herramientas para agentes de código, corrección de fugas de idioma y un adaptador de eficiencia de salida de Hugging Face. El resultado es un modelo conversacional orientado a agentes, con soporte de tool calling y capacidad multimodal nativa (texto y visión).
+DenSpark2 es un modelo derivado de Qwen4-35B-A3B (arquitectura Mixture-of-Experts, 35B de parámetros totales y 3B activos) publicado por el usuario wclin el 21 de diciembre de 2026. Se distribuye como un único archivo GGUF de 35,18 GB (≈32,8 GiB) en cuantización Unsloth UD-Q4_K_M, al que se han fusionado cuatro adaptadores LoRA de terceros: LPFchan v3.2 (corrección de chino tradicional), Pi-Agent v4 (refuerzo de tool calling para agentes de código), Baguvics langleak-fix v1.0 (corrección de fugas de idioma) y el oficial Harness Adapter de Hugging Face (optimización de longitud de salida y eficiencia de llamadas a herramientas).
 
-La relevancia de este modelo radica en que empaqueta en un solo archivo una pila de optimizaciones que normalmente exigirían cargar varios adaptadores en tiempo de inferencia, reduciendo el consumo de tokens de salida entre un 19 % y un 25 % y las llamadas a herramientas entre un 19 % y un 33 % respecto al modelo base, según los datos del autor. Además, restaura el comportamiento de razonamiento (etiquetas think) que la versión anterior, DenSpark, había perdido por completo.
+El problema que aborda es práctico: sus predecesores (DenSpark y la familia Qwen4 GGUF sin ajustar) presentaban fugas de idioma en contextos de chino tradicional, llamadas redundantes a herramientas en entornos IDE y, según la ficha del autor, una pérdida total del comportamiento de razonamiento tras el proceso de fusión. DenSpark2 afirma haber restaurado la retención de razonamiento al 100% y reducir un 19–25% los tokens de salida, además de un 19–33% las llamadas a herramientas, según su propio banco de 10 casos.
 
-El modelo declara una ventana de contexto de 1.048.576 tokens y una arquitectura `qwen4exp` con 41 bloques, 256 expertos (8 activos) más un experto compartido, atención híbrida y un cabezal de predicción multi-token (MTP). El repositorio ocupa 36,1 GB e incluye el archivo principal `DenSpark2.gguf` (≈32,8 GiB) y el codificador visual `mmproj-F16.gguf` (≈857,6 MiB).
+Es relevante porque demuestra el patrón de "LoRA baking" sobre GGUF: obtener un artefacto de despliegue único, sin pilas de adaptadores en tiempo de ejecución, con etiquetas think funcionales y un contexto declarado de 1.048.576 tokens. Incluye además el codificador visual `mmproj-F16.gguf` (857,6 MiB), aunque el autor declara que la multimodalidad no ha sido validada en su banco (es solo texto).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp`: 41 bloques, 256 expertos (8 activos) + experto compartido, atención híbrida (Gated-DeltaNet + atención completa cada 4 capas), indexador disperso (top_k=2048), Hyper-Connection, cabezal MTP de 1 capa |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | 35B (denominación A3B del modelo base; 8 expertos activos de 256) |
-| Longitud de contexto | 1.048.576 tokens (declarada) |
-| Tipos de cuantizacion | Q4_K (GGUF `file_type=15`), calibrada con imatrix de Unsloth (632 entradas / 93 fragmentos) |
-| Idiomas soportados | No disponible en los metadatos; la model card menciona optimización específica para chino tradicional y prevención de fugas de idioma |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`DenSpark2.gguf`, 35.184.586.816 bytes ≈ 32,8 GiB); codificador visual `mmproj-F16.gguf` en F16 |
+| Arquitectura | qwen4exp (MoE híbrido: 41 bloques, 256 expertos con 8 activos más experto compartido, atención Gated-DeltaNet combinada con atención completa cada 4 capas, indexador disperso top_k=2048, Hyper-Connection y cabeza de borrador MTP de 1 capa) |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
+| Parametros activos | 3B (denominación A3B del modelo base; dato no desglosado en la información disponible) |
+| Longitud de contexto | 1.048.576 tokens (declarada en la tarjeta) |
+| Tipos de cuantizacion | GGUF Q4_K (`file_type=15`), calibración imatrix de Unsloth (632 entradas / 93 fragmentos); mmproj en F16 |
+| Idiomas soportados | No disponible de forma explícita; la tarjeta menciona chino tradicional, corrección de chino simplificado y evitación de fugas a inglés |
+| Licencia | Apache-2.0 (los cinco componentes que lo integran también son Apache-2.0) |
+| Formato de pesos | GGUF (`DenSpark2.gguf`, 35.184.586.816 bytes, 912 tensores, SHA-256 `1c28f249475d79e5b9484f0c38536e6f34106e6f7f554e06eba0b132dd7ca3e1`); codificador visual `mmproj-F16.gguf` (899.283.200 bytes, SHA-256 `3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6`) |
+
+Otros datos de la tarjeta: plantilla de chat Jinja embebida (≈11,6 KB, se aplica automáticamente con `llama.cpp --jinja`) y parámetros de muestreo recomendados temp=1.0, top_k=20, top_p=0.95.
 
 ## Arquitectura y entrenamiento
 
-DenSpark2 parte de `unsloth/Qwen4-35B-A3B-GGUF` en cuantización UD-Q4_K_M, un modelo MoE de la familia Qwen4 con arquitectura `qwen4exp`. Esta combina bloques de atención lineal tipo Gated-DeltaNet con atención completa cada cuatro capas, un indexador disperso con top_k=2048, conexiones Hyper-Connection y un cabezal de predicción multi-token (MTP) de una capa que puede emplearse para decodificación especulativa. El archivo contiene 912 tensores y un chat template Jinja embebido (≈11,6 KB) que `llama.cpp --jinja` aplica automáticamente.
+DenSpark2 no es un entrenamiento desde cero, sino una fusión quirúrgica de cuatro LoRA sobre la cuantización UD-Q4_K_M de `unsloth/Qwen4-35B-A3B-GGUF`. La arquitectura subyacente es un transformer MoE con atención híbrida: la mayoría de capas usan Gated-DeltaNet (atención lineal recurrente) y cada cuatro capas se intercala atención completa; el enrutamiento disperso emplea 256 expertos con 8 activos más un experto compartido, e incorpora un indexador disperso con top_k=2048, Hyper-Connection y una cabeza MTP (multi-token prediction) de una capa que actúa como borrador para decodificación especulativa.
 
-Sobre esa base se fusionaron cuatro LoRA, todos con licencia Apache-2.0: LPFchan Multilingual-Fix v3.2 (reparación de chino tradicional, solo modifica `output.weight`), Pi-Agent v4 (refuerzo de tool calling para agentes de código, sobre atención, Gated-DeltaNet y MLP de expertos compartidos), Baguvics langleak-fix v1.0 (130 tensores, corrección de fugas de idioma) y el adaptador de Hugging Face Harness (40 capas de atención, optimización de longitud de salida). Este último se entrenó con GRPO multi-esfuerzo en tres niveles (low/high/xhigh) con una variante Dr. GRPO, límites de longitud de 8k/16k/32k tokens según el nivel y una función de penalización por número de llamadas a herramientas. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset utilizado.
+Los cuatro adaptadores fusionados son: LPFchan `Qwen4-35B-A3B-Multilingual-Fix-LoRA` v3.2 (modifica solo `output.weight` para eliminar caracteres simplificados en salidas en chino tradicional), `jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA` v4 (tensores de atención, Gated-DeltaNet y MLP de experto compartido, orientado a tool calling en agentes de código), `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` v1.0 (130 tensores para reducir fugas a inglés) y `harness-hub/Qwen4-35B-A3B-pi-adapted` (40 tensores de atención, adaptador oficial de HF).
+
+Este último se entrenó según la tarjeta con GRPO multi-esfuerzo (niveles LOW, HIGH y XHIGH con límites de 8k/16k/32k tokens) y una variante Dr. GRPO que elimina defectos de normalización estándar, con una función de penalización sobre el número de llamadas a herramientas. No se informa del volumen de tokens de entrenamiento original del modelo base, de la composición del dataset ni de si hubo RLHF o DPO en Qwen4-35B-A3B. Los LoRA solo tocan tensores del modelo de texto, de modo que el codificador visual `mmproj` es idéntico byte a byte al del repositorio DenSpark oficial.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto declarado de hasta 1.048.576 tokens.
-- Razonamiento explícito con etiquetas think: la model card indica una tasa de retención del 100 % frente al 0 % de DenSpark, verificado con un conjunto de 10 casos.
-- Llamadas a herramientas (tool calling / function calling) reforzadas mediante Pi-Agent v4, con optimización de eficiencia que reduce las llamadas entre un 19 % y un 33 % según el autor.
-- Uso como agente de programación e integración en IDE, con soporte de razonamiento multi-paso.
-- Capacidad multimodal nativa (texto e imagen) a través del codificador visual `mmproj-F16.gguf`, byte a byte idéntico al del repositorio DenSpark. El autor advierte que la capacidad visual no se validó en su batería de pruebas, que fue solo de texto.
-- Calidad mejorada en chino tradicional: reducción de mezcla simplificado/tradicional y de fugas de inglés, con una puntuación del 65 % en la prueba de concisión en chino tradicional frente al ~10 % de DenSpark.
-- Compatibilidad con endpoints y con el ecosistema llama.cpp mediante el chat template Jinja embebido; parámetros de muestreo sugeridos: temp=1.0, top_k=20, top_p=0.95.
+- Generación de texto y razonamiento con etiquetas think restauradas: el autor mide un 100% de retención de comportamiento de razonamiento frente al 0% de DenSpark.
+- Soporte de tool calling y function calling reforzado para agentes de código; el adaptador Pi-Agent v4 está orientado a integración con IDE y el Harness Adapter reduce un 19–33% el número de llamadas a herramientas.
+- Razonamiento multi-paso y uso en pipelines de agentes (la tarjeta indica que esta versión está pensada para "pi agent"; existe una variante separada para opencode, `wclin/denspark_opencode`).
+- Calidad mejorada en chino tradicional: eliminación de mezcla con simplificado y reducción de fugas a inglés (LoRA LPFchan y Langleak).
+- Capacidad multimodal nativa texto, imagen y vídeo en el modelo base, siempre que se cargue `mmproj-F16.gguf`; la tarjeta advierte que no ha sido verificada por el banco del autor.
+- Eficiencia de salida: reducción del 19–25% en tokens generados para las mismas tareas, con presupuestos de longitud adaptados por nivel de esfuerzo.
+- Plantilla de chat Jinja embebida y configuración de muestreo predefinida, compatible con `llama.cpp --jinja`; el autor la marca como compatible con endpoints.
+- Idiomas: no hay lista oficial; la evidencia de la tarjeta se limita a chino tradicional, chino simplificado e inglés.
 
 ## Casos de uso
 
-- Agente de programación en IDE: el modelo puede gestionar bucles de edición de código con llamadas a herramientas y razonamiento intermedio, y la optimización de longitud reduce el coste de tokens en sesiones largas de asistencia dentro del editor.
-- Atención al cliente en chino tradicional: el fine-tuning corrige la mezcla de simplificado y tradicional y las fugas de inglés, lo que lo hace adecuado para conversaciones multi-turno en mercados de Taiwán, Hong Kong o Macao.
-- Automatización de pipelines de CI/CD con tool calling: el refuerzo de Pi-Agent permite integrar el modelo en flujos que invocan comandos, consultan APIs y resumen resultados con un número reducido de llamadas a herramientas.
-- Análisis de documentos extensos: la ventana declarada de 1.048.576 tokens permite procesar contratos, informes o bases de código completas en una sola pasada sin troceado.
-- Extracción de información de imágenes: con `mmproj-F16.gguf` cargado, el modelo puede describir capturas de pantalla, diagramas o documentos escaneados, aunque el autor recomienda una prueba de humo previa porque la modalidad visual no se validó.
-- Asistente de razonamiento con presupuesto de tokens controlado: los tres niveles de esfuerzo (low/high/xhigh) del adaptador Harness permiten ajustar la longitud de la cadena de razonamiento entre 8k, 16k y 32k tokens según la latencia objetivo.
-- Despliegue en entornos con recursos limitados: al ser un único archivo GGUF Q4_K_M de 32,8 GiB con 35B de parámetros activos, puede servirse en una sola GPU de 48 GB o en configuraciones multi-GPU consumer.
+- Asistente de programación dentro de un IDE: el modelo puede recibir el historial de conversación, el contenido de ficheros y la definición de herramientas del editor, y emitir llamadas acotadas gracias al refuerzo Pi-Agent y a la penalización de llamadas excesivas; el menor número de tokens de salida reduce el coste por petición en sesiones largas.
+- Agente autónomo de resolución de incidencias (estilo SWE-bench): un bucle de agente con herramientas de shell y de parcheo se beneficia de las etiquetas think activas, que permiten separar planificación de acción, y de la cabeza MTP para acelerar la decodificación en bucles con muchas iteraciones cortas.
+- Atención al cliente en chino tradicional: conversaciones multi-turno en tiendas o servicios de Hong Kong y Taiwán donde los modelos genéricos mezclan caracteres simplificados o responden en inglés; los LoRA LPFchan y Langleak atacan directamente ese fallo.
+- Procesamiento de documentos con OCR visual: cargando `mmproj-F16.gguf`, el modelo puede transcribir capturas o escaneos y responder preguntas sobre ellos; el decodificador visual coincide con el original, aunque el autor recomienda hacer una prueba de humo propia antes de ponerlo en producción.
+- Automatización de terminal y DevOps: el adaptador Harness Adapter se entrenó también sobre Terminal-Bench 2.1 y reduce la verbosidad en comandos y diagnósticos, algo útil en scripts donde la salida se parsea o se registra.
+- Asistente interno con requisitos de licencia permisiva: todos los componentes son Apache-2.0, por lo que puede embeberse en productos comerciales con la obligación de conservar avisos de licencia y atribución.
+- Despliegue en servicios con endpoint compatible con OpenAI: al ser un GGUF único con plantilla Jinja embebida, puede exponerse desde `llama.cpp server` o vLLM sin gestión de adaptadores, simplificando el empaquetado en contenedores.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la batería propia del autor (10 casos, orientada a texto) y de las cifras que este atribuye al adaptador Harness de Hugging Face. No hay resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información proporcionada.
+La información disponible procede únicamente del banco propio del autor (10 casos, texto), no de benchmarks públicos independientes. Se reproduce tal cual, con la advertencia de que es una evaluación autoaplicada.
 
-| Metrica | DenSpark | DenSpark2 | Notas |
+| Metrica | DenSpark | DenSpark2 | Nota |
 |---|---|---|---|
-| Tasa de razonamiento (etiquetas think) | 0 % | 100 % | Batería de 10 casos del autor |
-| Tasa de éxito global | 90 % (9/10) | 90 % (9/10) | Igual |
-| Puntuación media | ~48,5 % | 55,3 % | Batería del autor |
-| Concisión en chino tradicional | ~10 % | 65 % | Batería del autor |
-| Prueba de tool calling | 65 % | 65 % | Sin cambios respecto a DenSpark |
-| Tokens de salida | Base | −19 % a −25 % | Cifra atribuida a benchmarks de HF |
-| Llamadas a herramientas | Base | −19 % a −33 % | Cifra atribuida a benchmarks de HF |
-| SWE-bench Pro | Base | +1,5 % avg@3 | Cifra atribuida a benchmarks de HF |
-| Terminal-Bench 2.1 | Base | +1,5 % avg@3 | Cifra atribuida a benchmarks de HF |
+| Retencion de razonamiento | 0% | 100% | Metrica del banco propio del autor |
+| Tasa de exito global | 90% (9/10) | 90% (9/10) | Empate |
+| Puntuacion media | ~48,5% | 55,3% | Banco propio |
+| Concisión en chino tradicional | ~10% | 65% | Banco propio |
+| Tokens de salida | Base | -19% a -25% | Cifras de la tarjeta de HF Harness Adapter |
+| Llamadas a herramientas | Base | -19% a -33% | Cifras de la tarjeta de HF Harness Adapter |
+| SWE-bench Pro (avg@3) | Base | +1,5% | Cifra reportada por la tarjeta de Harness Adapter |
+| Terminal-Bench 2.1 (avg@3) | Base | +1,5% | Cifra reportada por la tarjeta de Harness Adapter |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni para capacidades de visión.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el archivo principal pesa ≈32,8 GiB en Q4_K_M; con la caché KV para contexto largo hay que añadir memoria proporcional a la longitud de contexto utilizada. Para contexto corto, una GPU de 48 GB (A6000, L40S, RTX A6000) es suficiente; para contextos muy largos se recomienda 80 GB o reparto entre varias GPU.
-- GPU recomendadas: A100 80 GB, H100 80 GB o L40S 48 GB para servicio en producción; en consumer, una RTX 4090 de 24 GB no puede alojar el archivo completo, por lo que requeriría descarga parcial a RAM o una cuantización más agresiva no incluida en el repositorio.
-- El codificador visual `mmproj-F16.gguf` añade ≈857,6 MiB de VRAM cuando se carga.
-- Opciones de despliegue: llama.cpp (con `--jinja` para aplicar el chat template embebido) y servidores compatibles con GGUF; la model card etiqueta el modelo como `endpoints_compatible`. No se mencionan configuraciones para vLLM, TGI u Ollama.
-- Latencia y throughput: no disponible. Al ser un MoE con 35B activos, el coste por token depende del ancho de banda de memoria; no hay mediciones publicadas en la información disponible.
+- VRAM estimada para inferencia: el archivo GGUF pesa ≈32,8 GiB; con caché KV y buffers de cálculo se necesitan aproximadamente 36–40 GiB en Q4_K para contextos moderados, y bastante más para aprovechar los 1.048.576 tokens de contexto declarados (no se publican mediciones concretas).
+- GPU recomendadas: GPU de 48 GB o más para el contexto declarado completo (A6000, L40S, A100 40/80 GB, H100). En GPU de 24 GB como la RTX 4090 el modelo no cabe entero en Q4_K y habría que recurrir a descarga parcial a memoria de sistema con fuerte penalización de rendimiento.
+- GPU de consumo: cabría en tarjetas de 48 GB (RTX A6000, RTX 6000 Ada) y en configuraciones dual-GPU con tensor split de 24 GB + 24 GB; no en 8, 12 ni 16 GB.
+- Opciones de despliegue: `llama.cpp` / `llama-server` con `--jinja` y `--mmproj mmproj-F16.gguf` para la parte visual, Ollama (importando el GGUF), y vLLM o TGI solo si se dispone de la versión no cuantizada del modelo base, ya que el artefacto entregado es GGUF.
+- Latencia y throughput: no disponibles. La cabeza MTP de 1 capa permite decodificación especulativa en `llama.cpp`, pero no hay cifras medidas publicadas. Parámetros de muestreo sugeridos por el autor: temp=1.0, top_k=20, top_p=0.95.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DenSpark2 | 56,4B totales / 35B activos | 1.048.576 | 55,3 % medio; 100 % retención de razonamiento; 65 % concisión zh-TW (batería del autor) | Apache-2.0 | GGUF en HF (135 descargas) |
-| DenSpark | 56,4B totales / 35B activos | No disponible | 48,5 % medio; 0 % retención de razonamiento; ~10 % concisión zh-TW | Apache-2.0 | GGUF en HF |
-| unsloth/Qwen4-35B-A3B-GGUF (base) | 56,4B totales / 35B activos | 1.048.576 | Base de referencia sin los LoRA; sin cifras propias en la información disponible | Apache-2.0 | GGUF en HF |
+| DenSpark2 (wclin) | 56,4 B totales, 3 B activos | 1.048.576 | Retención de razonamiento 100%, media 55,3% en banco propio | Apache-2.0 | GGUF único + mmproj en HF |
+| DenSpark (wclin) | 56,4 B totales, 3 B activos | No disponible | Retención de razonamiento 0%, media ~48,5% en banco propio | Apache-2.0 | GGUF en HF |
+| unsloth/Qwen4-35B-A3B-GGUF (base) | 35B totales, 3B activos | No disponible | No disponible | Apache-2.0 | GGUF en HF; referencia de calidad para comparar las fusiones |
+| denspark_opencode (wclin) | No disponible | No disponible | No disponible | No disponible | GGUF en HF; variante orientada a opencode |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone en la información proporcionada de comparaciones con modelos de otras familias ni de resultados reproducibles fuera del banco de 10 casos del autor.
 
 ## Limitaciones y advertencias
 
-- La batería de evaluación del autor consta de solo 10 casos y es de orientación textual; las cifras de mejora no equivalen a una evaluación independiente.
-- La capacidad multimodal no está verificada: el autor reconoce explícitamente que la entrada de imágenes no se incluyó en las pruebas automáticas y recomienda una prueba de humo antes de usarla en producción.
-- El modelo está optimizado para chino tradicional; el comportamiento en castellano u otros idiomas no está documentado y los metadatos de idiomas figuran como no disponibles.
-- Riesgo de alucinación: no hay datos específicos publicados; como cualquier modelo generativo, requiere validación en aplicaciones sensibles.
-- Sesgos conocidos: no disponible.
-- La cuantización Q4_K_M introduce pérdida de precisión frente al modelo en punto flotante; no se han publicado comparativas de degradación.
-- Licencia Apache-2.0 en los cinco componentes (base y cuatro LoRA), por lo que el uso comercial está permitido con las obligaciones habituales de atribución y aviso de cambios.
-- El modelo se publicó en diciembre de 2026 y cuenta con 135 descargas y 0 likes; el soporte de la comunidad es muy limitado.
-- El contexto de 1.048.576 tokens es una declaración del autor; el rendimiento real en contextos muy largos no está medido en la información disponible.
+- La evaluación se basa en un banco propio de 10 casos y en métricas declaradas por el autor; no hay verificación independiente de las cifras de reducción de tokens ni de retención de razonamiento.
+- La multimodalidad no está validada: el autor indica explícitamente que su banco es solo texto y recomienda una prueba de humo visual antes de confiar en imágenes o vídeo.
+- Riesgo de alucinación: no se reportan mediciones de fidelidad; en tareas de agente con contexto de un millón de tokens el riesgo de citar contenido inexistente o herramientas no definidas es alto y requiere validación de las llamadas en el entorno de ejecución.
+- Fugas de idioma: los LoRA atenúan, pero no eliminan, las mezclas de idioma y el paso al inglés en chino tradicional; conviene incluir comprobaciones de idioma en el pipeline.
+- Licencia Apache-2.0 permisiva para uso comercial, con obligación de conservar avisos de autoría; no obstante, procede heredar también las condiciones del modelo base Qwen4-35B-A3B y de los cuatro LoRA, todos Apache-2.0 según la tarjeta.
+- El artefacto entregado es solo GGUF cuantizado en Q4_K: la calidad nunca puede superar la de esa cuantización y no hay safetensors disponibles en el repositorio para recomputar o fusionar adaptadores.
+- El repositorio no declara idiomas oficiales en los metadatos del Hub, por lo que la lista de idiomas debe tratarse como no disponible y verificarse empíricamente.
+- La tarjeta tiene 0 likes y 1.079 descargas en el momento de redactar: el grado de adopción y de revisión por la comunidad es bajo.
+- La arquitectura qwen4exp (atención híbrida, indexador disperso, Hyper-Connection, MTP) depende de que el motor de inferencia la soporte; versiones antiguas de Ollama, vLLM o TGI pueden no cargarla correctamente.
+- El contexto declarado de 1.048.576 tokens no implica que la calidad se mantenga en esa longitud: no se han publicado pruebas de aguja en un pajar ni de degradación a largo plazo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wclin/DenSpark2
-- Modelo predecesor DenSpark: https://huggingface.co/wclin/DenSpark
-- Modelo base cuantizado: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- LoRA de reparación multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- LoRA Pi-Agent: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
-- LoRA de corrección de fugas de idioma: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- Adaptador Harness de Hugging Face: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
+- Repositorio del modelo: https://huggingface.co/wclin/DenSpark2
+- Modelo predecesor (DenSpark): https://huggingface.co/wclin/DenSpark
+- Variante para opencode (denspark_opencode): https://huggingface.co/wclin/denspark_opencode
+- Modelo base cuantizado (unsloth/Qwen4-35B-A3B-GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- LoRA de corrección multilingüe (LPFchan v3.2): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- LoRA de agente de código (Pi-Agent v4): https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- LoRA de corrección de fugas de idioma (Baguvics v1.0): https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- Adaptador oficial de harness (harness-hub): https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
+- Paper, blog y demo: no disponibles en la información proporcionada.

@@ -5,7 +5,7 @@
   "author": "tablinum",
   "url": "https://huggingface.co/tablinum/Moon-Beam-8B-A1B-FP8-Preview",
   "created_at": "2026-11-05T16:34:52.000Z",
-  "updated_at": "2026-11-23T03:49:09.000Z",
+  "updated_at": "2026-12-26T06:38:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,11 +37,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 73,
+  "downloads_30d": 98,
   "trending_score": 0,
   "parameters": 7893392800,
   "parameters_human": "7.89B",
-  "storage_bytes": 8428516282,
+  "storage_bytes": 8433299204,
   "storage_human": "8.4 GB",
   "context_length": null,
   "base_model": "tablinum/Moon-Beam-8B-A1B",
@@ -57,31 +57,5 @@
   "renamed_to": "tablinum/Moon-Beam-8B-A1B-FP8",
   "renamed_at": "2026-11-23T12:39:42.632Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tablinum — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tablinum",
-      "snippet": "Le tablinum est une pièce de l' habitation étrusque puis romaine, située au fond de l' atrium. Elle a comme particularité architecturale …Read more"
-    },
-    {
-      "title": "Tablinum - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tablinum",
-      "snippet": "In Roman architecture, a tablinum (or tabulinum, from tabula, board, picture) was a room in a domus (house) generally situated on …Read more"
-    },
-    {
-      "title": "Définition de tablinum | Dictionnaire français - La langue française",
-      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/tablinum",
-      "snippet": "Définition de tablinum : dictionnaire, étymologie, phonétique, citations littéraires, synonymes et antonymes de « tablinum »"
-    },
-    {
-      "title": "tablinum — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.wiktionary.org/wiki/tablinum",
-      "snippet": "Contre la muraille extérieure du fond de l'atrium on adossa un hangar en planches ( tablinum ), qui permit de s'asseoir, de manger et …Read more"
-    },
-    {
-      "title": "Définitions : tablinum - Dictionnaire de français Larousse",
-      "url": "https://www.larousse.fr/dictionnaires/francais/tablinum/76314",
-      "snippet": "tablinum - Définitions Français : Retrouvez la définition de tablinum... - synonymes, homonymes, difficultés, citations."
-    }
-  ]
+  "sources": []
 }

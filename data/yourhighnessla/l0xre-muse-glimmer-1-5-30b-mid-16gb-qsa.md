@@ -2,109 +2,104 @@
 
 ## Resumen
 
-L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA es una cuantizacion GGUF de nivel 16 GB del modelo Muse Glimmer 1.5 30B, publicada por el usuario YourHighnessLA bajo el formato propietario L0xRE-NEXT v0.2.0 RC1. El paquete incluye el cuerpo principal del modelo cuantizado con QSA (quantized speculative attention), un borrador especulativo DFlash2 en INT4-Q4_K con arbol de dos hojas y `n_max=7`, y un proyector de vision INT4 que se carga bajo demanda. El objetivo es ofrecer un modelo de 30B con contexto de 512k tokens ejecutable en GPUs de gama alta con 16 GB de VRAM.
+L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA es una cuantizacion GGUF de un modelo de lenguaje de la familia Muse Glimmer 1.5 30B, publicada por el usuario YourHighnessLA bajo el formato propietario L0xRE-NEXT (version 0.2.0 RC1). El artefacto esta disenado para caber en GPUs de 16 GB de VRAM: el cuerpo y la cabeza del modelo ocupan aproximadamente 11,58 GiB en GPU, mientras que la matriz de embeddings (`token_embd.weight`, 1,03 GiB) se mantiene en CPU. Incorpora un draft especulativo INT4-Q4_K (DFlash2) con arboles de cuatro ramas y `n_max=7`, asi como un proyector de vision INT4 cargado bajo demanda.
 
-La relevancia de esta publicacion radica en el enfoque de compresion agresiva combinada con decodificacion especulativa: segun las mediciones del autor en una RTX 5090, se alcanzan 157,5-192,4 tokens/s en generacion y 3.215-3.515 tokens/s en prefill con un pico de 15.497 MiB de VRAM, manteniendo una fidelidad respecto al modelo BF16 de referencia con KLD medio de 0,0224 y Top-1 del 94,09 %. El modelo base presenta 8.519.964.173 parametros segun los metadatos del Hub, aunque el nombre comercial indica 30B.
+La relevancia de esta ficha radica en que muestra un ejemplo de cuantizacion agresiva con decodificacion especulativa para modelos de 30B en hardware de consumo, con metricas medidas de fidelidad (KLD medio 0,0224, Top-1 94,09%, PPL 8,458 frente a 8,311 en BF16) y de rendimiento (hasta 289 t/s en decodificacion de codigo en RTX 5090). No obstante, depende de un runtime propio (L0xRE-NEXT) y de archivos auxiliares especificos, lo que limita su portabilidad frente a GGUF estandar.
 
-El proyecto es experimental y de nicho: cero descargas y cero likes en el momento de la consulta, licencia "other" sin especificar y dependencia obligatoria de un runtime propio (L0xRE-NEXT v0.2.0 RC1+), lo que limita su adopcion fuera del ecosistema del autor.
+El modelo base subyacente se presenta como Muse Glimmer 1.5 30B con ventana de contexto de 512k tokens (segun la etiqueta `512k-context`), aunque la model card no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante concreta); incluye atencion especulativa QSA y borrador DFlash2 |
-| Parametros totales | 8.519.964.173 (metadatos del Hub); el nombre comercial indica 30B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512k tokens (segun tag `512k-context`); mediciones de accuracy a 65K (WT2 65K) |
-| Tipos de cuantizacion | INT4-Q4_K (cuerpo y borrador DFlash2), INT4 (proyector de vision), QSA |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | GGUF |
-
-Artefactos incluidos en el repositorio:
-
-| Archivo | Tamano (bytes) |
-|---|---|
-| `L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA.gguf` | 13.538.197.984 |
-| `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` | 1.883.980.192 |
-| `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | 1.664.293.760 |
-| `build_receipt_mid_qsa.json` y `SHA256SUMS` | no disponible |
+| Arquitectura | No disponible (modelo base Muse Glimmer 1.5 30B; cuantizacion QSA en formato L0xRE-NEXT) |
+| Parametros totales | 8.519.964.173 (metadatos del Hub); el nombre comercial indica 30B, discrepancia no aclarada por el autor |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 512k tokens (segun etiqueta `512k-context`); pruebas publicadas hasta 83K-90K tokens |
+| Tipos de cuantizacion | INT4-Q4_K para el draft DFlash2; QSA para el cuerpo; Q8_0 para `conv_proj`; INT4 para el proyector de vision |
+| Idiomas soportados | No disponible |
+| Licencia | other (no se detallan terminos) |
+| Formato de pesos | GGUF (multiples artefactos: modelo principal, draft, draft-head, mmproj) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base Muse Glimmer 1.5 30B ni sus datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si se describe es la capa de optimizacion aplicada en esta publicacion: cuantizacion QSA del cuerpo y la cabeza del modelo, con el tensor `token_embd.weight` (1,03 GiB) desplazado a CPU y el resto del cuerpo y la cabeza (aproximadamente 11,58 GiB) en GPU.
+La model card no describe la arquitectura del modelo base Muse Glimmer 1.5 30B: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, cabezas de atencion o dimensiones. Lo que si se documenta es el esquema de cuantizacion L0xRE-NEXT v0.2.0 RC1, que separa el cuerpo y la cabeza del modelo en GPU (~11,58 GiB) de la matriz `token_embd.weight` en CPU (1,03 GiB), una tecnica de offloading parcial para ajustar el modelo a 16 GB de VRAM.
 
-La innovacion tecnica destacable es la decodificacion especulativa mediante DFlash2: un borrador cuantizado en INT4-Q4_K con `n_max=7` y un arbol de dos hojas, que permite proponer varios tokens por paso y verificarlos en paralelo. Ademas, el proyector de vision se carga bajo demanda, lo que evita reservar VRAM para capacidades multimodales cuando no se usan.
+La innovacion tecnica destacable es la decodificacion especulativa mediante DFlash2: un draft cuantizado a INT4-Q4_K con `n_max=7` y arboles de borradores de cuatro ramas, acompanado de un `draft-head` (copia reducida de la capa de salida, 65 MB) que genera los candidatos. El proyector de vision INT4 (1,66 GB) se carga bajo demanda, lo que sugiere capacidades multimodales en el modelo base. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional (tag `conversational`).
-- Razonamiento y generacion de codigo: las mediciones del autor incluyen pruebas de ensayo y codigo con 16 semillas.
-- Capacidades multimodales: el paquete incluye un proyector de vision INT4 (`mmproj-...-INT4.gguf`) cargable bajo demanda, lo que indica soporte de entrada de imagenes.
-- Contexto largo: ventana declarada de 512k tokens, con evaluacion de fidelidad a 65K.
-- Decodificacion especulativa integrada mediante DFlash2 para acelerar la generacion.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling, agentes, multi-step reasoning y thinking mode: no disponible en la informacion proporcionada.
-- Idiomas: no disponible.
+- Razonamiento y generacion de codigo: la model card reporta velocidades diferenciadas para prompts de ensayo y de codigo.
+- Capacidades multimodales: incluye un proyector de vision INT4 (`mmproj`) cargado bajo demanda, lo que indica soporte de entrada de imagenes.
+- Contexto largo: etiqueta `512k-context`, con rendimiento medido hasta 83K-90K tokens de prompt.
+- Decodificacion especulativa integrada (DFlash2) para acelerar la generacion.
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales extensos gracias a la ventana declarada de 512k tokens, manteniendo la coherencia en hilos largos sin truncar el contexto.
-- Analisis de documentos extensos: con 512k tokens de contexto y un pico medido de 15.497 MiB de VRAM, es viable procesar informes, contratos o bases de codigo completas en una sola pasada en una GPU de 16 GB.
-- Generacion de codigo asistida: las mediciones del autor en tareas de codigo (157,5-192,4 tokens/s en una RTX 5090) lo hacen adecuado para autocompletado y generacion de funciones en entornos de desarrollo con latencia interactiva.
-- Procesamiento de imagenes con descripcion textual: el proyector de vision INT4 permite incorporar capturas, diagramas o documentos escaneados a flujos de extraccion de informacion, cargando el proyector solo cuando se necesita.
-- Despliegue en estaciones de trabajo con GPU consumer de gama alta: al caber en 16 GB de VRAM, es una opcion para prototipos y entornos de investigacion en equipos con RTX 5090 o similares, sin depender de clusters.
-- Evaluacion comparativa de tecnicas de cuantizacion: el paquete incluye `build_receipt_mid_qsa.json` y `SHA256SUMS`, lo que facilita reproducir y auditar el proceso de cuantizacion en estudios de compresion de modelos.
-- Servicio de chat compatible con endpoints: el tag `endpoints_compatible` sugiere integracion en infraestructuras de inferencia que exponen APIs compatibles, util para entornos de pruebas internos.
+- Asistente conversacional local en GPU de 16 GB: el modelo cabe en RTX 4090 o RTX 5090 con el esquema de offloading parcial, lo que permite desplegar un asistente privado sin depender de la nube.
+- Procesamiento de documentos largos: con hasta 512k tokens de contexto (y 83K medidos a mas de 4.000 t/s de prompt en RTX 5090), es adecuado para resumir o consultar contratos, informes o bases de codigo extensas.
+- Generacion de codigo asistida en estaciones de trabajo: la decodificacion alcanza 289 t/s en prompts de codigo en RTX 5090 y 195 t/s en RTX 4090, suficiente para autocompletado interactivo.
+- Analisis de imagenes con el proyector de vision bajo demanda: permite tareas de descripcion o extraccion de informacion de imagenes sin cargar el proyector hasta que sea necesario, ahorrando VRAM.
+- Evaluacion de tecnicas de cuantizacion y decodificacion especulativa: el paquete incluye recibos de construccion (`build_receipt_mid_qsa.json`), sumas SHA256 y metricas de fidelidad (KLD, PPL), util para investigadores que comparan esquemas de compresion.
+- Prototipado de aplicaciones con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere integracion con APIs de inferencia, util para pruebas de concepto en entornos de desarrollo.
+- Despliegue en entornos con restricciones de memoria: el offloading de embeddings a CPU y el draft INT4 permiten ejecutar un modelo de gran tamano en equipos con 16 GB de VRAM y RAM suficiente.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor (no verificados de forma independiente):
+Metricas de fidelidad publicadas por el autor (WT2, contexto de 65K):
 
-| Metrica | Valor | Referencia |
-|---|---|---|
-| KLD medio (WT2 65K) | 0,0224 | no disponible |
-| Top-1 (WT2 65K) | 94,09 % | no disponible |
-| PPL (WT2 65K) | 8,458 | BF16 ref: 8,311 |
-| Generacion (ensayo/codigo, 16 semillas) | 157,5 / 192,4 t/s | RTX 5090, Linux `sm120` |
-| Prefill 10K / 90K | 3.215 / 3.515 t/s | RTX 5090, Linux `sm120` |
-| Pico de VRAM | 15.497 MiB | RTX 5090 |
+| Metrica | Valor |
+|---|---|
+| KLD medio | 0,0224 |
+| Top-1 | 94,09% |
+| PPL | 8,458 |
+| PPL de referencia BF16 | 8,311 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento medido con L0xRE-NEXT v0.2.2 (temperatura 0,6, 5 a 12 semillas, Linux):
+
+| GPU | Ajuste | Decodificacion ensayo / codigo (t/s) | v0.2.1 | Prompt de 83K tokens (t/s) | v0.2.1 | Memoria pico (MiB) |
+|---|---|---:|---:|---:|---:|---:|
+| RTX 5090 | `glimmer-mid` | 193 / 289 | 170 / 271 | 4.751 | 3.228 | 15.664 |
+| RTX 4090 | `glimmer-mid` | 131 / 195 | 122 / 187 | 4.016 | 2.429 | 15.432 |
+| RTX 4090, ajustes 16 GB | `glimmer-mid` | — | — | 3.448 | 2.429 | 15.032 |
+
+Velocidad de prompt con v0.2.0 en RTX 5090 (Linux `sm120`): 3.215 / 3.515 t/s para 10K / 90K tokens. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11,58 GiB para cuerpo y cabeza en GPU, mas 1,03 GiB de `token_embd.weight` en CPU; pico medido de 15.497 MiB en RTX 5090 con el borrador DFlash2 y el proyector cargados.
-- GPU recomendadas: RTX 5090 (medicion oficial del autor, Linux `sm120`). No se han publicado mediciones en A100, H100 u otras GPU.
-- Cabe en GPU consumer: si, en GPUs con al menos 16 GB de VRAM (el propio nombre del paquete indica "Mid-16GB"). No se detallan resultados en RTX 4090 u otras.
-- Opciones de despliegue: requiere obligatoriamente L0xRE-NEXT v0.2.0 RC1+. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 157,5-192,4 tokens/s en generacion y 3.215-3.515 tokens/s en prefill (10K/90K) segun el autor en RTX 5090.
-- Verificacion de integridad: comprobar los digests contra `SHA256SUMS` antes de usar.
+- VRAM estimada: aproximadamente 11,58 GiB para cuerpo y cabeza en GPU, mas 1,03 GiB de embeddings en CPU; memoria pico medida de 15.032 a 15.664 MiB en GPUs de 16 GB.
+- GPUs recomendadas: RTX 5090 y RTX 4090 (datos medidos). Las pruebas se realizaron en Linux; se menciona `sm120` para la RTX 5090.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas (RTX 4090, RTX 5090, y presumiblemente RTX 4080/5080 de 16 GB, aunque no hay mediciones).
+- Opciones de despliegue: exclusivamente L0xRE-NEXT v0.2.0 RC1 o superior (recomendado v0.2.2). No se indica compatibilidad con llama.cpp, vLLM, Ollama o TGI estandar.
+- Latencia y throughput: 193-289 t/s de decodificacion en RTX 5090 y 131-195 t/s en RTX 4090; 3.448-4.751 t/s de prompt en contexto de 83K tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con alternativas concretas: la model card no identifica el modelo base Muse Glimmer 1.5 30B con un autor o publicacion de referencia, y no hay benchmarks estandar publicados. La comparativa se limita a la referencia interna del propio autor:
+| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|---|
+| L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA | 8,52B (metadatos) / 30B (nombre) | 512k | GGUF + runtime L0xRE | 193-289 t/s decodificacion (RTX 5090) | other | Hugging Face, runtime propio |
+| No disponible | — | — | — | — | — | — |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este paquete (QSA INT4) | 8.519.964.173 (metadatos) | 512k | PPL 8,458; Top-1 94,09 % | other | GGUF, runtime L0xRE-NEXT |
-| Muse Glimmer 1.5 30B BF16 (referencia) | 30B (nombre comercial) | no disponible | PPL 8,311 | no disponible | no disponible |
-| Alternativas de 30B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La dependencia de un runtime propietario (L0xRE-NEXT) y la ausencia de benchmarks estandar impiden una comparativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin texto especificado: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
-- Dependencia de un runtime propietario (L0xRE-NEXT v0.2.0 RC1+): no hay evidencia de compatibilidad con llama.cpp, vLLM, Ollama u otros motores estandar, lo que limita la portabilidad.
-- Proyecto sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin verificacion independiente de los resultados de accuracy ni de velocidad.
-- Discrepancia entre el nombre comercial (30B) y los parametros de los metadatos del Hub (8.519.964.173): conviene verificar el tamano real del modelo base antes de planificar recursos.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; como cualquier modelo generativo, puede producir contenido incorrecto con apariencia de certeza.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas.
-- Contexto de 512k declarado pero evaluado solo a 65K (WT2 65K): el rendimiento en ventanas superiores a 65K no esta medido en la informacion disponible.
-- Cuantizacion INT4 agresiva: la perdida de fidelidad respecto a BF16 es medible (PPL 8,458 frente a 8,311), lo que puede afectar a tareas sensibles a la precision.
-- Arquitectura y datos de entrenamiento no documentados: dificulta evaluar sesgos conocidos y la procedencia de los datos.
-- Fechas de creacion y actualizacion (diciembre de 2026) y ausencia de pipeline declarado en el Hub: metadatos incompletos que conviene revisar.
+- Discrepancia entre el nombre (30B) y los metadatos del Hub (8,52B parametros): el autor no la aclara, lo que dificulta evaluar el tamano real del modelo.
+- Dependencia exclusiva del runtime L0xRE-NEXT: no funciona con herramientas estandar como llama.cpp, Ollama, vLLM o TGI.
+- Licencia "other" sin terminos publicados: no se puede confirmar si se permite uso comercial.
+- Idiomas soportados no documentados: se desconoce el rendimiento en castellano u otros idiomas distintos del ingles.
+- Riesgo de alucinacion no cuantificado: solo se publican metricas de perplejidad, no evaluaciones de veracidad.
+- La cuantizacion QSA + INT4 puede degradar tareas sensibles a precision (matematicas, razonamiento complejo); la PPL es ligeramente superior a la referencia BF16 (8,458 frente a 8,311).
+- Contexto de 512k anunciado pero solo verificado hasta 83K-90K tokens en las mediciones publicadas.
+- 0 likes y 759 descargas: proyecto poco validado por la comunidad, con fecha de creacion muy reciente (23-12-2026).
+- El proyector de vision se carga bajo demanda: el rendimiento multimodal no esta medido en la documentacion.
+- Memoria pico cercana a 15,7 GB en GPU de 16 GB: margen muy ajustado, con riesgo de OOM si hay otras aplicaciones usando la GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA
+- Runtime recomendado (L0xRE-NEXT v0.2.2): https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2
+- Notas de version y limites: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2

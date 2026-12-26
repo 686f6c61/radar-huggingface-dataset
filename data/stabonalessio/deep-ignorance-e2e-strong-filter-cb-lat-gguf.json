@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "stabonalessio/deep-ignorance-e2e-strong-filter-cb-lat-GGUF",
+  "slug": "stabonalessio-deep-ignorance-e2e-strong-filter-cb-lat-gguf",
+  "author": "stabonalessio",
+  "url": "https://huggingface.co/stabonalessio/deep-ignorance-e2e-strong-filter-cb-lat-GGUF",
+  "created_at": "2026-12-22T16:51:55.000Z",
+  "updated_at": "2026-12-26T18:22:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 225,
+  "trending_score": 0,
+  "parameters": 6856253440,
+  "parameters_human": "6.86B",
+  "storage_bytes": 7197307200,
+  "storage_human": "7.2 GB",
+  "context_length": 2048,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

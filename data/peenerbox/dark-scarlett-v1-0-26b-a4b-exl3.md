@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Dark-Scarlett-v1.0-26B-A4B-exl3 es una cuantización EXL3 de tipo `mul1` del modelo ReadyArt/Dark-Scarlett-v1.0-26B-A4B, un finetune de rol (roleplay) y corte sin censura basado en Gemma-4 26B-A4B, una arquitectura MoE con 26.000 millones de parámetros totales y 4.000 millones activos. La publicación corre a cargo del usuario peenerbox y está pensada específicamente para `xe-serve v0.19.0+` sobre una única Intel Arc Pro B70 de 32 GB con ExLlamaV3.
+Dark-Scarlett-v1.0-26B-A4B-exl3 es una cuantizacion EXL3 de precision mixta del modelo ReadyArt/Dark-Scarlett-v1.0-26B-A4B, un finetune orientado a roleplay (RP) sin censura construido sobre la arquitectura Gemma-4 26B-A4B, un transformer de mezcla de expertos (MoE) con 30 capas y 128 expertos enrutados. El modelo original resuelve la generacion de texto conversacional de larga duracion con alta fidelidad de prosa y vision integrada; la version de peenerbox adapta ese modelo para ejecutarse en una unica GPU Intel Arc Pro B70 de 32 GB con el servidor xe-serve v0.19.0 y ExLlamaV3.
 
-El interés práctico de esta ficha es que demuestra una receta de cuantización mixta (atención y MLP compartido a 8 bits, los 128 expertos enrutados a 6 bits, `lm_head` a 8 bits y torre de visión y embeddings en BF16) que permite cargar el contexto nativo completo de 256K tokens con caché KV en BF16 sin pérdida dentro de una GPU de consumo profesional de 32 GB, con velocidades de decodificación medidas de entre 77 y 86 tokens por segundo.
+La relevancia de esta cuantizacion reside en su receta de precision mixta: las capas de atencion y MLP compartidos se mantienen a 8 bits, el `lm_head` a 8 bits, los 128 expertos enrutados a 6 bits y la torre de vision y los embeddings en BF16 sin cuantizar, alcanzando 6,13 bits por peso efectivos (6,6533 bpw efectivos segun el informe de inspeccion). Segun los datos del autor, con esta configuracion cabe el contexto nativo completo de 256K tokens en una sola GPU (25,95 GiB de VRAM) con KV cache BF16 sin perdida, a unas 78-86 tok/s de decodificacion.
 
-El modelo está orientado a generación de texto conversacional multirrol con entrada de imagen (pipeline `image-text-to-text`), con etiquetas de contenido NSFW y sin censura. Se distribuye bajo licencia Apache 2.0 y el repositorio ocupa 23,9 GB.
+La ficha se centra en la cuantizacion publicada por peenerbox (48 descargas, 0 likes, repo de 23,9 GB), con licencia Apache 2.0 y etiquetado como no apto para todas las audiencias por su contenido NSFW.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma-4, 30 capas, 128 expertos enrutados por capa) |
-| Parametros totales | 26B (según nombre del modelo base); 11.907.969.358 parámetros en los pesos publicados en el Hub |
-| Parametros activos | 4B (según sufijo A4B del modelo base) |
-| Longitud de contexto | 262.144 tokens (256K, nativo) |
-| Tipos de cuantizacion | EXL3 con codebook `mul1`, receta mixta: atención 8.0 bpw, MLP compartido 8.0 bpw, expertos enrutados 6.0 bpw, `lm_head` 8 bits, embeddings BF16, torre de visión BF16. 6,13 bpw efectivos excluyendo cabeza; 6,65 bpw efectivos incluyendo embed y visión |
-| Idiomas soportados | no disponible |
+| Arquitectura | Gemma-4 MoE (transformer de mezcla de expertos, 30 capas, 128 expertos enrutados) |
+| Parametros totales | 26B en el modelo base; 11.907.969.358 parametros en los pesos publicados en el Hub |
+| Parametros activos | A4B (aproximadamente 4B activos, segun la nomenclatura del modelo base) |
+| Longitud de contexto | 262.144 tokens (256K nativos) |
+| Tipos de cuantizacion | EXL3 con receta mixta: atencion y MLP compartidos a 8,0 bpw, `lm_head` a 8 bits, expertos enrutados a 6 bits, torre de vision y embeddings en BF16; 6,13 bpw efectivos |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (exllamav3), safetensors |
-| Libreria de inferencia | exllamav3 / xe-serve v0.19.0+ |
-| Calibracion | 125 × 4096 tokens (512.000 tokens) |
-| Tamaño del repositorio | 23,9 GB |
-| Modelo base | ReadyArt/Dark-Scarlett-v1.0-26B-A4B |
+| Formato de pesos | safetensors (formato EXL3, version 1.7.4; libreria exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) de la familia Gemma-4, con 30 capas de atención y 128 expertos enrutados por capa, más MLP compartido. El modelo base es un finetune de rol de ReadyArt sobre Gemma-4 26B-A4B, con orientación a conversación de personajes y sin censura de contenido. No se dispone de datos publicados sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el finetune original.
+El modelo base es un transformer de arquitectura Gemma-4 en configuracion MoE (26B-A4B), con 30 capas de atencion y 128 expertos enrutados mas MLP compartidos. La cuantizacion EXL3 de peenerbox se genero con exllamav3 v1.7.4 y las opciones `-hb 8 -vb 16 -eb 16 -cb mul1 -cr 125 -cc 4096`: un "spine" de 8 bits para todas las capas `self_attn` y `mlp` (unos 1,35 GiB), `lm_head` a 8 bits (unos 0,69 GiB) y los expertos enrutados a 6 bits. La torre de vision se mantiene en BF16 sin cuantizar y `embed_tokens` en BF16, alojado en RAM del host por xe-serve. El informe de inspeccion del autor detalla 718 tensores BF16 (2,4432 GiB), 11.726 tensores EXL3 (19,7170 GiB) y 30 tensores FP16 (0,0201 GiB), con un total de 22,1804 GiB y 6,6533 bpw efectivos.
 
-La innovación técnica destacable de esta publicación es la receta de cuantización EXL3: se mantienen las capas de atención y los MLP compartidos a 8 bits (aproximadamente 1,35 GiB en total), el `lm_head` a 8 bits (aproximadamente 0,69 GiB) para preservar los logits del vocabulario, y se comprimen los 128 expertos enrutados de las 30 capas a 6 bits, buscando una fidelidad de prosa cercana a Q6_K. Los embeddings y la torre de visión se mantienen en BF16; `xe-serve` mantiene automáticamente los embeddings en RAM del host. El resultado son 6,13 bpw efectivos sin contar la cabeza y 6,65 bpw incluyendo embeddings y visión. La cuantización se generó con `exllamav3 v1.7.4` y codebook `mul1`.
+No se dispone de detalles sobre el dataset de entrenamiento, el numero de tokens, la composicion del conjunto de datos ni si se emplearon tecnicas como RLHF o DPO en el finetune de roleplay original. Tampoco se documentan innovaciones tecnicas adicionales del modelo base mas alla de la cuantizacion EXL3 y del soporte opcional de decodificacion especulativa con un asistente MTP (`gemma-4-26B-A4B-it-assistant`), que el autor desaconseja por su baja tasa de aceptacion (16,0 %) y el mayor uso de VRAM.
 
 ## Capacidades
 
-- Generación de texto conversacional multirrol orientada a roleplay y personajes.
-- Entrada de imagen (pipeline `image-text-to-text`), con torre de visión cuantizada en BF16.
-- Contexto nativo de 256K tokens, apto para conversaciones de rol extensas con historial largo.
-- Contenido sin censura (etiquetas `uncensored` y `nsfw`), con ajustes de muestreo recomendados por el autor: `temp = 1.0`, `top_p = 0.92`, `min_p = 0.0`, `top_k = 64`, sin penalizaciones de frecuencia ni presencia.
-- Soporte de decodificación especulativa mediante modelo asistente MTP (`gemma-4-26B-A4B-it-assistant`), aunque el autor recomienda desactivarla en este finetune por la baja tasa de aceptación (16,0%).
-- Soporte de prefix caching de nivel 2 en `xe-serve` para acelerar turnos sucesivos.
-- No hay información disponible sobre soporte de tool calling, function calling, capacidades de agente, razonamiento matemático o modo de pensamiento con etiquetas think.
+- Generacion de texto conversacional de larga duracion, optimizada para roleplay y continuidad narrativa.
+- Razonamiento de multiples turnos con contextos de hasta 256K tokens.
+- Comprension de imagenes y entrada imagen-texto (pipeline `image-text-to-text`), con torre de vision en BF16.
+- Finetune sin censura (uncensored) orientado a prosa y personajes, con contenido NSFW permitido por el autor.
+- Sampler de RP recomendado: `temp=1.0`, `top_p=0.92`, `min_p=0.0`, `top_k=64`, sin penalizacion de frecuencia ni de presencia.
+- Soporte de servidor OpenAI-compatible mediante xe-serve v0.19.0+ y ExLlamaV3.
+- Decodificacion especulativa opcional con modelo asistente MTP (no recomendada en esta cuantizacion por rendimiento).
+- Capacidades de tool calling, function calling, codigo o matematicas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva de larga duración: el modelo admite 256K tokens de contexto con caché KV en BF16 sin pérdida, lo que permite mantener personajes, escenas y memoria de conversación en sesiones muy extensas sin truncar el historial.
-- Generación de ficción y escritura creativa sin filtros: el finetune está orientado a prosa de rol y contenido sin censura, con ajustes de muestreo calibrados por el autor para este tipo de texto.
-- Chat con entrada de imagen en personajes: al soportar `image-text-to-text`, puede usarse para conversaciones de rol donde el usuario adjunta imágenes y el modelo responde en personaje.
-- Despliegue en hardware Intel Arc: la receta está optimizada para una única Intel Arc Pro B70 de 32 GB con `xe-serve`, lo que permite servir el modelo completo con contexto nativo en una GPU de consumo profesional.
-- Servidor de chat local con API compatible: `xe-serve` expone el modelo en el puerto 8000 con parámetros de muestreo configurables, apto para integrarlo en interfaces de chat propias.
-- Evaluación de técnicas de cuantización MoE: la receta mixta (8 bits en atención y MLP compartido, 6 bits en expertos) sirve como referencia reproducible para comparar fidelidad de prosa frente a otras cuantizaciones del mismo modelo base.
-- Investigación sobre decodificación especulativa en modelos finetuneados: el caso documentado de 16% de aceptación con el asistente estándar de Gemma-4 es un ejemplo concreto de cuándo la especulación degrada el rendimiento.
+- Roleplay multisesion con memoria de larga duracion: con 256K tokens de contexto en KV BF16, el modelo mantiene el historial completo de una partida sin truncar y puede retomar tramas tras miles de turnos.
+- Generacion de ficcion interactiva y novelas colaborativas: el finetune de prosa y el sampler calibrado (temp 1,0, top-p 0,92) producen continuaciones coherentes en sesiones nocturnas sin penalizaciones que degraden el estilo.
+- Personajes conversacionales con memoria visual: la torre de vision BF16 permite describir imagenes de escena, personajes o fichas de rol y mantenerlas en el contexto de la conversacion.
+- Evaluacion de finetunes de roleplay en hardware de consumo: una sola Intel Arc Pro B70 (32 GB) sirve el modelo completo con 256K de contexto, util para investigadores que quieran probar tecnicas de prompting RP sin infraestructura cloud.
+- Despliegue local de asistente narrativo en LAN: xe-serve v0.19.0 expone una API compatible con OpenAI en el puerto 8000, integrable con clientes de chat y frontends de roleplay.
+- Comparativa de cuantizaciones: el prefill de 3.616 tok/s con cache de prefijo de tier 2 para prompts de 5.000 tokens permite procesar docs largos en 1,44 s, util para comparar fidelidad de 6 bits frente a 8 bits.
+- Investigacion sobre cuantizacion mixta en MoE: la receta 8-6-16 (atencion, expertos, vision) y su informe `xe-serve inspect` sirven de referencia reproducible para estudios de precision por tipo de tensor.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones en vivo con `xe-serve v0.19.0` sobre una Intel Arc Pro B70 de 31,25 GiB, sin visión (`--no-vision`), con pesos en VRAM de 19,74 GiB, embeddings en RAM del host en BF16, `lm_head` en EXL3 a 8 bits y carga en frío de unos 6 segundos:
+Segun los datos verificados por el autor en 1x Intel Arc Pro B70 32 GB, xe-serve v0.19.0, Ryzen 7 3700X y 80 GB DDR4-3200:
 
-| Contexto (`--max-seq`) | KV Cache (`--kv-dtype`) | Longitud de prompt | Asistente MTP | VRAM asignada | Prefill | Decodificación medida |
-|---:|---|---:|---|---:|---:|---:|
-| 128K | bf16 (sin pérdida) | 110 tokens | desactivado | 23,26 GiB / 31,25 GiB | 1.333 tok/s | 85,70 tok/s |
-| 256K (máximo nativo) | bf16 (sin pérdida) | 5.202 tokens | desactivado | 25,95 GiB / 31,25 GiB | 3.616 tok/s (1,44 s TTFT) | 77,7–86,2 tok/s |
-| 256K | bf16 (sin pérdida) | 110 tokens | `gemma-4-26B-A4B-it-assistant` (K=3) | 27,32 GiB / 31,25 GiB | 1.391 tok/s | 77,83 tok/s (16,0% de aceptación) |
+| Contexto (--max-seq) | KV cache | Prompt | VRAM asignada | Prefill | Decodificacion |
+|---:|---|---:|---:|---:|---:|
+| 128K | bf16 | 110 tok | 23,26 GiB / 31,25 GiB | 1.333 tok/s | 85,70 tok/s |
+| 256K | bf16 | 5.202 tok | 25,95 GiB / 31,25 GiB | 3.616 tok/s (1,44 s TTFT) | 77,7-86,2 tok/s |
+| 256K | bf16 | 110 tok | 27,32 GiB / 31,25 GiB | 1.391 tok/s | 77,83 tok/s (16,0 % aceptacion con MTP) |
 
-El autor señala que los prompts cortos de unos 110 tokens están limitados por el ancho de banda de memoria en un MoE de 128 expertos, mientras que en contextos de rol reales de varios miles de tokens el prefill escala hasta más de 3.600 tok/s con prefix caching de nivel 2 en turnos posteriores. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 19,74 GiB de pesos en VRAM con la receta publicada; 23,26 GiB asignados con contexto de 128K y KV en BF16; 25,95 GiB asignados con contexto de 256K y KV en BF16; 27,32 GiB con asistente MTP activado.
-- GPU recomendada por el autor: 1× Intel Arc Pro B70 de 32 GB (31,25 GiB utilizables).
-- No cabe en GPUs de consumo de 24 GB con contexto completo a 256K y KV en BF16; para contextos menores podría requerir cuantización adicional de la caché KV, dato no publicado.
-- Opciones de despliegue: `xe-serve v0.19.0+` sobre ExLlamaV3 (formato EXL3); no se contemplan vLLM, llama.cpp, Ollama ni TGI en la documentación del autor.
-- Latencia y throughput medidos: TTFT de 1,44 s con prompt de 5.202 tokens; decodificación de 77,7 a 86,2 tok/s según longitud de prompt; prefill de 1.333 a 3.616 tok/s.
-- Carga en frío: aproximadamente 6 segundos.
-- Los embeddings en BF16 se mantienen en RAM del host mediante `xe-serve`.
+- VRAM estimada: unos 19,74 GiB de pesos en VRAM segun el autor; carga total entre 23,26 GiB (128K) y 25,95 GiB (256K con prompt de 5K).
+- GPU recomendada: Intel Arc Pro B70 de 32 GB (verificada por el autor); el proceso de conversion se reproducia en NVIDIA RTX PRO 6000 de 96 GB.
+- GPU de consumo: cabe en GPUs de 32 GB o mas; no se confirma su ajuste en GPUs de 24 GB (VRAM insuficiente para contexto completo de 256K).
+- Opciones de despliegue: xe-serve v0.19.0+ (recomendado, API compatible OpenAI en puerto 8000) y ExLlamaV3 (libreria exllamav3). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 85,70 tok/s en 128K con prompt corto; 77,7-86,2 tok/s en 256K con prompt de 5K; TTFT de 1,44 s; carga en frio de unos 6 s.
+- Notas: `embed_tokens` BF16 se aloja en RAM del host; `--no-vision` reduce el uso de VRAM; el modelo MTP no se recomienda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dark-Scarlett-v1.0-26B-A4B-exl3 (esta ficha) | 26B totales, 4B activos (MoE) | 256K | 77,7–86,2 tok/s en 1× Arc Pro B70 32 GB; prefill hasta 3.616 tok/s | Apache 2.0 | Hugging Face, formato EXL3 |
-| ReadyArt/Dark-Scarlett-v1.0-26B-A4B (base) | 26B totales, 4B activos (MoE) | no disponible | no disponible | Apache 2.0 | Hugging Face, pesos sin cuantizar |
-| Gemma-4 26B-A4B-it (familia base) | 26B totales, 4B activos (MoE) | no disponible | no disponible | no disponible en la información proporcionada | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Dark-Scarlett-v1.0-26B-A4B-exl3 (esta cuantizacion) | 26B-A4B (11,9B en pesos publicados) | 256K | Apache 2.0 | Hugging Face, EXL3/exllamav3 |
+| ReadyArt/Dark-Scarlett-v1.0-26B-A4B | 26B-A4B (pesos BF16 en el repo del autor, no detallado) | No disponible | No disponible | Hugging Face |
+| google/gemma-4-26B-A4B-it-assistant | 26B-A4B | No disponible | No disponible | Modelo asistente MTP usado como referencia |
+| Otras cuantizaciones del mismo base | 26B-A4B | 256K | Apache 2.0 (herencia del base) | No disponible |
 
-La comparativa se limita a estos tres modelos porque la información proporcionada no incluye otros modelos de la misma categoría con datos verificables. En todos los casos, los datos de rendimiento de las alternativas no están disponibles en la documentación consultada.
+No se dispone de datos de benchmark ni de comparativas verificadas frente a cuantizaciones alternativas (GGUF, AWQ, GPTQ) del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo está etiquetado como `not-for-all-audiences`, `nsfw` y `uncensored`: genera contenido explícito y sin filtros, lo que exige controles de moderación si se expone a usuarios.
-- La cuantización a 6 bits de los expertos enrutados introduce pérdida de precisión frente a los pesos originales; el autor la describe como fidelidad cercana a Q6_K, no como pérdida cero.
-- La decodificación especulativa con el asistente estándar de Gemma-4 solo logra un 16,0% de aceptación en este finetune, por lo que degrada la velocidad frente a la decodificación serial; se recomienda desactivarla.
-- No hay información disponible sobre idiomas soportados, sesgos conocidos ni tasas de alucinación.
-- No hay información disponible sobre soporte de tool calling, agentes o razonamiento matemático; no debe asumirse que el finetune conserve estas capacidades del modelo base.
-- El despliegue documentado depende de `xe-serve v0.19.0+` y de hardware Intel Arc; no se documenta compatibilidad con otros motores de inferencia.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido NSFW y sin censura puede incumplir políticas de plataformas o requisitos regulatorios según el contexto de despliegue.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin historial de validación por parte de la comunidad.
+- Sesgos conocidos: el modelo base es un finetune de roleplay sin censura, por lo que puede reproducir sesgos y contenido no apto para todas las audiencias; el repositorio esta etiquetado como `not-for-all-audiences`.
+- Riesgo de alucinacion: modelo de 26B-A4B orientado a prosa; no se han publicado evaluaciones de factualidad.
+- Limitaciones de contexto o idioma: el soporte de idiomas no esta documentado; la receta de cuantizacion puede introducir degradaciones en contextos muy largos no verificados mas alla de los 5K tokens de prompt.
+- Restricciones de licencia: Apache 2.0 en la cuantizacion, pero depende de las condiciones del modelo base ReadyArt (no documentadas aqui); verificar la licencia del base antes de uso comercial.
+- Caveats de produccion: la cuantizacion EXL3 v1.7.4 exige xe-serve v0.19.0+ o exllamav3; no hay soporte documentado de vLLM/llama.cpp/Ollama; el MTP asistente solo acepta el 16,0 % y consume 1,37 GiB extra de VRAM; el modelo requiere ~23-26 GiB de VRAM, fuera del alcance de GPUs de 24 GB en contexto completo.
+- Contenido NSFW: no apto para usuarios menores ni para despliegues sin filtrado adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/peenerbox/Dark-Scarlett-v1.0-26B-A4B-exl3
 - Modelo base: https://huggingface.co/ReadyArt/Dark-Scarlett-v1.0-26B-A4B
+- Biblioteca: exllamav3 (exllamav3 v1.7.4, formato EXL3 1.7.4)
+- Informe de inspeccion y comandos de reproduccion: disponibles en la model card del repositorio de Hugging Face
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada

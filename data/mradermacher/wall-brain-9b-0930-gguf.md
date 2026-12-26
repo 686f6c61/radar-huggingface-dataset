@@ -1,89 +1,82 @@
 # mradermacher/Wall-Brain-9B-0930-GGUF
 
 ## Resumen
+Wall-Brain-9B-0930-GGUF es la version cuantizada en formato GGUF del modelo Wall-Brain-9B-0930, desarrollado por x-square-robot y cuantizado por mradermacher. Se trata de un modelo multimodal orientado a robotica y IA encarnada (embodied AI), con capacidades de grounding visual, comprension de multiples vistas y video, y planificacion de tareas. El pipeline declarado es robotics y la etiqueta de arquitectura qwen3_5 sugiere una base derivada de la familia Qwen.
 
-Wall-Brain-9B-0930-GGUF es la version cuantizada en formato GGUF del modelo Wall-Brain-9B-0930, publicado por el usuario mradermacher a partir del modelo original x-square-robot/Wall-Brain-9B-0930. Se trata de un modelo multimodal de 8.953.803.264 parametros (aproximadamente 9B) orientado a robotica y embodied AI, con capacidades declaradas de visual grounding, comprension multi-vista, comprension de video y planificacion de tareas. La arquitectura de referencia es la familia Qwen3.5, segun la etiqueta `qwen3_5` de la model card.
+El modelo cuenta con aproximadamente 8,95 mil millones de parametros y licencia Apache 2.0, lo que permite uso comercial. La cuantizacion GGUF facilita su despliegue en entornos con recursos limitados, desde GPU de consumo hasta servidores, mediante herramientas como llama.cpp y Ollama. Admite chino e ingles como idiomas y expone pesos en safetensors (original) y GGUF (esta version), junto con ficheros mmproj para el componente multimodal.
 
-El modelo esta pensado para pipelines conversacionales con entrada visual y textual, y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. El repositorio GGUF incluye cuantizaciones estaticas en multiples precisiones (f16, Q8_0, Q6_K, Q5_K_M/S, Q4_K_M/S, Q3_K_L/M/S, Q2_K e IQ4_XS) junto con dos ficheros mmproj (f16 y Q8_0) para el proyector multimodal. Su relevancia actual radica en la combinacion de tamano contenido (~9B) con capacidades de vision y video para agentes roboticos, desplegable en hardware de consumo mediante llama.cpp.
+Su relevancia actual radica en la emergencia de modelos ligeros (~9B) especializados en percepcion y planificacion para robots, que pueden ejecutarse en hardware asequible sin renunciar a la comprension multimodal y el razonamiento multi-paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, segun tag `qwen3_5`); detalles internos no disponibles |
+| Arquitectura | Transformer multimodal con etiqueta qwen3_5 (detalles exactos no disponibles) |
 | Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj en f16 y Q8_0 |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); modelo base en safetensors/transformers |
+| Formato de pesos | GGUF (esta version); safetensors/transformers en el modelo base |
 
 ## Arquitectura y entrenamiento
+El modelo base es x-square-robot/Wall-Brain-9B-0930, construido sobre una arquitectura Qwen3.5 segun los metadatos de la model card. Incorpora un componente multimodal (visto en los ficheros mmproj-Q8_0 y mmproj-f16 del repositorio GGUF), lo que confirma que combina un backend de lenguaje con un proyectores visuales para procesar imagenes y video.
 
-La informacion disponible indica que el modelo pertenece a la familia Qwen3.5 y que es multimodal, con un proyector visual separado (ficheros mmproj en el repositorio GGUF). El pipeline declarado en el Hub es `robotics` y las etiquetas del modelo incluyen `embodied-ai`, `visual-grounding`, `multi-view-understanding`, `video-understanding` y `task-planning`, lo que sugiere un entrenamiento orientado a tareas de percepcion y planificacion en entornos roboticos.
-
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otros metodos de alineacion. Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion lineal. Toda esta informacion figura como no disponible en la model card proporcionada.
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre procesos de RLHF o DPO. La model card solo indica el skinny y las verticales de aplicacion: robotica, grounded visual, multi-view understanding, video understanding y planificacion de tareas. No hay datos sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
-
-- Generacion de texto conversacional en chino e ingles.
-- Comprension visual: visual grounding y comprension multi-vista (multi-view understanding).
-- Comprension de video, segun las etiquetas del modelo.
-- Planificacion de tareas (task-planning) orientada a agentes roboticos y embodied AI.
-- Entrada multimodal: el repositorio incluye ficheros mmproj para el proyector visual, lo que habilita el procesamiento de imagenes junto con texto.
-- Integracion con el ecosistema transformers y con llama.cpp mediante GGUF.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se detalla soporte explicito de tool calling, function calling ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- Comprension multimodal de imagenes con grounding visual (localizacion de objetos).
+- Comprension multi-vista (multi-view) y de video.
+- Planificacion de tareas (task planning) orientada a agentes encarnados.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Soporte multilingue limitado a chino e ingles.
+- Uso en pipelines de robotica y agentes con entorno visual.
+- No se indica explicitamente soporte de tool calling, function calling ni etiquetas think; no disponible.
 
 ## Casos de uso
-
-- Planificacion de tareas roboticas: el modelo puede recibir observaciones visuales y generar planes de accion secuenciales para un agente fisico, aprovechando su entrenamiento en task-planning y embodied AI.
-- Visual grounding en manipulacion: dado un comando en lenguaje natural y una imagen de la escena, el modelo puede localizar objetos relevantes para que un brazo robotico o un sistema de percepcion ejecute la accion.
-- Comprension multi-vista en robots moviles: con varias camaras (por ejemplo, frontal y lateral), el modelo puede integrar las vistas para construir una representacion coherente del entorno y responder preguntas sobre el espacio.
-- Analisis de video para supervision de procesos: en entornos industriales o de laboratorio, el modelo puede procesar secuencias de video para detectar eventos, describir acciones o verificar el cumplimiento de un procedimiento.
-- Asistente conversacional bilingue (zh/en) para operadores: integrado en una interfaz de control, el modelo puede responder preguntas sobre el estado del sistema o sobre instrucciones, con soporte de contexto visual.
-- Evaluacion de escenas en simulacion: en pipelines de robotica simulada, el modelo puede actuar como modulo de percepcion y razonamiento para validar trayectorias o describir el resultado de una politica antes de desplegarla en hardware real.
-- Despliegue en edge con llama.cpp: gracias a las cuantizaciones Q4_K_M o Q3_K_M, el modelo puede ejecutarse en equipos con GPU de consumo o incluso CPU, facilitando prototipos de robotica de bajo coste.
+- Planificacion de manipulacion robotica: el modelo recibe imagenes de camaras multi-vista y genera pasos concretos de agarre o movimiento, gracias a sus capacidades de grounding visual y task planning.
+- Inspeccion industrial con video: analizar secuencias de video para detectar anomalias en lineas de produccion, aprovechando la comprension de video y la ventana de contexto (longitud no disponible) para mantener coherencia entre frames.
+- Robot movil en interiores: interpretar vistas de camaras y planificar trayectorias simples con el modulo de razonamiento multi-paso.
+- Asistente de laboratorio con entrada visual: describir y manipular objetos identificados en imagen para documentar experimentos.
+- Prototipos de IA encarnada en simuladores (Gazebo, Isaac): integrar el GGUF via llama.cpp para pruebas de bajo coste en GPU de consumo.
+- Analisis de escenas con multiples camaras: fusionar informacion de varias vistas para desambiguar objetos ocultos.
+- Generacion de instrucciones de tarea en chino o ingles para operarios roboticos: usar el soporte multilingue limitado a estos dos idiomas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (aproximada, segun cuantizacion): f16 ~18 GB; Q8_0 ~9,5 GB; Q6_K ~7,5 GB; Q5_K_M ~6,5 GB; Q4_K_M ~5,5 GB; Q3_K_M ~4,5 GB; Q2_K ~3,5 GB. A estas cifras hay que sumar el proyector multimodal (mmproj f16 ~1,0 GB o Q8_0 ~0,7 GB) y el espacio de contexto KV.
-- GPU recomendadas: A100 40/80 GB o H100 para f16 y contextos largos; RTX 4090 (24 GB) para Q8_0 o Q6_K con margen; RTX 3090/4080 (16-24 GB) para Q5_K_M o Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB con cuantizaciones Q4_K_M o inferiores, y en CPU con Q3_K_M o Q2_K (rendimiento reducido).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base puede servirse con transformers, vLLM o TGI si se dispone de los pesos originales.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada (solo pesos, sin overhead de contexto/KV): Q2_K ~4 GB, Q4_K_M ~5,8 GB, Q5_K_M ~6,6 GB, Q8_0 ~9,6 GB, f16 ~18 GB. Sumar ~0,7-1,0 GB por el fichero mmproj para el componente multimodal.
+- GPU recomendadas: para Q4_K_M/Q5_K_M, RTX 4060 Ti 16 GB, RTX 4070 Ti, RTX 4090 24 GB; para f16, A100 40 GB o H100. En GPUs de 8 GB es viable con Q3/Q2 con calidad reducida.
+- Cabe en GPU de consumo en cuantizaciones Q2 a Q5 (con mmproj en Q8_0), siempre que se deje margen para el contexto.
+- Opciones de despliegue: llama.cpp, Ollama, y potencialmente servidores compatibles con GGUF; no se indica soporte verificado de vLLM/TGI para multimodal GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wall-Brain-9B-0930 (GGUF) | ~9B | no disponible | Vision, video, planificacion robotica, zh/en | Apache 2.0 | GGUF en HF (mradermacher) |
-| Qwen2.5-VL-7B | ~7B | 32K (segun documentacion publica de Qwen) | Vision, video, tool calling | Apache 2.0 | Pesos originales y GGUF en HF |
-| InternVL2.5-8B | ~8B | no disponible en esta ficha | Vision, video, razonamiento | MIT (segun publicacion de InternVL) | Pesos originales y GGUF en HF |
-| Llama-3.2-11B-Vision | ~11B | 128K (segun documentacion de Meta) | Vision, texto | Llama 3.2 Community License | Pesos originales y GGUF en HF |
+| Wall-Brain-9B-0930-GGUF | ~9B | no disponible | GGUF multimodal robotica | Apache 2.0 | Hugging Face |
+| Modelos Qwen3.5 base (familia) | ~9B | no disponible | GGUF/safetensors | Apache 2.0 (segun familia) | Hugging Face |
+| Otros modelos embodied-AI ~9B | no disponible | no disponible | GGUF | variable | variable |
 
-Nota: los datos de los modelos comparables provienen de conocimiento general y pueden variar; para Wall-Brain-9B-0930 la informacion de contexto y benchmarks no esta disponible en la model card.
+No hay comparativas detalladas de rendimiento ni de benchmarks publicadas en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado principalmente en chino e ingles, el rendimiento en otros idiomas puede degradarse.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; en tareas de planificacion robotica conviene validar las salidas antes de ejecutarlas en hardware real.
-- Limitaciones de contexto o idioma: solo se declaran zh y en; la longitud de contexto no se especifica, lo que impide planificar despliegues con ventanas largas sin verificacion previa.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base y los pesos cuantizados deben conservar los avisos de licencia.
-- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad en tareas de grounding y planificacion; se recomienda Q4_K_M o superior para uso serio. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion segun el autor de la cuantizacion. El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, por lo que no hay validacion comunitaria extensa.
-- El repositorio GGUF ocupa 19,5 GB en total; conviene descargar solo la cuantizacion y el mmproj necesarios.
+- Solo se han declarado idiomas chino e ingles; el rendimiento en castellano no esta respaldado y puede degradarse.
+- El cuantizador advierte que no hay quants ponderados/imatrix disponibles en esta version, por lo que los quants bajos (Q2/Q3) pueden sufrir perdida de calidad mayor de lo habitual.
+- La etiqueta "lower quality" aparece explicitamente para Q3_K_M en la tabla del autor.
+- Riesgo de alucinacion en descripciones visuales y planificaciones, no evaluado publicamente.
+- No se dispone de datos sobre contexto maximo ni sobre robustez en escenarios de robotica reales.
+- Aunque la licencia es Apache 2.0, el uso en produccion debe considerar la falta de benchmarks y verificacion independiente.
+- La model card no documenta sesgos conocidos; no disponible.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/mradermacher/Wall-Brain-9B-0930-GGUF
+- Modelo GGUF: https://huggingface.co/mradermacher/Wall-Brain-9B-0930-GGUF
 - Modelo base: https://huggingface.co/x-square-robot/Wall-Brain-9B-0930
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Wall-Brain-9B-0930-GGUF
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Wall-Brain-9B-0930-GGUF
+- Cuantizaciones/multimodal mmproj: https://huggingface.co/mradermacher/Wall-Brain-9B-0930-GGUF/tree/main
+- Politica de peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de comparativa de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

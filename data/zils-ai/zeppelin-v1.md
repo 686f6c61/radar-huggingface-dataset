@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Zeppelin v1 es un ensamblado de decisión (decision ensemble) de código abierto publicado por zils-ai que combina tres modelos de dos familias distintas para responder cada consulta con probabilidades calibradas sobre un conjunto de opciones, todo en una sola pasada. No es un modelo generativo de texto al uso: su interfaz es la de un "decision model" compatible con el formato JEV, orientado a tareas de clasificación, selección de herramientas y razonamiento estructurado con salida probabilística.
+Zeppelin v1 es un ensemble de decisión cross-family desarrollado por zils-ai que combina tres partes de modelos de dos familias distintas (Qwen3.8 27B y Gemma-4 31B) para responder a cada consulta con probabilidades calibradas sobre opciones, en una sola pasada. En lugar de re-alojar los pesos, el repositorio descarga las tres partes a revisiones fijadas (unos 94 GB en total) y las combina mediante media lineal ponderada: 0.25 para cada una de las dos partes Gemma-4 de 31B calibradas en NVFP4 y 0.50 para la parte Qwen3.8 27B en FP8.
 
-El ensamblado es 50/50 entre familias: un 50 % corresponde a `part-z3`, un modelo de la familia Qwen3.8 de 27B en FP8 procedente de `zils-ai/z3-weekly` (sopa semanal de Bittensor Subnet 127), y el 50 % restante se reparte a partes iguales entre dos piezas de 31B de la familia Gemma-4 en NVFP4 calibrado (`part-k78` y `part-soup`), extraídas de REAX 1.5 Pro. Las tres piezas se ejecutan en cada petición y sus probabilidades se combinan por media lineal ponderada.
+El modelo está pensado para ejecutarse en una única GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB con CUDA 13 y Docker, y publica resultados propios sobre el conjunto público Decision Index 0.3 con más de 140.000 peticiones registradas. Su relevancia ahora radica en que ofrece una arquitectura de ensemble heterogéneo con calibración de probabilidades y una precisión declarada del 97,48 % de concordancia argmax frente a BF16 en H200, con latencias medianas de 161,6 ms.
 
-Su relevancia radica en que demuestra un patrón poco habitual: fusionar modelos de familias diferentes (Qwen y Gemma) en lugar de hacer souping dentro de una misma familia, manteniendo calibración de probabilidades y ejecutándose en una única GPU de 96 GB (NVIDIA RTX PRO 6000 Blackwell) con latencias de mediana 161,6 ms sobre 140.620 peticiones.
+La licencia es Apache-2.0 y el modelo declara soporte únicamente para inglés. La documentación advierte de que el repositorio no contiene los pesos y que el motor de inferencia se basa en REAX Engine (MIT) con kernels de la familia karpo-decision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado de decisión de tres partes: Qwen3.8 27B (FP8) + 2 x Gemma-4 31B (NVFP4 calibrado); combinación por media lineal ponderada (0.50 / 0.25 / 0.25) |
-| Parametros totales | 27B + 31B + 31B = 89B agregados (tres modelos independientes, no fusionados en pesos) |
-| Parametros activos | No aplica (no es MoE; se ejecutan las tres partes en cada petición, `gate.enabled: false`) |
-| Longitud de contexto | No disponible (la suite de evaluación incluye peticiones de hasta ~200k caracteres) |
-| Tipos de cuantizacion | FP8 (part-z3) y NVFP4 calibrado (part-k78, part-soup) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Ensemble cross-family de 3 partes: Qwen3.8 27B (FP8, peso 0.50) + 2 x Gemma-4 31B (NVFP4 calibrado, peso 0.25 cada una) |
+| Parametros totales | 89B efectivos en el ensemble (27B + 31B + 31B); 27B en la parte Qwen3.8 y 31B por cada parte Gemma-4 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible como valor de configuracion; se han evaluado peticiones de ~200k caracteres |
+| Tipos de cuantizacion | FP8 (parte Qwen3.8) y NVFP4 calibrado (partes Gemma-4) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Pesos no re-alojados en el repositorio; `fetch.sh` descarga las tres partes fijadas por revisión (~94 GB). Motor de inferencia basado en REAX Engine (MIT) con kernels karpo-decision (Apache-2.0) |
+| Formato de pesos | no disponible (los pesos se descargan mediante `fetch.sh` desde las revisiones fijadas de los repositorios upstream) |
 
 ## Arquitectura y entrenamiento
 
-Zeppelin v1 no entrena un modelo nuevo: construye un ensamblado por promedio de probabilidades sobre tres modelos preentrenados y ajustados por terceros. La parte `part-z3` proviene de `zils-ai/z3-weekly` (revisión `1eec8d67`, semana 2026-w52), una "sopa" semanal de fine-tunes de `vllm-sr/d3-ultra` producida por mineros y validadores de Bittensor Subnet 127, con temperatura calibrada de 1,359356. Las partes `part-k78` y `part-soup` provienen de REAX 1.5 Pro (revisión `7ac4211f`), construidas por mineros de Bittensor Subnet 92: `part-k78` es un merge 1:1 de `karpo-decision-31B` y `rustic-tundra`, y `part-soup` es un merge 1:1:1 de `hogwarts-r2-w3-v1`, `utopia-r2-v3` y `rustic-tundra`.
+Zeppelin v1 es un ensemble de decision disenado por zils-ai que ejecuta las tres partes en cada peticion (`gate.enabled: false`) y combina sus probabilidades mediante media lineal ponderada: `0.25 * p_k78 + 0.25 * p_soup + 0.50 * p_z3`. La parte `part-k78` es un merge 1:1 de `karpo-decision-31B` y `rustic-tundra`, y `part-soup` es un merge 1:1:1 de `hogwarts-r2-w3-v1`, `utopia-r2-v3` y `rustic-tundra`, ambos de la familia Gemma-4 31B calibrados en NVFP4 por mineros de Bittensor Subnet 92. La parte `part-z3` proviene de `zils-ai/z3-weekly` (semana 2026-w52), un soup semanal de Bittensor Subnet 127 sobre la familia Qwen3.8-27B, con temperatura calibrada `1.359356`.
 
-La innovación técnica principal es el diseño cross-family del ensamblado y la calibración de probabilidades. El repositorio incluye una modificación de ocho líneas en `engine/engine/backends/qwen35.py` para que el backend `d3u` respete la temperatura calibrada en held-out (`1.359356390878526`) definida en `model.json`. El motor de inferencia deriva de REAX Engine (MIT) e incorpora kernels de la familia karpo (Apache-2.0). No se dispone de información sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en las partes constituyentes.
+La contribucion propia de zils-ai incluye el diseno y la configuracion del ensemble 50/50, la parte `part-z3` y una modificacion de 8 lineas en `engine/engine/backends/qwen35.py` para que el backend `d3u` respete la temperatura calibrada de `model.json`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; los pesos se descargan a revisiones fijadas de los repositorios upstream en lugar de re-alojarse. El motor de inferencia procede de REAX Engine (MIT) con kernels de la familia karpo-decision (Apache-2.0).
 
 ## Capacidades
 
-- Respuesta a preguntas con probabilidades calibradas sobre opciones en una sola pasada (interfaz de decision model, compatible con JEV).
-- Evaluación sobre 37 benchmarks organizados en cinco áreas: herramientas, lenguaje, recuperación, artes y conocimiento.
-- Razonamiento estructurado para selección de herramientas y decisión entre alternativas (área `tools` con la puntuación más alta del ensamblado: 89,66).
-- Capacidades multilingües limitadas al inglés.
-- Ejecución determinista de las tres partes en cada petición (sin gating), lo que evita decisiones de enrutamiento variables.
-- Soporte de peticiones de contexto largo (la suite de evaluación incluye casos de ~200k caracteres).
-- No se documentan capacidades de visión, audio, tool calling conversacional ni modo de razonamiento explícito (etiquetas think); el modelo está orientado a decisión, no a generación libre.
+- Decision con probabilidades calibradas sobre opciones en una sola pasada, con combinacion ponderada de tres modelos de dos familias distintas.
+- Cobertura de 37 benchmarks en cinco areas evaluadas: herramientas (89,66), lenguaje (79,20), recuperacion (77,95), artes (68,54) y conocimiento (68,43).
+- Soporte de herramientas y funciones dentro del area `tools`, que obtiene la mejor puntuacion parcial del ensemble.
+- Manejo de peticiones largas: se han evaluado peticiones de hasta ~200k caracteres con 0 errores en el conjunto publico.
+- Capacidades multilingues limitadas al ingles.
+- Inferencia determinista con temperatura calibrada (`1.359356390878526`) para la parte Qwen3.8.
 
 ## Casos de uso
 
-- Clasificación y enrutamiento de consultas en producción: el modelo devuelve probabilidades calibradas sobre opciones, lo que permite fijar umbrales de confianza y derivar a revisión humana las peticiones con baja probabilidad máxima.
-- Selección de herramientas en pipelines de agentes: el área `tools` obtiene 89,66 en la suite pública, por lo que el ensamblado es adecuado para decidir qué herramienta invocar dado un contexto, siempre que el sistema externo gestione la ejecución.
-- Evaluación comparativa de modelos de decisión: el repositorio publica la suite completa (140.620 peticiones, 140.178 puntuadas) en `zils-ai/zeppelin-v1-results`, lo que permite reproducir y auditar resultados frente a otros decision models.
-- Sistemas de moderación o filtrado por categorías: la salida probabilística por opción facilita aplicar políticas de umbral sin necesidad de generar texto.
-- Investigación en ensamblados cross-family: sirve como referencia reproducible para estudiar si combinar familias distintas (Qwen + Gemma) mejora la calibración frente a souping intra-familia.
-- Servicio de decisión con requisitos de latencia estrictos en una sola GPU: con mediana de 161,6 ms y p95 de 826,5 ms sobre 140.620 peticiones en una RTX PRO 6000, encaja en escenarios de baja latencia donde no se quiere un clúster multi-GPU.
-- Validación de paridad de cuantización: el dato de 97,48 % de acuerdo de argmax frente a H200 BF16 permite usar el ensamblado como banco de pruebas para evaluar NVFP4 y FP8 en tareas de decisión.
+- **Sistemas de decision automatizada**: el modelo devuelve probabilidades calibradas sobre opciones en una sola pasada, lo que permite umbralizar decisiones y estimar incertidumbre en flujos de clasificacion o enrutado.
+- **Enrutado y seleccion de herramientas**: el area `tools` obtiene 89,66 sobre 37 benchmarks, por lo que es adecuado para decidir que herramienta o funcion invocar en pipelines de agentes.
+- **Recuperacion y ranking**: el area `retrieval` alcanza 77,95; el modelo puede puntuar y ordenar candidatos en sistemas de recuperacion de informacion cuando se formulan como opciones.
+- **Procesamiento de documentos extensos**: soporta peticiones de hasta ~200k caracteres con 0 errores en el conjunto publico, util para decidir sobre documentos largos en una sola pasada.
+- **Evaluacion y control de calidad de modelos**: al tratarse de un ensemble cross-family con calibracion declarada, sirve como referencia para comparar salidas de modelos individuales frente a la combinacion ponderada.
+- **Despliegue on-premise en una GPU**: requiere una unica RTX PRO 6000 de 96 GB y Docker, lo que permite ejecutar el ensemble completo en un servidor con una sola GPU y sin dependencia de la nube.
+- **Investigacion en ensembles heterogeneos**: el codigo y la configuracion del diseno 50/50 son reutilizables con otros pesos y temperaturas calibradas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre la suite pública Decision Index 0.3 (kit `apolinario/decision-index@25c6ec7b`, 4 shards round-robin de 35.155 peticiones, 0 duplicados y 0 errores):
+Resultados publicados por el autor sobre el conjunto publico Decision Index 0.3 completo, ejecutado en una NVIDIA RTX PRO 6000 Blackwell de 96 GB con 4 shards round-robin de 35.155 peticiones cada uno (0 faltantes, 0 duplicados):
 
 | Metrica | Zeppelin v1 |
 |---|---|
 | Decision Index 0.3 Public Score | 77,01 (raw 82,33; breadth skill 76,69) |
-| Peticiones respondidas / puntuadas | 140.620 respondidas (140.620 ok, 0 errores), 140.178 puntuadas, `complete: true` |
-| Cobertura | 1,0000 en los 37 benchmarks |
-| Area `tools` | 89,66 |
-| Area `language` | 79,20 |
-| Area `retrieval` | 77,95 |
-| Area `arts` | 68,54 |
-| Area `knowledge` | 68,43 |
-| Latencia mediana (1x RTX PRO 6000) | 161,6 ms |
-| Latencia media | 456,1 ms |
-| Latencia p80 | 366,3 ms |
-| Latencia p95 | 826,5 ms |
-| Paridad de cuantizacion vs H200 BF16 (muestra `pubs` de 23.510 casos) | 97,48 % de acuerdo de argmax (22.917 / 23.510), MAE = 0,00583 |
-| VRAM en carga | 63,26 GiB |
-| VRAM pico (25 peticiones mas largas, ~200k caracteres) | 81,91 GiB, 0 errores |
+| Peticiones respondidas / puntuadas | 140.620 respondidas (0 errores), 140.178 puntuadas, `complete: true` |
+| Cobertura | 1,0000 en 37 benchmarks |
+| Areas | tools 89,66 · language 79,20 · retrieval 77,95 · arts 68,54 · knowledge 68,43 |
+| Latencia (140.620 peticiones, 1x RTX PRO 6000) | mediana 161,6 ms · media 456,1 ms · p80 366,3 ms · p95 826,5 ms |
+| Paridad de cuantizacion vs H200 BF16 (muestra `pubs` de 23.510 casos) | 97,48 % de concordancia argmax (22.917/23.510), MAE = 0,00583 |
+| VRAM pico (96 GB RTX PRO 6000) | 63,26 GiB cargados · 81,91 GiB pico en las 25 peticiones mas largas (~200k caracteres) |
 
-Los propios autores advierten de que son mediciones sobre la suite pública, no puntuaciones oficiales del leaderboard Full del Decision Index 0.4, que se basa en pruebas privadas Same-Skills (60 %) y New-Domains (40 %).
+El autor indica que se trata de mediciones propias sobre el conjunto publico y no de puntuaciones oficiales del leaderboard; el ranking de Decision Index 0.4 se calcula con pruebas privadas Same-Skills (60 %) y New-Domains (40 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 63,26 GiB en carga y 81,91 GiB de pico con las peticiones más largas (~200k caracteres) sobre una GPU de 96 GB.
-- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell de 96 GB con CUDA 13. El autor no documenta soporte para otras GPU; la comparación de paridad se hizo frente a H200 en BF16, pero no se indica que el ensamblado se ejecute en H200.
-- GPU de consumo: no cabe en GPU de consumo (RTX 4090 de 24 GB, RTX 5090 de 32 GB) dado el pico de 81,91 GiB y los tres modelos cargados simultáneamente.
-- Requisitos de sistema: Linux, Docker con NVIDIA Container Toolkit, ~200 GB de disco libre y 64+ GiB de RAM de host (128 GiB recomendados durante la carga).
-- Despliegue: imagen Docker propia construida con `docker build -f reax14/Dockerfile`; servidor en `127.0.0.1:8080` con `GET /healthz` y `POST /v1/systemone`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana 161,6 ms, media 456,1 ms, p80 366,3 ms, p95 826,5 ms sobre 140.620 peticiones en una sola RTX PRO 6000. No se publica throughput en tokens por segundo.
+- VRAM estimada para inferencia: 63,26 GiB cargados y 81,91 GiB pico en peticiones de ~200k caracteres, medidos en una RTX PRO 6000 Blackwell de 96 GB.
+- GPU recomendadas: una unica NVIDIA RTX PRO 6000 Blackwell de 96 GB con CUDA 13; se usa una H200 en BF16 como referencia de paridad de cuantizacion.
+- No cabe en GPU consumer: el ensemble requiere 94 GB de pesos descargados y un pico de VRAM de 81,91 GiB.
+- Opciones de despliegue: solo servidor Docker con NVIDIA Container Toolkit sobre el motor REAX Engine incluido (`GET /healthz`, `POST /v1/systemone` en 127.0.0.1:8080); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos adicionales: Linux, unos 200 GB de disco libre y 64+ GiB de RAM de host (se recomienda 128 GiB durante la carga).
+- Latencia y throughput: mediana 161,6 ms, media 456,1 ms, p80 366,3 ms y p95 826,5 ms sobre 140.620 peticiones con una sola GPU; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zeppelin v1 | 89B agregados (27B + 31B + 31B) | No disponible | Ensamblado cross-family de decision (Qwen3.8 + Gemma-4) | Apache-2.0 | Pesos no re-alojados; descarga via `fetch.sh` (~94 GB) |
-| REAX 1.5 Pro (origen de `part-k78` y `part-soup`) | 2 x 31B Gemma-4 NVFP4 | No disponible | Decision model de la familia Gemma-4 | Apache-2.0 | Hugging Face (`decisionmodels/REAX-1.5-Pro`) |
-| `zils-ai/z3-weekly` (origen de `part-z3`) | 27B Qwen3.8 FP8 | No disponible | Sopa semanal Bittensor Subnet 127 | Apache-2.0 | Hugging Face (`zils-ai/z3-weekly`) |
-| `MachinePulseAI/karpo-decision-31B` (base de `part-k78`) | 31B | No disponible | Decision model Gemma-4 | Apache-2.0 | Hugging Face |
+| Zeppelin v1 | 89B en ensemble (27B + 31B + 31B) | no disponible (~200k caracteres evaluados) | Decision Index 0.3 publico 77,01 | Apache-2.0 | Pesos descargados via `fetch.sh` desde repositorios upstream |
+| zils-ai/z3-weekly (2026-w52) | 27B (Qwen3.8) | no disponible | no disponible | Apache-2.0 | Hugging Face, revision fijada `1eec8d67` |
+| REAX 1.5 Pro (decisionmodels) | 2 x Gemma-4 31B (NVFP4) | no disponible | no disponible | Apache-2.0 | Hugging Face, revision fijada `7ac4211f` |
+| MachinePulseAI/karpo-decision-31B | 31B (Gemma-4) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento frente a estos modelos en la información proporcionada; la única referencia cuantitativa es la paridad del 97,48 % frente a H200 BF16.
+La comparativa con otras alternativas de la misma categoria no esta disponible mas alla de los componentes que integran el propio ensemble. No se publican metricas de Decision Index de los modelos base en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- Es un decision model, no un generador de texto: no debe esperarse diálogo abierto, redacción ni tool calling conversacional.
-- El repositorio no re-aloja los pesos: la reproducibilidad depende de que las revisiones fijadas de `zils-ai/z3-weekly` y `decisionmodels/REAX-1.5-Pro` sigan disponibles.
-- Requiere hardware muy específico (RTX PRO 6000 Blackwell de 96 GB con CUDA 13); no hay ruta documentada para GPU de consumo ni para otros aceleradores.
-- Los resultados publicados son mediciones propias sobre la suite pública 0.3, no puntuaciones oficiales del leaderboard privado del Decision Index 0.4.
-- La calibración de probabilidades depende de la temperatura fijada en `model.json`; modificarla sin recalibrar puede degradar la fiabilidad de las probabilidades de salida.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un ensamblado de tres modelos, los errores pueden ser correlacionados si las partes comparten sesgos en dominios concretos.
-- Las áreas `arts` (68,54) y `knowledge` (68,43) son las de menor rendimiento, por lo que conviene no confiar en el modelo para decisiones en esos dominios sin validación adicional.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las partes constituyentes tienen avisos de atribución propios (`NOTICE.reax`, `ATTRIBUTION.reax.md`, `upstream/`) que deben conservarse.
+- Solo idioma ingles: el modelo declara `language: en`, por lo que no hay garantia de calidad en castellano ni en otros idiomas.
+- La puntuacion de Decision Index 0.3 publico (77,01) es una medicion propia del autor sobre el conjunto publico, no una puntuacion oficial del leaderboard, que usa pruebas privadas.
+- El repositorio no re-aloja los pesos: hay que descargar ~94 GB desde las revisiones fijadas de `zils-ai/z3-weekly` y `decisionmodels/REAX-1.5-Pro`, y el script `fetch.sh` depende de que esas revisiones sigan disponibles.
+- Requisito de hardware muy restrictivo: una unica RTX PRO 6000 de 96 GB con CUDA 13, ~200 GB de disco y 64-128 GiB de RAM de host; no se documenta soporte para otras GPUs ni para cuantizaciones mas agresivas.
+- Las partes Gemma-4 son pesos NVFP4 calibrados por terceros (Bittensor Subnet 92); la paridad de cuantizacion declarada es del 97,48 % de concordancia argmax frente a BF16 en H200, con MAE de 0,00583, por lo que existen divergencias frente al calculo en BF16.
+- El autor no detalla datos de entrenamiento (tokens, dataset, RLHF/DPO) ni la longitud de contexto formal de las partes; la ventana de 200k caracteres se menciona solo como caso evaluado.
+- La documentacion del modelo esta truncada en la informacion disponible, por lo que podrian existir instrucciones de despliegue adicionales no recogidas aqui.
+- Riesgo de alucinacion no cuantificado en la informacion disponible: el modelo esta orientado a emitir probabilidades sobre opciones, pero no se publican tasas de acierto por dominio individual mas alla de las areas agregadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/zils-ai/zeppelin-v1
-- Resultados de la suite publica: https://huggingface.co/datasets/zils-ai/zeppelin-v1-results
-- Parte `part-z3` (Qwen3.8 27B): https://huggingface.co/zils-ai/z3-weekly/tree/1eec8d67cd503b99c397801c33f2f1d5e0cdeb61
-- Origen de `part-k78` y `part-soup` (REAX 1.5 Pro): https://huggingface.co/decisionmodels/REAX-1.5-Pro/tree/7ac4211fed83409d9bd100e8de40b2253e8d1bb9
-- Motor de inferencia REAX Engine: https://github.com/reaxlabs/reax-engine/tree/e953c57ea34aa9b5b6384d94741e3d712938c9a3
+- Hugging Face: https://huggingface.co/zils-ai/zeppelin-v1
+- Resultados publicos: https://huggingface.co/datasets/zils-ai/zeppelin-v1-results
+- Parte Qwen3.8: https://huggingface.co/zils-ai/z3-weekly
+- REAX 1.5 Pro: https://huggingface.co/decisionmodels/REAX-1.5-Pro
+- Motor de inferencia REAX Engine: https://github.com/reaxlabs/reax-engine
 - Kernels karpo-decision: https://github.com/machinepulse-ai/karpo-decision
-- Kit de evaluacion Decision Index 0.3: `apolinario/decision-index@25c6ec7b`
+- Modelo base karpo-decision-31B: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Kit de evaluacion Decision Index: apolinario/decision-index @ 25c6ec7b (repositorio de Hugging Face)
